@@ -1,0 +1,547 @@
+.arrange {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+.arrange-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  /* The notes can take all of the view. */
+  overflow: clip;
+}
+/*
+ * The tracks stand at the left edge like everything else. Bar 1 stands at --side, below the words of the second line
+ * and above the nut of the neck; the timeline keeps 28 px free before it.
+ */
+.arrange-side {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: calc(var(--side) - 28px);
+}
+.arrange-corner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 76px;
+  padding-left: calc(var(--edge) - 18px);
+}
+/* The dash and the cross stand at the edge, 48 px apart. */
+.arrange-corner .show-all {
+  margin-left: 2px;
+}
+
+/* ---------------------------------------------------------------- track headers */
+.track-column {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+/* What goes on beyond an end fades out there, as in everything that scrolls. */
+.arrange-main[data-more] .track-column {
+  mask-image: linear-gradient(#000 calc(100% - 30px), transparent);
+}
+.track-list {
+  position: absolute;
+  inset: 0 0 auto;
+}
+/*
+ * Its two lines, the name with the sound below and what one does with the track, are as far apart as the height of the
+ * track allows, which all of them share. `--row` comes from the timeline, so that lanes and headers agree.
+ */
+.track {
+  /* The middle of the name, and of the line below. */
+  --name: calc(var(--row) * 0.29 - 5px);
+  --deeds: min(calc(var(--row) * 0.5 + min(27px, var(--row) * 0.27) + 4px), calc(var(--row) - 24px));
+  --end: 22px;
+  position: relative;
+  height: var(--row, 96px);
+}
+.track-list[data-lifting] .track:not([data-lifted]) {
+  transition: translate 0.14s;
+}
+.track[data-lifted]::after {
+  position: absolute;
+  z-index: -1;
+  inset: 2px 6px;
+  border-radius: var(--radius);
+  background: var(--touch);
+  box-shadow: var(--shadow);
+  content: '';
+}
+.track[data-lifted] {
+  isolation: isolate;
+}
+/* The one the guitar plays has its lamp in the margin. */
+.track[data-armed]::before {
+  position: absolute;
+  top: calc(var(--name) - 4px);
+  left: calc(var(--edge) - 19px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lamp);
+  box-shadow: 0 0 9px 1px color-mix(in srgb, var(--halo) 50%, transparent);
+  content: '';
+}
+.track-top {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--deeds) - 24px);
+}
+.track-arm {
+  position: absolute;
+  inset: 0 calc(var(--end) + 34px) 0 0;
+  display: flex;
+  gap: 12px;
+  padding: calc(var(--name) - 13px) 0 0 var(--edge);
+  border: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: none;
+  color: var(--ivory);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+/* Without a menu, on the track of somebody else, the name has its room as well. */
+.track-top:not(:has(> .button)) .track-arm {
+  right: 8px;
+}
+.track-arm:active {
+  background: var(--touch);
+  transition-duration: 0s;
+}
+.track-arm .icon {
+  color: var(--quiet);
+}
+.track-arm .player-dot {
+  margin-top: 10px;
+}
+.track-names {
+  min-width: 0;
+  /* The dots stand in the middle of their touch area, so a long name can come closer than that. */
+  margin-right: -10px;
+}
+.track-names b,
+.track-names small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track-names b {
+  font: 400 20px/24px var(--read);
+}
+.track[data-armed] .track-names b {
+  font-weight: 500;
+}
+.track-names small {
+  color: var(--quiet);
+  font: 400 15px/20px var(--read);
+}
+.track[data-silent] .track-names b {
+  color: var(--quiet);
+}
+.text-field.track-rename {
+  position: absolute;
+  top: max(2px, calc(var(--name) - 23px));
+  right: calc(var(--end) + 24px);
+  left: calc(var(--edge) - 10px);
+  width: auto;
+  min-height: 44px;
+  padding: 0 9px;
+}
+/* The dots end where the volume below them does. */
+.track-top > .button {
+  position: absolute;
+  top: max(0px, calc(var(--name) - 24px));
+  right: calc(var(--end) - 14px);
+  color: var(--quiet);
+}
+.track-mix {
+  position: absolute;
+  top: calc(var(--deeds) - 24px);
+  right: var(--end);
+  left: 0;
+  display: flex;
+  height: 48px;
+}
+/* The margin before the names belongs to the dots. */
+.track-grip {
+  display: grid;
+  flex: none;
+  place-items: center start;
+  width: calc(var(--edge) + 26px);
+  padding-left: calc(var(--edge) - 9px);
+  color: var(--engraved);
+  cursor: grab;
+}
+.track-grip[data-fixed] {
+  cursor: auto;
+}
+.track[data-lifted] .track-grip {
+  color: var(--ivory);
+  cursor: grabbing;
+}
+.button.track-toggle:not([data-on], :disabled) {
+  color: var(--quiet);
+}
+.track-volume {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  /* From the end of the element to the end of its line are 2.5 px. */
+  margin: 0 -2.5px 0 7.5px;
+}
+.track-volume .fader {
+  --across: 18px;
+  /* The way it has come is quieter than the handle. */
+  .fader-gone {
+    border-color: var(--quiet);
+  }
+}
+.track[data-silent] .track-volume .fader-gone {
+  border-color: var(--engraved);
+}
+/* What is heard of it at this moment runs along the same line. */
+.track-level {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - 1.25px);
+  right: 2.5px;
+  left: 2.5px;
+  height: 2.5px;
+  background: var(--ivory);
+  scale: 0 1;
+  transform-origin: left;
+  pointer-events: none;
+}
+.track[data-silent] .track-level {
+  display: none;
+}
+@media (max-width: 1399px) {
+  .track {
+    --end: 14px;
+  }
+  .track-names b {
+    font-size: 18px;
+  }
+}
+
+/* While notes are edited: one line for each track. */
+.track-column[data-lines] {
+  .track {
+    --name: calc(var(--row) / 2);
+  }
+  .track-top {
+    inset: 0;
+    height: auto;
+  }
+  .track-arm {
+    right: calc(var(--end) + 82px);
+    align-items: center;
+    padding-block: 0;
+  }
+  .track-arm .player-dot {
+    margin-top: 0;
+  }
+  .track-names {
+    margin-right: 0;
+  }
+  .track-names b {
+    font-size: 18px;
+  }
+  @media (max-width: 1399px) {
+    .track-arm .icon {
+      display: none;
+    }
+    .track-names b {
+      font-size: 17px;
+    }
+  }
+  .track-mix {
+    top: calc(50% - 24px);
+    right: calc(var(--end) - 14px);
+    left: auto;
+  }
+}
+
+/* ---------------------------------------------------------------- timeline */
+.lanes {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+.lanes canvas {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+.lanes-glass {
+  pointer-events: none;
+}
+.playhead {
+  position: absolute;
+  top: 33px;
+  bottom: 0;
+  left: -0.75px;
+  width: 1.5px;
+  color: var(--ivory);
+  pointer-events: none;
+}
+.playhead i {
+  position: absolute;
+  inset: 0;
+  background: currentcolor;
+}
+.playhead svg {
+  position: absolute;
+  top: 0;
+  left: -5.25px;
+  fill: currentcolor;
+}
+.playhead[data-recording='true'] {
+  color: var(--record);
+}
+.arrange-empty {
+  position: absolute;
+  inset: 76px auto 0 40px;
+  display: grid;
+  gap: 8px;
+  height: max-content;
+  max-width: calc(100% - 60px);
+  margin: auto 0;
+  padding: 14px 24px 14px 0;
+  /* The bar lines pass behind it. The window's own ground leaves no seam. */
+  background: var(--enamel);
+  font: var(--type-heading);
+  pointer-events: none;
+}
+.arrange-empty small {
+  color: var(--quiet);
+  font: var(--type-blurb);
+}
+.button.find-playhead {
+  position: absolute;
+  bottom: 16px;
+  background: var(--touch);
+  box-shadow: var(--shadow);
+}
+.button.find-playhead.right {
+  right: 16px;
+  flex-direction: row-reverse;
+}
+.button.find-playhead.left {
+  left: calc(var(--side) - 12px);
+}
+
+/* ---------------------------------------------------------------- the line below the timeline */
+.arrange-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 64px;
+  padding-right: var(--margin);
+}
+.add-buttons {
+  display: flex;
+  flex: none;
+  width: var(--side);
+  /* The cross, which has 5 px of air in its glyph, stands at the edge. */
+  padding-left: calc(var(--edge) - var(--pad) - 5px);
+}
+/* A guest may add nothing, and what there is to say stays where it is. */
+.arrange-bar > :first-child:not(.add-buttons, .editor-shown) {
+  margin-left: var(--side);
+}
+.arrange-hint {
+  margin: 0;
+  color: var(--quiet);
+  font: var(--type-blurb);
+}
+.action-bar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  height: 100%;
+  margin-right: calc(-1 * var(--pad));
+}
+.action-what {
+  flex: 0 1 170px;
+  min-width: 80px;
+  margin: 0 12px 0 0;
+}
+.action-what b,
+.action-what small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.action-what b {
+  font: 500 18px/1.25 var(--read);
+}
+.action-what small {
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.action {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0 var(--pad);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ivory);
+  font: var(--type-control);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+.action:active {
+  background-color: var(--touch);
+  transition-duration: 0s;
+}
+/* Already applied. */
+.action[data-on] .icon {
+  color: var(--lamp);
+}
+.action[data-dim] {
+  color: var(--engraved);
+}
+.action[data-dim] .caret {
+  color: inherit;
+}
+.action .caret {
+  margin-left: -2px;
+}
+.action.danger {
+  margin-left: auto;
+}
+@media (max-width: 1399px) {
+  .action {
+    --pad: 10px;
+    font: var(--type-dense);
+  }
+  .action-what {
+    flex-basis: 124px;
+  }
+  .action > .icon {
+    width: 20px;
+  }
+  /* What is read aloud keeps all of its words. */
+  .action [data-more] {
+    display: none;
+  }
+}
+
+.panel-bar {
+  gap: 20px;
+}
+.panel-slider {
+  position: relative;
+  flex: 1 1 120px;
+  min-width: 100px;
+  max-width: 220px;
+  height: 100%;
+}
+/* The words lie over the upper half of what can be dragged. */
+.panel-slider span {
+  position: absolute;
+  z-index: 1;
+  inset: 11px 2px auto;
+  display: flex;
+  justify-content: space-between;
+  color: var(--quiet);
+  font: 500 16px/16px var(--hand);
+  pointer-events: none;
+}
+.panel-slider .fader {
+  --line: calc(100% - 20px);
+  --across: 18px;
+}
+.panel-slider b {
+  color: var(--ivory);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.panel-slider[data-disabled] :is(span, b) {
+  color: var(--engraved);
+}
+.panel-value {
+  min-width: 170px;
+  font: var(--type-value);
+  text-align: center;
+}
+.panel-done {
+  margin-right: var(--pad);
+  margin-left: auto;
+}
+
+/* ---------------------------------------------------------------- sheets */
+.sound-groups {
+  display: grid;
+  gap: 28px;
+}
+.sound-groups .sound-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  color: var(--quiet);
+  font: var(--type-control);
+}
+.sheet-body .sound-group {
+  padding-top: 0;
+}
+.sound-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 0 38px;
+}
+.choice {
+  align-items: start;
+  padding-block: 10px;
+}
+.choice b {
+  font: 400 20px/1.25 var(--read);
+}
+.choice[data-current] b {
+  font-weight: 500;
+}
+.choice small span {
+  display: block;
+}
+.sheet-note {
+  margin: 0 0 18px;
+  color: var(--quiet);
+  font: var(--type-blurb);
+}
+.drummer-footer {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 24px;
+  font: var(--type-control);
+}
+.drummer-footer p {
+  flex: 1;
+  margin: 0;
+  color: var(--quiet);
+  font: var(--type-text);
+}

@@ -1,0 +1,311 @@
+{
+  "id": "brushed-kit",
+  "name": "Brushed kit",
+  "category": "drums",
+  "blurb": "Real drums played with brushes: soft, close and a little woody. For ballads, slow soul and late-night songs; the harder you pick, the more it opens up.",
+  "author": "Karoryfer Samples",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sfzinstruments/karoryfer.swirly-drums",
+  "credit": "Swirly Drums by Karoryfer Samples (CC0 1.0), https://github.com/sfzinstruments/karoryfer.swirly-drums; cross-stick and ride bell from Virtuosity Drums by Versilian Studios and Karoryfer Samples, played by Austin McMahon (CC0 1.0), https://github.com/sfzinstruments/virtuosity_drums",
+  "sources": [
+    {
+      "github": "sfzinstruments/karoryfer.swirly-drums",
+      "commit": "c40dafe0011cb2e54c0c220ff0fa308a11fc60f5",
+      "files": [
+        "Samples/marching_kick/marching_kick_vl*_beater.wav",
+        "Samples/snare_main/snare_hit_vl*.wav",
+        "Samples/snare_dig/snare_dig_vl*_top.wav",
+        "Samples/snare_stir/stir_dl*.wav",
+        "Samples/hat_closed/hh_closed_vl*.wav",
+        "Samples/hat_half/hh_half_vl*.wav",
+        "Samples/hat_open/hh_open_vl*.wav",
+        "Samples/hat_foot/hh_foot_vl*.wav",
+        "Samples/ride/ride_vl*.wav",
+        "Samples/crash/crash_vl*.wav",
+        "Samples/tom_floor/tom_floor_vl*.wav",
+        "Samples/tom_mlow/tom_mlow_vl*.wav",
+        "Samples/tom_mhi/tom_mhi_vl*.wav"
+      ]
+    },
+    {
+      "github": "sfzinstruments/virtuosity_drums",
+      "commit": "9f04cf9a734527edfbb0a4eee1f674e45bbf71bc",
+      "files": [
+        "Samples/oh/snare/oh_snare_crossstick_vl*.flac",
+        "Samples/snaremic/snare/snaremic_snare_crossstick_vl*.flac",
+        "Samples/oh/ride/oh_ride_bell_vl*.flac"
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "(?<drum>marching_kick)_vl(?<layer>\\d+)_rr(?<round>\\d)_beater\\.wav$",
+      "layers": ["2", "5", "8", "11", "14", "17", "20"],
+      "drums": { "marching_kick": 36 },
+      "mix": { "loudness": [-46.5, -25.5], "tone": [{ "kind": "low", "hz": 80, "db": 5 }], "crestDb": 11 }
+    },
+    {
+      "files": "snare/oh_snare_(?<drum>crossstick)_vl(?<layer>2|6|10|14)\\.flac$",
+      "layers": ["2", "6", "10", "14"],
+      "drums": { "crossstick": 37 },
+      "mix": {
+        "loudness": [-52, -30],
+        "mirror": true,
+        "mics": [{ "swap": ["oh/snare/oh_", "snaremic/snare/snaremic_"], "laterMs": 1.8, "pan": -0.1 }],
+        "longestSecs": 0.6
+      }
+    },
+    {
+      "files": "snare/oh_snare_(?<drum>crossstick)_vl(?<layer>4|8|12|16)\\.flac$",
+      "layers": ["4", "8", "12", "16"],
+      "drums": { "crossstick": 37 },
+      "mix": {
+        "loudness": [-52, -30],
+        "mirror": true,
+        "mics": [{ "swap": ["oh/snare/oh_", "snaremic/snare/snaremic_"], "laterMs": 1.8, "pan": -0.1 }],
+        "longestSecs": 0.6
+      }
+    },
+    {
+      "files": "(?<drum>snare_hit)_vl(?<layer>\\d+)_rr(?<round>\\d)_top\\.wav$",
+      "layers": ["1", "3", "5", "7", "9", "11"],
+      "drums": { "snare_hit": 38 },
+      "mix": {
+        "loudness": [-52, -26.5],
+        "pan": -0.2,
+        "mics": [{ "swap": ["_top", "_btm"], "gainDb": -5, "pan": 0.1 }],
+        "tone": [{ "kind": "lowCut", "hz": 70 }]
+      }
+    },
+    {
+      "files": "(?<drum>snare_dig)_vl(?<layer>\\d+)_rr(?<round>[12])_top\\.wav$",
+      "layers": ["1", "3", "5"],
+      "drums": { "snare_dig": 39 },
+      "mix": {
+        "loudness": [-50, -28.5],
+        "pan": -0.15,
+        "cut": [0, 0.6],
+        "fallSecs": 0.3,
+        "tone": [{ "kind": "lowCut", "hz": 70 }]
+      }
+    },
+    {
+      "files": "(?<drum>stir)_dl(?<layer>[1-3])_rr1\\.wav$",
+      "layers": ["1", "2", "3"],
+      "drums": { "stir": 40 },
+      "mix": {
+        "loudness": [-48.5, -29.5],
+        "pan": -0.1,
+        "cut": [0.7, 0.6],
+        "riseSecs": 0.08,
+        "fallSecs": 0.52,
+        "tone": [{ "kind": "lowCut", "hz": 180 }]
+      }
+    },
+    {
+      "files": "(?<drum>stir)_dl(?<layer>[1-3])_rr1\\.wav$",
+      "layers": ["1", "2", "3"],
+      "drums": { "stir": 40 },
+      "mix": {
+        "loudness": [-48.5, -29.5],
+        "pan": -0.1,
+        "cut": [3.1, 0.6],
+        "riseSecs": 0.08,
+        "fallSecs": 0.52,
+        "tone": [{ "kind": "lowCut", "hz": 180 }]
+      }
+    },
+    {
+      "files": "(?<drum>stir)_dl(?<layer>[1-3])_rr1\\.wav$",
+      "layers": ["1", "2", "3"],
+      "drums": { "stir": 40 },
+      "mix": {
+        "loudness": [-48.5, -29.5],
+        "pan": -0.1,
+        "cut": [5.2, 0.6],
+        "riseSecs": 0.08,
+        "fallSecs": 0.52,
+        "tone": [{ "kind": "lowCut", "hz": 180 }]
+      }
+    },
+    {
+      "files": "(?<drum>tom_floor)_vl(?<layer>\\d+)_rr(?<round>[12])\\.wav$",
+      "layers": ["1", "3", "5", "7", "9"],
+      "drums": { "tom_floor": 41 },
+      "mix": { "loudness": [-44.5, -24], "pan": 0.35, "tone": [{ "kind": "low", "hz": 100, "db": 6 }] }
+    },
+    {
+      "files": "(?<drum>tom_mlow)_vl(?<layer>\\d+)_rr(?<round>[12])\\.wav$",
+      "layers": ["1", "3", "5", "7", "9"],
+      "drums": { "tom_mlow": 45 },
+      "mix": { "loudness": [-43.5, -22.5], "pan": 0.1, "tone": [{ "kind": "low", "hz": 130, "db": 5 }] }
+    },
+    {
+      "files": "(?<drum>tom_mhi)_vl(?<layer>\\d+)_rr(?<round>[12])\\.wav$",
+      "layers": ["1", "3", "5", "7", "9"],
+      "drums": { "tom_mhi": 48 },
+      "mix": { "loudness": [-43.5, -22.5], "pan": -0.2, "tone": [{ "kind": "low", "hz": 190, "db": 4 }] }
+    },
+    {
+      "files": "(?<drum>hh_closed)_vl(?<layer>\\d+)_rr(?<round>\\d)\\.wav$",
+      "layers": ["2", "4", "6", "8", "10", "12"],
+      "drums": { "hh_closed": 42 },
+      "mix": {
+        "loudness": [-56, -34.5],
+        "pan": -0.35,
+        "tone": [{ "kind": "lowCut", "hz": 350 }, { "kind": "bell", "hz": 510, "db": -5, "octaves": 0.8 }]
+      }
+    },
+    {
+      "files": "(?<drum>hh_foot)_vl(?<layer>\\d+)_rr(?<round>[12])\\.wav$",
+      "layers": ["1", "3", "5", "7", "9"],
+      "drums": { "hh_foot": 44 },
+      "mix": {
+        "loudness": [-56.5, -36],
+        "pan": -0.35,
+        "tone": [{ "kind": "lowCut", "hz": 300 }, { "kind": "bell", "hz": 380, "db": -4, "octaves": 1 }]
+      }
+    },
+    {
+      "files": "(?<drum>hh_open)_vl(?<layer>\\d+)_rr(?<round>[12])\\.wav$",
+      "layers": ["1", "4", "7", "10", "13"],
+      "drums": { "hh_open": 46 },
+      "mix": {
+        "loudness": [-52.5, -30.5],
+        "pan": -0.35,
+        "tone": [{ "kind": "lowCut", "hz": 300 }, { "kind": "bell", "hz": 500, "db": -11, "octaves": 0.5 }]
+      }
+    },
+    {
+      "files": "(?<drum>crash)_vl(?<layer>\\d+)_rr(?<round>[12])\\.wav$",
+      "layers": ["2", "5", "8", "11"],
+      "drums": { "crash": 49 },
+      "mix": {
+        "loudness": [-47, -27.5],
+        "pan": -0.25,
+        "tone": [{ "kind": "lowCut", "hz": 200 }, { "kind": "bell", "hz": 487, "db": -4, "octaves": 0.4 }]
+      }
+    },
+    {
+      "files": "(?<drum>crash)_vl(?<layer>\\d+)_rr(?<round>2)\\.wav$",
+      "layers": ["2", "5", "8", "11"],
+      "drums": { "crash": 57 },
+      "mix": {
+        "loudness": [-47, -27.5],
+        "pan": 0.3,
+        "semitones": -2,
+        "tone": [{ "kind": "lowCut", "hz": 200 }, { "kind": "bell", "hz": 487, "db": -4, "octaves": 0.4 }]
+      }
+    },
+    {
+      "files": "(?<drum>crash)_vl(?<layer>\\d+)_rr(?<round>1)\\.wav$",
+      "layers": ["2", "5", "8", "11"],
+      "drums": { "crash": 55 },
+      "mix": {
+        "loudness": [-50, -31],
+        "pan": -0.1,
+        "semitones": 5,
+        "cut": [0, 1.4],
+        "fallSecs": 1.1,
+        "tone": [{ "kind": "lowCut", "hz": 300 }]
+      }
+    },
+    {
+      "files": "(?<drum>ride)_vl(?<layer>\\d+)_rr(?<round>[12])\\.wav$",
+      "layers": ["1", "4", "7", "10", "13"],
+      "drums": { "ride": 51 },
+      "mix": { "loudness": [-47, -28.5], "pan": 0.35, "tone": [{ "kind": "lowCut", "hz": 200 }] }
+    },
+    {
+      "files": "(?<drum>ride)_vl(?<layer>\\d+)_rr(?<round>2)\\.wav$",
+      "layers": ["1", "7", "13"],
+      "drums": { "ride": 59 },
+      "mix": {
+        "loudness": [-47, -28.5],
+        "pan": 0.35,
+        "semitones": -2,
+        "longestSecs": 3,
+        "tone": [{ "kind": "lowCut", "hz": 200 }]
+      }
+    },
+    {
+      "files": "ride/oh_ride_(?<drum>bell)_vl(?<layer>\\d)_rr1\\.flac$",
+      "layers": ["1", "2", "3"],
+      "drums": { "bell": 53 },
+      "mix": {
+        "loudness": [-48, -28.5],
+        "mirror": true,
+        "longestSecs": 3.5,
+        "tone": [{ "kind": "lowCut", "hz": 150 }]
+      }
+    },
+    {
+      "files": "(?<drum>hh_half)_vl(?<layer>\\d+)_rr(?<round>[12])\\.wav$",
+      "layers": ["1", "3", "5", "7", "9"],
+      "drums": { "hh_half": 54 },
+      "mix": {
+        "loudness": [-56, -34],
+        "pan": 0.25,
+        "semitones": 6,
+        "cut": [0, 0.4],
+        "fallSecs": 0.36,
+        "tone": [{ "kind": "lowCut", "hz": 2200 }, { "kind": "lowCut", "hz": 2200 }]
+      }
+    },
+    {
+      "files": "(?<drum>stir)_dl(?<layer>[1-4])_rr1\\.wav$",
+      "layers": ["1", "2", "3", "4"],
+      "drums": { "stir": 70 },
+      "mix": {
+        "loudness": [-49, -30],
+        "pan": 0.2,
+        "cut": [0.5, 0.17],
+        "riseSecs": 0.03,
+        "fallSecs": 0.14,
+        "tone": [{ "kind": "lowCut", "hz": 900 }]
+      }
+    },
+    {
+      "files": "(?<drum>stir)_dl(?<layer>[1-4])_rr1\\.wav$",
+      "layers": ["1", "2", "3", "4"],
+      "drums": { "stir": 70 },
+      "mix": {
+        "loudness": [-49, -30],
+        "pan": 0.2,
+        "cut": [1.9, 0.17],
+        "riseSecs": 0.03,
+        "fallSecs": 0.14,
+        "tone": [{ "kind": "lowCut", "hz": 900 }]
+      }
+    },
+    {
+      "files": "(?<drum>stir)_dl(?<layer>[1-4])_rr1\\.wav$",
+      "layers": ["1", "2", "3", "4"],
+      "drums": { "stir": 70 },
+      "mix": {
+        "loudness": [-49, -30],
+        "pan": 0.2,
+        "cut": [2.8, 0.17],
+        "riseSecs": 0.03,
+        "fallSecs": 0.14,
+        "tone": [{ "kind": "lowCut", "hz": 900 }]
+      }
+    },
+    {
+      "files": "(?<drum>stir)_dl(?<layer>[1-4])_rr1\\.wav$",
+      "layers": ["1", "2", "3", "4"],
+      "drums": { "stir": 70 },
+      "mix": {
+        "loudness": [-49, -30],
+        "pan": 0.2,
+        "cut": [4.4, 0.17],
+        "riseSecs": 0.03,
+        "fallSecs": 0.14,
+        "tone": [{ "kind": "lowCut", "hz": 900 }]
+      }
+    }
+  ],
+  "sound": { "longestSecs": 7 },
+  "chokes": [[42, 44, 46]],
+  "sizeMb": 40
+}

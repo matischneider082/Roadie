@@ -1,0 +1,34 @@
+{
+  "id": "muted-trumpet",
+  "name": "Muted trumpet",
+  "category": "leads",
+  "blurb": "A trumpet with a metal mute close to the microphone: thin, smoky and intimate. For slow late-night melodies, one note at a time, with a lot of space in between.",
+  "author": "Sam Gossner and Simon Dalzell, Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VSCO-2-CE",
+  "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html",
+  "sources": [
+    {
+      "github": "sgossner/VSCO-2-CE",
+      "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+      "files": ["Brass/Trumpet/harmonM-sus/*_v1_rr1.wav", "Brass/Trumpet/harmonM-sus/*_v3_rr1.wav"]
+    }
+  ],
+  "maps": [
+    {
+      "files": "harmonM-sus/Sum_SHTrumpet_harmonM-sus_(?<note>[A-G]#?\\d)_(?<layer>v\\d)_rr1\\.wav$",
+      "layers": ["v1", "v3"],
+      "octave": 1
+    }
+  ],
+  "sound": {
+    "even": 0.95,
+    "rangeDb": 10,
+    "lean": 0.5,
+    "evenTone": 0.5,
+    "held": { "settleSecs": 0.06, "riseSecs": 0.008, "calm": 0.6, "width": 0.6, "evenPartials": 0.55, "lowCut": 0.7, "loopSecs": [1.5, 5], "fadeSecs": 0.25 }
+  },
+  "releaseSecs": 0.45,
+  "keys": [54, 86],
+  "sizeMb": 25
+}

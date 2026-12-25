@@ -1,0 +1,44 @@
+[
+  {
+    "id": "nylon-evening",
+    "name": "Nylon Evening",
+    "category": "guitar",
+    "blurb": "Mellow nylon strings for fingerpicked ballads.",
+    "layers": [
+      { "voice": { "type": "plucked", "material": "nylon", "pickPosition": 0.42, "body": 0.6, "decaySecs": 6, "attack": 0.22 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "shape": { "amp": "none", "low": 0.05, "mid": 0, "midHz": 900, "high": 0.1, "squash": 0.14, "room": 0.36, "width": 0.58 },
+    "motion": "none",
+    "macros": [0.5, 0, 0, 0.3, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.85, "expression": 0.2 },
+    "gainDb": 0.2
+  },
+  {
+    "id": "steel-front-porch",
+    "name": "Steel Front Porch",
+    "category": "guitar",
+    "blurb": "Bright steel strings for strumming and folk picking.",
+    "layers": [
+      { "voice": { "type": "plucked", "material": "steel", "pickPosition": 0.3, "body": 0.7, "decaySecs": 7, "attack": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "shape": { "amp": "none", "low": -0.08, "mid": 0, "midHz": 900, "high": 0.12, "squash": 0.18, "room": 0.32, "width": 0.6 },
+    "motion": "none",
+    "macros": [0.5, 0, 0, 0.25, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.85, "expression": 0.2 },
+    "gainDb": 0.1
+  },
+  {
+    "id": "soft-electric",
+    "name": "Soft Electric",
+    "category": "guitar",
+    "blurb": "Clean electric with chorus for slow chords and fills.",
+    "layers": [
+      { "voice": { "type": "plucked", "material": "steel", "pickPosition": 0.55, "body": 0.05, "decaySecs": 8, "attack": 0.32 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "shape": { "amp": "clean", "low": 0, "mid": 0, "midHz": 900, "high": 0, "squash": 0.28, "room": 0.24, "width": 0.56 },
+    "motion": "chorus",
+    "macros": [0.52, 0.3, 0.35, 0.35, 0.12, 0.55],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": -1.6
+  }
+]

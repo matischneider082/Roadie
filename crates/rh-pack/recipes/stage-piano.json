@@ -1,0 +1,45 @@
+{
+  "id": "stage-piano",
+  "name": "Stage electric piano",
+  "category": "keys",
+  "blurb": "The warm electric piano of soul, neo-soul and jazz. Sings when you play softly and barks when you dig in; start here for rich chords and slow lines.",
+  "author": "Jeff Learman",
+  "licence": "CC BY 4.0",
+  "home": "https://github.com/sfzinstruments/jlearman.jRhodes3d",
+  "credit": "Electric piano samples based on jRhodes3d by Jeff Learman - https://github.com/sfzinstruments/jlearman.jRhodes3d - CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Samples were trimmed, equalised and re-encoded.",
+  "sources": [
+    {
+      "github": "sfzinstruments/jlearman.jRhodes3d",
+      "commit": "4508215a0ec6613a2af19d6f4dc7b329e0e7bba0",
+      "files": "jRhodes3d-mono/A_*.flac"
+    }
+  ],
+  "maps": [
+    {
+      "files": "A_(?<key>\\d+)__[A-G]\\d_(?<layer>\\d)\\.flac$",
+      "layers": ["5", "4", "3", "2", "1"],
+      "splits": [54, 76, 95, 112]
+    }
+  ],
+  "sound": {
+    "looping": "none",
+    "longestSecs": 30,
+    "rangeDb": 16,
+    "evenReach": 12,
+    "evenRing": 0.7,
+    "evenTone": 0.5,
+    "tone": [
+      { "kind": "low", "hz": 130, "db": 3 },
+      { "kind": "bell", "hz": 300, "db": 3, "octaves": 2 },
+      { "kind": "high", "hz": 3000, "db": -2 }
+    ]
+  },
+  "fixes": [
+    { "files": "A_081", "gainDb": 3 },
+    { "files": "A_086", "gainDb": 4 },
+    { "files": "A_091", "gainDb": 5 },
+    { "files": "A_096", "gainDb": 7 }
+  ],
+  "releaseSecs": 0.38,
+  "sizeMb": 40
+}

@@ -1,0 +1,882 @@
+/*
+ * The shared parts. Nothing here has a box but a menu, a text field and the one filled answer. What can be touched
+ * is 48 px at least, however thin it is drawn, and answers at once with `touch` behind it.
+ */
+
+/* ---------------------------------------------------------------- the lamp */
+.lamp {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--engraved);
+  border-radius: 50%;
+}
+.lamp::before {
+  position: absolute;
+  inset: -8.5px;
+  border-radius: 50%;
+  background: var(--glow);
+  opacity: 0;
+  content: '';
+}
+.lamp[data-lit] {
+  border: 0;
+  background: var(--lamp);
+}
+.lamp[data-lit]::before {
+  inset: -7px;
+  opacity: 1;
+}
+
+/* ---------------------------------------------------------------- a word that can be touched */
+.button,
+.chooser button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 var(--pad);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  font: var(--type-control);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+:is(.button, .chooser button, .row):active {
+  background-color: var(--touch);
+  transition-duration: 0s;
+}
+.button.at-start {
+  margin-left: calc(-1 * var(--pad));
+}
+.button.at-end {
+  margin-right: calc(-1 * var(--pad));
+}
+.button.large {
+  min-width: var(--tap-large);
+  min-height: var(--tap-large);
+}
+.button.icon-button {
+  padding: 0;
+}
+.button:disabled {
+  color: var(--engraved);
+  cursor: default;
+}
+.button:disabled:active {
+  background-color: transparent;
+}
+.caret {
+  display: block;
+  flex: none;
+  color: var(--quiet);
+}
+.button:disabled .caret {
+  color: inherit;
+}
+
+/* A word with a lamp before it. */
+.button.switch {
+  color: var(--choice);
+}
+.button.switch[data-on] {
+  color: var(--ivory);
+}
+.button.switch.icon-button[data-on] {
+  color: var(--lamp);
+}
+.button.switch:disabled {
+  color: var(--engraved);
+}
+
+/* The place it leads to is open. */
+.button[data-here]::after {
+  position: absolute;
+  inset: auto var(--pad) 9px;
+  border-bottom: 2px solid var(--ivory);
+  content: '';
+}
+/* Under the word, not under its glyph. */
+.button[data-here]:has(> .icon)::after {
+  left: calc(var(--pad) + 32px);
+}
+
+/* The one answer the app is waiting for, and the other one. */
+.button:is(.answer, .second) {
+  min-width: 88px;
+  padding: 0 22px;
+  border-radius: 24px;
+}
+.button:is(.answer, .second).large {
+  padding: 0 32px;
+  border-radius: 32px;
+  font: var(--type-view);
+}
+.button.answer {
+  background: var(--ivory);
+  color: var(--low);
+}
+.button.answer:active {
+  background: var(--choice);
+}
+.button.answer:disabled {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--engraved);
+  color: var(--engraved);
+}
+.button.second {
+  box-shadow: inset 0 0 0 1.5px var(--ivory);
+}
+.button.second:disabled {
+  box-shadow: inset 0 0 0 1.5px var(--engraved);
+}
+:root[data-keyboard] .button:is(.answer, .second):focus-visible {
+  outline-offset: 3px;
+}
+
+/* ---------------------------------------------------------------- where you are */
+.chooser {
+  display: flex;
+  align-items: center;
+  /* The first word, not its touch area, stands at the edge. */
+  margin-inline: calc(-1 * var(--pad));
+}
+.chooser button {
+  color: var(--choice);
+}
+.chooser.normal button {
+  --pad: 14px;
+}
+.chooser.normal {
+  --pad: 14px;
+}
+.chooser.large,
+.chooser.large button {
+  --pad: 16px;
+}
+.chooser.large button {
+  font: var(--type-view);
+}
+.chooser.dense,
+.chooser.dense button {
+  --pad: 11px;
+}
+.chooser.dense button {
+  font: var(--type-dense);
+}
+.chooser button::after {
+  position: absolute;
+  inset: auto var(--pad) 9px;
+  border-bottom: 2px solid transparent;
+  content: '';
+}
+.chooser button:is([aria-checked='true'], [aria-pressed='true']) {
+  color: var(--ivory);
+}
+.chooser button:is([aria-checked='true'], [aria-pressed='true'])::after {
+  border-color: var(--ivory);
+}
+.chooser button:active {
+  color: var(--ivory);
+}
+.chooser button:disabled {
+  color: var(--engraved);
+}
+.chooser button[data-apart]:not([data-apart] ~ [data-apart]) {
+  margin-left: auto;
+}
+
+/* ---------------------------------------------------------------- a line and its handle */
+.fader {
+  /* From the end of the element to the end of the line: half of the handle. */
+  --end: 2.5px;
+  --handle: 5px;
+  --across: 40px;
+  --clear: 6px;
+  --way: calc(100% - 2 * var(--end));
+  --stands: calc(var(--end) + var(--at) * var(--way));
+  --ink: var(--ivory);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  border-radius: var(--radius);
+  touch-action: none;
+  cursor: grab;
+  transition: background-color var(--fade);
+}
+.fader.horizontal {
+  --across: 22px;
+}
+.fader.level {
+  --end: 3.5px;
+  --handle: 7px;
+  --across: 48px;
+}
+.fader[data-dragging] {
+  background-color: var(--touch);
+  transition-duration: 0s;
+  cursor: grabbing;
+}
+.fader[data-off] {
+  --ink: var(--engraved);
+}
+.fader[aria-disabled] {
+  cursor: default;
+}
+.fader > * {
+  position: absolute;
+  pointer-events: none;
+}
+/* Borders, because the browser gives those the same number of dots everywhere; a thin box may get one more or less. */
+.fader-ahead {
+  border: 0 solid var(--engraved);
+}
+.fader-gone {
+  border: 0 solid var(--ink);
+}
+.fader-handle {
+  border-radius: calc(var(--handle) / 2);
+  background: var(--ink);
+}
+.fader-own {
+  width: 9.5px;
+  height: 9.5px;
+  border: 1.5px solid var(--ivory);
+  border-radius: 50%;
+  background: var(--ground);
+}
+.fader.vertical .fader-ahead {
+  top: var(--end);
+  bottom: calc(var(--stands) + var(--handle) / 2 + var(--clear));
+  left: calc(50% - 0.75px);
+  border-left-width: 1.5px;
+}
+.fader.vertical .fader-gone {
+  bottom: var(--end);
+  left: calc(50% - 1.25px);
+  border-left-width: 2.5px;
+  height: max(0px, var(--at) * var(--way) - var(--handle) / 2 - var(--clear));
+}
+.fader.vertical .fader-handle {
+  bottom: calc(var(--stands) - var(--handle) / 2);
+  left: calc(50% - var(--across) / 2);
+  width: var(--across);
+  height: var(--handle);
+}
+.fader.vertical .fader-own {
+  bottom: calc(var(--end) + var(--own) * var(--way) - 4.75px);
+  left: calc(50% - 4.75px);
+}
+.fader.horizontal .fader-ahead {
+  top: calc(var(--line, 50%) - 0.75px);
+  right: var(--end);
+  left: calc(var(--stands) + var(--handle) / 2 + var(--clear));
+  border-top-width: 1.5px;
+}
+.fader.horizontal .fader-gone {
+  top: calc(var(--line, 50%) - 1.25px);
+  left: var(--end);
+  width: max(0px, var(--at) * var(--way) - var(--handle) / 2 - var(--clear));
+  border-top-width: 2.5px;
+}
+.fader.horizontal .fader-handle {
+  top: calc(var(--line, 50%) - var(--across) / 2);
+  left: calc(var(--stands) - var(--handle) / 2);
+  width: var(--handle);
+  height: var(--across);
+}
+.fader.horizontal .fader-own {
+  top: calc(var(--line, 50%) - 4.75px);
+  left: calc(var(--end) + var(--own) * var(--way) - 4.75px);
+}
+/* A volume has nothing to fill: the meter beside it says how loud it is. */
+.fader.level .fader-gone {
+  border-color: var(--engraved);
+}
+.fader.level.vertical .fader-gone {
+  left: calc(50% - 0.75px);
+  border-left-width: 1.5px;
+}
+
+/* What a finger is setting, clear of the finger. */
+.value-bubble {
+  position: absolute;
+  z-index: var(--layer-popover);
+  padding: 9px 14px;
+  border-radius: var(--radius);
+  background: var(--touch);
+  box-shadow: var(--shadow);
+  color: var(--ivory);
+  font: var(--type-value);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.fader.vertical .value-bubble {
+  bottom: calc(var(--at) * 100% + 40px);
+  left: 50%;
+  translate: -50% 0;
+}
+.fader.horizontal .value-bubble {
+  bottom: calc(100% + 8px);
+  left: calc(var(--at) * 100%);
+  translate: -50% 0;
+}
+
+/* ---------------------------------------------------------------- one slider of a sound */
+.slider-column {
+  /* The name below the line. */
+  --foot: 34px;
+  display: grid;
+  isolation: isolate;
+  grid-template: var(--tap) minmax(0, 1fr) var(--foot) / minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
+}
+.slider-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  font: var(--type-value);
+  font-variant-numeric: tabular-nums;
+}
+/* The fader reaches over both; see Slider.tsx. */
+.slider-value,
+.slider-name {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.slider-value[data-zero],
+.slider-column[data-off] :is(.slider-value, .slider-name) {
+  color: var(--quiet);
+}
+/* Beside the number, which stays in the middle. */
+.slider-value .icon {
+  position: absolute;
+  left: calc(50% + 20px);
+  color: var(--quiet);
+}
+.slider-column .fader {
+  width: 100%;
+  height: auto;
+  background: transparent;
+}
+.slider-column .fader::before {
+  position: absolute;
+  inset: calc(-1 * var(--tap)) 0 calc(-1 * var(--foot) - 8px);
+  border-radius: var(--radius);
+  transition: background-color var(--fade);
+  content: '';
+}
+.slider-column .fader[data-dragging]::before {
+  background-color: var(--touch);
+  transition-duration: 0s;
+}
+.slider-name {
+  align-self: end;
+  font: var(--type-control);
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------- knob */
+.knob {
+  --ink: var(--ivory);
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  min-width: var(--tap-large);
+  border-radius: var(--radius);
+  touch-action: none;
+  cursor: grab;
+  transition: background-color var(--fade);
+}
+.knob[data-dragging] {
+  background-color: var(--touch);
+  transition-duration: 0s;
+  cursor: grabbing;
+}
+.knob[data-off] {
+  --ink: var(--engraved);
+}
+.knob-dial {
+  position: relative;
+  border-radius: 50%;
+}
+.knob-dial svg {
+  display: block;
+  width: var(--knob);
+  height: var(--knob);
+  overflow: visible;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5px;
+}
+.knob-dial svg * {
+  vector-effect: non-scaling-stroke;
+}
+.knob-dial .knob-way {
+  stroke: var(--engraved);
+  stroke-width: 1.5px;
+}
+.knob-mark {
+  stroke-linecap: round;
+}
+.knob-dial .knob-own {
+  fill: var(--ground);
+  stroke-width: 1.5px;
+}
+.knob-dial .knob-back {
+  stroke: var(--quiet);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5px;
+}
+/* Fingers reach it through the knob, which has to know first whether they came to turn it. */
+.knob-name {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  justify-content: center;
+  height: var(--tap);
+  margin-top: -26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  font: var(--type-dense);
+  line-height: 22px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.knob[data-off] .knob-name {
+  color: var(--quiet);
+}
+.knob .value-bubble {
+  bottom: calc(100% + 8px);
+  left: 50%;
+  translate: -50% 0;
+}
+
+/* ---------------------------------------------------------------- footswitch */
+.footswitch {
+  position: relative;
+  /* The ring stands 5 px from the edge of the unit, and the touch area begins 12 px before that. */
+  width: calc(100% + var(--pad));
+  height: var(--tap-large);
+  margin-left: calc(-1 * var(--pad));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+.footswitch:active,
+.footswitch[data-news] {
+  background-color: var(--touch);
+  transition-duration: 0s;
+}
+/* The signal goes on, 7 px clear of the ring. */
+.footswitch::after {
+  position: absolute;
+  top: calc(50% - 0.75px);
+  right: 0;
+  left: 62px;
+  height: 1.5px;
+  background: var(--engraved);
+  content: '';
+}
+.footswitch-ring {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  fill: none;
+  stroke: var(--ivory);
+  stroke-width: 1.75px;
+}
+.footswitch-past {
+  stroke: var(--engraved);
+  stroke-width: 1.5px;
+}
+.footswitch[aria-checked='false'] .footswitch-ring {
+  stroke: var(--engraved);
+}
+.footswitch .lamp {
+  position: absolute;
+  top: calc(50% - 5px);
+  left: 31px;
+  width: 10px;
+  height: 10px;
+}
+.footswitch .lamp::before {
+  inset: -10px;
+}
+.footswitch kbd {
+  position: absolute;
+  top: 8px;
+  left: 64px;
+  color: var(--quiet);
+  font: var(--type-second);
+  font-family: var(--hand);
+  line-height: 1;
+}
+
+/* ---------------------------------------------------------------- text field */
+.text-field,
+.field-box {
+  min-height: 52px;
+  border: 1px solid var(--engraved);
+  border-radius: 6px;
+  background: var(--body);
+  color: var(--ivory);
+  font: var(--type-text);
+}
+.text-field {
+  width: 100%;
+  padding: 0 14px;
+}
+textarea.text-field {
+  padding-block: 11px;
+}
+.text-field:focus,
+.field-box:focus-within {
+  outline: 2px solid var(--ivory);
+  outline-offset: -1px;
+}
+.field-box {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.field-box.large {
+  min-height: var(--tap-large);
+}
+.field-box > .icon {
+  margin-left: 16px;
+  color: var(--quiet);
+}
+.field-box input {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0 14px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.field-box.large input {
+  font: 400 24px/1 var(--read);
+}
+.text-field::placeholder,
+.field-box input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+:is(.text-field, .field-box input):disabled {
+  color: var(--engraved);
+}
+.field {
+  display: grid;
+  gap: 8px;
+  font: var(--type-control);
+}
+
+/* ---------------------------------------------------------------- lists */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: calc(100% + 26px + var(--pad));
+  min-height: var(--tap);
+  /* The touch colour reaches round the lamp, which hangs before the text. */
+  margin: 0 calc(-1 * var(--pad)) 0 -26px;
+  padding: 6px var(--pad) 6px 26px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  font: var(--type-control);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+.row > .lamp {
+  position: absolute;
+  top: calc(50% - 4px);
+  left: 7px;
+}
+.row:has(small) {
+  min-height: 60px;
+}
+.row:has(small) > .lamp {
+  top: 19px;
+}
+.row > .icon,
+.row-end {
+  color: var(--quiet);
+}
+.row-text {
+  flex: 1;
+  min-width: 0;
+}
+.row b {
+  display: block;
+  font: inherit;
+  line-height: 1.25;
+}
+.row small {
+  display: block;
+  margin-top: 1px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.row-end {
+  flex: none;
+  font: var(--type-second);
+}
+/* One of several: what could be is quieter than what is. */
+.row[data-choice]:not([data-current], [aria-checked='true']) b {
+  color: var(--choice);
+}
+.row:disabled {
+  cursor: default;
+}
+.row:disabled:active {
+  background-color: transparent;
+}
+.row:disabled :is(b, small, .icon) {
+  color: var(--engraved);
+}
+
+/* ---------------------------------------------------------------- menu and popover */
+.popover {
+  position: fixed;
+  z-index: var(--layer-popover);
+  top: 0;
+  left: 0;
+  max-width: calc(100vw - 24px);
+  border-radius: var(--radius);
+  background: var(--touch);
+  box-shadow: var(--shadow);
+  mask: none;
+  outline: none;
+  animation: open var(--open) ease-out;
+}
+@keyframes open {
+  from {
+    opacity: 0;
+  }
+}
+/* On this ground lines and rings need a little more. */
+.popover {
+  --hair: #5a6663;
+  --engraved: #87918e;
+  --body: #232a29;
+  --quiet: #b3bab7;
+  /* What is touched in it, one step up. */
+  --touch-up: #48534f;
+}
+.popover :is(.button:not(.answer, .second), .chooser button, .row):enabled:active {
+  background-color: var(--touch-up);
+}
+.popover .fader[data-dragging] {
+  background-color: var(--touch-up);
+}
+.menu {
+  min-width: 240px;
+  padding: 8px;
+}
+.menu .row {
+  width: 100%;
+  margin: 0;
+  padding: 6px 16px 6px 28px;
+}
+.menu .row > .icon {
+  margin-left: -14px;
+}
+.menu .row > .lamp {
+  left: 10px;
+}
+.menu .row:not(:first-child)[data-danger] {
+  margin-top: 13px;
+}
+.menu .row:not(:first-child)[data-danger]::before {
+  position: absolute;
+  inset: -7px 8px auto;
+  height: 1px;
+  background: var(--hair);
+  content: '';
+}
+:root[data-keyboard] .menu .row:focus-visible {
+  outline-offset: -2px;
+}
+.menu-group {
+  margin: 0;
+  padding: 14px 28px 4px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.menu.wide {
+  width: 816px;
+}
+.menu.wide > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.menu.wide .menu-group {
+  grid-column: 1 / -1;
+}
+/* Long lists are looked through, not read. */
+.menu.wide :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- sheet and side panel */
+.sheet-layer {
+  position: fixed;
+  z-index: var(--layer-sheet);
+  inset: calc(var(--top-bar) + 4px) 0 0;
+}
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--low) 72%, transparent);
+  animation: open var(--open) ease-out;
+}
+.sheet {
+  --inset: 36px;
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  background: var(--enamel);
+  outline: none;
+  animation: open var(--open) ease-out;
+}
+.sheet.right,
+.sheet.left {
+  inset-block: 0;
+  width: var(--sheet-width);
+  max-width: 100%;
+}
+.sheet.right {
+  right: 0;
+  border-left: 1px solid var(--hair);
+}
+.sheet.left {
+  left: 0;
+  border-right: 1px solid var(--hair);
+}
+/* It takes over the left edge of the window. */
+.sheet.left {
+  --inset: var(--edge);
+}
+.sheet.bottom {
+  inset-inline: 0;
+  bottom: 0;
+  max-height: 100%;
+  border-top: 1px solid var(--hair);
+}
+.panel-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 88px;
+  padding: 0 var(--margin) 0 var(--inset);
+}
+.panel-header h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font: var(--type-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel-header > .icon-button:first-child {
+  margin-left: calc(-1 * var(--pad));
+}
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--margin) 40px var(--inset);
+}
+.sheet-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  padding: 16px var(--margin) 20px var(--inset);
+  border-top: 1px solid var(--hair);
+}
+.side-panel {
+  --inset: 36px;
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--panel-width);
+  height: 100%;
+}
+/* The one thin line it stands behind. */
+.side-panel::before {
+  position: absolute;
+  inset: 8px auto 0 0;
+  width: 1px;
+  background: var(--hair);
+  content: '';
+}
+
+/* ---------------------------------------------------------------- small ones */
+.string-dot {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--low);
+  font-family: var(--hand);
+  font-weight: 600;
+  line-height: 1;
+}
+.stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.stepper output {
+  min-width: 64px;
+  font: var(--type-value);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.meter {
+  display: block;
+  flex: none;
+  height: 100%;
+}

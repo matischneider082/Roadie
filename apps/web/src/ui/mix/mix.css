@@ -1,0 +1,318 @@
+/*
+ * Every strip is laid out from the same few heights, so that names, faders and values stand in one line each, and one scale
+ * at the left serves them all. The heights are those of the desktop app.
+ */
+.mix {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+.desk {
+  /* From the edge of the text to the first strip. */
+  --first: 56px;
+  /* The middle of the name, and of the line below it. */
+  --name: 34px;
+  --about: 58px;
+  /* The ends of all faders, from above and from below. */
+  --above: 104px;
+  --below: 82px;
+  /* Before the text of a strip hangs its lamp. */
+  --lead: 26px;
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--margin) 0 var(--edge);
+}
+.desk:not([data-knobs='beside']) {
+  --above: 176px;
+  --below: 100px;
+  --knob: 50px;
+}
+.desk[data-knobs='narrow'] {
+  --below: 148px;
+}
+@media (max-width: 1399px) {
+  .desk {
+    --first: 48px;
+    --name: 28px;
+    --about: 50px;
+    --above: 88px;
+    --below: 70px;
+  }
+  .desk:not([data-knobs='beside']) {
+    --above: 160px;
+  }
+}
+.strips {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.strips * {
+  touch-action: inherit;
+}
+.strips :is(.fader, .knob, .knob *) {
+  touch-action: none;
+}
+/* What is scrolled out leaves softly, and a line says that Main is not one of them. */
+.strips[data-after] {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+.strips[data-before] {
+  mask-image: linear-gradient(90deg, transparent, #000 24px);
+}
+.strips[data-before][data-after] {
+  mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+.desk[data-scrolls] .strip.main::after {
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 1px;
+  background: var(--hair);
+  content: '';
+}
+.mix-empty {
+  margin: 56px 0 0 var(--lead);
+  font: var(--type-heading);
+}
+
+/* ---------------------------------------------------------------- the one scale */
+.mix-scale {
+  position: relative;
+  flex: none;
+  width: calc(var(--first) - var(--lead));
+  margin: var(--above) 0 var(--below);
+}
+.mix-scale span {
+  position: absolute;
+  right: -4px;
+  bottom: calc(var(--db) * 100%);
+  color: var(--quiet);
+  font: 500 15px/16px var(--hand);
+  translate: 0 50%;
+}
+
+/* ---------------------------------------------------------------- a strip */
+.strip {
+  position: relative;
+  flex: none;
+  width: var(--strip, 200px);
+}
+.strip.main {
+  width: 110px;
+}
+.strip[data-armed]::before {
+  position: absolute;
+  top: calc(var(--name) - 4px);
+  left: calc(var(--lead) - 19px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lamp);
+  box-shadow: 0 0 9px 1px color-mix(in srgb, var(--halo) 50%, transparent);
+  content: '';
+}
+.strip-name {
+  position: absolute;
+  top: calc(var(--name) - 26px);
+  right: 0;
+  left: calc(var(--lead) - 24px);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  height: calc(var(--about) - var(--name) + 40px);
+  margin: 0;
+  padding: 0 4px 0 24px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ivory);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+button.strip-name:active {
+  background: var(--touch);
+  transition-duration: 0s;
+}
+.strip.main .strip-name {
+  cursor: default;
+}
+.strip-name span:not(.player-dot) {
+  align-self: start;
+  min-width: 0;
+  padding-top: 13px;
+}
+.strip-name :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strip-name b {
+  font: 400 22px/26px var(--read);
+}
+:is(.strip[data-armed], .strip.main) .strip-name b {
+  font-weight: 500;
+}
+.strip-name small {
+  color: var(--quiet);
+  font: 400 15px/20px var(--read);
+}
+.strip[data-silent] .strip-name b {
+  color: var(--quiet);
+}
+@media (max-width: 1399px) {
+  .strip-name b {
+    font-size: 18px;
+  }
+}
+.desk:not([data-knobs='beside']) .strip:not(.main) .strip-name b {
+  font-size: 18px;
+}
+/* A name is worth more than the kind of instrument: here it has both lines, and one word leaves the second to the kind. */
+.desk[data-knobs='narrow'] .strip:not(.main) .strip-name {
+  padding-right: 0;
+  .player-dot {
+    display: none;
+  }
+  > span {
+    height: 58px;
+    padding-top: 15px;
+    margin-right: -5px;
+    overflow: hidden;
+  }
+  b {
+    display: -webkit-box;
+    font-size: 17px;
+    line-height: 22px;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  small {
+    padding-bottom: 20px;
+  }
+}
+
+/* ---------------------------------------------------------------- fader and meter */
+/* The line ends 3.5 px inside the fader, which is half of its handle. */
+.strip-level {
+  position: absolute;
+  top: calc(var(--above) - 3.5px);
+  bottom: calc(var(--below) - 3.5px);
+  left: calc(var(--lead) - 4px);
+  width: 84px;
+}
+.strip-level .fader {
+  width: 56px;
+}
+.strip-level .meter {
+  position: absolute;
+  inset: 3.5px auto auto 70.5px;
+  height: calc(100% - 7px);
+}
+.strip.main .meter {
+  left: 66px;
+}
+.strip-level > i {
+  position: absolute;
+  bottom: calc(3.5px + var(--db) * (100% - 7px));
+  left: 1px;
+  width: 82px;
+  height: 1px;
+  background: var(--hair);
+  opacity: 0.55;
+}
+.level-text {
+  position: absolute;
+  bottom: calc(var(--below) - 58px);
+  left: var(--lead);
+  height: 44px;
+  font: var(--type-value);
+  font-variant-numeric: tabular-nums;
+  line-height: 44px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.strip[data-silent] .level-text {
+  color: var(--quiet);
+}
+
+/* ---------------------------------------------------------------- pan, space, mute, solo */
+/* In a column of its own, as high as the fader and evenly spread. */
+.strip-side {
+  position: absolute;
+  top: calc(var(--above) - 8px);
+  bottom: calc(var(--below) - 10px);
+  left: calc(var(--lead) + min(var(--strip), 224px) - 112px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 80px;
+}
+.strip-knobs {
+  display: contents;
+}
+.strip .knob-name {
+  color: var(--choice);
+}
+.strip-switches {
+  display: flex;
+  flex-direction: column;
+}
+.strip-switches .button {
+  gap: 9px;
+  justify-content: flex-start;
+  width: 80px;
+  font: var(--type-dense);
+}
+/* The knobs side by side over the fader, mute and solo under it. */
+.desk:not([data-knobs='beside']) {
+  .strip-side {
+    display: contents;
+  }
+  .strip-knobs {
+    position: absolute;
+    top: calc(var(--about) + 20px);
+    left: calc(var(--lead) - 6px);
+    display: flex;
+  }
+  .strip-knobs .knob {
+    width: clamp(48px, var(--strip) / 2, 64px);
+    min-width: 0;
+  }
+  .strip-knobs .knob-name {
+    font-size: 16px;
+  }
+  .strip-switches {
+    position: absolute;
+    bottom: 0;
+    left: calc(var(--lead) - 14px);
+    flex-direction: row;
+  }
+  .strip-switches .button {
+    --pad: 0;
+    gap: 7px;
+    justify-content: flex-start;
+    width: 66px;
+    padding-left: 1px;
+    font-size: 16px;
+  }
+}
+/* One below the other, their lamps in the margin and the words under the name. */
+.desk[data-knobs='narrow'] {
+  .strip-switches {
+    flex-direction: column;
+  }
+  .strip-switches .button {
+    width: 88px;
+  }
+}

@@ -1,0 +1,139 @@
+/*
+ * The notes of a region, under the tracks. The first bar stands below that of the timeline, at `--side`; what is chosen for
+ * writing notes stands left of the keys, and the deeds are in the same line at the foot as those of a region.
+ */
+.editor {
+  /* From the left end of the drawing to the first bar; the editor knows. */
+  --gutter: 84px;
+  --left: max(calc(var(--side) - var(--gutter)), calc(var(--edge) + 146px));
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+/* The one line between the tracks and the notes. */
+.editor::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--hair);
+  content: '';
+}
+.editor-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+/* To pull the line up and down by. */
+.editor-handle {
+  position: absolute;
+  z-index: 2;
+  top: -24px;
+  left: calc(50% - 60px);
+  width: 120px;
+  height: 36px;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.editor-handle::before {
+  position: absolute;
+  top: 22.5px;
+  left: 36px;
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--engraved);
+  content: '';
+}
+
+/* ---------------------------------------------------------------- left of the keys */
+.editor-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  width: var(--left);
+  padding-left: var(--edge);
+}
+.editor-title {
+  align-self: stretch;
+  margin: 0 0 6px;
+  padding-top: 18px;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.editor-title b,
+.editor-title small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editor-title b {
+  font: var(--type-heading);
+}
+.editor-title small {
+  margin-top: 2px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+/* Beside the lane it opens. Its lamp hangs in the margin. */
+.button.editor-loudness {
+  margin: auto 0 16px calc(-1 * var(--pad) - 16px);
+}
+
+/* ---------------------------------------------------------------- the notes */
+.editor-notes {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+.editor-notes canvas {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+.editor-notes .playhead {
+  top: 4px;
+}
+.editor-empty {
+  position: absolute;
+  inset: 34px 0 80px var(--gutter);
+  display: grid;
+  place-items: center start;
+  margin: 0;
+  padding-left: 24px;
+  color: var(--quiet);
+  font: var(--type-heading);
+  pointer-events: none;
+}
+.editor .button.find-playhead.left {
+  left: 88px;
+}
+
+/* ---------------------------------------------------------------- at the foot */
+.editor-shown {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  width: var(--side);
+  padding-left: var(--edge);
+}
+@media (max-width: 1399px) {
+  .editor-shown {
+    gap: 0;
+    .button:not(.answer) {
+      font: var(--type-dense);
+    }
+    .button.answer {
+      min-width: 80px;
+      padding: 0 18px;
+    }
+  }
+}
+.editor .action-bar[role='toolbar'] {
+  margin-left: calc(-1 * var(--pad));
+}

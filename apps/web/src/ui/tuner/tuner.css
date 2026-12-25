@@ -1,0 +1,321 @@
+/*
+ * To be read from two metres away: the note in the middle of the window, over the band in the middle of the scale. Heights
+ * follow the space there is, in container units.
+ */
+.tuner {
+  /* The strings, which are the scale, and the room at their end for the words about them. */
+  --words: 128px;
+  --size-words: 22px;
+  /* From the middle of the note to what stands beside it. */
+  --beside: 234px;
+  --size-beside: 72px;
+  display: grid;
+  grid-template: 56px minmax(0, 1fr) clamp(334px, 46.5%, 480px) 34px / minmax(0, 1fr);
+  height: 100%;
+  padding: 0 var(--margin) 0 var(--edge);
+  container: tuner / size;
+}
+
+/* ---------------------------------------------------------------- who is being listened to */
+.tuner-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* It hangs in the margin. */
+.tuner-bar > .lamp {
+  position: absolute;
+  left: -19px;
+}
+.tuner-bar > div {
+  min-width: 0;
+}
+.tuner-bar p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tuner-source {
+  font: 400 18px/1.3 var(--read);
+}
+.tuner-unusual {
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.tuner-level {
+  flex: none;
+  width: 96px;
+  margin-left: 16px;
+  border-bottom: 2px solid var(--hair);
+}
+.tuner-level i {
+  display: block;
+  height: 0;
+  margin-bottom: -2px;
+  border-bottom: 2px solid var(--quiet);
+  scale: 0 1;
+  transform-origin: left;
+}
+.tuner-bar .button:first-of-type {
+  margin-left: auto;
+}
+
+/* ---------------------------------------------------------------- the note, how far it is off, and what to do */
+.tuner-target {
+  position: relative;
+  min-height: 0;
+  /* So that its middle is that of the window. */
+  margin-right: calc(var(--edge) - var(--margin));
+}
+.tuner-target :is(p, small) {
+  margin: 0;
+}
+/* The letter alone stands in the middle, over the band. */
+.tuner-note {
+  --ink: var(--ivory);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: var(--ink);
+  font: 400 min(40.5cqh, 420px) / 0.7 var(--read);
+  text-box: trim-both cap alphabetic;
+  translate: -50% -50%;
+}
+.tuner-note b {
+  display: block;
+  font-weight: inherit;
+}
+.tuner-note :is(i, sub) {
+  position: absolute;
+  left: calc(100% + 0.03em);
+  font-style: normal;
+  line-height: 0.72;
+}
+.tuner-note i {
+  top: 0;
+  font-size: 0.4em;
+}
+.tuner-note sub {
+  bottom: 0;
+  color: var(--quiet);
+  font-size: 44px;
+}
+/* Beside the middle of the note: what counts in one line, and what explains it below. */
+.tuner-cents,
+.tuner-instruction[data-beside-note] {
+  position: absolute;
+  top: calc(50% - var(--size-beside) / 2);
+}
+.tuner-cents {
+  right: calc(50% + var(--beside));
+  text-align: right;
+}
+.tuner-instruction[data-beside-note] {
+  left: calc(50% + var(--beside));
+  right: 0;
+}
+.tuner-instruction {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.tuner-instruction > div {
+  display: contents;
+}
+.tuner-cents b,
+.tuner-instruction p {
+  display: block;
+  font: 500 var(--size-beside) / 1 var(--read);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.tuner-cents b {
+  font-variant-numeric: tabular-nums;
+}
+.tuner-cents span,
+.tuner-instruction small {
+  display: block;
+  margin-top: 8px;
+  color: var(--quiet);
+  font: 400 26px/1.3 var(--read);
+  white-space: nowrap;
+}
+.tuner-instruction small {
+  order: 2;
+  white-space: normal;
+  text-wrap: balance;
+}
+.tuner-instruction[data-beside-note][data-long] p {
+  font-size: calc(var(--size-beside) * 0.7);
+  line-height: calc(1 / 0.7);
+}
+.tuner-instruction .tuner-string {
+  order: 1;
+  font-variant-numeric: tabular-nums;
+}
+.tuner-target[data-state='inTune'] :is(.tuner-note, .tuner-instruction p) {
+  color: var(--lamp);
+}
+
+/* ---------------------------------------------------------------- nothing is heard, or can be: the words have the place to themselves */
+.tuner-instruction:not([data-beside-note]),
+.tuner-trouble {
+  --size-beside: var(--size-name);
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  max-width: 1200px;
+  translate: 0 -50%;
+}
+.tuner-instruction:not([data-beside-note]) > div > p {
+  margin-left: -0.03em;
+  letter-spacing: -0.02em;
+}
+.tuner-instruction[data-with-button],
+.tuner-trouble {
+  --size-beside: calc(var(--size-name) * 0.68);
+}
+.tuner-instruction small[data-alone] {
+  color: var(--ivory);
+  font: 500 34px/1.25 var(--read);
+}
+.tuner-instruction .button {
+  order: 3;
+  margin-top: 18px;
+}
+.tuner-trouble h1 {
+  margin: 0 0 0 -0.03em;
+  font: 500 var(--size-beside) / 1.05 var(--read);
+  letter-spacing: -0.02em;
+}
+.tuner-target .tuner-trouble p {
+  max-width: 900px;
+  margin: 8px 0 18px;
+  color: var(--quiet);
+  font: var(--type-blurb);
+  text-wrap: pretty;
+}
+.tuner-trouble[data-late] {
+  animation: tuner-late 0.01s 0.6s backwards;
+}
+@keyframes tuner-late {
+  from {
+    visibility: hidden;
+  }
+}
+.tuner-trouble > div {
+  display: flex;
+  gap: 12px;
+}
+
+/* ---------------------------------------------------------------- the strings */
+.tuner-strings {
+  position: relative;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  /* As in drawScale.ts: room for "In tune" above the first one and for the end of the band below the last. */
+  padding: 38px 0 6px;
+  margin: 0 calc(-1 * var(--margin)) 0 calc(-1 * var(--edge));
+}
+.tuner-strings button {
+  margin: 0 calc(var(--margin) - var(--pad)) 0 calc(var(--edge) - var(--pad));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+.tuner-strings button:active {
+  background-color: var(--touch);
+  transition-duration: 0s;
+}
+.tuner-strings canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.tuner-foot {
+  margin: 0;
+  align-self: center;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+
+/* ---------------------------------------------------------------- settings */
+.tuner-settings {
+  width: 480px;
+  padding: 24px 28px 16px 32px;
+}
+.tuner-settings h2 {
+  margin: 0 0 10px;
+  font: var(--type-second);
+  color: var(--quiet);
+}
+.tuner-explain {
+  margin: 10px 0 14px;
+  color: var(--quiet);
+  font: var(--type-second);
+  line-height: 1.4;
+}
+.tuner-inputs {
+  margin-bottom: 14px;
+}
+.tuner-tunings {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline: calc(-1 * var(--pad));
+  margin-bottom: 16px;
+}
+.tuner-tunings .button:not([data-here]) {
+  color: var(--choice);
+}
+.tuner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 72px;
+  font: var(--type-control);
+}
+.tuner-row small {
+  display: block;
+  margin-top: 3px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+
+/* ---------------------------------------------------------------- less room */
+@media (max-width: 1399px) {
+  .tuner {
+    --words: 111px;
+    --size-words: 19px;
+    --beside: 176px;
+    --size-beside: 56px;
+    grid-template-rows: 52px minmax(0, 1fr) clamp(334px, 46.5%, 480px) 32px;
+  }
+  .tuner-cents span,
+  .tuner-instruction small {
+    margin-top: 6px;
+    font-size: 21px;
+  }
+  .tuner-instruction[data-with-button],
+  .tuner-trouble {
+    --size-beside: 48px;
+  }
+  .tuner-target .tuner-trouble p {
+    margin: 4px 0 12px;
+  }
+  .tuner-instruction .button {
+    margin-top: 14px;
+  }
+  /* What the 300 of the large window are here. */
+  .tuner-note {
+    font-size: 236px;
+  }
+}

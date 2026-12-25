@@ -1,0 +1,16 @@
+[package]
+name = "rh-dsp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rh-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# Decodes the recordings inside instrument packs. Small, no dependencies, works in the browser.
+claxon = "0.4"
+
+[dev-dependencies]
+rh-lab.workspace = true

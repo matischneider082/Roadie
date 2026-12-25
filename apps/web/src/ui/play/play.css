@@ -1,0 +1,740 @@
+.play {
+  /* As in tokens.css, but of this view, which is narrower beside a panel. */
+  --column: calc(61.8cqw - 29px);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.sound {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px var(--margin) 0 var(--edge);
+}
+.sound-body {
+  position: relative;
+  display: grid;
+  flex: 1;
+  /* The sliders begin a little before the right half, so that the first number stands in it. */
+  grid-template-columns: calc(var(--column) - var(--edge) - 60px) minmax(0, 1fr);
+  gap: 52px;
+  min-height: 0;
+}
+
+/* ---------------------------------------------------------------- the name */
+.sound-title {
+  display: grid;
+  flex: none;
+  grid-template: var(--name-line) 46px / minmax(0, 1fr) auto;
+  gap: 0 20px;
+  align-items: center;
+  --name-line: var(--size-name);
+}
+/* As wide as the shelves, also over the board, so that the arrows stay where the finger is. */
+.sound-title {
+  width: calc(var(--column) - var(--edge) - 60px);
+}
+.sound-title h1 {
+  align-self: end;
+  margin: 0 0 -0.2em -0.03em;
+  /* Room for what hangs below the line, such as a g, which would be cut off otherwise. */
+  padding-bottom: 0.2em;
+  overflow: hidden;
+  font: 500 var(--name-line) / 1 var(--read);
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sound-steps {
+  display: flex;
+  gap: 4px;
+  margin-right: -18px;
+}
+.sound-steps button {
+  display: grid;
+  place-items: center;
+  width: var(--tap-large);
+  height: var(--tap-large);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+.sound-steps button:active {
+  background-color: var(--touch);
+  transition-duration: 0s;
+}
+.sound-title p {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  color: var(--quiet);
+  font: var(--type-blurb);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sound-title p.sound-loading {
+  overflow: visible;
+}
+.sound-hint {
+  display: none;
+}
+/* Its button is higher than the row and reaches out of it, where nothing else can be touched. */
+.sound-title p.sound-unheard {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: 0;
+  overflow: visible;
+  color: var(--ivory);
+}
+.sound-unheard span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sound-unheard .button {
+  flex: none;
+}
+.track-menu {
+  justify-self: end;
+  font: var(--type-dense);
+}
+
+/* ---------------------------------------------------------------- the song that is played along with */
+.pinned {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 32px;
+  height: 56px;
+}
+.pinned-song {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, auto) auto;
+  align-content: center;
+  column-gap: 10px;
+  min-width: 120px;
+  height: 100%;
+  margin-left: calc(-1 * var(--pad));
+  padding: 0 var(--pad);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+.pinned-song:active {
+  background-color: var(--touch);
+  transition-duration: 0s;
+}
+.pinned-song :is(b, span) {
+  grid-column: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pinned-song b {
+  font: var(--type-item);
+}
+.pinned-song span {
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.pinned-song .icon {
+  grid-area: 1 / 2;
+  align-self: center;
+  color: var(--quiet);
+}
+.pinned-parts {
+  flex: none;
+}
+.pinned p {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--quiet);
+  font: 400 17px/1.25 var(--read);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.pinned > .button {
+  flex: none;
+}
+.pinned > .button + .button {
+  margin-left: -20px;
+}
+.sound[data-pinned] {
+  --size-name: 76px;
+}
+
+/* How far the recordings are, drawn where it moves nothing. */
+.sound-loading i {
+  position: absolute;
+  inset: auto auto -7px 0;
+  width: 260px;
+  height: 1.5px;
+  background: var(--engraved);
+}
+/* The names of the units stand close below it. */
+.sound[data-pinned][data-shows='board'] .sound-loading i {
+  bottom: -2px;
+}
+.sound-loading i::after,
+.sound-tile[data-loading]::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2.5px;
+  background: var(--ivory);
+  scale: var(--share) 1;
+  transform-origin: left;
+  transition: scale 0.2s linear;
+  content: '';
+}
+.sound-tile[data-loading]::after {
+  inset: auto var(--pad) 5px 26px;
+  height: 1.5px;
+  background: var(--quiet);
+}
+/* Of the one that is on, the line under its large name says it. */
+.sound-tile[data-loading][data-current]::after {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- shelves */
+.sound-picker {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.sound-picker > .chooser {
+  flex: none;
+}
+.sound-shelf {
+  flex: 1;
+  min-height: 0;
+  /* Room for the lamps, which hang before the names, and for the touch colour round them. */
+  margin: 4px calc(-1 * var(--pad)) 0 -26px;
+  padding: 0 var(--pad) 12px 26px;
+}
+.sound-shelf.scrolls {
+  padding-bottom: 28px;
+}
+.sound-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* So that the touch areas meet and do not overlap: 26 px before a name and 12 after it. */
+  gap: 0 38px;
+}
+.sound-tiles.own {
+  grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
+}
+.sound-tiles .row {
+  min-height: 50px;
+}
+.sound-tile b {
+  overflow: hidden;
+  font: var(--type-list);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sound-tile[data-current] b {
+  font: var(--type-list-current);
+}
+.own-tile {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.own-tile .sound-tile {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  margin-right: 0;
+}
+.own-tile > .button {
+  margin-right: calc(-1 * var(--pad));
+  color: var(--quiet);
+}
+.shelf-empty {
+  /* All of it shows, also in the lowest window. */
+  margin-bottom: -28px;
+  padding-top: clamp(2px, 3vh - 18px, 20px);
+}
+.shelf-empty p {
+  max-width: 600px;
+  margin: 0 0 8px;
+  color: var(--quiet);
+  font: var(--type-blurb);
+}
+.shelf-empty b {
+  color: var(--ivory);
+  font-weight: 500;
+}
+.shelf-empty div {
+  display: flex;
+  gap: 12px;
+  margin-left: calc(-1 * var(--pad));
+}
+.naming {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 20px;
+}
+.naming label {
+  display: grid;
+  gap: 8px;
+  font: var(--type-control);
+}
+.naming .text-field {
+  width: 300px;
+}
+.naming .button {
+  height: 52px;
+}
+
+/* Stations on the left with the way in by song above them, the sounds of the chosen one on the right. */
+.sound-shelf.along {
+  display: grid;
+  grid-template-columns: minmax(216px, 0.46fr) minmax(0, 1fr);
+  gap: 24px;
+  padding-bottom: 0;
+}
+.along-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+/* Looks like the field it opens. */
+.which-song {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--engraved);
+  border-radius: 6px;
+  background: var(--body);
+  color: var(--quiet);
+  font: 400 18px/1 var(--read);
+  text-align: left;
+  cursor: text;
+}
+.which-song:active {
+  background: var(--touch);
+}
+.stations {
+  flex: 1;
+  min-height: 0;
+  margin-left: calc(-1 * var(--pad));
+}
+.stations button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  height: 54px;
+  padding: 0 var(--pad);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--choice);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+.stations button:active {
+  background-color: var(--touch);
+  transition-duration: 0s;
+}
+.stations :is(b, span) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stations b {
+  border-bottom: 2px solid transparent;
+  font: var(--type-control);
+  line-height: 22px;
+}
+.stations button[aria-checked='true'] b {
+  border-color: var(--ivory);
+  color: var(--ivory);
+}
+.stations span {
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.along-sounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 0 38px;
+  margin-right: calc(-1 * var(--pad));
+  padding: 0 var(--pad) 24px 26px;
+}
+/* The name and at the end of its line the part; what to play has the whole line below. */
+.along-sounds .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: baseline;
+  gap: 0 12px;
+  min-height: 62px;
+  padding-block: 9px 6px;
+}
+.along-sounds .row-text {
+  display: contents;
+}
+.along-sounds .row small {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.along-sounds .row:has(> .icon) {
+  grid-template-columns: 24px minmax(0, 1fr);
+}
+.along-sounds .row > .icon {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.along-sounds .row:has(> .icon) small {
+  grid-column: 2;
+}
+.along-sounds .row b {
+  font: 400 20px/1.2 var(--read);
+}
+.along-sounds .row[data-current] b {
+  font-weight: 500;
+}
+.along-sounds .row > .lamp {
+  top: 18px;
+}
+
+/* ---------------------------------------------------------------- which song */
+.song-search {
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+  padding: 16px var(--margin) 0 var(--edge);
+}
+.song-field {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.song-count {
+  margin: 0;
+  padding: 14px 0 10px;
+  color: var(--quiet);
+  font: var(--type-blurb);
+}
+.song-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  grid-auto-rows: 64px;
+  align-content: start;
+  gap: 0 24px;
+  margin-left: calc(-1 * var(--pad));
+  padding-bottom: 24px;
+}
+.song-results > button {
+  display: grid;
+  grid-template: auto auto / minmax(0, 1fr) auto;
+  align-content: center;
+  column-gap: 12px;
+  padding: 0 var(--pad);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+.song-results > button:active,
+/* The one that Enter takes. */
+.song-field:has(input:focus) ~ .song-results > [data-marked] {
+  background-color: var(--touch);
+  transition-duration: 0s;
+}
+.song-results > button > :is(b, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.song-results b {
+  grid-column: 1 / -1;
+  font: 500 20px/1.25 var(--read);
+}
+.song-results :is(span, small) {
+  color: var(--quiet);
+  font: 400 16px/1.3 var(--read);
+}
+.song-results small {
+  font: 500 16px/1.3 var(--hand);
+}
+.song-results > .ask-for-song {
+  grid-template: auto / auto minmax(0, 1fr);
+}
+.ask-for-song > .icon {
+  align-self: center;
+}
+.song-results > .ask-for-song > span {
+  color: var(--ivory);
+  font: var(--type-control);
+  line-height: 1.3;
+}
+.ask-for-song small {
+  display: block;
+  overflow: hidden;
+  font: var(--type-second);
+  text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------- six sliders */
+.macros {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  min-height: 0;
+  /* They begin beside the name, not below it. */
+  margin: calc(-1 * var(--size-name) - 38px) -8px 0 0;
+  padding-bottom: 14px;
+}
+.macro {
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------------- neck and keys */
+.surface {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  height: var(--surface);
+}
+.surface-bar {
+  position: relative;
+  display: grid;
+  flex: none;
+  /* Above the canvas, which reaches a little under this line with the names of touched notes. */
+  z-index: 1;
+  grid-template-columns: auto minmax(0, 1fr) calc(100cqw - var(--column) - var(--margin));
+  gap: 32px;
+  align-items: center;
+  height: var(--tap);
+  padding: 0 var(--margin) 0 var(--edge);
+  pointer-events: none;
+}
+.surface-bar > * {
+  pointer-events: auto;
+}
+.surface-bar .guitar-state {
+  justify-self: start;
+}
+.typing-hint {
+  margin: 0;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.surface-bar[data-options] {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+.surface-bar[data-options] .chord small {
+  display: none;
+}
+.surface-options {
+  display: flex;
+  gap: 8px;
+  margin-right: calc(-1 * var(--pad));
+}
+.neck {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  margin-top: -10px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.no-track {
+  flex: 1;
+  padding: 64px var(--margin) 0 var(--edge);
+}
+.no-track h1 {
+  margin: 0;
+  font: 500 calc(var(--size-name) * 0.7) / 1.05 var(--read);
+  letter-spacing: -0.02em;
+}
+.no-track p {
+  margin: 12px 0 28px;
+  color: var(--quiet);
+  font: var(--type-blurb);
+}
+
+/* ---------------------------------------------------------------- less room */
+@media (max-width: 1399px) {
+  .sound {
+    padding-top: 0;
+  }
+  .sound-body {
+    grid-template-columns: calc(var(--column) - var(--edge) - 48px) minmax(0, 1fr);
+    gap: 44px;
+  }
+  .sound-title {
+    grid-template-rows: var(--name-line) 42px;
+    width: calc(var(--column) - var(--edge) - 48px);
+  }
+  .sound[data-shows='board'] .sound-loading i {
+    bottom: -2px;
+  }
+  /* Higher than its row, so it reaches up, where there is room. */
+  .track-menu {
+    align-self: end;
+    padding-top: 6px;
+  }
+  .sound-picker .chooser {
+    --pad: 10px;
+  }
+  .sound-picker .chooser button {
+    --pad: 10px;
+    font: var(--type-dense);
+  }
+  .sound-tiles .row {
+    min-height: 48px;
+  }
+  /* Two lines of a sound, its name and what to play with it, are all there is room for. */
+  .sound-shelf.along {
+    grid-template-columns: 176px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .along-sounds {
+    gap: 0 38px;
+    /* Room for the lamp of the first column. */
+    padding-left: 18px;
+  }
+  .along-sounds .row {
+    min-height: 56px;
+    padding-block: 7px 8px;
+  }
+  .along-sounds .row > .lamp {
+    top: 15px;
+  }
+  .along-sounds .row b {
+    overflow: hidden;
+    font-size: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .along-sounds .row small {
+    line-height: 1.2;
+  }
+  .sound[data-pinned] {
+    --size-name: 54px;
+  }
+  /* No line is high enough for the track, so it stands beside the arrows. */
+  .sound[data-pinned] .sound-title {
+    grid-template: 'name track steps' 64px 'about about about' 30px / minmax(0, 1fr) auto auto;
+    gap: 0 8px;
+  }
+  .sound[data-pinned] h1 {
+    grid-area: name;
+    align-self: center;
+  }
+  .sound[data-pinned] .sound-steps {
+    grid-area: steps;
+  }
+  .sound[data-pinned] .sound-title p {
+    grid-area: about;
+  }
+  /* Clear of the names of the units. */
+  .sound[data-pinned][data-shows='board'] .sound-title p {
+    align-self: start;
+  }
+  .sound[data-pinned] .track-menu {
+    grid-area: track;
+    align-self: center;
+    margin-right: 0;
+    padding-top: 0;
+  }
+  .sound[data-pinned] .macros {
+    margin-top: -90px;
+  }
+  .pinned {
+    gap: 20px;
+    height: var(--tap);
+  }
+  .pinned p {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  .surface-bar {
+    gap: 20px;
+  }
+}
+@media (min-width: 1400px) and (max-height: 839px) {
+  .sound {
+    padding-top: 0;
+  }
+  .sound[data-pinned] {
+    --size-name: 64px;
+  }
+}
+/*
+ * With the panel for asking open there is no room for all of it, and the panel is where sounds come from
+ * now. The name, the sliders or the board, and the neck stay; the shelves come back with the space.
+ */
+@container view (max-width: 1120px) {
+  .sound-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sound-title {
+    width: auto;
+  }
+  .sound-picker {
+    display: none;
+  }
+  .macros,
+  .sound[data-pinned] .macros {
+    margin: 0 -30px;
+  }
+  /* The room is for the title. */
+  .pinned {
+    gap: 12px;
+  }
+  .pinned > .button + .button {
+    margin-left: 0;
+  }
+  .pinned-parts.chooser,
+  .pinned-parts.chooser button {
+    --pad: 12px;
+  }
+  .pinned p {
+    display: none;
+  }
+  .pinned p + .button {
+    margin-left: auto;
+  }
+  .sound-blurb:has(+ .sound-hint) {
+    display: none;
+  }
+  .sound-hint {
+    display: inline;
+  }
+}

@@ -1,0 +1,110 @@
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Button, type ButtonProps } from './Button';
+import type { IconName } from './icons';
+import { Popover, type Anchor } from './Popover';
+import { Row } from './Row';
+
+export interface MenuItem {
+  label: string;
+  onSelect: () => void;
+  icon?: IconName;
+  /** A second, smaller line. */
+  detail?: string;
+  /** Makes the item one of a choice; the one in use has a lamp. */
+  checked?: boolean;
+  /** Takes something away, so it stands apart from the others. */
+  danger?: boolean;
+  disabled?: boolean;
+  /** The heading it stands under, together with its neighbours of the same group. */
+  group?: string;
+}
+
+export interface MenuProps {
+  label: string;
+  items: readonly MenuItem[];
+  anchor: Anchor;
+  /** Side by side, for a list too long for the height of the screen. */
+  columns?: 1 | 2;
+  onClose: () => void;
+}
+
+/** A list of actions next to what opened it. Render it only while it is open. */
+export function Menu({ label, items, anchor, columns = 1, onClose }: MenuProps) {
+  const isChoice = items.some((item) => item.checked !== undefined);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    list.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, []);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const to = {
+      ArrowDown: (at + 1) % buttons.length,
+      ArrowUp: (Math.max(at, 0) - 1 + buttons.length) % buttons.length,
+      Home: 0,
+      End: buttons.length - 1,
+    }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    buttons[to]?.focus();
+  };
+
+  return (
+    <Popover anchor={anchor} onClose={onClose} label={label} role="menu" className={columns === 2 ? 'menu wide' : 'menu'}>
+      <div ref={list} onKeyDown={onKeyDown} role="presentation">
+        {items.map((item, i) => (
+          <Fragment key={item.label}>
+            {item.group !== undefined && item.group !== items[i - 1]?.group && <h3 className="menu-group">{item.group}</h3>}
+            <Row
+              role={isChoice ? 'menuitemradio' : 'menuitem'}
+              icon={item.icon}
+              detail={item.detail}
+              current={isChoice ? Boolean(item.checked) : undefined}
+              aria-checked={isChoice ? Boolean(item.checked) : undefined}
+              disabled={item.disabled}
+              data-danger={item.danger || undefined}
+              onClick={() => {
+                onClose();
+                item.onSelect();
+              }}
+            >
+              {item.label}
+            </Row>
+          </Fragment>
+        ))}
+      </div>
+    </Popover>
+  );
+}
+
+export interface MenuButtonProps extends Omit<ButtonProps, 'opens'> {
+  /** Read aloud, for the menu, and for the button if that has no text. */
+  label: string;
+  items: readonly MenuItem[];
+  columns?: 1 | 2;
+}
+
+/** A word that opens a menu. */
+export function MenuButton({ label, items, columns, children, ...rest }: MenuButtonProps) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        {...rest}
+        ref={button}
+        opens={children !== undefined}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        aria-label={children === undefined ? label : undefined}
+        className={`${children === undefined ? 'icon-button ' : ''}${rest.className ?? ''}`}
+        onClick={() => setOpen(!isOpen)}
+      >
+        {children}
+      </Button>
+      {isOpen && <Menu label={label} items={items} columns={columns} anchor={button} onClose={() => setOpen(false)} />}
+    </>
+  );
+}

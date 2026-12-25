@@ -1,0 +1,723 @@
+/* ---------------------------------------------------------------- the first line, around 40 px */
+.top-bar {
+  /* Song, transport, bar and beat, tempo; then from the middle of the window on: cycle, click, undo; the volume. */
+  display: grid;
+  flex: none;
+  grid-template-columns: 166px 366px 136px calc(var(--column) - 729px) 1fr 196px;
+  align-items: center;
+  height: var(--top-bar);
+  padding: 8px var(--margin) 0 var(--edge);
+}
+.top-bar > * {
+  grid-row: 1;
+}
+/* Seen from the stool: a line along the edge of the window while a take is running. */
+.top-bar[data-recording]::before {
+  position: fixed;
+  z-index: var(--layer-toast);
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--record);
+  content: '';
+}
+
+.song {
+  grid-column: 1;
+  min-width: 0;
+  margin: 0;
+}
+.song-button {
+  height: var(--tap-large);
+  margin-left: calc(-1 * var(--pad));
+  padding: 0 0 0 var(--pad);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+:is(.song-button, .transport-button, .tempo-button, .guitar-button):enabled:active {
+  background-color: var(--touch);
+  transition-duration: 0s;
+}
+.song :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.song b {
+  font: var(--type-item);
+  line-height: 24px;
+}
+.song small {
+  color: var(--quiet);
+  font: var(--type-second);
+}
+
+.transport {
+  display: flex;
+  grid-column: 2;
+  gap: 8px;
+}
+.transport-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap-large);
+  height: var(--tap-large);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+.play-button[data-running] {
+  color: var(--lamp);
+}
+.play-button {
+  position: relative;
+}
+.play-button[data-running]::before {
+  position: absolute;
+  inset: 8px;
+  background: var(--glow);
+  opacity: 0.6;
+  content: '';
+}
+.play-button .icon {
+  position: relative;
+}
+.record-button {
+  color: var(--record);
+}
+/* About to: the ring blinks with the count. */
+.record-button[data-armed] circle + circle {
+  animation: blink 0.8s steps(2, jump-none) infinite;
+}
+@keyframes blink {
+  from {
+    opacity: 0;
+  }
+}
+.record-place {
+  display: flex;
+}
+.record-place .record-start {
+  height: var(--tap-large);
+  color: var(--quiet);
+}
+.record-start .icon {
+  width: 16px;
+  height: 16px;
+  margin-left: -16px;
+}
+.record-start .icon path {
+  stroke-width: 2.25;
+}
+.capture-button {
+  height: var(--tap-large);
+  margin-left: -10px;
+}
+
+.position {
+  grid-column: 3;
+  color: var(--ivory);
+  font: var(--type-bar);
+  font-variant-numeric: tabular-nums;
+}
+.top-bar[data-recording] .position {
+  color: var(--record);
+}
+.tempo-place {
+  display: flex;
+  grid-column: 4;
+  align-items: center;
+  gap: 8px;
+}
+.tempo-button {
+  height: var(--tap-large);
+  margin-left: calc(-1 * var(--pad));
+  padding: 0 var(--pad);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  font: 500 20px / 24px var(--hand);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+.tempo-button span {
+  display: block;
+}
+.tempo-button small {
+  color: var(--quiet);
+  font-size: 15px;
+}
+.tempo-button span + span {
+  color: var(--quiet);
+  font-size: 17px;
+  line-height: 20px;
+}
+/* A guest may only read it. */
+.tempo-button:disabled {
+  cursor: default;
+}
+
+/* The word "Cycle" stands 16 px into the right half, its lamp before it. */
+.toggles {
+  display: flex;
+  grid-column: 5;
+  align-items: center;
+}
+.toggles .switch + .switch {
+  margin-left: 8px;
+}
+.toggles .icon-button {
+  margin-left: 4px;
+}
+.toggles .switch + .icon-button {
+  margin-left: 16px;
+}
+.toggles .button:not(.icon-button) {
+  gap: 9px;
+}
+
+.master {
+  grid-column: 6;
+  height: var(--tap-large);
+}
+/* Its line lies under those of the meter. */
+.master .fader {
+  --line: calc(50% + 8px);
+}
+.master-meter {
+  position: absolute;
+  top: 15px;
+  right: 2.5px;
+  left: 2.5px;
+  height: 2px;
+  background: var(--hair);
+}
+.master-meter + .master-meter {
+  top: 20px;
+}
+.master-meter::before {
+  position: absolute;
+  inset: 0;
+  background: var(--quiet);
+  scale: var(--level, 0) 1;
+  transform-origin: left;
+  content: '';
+}
+.master-meter[data-hot]::before {
+  background: var(--lamp);
+}
+.master .fader.horizontal .value-bubble {
+  top: calc(100% + 4px);
+  bottom: auto;
+}
+
+/* ---------------------------------------------------------------- the chord */
+.chord {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+}
+.chord b {
+  color: var(--quiet);
+  font: var(--type-chord);
+}
+.chord[data-held] b {
+  color: var(--ivory);
+}
+.chord small {
+  overflow: hidden;
+  color: var(--quiet);
+  font: 400 18px/1 var(--read);
+  text-overflow: ellipsis;
+}
+.line-end .chord b {
+  font-size: 28px;
+}
+
+/* ---------------------------------------------------------------- the second line, around 100 px */
+.second-row {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 24px;
+  height: var(--second-row);
+  padding: 4px var(--margin) 0 var(--edge);
+}
+.second-row > * {
+  flex: none;
+}
+/* A word there stands below "Cycle". */
+.view-line {
+  position: absolute;
+  left: calc(var(--column) + 16px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* A deed, and set apart from the places before it. */
+.view-line .chooser + .button {
+  margin-left: 14px;
+}
+.line-end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: calc(-1 * var(--pad));
+  margin-left: auto;
+}
+/* Notices and the people have the room that is left. */
+.second-row > .notice-place {
+  flex: 0 1 calc(var(--column) - var(--edge) - 250px);
+  min-width: 0;
+}
+.notice-place > * {
+  width: 100%;
+}
+
+/* ---------------------------------------------------------------- the guitar */
+.guitar-state {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--tap);
+  margin: 0;
+  font: var(--type-control);
+}
+.guitar-button {
+  gap: 9px;
+  padding: 0 var(--pad);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+.guitar-state span {
+  overflow: hidden;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+}
+/* Nothing is wrong, there is only no guitar. */
+.guitar-state:not([data-kind='ok']) span {
+  color: var(--quiet);
+}
+.guitar-state[data-kind='todo'] span {
+  color: var(--ivory);
+}
+
+/* ---------------------------------------------------------------- what the guitar plays, at the foot of a view */
+.neck-strip {
+  display: flex;
+  flex: none;
+  height: 72px;
+}
+.neck-strip > div {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  /* The canvas begins 8 px before the nut. */
+  width: calc(var(--side) - 8px);
+  padding: 0 10px 0 calc(var(--edge) - 17px - var(--pad));
+}
+.neck-strip .chord b {
+  font-size: 28px;
+}
+.neck-strip canvas {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+/* ---------------------------------------------------------------- tempo and time signature */
+.tempo-editor {
+  width: 472px;
+  padding: 24px;
+}
+.tempo-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.text-field.tempo-field {
+  flex: 1;
+  width: 0;
+  height: 76px;
+  font: var(--type-bar);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+/* As large as a pad has to be that is hit in time. */
+.tap-pad {
+  width: 100%;
+  height: 96px;
+  margin-top: 16px;
+  border: 1px solid var(--engraved);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  font: var(--type-view);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.tap-pad:active {
+  background-color: var(--touch-up);
+  transition-duration: 0s;
+}
+.time-signature {
+  margin-top: 18px;
+}
+.time-signature h3 {
+  margin: 0;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.time-signature .chooser {
+  justify-content: space-between;
+}
+.click-settings {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0 20px;
+  margin: 10px 0 -8px;
+  padding-left: 18px;
+}
+.click-settings .row {
+  grid-column: 1 / -1;
+}
+.click-settings > span {
+  font: var(--type-control);
+}
+.click-volume {
+  height: 52px;
+}
+
+/* ---------------------------------------------------------------- what the app has to say */
+.notice {
+  position: fixed;
+  z-index: var(--layer-toast);
+  top: calc(var(--top-bar) + 2px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(720px, 100% - 380px, max(300px, var(--notice-room, 100%)));
+  min-height: 52px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--touch);
+  box-shadow: var(--shadow);
+  color: var(--ivory);
+  font: 400 18px/1.3 var(--read);
+  text-align: left;
+  cursor: pointer;
+  animation: open var(--open) ease-out;
+}
+/* In the free part of the second line; see SecondRow.tsx. */
+.notice.at-right {
+  right: var(--notice-right, var(--margin));
+}
+.notice.at-left {
+  left: var(--edge);
+}
+.notice.narrowed {
+  max-width: calc(100vw - var(--sheet-width) - 2 * var(--margin));
+}
+.notice.trouble {
+  padding: 2px 6px 2px 20px;
+}
+.notice.trouble > .icon {
+  flex: none;
+}
+/* Drawn a little lower than it can be touched, so that it does not fill the notice. */
+.notice.trouble .button.answer {
+  border: 5px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Nothing else stands there, so that it needs no body. */
+@media (min-width: 1100px) and (min-height: 560px) {
+  .notice.in-line {
+    justify-content: center;
+    min-height: var(--tap);
+    text-align: center;
+    text-wrap: balance;
+  }
+  .notice.in-line:not(.pedal-notice) {
+    font: 500 18px/1.25 var(--read);
+  }
+  /* A long sentence and a button in one line. */
+  .notice.in-line.trouble {
+    gap: 12px;
+    font: 500 18px/1.2 var(--hand);
+    text-align: left;
+  }
+  .notice.in-line:not(.app:has(.notice:not(.pedal-notice)) .pedal-notice) {
+    /* Its middle is that of the words beside it. */
+    top: calc(var(--top-bar) + var(--second-row) - var(--tap) / 2);
+    width: var(--notice-room);
+    max-width: none;
+    padding: 0 8px;
+    background: none;
+    box-shadow: none;
+    translate: 0 -50%;
+  }
+}
+
+/* ---------------------------------------------------------------- recording is about to start */
+.record-overlay {
+  position: absolute;
+  z-index: var(--layer-overlay);
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 72px var(--margin) 0 var(--edge);
+  background: var(--enamel);
+  pointer-events: none;
+}
+.record-overlay[data-over-neck] {
+  bottom: var(--surface);
+}
+.record-overlay .button {
+  margin-top: 32px;
+  pointer-events: auto;
+}
+.record-overlay p {
+  margin: 0;
+  color: var(--quiet);
+  font: var(--type-blurb);
+}
+.record-overlay .waiting {
+  margin-bottom: 10px;
+  color: var(--ivory);
+  font: 500 clamp(52px, 5vw, 76px) / 1.05 var(--read);
+  letter-spacing: -0.02em;
+}
+/* As large as the window allows. */
+.record-overlay.counting {
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.count {
+  /* The height of a figure is 0.7 of its size, and 28 px stay clear above and below. */
+  font: 500 min((100vh - var(--top-bar) - var(--second-row) - 56px) / 0.7, 74vw) / 0.72 var(--hand);
+  text-box: trim-both cap alphabetic;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- start screen */
+.start-screen {
+  position: fixed;
+  z-index: var(--layer-start);
+  inset: 0;
+  background: var(--enamel);
+}
+/* The strings lie where they will be played: the first 0.42 of their distance below the top of the board. */
+.start-strings {
+  position: absolute;
+  top: calc(100% - var(--surface) + var(--tap) + 16px + 0.42 * var(--pitch));
+  left: var(--nut);
+  width: calc(100% - var(--nut));
+  height: 1px;
+  overflow: visible;
+}
+.start-strings line {
+  translate: 0 calc(var(--at) * var(--pitch));
+}
+.start-screen[data-plucked] .start-strings line {
+  animation: pluck 0.5s ease-out;
+}
+.start-strings line:nth-child(even) {
+  animation-delay: 0.04s;
+}
+@keyframes pluck {
+  10% {
+    transform: translateY(5px);
+  }
+  25% {
+    transform: translateY(-4px);
+  }
+  40% {
+    transform: translateY(3px);
+  }
+  60% {
+    transform: translateY(-2px);
+  }
+}
+.start-button,
+.start-screen > .start-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0 var(--margin) 0 var(--edge);
+  border: 0;
+  background: transparent;
+  color: var(--ivory);
+  text-align: left;
+  cursor: pointer;
+}
+:root[data-keyboard] .start-button:focus-visible {
+  outline-offset: -8px;
+}
+.start-text strong,
+.start-text h1 {
+  display: block;
+  margin: 0 0 0 -0.03em;
+  font: 500 var(--size-name) / 1 var(--read);
+  letter-spacing: -0.02em;
+}
+.start-button .start-text {
+  margin-top: calc(var(--top-bar) + var(--second-row));
+}
+.start-text > span {
+  display: block;
+  margin-top: 10px;
+  color: var(--quiet);
+  font: var(--type-blurb);
+}
+/* On the line over the neck, where the guitar will say how it is. */
+.start-hint {
+  position: absolute;
+  bottom: calc(var(--surface) - var(--tap));
+  display: flex;
+  align-items: center;
+  height: var(--tap);
+  color: var(--quiet);
+  font: 400 18px/1.3 var(--read);
+}
+.start-screen > .start-text {
+  padding-top: 140px;
+  cursor: default;
+}
+.start-screen > .start-text h1 {
+  font-size: calc(var(--size-name) * 0.7);
+}
+.start-text p {
+  max-width: 760px;
+  margin: 16px 0 28px;
+  color: var(--quiet);
+  font: var(--type-blurb);
+}
+.start-text p b {
+  color: var(--ivory);
+  font-weight: 500;
+}
+.broken {
+  padding: 64px var(--margin) 0 var(--edge);
+}
+.broken h1 {
+  margin: 0;
+  font: 500 44px/1.15 var(--read);
+  letter-spacing: -0.01em;
+}
+.broken p {
+  margin: 12px 0 28px;
+  color: var(--quiet);
+  font: var(--type-blurb);
+}
+.start-actions {
+  display: flex;
+  gap: 16px;
+}
+
+/* ---------------------------------------------------------------- smaller windows */
+@media (max-width: 1399px) {
+  .top-bar {
+    grid-template-columns: 116px 338px 122px calc(var(--column) - 625px) 1fr 170px;
+    padding-top: 6px;
+  }
+  .transport {
+    gap: 1px;
+  }
+  .capture-button {
+    margin-left: -3px;
+  }
+  .toggles .switch + .switch {
+    margin-left: 0;
+  }
+  .toggles .switch + .icon-button {
+    margin-left: 4px;
+  }
+  .toggles .icon-button {
+    margin-left: 0;
+  }
+  .second-row {
+    gap: 12px;
+    padding-top: 2px;
+  }
+  .view-line {
+    left: calc(100vw - 578px);
+    gap: 4px;
+  }
+  /* From the last view to the first word of the line that a view has here. */
+  .second-row > .notice-place {
+    flex-basis: calc(100vw - 578px - 252px);
+    margin-left: 4px;
+  }
+  .line-end {
+    gap: 4px;
+  }
+  .neck-strip .chord b {
+    font-size: 24px;
+  }
+}
+/* Just wide enough for the large sizes: the words of the second line move together. */
+@media (min-width: 1400px) and (max-width: 1479px) {
+  .view-line,
+  .line-end {
+    gap: 4px;
+  }
+  .view-line .chooser + .button {
+    margin-left: 0;
+  }
+}
+@media (min-width: 1100px) and (max-width: 1399px) {
+  .notice.in-line.trouble {
+    padding: 0 4px;
+  }
+  .notice.in-line.trouble > .icon {
+    display: none;
+  }
+  /* The sentence needs the room, so the answer is only a word here. */
+  .notice.in-line.trouble .button.answer {
+    min-width: var(--tap);
+    padding: 0 8px;
+    border: 0;
+    background: none;
+    color: var(--ivory);
+  }
+}
+@media (max-width: 799px), (max-height: 559px) {
+  .notice {
+    top: 8px;
+    max-width: calc(100vw - 28px);
+  }
+}

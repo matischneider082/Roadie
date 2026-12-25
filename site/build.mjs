@@ -1,0 +1,448 @@
+#!/usr/bin/env node
+/**
+ * Makes the website from docs/guide, docs/develop and this folder. The result is in site/dist.
+ *
+ *   node site/build.mjs                        everything, as it is published
+ *     --play <folder>                          the built browser app, usually apps/web/dist, served under play/
+ *     --instruments <folder>                   recorded instruments to put beside it, usually assets/instruments
+ *     --lenient                                warn, instead of stopping, when the app or a linked file is missing
+ *
+ * It stops with a list when a link, a picture or a heading that is linked to does not exist, when a picture
+ * has no description, or when a page would need anything its Content-Security-Policy forbids.
+ */
+import MarkdownIt from 'markdown-it';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPOSITORY = 'https://github.com/matischneider082/Roadie';
+const HOME = 'https://matischneider082.github.io/Roadie/';
+const BOOKS = [
+  { folder: 'docs/guide', to: 'guide', name: 'Guide', edit: true },
+  { folder: 'docs/develop', to: 'develop', name: 'Developers', edit: true },
+];
+/** What pages may load: this website's own files and nothing else. */
+const POLICY = [
+  "default-src 'none'",
+  "img-src 'self'",
+  "style-src 'self'",
+  "font-src 'self'",
+  "script-src 'self'",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+
+const site = dirname(fileURLToPath(import.meta.url));
+const root = resolve(site, '..');
+const dist = join(site, 'dist');
+
+const option = (name) => {
+  const at = process.argv.indexOf(name);
+  return at < 0 ? undefined : resolve(process.argv[at + 1] ?? '');
+};
+const lenient = process.argv.includes('--lenient');
+const wrong = [];
+const doubtful = [];
+/** Something that may be missing while you write, but not when the site is published. */
+const unlessLenient = (message) => (lenient ? doubtful : wrong).push(message);
+
+const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const unixPath = (path) => path.split(sep).join('/');
+const read = (path) => readFileSync(join(root, path), 'utf8');
+
+// ---------------------------------------------------------------- files that pages use
+
+/** Served path -> version, for every file that was copied. */
+const copied = new Map();
+function copy(from, to) {
+  if (!copied.has(to)) {
+    const bytes = readFileSync(join(root, from));
+    mkdirSync(dirname(join(dist, to)), { recursive: true });
+    writeFileSync(join(dist, to), bytes);
+    copied.set(to, createHash('sha256').update(bytes).digest('hex').slice(0, 8));
+  }
+  return to;
+}
+
+/** Width and height, so that a page does not jump when its pictures arrive. */
+function pictureSize(path) {
+  const b = readFileSync(join(root, path));
+  if (b.toString('latin1', 1, 4) === 'PNG') return [b.readUInt32BE(16), b.readUInt32BE(20)];
+  if (b.toString('latin1', 8, 12) === 'WEBP') {
+    const kind = b.toString('latin1', 12, 16);
+    if (kind === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+    if (kind === 'VP8L') {
+      const bits = b.readUInt32LE(21);
+      return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1];
+    }
+    if (kind === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+  }
+  const box = /viewBox="[\d.]+ [\d.]+ ([\d.]+) ([\d.]+)"/.exec(b.toString('utf8'));
+  if (box) return [Number(box[1]), Number(box[2])];
+  throw new Error(`${path}: not a picture this script knows`);
+}
+
+/** From one page to a file or another page, both as served paths. */
+function link(from, to) {
+  const path = posix.relative(posix.dirname(from), to.replace(/index\.html$/, '')) || '.';
+  return to.endsWith('/index.html') || to === 'index.html' ? `${path}/`.replace(/^\.\/$/, './') : path;
+}
+
+// ---------------------------------------------------------------- Markdown
+
+const markdown = new MarkdownIt({ html: false });
+
+const plain = (tokens) =>
+  tokens
+    .map((t) => (t.type === 'text' || t.type === 'code_inline' ? t.content : t.type === 'softbreak' ? ' ' : t.children ? plain(t.children) : ''))
+    .join('');
+
+/** The same names GitHub gives to headings, so that links work in both places. */
+function nameHeading(text, taken) {
+  const base = text.toLowerCase().trim().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
+  let name = base;
+  for (let n = 1; taken.has(name); n++) name = `${base}-${n}`;
+  taken.add(name);
+  return name;
+}
+
+const rules = markdown.renderer.rules;
+rules.heading_open = (tokens, i, _options, env) => {
+  const { tag } = tokens[i];
+  if (tag === 'h1') return '<h1>';
+  const text = plain(tokens[i + 1].children);
+  const id = nameHeading(text, env.ids);
+  env.sections.push({ heading: text, id, text: '' });
+  return `<${tag} id="${id}"><a href="#${id}">`;
+};
+rules.heading_close = (tokens, i) => (tokens[i].tag === 'h1' ? '</h1>\n' : `</a></${tokens[i].tag}>\n`);
+rules.table_open = () => '<div class="table"><table>\n';
+rules.table_close = () => '</table></div>\n';
+
+/** `> [!NOTE]` and its relatives, which GitHub also draws as boxes. */
+const BOXES = { NOTE: 'Good to know', TIP: 'Tip', IMPORTANT: 'Important', WARNING: 'Careful', CAUTION: 'Careful' };
+markdown.core.ruler.after('inline', 'boxes', ({ tokens }) => {
+  tokens.forEach((token, i) => {
+    if (token.type !== 'blockquote_open') return;
+    const first = tokens[i + 2];
+    const kind = /^\[!([A-Z]+)\]\s*$/.exec(first?.children?.[0]?.content ?? '')?.[1];
+    if (!BOXES[kind]) return;
+    first.children.splice(0, first.children[1]?.type === 'softbreak' ? 2 : 1);
+    let depth = 0;
+    const close = tokens.slice(i).find((t) => (depth += t.nesting) === 0);
+    token.type = 'box_open';
+    token.info = kind;
+    close.type = 'box_close';
+  });
+});
+rules.box_open = (tokens, i) => {
+  const kind = tokens[i].info;
+  return `<aside class="box ${kind.toLowerCase()}"><p class="box-title">${BOXES[kind]}</p>\n`;
+};
+rules.box_close = () => '</aside>\n';
+
+/** Where a link in a Markdown file leads on the website. */
+function resolveLink(target, env) {
+  if (/^[a-z]+:/i.test(target)) return target;
+  const [path, hash] = target.split('#');
+  const tail = hash === undefined ? '' : `#${hash}`;
+  if (path === '') return tail;
+  const file = posix.normalize(posix.join(posix.dirname(env.source), decodeURI(path)));
+  const page = pages.find((p) => p.source === file.replace(/\/$/, '/README.md') || p.source === posix.join(file, 'README.md'));
+  if (page) return link(env.to, page.to) + tail;
+  if (file.startsWith('..')) wrong.push(`${env.source}: ${target} leads out of the repository`);
+  else if (!existsSync(join(root, file))) unlessLenient(`${env.source}: ${target} does not exist`);
+  const kind = file.endsWith('/') || (existsSync(join(root, file)) && statSync(join(root, file)).isDirectory()) ? 'tree' : 'blob';
+  return `${REPOSITORY}/${kind}/main/${file}${tail}`;
+}
+rules.link_open = (tokens, i, options, env, self) => {
+  tokens[i].attrSet('href', resolveLink(tokens[i].attrGet('href'), env));
+  return self.renderToken(tokens, i, options);
+};
+
+rules.image = (tokens, i, _options, env) => {
+  const token = tokens[i];
+  const alt = plain(token.children);
+  const file = posix.normalize(posix.join(posix.dirname(env.source), decodeURI(token.attrGet('src'))));
+  if (!alt) wrong.push(`${env.source}: ${file} has no description`);
+  if (!existsSync(join(root, file))) {
+    unlessLenient(`${env.source}: the picture ${file} does not exist`);
+    return `<span class="missing">${escape(alt)}</span>`;
+  }
+  // Drawings become part of the page, so that they use its typeface.
+  if (file.endsWith('.svg')) return `<span class="drawing">${read(file).replace(/<\?xml.*?\?>\s*/, '')}</span>`;
+  const [width, height] = pictureSize(file);
+  const to = link(env.to, copy(file, `pictures/${basename(file)}`));
+  return `<a class="picture" href="${to}"><img src="${to}" alt="${escape(alt)}" width="${width}" height="${height}" loading="lazy" decoding="async"></a>`;
+};
+
+// ---------------------------------------------------------------- the two books
+
+const pages = [];
+for (const book of BOOKS) {
+  const index = markdown.parse(read(`${book.folder}/README.md`), {});
+  // The lists of links in README.md are the table of contents.
+  book.groups = [];
+  index.forEach((token, i) => {
+    if (token.type === 'heading_open' && token.tag === 'h2') book.groups.push({ name: plain(index[i + 1].children), pages: [] });
+    if (token.type !== 'inline' || index[i - 2]?.type !== 'list_item_open') return;
+    const first = token.children.find((t) => t.type === 'link_open')?.attrGet('href');
+    if (first && /^[\w-]+\.md$/.test(first)) book.groups.at(-1).pages.push(first);
+  });
+  const listed = book.groups.flatMap((g) => g.pages);
+  const there = readdirSync(join(root, book.folder)).filter((f) => f.endsWith('.md') && f !== 'README.md');
+  for (const file of there) if (!listed.includes(file)) wrong.push(`${book.folder}/README.md does not list ${file}`);
+  book.pages = ['README.md', ...listed.filter((file) => there.includes(file) || wrong.push(`${book.folder}/README.md lists ${file}, which does not exist`) < 0)].map((file) => {
+    const source = `${book.folder}/${file}`;
+    const name = file === 'README.md' ? '' : file.replace(/\.md$/, '/');
+    return { book, source, file, to: `${book.to}/${name}index.html` };
+  });
+  pages.push(...book.pages);
+}
+
+const shorten = (text, most) => (text.length <= most ? text : `${text.slice(0, text.lastIndexOf(' ', most))} ...`);
+
+for (const page of pages) {
+  const env = { source: page.source, to: page.to, ids: new Set(), sections: [{ heading: '', id: '', text: '' }] };
+  const tokens = markdown.parse(read(page.source), env);
+  const h1 = tokens.findIndex((t) => t.type === 'heading_open' && t.tag === 'h1');
+  if (h1 !== 0) wrong.push(`${page.source} does not start with a title`);
+  page.title = plain(tokens[1].children);
+  page.description = shorten(plain(tokens.find((t, i) => t.type === 'inline' && tokens[i - 1].type === 'paragraph_open' && plain(t.children)).children), 160);
+  // A box that begins with "**Coming.**" says that something is not in Roadie yet. The contents and the
+  // front page (at `<!-- coming name-of-the-page -->`) then say so too. Take the box out when it is there.
+  page.coming = /^> \*\*Coming\.\*\*/m.test(read(page.source));
+  if (page.coming) doubtful.push(`${page.source} is marked as coming`);
+  page.tokens = tokens;
+  page.env = env;
+}
+
+// ---------------------------------------------------------------- pages
+
+rmSync(dist, { recursive: true, force: true });
+mkdirSync(dist, { recursive: true });
+for (const file of readdirSync(join(site, 'assets'), { recursive: true, withFileTypes: true })) {
+  if (!file.isFile()) continue;
+  const path = unixPath(relative(root, join(file.parentPath, file.name)));
+  copy(path, path.replace(/^site\//, ''));
+}
+// This website has the typeface in it as well, so its licence goes along.
+copy('assets/fonts/OFL.txt', 'assets/fonts/OFL.txt');
+copy('assets/brand/icon.svg', 'icon.svg');
+copy('assets/brand/icon-180.png', 'icon-180.png');
+const versioned = (from, to) => `${link(from, to)}?v=${copied.get(to)}`;
+
+function shell({ to, title, description, body, kind, scripts }) {
+  const here = (path) => (path === to ? ' aria-current="page"' : '');
+  const inBook = (book) => (to.startsWith(`${book.to}/`) ? ' aria-current="true"' : '');
+  const address = HOME + (to === '404.html' ? '' : to.replace(/index\.html$/, ''));
+  const picture = existsSync(join(site, 'pictures/social.png')) ? HOME + copy('site/pictures/social.png', 'pictures/social.png') : '';
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${POLICY}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escape(title)}</title>
+<meta name="description" content="${escape(description)}">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#212726">
+<link rel="canonical" href="${address}">
+<meta property="og:title" content="${escape(title)}">
+<meta property="og:description" content="${escape(description)}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${address}">${picture && `\n<meta property="og:image" content="${picture}">\n<meta name="twitter:card" content="summary_large_image">`}
+<link rel="icon" href="${link(to, 'icon.svg')}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="${link(to, 'icon-180.png')}">
+<link rel="preload" href="${link(to, 'assets/fonts/barlow-400.woff2')}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${link(to, 'assets/fonts/barlow-500.woff2')}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${versioned(to, 'assets/style.css')}">
+${scripts.map((s) => `<script type="module" src="${versioned(to, `assets/${s}`)}"></script>`).join('\n')}
+</head>
+<body class="${kind}">
+<a class="skip" href="#main">Skip to the text</a>
+<header class="bar">
+<a class="home" href="${link(to, 'index.html')}"${here('index.html')}><img src="${link(to, 'icon.svg')}" alt="" width="36" height="36"> Roadie</a>
+<nav aria-label="Website">
+${BOOKS.map((b) => `<a href="${link(to, `${b.to}/index.html`)}"${inBook(b)}>${b.name}</a>`).join('\n')}
+<a class="code" href="${REPOSITORY}">GitHub</a>
+<a class="play" href="${link(to, 'play/index.html')}">Play</a>
+</nav>
+</header>
+${body}
+<footer class="foot">
+<p>Roadie is free to use, change and share, with credit and not for commercial purposes, under the <a href="${REPOSITORY}/blob/main/LICENSE">PolyForm Noncommercial License</a>. The typeface is Barlow, under the <a href="${link(to, 'assets/fonts/OFL.txt')}">SIL Open Font License</a>. <a href="${REPOSITORY}/blob/main/THIRD_PARTY.md">What others made</a>.</p>
+<p>This Roadie has nothing to do with the Roadie tuners by Band Industries, which only share the name. Not connected with Band Industries, Zivix and its Jamstik guitars, Rockstar Games, Take-Two Interactive, Anthropic or any artist. The names of stations, songs and games only say what a sound goes with. Roadie contains no music, recordings or artwork of theirs.</p>
+<p>This website sets no cookies, counts nobody and loads nothing from anywhere else.</p>
+</footer>
+</body>
+</html>
+`;
+}
+
+const written = new Map();
+function write(to, html) {
+  mkdirSync(dirname(join(dist, to)), { recursive: true });
+  writeFileSync(join(dist, to), html);
+  written.set(to, html);
+}
+
+const search = [];
+for (const page of pages) {
+  const { book, env, tokens } = page;
+  let html = markdown.renderer.render(tokens, markdown.options, env);
+  // What the search looks through: the text under each heading.
+  let section = 0;
+  tokens.forEach((t, i) => {
+    if (t.type === 'heading_open' && t.tag !== 'h1') section++;
+    else if (t.type === 'inline' && tokens[i - 1].type !== 'heading_open') env.sections[section].text += ` ${plain(t.children)}`;
+  });
+  const url = page.to.replace(/index\.html$/, '');
+  if (page.file !== 'README.md') search.push(...env.sections.map((s) => [page.title, s.heading, url + (s.id && `#${s.id}`), s.text.trim()]).filter((s) => s[1] || s[3]));
+
+  const at = book.pages.indexOf(page);
+  const step = (other, rel, word) => (other ? `<a rel="${rel}" href="${link(page.to, other.to)}"><small>${word}</small> ${escape(other.title)}</a>` : '<span></span>');
+  const item = (p) => `<li><a href="${link(page.to, p.to)}"${p === page ? ' aria-current="page"' : ''}>${escape(p.title)}${p.coming ? ' <small>coming</small>' : ''}</a></li>`;
+  const groups = book.groups
+    .filter((g) => g.pages.length)
+    .map((g) => `<h2>${escape(g.name)}</h2>\n<ul>\n${g.pages.map((f) => book.pages.find((p) => p.file === f)).filter(Boolean).map(item).join('\n')}\n</ul>`)
+    .join('\n');
+  const body = `<div class="book">
+<search class="search" id="search" data-root="${link(page.to, 'index.html')}" hidden>
+<label for="wanted">Search the ${book.name === 'Guide' ? 'guide' : 'docs'}</label>
+<input id="wanted" type="search" autocomplete="off" spellcheck="false">
+<div id="found" aria-live="polite"></div>
+</search>
+<main id="main" class="text">
+<a class="to-contents" href="#contents">All pages</a>
+${html}<p class="edit"><a href="${REPOSITORY}/edit/main/${page.source}">Improve this page on GitHub</a></p>
+<nav class="steps" aria-label="Next pages">${step(book.pages[at - 1], 'prev', 'Before')}${step(book.pages[at + 1], 'next', 'Next')}</nav>
+</main>
+<nav class="contents" id="contents" aria-label="${book.name}">
+<p><a href="${link(page.to, book.pages[0].to)}"${at === 0 ? ' aria-current="page"' : ''}>${escape(book.pages[0].title)}</a></p>
+${groups}
+</nav>
+</div>`;
+  const title = at === 0 ? `${page.title}` : `${page.title}: Roadie ${book.name === 'Guide' ? 'guide' : 'for developers'}`;
+  write(page.to, shell({ to: page.to, title, description: page.description, body, kind: 'docs', scripts: ['search.js'] }));
+}
+writeFileSync(join(dist, 'search.json'), JSON.stringify(search));
+
+/** Pages written by hand: `<!-- title -->`, `<!-- description -->`, then what goes between header and footer. */
+function handmade(file, to, scripts) {
+  const text = read(`site/pages/${file}`);
+  const [, title, description] = /^<!--\s*(.+?)\s*-->\s*<!--\s*(.+?)\s*-->/.exec(text);
+  const body = text
+    .replace(/^(<!--.*?-->\s*){2}/, '')
+    .replace(/<!-- coming ([\w-]+) -->/g, (_, name) => (pages.find((p) => p.file === `${name}.md`)?.coming ? '<small class="soon">coming</small>' : ''))
+    .replace(/<!-- drawing (\S+) -->/g, (_, path) => read(path))
+    .replace(/<img src="pictures\/([\w.-]+)"/g, (whole, name) => {
+      const path = `site/pictures/${name}`;
+      if (!existsSync(join(root, path))) {
+        unlessLenient(`site/pages/${file}: the picture ${path} does not exist`);
+        return whole;
+      }
+      const [width, height] = pictureSize(path);
+      return `<img src="${link(to, copy(path, `pictures/${name}`))}" width="${width}" height="${height}" decoding="async"`;
+    });
+  write(to, shell({ to, title, description, body, kind: file.replace('.html', ''), scripts }));
+}
+handmade('front.html', 'index.html', ['neck.js']);
+handmade('404.html', '404.html', []);
+// GitHub shows 404.html at whatever address was asked for, so its links must not be relative.
+const lost = written.get('404.html').replace(/(href|src)="(?!https?:|#)([^"]*)"/g, (_, a, path) => `${a}="${new URL(path, HOME).pathname}"`);
+writeFileSync(join(dist, '404.html'), lost);
+
+writeFileSync(
+  join(dist, 'sitemap.xml'),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...written.keys()]
+    .filter((to) => to !== '404.html')
+    .map((to) => `<url><loc>${HOME}${to.replace(/index\.html$/, '')}</loc></url>`)
+    .join('\n')}\n</urlset>\n`,
+);
+// Without this file GitHub would run the result through a site generator of its own.
+writeFileSync(join(dist, '.nojekyll'), '');
+
+// ---------------------------------------------------------------- the app itself
+
+const app = option('--play');
+if (app && existsSync(join(app, 'index.html'))) {
+  // The licences of what others made have to be published with it. scripts/build-wasm.mjs writes them.
+  if (!existsSync(join(app, 'licences.txt'))) unlessLenient(`The browser app in ${app} has no licences.txt. Run npm run build in apps/web again.`);
+  cpSync(app, join(dist, 'play'), { recursive: true });
+  const packs = option('--instruments');
+  if (packs && existsSync(packs)) {
+    const files = readdirSync(packs).filter((f) => /\.rhpack$|\.json$|\.md$/.test(f));
+    mkdirSync(join(dist, 'play/instruments'), { recursive: true });
+    for (const file of files) cpSync(join(packs, file), join(dist, 'play/instruments', file));
+  }
+} else if (app) wrong.push(`There is no built browser app in ${app}. Run npm run build in apps/web first.`);
+else unlessLenient('The browser app is not included. Add --play apps/web/dist.');
+
+// ---------------------------------------------------------------- checks
+
+const anchors = (html) => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+for (const [to, html] of written) {
+  for (const [, raw] of html.matchAll(/\s(?:href|src)="([^"]*)"/g)) {
+    const target = raw.replace(/&amp;/g, '&');
+    if (/^[a-z]+:/i.test(target)) {
+      if (!/^https:/.test(target)) wrong.push(`${to}: ${target} is not a safe address`);
+      continue;
+    }
+    const url = new URL(target, `https://x/${to}`);
+    let file = decodeURI(url.pathname).slice(1);
+    if (file === '' || file.endsWith('/')) file += 'index.html';
+    if (file.startsWith('play/') && !existsSync(join(dist, 'play'))) continue;
+    if (!existsSync(join(dist, file))) wrong.push(`${to}: ${target} leads nowhere`);
+    else if (url.hash && written.has(file) && !anchors(written.get(file)).has(decodeURIComponent(url.hash.slice(1)))) {
+      wrong.push(`${to}: ${target}: there is no such heading`);
+    }
+  }
+  const own = html.replace(/<meta[^>]*>/g, '');
+  if (/<(?:script|img|link rel="(?:stylesheet|preload|icon)")[^>]*(?:src|href)="https?:/.test(own)) wrong.push(`${to}: loads something from another website`);
+  if (/<style|\sstyle="|\son[a-z]+="|<script(?![^>]*src=)/.test(own)) wrong.push(`${to}: has styles or script inside the page, which its policy forbids`);
+  if (/<img(?![^>]*\salt=)/.test(own)) wrong.push(`${to}: a picture has no alt text`);
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  if (new Set(ids).size !== ids.length) wrong.push(`${to}: the same id twice: ${ids.filter((id, i) => ids.indexOf(id) !== i).join(', ')}`);
+}
+// The front door on GitHub is checked too, although it is not a page here.
+const readme = read('README.md');
+for (const [, , path] of readme.matchAll(/(\]\(|(?:src|href)=")([^)"#\s]+)/g)) {
+  if (!/^https?:/.test(path) && !existsSync(join(root, decodeURI(path)))) unlessLenient(`README.md: ${path} does not exist`);
+}
+// What the guide says about the stations has to be what is in the app.
+const presets = readdirSync(join(root, 'crates/rh-dsp/presets')).flatMap((file) => {
+  const list = JSON.parse(read(`crates/rh-dsp/presets/${file}`));
+  return Array.isArray(list) ? list.filter((entry) => entry.layers) : [];
+});
+const nameOf = new Map(presets.map((sound) => [sound.id, sound.name]));
+const playAlong = read('docs/guide/play-along.md');
+const silent = new Set();
+for (const station of JSON.parse(read('crates/rh-session/data/stations.json'))) {
+  const row = playAlong.split('\n').find((line) => line.startsWith(`| ${station.name} |`));
+  if (!row) unlessLenient(`docs/guide/play-along.md has no row for ${station.name}`);
+  for (const { preset } of row ? station.sounds : []) {
+    const name = nameOf.get(preset);
+    if (!name) silent.add(preset);
+    else if (!row.includes(name)) unlessLenient(`docs/guide/play-along.md, ${station.name}: ${name} is missing`);
+  }
+}
+if (silent.size) unlessLenient(`stations.json names sounds that are not in crates/rh-dsp/presets: ${[...silent].join(', ')}`);
+// Nothing about the computer or the person this was written on.
+const PRIVATE = /[A-Z]:[\\/]Users[\\/]|\/(?:home|Users)\/[a-z]|[\w.+-]+@[\w-]+\.[a-z]{2,}/;
+for (const [name, text] of [['README.md', readme], ...pages.map((p) => [p.source, read(p.source)]), ...written]) {
+  const found = PRIVATE.exec(text.replace(/(?:https:\/\/)[^\s")]*/g, ''));
+  if (found) wrong.push(`${name}: looks private: ${found[0]}`);
+}
+
+let total = 0;
+for (const file of readdirSync(dist, { recursive: true, withFileTypes: true })) if (file.isFile()) total += statSync(join(file.parentPath, file.name)).size;
+if (total > 1e9) wrong.push(`The website is ${Math.round(total / 1e6)} MB. GitHub Pages takes at most 1 GB.`);
+
+for (const message of doubtful) console.warn(`  not yet: ${message}`);
+for (const message of wrong) console.error(`  WRONG: ${message}`);
+console.log(`${written.size} pages, ${Math.round(total / 1e3)} kB, ${wrong.length} mistakes, in ${unixPath(relative(process.cwd(), dist)) || '.'}`);
+process.exitCode = wrong.length ? 1 : 0;

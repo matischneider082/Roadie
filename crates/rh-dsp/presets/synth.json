@@ -1,0 +1,88 @@
+[
+  {
+    "id": "velvet-strings",
+    "name": "Velvet Strings",
+    "category": "pads",
+    "blurb": "Silky string section to hold behind a song.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.63, "spread": 0.72, "sub": 0, "noise": 0.05, "cutoff": 0.52, "resonance": 0.04, "envAmount": 0.16, "attackMs": 190, "decayMs": 1200, "sustain": 0.85, "releaseMs": 1100, "vibrato": 0.3 }, "level": 1, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "synth", "shape": 0.6, "spread": 0.5, "sub": 0, "noise": 0, "cutoff": 0.46, "resonance": 0.04, "envAmount": 0.12, "attackMs": 320, "decayMs": 1200, "sustain": 0.85, "releaseMs": 1500, "vibrato": 0.22 }, "level": 0.3, "transpose": 12, "pan": 0 }
+    ],
+    "shape": { "amp": "tape", "low": 0, "mid": 0.1, "midHz": 700, "high": 0.05, "squash": 0, "room": 0.42, "width": 0.62 },
+    "motion": "chorus",
+    "macros": [0.5, 0.15, 0.25, 0.5, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.6, "expression": 0.45 },
+    "gainDb": -3.6
+  },
+  {
+    "id": "warm-analog-pad",
+    "name": "Warm Analog Pad",
+    "category": "pads",
+    "blurb": "Thick, dark pad for long, slow chords.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.74, "spread": 0.55, "sub": 0.3, "noise": 0, "cutoff": 0.36, "resonance": 0.12, "envAmount": 0.22, "attackMs": 260, "decayMs": 1800, "sustain": 0.7, "releaseMs": 1600, "vibrato": 0 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "shape": { "amp": "tape", "low": 0, "mid": 0, "midHz": 900, "high": 0, "squash": 0.15, "room": 0.15, "width": 0.66 },
+    "motion": "chorus",
+    "macros": [0.5, 0.25, 0.3, 0.4, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.6, "expression": 0.4 },
+    "gainDb": -0.3
+  },
+  {
+    "id": "glass-pad",
+    "name": "Glass Pad",
+    "category": "pads",
+    "blurb": "Clear, airy pad that leaves room for a voice.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.2, "spread": 0.5, "sub": 0, "noise": 0, "cutoff": 0.62, "resonance": 0.05, "envAmount": 0.1, "attackMs": 140, "decayMs": 2200, "sustain": 0.6, "releaseMs": 2400, "vibrato": 0 }, "level": 1, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "synth", "shape": 0.05, "spread": 0.7, "sub": 0, "noise": 0.08, "cutoff": 0.68, "resonance": 0.05, "envAmount": 0.15, "attackMs": 30, "decayMs": 1500, "sustain": 0.25, "releaseMs": 2600, "vibrato": 0 }, "level": 0.34, "transpose": 12, "pan": 0 }
+    ],
+    "shape": { "amp": "none", "low": 0, "mid": 0, "midHz": 900, "high": 0.1, "squash": 0, "room": 0.25, "width": 0.7 },
+    "motion": "chorus",
+    "macros": [0.5, 0, 0.35, 0.6, 0.1, 0.55],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.65, "expression": 0.4 },
+    "gainDb": -2.7
+  },
+  {
+    "id": "swell-pad",
+    "name": "Swell Pad",
+    "category": "pads",
+    "blurb": "Pad that rises and falls with how your strings ring.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.58, "spread": 0.65, "sub": 0.18, "noise": 0.04, "cutoff": 0.45, "resonance": 0.08, "envAmount": 0.3, "attackMs": 420, "decayMs": 1500, "sustain": 0.9, "releaseMs": 900, "vibrato": 0.1 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "shape": { "amp": "tape", "low": 0, "mid": 0, "midHz": 900, "high": 0, "squash": 0, "room": 0.2, "width": 0.68 },
+    "motion": "phaser",
+    "macros": [0.5, 0.2, 0.25, 0.55, 0.12, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.45, "expression": 0.7 },
+    "gainDb": -1.5
+  },
+  {
+    "id": "mellow-lead",
+    "name": "Mellow Lead",
+    "category": "leads",
+    "blurb": "Smooth singing lead that follows every bend.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.4, "spread": 0.12, "sub": 0.15, "noise": 0, "cutoff": 0.44, "resonance": 0.12, "envAmount": 0.22, "attackMs": 14, "decayMs": 900, "sustain": 0.85, "releaseMs": 320, "vibrato": 0.3 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "shape": { "amp": "tweed", "low": 0, "mid": 0, "midHz": 900, "high": 0, "squash": 0.2, "room": 0.24, "width": 0.5 },
+    "motion": "none",
+    "macros": [0.55, 0.22, 0, 0.35, 0.22, 0.5],
+    "play": { "mono": true, "glideMs": 45, "velocityCurve": 0.55, "expression": 0.6 },
+    "gainDb": 2.3
+  },
+  {
+    "id": "breathy-lead",
+    "name": "Breathy Lead",
+    "category": "leads",
+    "blurb": "Soft flute-like lead for quiet melodies.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.16, "spread": 0.06, "sub": 0, "noise": 0.62, "cutoff": 0.52, "resonance": 0.1, "envAmount": 0.2, "attackMs": 45, "decayMs": 600, "sustain": 0.85, "releaseMs": 380, "vibrato": 0.4 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "shape": { "amp": "tape", "low": 0, "mid": 0, "midHz": 900, "high": 0, "squash": 0.15, "room": 0.32, "width": 0.5 },
+    "motion": "none",
+    "macros": [0.52, 0.12, 0, 0.45, 0.2, 0.5],
+    "play": { "mono": true, "glideMs": 60, "velocityCurve": 0.6, "expression": 0.5 },
+    "gainDb": 1.6
+  }
+]

@@ -1,0 +1,45 @@
+{
+  "id": "string-section",
+  "name": "String section",
+  "category": "pads",
+  "blurb": "Cellos, violas and violins in a real room, joined into one section. For held chords behind a singer or slow melodies; pick softly for a dark, distant bow.",
+  "author": "Sam Gossner and Simon Dalzell, Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VSCO-2-CE",
+  "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html",
+  "sources": [
+    {
+      "github": "sgossner/VSCO-2-CE",
+      "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+      "files": [
+        "Strings/Cello Section/susvib/susvib_C1_v3_1.wav",
+        "Strings/Cello Section/susvib/susvib_E1_v3_1.wav",
+        "Strings/Cello Section/susvib/susvib_G1_v3_1.wav",
+        "Strings/Cello Section/susvib/susvib_B1_v3_1.wav",
+        "Strings/Cello Section/susvib/susvib_D2_v3_1.wav",
+        "Strings/Cello Section/susvib/susvib_F2_v3_1.wav",
+        "Strings/Cello Section/susvib/susvib_A2_v3_1.wav",
+        "Strings/Viola Section/susvib/ViolaEns_susvib_C2_v2_1.wav",
+        "Strings/Viola Section/susvib/ViolaEns_susvib_E2_v2_1.wav",
+        "Strings/Viola Section/susvib/ViolaEns_susvib_G2_v2_1.wav",
+        "Strings/Viola Section/susvib/ViolaEns_susvib_B2_v2_1.wav",
+        "Strings/Viola Section/susvib/ViolaEns_susvib_D3_v2_1.wav",
+        "Strings/Viola Section/susvib/ViolaEns_susvib_F3_v2_1.wav",
+        "Strings/Violin Section/susVib/VlnEns_susVib_*_v2.wav"
+      ]
+    }
+  ],
+  "maps": [
+    { "files": "Cello Section/susvib/susvib_(?<note>[A-G]#?\\d)_v3_1\\.wav$", "octave": 1, "keys": [36, 57] },
+    { "files": "Viola Section/susvib/ViolaEns_susvib_(?<note>[A-G]#?\\d)_v2_1\\.wav$", "octave": 1, "keys": [48, 67] },
+    { "files": "Violin Section/susVib/VlnEns_susVib_(?<note>[A-G]#?\\d)_v2\\.wav$", "octave": 1, "keys": [57, 96] }
+  ],
+  "sound": {
+    "even": 0.95,
+    "lean": 0.5,
+    "evenTone": 0.5,
+    "held": { "settleSecs": 0.1, "riseSecs": 0.03, "calm": 0.3, "width": 1.0, "evenPartials": 0.6, "lowCut": 0.6, "loopSecs": [3.5, 9], "fadeSecs": 0.8, "sections": true }
+  },
+  "releaseSecs": 1.2,
+  "sizeMb": 45
+}

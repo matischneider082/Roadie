@@ -1,0 +1,1265 @@
+//! AI apps such as Claude and Antigravity that connect to the running app.
+//!
+//! [`Studio::agents`] is what the page draws. Behind it, `host/agent.rs` receives tool calls and has them
+//! carried out by [`Desk::carry_out`] on a thread of its own: slow work such as measuring a sound happens
+//! there, and everything that touches the song is a short [`Visit`] to the studio during its next frame. So
+//! an AI app's changes go through the same [`Action`]s, checks and undo as a tap on the screen, and each one
+//! is announced.
+
+use super::Studio;
+use crate::host::{
+    agent::{
+        wire::{Answer, Request},
+        AgentHost, Handler, News,
+    },
+    midi::GuitarLink,
+    wake::Waker,
+};
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
+use rh_ai::{
+    listen::{self, Heard},
+    reply,
+    tools::{
+        self,
+        notes::{self, Clock, NoteChange, PartNote, PartSound, TidyTiming},
+        PhraseNote, ToolCall, TrackChange,
+    },
+};
+use rh_model::*;
+use serde_json::{json, Value};
+use std::{
+    collections::HashMap,
+    fs, io,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, Arc,
+    },
+    time::{Duration, Instant},
+};
+
+/// The program AI apps start.
+const LINK_PROGRAM: &str = if cfg!(windows) {
+    "roadie-mcp.exe"
+} else {
+    "roadie-mcp"
+};
+/// How long a tool call waits for the next frame. Longer means that the window is stuck.
+const PATIENCE: Duration = Duration::from_secs(10);
+/// How long a new sound waits for its recordings before it is measured without them.
+const RECORDINGS: Duration = Duration::from_secs(6);
+const BUSY_RECORDING: &str =
+    "The player is recording right now. Wait until they have finished, then try again.";
+
+/// Something to do in the studio on behalf of an AI app.
+type Visit = Box<dyn FnOnce(&mut Studio) + Send>;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum LinkState {
+    #[default]
+    Off,
+    /// AI apps can connect.
+    On,
+    /// The sentence says why they cannot.
+    Failed(String),
+}
+
+/// An AI app that is connected now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Visitor {
+    pub name: String,
+    pub since: Instant,
+    number: u64,
+}
+
+/// The latest thing an AI app has done, e.g. "Claude changed the sound: Smoky Cellar".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Deed {
+    pub text: String,
+    pub at: Instant,
+}
+
+/// State of the link to AI apps.
+pub struct Agents {
+    /// Goes first when the program closes, so that nobody waits for an answer any more.
+    visits: mpsc::Receiver<Visit>,
+    host: Option<AgentHost>,
+    desk: Desk,
+    state: LinkState,
+    visitors: Vec<Visitor>,
+    last: Option<Deed>,
+    turned_away: Option<(String, Instant)>,
+    /// Undo steps made by AI apps.
+    steps: Vec<Step>,
+    /// The notes AI apps know, the latest last.
+    known: Vec<Known>,
+}
+
+/// A change by an AI app: whose it was, and the song's revision before and after.
+struct Step {
+    client: String,
+    before: u32,
+    after: u32,
+}
+
+/// The notes of a track as an AI app has read them. An id alone is not enough to change a note: after Undo and a new
+/// take, or in another song, it belongs to some other note.
+struct Known {
+    client: String,
+    track: TrackId,
+    notes: Identities,
+}
+
+/// Key and place in its region of every note.
+type Identities = HashMap<NoteId, (u8, Tick)>;
+
+fn identities(track: &Track) -> Identities {
+    let notes = track.regions.iter().flat_map(|r| &r.notes);
+    notes.map(|n| (n.id, (n.key, n.start))).collect()
+}
+
+/// So many tracks are remembered for AI apps that read notes.
+const MOST_KNOWN: usize = 2 * MAX_TRACKS;
+
+impl Agents {
+    pub(super) fn new(waker: Waker) -> Self {
+        let (out, visits) = mpsc::channel();
+        Self {
+            host: None,
+            desk: Desk { out, waker },
+            visits,
+            state: LinkState::Off,
+            visitors: Vec::new(),
+            last: None,
+            turned_away: None,
+            steps: Vec::new(),
+            known: Vec::new(),
+        }
+    }
+
+    pub fn state(&self) -> &LinkState {
+        &self.state
+    }
+
+    /// AI apps connected right now. The same one can be there more than once.
+    pub fn visitors(&self) -> &[Visitor] {
+        &self.visitors
+    }
+
+    pub fn last_deed(&self) -> Option<&Deed> {
+        self.last.as_ref()
+    }
+
+    /// The AI app that has just tried to connect while the link is off, so the switch can say who is waiting.
+    pub fn waiting(&self) -> Option<&str> {
+        const FRESH: Duration = Duration::from_secs(8);
+        let (name, at) = self.turned_away.as_ref()?;
+        (at.elapsed() < FRESH && self.state == LinkState::Off).then_some(name.as_str())
+    }
+}
+
+impl Studio {
+    pub fn agents(&self) -> &Agents {
+        &self.agents
+    }
+
+    /// Whether AI apps on this computer may change sounds and notes. Remembered, and off at first.
+    pub fn agents_allowed(&self) -> bool {
+        self.disk.settings.ai.link
+    }
+
+    pub fn allow_agents(&mut self, on: bool) {
+        self.disk.settings.ai.link = on;
+        if on {
+            self.agents.turned_away = None;
+        }
+        self.open_agent_link();
+        self.ctx.request_repaint();
+    }
+
+    /// Listen for AI apps from now on. While they are not allowed, they are told so.
+    pub(super) fn open_agent_link(&mut self) {
+        let on = self.disk.settings.ai.link;
+        if on {
+            self.put_link_program();
+        }
+        match &self.agents.host {
+            Some(host) => {
+                host.set_open(on);
+                if !matches!(self.agents.state, LinkState::Failed(_)) {
+                    self.agents.state = if on { LinkState::On } else { LinkState::Off };
+                }
+            }
+            None => {
+                let desk = self.agents.desk.clone();
+                let handler: Handler =
+                    Arc::new(move |client, request| desk.carry_out(client, request));
+                let waker = self.agents.desk.waker.clone();
+                let group = &self.disk.places.link_name;
+                self.agents.host = Some(AgentHost::start(group, on, handler, waker));
+            }
+        }
+    }
+
+    /// How to connect each AI app. Looks at the disk, so call it once when showing the page.
+    pub fn agent_set_ups(&self) -> Vec<SetUp> {
+        set_ups(&self.link_program())
+    }
+
+    /// The program AI apps have to start.
+    fn link_program(&self) -> PathBuf {
+        let copy = self.disk.places.link.join(LINK_PROGRAM);
+        match beside_us(LINK_PROGRAM) {
+            Some(original) if !copy.is_file() => original,
+            _ => copy,
+        }
+    }
+
+    /// AI apps get a copy of the program, at a place that stays the same. They keep it open for as long as
+    /// they run, and an open program could not be replaced by an update.
+    fn put_link_program(&self) {
+        let (Some(original), Ok(app)) = (beside_us(LINK_PROGRAM), std::env::current_exe()) else {
+            return;
+        };
+        let folder = self.disk.places.link.clone();
+        let _ = std::thread::Builder::new()
+            .name("link program".into())
+            .spawn(move || {
+                if let Err(e) = put_copy(&original, &app, &folder) {
+                    eprintln!("the program for AI apps could not be updated: {e}");
+                }
+            });
+    }
+
+    // ------------------------------------------------------------ every frame
+
+    pub(super) fn hear_from_agents(&mut self) {
+        while let Some(news) = self.agents.host.as_ref().and_then(AgentHost::next_news) {
+            let agents = &mut self.agents;
+            match news {
+                News::Listening if self.disk.settings.ai.link => agents.state = LinkState::On,
+                News::Listening => agents.state = LinkState::Off,
+                News::Failed(why) => agents.state = LinkState::Failed(why),
+                News::Came { visitor, name } => agents.visitors.push(Visitor {
+                    name,
+                    since: Instant::now(),
+                    number: visitor,
+                }),
+                News::Left { visitor } => agents.visitors.retain(|v| v.number != visitor),
+                News::TurnedAway { name } => agents.turned_away = Some((name, Instant::now())),
+            }
+            self.ctx.request_repaint();
+        }
+        while let Ok(visit) = self.agents.visits.try_recv() {
+            visit(self);
+        }
+    }
+
+    // ------------------------------------------------------------ what an AI app may do
+
+    /// Tell the player what an AI app has done.
+    fn announce(&mut self, deed: String) {
+        self.agents.last = Some(Deed {
+            text: deed.clone(),
+            at: Instant::now(),
+        });
+        self.notify(format!("{deed}."));
+    }
+
+    /// Do something on behalf of an AI app, as one step to undo. `deed` announces it. Nothing having changed
+    /// is an error, with the session's own words when it had any.
+    fn act(
+        &mut self,
+        client: &str,
+        action: Action,
+        deed: impl FnOnce(&Self) -> String,
+    ) -> Result<(), String> {
+        let notices = self.notices.len();
+        // These touch the song only to rename the sound on a track, which is no step of its own for Undo.
+        let is_step = !matches!(
+            action,
+            Action::SaveSound { .. } | Action::RenameSound { .. } | Action::DeleteSound { .. }
+        );
+        let view = self.session.view();
+        let (revision, mine) = (view.revision, view.my_sounds.clone());
+        self.one_step(action);
+        let said = self.notices.split_off(notices.min(self.notices.len()));
+        let view = self.session.view();
+        let after = view.revision;
+        if after == revision && view.my_sounds == mine {
+            let why = said.into_iter().next();
+            return Err(why.unwrap_or_else(|| "That changed nothing.".into()));
+        }
+        let steps = &mut self.agents.steps;
+        if is_step && after != revision {
+            steps.push(Step {
+                client: client.to_owned(),
+                before: revision,
+                after,
+            });
+        } else if let Some(step) = steps.last_mut().filter(|s| s.after == revision) {
+            step.after = after;
+        }
+        let deed = deed(self);
+        self.announce(deed);
+        Ok(())
+    }
+
+    /// Undo an AI app's own latest change, never the player's work.
+    fn undo_agent(&mut self, client: &str) -> Result<(), String> {
+        if self.is_recording() {
+            return Err(BUSY_RECORDING.into());
+        }
+        let now = self.session.view().revision;
+        let latest = self.agents.steps.last().filter(|step| step.after == now);
+        if let Some(step) = latest.filter(|step| step.client != client) {
+            return Err(format!(
+                "The latest change is not yours. {} made it, and undo would take that away.",
+                step.client
+            ));
+        }
+        let Some(Step { before, .. }) = self.agents.steps.pop_if(|step| step.after == now) else {
+            return Err("The player has changed something since, so undo would take that away. To go back to \
+                an earlier sound, set it again."
+                .into());
+        };
+        self.dispatch(Action::Undo);
+        // The song is as it was before, but its revision counts on.
+        let now = self.session.view().revision;
+        if let Some(step) = self.agents.steps.last_mut().filter(|s| s.after == before) {
+            step.after = now;
+        }
+        self.announce(format!("{client} undid its last change"));
+        Ok(())
+    }
+
+    /// An AI app reads the notes of a track and may change them by their ids from now on.
+    fn read_by(&mut self, client: &str, track: &Track) {
+        let known = &mut self.agents.known;
+        known.retain(|k| k.client != client || k.track != track.id);
+        if known.len() >= MOST_KNOWN {
+            known.remove(0);
+        }
+        known.push(Known {
+            client: client.to_owned(),
+            track: track.id,
+            notes: identities(track),
+        });
+    }
+
+    fn known_by(&mut self, client: &str, track: TrackId) -> Option<&mut Identities> {
+        let mut known = self.agents.known.iter_mut();
+        let found = known.find(|k| k.client == client && k.track == track)?;
+        Some(&mut found.notes)
+    }
+
+    /// An AI app knows what its own change did to the notes it had read, but not what others did to them.
+    fn changed_by(&mut self, client: &str, before: &Track) {
+        let Ok(now) = self.track_for(Some(before.id)).map(identities) else {
+            return;
+        };
+        let was = identities(before);
+        if let Some(known) = self.known_by(client, before.id) {
+            known.retain(|id, note| was.get(id) == Some(note));
+            known.retain(|id, note| now.get(id).map(|new| *note = *new).is_some());
+        }
+    }
+
+    fn is_recording(&self) -> bool {
+        let state = self.status.state;
+        self.session.is_recording()
+            || !matches!(state, TransportState::Stopped | TransportState::Playing)
+    }
+
+    /// A track, or the armed one.
+    fn track_for(&self, wanted: Option<TrackId>) -> Result<&Track, String> {
+        let view = self.session.view();
+        let Some(id) = wanted.or(view.armed) else {
+            return Err("There is no track yet. Ask the player to add one.".into());
+        };
+        let track = view.project.tracks.iter().find(|t| t.id == id);
+        track.ok_or_else(|| format!("There is no track {id}. Call get_studio to see the tracks."))
+    }
+
+    fn sound_name(&self, id: &str) -> Option<String> {
+        self.sound_with(id).ok().map(|p| p.name.clone())
+    }
+
+    /// One of the player's own sounds, or one that comes with the app.
+    fn sound_with(&self, id: &str) -> Result<&Patch, String> {
+        let own = self.session.view().my_sounds.iter();
+        let mut all = own.chain(&self.catalog.patches);
+        all.find(|p| p.id == id).ok_or_else(|| {
+            format!("There is no sound with the id {id}. Call list_sounds to see them.")
+        })
+    }
+}
+
+/// "renamed Keys to First take and muted it".
+fn what_changed(name: &str, was: Mix, now: &Track) -> String {
+    let mut all = vec![];
+    if now.name != name {
+        all.push(format!("renamed {name} to {}", now.name));
+    }
+    let of_it = |deed: &str, all: &[String]| match all.is_empty() {
+        true => format!("{deed} {name}"),
+        false => format!("{deed} it"),
+    };
+    if now.mix.mute != was.mute {
+        let deed = if now.mix.mute { "muted" } else { "unmuted" };
+        all.push(of_it(deed, &all));
+    }
+    if now.mix.solo != was.solo {
+        all.push(match now.mix.solo {
+            true => of_it("soloed", &all),
+            false => format!("{} play with the others again", of_it("let", &all)),
+        });
+    }
+    if now.mix.volume != was.volume {
+        let volume = (now.mix.volume * 100.0).round();
+        all.push(match all.is_empty() {
+            true => format!("set the volume of {name} to {volume}"),
+            false => format!("set its volume to {volume}"),
+        });
+    }
+    all.join(" and ")
+}
+
+/// Where tool calls are carried out. Cheap to clone.
+#[derive(Clone)]
+struct Desk {
+    out: mpsc::Sender<Visit>,
+    waker: Waker,
+}
+
+/// The text of an answer, or of an error the model can act on.
+type Told = Result<String, String>;
+
+impl Desk {
+    /// Do something in the studio during its next frame and wait for the result.
+    fn visit<T: Send + 'static>(
+        &self,
+        what: impl FnOnce(&mut Studio) -> T + Send + 'static,
+    ) -> Result<T, String> {
+        let (tell, told) = mpsc::sync_channel(1);
+        let given_up = Arc::new(AtomicBool::new(false));
+        let too_late = given_up.clone();
+        let visit: Visit = Box::new(move |studio| {
+            if !too_late.load(Ordering::Acquire) {
+                let _ = tell.send(what(studio));
+            }
+        });
+        let closing = || "Roadie is closing.".to_string();
+        self.out.send(visit).map_err(|_| closing())?;
+        self.waker.wake();
+        told.recv_timeout(PATIENCE).map_err(|e| match e {
+            mpsc::RecvTimeoutError::Disconnected => closing(),
+            mpsc::RecvTimeoutError::Timeout => {
+                given_up.store(true, Ordering::Release);
+                "Roadie is busy and did not answer. Nothing was changed. Try again in a moment."
+                    .into()
+            }
+        })
+    }
+
+    fn carry_out(&self, client: &str, request: Request) -> Answer {
+        let call = match tools::parse(&request.tool, &request.args) {
+            Ok(call) => call,
+            Err(problem) => return Answer::problem(problem),
+        };
+        let told = match call {
+            ToolCall::ListenToSound {
+                track,
+                patch,
+                picture,
+            } => return self.listen(track, patch, picture),
+            call => self.run(client.to_owned(), call),
+        };
+        match told {
+            Ok(text) => Answer::text(text),
+            Err(problem) => Answer::problem(problem),
+        }
+    }
+
+    fn run(&self, client: String, call: ToolCall) -> Told {
+        match call {
+            ToolCall::GetStudio => self.visit(|studio| {
+                let guitar = match &studio.midi.link {
+                    GuitarLink::Connected { name, .. } => Some(name.as_str()),
+                    _ => None,
+                };
+                tools::describe_studio(studio.view(), Some(&studio.status), guitar).to_string()
+            }),
+            ToolCall::ListSounds { category, search } => {
+                let mine = self.visit(|studio| studio.view().my_sounds.clone())?;
+                Ok(tools::describe_sounds(&mine, category, &search).to_string())
+            }
+            ToolCall::ListInstruments => Ok(tools::describe_instruments().to_string()),
+            ToolCall::SetSound { track, patch } => {
+                self.set_sound(client, track, move |_| Ok(patch))
+            }
+            ToolCall::ChangeSound { track, change } => {
+                self.set_sound(client, track, move |now| reply::change_sound(now, &change))
+            }
+            ToolCall::ChooseSound { track, id } => self.choose_sound(client, track, id),
+            ToolCall::SetMacro {
+                track,
+                index,
+                value,
+            } => self.visit(move |studio| studio.turn_macro(&client, track, index, value))?,
+            ToolCall::SaveSound { track, name, blurb } => {
+                self.visit(move |studio| studio.save_for(&client, track, name, blurb))?
+            }
+            ToolCall::RenameSound { id, name } => {
+                self.visit(move |studio| studio.rename_for(&client, id, name))?
+            }
+            ToolCall::DeleteSound { id } => {
+                self.visit(move |studio| studio.delete_for(&client, id))?
+            }
+            ToolCall::PlayPhrase { track, notes } => {
+                self.visit(move |studio| studio.phrase_for(&client, track, &notes))?
+            }
+            ToolCall::SetTempo { bpm } => {
+                self.visit(move |studio| studio.tempo_for(&client, bpm))?
+            }
+            ToolCall::AddDrummer { groove, bars } => {
+                self.visit(move |studio| studio.drummer_for(&client, groove, bars))?
+            }
+            ToolCall::ReadNotes { track, bars, grid } => {
+                let (track, clock) = self.visit(move |studio| {
+                    let clock = Clock::of(&studio.view().project);
+                    let track = studio.track_for(track)?.clone();
+                    studio.read_by(&client, &track);
+                    Ok::<_, String>((track, clock))
+                })??;
+                Ok(notes::describe_notes(&track, clock, bars, grid).to_string())
+            }
+            ToolCall::TidyTiming { track, how } => {
+                self.visit(move |studio| studio.tidy_for(&client, track, how))?
+            }
+            ToolCall::ChangeNotes { track, changes } => {
+                self.visit(move |studio| studio.notes_for(&client, track, &changes))?
+            }
+            ToolCall::WritePart {
+                name,
+                notes,
+                sound,
+                mute,
+                behind,
+            } => self
+                .visit(move |studio| studio.part_for(&client, name, &notes, sound, mute, behind))?,
+            ToolCall::ChangeTrack { track, change } => {
+                self.visit(move |studio| studio.track_change_for(&client, track, change))?
+            }
+            ToolCall::StartPlayback => {
+                self.visit(move |studio| studio.playback_for(&client, true))?
+            }
+            ToolCall::StopPlayback => {
+                self.visit(move |studio| studio.playback_for(&client, false))?
+            }
+            ToolCall::Undo => {
+                self.visit(move |studio| studio.undo_agent(&client))??;
+                Ok("Done. Everything is as it was before that change. Ids of notes may have changed: call \
+                    read_notes again before you use them."
+                    .into())
+            }
+            ToolCall::ListenToSound { .. } => Err("not a change".into()),
+        }
+    }
+
+    /// The sound on a track, or on the armed one.
+    fn sound_on(&self, track: Option<TrackId>) -> Result<(TrackId, Patch), String> {
+        self.visit(move |studio| studio.track_for(track).map(|t| (t.id, t.patch.clone())))?
+    }
+
+    /// Level a sound, with its recordings if they can be had soon.
+    fn level(&self, patch: &mut Patch) -> Result<(), String> {
+        let start = Instant::now();
+        loop {
+            let sounds = [patch.clone()];
+            let settled = self.visit(move |studio| studio.fetch_instruments(&sounds))?;
+            if settled || start.elapsed() > RECORDINGS {
+                return listen::level(patch);
+            }
+            std::thread::sleep(Duration::from_millis(40));
+        }
+    }
+
+    /// Give a track a sound made from the one it has, and say what the difference sounds like.
+    fn set_sound(
+        &self,
+        client: String,
+        track: Option<TrackId>,
+        make: impl FnOnce(&Patch) -> Result<Patch, String>,
+    ) -> Told {
+        let (track, old) = self.sound_on(track)?;
+        let mut new = make(&old)?;
+        self.level(&mut new)?;
+        let patch = new.clone();
+        self.visit(move |studio| {
+            let name = patch.name.clone();
+            let action = Action::SetSound { track, patch };
+            studio.act(&client, action, |_| {
+                format!("{client} changed the sound: {name}")
+            })
+        })??;
+        Ok(difference(&old, &new))
+    }
+
+    fn choose_sound(&self, client: String, track: Option<TrackId>, id: String) -> Told {
+        let (track, old) = self.sound_on(track)?;
+        let new = self.visit(move |studio| -> Result<Patch, String> {
+            let name = studio.sound_with(&id)?.name.clone();
+            let action = Action::SetPreset { track, preset: id };
+            studio.act(&client, action, |_| {
+                format!("{client} chose the sound {name}")
+            })?;
+            Ok(studio.track_for(Some(track))?.patch.clone())
+        })??;
+        Ok(difference(&old, &new))
+    }
+
+    fn listen(&self, track: Option<TrackId>, patch: Option<Patch>, picture: bool) -> Answer {
+        let patch = match patch {
+            Some(mut patch) => self.level(&mut patch).map(|()| patch),
+            None => self.sound_on(track).map(|(_, patch)| patch),
+        };
+        let patch = match patch {
+            Ok(patch) => patch,
+            Err(problem) => return Answer::problem(problem),
+        };
+        let phrase = listen::phrase(&patch);
+        let picture = picture.then(|| listen::spectrogram(&phrase));
+        Answer {
+            picture: picture.filter(|p| !p.is_empty()).map(|p| BASE64.encode(p)),
+            ..Answer::text(described(&patch.name, &listen::measure(&phrase)))
+        }
+    }
+}
+
+/// What a sound is like, in words and in numbers.
+fn described(name: &str, heard: &Heard) -> String {
+    let numbers = serde_json::to_string(heard).unwrap_or_default();
+    format!("{name}: {} Measured: {numbers}", heard.describe())
+}
+
+fn difference(old: &Patch, new: &Patch) -> String {
+    let (before, after) = (listen::hear(old), listen::hear(new));
+    let change = listen::compare(&before, &after);
+    format!(
+        "The player hears it now. Compared with {}, it is: {change}.\n{}",
+        old.name,
+        described(&new.name, &after)
+    )
+}
+
+impl Studio {
+    fn turn_macro(&mut self, client: &str, track: Option<TrackId>, index: u8, value: f32) -> Told {
+        let track = self.track_for(track)?.id;
+        let knob = MACRO_NAMES
+            .get(index as usize)
+            .ok_or("There is no such knob.")?;
+        let percent = (value * 100.0).round();
+        self.act(
+            client,
+            Action::SetMacro {
+                track,
+                index,
+                value,
+            },
+            |_| format!("{client} set {knob} to {percent}"),
+        )?;
+        Ok(format!("{knob} is at {percent} now."))
+    }
+
+    fn save_for(
+        &mut self,
+        client: &str,
+        track: Option<TrackId>,
+        name: Option<String>,
+        blurb: Option<String>,
+    ) -> Told {
+        let mut patch = self.track_for(track)?.patch.clone();
+        if let Some(name) = name.filter(|n| *n != patch.name) {
+            // Under a new name it is a sound of its own, and the one it came from stays.
+            patch.name = name;
+            patch.id = String::new();
+        }
+        patch.blurb = blurb.unwrap_or(patch.blurb);
+        let known: Vec<String> = self.view().my_sounds.iter().map(|p| p.id.clone()).collect();
+        let wanted = patch.id.clone();
+        let mut saved = (String::new(), String::new());
+        self.act(client, Action::SaveSound { patch }, |studio| {
+            let mine = &studio.view().my_sounds;
+            let new = mine.iter().find(|p| !known.contains(&p.id));
+            let sound = new.or_else(|| mine.iter().find(|p| p.id == wanted));
+            if let Some(sound) = sound {
+                saved = (sound.name.clone(), sound.id.clone());
+            }
+            format!("{client} kept {} in My sounds", saved.0)
+        })?;
+        Ok(format!(
+            "Kept in My sounds as {}, with the id {}.",
+            saved.0, saved.1
+        ))
+    }
+
+    /// The name of one of the player's own sounds.
+    fn own_sound(&self, id: &str) -> Result<String, String> {
+        let mine = self.view().my_sounds.iter().find(|p| p.id == id);
+        mine.map(|p| p.name.clone()).ok_or_else(|| {
+            format!("None of the player's own sounds has the id {id}. Sounds that come with the app cannot be changed.")
+        })
+    }
+
+    fn rename_for(&mut self, client: &str, id: String, name: String) -> Told {
+        let old = self.own_sound(&id)?;
+        let action = Action::RenameSound {
+            id: id.clone(),
+            name,
+        };
+        self.act(client, action, |studio| {
+            let new = studio.sound_name(&id).unwrap_or_default();
+            format!("{client} renamed {old} to {new}")
+        })?;
+        Ok("Renamed.".into())
+    }
+
+    fn delete_for(&mut self, client: &str, id: String) -> Told {
+        let name = self.own_sound(&id)?;
+        self.act(client, Action::DeleteSound { id }, |_| {
+            format!("{client} deleted {name} from My sounds")
+        })?;
+        Ok("Deleted. Tracks that use it keep it.".into())
+    }
+
+    fn phrase_for(&mut self, client: &str, track: Option<TrackId>, notes: &[PhraseNote]) -> Told {
+        if self.is_recording() {
+            return Err(BUSY_RECORDING.into());
+        }
+        let track = self.track_for(track)?;
+        let (id, name) = (track.id, track.name.clone());
+        if self.view().armed != Some(id) {
+            self.dispatch(Action::ArmTrack { track: id });
+        }
+        self.play_phrase(notes);
+        self.announce(format!("{client} is playing a phrase on {name}"));
+        let end = notes.iter().map(|n| n.at + n.secs).fold(0.0, f32::max);
+        Ok(format!(
+            "The player hears it now, for about {end:.0} seconds."
+        ))
+    }
+
+    fn tempo_for(&mut self, client: &str, bpm: f32) -> Told {
+        if self.is_recording() {
+            return Err(BUSY_RECORDING.into());
+        }
+        self.act(client, Action::SetTempo { bpm }, |studio| {
+            let tempo = studio.view().project.tempo;
+            format!("{client} set the tempo to {tempo:.0}")
+        })?;
+        Ok(format!("The tempo is {} now.", self.view().project.tempo))
+    }
+
+    fn drummer_for(&mut self, client: &str, groove: String, bars: u16) -> Told {
+        if self.is_recording() {
+            return Err(BUSY_RECORDING.into());
+        }
+        let found = self.catalog.grooves.iter().find(|g| g.id == groove);
+        let Some(name) = found.map(|g| g.name.clone()) else {
+            return Err(format!("There is no drummer called {groove}."));
+        };
+        let bar = self.view().project.time_sig.bar_ticks().max(1);
+        let start = (self.status.tick as Tick).max(0) / bar * bar;
+        let action = Action::AddGroove {
+            groove,
+            start,
+            bars,
+        };
+        self.act(client, action, |_| {
+            format!("{client} added a drummer: {name}")
+        })?;
+        Ok(format!(
+            "{name} plays for {bars} bars from bar {}.",
+            start / bar + 1
+        ))
+    }
+
+    /// The track that came with the latest change, if one did.
+    fn new_track(&self, before: &[TrackId]) -> Option<&Track> {
+        let mut tracks = self.view().project.tracks.iter();
+        tracks.find(|t| !before.contains(&t.id))
+    }
+
+    fn track_ids(&self) -> Vec<TrackId> {
+        self.view().project.tracks.iter().map(|t| t.id).collect()
+    }
+
+    fn tidy_for(&mut self, client: &str, track: Option<TrackId>, how: TidyTiming) -> Told {
+        if self.is_recording() {
+            return Err(BUSY_RECORDING.into());
+        }
+        let old = self.track_for(track)?.clone();
+        let clock = Clock::of(&self.view().project);
+        let (before, armed) = (self.track_ids(), self.view().armed);
+        self.act(client, how.action(old.id, clock), |studio| {
+            let copy = studio.new_track(&before);
+            let on = copy.map(|t| format!(", on the new track {}", t.name));
+            format!(
+                "{client} tidied the timing of {}{}",
+                old.name,
+                on.unwrap_or_default()
+            )
+        })?;
+        self.changed_by(client, &old);
+        let new = match self.new_track(&before) {
+            Some(copy) => copy,
+            None => self.track_for(Some(old.id))?,
+        };
+        let told = how.outcome(&old, new, clock);
+        Ok(match new.id == old.id {
+            true => told,
+            false => {
+                told + self.guitar_moved(armed)
+                    + self.not_heard(new.id)
+                    + &self.guest_silenced(Some(old.id))
+            }
+        })
+    }
+
+    /// For the model: the player's guitar has gone along to a new track.
+    fn guitar_moved(&self, before: Option<TrackId>) -> &'static str {
+        match self.view().armed == before {
+            true => "",
+            false => " The guitar plays on the new track now.",
+        }
+    }
+
+    fn notes_for(&mut self, client: &str, track: Option<TrackId>, changes: &[NoteChange]) -> Told {
+        if self.is_recording() {
+            return Err(BUSY_RECORDING.into());
+        }
+        let on = self.track_for(track)?.clone();
+        let (track, name) = (on.id, on.name.clone());
+        let edits = notes::edits(changes, &on, Clock::of(&self.view().project))?;
+        let (known, now) = (self.known_by(client, track), identities(&on));
+        let is_known = |e: &NoteEdit| {
+            known
+                .as_ref()
+                .is_some_and(|k| k.get(&e.id) == now.get(&e.id))
+        };
+        if !edits.iter().all(is_known) {
+            return Err(format!(
+                "You have not read these notes of {name}, or somebody has changed them since. Call read_notes, then \
+                 use the ids it gives. Nothing was changed."
+            ));
+        }
+        let count = match edits.len() {
+            1 => "a note".to_owned(),
+            n => format!("{n} notes"),
+        };
+        self.act(client, Action::EditNotes { track, edits }, |_| {
+            format!("{client} changed {count} on {name}")
+        })?;
+        self.changed_by(client, &on);
+        Ok(format!(
+            "Changed {count} on {name}. The player hears it the next time the song comes there."
+        ))
+    }
+
+    fn part_for(
+        &mut self,
+        client: &str,
+        name: String,
+        notes: &[PartNote],
+        sound: PartSound,
+        mute: Option<TrackId>,
+        behind: f32,
+    ) -> Told {
+        if self.is_recording() {
+            return Err(BUSY_RECORDING.into());
+        }
+        let old = match mute {
+            Some(id) => Some(self.track_for(Some(id))?.name.clone()),
+            None => None,
+        };
+        let patch = match sound {
+            PartSound::Same => self.track_for(mute)?.patch.clone(),
+            PartSound::Track(id) => self.track_for(Some(id))?.patch.clone(),
+            PartSound::Id(id) => self.sound_with(&id)?.clone(),
+        };
+        let clock = Clock::of(&self.view().project);
+        let notes = notes::part_notes(notes, behind, clock)?;
+        let (before, armed) = (self.track_ids(), self.view().armed);
+        let action = Action::AddPart {
+            name,
+            patch: Box::new(patch),
+            notes,
+            mute,
+        };
+        let muted = old.as_ref().map(|old| format!(", and muted {old}"));
+        self.act(client, action, |studio| {
+            let name = studio.new_track(&before).map_or("", |t| t.name.as_str());
+            format!("{client} wrote a part, {name}{}", muted.unwrap_or_default())
+        })?;
+        let new = self.new_track(&before).ok_or("The part is gone again.")?;
+        let count: usize = new.regions.iter().map(|r| r.notes.len()).sum();
+        let count = match count {
+            1 => "1 note is".to_owned(),
+            n => format!("{n} notes are"),
+        };
+        let muted = old.map(|old| format!(" {old} is muted; its notes are untouched."));
+        Ok(format!(
+            "{count} on the new track {}, {}.{}{}{}{}",
+            new.id,
+            new.name,
+            muted.unwrap_or_default(),
+            self.guitar_moved(armed),
+            self.not_heard(new.id),
+            self.guest_silenced(mute)
+        ))
+    }
+
+    fn track_change_for(
+        &mut self,
+        client: &str,
+        track: Option<TrackId>,
+        change: TrackChange,
+    ) -> Told {
+        if self.is_recording() {
+            return Err(BUSY_RECORDING.into());
+        }
+        let old = self.track_for(track)?;
+        let (track, mix) = (old.id, old.mix);
+        let (before, was) = (old.name.clone(), mix);
+        let action = Action::SetTrack {
+            track,
+            name: change.name.unwrap_or_else(|| before.clone()),
+            mix: Mix {
+                mute: change.mute.unwrap_or(mix.mute),
+                solo: change.solo.unwrap_or(mix.solo),
+                volume: change.volume.unwrap_or(mix.volume),
+                ..mix
+            },
+        };
+        let silent_before = self.guitar_is_silent();
+        let mut did = String::new();
+        self.act(client, action, |studio| {
+            let now = studio.track_for(Some(track));
+            did = now.map_or_else(|_| String::new(), |t| what_changed(&before, was, t));
+            format!("{client} {did}")
+        })?;
+        let warning = match self.guitar_is_silent() && !silent_before {
+            true => " The player does not hear their guitar now, because the track they are on is silent.",
+            false => "",
+        };
+        let guest = self.guest_silenced(change.mute.and(Some(track)));
+        Ok(format!("Done: {did}.{warning}{guest}"))
+    }
+
+    /// Mute and solo go for the guitar as well.
+    fn guitar_is_silent(&self) -> bool {
+        self.view().armed.is_some_and(|id| self.is_silent(id))
+    }
+
+    fn is_silent(&self, track: TrackId) -> bool {
+        let tracks = &self.view().project.tracks;
+        let any_solo = tracks.iter().any(|t| t.mix.solo);
+        let mut wanted = tracks.iter().filter(|t| t.id == track);
+        wanted.any(|t| t.mix.mute || (any_solo && !t.mix.solo))
+    }
+
+    /// For the model: a new track that nobody hears.
+    fn not_heard(&self, new: TrackId) -> &'static str {
+        match self.is_silent(new) {
+            true => " Nobody hears it yet, because another track plays solo.",
+            false => "",
+        }
+    }
+
+    /// For the model: in a live session somebody plays on the track that has just been muted. Unlike the player's guitar
+    /// they do not go along to a new one.
+    fn guest_silenced(&self, muted: Option<TrackId>) -> String {
+        let track = muted.filter(|id| self.is_silent(*id));
+        let guest = track.and_then(|id| self.jam().player_on(id));
+        guest.map_or_else(String::new, |guest| {
+            format!(
+                " {} plays on the muted track and is not heard now.",
+                guest.name
+            )
+        })
+    }
+
+    fn playback_for(&mut self, client: &str, start: bool) -> Told {
+        if self.is_recording() {
+            return Err(BUSY_RECORDING.into());
+        }
+        if start == (self.status.state == TransportState::Playing) {
+            let already = if start {
+                "It is playing already."
+            } else {
+                "It is not playing."
+            };
+            return Ok(already.into());
+        }
+        self.dispatch(Action::PlayStop);
+        let did = if start { "started" } else { "stopped" };
+        self.announce(format!("{client} {did} the song"));
+        Ok("Done.".into())
+    }
+}
+
+#[cfg(test)]
+impl Studio {
+    /// Call a tool as an AI app would. The answer comes while the studio goes on.
+    pub(super) fn call_as(
+        &self,
+        client: &str,
+        tool: &str,
+        args: Value,
+    ) -> std::thread::JoinHandle<Answer> {
+        let (desk, client, tool) = (self.agents.desk.clone(), client.to_owned(), tool.into());
+        std::thread::spawn(move || desk.carry_out(&client, Request { id: 1, tool, args }))
+    }
+}
+
+// ---------------------------------------------------------------- the program AI apps start
+
+/// A program in the folder of this one.
+fn beside_us(name: &str) -> Option<PathBuf> {
+    let path = std::env::current_exe().ok()?.with_file_name(name);
+    path.is_file().then_some(path)
+}
+
+/// Bring the copy up to date, and leave a note beside it that says where the app is.
+fn put_copy(original: &Path, app: &Path, folder: &Path) -> io::Result<()> {
+    fs::create_dir_all(folder)?;
+    let note = folder.join(crate::host::agent::APP_NOTE);
+    let place = app.to_string_lossy();
+    if fs::read_to_string(&note).ok().as_deref() != Some(&*place) {
+        crate::files::write_atomic(&note, place.as_bytes())?;
+    }
+    let copy = folder.join(LINK_PROGRAM);
+    let contents = fs::read(original)?;
+    if fs::read(&copy).is_ok_and(|c| c == contents) {
+        return make_runnable(&copy);
+    }
+    // On Windows a running program cannot be replaced, but it can be renamed. Those from earlier updates go when nobody
+    // runs them any more.
+    if copy.exists() {
+        let names = (1..100).map(|n| copy.with_extension(format!("old{n}")));
+        let mut free = names.filter(|p| !p.exists() || fs::remove_file(p).is_ok());
+        let away = free.next().ok_or(io::ErrorKind::AlreadyExists)?;
+        fs::rename(&copy, away)?;
+    }
+    crate::files::write_atomic(&copy, &contents)?;
+    make_runnable(&copy)
+}
+
+/// Windows goes by the name of a file. Elsewhere it has to be marked as a program.
+#[cfg(windows)]
+fn make_runnable(_: &Path) -> io::Result<()> {
+    Ok(())
+}
+#[cfg(unix)]
+fn make_runnable(program: &Path) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(program, fs::Permissions::from_mode(0o700))
+}
+
+/// How to connect one AI app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SetUp {
+    pub app: &'static str,
+    /// One short sentence each, in order.
+    pub steps: Vec<String>,
+    /// Exactly what the Copy button puts on the clipboard.
+    pub copy: String,
+    /// The settings file the text belongs in, to show in the file manager. It may not exist yet.
+    pub file: Option<PathBuf>,
+}
+
+/// A path the way it is typed into a terminal.
+fn in_quotes(path: &str) -> String {
+    if cfg!(windows) {
+        format!("\"{path}\"")
+    } else {
+        // Nothing has a meaning between these but the mark itself.
+        format!("'{}'", path.replace('\'', r"'\''"))
+    }
+}
+
+fn set_ups(program: &Path) -> Vec<SetUp> {
+    let program = program.to_string_lossy().into_owned();
+    // Each app wants a little more or less in its settings file.
+    let entry = |extra: Value| {
+        let mut server = json!({"command": program, "args": []});
+        if let (Some(server), Value::Object(extra)) = (server.as_object_mut(), extra) {
+            server.extend(extra);
+        }
+        let whole = json!({"mcpServers": {"roadie": server}});
+        serde_json::to_string_pretty(&whole).unwrap_or_default()
+    };
+    let in_file = |app, file: PathBuf, copy: String, last: &str| SetUp {
+        app,
+        steps: vec![
+            format!(
+                "Open {} in a text editor. If it is not there, make it.",
+                file.display()
+            ),
+            "Paste this into it. If the file already has an \"mcpServers\" part, add only the \
+             \"roadie\" lines to that part."
+                .into(),
+            last.into(),
+        ],
+        copy,
+        file: Some(file),
+    };
+    let home = dirs::home_dir().unwrap_or_default();
+    vec![
+        SetUp {
+            app: "Claude Code",
+            steps: vec![
+                "Paste this into a terminal and press Enter.".into(),
+                "Start Claude Code again, then ask it for a sound.".into(),
+            ],
+            copy: format!(
+                "claude mcp add --scope user roadie -- {}",
+                in_quotes(&program)
+            ),
+            file: None,
+        },
+        in_file(
+            "Claude Desktop",
+            claude_desktop_settings(),
+            entry(json!({})),
+            if cfg!(target_os = "macos") {
+                "Quit Claude with Cmd + Q and open it again."
+            } else {
+                "Quit Claude completely, also from the icons beside the clock, and open it again."
+            },
+        ),
+        in_file(
+            "Antigravity",
+            home.join(".gemini").join("config").join("mcp_config.json"),
+            entry(json!({})),
+            "Close Antigravity and open it again. You find roadie under Plugins, Installed, MCP Servers. If \
+             that part is missing, set Interface Layout to Software Engineering under Settings, General.",
+        ),
+        in_file(
+            "Cursor",
+            home.join(".cursor").join("mcp.json"),
+            entry(json!({"type": "stdio"})),
+            "Close Cursor and open it again.",
+        ),
+        in_file(
+            "VS Code",
+            home.join(".copilot").join("mcp-config.json"),
+            entry(json!({"type": "stdio", "tools": ["*"]})),
+            "Close VS Code and open it again.",
+        ),
+    ]
+}
+
+/// On Windows, the version from the Microsoft Store keeps its settings somewhere else than the one from the website.
+fn claude_desktop_settings() -> PathBuf {
+    const FILE: &str = "claude_desktop_config.json";
+    let store = dirs::data_local_dir()
+        .unwrap_or_default()
+        .join("Claude-Data");
+    let from_store = fs::read_dir(store)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            name.to_lowercase().starts_with("anthropicpbc.claude_") && path.is_dir()
+        });
+    let usual = || dirs::config_dir().unwrap_or_default().join("Claude");
+    from_store.unwrap_or_else(usual).join(FILE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::studio::tests::Bench;
+
+    #[test]
+    fn set_up_texts_can_be_pasted_as_they_are() {
+        let program = Path::new(r"C:\Users\Ana Maria\App Data\roadie-mcp.exe");
+        let all = set_ups(program);
+        let apps: Vec<&str> = all.iter().map(|s| s.app).collect();
+        assert_eq!(
+            apps,
+            [
+                "Claude Code",
+                "Claude Desktop",
+                "Antigravity",
+                "Cursor",
+                "VS Code"
+            ]
+        );
+        let quoted = in_quotes(&program.to_string_lossy());
+        assert!(all[0].copy.ends_with(&format!("-- {quoted}")));
+        for set_up in &all[1..] {
+            let settings: Value = serde_json::from_str(&set_up.copy).unwrap();
+            let server = &settings["mcpServers"]["roadie"];
+            assert_eq!(
+                server["command"],
+                *program.to_string_lossy(),
+                "{}",
+                set_up.app
+            );
+            assert!(set_up.file.as_ref().unwrap().is_absolute());
+        }
+    }
+
+    #[test]
+    fn the_program_for_ai_apps_can_be_updated_while_one_of_them_runs_it() {
+        let b = Bench::new("link-program");
+        let folder = b.folder.join("AI apps");
+        let original = b.folder.join("new.exe");
+        fs::create_dir_all(&folder).unwrap();
+        // Stands in for the program: Windows holds on to a program while it runs.
+        let stand_in = folder.join(LINK_PROGRAM);
+        let mut args = vec![];
+        let signal = format!("RoadieTest{}", std::process::id());
+        if cfg!(windows) {
+            fs::copy(r"C:\Windows\System32\waitfor.exe", &stand_in).unwrap();
+            args = vec!["/t", "20", &signal];
+        } else {
+            fs::write(&stand_in, "#!/bin/sh\nexec sleep 20\n").unwrap();
+        }
+        make_runnable(&stand_in).unwrap();
+        let mut running = std::process::Command::new(&stand_in)
+            .args(args)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        for contents in ["second", "third"] {
+            fs::write(&original, contents).unwrap();
+            put_copy(&original, Path::new(r"C:\Roadie\roadie.exe"), &folder).unwrap();
+            let copy = fs::read_to_string(folder.join(LINK_PROGRAM)).unwrap();
+            assert_eq!(copy, contents);
+        }
+        let note = fs::read_to_string(folder.join(crate::host::agent::APP_NOTE)).unwrap();
+        assert_eq!(note, r"C:\Roadie\roadie.exe");
+        running.kill().unwrap();
+        running.wait().unwrap();
+    }
+
+    #[test]
+    fn nothing_is_put_anywhere_until_the_link_is_switched_on() {
+        let mut b = Bench::new("link-off");
+        assert!(!b.studio().agents_allowed());
+        b.run(3);
+        assert_eq!(*b.studio().agents().state(), LinkState::Off);
+        assert!(!b.folder.join("AI apps").exists());
+        b.studio().allow_agents(true);
+        b.until("the link", |s| *s.agents().state() == LinkState::On);
+        b.restart();
+        assert!(b.studio().agents_allowed(), "remembered");
+    }
+}

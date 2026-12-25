@@ -1,0 +1,99 @@
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { DoubleTap, FaderDrag, snap } from './drag';
+import { isKeyboardUser } from './keyboard';
+
+export interface SlideOptions {
+  value: number;
+  min: number;
+  max: number;
+  /** Values snap to multiples of this. */
+  step?: number;
+  /** A double tap, Backspace or Delete goes back to this. */
+  defaultValue?: number;
+  orientation: 'vertical' | 'horizontal';
+  /** Pixels a finger travels for the whole range. Normally the size of the element. */
+  travel?: number;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+  onEnd?: () => void;
+  /** A touch that did not move. True if that was all it was for, so that it does not count towards a double tap. */
+  onTap?: (event: PointerEvent<HTMLElement>) => boolean;
+}
+
+/**
+ * How a finger or the keyboard changes a value: the common part of `Fader` and `Knob`. Give `pointer` to the
+ * element that is dragged and `keys` to the one with the role of a slider; they may be the same.
+ */
+export function useSlide(options: SlideOptions) {
+  const { value, min, max, step, defaultValue, orientation, travel, disabled, onChange, onEnd, onTap } = options;
+  const drag = useRef<{ pointer: number; motion: FaderDrag; x: number; y: number; moved: boolean } | null>(null);
+  const taps = useRef(new DoubleTap());
+  const keyed = useRef(false);
+  const [dragging, setDragging] = useState(false);
+
+  const change = (next: number) => {
+    const snapped = snap(next, step, min, max);
+    if (snapped !== value) onChange(snapped);
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
+    if (disabled || drag.current || event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const box = event.currentTarget.getBoundingClientRect();
+    const length = travel ?? (orientation === 'vertical' ? box.height : box.width);
+    const { clientX: x, clientY: y } = event;
+    const motion = new FaderDrag(value, x, y, { min, max, length, orientation });
+    drag.current = { pointer: event.pointerId, motion, x, y, moved: false };
+    setDragging(true);
+  };
+  const onPointerMove = (event: PointerEvent<HTMLElement>) => {
+    const active = drag.current;
+    if (active?.pointer !== event.pointerId) return;
+    active.moved ||= Math.hypot(event.clientX - active.x, event.clientY - active.y) > 4;
+    if (active.moved) change(active.motion.move(event.clientX, event.clientY));
+  };
+  const onLostPointerCapture = (event: PointerEvent<HTMLElement>) => {
+    const active = drag.current;
+    if (active?.pointer !== event.pointerId) return;
+    drag.current = null;
+    setDragging(false);
+    const { clientX: x, clientY: y, timeStamp } = event;
+    const isDone = !active.moved && onTap?.(event);
+    if (!active.moved && !isDone && defaultValue !== undefined && taps.current.tap(x, y, timeStamp)) change(defaultValue);
+    onEnd?.();
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (disabled || !isKeyboardUser()) return;
+    const small = step ?? (max - min) / 100;
+    const large = Math.max(small, (max - min) / 10);
+    const next = {
+      ArrowUp: value + small,
+      ArrowRight: value + small,
+      ArrowDown: value - small,
+      ArrowLeft: value - small,
+      PageUp: value + large,
+      PageDown: value - large,
+      Home: min,
+      End: max,
+      Backspace: defaultValue,
+      Delete: defaultValue,
+    }[event.key];
+    if (next === undefined) return;
+    // The arrows also change the track and must not do both.
+    event.preventDefault();
+    event.stopPropagation();
+    keyed.current = true;
+    change(next);
+  };
+  const onKeyUp = () => {
+    if (keyed.current) onEnd?.();
+    keyed.current = false;
+  };
+
+  return {
+    dragging,
+    pointer: { onPointerDown, onPointerMove, onLostPointerCapture },
+    keys: { onKeyDown, onKeyUp, onBlur: onKeyUp },
+  };
+}

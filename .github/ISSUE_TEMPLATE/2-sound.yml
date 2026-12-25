@@ -1,0 +1,27 @@
+name: A sound I miss
+description: Describe a sound you would like to have in Roadie.
+labels: [sound]
+body:
+  - type: textarea
+    id: sound
+    attributes:
+      label: What should it sound like?
+      description: Words are enough, such as "a dark, dusty piano in a small room". What instrument is it, how does a note begin, how does it end?
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where have you heard something like it?
+      description: You may name a song or a link to it. It only helps us to listen; the sound will get a name of its own. Please do not attach recordings.
+  - type: input
+    id: play
+    attributes:
+      label: What would you play with it?
+      placeholder: Slow chords, a lead with bends, bass on the low strings
+  - type: checkboxes
+    id: recordings
+    attributes:
+      label: Recordings
+      options:
+        - label: I know recordings of this instrument whose author allows passing them on (CC0, public domain or CC BY), and have linked them above.

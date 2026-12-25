@@ -1,0 +1,281 @@
+/** Small pieces of the interface that decide something. */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MidiLink } from '../src/core/midi';
+import { DoubleTap, FaderDrag, snap } from '../src/ui/controls/drag';
+import { guitarStatus } from '../src/ui/frame/guitarStatus';
+import { Needle } from '../src/ui/frame/meter';
+import { formatTempo, parseTempo, TapTempo } from '../src/ui/frame/tapTempo';
+import { PREVIEW_TOUCH } from '../src/core/session';
+import { StartupError } from '../src/StartupError';
+import { FRET_COMMANDS } from '../src/ui/guitar/commands';
+import { troubleWords } from '../src/ui/frame/Notice';
+import { commandFor, SHORTCUTS, TYPED_ID } from '../src/ui/frame/shortcuts';
+import { askFocus, goAsk, goBack, sheet, showView, toggleTuner } from '../src/ui/frame/state';
+import { recordStartWords } from '../src/ui/frame/Transport';
+import type { Studio } from '../src/core/studio';
+import { clearSelection, getSelection, setSelection, subscribeSelection } from '../src/ui/selection';
+import { askPanel, createSavedStore } from '../src/ui/store';
+import { savedWhen } from '../src/ui/songs/savedWhen';
+import { TestRig } from './support/core';
+
+describe('fader', () => {
+  const travel = { min: 0, max: 1, length: 200, orientation: 'vertical' } as const;
+
+  it('moves with the finger and does not jump to it', () => {
+    const drag = new FaderDrag(0.5, 10, 20, travel);
+    expect(drag.move(10, 20)).toBe(0.5);
+    expect(drag.move(10, 0)).toBeCloseTo(0.6);
+  });
+  it('is finer when the finger is off to the side', () => {
+    const drag = new FaderDrag(0.5, 0, 100, travel);
+    drag.move(200, 100);
+    expect(drag.move(200, 80)).toBeCloseTo(0.514, 2);
+  });
+  it('turns round at once at the end', () => {
+    const drag = new FaderDrag(0.9, 0, 100, travel);
+    expect(drag.move(0, -500)).toBe(1);
+    expect(drag.move(0, -480)).toBeCloseTo(0.9);
+  });
+  it('snaps to steps without rounding noise', () => {
+    expect(snap(0.29, 0.1, 0, 1)).toBe(0.3);
+    expect(snap(3, undefined, 0, 1)).toBe(1);
+  });
+  it('tells a double tap from two taps', () => {
+    const taps = new DoubleTap();
+    expect(taps.tap(0, 0, 0)).toBe(false);
+    expect(taps.tap(3, 3, 200)).toBe(true);
+    expect(taps.tap(3, 3, 300)).toBe(false);
+    expect(taps.tap(90, 3, 400)).toBe(false);
+    expect(taps.tap(90, 3, 1400)).toBe(false);
+  });
+});
+
+describe('tempo', () => {
+  it('follows taps, ignoring one that is off', () => {
+    const taps = new TapTempo();
+    expect(taps.tap(0)).toBeNull();
+    expect(taps.tap(500)).toBeNull();
+    expect(taps.tap(1000)).toBe(120);
+    expect(taps.tap(1500)).toBe(120);
+    expect(taps.tap(1800)).toBe(120);
+  });
+  it('starts over after a pause', () => {
+    const taps = new TapTempo();
+    [0, 500, 1000].forEach((at) => taps.tap(at));
+    expect(taps.tap(9000)).toBeNull();
+    taps.tap(10_000);
+    expect(taps.tap(11_000)).toBe(60);
+  });
+  it('reads what people type', () => {
+    expect(parseTempo(' 92,5 ')).toBe(92.5);
+    expect(parseTempo('1000')).toBe(300);
+    expect(parseTempo('fast')).toBeNull();
+    expect(parseTempo('')).toBeNull();
+    expect(formatTempo(86.04)).toBe('86');
+  });
+});
+
+describe('guitar status', () => {
+  const link = (state: MidiLink['state'], more: Partial<MidiLink> = {}): MidiLink => ({ state, ports: [], ...more });
+
+  it('names the switch position the way the guitar does', () => {
+    expect(guitarStatus(link('connected', { isJamstik: true }), 'mpe').text).toBe('Jamstik, mode III');
+    expect(guitarStatus(link('connected', { isJamstik: true }), null).text).toBe('Jamstik is ready');
+  });
+  it('calls other instruments by their name', () => {
+    expect(guitarStatus(link('connected', { name: 'Keystation' }), 'single').text).toBe('Keystation');
+  });
+  it('says what to do when there is something to do', () => {
+    expect(guitarStatus(link('none'), null)).toEqual({ text: 'Plug in your guitar', kind: 'idle' });
+    for (const state of ['busy', 'denied', 'askPermission', 'unsupported'] as const) {
+      expect(guitarStatus(link(state), null).kind).toBe('todo');
+    }
+  });
+});
+
+describe('meter', () => {
+  it('rises at once and falls slowly', () => {
+    const needle = new Needle();
+    expect(needle.update(1, 1000)).toBe(1);
+    expect(needle.update(0, 1100)).toBeCloseTo(0.86);
+    expect(needle.update(0, 5000)).toBe(0);
+  });
+});
+
+describe('selection', () => {
+  it('tells listeners about real changes only and forgets ids with the song', () => {
+    let changes = 0;
+    const stop = subscribeSelection(() => changes++);
+    setSelection({ region: 4, notes: [1, 2], editor: 4 });
+    setSelection({ region: 4 });
+    expect(changes).toBe(1);
+    setSelection({ view: 'mix' });
+    clearSelection();
+    expect(getSelection()).toEqual({ view: 'mix', region: null, notes: [], editor: null });
+    stop();
+  });
+});
+
+describe('the tuner and the panel for asking', () => {
+  /** Just what these touch of the studio. */
+  const pretend = () => {
+    const studio = {
+      view: { tuner: false },
+      openTuner: () => void (studio.view = { tuner: true }),
+      closeTuner: () => void (studio.view = { tuner: false }),
+    };
+    return studio as unknown as Studio;
+  };
+  beforeEach(() => {
+    askPanel.set(false);
+    askFocus.set(false);
+    sheet.set(null);
+    setSelection({ view: 'play' });
+  });
+
+  it('the tuner takes the place of the view and goes when a view is chosen', () => {
+    const studio = pretend();
+    sheet.set('guitar');
+    toggleTuner(studio);
+    expect(studio.view.tuner).toBe(true);
+    expect(sheet.get()).toBeNull();
+    showView(studio, 'mix');
+    expect(studio.view.tuner).toBe(false);
+    expect(getSelection().view).toBe('mix');
+  });
+  it('asking works from anywhere and goes straight to the field', () => {
+    const studio = pretend();
+    setSelection({ view: 'arrange' });
+    toggleTuner(studio);
+    goAsk(studio);
+    expect(studio.view.tuner).toBe(false);
+    expect(getSelection().view).toBe('play');
+    expect([askPanel.get(), askFocus.get()]).toEqual([true, true]);
+  });
+  it('Escape closes the tuner first, then the panel', () => {
+    const studio = pretend();
+    askPanel.set(true);
+    toggleTuner(studio);
+    goBack(studio);
+    expect([studio.view.tuner, askPanel.get()]).toEqual([false, true]);
+    goBack(studio);
+    expect(askPanel.get()).toBe(false);
+  });
+  it('T, S and Escape do these, unless another key is held with them', () => {
+    const key = (name: string, more = {}) => commandFor({ key: name, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...more });
+    expect(key('t')).toBe(toggleTuner);
+    expect(key('T')).toBe(toggleTuner);
+    expect(key('s')).toBe(goAsk);
+    expect(key('Escape')).toBe(goBack);
+    expect(key('t', { ctrlKey: true })).toBeNull();
+    expect(key('s', { ctrlKey: true })).not.toBe(goAsk);
+    expect(key('s', { altKey: true })).toBeNull();
+    expect(SHORTCUTS.map(([keys]) => keys)).toEqual(expect.arrayContaining(['T', 'S']));
+  });
+  it('the figures choose views; the pedalboard takes them first while it is there, see look/app.look.ts', () => {
+    const studio = pretend();
+    const command = (key: string) => commandFor({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false });
+    for (const [key, view] of [['2', 'arrange'], ['3', 'mix'], ['1', 'play']] as const) {
+      command(key)!(studio);
+      expect(getSelection().view).toBe(view);
+    }
+    for (const key of ['4', '5', '6']) expect(command(key)).toBeNull();
+  });
+  it('notes typed on the keyboard count as played, unlike what the app plays by itself', () => {
+    expect(TYPED_ID + 16).toBeLessThan(PREVIEW_TOUCH);
+    expect(TYPED_ID).toBeGreaterThan(1_000_000);
+  });
+});
+
+describe('words that have to stand alone', () => {
+  it('say how recording starts, also where there is little room', () => {
+    expect(recordStartWords('countIn', 1)).toEqual({ now: 'after 1 bar', short: 'Count-in: 1 bar' });
+    expect(recordStartWords('countIn', 2).short).toBe('Count-in: 2 bars');
+    expect(recordStartWords('countIn', 0).short).toBe('No count-in');
+    expect(recordStartWords('firstNote', 1).short).toBe('Starts when you play');
+  });
+  it('say what is wrong with the sound, and leave trying again to the button', () => {
+    expect(troubleWords('Could not open it. Check the cable, then try again.')).toBe('Could not open it. Check the cable.');
+    expect(troubleWords('The sound engine keeps stopping. Tap to try again.')).toBe('The sound engine keeps stopping.');
+    expect(troubleWords('The sound output stopped.')).toBe('The sound output stopped.');
+  });
+  it('tell an app that broke from one that never started', () => {
+    const page = (isLate?: boolean) => renderToStaticMarkup(createElement(StartupError, { reason: 'Out of memory', isLate }));
+    expect(page()).toContain('could not start');
+    expect(page(true)).toContain('The app stopped working');
+    expect(page(true)).not.toContain('could not start');
+    for (const html of [page(), page(true)]) expect(html).toMatch(/Your songs are safe.*Out of memory.*Try again/);
+    // Without styles, and still at the edge where every other page begins.
+    for (const [width, edge] of [[1536, 48], [1180, 36]] as const) {
+      vi.stubGlobal('innerWidth', width);
+      expect(page()).toContain(`padding:124px 40px 40px ${edge}px`);
+    }
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('the frets that are buttons', () => {
+  /** What the engine makes of two quick plucks of a fret. */
+  const plucked = (string: 5 | 6, fret: number): string | undefined => {
+    const rig = new TestRig();
+    rig.dispatch({ type: 'setInput', config: { ...rig.session.view.input, mode: 'mpe', fretRemote: true } });
+    const { fn } = rig.engine.core;
+    const key = (string === 6 ? 40 : 45) + fret;
+    const events: { type: string; command?: string }[] = [];
+    const hear = (seconds: number) => {
+      rig.engine.render(seconds);
+      const said = rig.engine.events();
+      if (said) events.push(...(JSON.parse(new TextDecoder().decode(said)) as typeof events));
+    };
+    hear(0.5);
+    for (let i = 0; i < 2; i++) {
+      // In mode III the high e is on channel 2 and the low E on 7.
+      fn.rh_engine_midi(rig.engine.handle, 0x90 | string, key, 100);
+      hear(0.1);
+      fn.rh_engine_midi(rig.engine.handle, 0x80 | string, key, 0);
+      hear(0.1);
+    }
+    return events.find(({ type }) => type === 'remote')?.command;
+  };
+  it('do on the low E what the picture says', () => {
+    for (const { fret, lowE } of FRET_COMMANDS) expect(plucked(6, fret), `fret ${fret}`).toBe(lowE);
+  });
+  it('do on the A string what the picture says', () => {
+    for (const { fret, a } of FRET_COMMANDS) expect(plucked(5, fret), `fret ${fret}; is the core older than the crates? npm run wasm`).toBe(a);
+  });
+});
+
+describe('a choice that is remembered', () => {
+  it('goes where the page keeps things at that moment, so a guest changes nothing of their own', () => {
+    const shelf = () => {
+      const kept = new Map<string, string>();
+      return { kept, getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) };
+    };
+    const [own, borrowed] = [shelf(), shelf()];
+    vi.stubGlobal('localStorage', own);
+    const choice = createSavedStore('choice', ['neck', 'keys'], 'neck');
+    choice.set('keys');
+    vi.stubGlobal('localStorage', borrowed);
+    choice.set('neck');
+    expect([own.kept.get('choice'), borrowed.kept.get('choice')]).toEqual(['keys', 'neck']);
+    // Without any storage it lasts as long as the page.
+    vi.stubGlobal('localStorage', undefined);
+    choice.set('keys');
+    expect(choice.get()).toBe('keys');
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('saved songs', () => {
+  it('says when in everyday words', () => {
+    const now = new Date(2026, 5, 10, 15, 0).getTime();
+    const ago = (minutes: number) => savedWhen(now - minutes * 60_000, now);
+    expect(ago(1)).toBe('Just now');
+    expect(ago(12)).toBe('12 minutes ago');
+    expect(ago(180)).toMatch(/^Today/);
+    expect(ago(24 * 60)).toMatch(/^Yesterday/);
+    expect(ago(10 * 24 * 60)).toMatch(/2026/);
+  });
+});

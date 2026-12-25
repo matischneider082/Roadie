@@ -1,0 +1,192 @@
+[
+  {
+    "id": "electric-grand",
+    "name": "Electric grand",
+    "category": "keys",
+    "blurb": "Real strings and hammers heard through pickups: bright, wiry and percussive. For big ballads, punchy rock chords and 80s pop.",
+    "lowKey": 24,
+    "highKey": 101,
+    "sizeMb": 8.5,
+    "credit": "Yamaha CP80 samples by Greg Sullivan (http://www.sullivang.net/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); SFZ/FLAC conversion by kinwie (https://github.com/sfzinstruments/GregSullivan.E-Pianos), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Retuned and edited."
+  },
+  {
+    "id": "grand-piano",
+    "name": "Grand piano",
+    "category": "keys",
+    "blurb": "A real grand, warm and close, from a whisper to full, ringing chords. For slow soul chords, ballads and parts that have to carry the song.",
+    "lowKey": 27,
+    "highKey": 100,
+    "sizeMb": 22.4,
+    "credit": "Salamander Grand Piano V3 by Alexander Holm (https://archive.org/details/SalamanderGrandPianoV3), SFZ and FLAC version by kinwie (https://github.com/sfzinstruments/SalamanderGrandPiano), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), edited."
+  },
+  {
+    "id": "pianet",
+    "name": "Mellow reed piano",
+    "category": "keys",
+    "blurb": "Plucked reeds, rounder and gentler than the other electric pianos. For mellow chords under a voice and dreamy arpeggios.",
+    "lowKey": 26,
+    "highKey": 92,
+    "sizeMb": 6.2,
+    "credit": "Hohner Pianet T samples by Greg Sullivan (http://www.sullivang.net/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); SFZ/FLAC conversion by kinwie (https://github.com/sfzinstruments/GregSullivan.E-Pianos), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Edited."
+  },
+  {
+    "id": "reed-piano",
+    "name": "Reed electric piano",
+    "category": "keys",
+    "blurb": "Hollow and woody when touched lightly, growling when hit. For soul and funk chords, vintage pop and riffs that need an edge.",
+    "lowKey": 30,
+    "highKey": 96,
+    "sizeMb": 2.1,
+    "credit": "Wurlitzer EP203W samples by Greg Sullivan (http://www.sullivang.net/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); SFZ/FLAC conversion by kinwie (https://github.com/sfzinstruments/GregSullivan.E-Pianos), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Retuned and edited."
+  },
+  {
+    "id": "soft-piano",
+    "name": "Soft piano",
+    "category": "keys",
+    "blurb": "A real grand played quietly with the soft pedal down: dark, close and intimate. For slow chords, lullabies and film-like melodies.",
+    "lowKey": 25,
+    "highKey": 99,
+    "sizeMb": 25.0,
+    "credit": "Osiris Piano by Karoryfer Samples and Versilian Studios (https://github.com/sfzinstruments/Osiris_Piano), CC0 1.0, edited."
+  },
+  {
+    "id": "stage-piano",
+    "name": "Stage electric piano",
+    "category": "keys",
+    "blurb": "The warm electric piano of soul, neo-soul and jazz. Sings when you play softly and barks when you dig in; start here for rich chords and slow lines.",
+    "lowKey": 26,
+    "highKey": 100,
+    "sizeMb": 17.8,
+    "credit": "Electric piano samples based on jRhodes3d by Jeff Learman - https://github.com/sfzinstruments/jlearman.jRhodes3d - CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Samples were trimmed, equalised and re-encoded."
+  },
+  {
+    "id": "vibraphone",
+    "name": "Vibraphone",
+    "category": "keys",
+    "blurb": "Metal bars struck with soft mallets, round and glowing, with a long ring. For jazz lines, late-night chords and gentle melodies.",
+    "lowKey": 40,
+    "highKey": 92,
+    "sizeMb": 7.8,
+    "credit": "Vibraphone from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited."
+  },
+  {
+    "id": "electric-guitar",
+    "name": "Hollow-body electric guitar",
+    "category": "guitar",
+    "blurb": "A hollow-body electric guitar, clean: warm and mellow with a soft touch, snappy when you dig in. For jazz chords, soul and clean funk; add an amplifier for blues and rock.",
+    "lowKey": 36,
+    "highKey": 88,
+    "sizeMb": 6.2,
+    "credit": "Karoryfer Samples, Black And Green Guitars, recorded by Brian Wood (CC0). https://github.com/sfzinstruments/karoryfer.black-and-green-guitars"
+  },
+  {
+    "id": "nylon-guitar",
+    "name": "Nylon guitar",
+    "category": "guitar",
+    "blurb": "A classical guitar with nylon strings: round and woody under the fingers, clearer with a pick when you play harder. For ballads, bossa nova and quiet fingerpicking.",
+    "lowKey": 36,
+    "highKey": 88,
+    "sizeMb": 7.8,
+    "credit": "Nylon guitar samples: Meta Open Sound (CC0). https://github.com/facebookincubator/Meta-open-sound"
+  },
+  {
+    "id": "steel-guitar",
+    "name": "Steel-string guitar",
+    "category": "guitar",
+    "blurb": "An acoustic guitar with steel strings, warm below and bright on top, ringing for a long time. For strummed chords, open tunings and folk or country picking.",
+    "lowKey": 36,
+    "highKey": 88,
+    "sizeMb": 9.6,
+    "credit": "Steel guitar samples: Meta Open Sound (CC0). https://github.com/facebookincubator/Meta-open-sound"
+  },
+  {
+    "id": "flatwound-bass",
+    "name": "Flatwound bass",
+    "category": "bass",
+    "blurb": "An electric bass with smooth flatwound strings played with the fingers: deep, round and out of the way. For soul, reggae, bossa nova and old-school grooves.",
+    "lowKey": 24,
+    "highKey": 67,
+    "sizeMb": 12.1,
+    "credit": "Karoryfer Samples, Pastabass, recorded by spacecoyote (CC0). https://github.com/sfzinstruments/karoryfer.pastabass"
+  },
+  {
+    "id": "upright-bass",
+    "name": "Upright bass",
+    "category": "bass",
+    "blurb": "A double bass plucked with the fingers, with a woody thump and a growl when you dig in. For jazz walking lines, acoustic ballads and anything with brushes.",
+    "lowKey": 24,
+    "highKey": 67,
+    "sizeMb": 2.8,
+    "credit": "Karoryfer Samples, Meatbass, played by D. Smolken, recorded by Ludwik Zamenhof (CC0). https://github.com/sfzinstruments/karoryfer.meatbass"
+  },
+  {
+    "id": "string-section",
+    "name": "String section",
+    "category": "pads",
+    "blurb": "Cellos, violas and violins in a real room, joined into one section. For held chords behind a singer or slow melodies; pick softly for a dark, distant bow.",
+    "lowKey": 33,
+    "highKey": 90,
+    "sizeMb": 16.6,
+    "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html"
+  },
+  {
+    "id": "flute",
+    "name": "Flute",
+    "category": "leads",
+    "blurb": "A concert flute with a gentle vibrato: airy down low, clear and singing further up. For melodies above the chords; play from the middle of the neck upwards.",
+    "lowKey": 55,
+    "highKey": 100,
+    "sizeMb": 7.6,
+    "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html"
+  },
+  {
+    "id": "muted-trumpet",
+    "name": "Muted trumpet",
+    "category": "leads",
+    "blurb": "A trumpet with a metal mute close to the microphone: thin, smoky and intimate. For slow late-night melodies, one note at a time, with a lot of space in between.",
+    "lowKey": 54,
+    "highKey": 86,
+    "sizeMb": 10.1,
+    "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html"
+  },
+  {
+    "id": "solo-cello",
+    "name": "Solo cello",
+    "category": "leads",
+    "blurb": "One cello, bowed close by: woody and breathing, darker when you pick softly. For slow melodies and long bass notes under a chord, across the whole neck.",
+    "lowKey": 33,
+    "highKey": 88,
+    "sizeMb": 10.7,
+    "credit": "Karoryfer x bigcat cello, played by Kamila Borowiak (CC0 1.0), https://github.com/sfzinstruments/karoryfer-bigcat.cello"
+  },
+  {
+    "id": "tenor-sax",
+    "name": "Tenor sax",
+    "category": "leads",
+    "blurb": "A tenor saxophone, dry and direct, with reed and breath up close. For soul and jazz melodies, answers to a singer and slow bends; happiest on the four lower strings.",
+    "lowKey": 41,
+    "highKey": 81,
+    "sizeMb": 10.0,
+    "credit": "Saxophone recordings by MTG (https://freesound.org/people/MTG), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/); trimmed, looped SFZ version by kinwie (https://github.com/sfzinstruments/MTG.SoloSax), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); further edited for this app"
+  },
+  {
+    "id": "brushed-kit",
+    "name": "Brushed kit",
+    "category": "drums",
+    "blurb": "Real drums played with brushes: soft, close and a little woody. For ballads, slow soul and late-night songs; the harder you pick, the more it opens up.",
+    "lowKey": 36,
+    "highKey": 70,
+    "sizeMb": 19.8,
+    "credit": "Swirly Drums by Karoryfer Samples (CC0 1.0), https://github.com/sfzinstruments/karoryfer.swirly-drums; cross-stick and ride bell from Virtuosity Drums by Versilian Studios and Karoryfer Samples, played by Austin McMahon (CC0 1.0), https://github.com/sfzinstruments/virtuosity_drums"
+  },
+  {
+    "id": "studio-kit",
+    "name": "Studio kit",
+    "category": "drums",
+    "blurb": "A real kit played with sticks by a session drummer, dry and natural with an honest left and right. Fits most songs, from a light groove to a big chorus.",
+    "lowKey": 36,
+    "highKey": 70,
+    "sizeMb": 15.5,
+    "credit": "Virtuosity Drums by Versilian Studios and Karoryfer Samples, played by Austin McMahon (CC0 1.0), https://github.com/sfzinstruments/virtuosity_drums; shaker made from Swirly Drums by Karoryfer Samples (CC0 1.0), https://github.com/sfzinstruments/karoryfer.swirly-drums"
+  }
+]

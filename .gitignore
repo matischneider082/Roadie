@@ -1,0 +1,32 @@
+# Built
+/target
+/crates/*/bindings
+node_modules
+dist
+apps/web/public/*.wasm
+apps/web/public/licences.txt
+
+# Recorded instruments: hundreds of megabytes. They are files of a release of their own, and SHA256SUMS in this
+# folder says which. See docs/develop/make-a-release.md.
+assets/instruments/*.rhpack
+*.part
+
+# Recordings and exports. What the tests need is made by the tests.
+*.wav
+*.aif
+*.aiff
+*.flac
+recordings/
+
+# Never: keys, and what editors and systems leave behind.
+.env*
+*.key
+*.pem
+*.pfx
+*.p12
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/

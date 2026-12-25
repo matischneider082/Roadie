@@ -1,0 +1,59 @@
+{
+  "id": "electric-guitar",
+  "name": "Hollow-body electric guitar",
+  "category": "guitar",
+  "blurb": "A hollow-body electric guitar, clean: warm and mellow with a soft touch, snappy when you dig in. For jazz chords, soul and clean funk; add an amplifier for blues and rock.",
+  "author": "Karoryfer Samples, recorded by Brian Wood",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars",
+  "credit": "Karoryfer Samples, Black And Green Guitars, recorded by Brian Wood (CC0). https://github.com/sfzinstruments/karoryfer.black-and-green-guitars",
+  "sources": [
+    {
+      "github": "sfzinstruments/karoryfer.black-and-green-guitars",
+      "commit": "b3b3249d37dc977a1a297bd2dc053e6d9b6b805c",
+      "files": [
+        "Samples/black/ord/twang_bb3_f_rr1.wav", "Samples/black/ord/twang_bb3_f_rr2.wav", "Samples/black/ord/twang_bb3_mf_rr1.wav", "Samples/black/ord/twang_bb3_mf_rr2.wav", "Samples/black/ord/twang_bb3_p_rr1.wav", "Samples/black/ord/twang_bb3_p_rr2.wav",
+        "Samples/black/ord/twang_bb4_f_rr1.wav", "Samples/black/ord/twang_bb4_f_rr2.wav", "Samples/black/ord/twang_bb4_mf_rr1.wav", "Samples/black/ord/twang_bb4_mf_rr2.wav", "Samples/black/ord/twang_bb4_p_rr1.wav", "Samples/black/ord/twang_bb4_p_rr2.wav",
+        "Samples/black/ord/twang_bb5_f_rr1.wav", "Samples/black/ord/twang_bb5_f_rr2.wav", "Samples/black/ord/twang_bb5_mf_rr1.wav", "Samples/black/ord/twang_bb5_mf_rr2.wav", "Samples/black/ord/twang_bb5_p_rr1.wav", "Samples/black/ord/twang_bb5_p_rr2.wav",
+        "Samples/black/ord/twang_bb6_f_rr1.wav", "Samples/black/ord/twang_bb6_f_rr2.wav", "Samples/black/ord/twang_bb6_mf_rr1.wav", "Samples/black/ord/twang_bb6_mf_rr2.wav", "Samples/black/ord/twang_bb6_p_rr1.wav", "Samples/black/ord/twang_bb6_p_rr2.wav",
+        "Samples/black/ord/twang_db4_f_rr1.wav", "Samples/black/ord/twang_db4_f_rr2.wav", "Samples/black/ord/twang_db4_mf_rr1.wav", "Samples/black/ord/twang_db4_mf_rr2.wav", "Samples/black/ord/twang_db4_p_rr1.wav", "Samples/black/ord/twang_db4_p_rr2.wav",
+        "Samples/black/ord/twang_db5_f_rr1.wav", "Samples/black/ord/twang_db5_f_rr2.wav", "Samples/black/ord/twang_db5_mf_rr1.wav", "Samples/black/ord/twang_db5_mf_rr2.wav", "Samples/black/ord/twang_db5_p_rr1.wav", "Samples/black/ord/twang_db5_p_rr2.wav",
+        "Samples/black/ord/twang_db6_f_rr1.wav", "Samples/black/ord/twang_db6_f_rr2.wav", "Samples/black/ord/twang_db6_mf_rr1.wav", "Samples/black/ord/twang_db6_mf_rr2.wav", "Samples/black/ord/twang_db6_p_rr1.wav", "Samples/black/ord/twang_db6_p_rr2.wav",
+        "Samples/black/ord/twang_e3_f_rr1.wav", "Samples/black/ord/twang_e3_f_rr2.wav", "Samples/black/ord/twang_e3_mf_rr1.wav", "Samples/black/ord/twang_e3_mf_rr2.wav", "Samples/black/ord/twang_e3_p_rr1.wav", "Samples/black/ord/twang_e3_p_rr2.wav",
+        "Samples/black/ord/twang_e4_f_rr1.wav", "Samples/black/ord/twang_e4_f_rr2.wav", "Samples/black/ord/twang_e4_mf_rr1.wav", "Samples/black/ord/twang_e4_mf_rr2.wav", "Samples/black/ord/twang_e4_p_rr1.wav", "Samples/black/ord/twang_e4_p_rr2.wav",
+        "Samples/black/ord/twang_e5_f_rr1.wav", "Samples/black/ord/twang_e5_f_rr2.wav", "Samples/black/ord/twang_e5_mf_rr1.wav", "Samples/black/ord/twang_e5_mf_rr2.wav", "Samples/black/ord/twang_e5_p_rr1.wav", "Samples/black/ord/twang_e5_p_rr2.wav",
+        "Samples/black/ord/twang_e6_f_rr1.wav", "Samples/black/ord/twang_e6_f_rr2.wav", "Samples/black/ord/twang_e6_mf_rr1.wav", "Samples/black/ord/twang_e6_mf_rr2.wav", "Samples/black/ord/twang_e6_p_rr1.wav", "Samples/black/ord/twang_e6_p_rr2.wav",
+        "Samples/black/ord/twang_g3_f_rr1.wav", "Samples/black/ord/twang_g3_f_rr2.wav", "Samples/black/ord/twang_g3_mf_rr1.wav", "Samples/black/ord/twang_g3_mf_rr2.wav", "Samples/black/ord/twang_g3_p_rr1.wav", "Samples/black/ord/twang_g3_p_rr2.wav",
+        "Samples/black/ord/twang_g4_f_rr1.wav", "Samples/black/ord/twang_g4_f_rr2.wav", "Samples/black/ord/twang_g4_mf_rr1.wav", "Samples/black/ord/twang_g4_mf_rr2.wav", "Samples/black/ord/twang_g4_p_rr1.wav", "Samples/black/ord/twang_g4_p_rr2.wav",
+        "Samples/black/ord/twang_g5_f_rr1.wav", "Samples/black/ord/twang_g5_f_rr2.wav", "Samples/black/ord/twang_g5_mf_rr1.wav", "Samples/black/ord/twang_g5_mf_rr2.wav", "Samples/black/ord/twang_g5_p_rr1.wav", "Samples/black/ord/twang_g5_p_rr2.wav",
+        "Samples/black/ord/twang_g6_f_rr1.wav", "Samples/black/ord/twang_g6_f_rr2.wav", "Samples/black/ord/twang_g6_mf_rr1.wav", "Samples/black/ord/twang_g6_mf_rr2.wav", "Samples/black/ord/twang_g6_p_rr1.wav", "Samples/black/ord/twang_g6_p_rr2.wav",
+        "Samples/black/rel/release_bb3_rr1.wav", "Samples/black/rel/release_bb3_rr2.wav",
+        "Samples/black/rel/release_bb4_rr1.wav", "Samples/black/rel/release_bb4_rr2.wav",
+        "Samples/black/rel/release_bb5_rr1.wav", "Samples/black/rel/release_bb5_rr2.wav",
+        "Samples/black/rel/release_e3_rr1.wav", "Samples/black/rel/release_e3_rr2.wav",
+        "Samples/black/rel/release_e4_rr1.wav", "Samples/black/rel/release_e4_rr2.wav",
+        "Samples/black/rel/release_e5_rr1.wav", "Samples/black/rel/release_e5_rr2.wav",
+        "Samples/black/rel/release_e6_rr1.wav", "Samples/black/rel/release_e6_rr2.wav"
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "ord/twang_(?<note>[a-g]b?\\d)_(?<layer>p|mf|f)_rr(?<round>[12])\\.wav$",
+      "layers": ["p", "mf", "f"],
+      "splits": [46, 88],
+      "octave": -1
+    },
+    {
+      "files": "rel/release_(?<note>[a-g]b?\\d)_rr(?<round>[12])\\.wav$",
+      "part": "release",
+      "octave": -1,
+      "gainDb": -12
+    }
+  ],
+  "fixes": [{ "files": "_f_rr", "tone": [{ "kind": "high", "hz": 1800, "db": -2.5 }] }],
+  "sound": { "quietBelow": true, "attackDb": 12, "faded": true, "even": 0.95, "lean": -1, "rangeDb": 14, "evenTone": 0.85, "evenRing": 0.6 },
+  "releaseSecs": 0.26,
+  "keys": [36, 88],
+  "sizeMb": 40
+}

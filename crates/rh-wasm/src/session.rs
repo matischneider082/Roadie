@@ -1,0 +1,301 @@
+//! The document layer, called from the page.
+//!
+//! Functions documented as "session reply" leave two things: the changed parts of the view in the
+//! output buffer (see [`crate::delta`]; empty when nothing changed), and commands for the engine,
+//! as a JSON array ready for [`rh_engine_commands`](crate::engine::rh_engine_commands).
+
+use crate::delta::ViewTracker;
+use crate::engine::read_status;
+use crate::io::{json_input, reply, text, with_commands, with_input, BAD_HANDLE};
+use crate::Slab;
+use rh_model::{Action, EngineCmd, EngineEvent, Patch};
+use rh_session::Session;
+use std::cell::RefCell;
+
+struct SessionHost {
+    session: Session,
+    tracker: ViewTracker,
+}
+
+thread_local! {
+    static SESSIONS: RefCell<Slab<SessionHost>> = const { RefCell::new(Slab::new()) };
+}
+
+fn with_session<R>(
+    handle: u32,
+    f: impl FnOnce(&mut SessionHost) -> Result<R, String>,
+) -> Result<R, String> {
+    SESSIONS.with_borrow_mut(|sessions| {
+        sessions
+            .get(handle)
+            .ok_or(BAD_HANDLE.to_string())
+            .and_then(f)
+    })
+}
+
+/// Run `f`, then write its commands and whatever it changed in the view.
+fn session_reply(
+    handle: u32,
+    f: impl FnOnce(&mut Session) -> Result<Vec<EngineCmd>, String>,
+) -> i32 {
+    with_commands(|commands| {
+        reply(|out| {
+            with_session(handle, |host| {
+                let cmds = f(&mut host.session)?;
+                if !cmds.is_empty() {
+                    serde_json::to_writer(commands, &cmds).map_err(text)?;
+                }
+                host.tracker
+                    .write_changes(host.session.view(), out)
+                    .map_err(text)?;
+                Ok(())
+            })
+        })
+    })
+}
+
+/// Returns a handle.
+#[no_mangle]
+pub extern "C" fn rh_session_new() -> u32 {
+    let host = SessionHost {
+        session: Session::new(),
+        tracker: ViewTracker::default(),
+    };
+    SESSIONS.with_borrow_mut(|sessions| sessions.insert(host))
+}
+#[no_mangle]
+pub extern "C" fn rh_session_free(handle: u32) {
+    SESSIONS.with_borrow_mut(|sessions| sessions.remove(handle));
+}
+
+/// Input: JSON `Action`. Session reply.
+#[no_mangle]
+pub extern "C" fn rh_session_dispatch(handle: u32, len: usize) -> i32 {
+    session_reply(handle, |session| {
+        let action: Action = json_input(len)?;
+        Ok(session.dispatch(action))
+    })
+}
+
+/// Input: JSON array of `EngineEvent`, as written by `rh_engine_events`. Session reply.
+#[no_mangle]
+pub extern "C" fn rh_session_events(handle: u32, len: usize) -> i32 {
+    session_reply(handle, |session| {
+        let events: Vec<EngineEvent> = json_input(len)?;
+        Ok(events
+            .into_iter()
+            .flat_map(|event| session.on_event(event))
+            .collect())
+    })
+}
+
+/// Input: a status block, as written by `rh_engine_status`. Session reply.
+#[no_mangle]
+pub extern "C" fn rh_session_status(handle: u32, len: usize) -> i32 {
+    session_reply(handle, |session| {
+        let status = with_input(len, read_status).ok_or("not a status block")?;
+        session.on_status(&status);
+        Ok(vec![])
+    })
+}
+
+/// Commands that bring a new engine up to date. Session reply; the first one holds the whole view.
+#[no_mangle]
+pub extern "C" fn rh_session_full_sync(handle: u32) -> i32 {
+    session_reply(handle, |session| Ok(session.full_sync()))
+}
+
+/// Input: JSON from [`rh_session_settings`]. Session reply.
+#[no_mangle]
+pub extern "C" fn rh_session_load_settings(handle: u32, len: usize) -> i32 {
+    session_reply(handle, |session| {
+        with_input(len, |json| {
+            std::str::from_utf8(json).map(|json| session.load_settings(json))
+        })
+        .map_err(text)
+    })
+}
+
+/// Input: the id of a recorded instrument that the engine has just been given. Session reply; the
+/// commands build the sounds that use it again.
+#[no_mangle]
+pub extern "C" fn rh_session_refresh_instrument(handle: u32, len: usize) -> i32 {
+    session_reply(handle, |session| {
+        with_input(len, |id| {
+            std::str::from_utf8(id).map(|id| session.refresh_instrument(id))
+        })
+        .map_err(text)
+    })
+}
+/// Output: a JSON array with the ids of the recorded instruments the song uses, most urgent first.
+#[no_mangle]
+pub extern "C" fn rh_session_instruments_needed(handle: u32) -> i32 {
+    write_bytes(handle, |session| {
+        serde_json::to_vec(&session.instruments_needed()).unwrap_or_default()
+    })
+}
+
+/// Output: input settings, learned controls and own sounds, which belong to the device rather than
+/// the song.
+#[no_mangle]
+pub extern "C" fn rh_session_settings(handle: u32) -> i32 {
+    write_bytes(handle, |session| session.settings_json().into_bytes())
+}
+/// Output: `.roadie.json` text.
+#[no_mangle]
+pub extern "C" fn rh_session_project_json(handle: u32) -> i32 {
+    write_bytes(handle, |session| session.to_json().into_bytes())
+}
+/// Input: a JSON array with ids of own sounds, empty for all. Output: `.rhsound.json` text.
+#[no_mangle]
+pub extern "C" fn rh_session_export_sounds(handle: u32, len: usize) -> i32 {
+    reply(|out| {
+        let ids: Vec<String> = json_input(len)?;
+        with_session(handle, |host| {
+            *out = host.session.sounds_json(&ids).into_bytes();
+            Ok(())
+        })
+    })
+}
+/// Output: a Standard MIDI File.
+#[no_mangle]
+pub extern "C" fn rh_session_export_midi(handle: u32) -> i32 {
+    write_bytes(handle, |session| session.export_midi())
+}
+/// Output: a WAV file of the whole song. Slow; run it in a worker.
+#[no_mangle]
+pub extern "C" fn rh_session_export_wav(handle: u32, sample_rate: u32) -> i32 {
+    write_bytes(handle, |session| session.export_wav(sample_rate))
+}
+
+fn write_bytes(handle: u32, f: impl FnOnce(&Session) -> Vec<u8>) -> i32 {
+    reply(|out| {
+        with_session(handle, |host| {
+            *out = f(&host.session);
+            Ok(())
+        })
+    })
+}
+
+/// Output: the complete `SessionView` as JSON, for tests and debugging.
+#[no_mangle]
+pub extern "C" fn rh_session_full_view(handle: u32) -> i32 {
+    reply(|out| {
+        with_session(handle, |host| {
+            serde_json::to_writer(out, host.session.view()).map_err(text)
+        })
+    })
+}
+
+/// Output: JSON `Catalog`.
+#[no_mangle]
+pub extern "C" fn rh_catalog() -> i32 {
+    reply(|out| serde_json::to_writer(out, &rh_session::catalog()).map_err(text))
+}
+
+/// Input: JSON `Patch`. Output: the same sound with every number in range.
+#[no_mangle]
+pub extern "C" fn rh_sanitize_sound(len: usize) -> i32 {
+    reply(|out| {
+        let patch: Patch = json_input(len)?;
+        serde_json::to_writer(out, &rh_session::sanitize(patch)).map_err(text)
+    })
+}
+
+/// See [`rh_session::PREVIEW_TOUCH`].
+#[no_mangle]
+pub extern "C" fn rh_preview_touch() -> u32 {
+    rh_session::PREVIEW_TOUCH
+}
+
+/// Input: MIDI keys, one byte each. Output: the chord's name, or nothing.
+#[no_mangle]
+pub extern "C" fn rh_chord_name(len: usize) -> i32 {
+    reply(|out| {
+        if let Some(name) = with_input(len, rh_guitar::chord_name) {
+            out.extend_from_slice(name.as_bytes());
+        }
+        Ok(())
+    })
+}
+
+/// Where a key is best played with the current tuning: `string * 256 + fret`, or 0 if nowhere.
+#[no_mangle]
+pub extern "C" fn rh_place_on_neck(handle: u32, key: u8, near_fret: u8) -> u32 {
+    with_session(handle, |host| Ok(host.session.view().input.tuning))
+        .ok()
+        .and_then(|tuning| rh_guitar::place_on_neck(key, &tuning, near_fret))
+        .map_or(0, |(string, fret)| string as u32 * 256 + fret as u32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::io::{rh_alloc, rh_commands_len, rh_out_len, rh_out_ptr, FAILED, OK};
+
+    #[test]
+    fn unknown_handles_and_bad_json_are_reported_not_fatal() {
+        assert_eq!(rh_session_dispatch(99, 0), FAILED);
+        assert!(rh_out_len() > 0);
+        let handle = rh_session_new();
+        assert_eq!(rh_session_dispatch(handle, 0), FAILED);
+        assert_eq!(rh_session_status(handle, 3), FAILED);
+        assert_eq!(rh_session_full_sync(handle), OK);
+    }
+
+    /// Put text into the input buffer and return its length.
+    fn input(text: &str) -> usize {
+        let at = rh_alloc(text.len());
+        // SAFETY: `rh_alloc` made room for this many bytes, and nothing else touches them.
+        unsafe { std::ptr::copy_nonoverlapping(text.as_ptr(), at, text.len()) };
+        text.len()
+    }
+
+    fn output() -> String {
+        // SAFETY: the pair describes the output buffer, which stays until the next call.
+        let bytes = unsafe { std::slice::from_raw_parts(rh_out_ptr(), rh_out_len()) };
+        String::from_utf8(bytes.to_vec()).unwrap()
+    }
+
+    #[test]
+    fn own_sounds_travel_as_files() {
+        let from = rh_session_new();
+        let mut patch = rh_session::catalog().patches[0].clone();
+        patch.name = "Attic".into();
+        patch.gain_db = 99.0;
+        let json = serde_json::to_string(&patch).unwrap();
+        assert_eq!(rh_sanitize_sound(input(&json)), OK);
+        assert!(output().contains("\"gainDb\":24.0"), "{}", output());
+        let save = serde_json::to_string(&Action::SaveSound { patch }).unwrap();
+        assert_eq!(rh_session_dispatch(from, input(&save)), OK);
+        assert!(output().contains("\"mySounds\":[{\"id\":\"my-attic-"));
+        assert_eq!(rh_session_export_sounds(from, input("[]")), OK);
+        let import = serde_json::to_string(&Action::ImportSounds { json: output() }).unwrap();
+        let to = rh_session_new();
+        assert_eq!(rh_session_dispatch(to, input(&import)), OK);
+        assert!(output().contains("Attic is now in My sounds."));
+    }
+
+    #[test]
+    fn instruments_are_named_and_refreshed() {
+        let handle = rh_session_new();
+        let set = r#"{"type":"setSound","track":1,"patch":{"id":"","name":"X","category":"keys",
+            "blurb":"","layers":[{"voice":{"type":"sampled","instrument":"grand"},"level":1,
+            "transpose":0,"pan":0}],"motion":"none","macros":[0,0,0,0,0,0],"play":{},"gainDb":0}}"#;
+        assert_eq!(rh_session_dispatch(handle, input(set)), OK, "{}", output());
+        assert_eq!(rh_session_instruments_needed(handle), OK);
+        assert_eq!(output(), r#"["grand"]"#);
+        assert_eq!(rh_session_refresh_instrument(handle, input("harp")), OK);
+        assert_eq!(rh_commands_len(), 0);
+        assert_eq!(rh_session_refresh_instrument(handle, input("grand")), OK);
+        assert!(rh_commands_len() > 0);
+    }
+
+    #[test]
+    fn freed_handles_are_reused_and_stale_ones_refused() {
+        let first = rh_session_new();
+        rh_session_free(first);
+        assert_eq!(rh_session_full_sync(first), FAILED);
+        assert_eq!(rh_session_new(), first);
+    }
+}

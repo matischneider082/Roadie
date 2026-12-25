@@ -1,0 +1,326 @@
+[
+  {
+    "id": "winter-garden",
+    "name": "Winter Garden",
+    "category": "keys",
+    "blurb": "Open, singing grand for ballads and big slow chords.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "grand-piano", "softness": 0.08, "swell": 0, "noise": 0.45, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": 0.05, "mid": -0.12, "midHz": 420, "high": 0.1, "squash": 0.34, "room": 0.3, "width": 0.46 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.58, 0.14, 0, 0.38, 0, 0.68],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.7, "expression": 0 },
+    "gainDb": 2.2
+  },
+  {
+    "id": "first-snow",
+    "name": "First Snow",
+    "category": "keys",
+    "blurb": "Hushed, close piano for lullabies and quiet verses.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "soft-piano", "softness": 0.05, "swell": 0, "noise": 0.7, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": -0.2, "mid": 0.2, "midHz": 1600, "high": 0.25, "squash": 0.28, "room": 0.34, "width": 0.38 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.6, 0.1, 0, 0.32, 0, 0.64],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.7, "expression": 0 },
+    "gainDb": 0.9
+  },
+  {
+    "id": "brick-alley",
+    "name": "Brick Alley",
+    "category": "keys",
+    "blurb": "Gritty reed piano with a throbbing amp, for soul and blues riffs.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "reed-piano", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tweed", "low": 0.15, "mid": 0, "midHz": 900, "high": 0.1, "squash": 0.22, "room": 0.28, "width": 0.5 },
+    "motion": "tremolo",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.52, 0.42, 0.4, 0.22, 0, 0.57],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.7, "expression": 0 },
+    "gainDb": -0.4
+  },
+  {
+    "id": "skyline-grand",
+    "name": "Skyline Grand",
+    "category": "keys",
+    "blurb": "Wiry electric grand with a wide chorus, for eighties ballads.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "electric-grand", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 0.95, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "electric", "bell": 0.85, "bark": 0.05, "offset": 0.7, "felt": 0.3, "decaySecs": 9, "reed": 0 }, "level": 0.2, "transpose": 12, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": -0.1, "mid": 0.12, "midHz": 2800, "high": 0.25, "squash": 0.28, "room": 0.2, "width": 0.62 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.55, 0.1, 0.4, 0.42, 0.1, 0.56],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.72, "expression": 0 },
+    "gainDb": -0.4
+  },
+  {
+    "id": "lazy-river-keys",
+    "name": "Lazy River Keys",
+    "category": "keys",
+    "blurb": "Mellow plucked reeds with a slow swirl, for dreamy arpeggios.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "pianet", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "suitcase", "low": -0.12, "mid": 0.2, "midHz": 2200, "high": 0.1, "squash": 0.3, "room": 0.28, "width": 0.56 },
+    "motion": "phaser",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.64, 0.3, 0.3, 0.36, 0.14, 0.62],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.65, "expression": 0 },
+    "gainDb": 2.8
+  },
+  {
+    "id": "slow-halo",
+    "name": "Slow Halo",
+    "category": "keys",
+    "blurb": "Vibraphone with a slow motor, for late melodies and soft chords.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "vibraphone", "softness": 0.25, "swell": 0, "noise": 0.3, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": -0.2, "mid": 0.1, "midHz": 1500, "high": 0.1, "squash": 0.22, "room": 0.3, "width": 0.5 },
+    "motion": "autoPan",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.56, 0, 0.3, 0.44, 0, 0.6],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.7, "expression": 0 },
+    "gainDb": 0.3
+  },
+  {
+    "id": "terracotta-nylon",
+    "name": "Terracotta Nylon",
+    "category": "guitar",
+    "blurb": "Round, woody nylon strings for fingerpicking and bossa.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "nylon-guitar", "softness": 0.18, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "plucked", "material": "nylon", "pickPosition": 0.45, "body": 0.4, "decaySecs": 5, "attack": 0.1 }, "level": 0.22, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": -0.05, "mid": -0.1, "midHz": 300, "high": 0.12, "squash": 0.38, "room": 0.36, "width": 0.7 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.52, 0.2, 0, 0.28, 0, 0.56],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.15 },
+    "gainDb": 0.7
+  },
+  {
+    "id": "riverbank-steel",
+    "name": "Riverbank Steel",
+    "category": "guitar",
+    "blurb": "Ringing steel strings for strumming, open chords and folk picking.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "steel-guitar", "softness": 0.3, "swell": 0, "noise": 0.5, "size": 0.47 }, "level": 1, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "plucked", "material": "steel", "pickPosition": 0.42, "body": 0.5, "decaySecs": 7, "attack": 0.25 }, "level": 0.18, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": -0.05, "mid": -0.08, "midHz": 2600, "high": 0.08, "squash": 0.38, "room": 0.4, "width": 0.8 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.54, 0.2, 0, 0.24, 0, 0.56],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.15 },
+    "gainDb": -0.5
+  },
+  {
+    "id": "late-set-guitar",
+    "name": "Late Set Guitar",
+    "category": "guitar",
+    "blurb": "Warm hollow-body guitar for jazz chords and mellow lines.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "electric-guitar", "softness": 0.35, "swell": 0, "noise": 0.35, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "suitcase", "low": 0.05, "mid": -0.35, "midHz": 2300, "high": -0.2, "squash": 0.32, "room": 0.3, "width": 0.6 },
+    "motion": "tremolo",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.32, 0.1, 0, 0.22, 0, 0.56],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.75, "expression": 0.15 },
+    "gainDb": -1.4
+  },
+  {
+    "id": "rust-and-honey",
+    "name": "Rust and Honey",
+    "category": "guitar",
+    "blurb": "Hollow-body guitar through a small amp that growls when you dig in.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "electric-guitar", "softness": 0, "swell": 0, "noise": 0.45, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tweed", "low": 0, "mid": 0.1, "midHz": 600, "high": -0.05, "squash": 0.08, "room": 0.28, "width": 0.6 },
+    "motion": "tremolo",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.46, 0.52, 0, 0.2, 0, 0.56],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.15 },
+    "gainDb": -3.7
+  },
+  {
+    "id": "old-oak-bass",
+    "name": "Old Oak Bass",
+    "category": "bass",
+    "blurb": "Upright bass with a woody thump, for walking lines and ballads.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "upright-bass", "softness": 0, "swell": 0, "noise": 0.8, "size": 0.5 }, "level": 1, "transpose": -12, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": -0.05, "mid": 0.4, "midHz": 850, "high": 0.3, "squash": 0.42, "room": 0.22, "width": 0.5 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.68, 0.44, 0, 0.06, 0, 0.6],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.7, "expression": 0.15 },
+    "gainDb": 1.5
+  },
+  {
+    "id": "molasses-bass",
+    "name": "Molasses Bass",
+    "category": "bass",
+    "blurb": "Deep, round finger bass with old strings, for slow grooves.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "flatwound-bass", "softness": 0.05, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": -12, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "bass", "low": 0, "mid": 0.4, "midHz": 750, "high": 0, "squash": 0.24, "room": 0.08, "width": 0.5 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.6, 0.38, 0, 0, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.15 },
+    "gainDb": -0.1
+  },
+  {
+    "id": "silver-screen-strings",
+    "name": "Silver Screen Strings",
+    "category": "pads",
+    "blurb": "A real string section with a slow bow, for wide held chords.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "string-section", "softness": 0.1, "swell": 0.3, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "low": 0.1, "mid": 0.08, "midHz": 450, "high": -0.05, "squash": 0.18, "room": 0.28, "width": 0.44 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.42, 0.12, 0, 0.5, 0, 0.56],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.65, "expression": 0.45 },
+    "gainDb": -2.4
+  },
+  {
+    "id": "closing-credits",
+    "name": "Closing Credits",
+    "category": "keys",
+    "blurb": "Soft piano with strings rising behind it, for big slow endings.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "soft-piano", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "sampled", "instrument": "string-section", "softness": 0.35, "swell": 0.45, "noise": 0.5, "size": 0.5 }, "level": 0.32, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": -0.12, "mid": 0.1, "midHz": 1800, "high": 0.05, "squash": 0.22, "room": 0.28, "width": 0.42 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.52, 0.1, 0, 0.46, 0, 0.6],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.7, "expression": 0.12 },
+    "gainDb": -0.8
+  },
+  {
+    "id": "amber-cello",
+    "name": "Amber Cello",
+    "category": "leads",
+    "blurb": "One close, breathing cello for slow melodies and long low notes.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "solo-cello", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "low": 0.1, "mid": 0.15, "midHz": 350, "high": -0.12, "squash": 0.3, "room": 0.42, "width": 0.6 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.42, 0.14, 0, 0.46, 0, 0.52],
+    "play": { "mono": true, "glideMs": 55, "velocityCurve": 0.65, "expression": 0.55 },
+    "gainDb": 1.4
+  },
+  {
+    "id": "corner-booth-sax",
+    "name": "Corner Booth Sax",
+    "category": "leads",
+    "blurb": "Smoky tenor sax for soul melodies, slurs and slow bends.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "tenor-sax", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "low": 0, "mid": 0.14, "midHz": 450, "high": -0.05, "squash": 0.28, "room": 0.38, "width": 0.6 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.44, 0.2, 0, 0.42, 0.12, 0.5],
+    "play": { "mono": true, "glideMs": 50, "velocityCurve": 0.7, "expression": 0.5 },
+    "gainDb": 0.2
+  },
+  {
+    "id": "streetlight-trumpet",
+    "name": "Streetlight Trumpet",
+    "category": "leads",
+    "blurb": "Lonely muted trumpet for slow late-night melodies.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "muted-trumpet", "softness": 0.35, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "low": -0.6, "mid": 0.15, "midHz": 800, "high": -0.25, "squash": 0.36, "room": 0.36, "width": 0.58 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.5, 0.14, 0, 0.46, 0.16, 0.5],
+    "play": { "mono": true, "glideMs": 45, "velocityCurve": 0.7, "expression": 0.45 },
+    "gainDb": 1.5
+  },
+  {
+    "id": "morning-mist-flute",
+    "name": "Morning Mist Flute",
+    "category": "leads",
+    "blurb": "Airy flute with a gentle vibrato, for tunes on the thinner strings.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "flute", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "low": -0.4, "mid": 0, "midHz": 900, "high": 0.12, "squash": 0.28, "room": 0.36, "width": 0.5 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.5, 0.1, 0, 0.48, 0.14, 0.5],
+    "play": { "mono": true, "glideMs": 45, "velocityCurve": 0.65, "expression": 0.5 },
+    "gainDb": 0.9
+  },
+  {
+    "id": "soft-shoe-brushes",
+    "name": "Soft Shoe Brushes",
+    "category": "drums",
+    "blurb": "Real drums played with brushes, for ballads and slow soul.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "brushed-kit", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": 0.1, "mid": 0, "midHz": 900, "high": 0.06, "squash": 0.2, "room": 0.4, "width": 0.62 },
+    "motion": "phaser",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.5, 0, 0, 0.22, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 1, "expression": 0 },
+    "gainDb": 2.1
+  },
+  {
+    "id": "live-room-kit",
+    "name": "Live Room Kit",
+    "category": "drums",
+    "blurb": "Natural studio drums with sticks, for nearly every song.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "studio-kit", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": 0.06, "mid": 0, "midHz": 900, "high": 0.05, "squash": 0.22, "room": 0.22, "width": 0.5 },
+    "motion": "phaser",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.5, 0, 0, 0.12, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 1, "expression": 0 },
+    "gainDb": 2.7
+  }
+]

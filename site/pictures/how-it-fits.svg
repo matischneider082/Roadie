@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" role="img" aria-labelledby="fits-title" font-family="Barlow Semi Condensed, Barlow, Segoe UI, Helvetica, Arial, sans-serif" font-weight="500">
+<title id="fits-title">The two apps, native and web, send actions to the session. The session sends prepared commands to the engine, which runs on the audio thread and also reads the guitar. Status and events flow back. All of the shared core is Rust.</title>
+<rect width="900" height="640" fill="#1b201f"/>
+<!-- the two apps -->
+<g fill="#2a3130"><rect x="30" y="30" width="405" height="112" rx="10"/><rect x="465" y="30" width="405" height="112" rx="10"/></g>
+<text x="54" y="72" font-size="28" fill="#f1ece0">apps/native</text><text x="54" y="100" font-size="21" font-weight="500" fill="#a3aaa7">Rust and egui, for Windows,</text><text x="54" y="125" font-size="21" font-weight="500" fill="#a3aaa7">macOS and Linux</text>
+<text x="489" y="72" font-size="28" fill="#f1ece0">apps/web</text><text x="489" y="100" font-size="21" font-weight="500" fill="#a3aaa7">TypeScript and React, with the</text><text x="489" y="125" font-size="21" font-weight="500" fill="#a3aaa7">core as WebAssembly</text>
+<!-- the shared core -->
+<rect x="30" y="232" width="840" height="378" rx="10" fill="#161a1a" stroke="#707a77" stroke-width="2"/>
+<text x="475" y="270" font-size="24" fill="#f1ece0" text-anchor="middle">One core for both, in Rust</text>
+<g fill="#2a3130"><rect x="54" y="292" width="292" height="118" rx="8"/><rect x="554" y="292" width="292" height="118" rx="8"/></g>
+<text x="76" y="330" font-size="28" fill="#f1ece0">rh-session</text><text x="76" y="358" font-size="20" font-weight="500" fill="#a3aaa7">the song, undo, recording,</text><text x="76" y="382" font-size="20" font-weight="500" fill="#a3aaa7">capture, own sounds</text>
+<text x="576" y="330" font-size="28" fill="#f1ece0">rh-engine</text><text x="576" y="358" font-size="20" font-weight="500" fill="#a3aaa7">on the audio thread: never</text><text x="576" y="382" font-size="20" font-weight="500" fill="#a3aaa7">waits, never allocates</text>
+<g fill="#2a3130"><rect x="54" y="486" width="186" height="98" rx="8"/><rect x="256" y="486" width="186" height="98" rx="8"/><rect x="458" y="486" width="186" height="98" rx="8"/><rect x="660" y="486" width="186" height="98" rx="8"/></g>
+<text x="72" y="522" font-size="25" fill="#f1ece0">rh-ai</text><text x="72" y="547" font-size="19" font-weight="500" fill="#a3aaa7">wishes into</text><text x="72" y="569" font-size="19" font-weight="500" fill="#a3aaa7">sounds</text>
+<text x="274" y="522" font-size="25" fill="#f1ece0">rh-tuner</text><text x="274" y="547" font-size="19" font-weight="500" fill="#a3aaa7">pitch, from the</text><text x="274" y="569" font-size="19" font-weight="500" fill="#a3aaa7">guitar or a mic</text>
+<text x="476" y="522" font-size="25" fill="#f1ece0">rh-guitar</text><text x="476" y="547" font-size="19" font-weight="500" fill="#a3aaa7">MIDI into clean</text><text x="476" y="569" font-size="19" font-weight="500" fill="#a3aaa7">notes per string</text>
+<text x="678" y="522" font-size="25" fill="#f1ece0">rh-dsp</text><text x="678" y="547" font-size="19" font-weight="500" fill="#a3aaa7">instruments,</text><text x="678" y="569" font-size="19" font-weight="500" fill="#a3aaa7">amps, effects</text>
+<!-- what flows -->
+<g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<g stroke="#ffc774"><path d="M150 152v128M140 268l10 12 10-12"/><path d="M356 330h186M530 320l12 10-12 10"/></g>
+<g stroke="#54a8ee"><path d="M250 282V154M240 166l10-12 10 12"/><path d="M544 372H358M370 362l-12 10 12 10"/><path d="M700 282V154M690 166l10-12 10 12"/></g>
+<g stroke="#62c684"><path d="M551 476v-22h40v-34M581 432l10-12 10 12"/><path d="M753 476v-56M743 432l10-12 10 12"/></g>
+</g>
+<g font-size="21"><text x="132" y="196" fill="#ffc774" text-anchor="end">Action</text><text x="266" y="196" fill="#54a8ee">SessionView</text><text x="684" y="196" fill="#54a8ee" text-anchor="end">EngineStatus, 60 a second</text><text x="449" y="318" fill="#ffc774" text-anchor="middle">EngineCmd</text><text x="449" y="402" fill="#54a8ee" text-anchor="middle">EngineEvent</text></g>
+</svg>

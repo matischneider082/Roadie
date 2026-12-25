@@ -1,0 +1,84 @@
+name: Something does not work
+description: Tell us what happened, so that we can find out why.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everything here is public. **Please leave out keys for language models, invitation links to live sessions, and anything else that is private.** For a security problem, use the [private form](https://github.com/matischneider082/Roadie/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect? What you did just before helps most, step by step.
+      placeholder: |
+        1. I chose the sound ...
+        2. I played ...
+        3. Then ...
+    validations:
+      required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: Where?
+      options:
+        - Desktop app
+        - Browser app
+        - Both
+        - As a guest in a live session
+        - Website or documentation
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Android
+        - iPhone or iPad
+        - Another one
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Of Roadie and of your system. For the browser app also which browser, for Linux which distribution.
+      placeholder: Roadie 0.1.0, Windows 11
+    validations:
+      required: true
+  - type: input
+    id: guitar
+    attributes:
+      label: Guitar or keyboard
+      description: How it is connected, and for a Jamstik the position of its switch. Leave it empty if you played on the screen.
+      placeholder: Jamstik Core, USB, switch on III
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often?
+      options:
+        - Every time
+        - Sometimes
+        - Once so far
+  - type: textarea
+    id: more
+    attributes:
+      label: Messages, pictures, files
+      description: |
+        A message on the screen, a screenshot, or a song that shows the problem.
+
+        - **Desktop app:** on macOS and Linux, start it from a terminal and copy what it prints. On every system, `roadie --offline-check` in a terminal tests the sound engine without a window or sound.
+        - **Browser app:** press F12, choose Console, and copy what is written in red.
+
+        Look through it before you paste it, and take out folder names with your own name in them.
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before you send it
+      options:
+        - label: There are no keys, invitation links or private things in this report.
+          required: true

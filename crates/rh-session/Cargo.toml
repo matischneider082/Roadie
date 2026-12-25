@@ -1,0 +1,16 @@
+[package]
+name = "rh-session"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rh-model.workspace = true
+rh-dsp.workspace = true
+rh-engine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+rh-lab.workspace = true

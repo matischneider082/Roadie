@@ -1,0 +1,430 @@
+/** The whole app below the interface: page, worklet, core and storage, in a fake browser. */
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { PREVIEW_TOUCH, SessionCore } from '../src/core/session';
+import { Studio } from '../src/core/studio';
+import { TYPED_ID } from '../src/ui/frame/shortcuts';
+import { FakeContext, fakeBrowser, FakeInput, FakeMidi, settle, type FakeDocument } from './support/browser';
+
+let studio: Studio;
+let page: FakeDocument;
+const jamstik = () => new FakeInput('j', 'Jamstik MIDI OUT');
+
+async function open(midi = new FakeMidi()): Promise<void> {
+  page = fakeBrowser(midi).document;
+  studio = await Studio.create();
+  await settle();
+}
+const started = async (midi?: FakeMidi) => {
+  await open(midi);
+  await studio.start();
+  await settle();
+};
+const firstTrack = () => studio.view.project.tracks[0]!;
+
+beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}));
+afterEach(async () => {
+  await studio?.dispose();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('sound', () => {
+  test('starts on demand and plays what is touched', async () => {
+    await open();
+    expect(studio.audio.state).toBe('off');
+    expect(studio.catalog.patches.length).toBeGreaterThan(0);
+    await studio.start();
+    expect(studio.audio).toEqual({ state: 'running', latencyMs: 15 });
+
+    studio.touchOn(1, 60, 100, 0);
+    await settle(2);
+    expect(await FakeContext.last.render(0.3)).toBeGreaterThan(0.01);
+    expect(studio.status.voices).toBeGreaterThan(0);
+    expect(Math.max(...studio.status.masterPeak)).toBeGreaterThan(0.01);
+  });
+
+  test('keys already held when the engine arrives sound too', async () => {
+    await open();
+    studio.touchOn(1, 60, 100);
+    studio.touchOn(2, 64, 100);
+    studio.touchOff(2);
+    await vi.waitFor(() => expect(studio.audio.state).toBe('running'));
+    await FakeContext.last.render(0.2);
+    // One key, not two.
+    expect(studio.status.voices).toBe(firstTrack().patch.layers.length);
+  });
+
+  test('pressing play before anything else starts the sound first', async () => {
+    await open();
+    studio.dispatch({ type: 'playStop' });
+    await vi.waitFor(() => expect(studio.audio.state).toBe('running'));
+    await settle();
+    await FakeContext.last.render(0.2);
+    expect(studio.status.state).toBe('playing');
+    expect(studio.status.tick).toBeGreaterThan(0);
+  });
+
+  test('notes typed on the computer keyboard can be captured, unlike what the app plays by itself', async () => {
+    await open();
+    await studio.start();
+    const play = async (id: number) => {
+      studio.touchOn(id, 60, 92);
+      await settle(2);
+      await FakeContext.last.render(0.1);
+      studio.touchOff(id);
+      await settle(2);
+      await FakeContext.last.render(0.1);
+    };
+    await play(PREVIEW_TOUCH);
+    expect(studio.view.canCapture).toBe(false);
+    await play(TYPED_ID);
+    expect(studio.view.canCapture).toBe(true);
+  });
+
+  test('says so when there is no output, and can be tried again', async () => {
+    await open();
+    FakeContext.refuse = true;
+    await studio.start();
+    expect(studio.audio.state).toBe('failed');
+    expect(studio.audio.message).toMatch(/speakers or headphones/);
+    FakeContext.refuse = false;
+    await studio.start();
+    expect(studio.audio.state).toBe('running');
+  });
+
+  test('a quick first tap is enough, although it ends before the engine is there', async () => {
+    await open();
+    FakeContext.allowed = false;
+    studio.touchOn(1, 60, 100);
+    studio.touchOff(1);
+    FakeContext.allowed = true;
+    page.dispatchEvent(new Event('pointerup'));
+    await settle();
+    expect(studio.audio.state).toBe('running');
+  });
+
+  test('a finger that stays down gets its note when it is lifted', async () => {
+    await open();
+    FakeContext.allowed = false;
+    studio.touchOn(1, 60, 100);
+    await settle();
+    expect(studio.audio.state).toBe('starting');
+    FakeContext.allowed = true;
+    page.dispatchEvent(new Event('pointerup'));
+    await settle();
+    expect(studio.audio.state).toBe('running');
+    expect(await FakeContext.last.render(0.2)).toBeGreaterThan(0.01);
+  });
+
+  test('headphones plugged in after a failure are tried at once', async () => {
+    await open();
+    FakeContext.refuse = true;
+    await studio.start();
+    FakeContext.refuse = false;
+    navigator.mediaDevices.dispatchEvent(new Event('devicechange'));
+    await settle();
+    expect(studio.audio.state).toBe('running');
+  });
+
+  test('paused by the browser, it says so and comes back with a tap', async () => {
+    await started();
+    FakeContext.last.suspendedByBrowser();
+    expect(studio.audio.state).toBe('off');
+    expect(studio.audio.message).toMatch(/paused/);
+    await studio.start();
+    expect(studio.audio.state).toBe('running');
+    expect(FakeContext.all).toHaveLength(1);
+  });
+
+  test('a crashed engine is replaced by one that knows the song', async () => {
+    await started();
+    studio.dispatch({ type: 'setMaster', volume: 0.5 });
+    studio.touchOn(1, 60, 100);
+    const [node] = FakeContext.last.nodes;
+    // Broken JSON makes the core refuse the commands, which the worklet treats as fatal.
+    node!.port.postMessage({ type: 'commands', json: new TextEncoder().encode('[{') });
+    await vi.waitFor(() => expect(FakeContext.all).toHaveLength(2));
+    await vi.waitFor(() => expect(studio.audio.state).toBe('running'));
+    expect(FakeContext.all[0]!.state).toBe('closed');
+    expect(await FakeContext.last.render(0.3)).toBeGreaterThan(0.005);
+  });
+
+  test('sound that keeps breaking up gets more buffering, once nothing is playing', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    await started();
+    const tight = FakeContext.last;
+    studio.touchOn(1, 60, 100);
+    const badSecond = async () => {
+      tight.playbackStats.underrunEvents += 3;
+      await tight.render(0.05);
+      vi.advanceTimersByTime(1000);
+      await settle(3);
+    };
+    for (let i = 0; i < 8; i++) await badSecond();
+    expect(FakeContext.last).toBe(tight);
+    studio.touchOff(1);
+    await tight.render(12);
+    await badSecond();
+    await settle();
+    expect(tight.state).toBe('closed');
+    expect(FakeContext.last.hint).toBeGreaterThan(tight.hint);
+    expect(studio.audio.state).toBe('running');
+  });
+
+  test('disposing closes the output and lets go of the guitar', async () => {
+    const input = jamstik();
+    await started(new FakeMidi(input));
+    await studio.dispose();
+    expect(FakeContext.last.state).toBe('closed');
+    expect(input.connection).toBe('closed');
+    expect(input.onmidimessage).toBeNull();
+  });
+});
+
+describe('guitar', () => {
+  test('plays through to the engine, without system messages', async () => {
+    const input = jamstik();
+    await started(new FakeMidi(input));
+    expect(studio.link).toMatchObject({ state: 'connected', name: 'Jamstik MIDI OUT', isJamstik: true });
+    input.play(0xfe);
+    input.play(0xf0, 1, 2, 0xf7);
+    input.play(0x90, 52, 100);
+    await settle(2);
+    await FakeContext.last.render(0.2);
+    expect(studio.status.keys[1]! >>> (52 - 32)).toBe(1);
+    expect(studio.view.canCapture).toBe(true);
+  });
+
+  test('unplugged in the middle of a note, it falls silent', async () => {
+    const input = jamstik();
+    const midi = new FakeMidi(input);
+    await started(midi);
+    input.play(0x90, 52, 100);
+    await settle(2);
+    await FakeContext.last.render(0.1);
+    midi.unplug(input);
+    await settle(2);
+    await FakeContext.last.render(0.1);
+    expect(studio.status.keys).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe('recording', () => {
+  test('survives the engine going away', async () => {
+    await started();
+    studio.dispatch({ type: 'recordOnFirstNote' });
+    await settle(2);
+    studio.touchOn(1, 60, 100);
+    await FakeContext.last.render(0.3);
+    studio.touchOff(1);
+    await FakeContext.last.render(0.2);
+    expect(studio.view.recording?.notes).toHaveLength(1);
+    FakeContext.last.dispatchEvent(new Event('error'));
+    await settle();
+    expect(studio.view.recording).toBeNull();
+    expect(firstTrack().regions[0]?.notes).toHaveLength(1);
+    expect(studio.status.state).toBe('stopped');
+  });
+});
+
+describe('songs', () => {
+  /** What reloading the page does: same database, new Studio. */
+  async function reload(): Promise<void> {
+    studio = await Studio.create();
+    await settle();
+  }
+
+  test('an edited song and the guitar settings are there after a reload', async () => {
+    await open();
+    studio.dispatch({ type: 'renameProject', name: 'Rainy day' });
+    studio.dispatch({ type: 'setInput', config: { ...studio.view.input, transpose: -2 } });
+    const id = studio.currentSong;
+    await reload();
+    expect(studio.view.project.name).toBe('Rainy day');
+    expect(studio.view.input.transpose).toBe(-2);
+    expect(studio.currentSong).toBe(id);
+    expect((await studio.listSaved()).map((song) => song.name)).toEqual(['Rainy day']);
+  });
+
+  test('are saved shortly after a change without being asked', async () => {
+    await open();
+    const save = vi.spyOn(SessionCore.prototype, 'projectJson');
+    studio.dispatch({ type: 'setTempo', bpm: 71 });
+    studio.dispatch({ type: 'setTempo', bpm: 72 });
+    expect(save).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1), { timeout: 3000 });
+  });
+
+  test('looking around leaves nothing behind', async () => {
+    await open();
+    studio.dispatch({ type: 'newProject', template: 'slowSoul' });
+    studio.dispatch({ type: 'newProject', template: 'empty' });
+    expect(await studio.listSaved()).toEqual([]);
+  });
+
+  test('a new song does not overwrite the old one, and both can be opened', async () => {
+    await open();
+    studio.dispatch({ type: 'renameProject', name: 'First' });
+    const first = studio.currentSong;
+    studio.dispatch({ type: 'newProject', template: 'justPlay' });
+    studio.dispatch({ type: 'renameProject', name: 'Second' });
+    expect(studio.currentSong).not.toBe(first);
+    expect((await studio.listSaved()).map((song) => song.name).sort()).toEqual(['First', 'Second']);
+
+    await studio.openSaved(first);
+    expect(studio.view.project.name).toBe('First');
+    expect(studio.currentSong).toBe(first);
+    await studio.deleteSaved(first);
+    expect((await studio.listSaved()).map((song) => song.name)).toEqual(['Second']);
+  });
+
+  test('go out as a file and come back the same', async () => {
+    await open();
+    studio.dispatch({ type: 'renameProject', name: 'A/B: "test"' });
+    const urls = vi.spyOn(URL, 'createObjectURL');
+    studio.saveFile();
+    expect(page.downloads[0]?.name).toBe('A B test.roadie.json');
+    const saved = studio.view.project;
+    const file = new File([urls.mock.calls[0]![0] as Blob], 'x.roadie.json');
+
+    studio.dispatch({ type: 'newProject', template: 'empty' });
+    await studio.openFile(file);
+    expect(studio.view.project).toEqual(saved);
+
+    studio.exportMidi();
+    const midi = new Uint8Array(await (urls.mock.calls[1]![0] as Blob).arrayBuffer());
+    expect(String.fromCharCode(...midi.slice(0, 4))).toBe('MThd');
+  });
+
+  test('an empty song is not exported as a silent file', async () => {
+    await open();
+    await expect(studio.exportWav()).rejects.toThrow(/nothing in this song/);
+    expect(page.downloads).toEqual([]);
+  });
+
+  test('an enormous file is not even read', async () => {
+    await open();
+    const { project } = studio.view;
+    const read = vi.fn();
+    const file = { size: 50 * 2 ** 20 + 1, text: read } as unknown as File;
+    for (const take of ['openFile', 'importSounds'] as const) {
+      await studio[take](file);
+      expect(studio.view.notice).toContain('larger than 50 MB');
+    }
+    expect(read).not.toHaveBeenCalled();
+    expect(studio.view.project).toBe(project);
+  });
+
+  test('a file that is not a song changes nothing but the notice', async () => {
+    await open();
+    studio.dispatch({ type: 'renameProject', name: 'Mine' });
+    const id = studio.currentSong;
+    await studio.openFile(new File(['not a song'], 'holiday.jpg'));
+    expect(studio.view.project.name).toBe('Mine');
+    expect(studio.view.notice).toBeTruthy();
+    expect(studio.currentSong).toBe(id);
+  });
+});
+
+describe('when the core crashes', () => {
+  test('the song is put back and work goes on', async () => {
+    await started();
+    studio.dispatch({ type: 'renameProject', name: 'Precious' });
+    studio.dispatch({ type: 'setInput', config: { ...studio.view.input, transpose: 5 } });
+    vi.spyOn(SessionCore.prototype, 'dispatch').mockImplementationOnce(function (this: SessionCore) {
+      this.crash();
+      return null;
+    });
+    studio.dispatch({ type: 'setTempo', bpm: 100 });
+    expect(console.error).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining('deliberate panic') }),
+    );
+    expect(studio.view.project.name).toBe('Precious');
+    expect(studio.view.input.transpose).toBe(5);
+    expect(studio.view.notice).toMatch(/put back/);
+
+    studio.dispatch({ type: 'setTempo', bpm: 101 });
+    expect(studio.view.project.tempo).toBe(101);
+    expect(studio.view.notice).toBeNull();
+    studio.touchOn(1, 60, 100);
+    await settle(2);
+    expect(await FakeContext.last.render(0.2)).toBeGreaterThan(0.005);
+  });
+
+  test('an action the core cannot read is reported and ignored', async () => {
+    await open();
+    const { view } = studio;
+    studio.dispatch({ type: 'setTempo', bpm: NaN });
+    expect(console.error).toHaveBeenCalled();
+    expect(studio.view).toBe(view);
+  });
+});
+
+test('fractions of a tick, as dragging produces, are rounded', async () => {
+  await open();
+  studio.dispatch({ type: 'addRegion', track: firstTrack().id, start: 100.4, len: 3839.6 });
+  expect(firstTrack().regions[0]).toMatchObject({ start: 100, len: 3840 });
+});
+
+describe('a song the page did not survive', () => {
+  /** The song is saved, and the page is opened again as after a crash: nobody closed anything. */
+  const crashWith = async (name: string) => {
+    await open();
+    studio.dispatch({ type: 'renameProject', name });
+    await vi.waitFor(async () => expect(await studio.listSaved()).toHaveLength(1));
+    const { currentSong } = studio;
+    await studio.dispose();
+    localStorage.setItem('roadie.opening', currentSong);
+    studio = await Studio.create();
+    return currentSong;
+  };
+
+  test('is not opened again by itself, but can be', async () => {
+    const id = await crashWith('Too much');
+    expect(studio.heldBack).toMatchObject({ id, name: 'Too much' });
+    expect(studio.view.project.name).not.toBe('Too much');
+    await studio.openSaved(id);
+    expect(studio.heldBack).toBeNull();
+    expect(studio.view.project.name).toBe('Too much');
+    expect(localStorage.getItem('roadie.opening')).toBe(id);
+    // It went well this time.
+    window.dispatchEvent(new Event('pagehide'));
+    expect(localStorage.getItem('roadie.opening')).toBeNull();
+  });
+
+  test('can be left alone, and is not asked about again', async () => {
+    const id = await crashWith('Too much');
+    studio.dropHeldBack();
+    expect(studio.heldBack).toBeNull();
+    await settle();
+    await studio.dispose();
+    studio = await Studio.create();
+    expect(studio.heldBack).toBeNull();
+    expect(studio.view.project.name).not.toBe('Too much');
+    expect((await studio.listSaved()).map((song) => song.id)).toEqual([id]);
+  });
+
+  test('a page that was closed in the ordinary way opens its song as always', async () => {
+    await open();
+    studio.dispatch({ type: 'renameProject', name: 'Fine' });
+    await studio.dispose();
+    studio = await Studio.create();
+    window.dispatchEvent(new Event('pagehide'));
+    await studio.dispose();
+    studio = await Studio.create();
+    expect(studio.heldBack).toBeNull();
+    expect(studio.view.project.name).toBe('Fine');
+  });
+
+  test('an interface that gave up counts too, even when the page is then closed', async () => {
+    const id = await crashWith('Too much');
+    await studio.openSaved(id);
+    studio.broke();
+    window.dispatchEvent(new Event('pagehide'));
+    await studio.dispose();
+    studio = await Studio.create();
+    expect(studio.heldBack?.name).toBe('Too much');
+  });
+});

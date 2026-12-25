@@ -1,0 +1,44 @@
+{
+  "id": "vibraphone",
+  "name": "Vibraphone",
+  "category": "keys",
+  "blurb": "Metal bars struck with soft mallets, round and glowing, with a long ring. For jazz lines, late-night chords and gentle melodies.",
+  "author": "Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VCSL",
+  "credit": "Vibraphone from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited.",
+  "sources": [
+    {
+      "github": "sgossner/VCSL",
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "files": "Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_*.wav"
+    }
+  ],
+  "maps": [
+    {
+      "files": "Vibes_soft_(?<note>[A-G]\\d)_v(?<layer>\\d)_rr\\d_Main\\.wav$",
+      "layers": ["1", "2"],
+      "octave": 1,
+      "splits": [76]
+    }
+  ],
+  "leaveOut": ["_F2_"],
+  "fixes": [
+    { "files": "_A2_v2", "tone": [{ "kind": "bell", "hz": 2358, "db": -32, "octaves": 0.25 }] },
+    { "files": "_A2_v1", "tone": [{ "kind": "bell", "hz": 2353, "db": -12, "octaves": 0.25 }] },
+    { "files": "_C3_v2", "tone": [{ "kind": "bell", "hz": 2724, "db": -16, "octaves": 0.25 }] }
+  ],
+  "sound": {
+    "looping": "none",
+    "longestSecs": 20,
+    "rangeDb": 13,
+    "even": 1,
+    "evenReach": 40,
+    "evenRing": 0.6,
+    "saveBits": true,
+    "balance": 0.75
+  },
+  "releaseSecs": 1.2,
+  "keys": [40, 92],
+  "sizeMb": 30
+}

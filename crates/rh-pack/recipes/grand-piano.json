@@ -1,0 +1,96 @@
+{
+  "id": "grand-piano",
+  "name": "Grand piano",
+  "category": "keys",
+  "blurb": "A real grand, warm and close, from a whisper to full, ringing chords. For slow soul chords, ballads and parts that have to carry the song.",
+  "author": "Alexander Holm, SFZ version by kinwie",
+  "licence": "CC BY 3.0",
+  "home": "https://github.com/sfzinstruments/SalamanderGrandPiano",
+  "credit": "Salamander Grand Piano V3 by Alexander Holm (https://archive.org/details/SalamanderGrandPianoV3), SFZ and FLAC version by kinwie (https://github.com/sfzinstruments/SalamanderGrandPiano), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), edited.",
+  "sources": [
+    {
+      "github": "sfzinstruments/SalamanderGrandPiano",
+      "commit": "3382bf9496bba2486f5ab0de55a264d1dfc38404",
+      "files": [
+        "Samples/D#2v3.flac",
+        "Samples/F#2v3.flac",
+        "Samples/A2v3.flac",
+        "Samples/*3v3.flac",
+        "Samples/*4v3.flac",
+        "Samples/*5v3.flac",
+        "Samples/C6v3.flac",
+        "Samples/D#6v3.flac",
+        "Samples/D#2v6.flac",
+        "Samples/F#2v6.flac",
+        "Samples/A2v6.flac",
+        "Samples/*3v6.flac",
+        "Samples/*4v6.flac",
+        "Samples/*5v6.flac",
+        "Samples/C6v6.flac",
+        "Samples/D#6v6.flac",
+        "Samples/D#2v9.flac",
+        "Samples/F#2v9.flac",
+        "Samples/A2v9.flac",
+        "Samples/*3v9.flac",
+        "Samples/*4v9.flac",
+        "Samples/*5v9.flac",
+        "Samples/C6v9.flac",
+        "Samples/D#6v9.flac",
+        "Samples/D#2v12.flac",
+        "Samples/F#2v12.flac",
+        "Samples/A2v12.flac",
+        "Samples/*3v12.flac",
+        "Samples/*4v12.flac",
+        "Samples/*5v12.flac",
+        "Samples/C6v12.flac",
+        "Samples/D#6v12.flac",
+        "Samples/rel18.flac",
+        "Samples/rel19.flac",
+        "Samples/rel2*.flac",
+        "Samples/rel3*.flac",
+        "Samples/rel4*.flac",
+        "Samples/rel5*.flac",
+        "Samples/rel6*.flac"
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "(?<note>[A-G]#?\\d)v(?<layer>\\d+)\\.flac$",
+      "layers": ["3", "6", "9", "12"],
+      "splits": [56, 84, 107]
+    },
+    {
+      "files": "rel(?<key>\\d+)\\.flac$",
+      "part": "release",
+      "shift": 20,
+      "keys": [38, 88],
+      "every": 2,
+      "gainDb": -37
+    }
+  ],
+  "keys": [27, 100],
+  "sound": {
+    "rate": 32000,
+    "longestSecs": 12,
+    "gainDb": 1,
+    "rangeDb": 17,
+    "lean": 0.2,
+    "even": 1,
+    "evenTone": 0.5,
+    "evenRing": 0.8,
+    "attackDb": 22,
+    "quietBelow": true,
+    "saveBits": true,
+    "balance": 0.75,
+    "width": 0.6,
+    "tone": [
+      { "kind": "lowCut", "hz": 30 },
+      { "kind": "low", "hz": 110, "db": -1.5 },
+      { "kind": "high", "hz": 3500, "db": -1 }
+    ]
+  },
+  "releaseSecs": 0.34,
+  "undampedFrom": 90,
+  "sizeMb": 35
+}

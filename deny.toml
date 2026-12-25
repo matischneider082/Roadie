@@ -1,0 +1,66 @@
+# What may come in through the Rust packages. Checked by .github/workflows/audit.yml every week and
+# whenever the packages change. To run it here: cargo install --locked cargo-deny, then cargo deny check
+
+[graph]
+# The systems the apps are built for. Packages only other systems need are left out.
+targets = [
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+    "wasm32-unknown-unknown",
+]
+all-features = true
+
+[advisories]
+version = 2
+# Known security problems always stop the check. A package nobody looks after any more stops it
+# only if we chose it ourselves.
+unmaintained = "workspace"
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+# Every licence our packages use on any of these systems. All of them allow passing the program on, also for money.
+# A package with another one stops the check, so that a person reads it first.
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+confidence-threshold = 0.9
+# Our own packages are never published there, and have our own licence.
+private = { ignore = true }
+exceptions = [
+    # Changes to these files would have to be published. They are used unchanged.
+    { crate = "option-ext", allow = ["MPL-2.0"] },
+    # The typefaces egui brings along.
+    { crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] },
+]
+
+[bans]
+# The same package in two versions makes the program larger, not unsafe.
+multiple-versions = "allow"
+# Every package names a version. Only our own are named by their folder instead.
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+    # Encryption is the operating system's. A second one would have to be kept up to date by us.
+    { crate = "openssl-src", reason = "use the system's TLS" },
+]
+
+[sources]
+# Only the official registry: no git addresses, no other registries.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

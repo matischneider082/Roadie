@@ -1,0 +1,787 @@
+/**
+ * What only a real browser can tell. Not part of `npm test`, because it needs Edge or Chrome:
+ *
+ *     npm run test:look
+ *
+ * The large size is an ordinary laptop screen, the small one the least the app has to fit into.
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { PretendHost, SECRET } from '../jam-host';
+import { browserPath, Look, type Page } from './browser';
+
+const LARGE = [1536, 864] as [number, number];
+const SMALL = [1180, 720] as [number, number];
+const SIZES: [string, [number, number]][] = [['large', LARGE], ['small', SMALL]];
+
+/** Helpers in the page. `isWhole`: all of its text can be read. */
+const HELP = `
+  window.trackNow = () => studio.view.project.tracks.find(({ id }) => id === studio.view.armed);
+  window.isThere = (e) => Boolean(e?.getClientRects().length);
+  window.isWhole = (e) => isThere(e) && e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 2;
+  window.drawn = () => new Promise((done) => setTimeout(done, 12));
+  window.overlap = (a, b) => {
+    const [p, q] = [a, b].map((s) => document.querySelector(s).getBoundingClientRect());
+    return p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+  };
+`;
+const dispatch = (page: Page, action: object) => page.evaluate(`studio.dispatch(${JSON.stringify(action)})`).then(page.rest);
+const showBoard = (page: Page) => page.press('Pedalboard');
+/** Where something is: left, top, right, bottom. */
+const boxOf = (page: Page, selector: string) =>
+  page.evaluate<[number, number, number, number]>(`(() => {
+    const { left, top, right, bottom } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    return [left, top, right, bottom];
+  })()`);
+const middleOf = async (page: Page, selector: string): Promise<[number, number]> => {
+  const [left, top, right, bottom] = await boxOf(page, selector);
+  return [(left + right) / 2, (top + bottom) / 2];
+};
+/** A finger, or the mouse, that goes `dy` up or down. */
+async function drag(page: Page, [x, y]: [number, number], dy: number): Promise<void> {
+  const mouse = (type: string, at: number, buttons: number) =>
+    page.send('Input.dispatchMouseEvent', { type, x, y: at, button: 'left', buttons, clickCount: 1 });
+  await mouse('mousePressed', y, 1);
+  for (let i = 1; i <= 6; i++) await mouse('mouseMoved', y + (dy * i) / 6, 1);
+  await mouse('mouseReleased', y + dy, 0);
+  await page.rest();
+}
+const saveSound = (page: Page, name: string) =>
+  page.evaluate(`studio.dispatch({ type: 'saveSound', patch: { ...trackNow().patch, id: '', name: '${name}' } })`).then(page.rest);
+const showView = (page: Page, view: string) => page.tap(`.second-row [data-value=${view}]`);
+
+describe.skipIf(!browserPath)('in a real browser', () => {
+  let look: Look;
+  let page: Page;
+  beforeAll(async () => {
+    look = await Look.start();
+  }, 120_000);
+  afterAll(() => look?.stop(), 30_000);
+  afterEach(async () => {
+    const errors = page?.errors ?? [];
+    await page?.close();
+    expect(errors).toEqual([]);
+  });
+  const home = async (options?: Parameters<Look['home']>[0]) => {
+    page = await look.home(options);
+    await page.evaluate(HELP);
+  };
+  const guest = async (options?: Parameters<Look['guest']>[0]) => {
+    page = await look.guest(options);
+    await page.evaluate(HELP);
+  };
+
+  describe('a footswitch', { timeout: 120_000 }, () => {
+    it('says what it did in every view where the board cannot be seen', async () => {
+      await home();
+      const press = async () => {
+        await page.until('!document.querySelector(".pedal-notice")');
+        await dispatch(page, { type: 'runRemote', command: 'stomp5' });
+        return page.text('.pedal-notice');
+      };
+      expect(await press()).toBe('Echo off');
+      await showView(page, 'arrange');
+      expect(await press()).toBe('Echo on');
+      await showView(page, 'mix');
+      expect(await press()).toBe('Echo off');
+      await page.press('Tuner');
+      expect(await press()).toBe('Echo on');
+      await showView(page, 'play');
+      await showBoard(page);
+      expect(await press()).toBeNull();
+      // "Which song?" lies over the board.
+      await page.evaluate(`import('/src/ui/play/songs.ts').then((m) => m.isSearching.set(true))`);
+      await page.rest();
+      expect(await press()).toBe('Echo on');
+    });
+    it.each(SIZES)('says so large enough for the stool, and never on top of another notice, in a %s window', async (_, size) => {
+      await home({ size, query: '?guitar=jamstik' });
+      const overlaps = () => page.evaluate<boolean>('overlap(".pedal-notice", ".notice:not(.pedal-notice)")');
+      const press = () => dispatch(page, { type: 'runRemote', command: 'stomp5' });
+      await saveSound(page, 'Dusty tape');
+      await press();
+      expect(await page.evaluate('getComputedStyle(document.querySelector(".pedal-notice")).fontSize')).toBe('26px');
+      expect(await overlaps()).toBe(false);
+      await page.until('!document.querySelector(".pedal-notice")');
+      await page.tap('.guitar-button');
+      await page.until('document.querySelector(".guitar-pages")');
+      await saveSound(page, 'Dusty tape');
+      await press();
+      expect(await overlaps(), 'beside a sheet').toBe(false);
+    });
+    it('is not pressed by the figures while a menu lies over the board', async () => {
+      await home();
+      await showBoard(page);
+      const bypass = () => page.evaluate<Record<string, boolean>>('trackNow().patch.bypass');
+      await page.key('5');
+      expect(await bypass()).toMatchObject({ echo: true });
+      await page.tap('[data-unit=amp] .button');
+      await page.key('5');
+      await page.key('2');
+      expect(await bypass()).toMatchObject({ echo: true, dirt: false });
+      expect(await page.has('.board')).toBe(true);
+      await page.key('Escape');
+      await page.key('5');
+      expect(await bypass()).toMatchObject({ echo: false });
+    });
+    it('that was pressed on the board is no news in the next view', async () => {
+      await home();
+      await showBoard(page);
+      await page.key('5');
+      await page.press('Sounds');
+      expect(await page.text('.macro[data-off]')).toBe('Off Echo');
+      expect(await page.has('.pedal-notice')).toBe(false);
+    });
+    it('that is off shows on its slider, and a tap there switches it on again', async () => {
+      await home({ size: SMALL });
+      await dispatch(page, { type: 'runRemote', command: 'stomp6' });
+      expect(await page.text('.macro[data-off]')).toBe('Off Space');
+      await page.click(...(await middleOf(page, '.macro[data-off] .slider-value')));
+      expect(await page.has('.macro[data-off]')).toBe(false);
+      expect(await page.evaluate('trackNow().patch.bypass.space')).toBe(false);
+    });
+  });
+
+  describe('a slider', { timeout: 120_000 }, () => {
+    const space = () => page.evaluate<number>('trackNow().patch.macros[3]');
+    const TOP = '.macro:nth-child(4) .slider-value';
+    const NAME = '.macro:nth-child(4) .slider-name';
+    it('that is off can be dragged from its top without switching anything on', async () => {
+      await home({ size: SMALL });
+      await dispatch(page, { type: 'runRemote', command: 'stomp6' });
+      const before = await space();
+      await drag(page, await middleOf(page, TOP), 60);
+      expect(await space()).toBeLessThan(before - 0.1);
+      expect(await page.evaluate('trackNow().patch.bypass.space')).toBe(true);
+    });
+    it('can be dragged from its number and its name, and a tap on either puts it back', async () => {
+      await home();
+      const usual = await space();
+      for (const [place, way] of [[TOP, 60], [NAME, -60]] as const) {
+        await drag(page, await middleOf(page, place), way);
+        expect(Math.abs((await space()) - usual), place).toBeGreaterThan(0.1);
+        await page.click(...(await middleOf(page, place)));
+        expect(await space(), place).toBeCloseTo(usual, 3);
+      }
+      // One step for the drag and one for the way back, twice.
+      for (let i = 0; i < 4; i++) await dispatch(page, { type: 'undo' });
+      expect(await space()).toBeCloseTo(usual, 3);
+      expect(await page.evaluate('studio.view.canUndo')).toBe(false);
+    });
+  });
+
+  describe('the arrow keys', { timeout: 120_000 }, () => {
+    it('do not reach the tracks under an open menu', async () => {
+      await home();
+      await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+      const armed = () => page.evaluate<number>('studio.view.armed');
+      const first = await armed();
+      await page.key('ArrowDown');
+      const second = await armed();
+      expect(second).not.toBe(first);
+      for (const opener of ['.tempo-button', '.track-menu', '.session-button']) {
+        await page.tap(opener);
+        await page.until('document.querySelector(".popover")');
+        // Also after a tap on something in it that takes no keys.
+        await page.evaluate('document.activeElement.blur()');
+        await page.key('ArrowDown');
+        await page.key('ArrowUp');
+        await page.key('ArrowUp');
+        expect(await armed(), opener).toBe(second);
+        await page.key('Escape');
+        await page.until('!document.querySelector(".popover")');
+      }
+    });
+  });
+
+  describe.each(SIZES)('in a %s window', { timeout: 240_000 }, (name, size) => {
+    it('the pinned song shows its title, its artist and every tip in full', async () => {
+      await home({ size });
+      const cut = await page.evaluate<{ titles: string[]; artists: string[]; tips: string[] }>(`(async () => {
+        const { playableSongs, playPart } = await import('/src/ui/play/songs.ts');
+        const cut = { titles: [], artists: [], tips: [] };
+        for (const song of playableSongs(studio.catalog)) {
+          for (const i of song.parts.keys()) {
+            playPart(studio, song, i);
+            await drawn();
+            if (!isWhole(document.querySelector('.pinned > p'))) cut.tips.push(song.parts[i].hint);
+          }
+          if (!isWhole(document.querySelector('.pinned-song b'))) cut.titles.push(song.title);
+          if (!isWhole(document.querySelector('.pinned-song span'))) cut.artists.push(song.artist);
+        }
+        return cut;
+      })()`);
+      expect(cut.tips).toEqual([]);
+      expect(cut.artists).toEqual([]);
+      // One title has 49 letters.
+      expect(cut.titles.length).toBeLessThanOrEqual(name === 'small' ? 1 : 0);
+    });
+    it('the tip of the pinned song can also be read beside the panel for asking', async () => {
+      await home({ size });
+      await page.key('s');
+      await page.until('document.querySelector(".ask-panel")');
+      const cut = await page.evaluate<string[]>(`(async () => {
+        const { playableSongs, playPart } = await import('/src/ui/play/songs.ts');
+        // Otherwise it says first what is being loaded.
+        const ready = new Map(studio.catalog.instruments.map(({ id }) => [id, { state: 'ready' }]));
+        Object.defineProperty(studio, 'instruments', { get: () => ready });
+        const cut = [];
+        for (const song of playableSongs(studio.catalog).slice(0, 80)) {
+          playPart(studio, song, 0);
+          await drawn();
+          const places = ['.pinned > p', '.sound-title p:has(.sound-hint)'].map((one) => document.querySelector(one));
+          if (!places.some(isWhole)) cut.push(song.parts[0].hint);
+        }
+        return cut;
+      })()`);
+      expect(cut).toEqual([]);
+    });
+    it('a pinned song beside the panel for asking keeps its title and its artist, and its sliders to themselves', async () => {
+      await home({ size });
+      await page.key('s');
+      await page.until('document.querySelector(".ask-panel")');
+      const cut = await page.evaluate<{ titles: string[]; artists: string[]; covered: string[] }>(`(async () => {
+        const { playableSongs, playPart } = await import('/src/ui/play/songs.ts');
+        const cut = { titles: [], artists: [], covered: [] };
+        for (const song of playableSongs(studio.catalog)) {
+          playPart(studio, song, 0);
+          await drawn();
+          if (!isWhole(document.querySelector('.pinned-song b'))) cut.titles.push(song.title);
+          if (!isWhole(document.querySelector('.pinned-song span'))) cut.artists.push(song.artist);
+          if (overlap('.sound-title', '.macros')) cut.covered.push(song.title);
+        }
+        return cut;
+      })()`);
+      expect(cut.covered).toEqual([]);
+      expect(cut.titles.length).toBeLessThanOrEqual(name === 'small' ? 15 : 1);
+      expect(cut.artists.length).toBeLessThanOrEqual(name === 'small' ? 7 : 0);
+    });
+    it('a track that cannot be heard says so, whole, and offers the way out', async () => {
+      await home({ size });
+      await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+      const mixes = () => page.evaluate<{ mute: boolean; solo: boolean }[]>('studio.view.project.tracks.map(({ mix }) => mix)');
+      const mix = (track: string, change: object) =>
+        page.evaluate(`{ const { id, mix } = studio.view.project.tracks${track}; studio.dispatch({ type: 'setMix', track: id, mix: { ...mix, ...${JSON.stringify(change)} } }); }`).then(page.rest);
+      for (const showsBoard of [false, true]) {
+        if (showsBoard) await showBoard(page);
+        expect(await page.has('.sound-unheard')).toBe(false);
+        await mix('[0]', { mute: true });
+        expect(await page.text('.sound-unheard')).toContain('This track is muted.');
+        expect(await page.evaluate(`isWhole(document.querySelector('.sound-unheard span'))`)).toBe(true);
+        await page.tap('.sound-unheard .button');
+        expect((await mixes())[0]!.mute).toBe(false);
+        await mix('[1]', { solo: true });
+        expect(await page.text('.sound-unheard')).toContain('is on solo');
+        await page.tap('.sound-unheard .button');
+        expect((await mixes()).some(({ solo }) => solo)).toBe(false);
+        await mix('[0]', { solo: true });
+        expect(await page.has('.sound-unheard'), 'on solo itself').toBe(false);
+        await mix('[0]', { solo: false });
+      }
+    });
+    it('the menu of instruments has one line about each', async () => {
+      await home({ size });
+      await showBoard(page);
+      await page.tap('[data-unit=instrument] .button');
+      await page.rest();
+      const { all, high, seen } = await page.evaluate<{ all: number; high: string[]; seen: number }>(`(() => {
+        const rows = [...document.querySelectorAll('.menu .row')];
+        const menu = document.querySelector('.menu').getBoundingClientRect();
+        const lines = (e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight));
+        return {
+          all: rows.length,
+          high: rows.filter((row) => [...row.querySelectorAll('b, small')].some((e) => lines(e) > 1)).map((row) => row.innerText),
+          seen: rows.filter((row) => row.getBoundingClientRect().bottom <= menu.bottom).length,
+        };
+      })()`);
+      expect(all).toBeGreaterThan(20);
+      expect(high).toEqual([]);
+      expect(seen).toBeGreaterThanOrEqual(name === 'small' ? 10 : 12);
+    });
+    it('the menu of instruments opens where the one that plays is', async () => {
+      await home({ size });
+      await showBoard(page);
+      const bass = await page.evaluate<string>(`studio.catalog.patches.find(({ category }) => category === 'bass').id`);
+      await dispatch(page, { type: 'setPreset', track: await page.evaluate('trackNow().id'), preset: bass });
+      await page.tap('[data-unit=instrument] .button');
+      await page.rest();
+      expect(await page.evaluate(`(() => {
+        const [menu, one] = ['.popover', '[aria-checked=true][role=menuitemradio]'].map((s) => document.querySelector(s).getBoundingClientRect());
+        return one.top >= menu.top - 1 && one.bottom <= menu.bottom + 1;
+      })()`)).toBe(true);
+    });
+    it('every sound of every station says in full what to do with it', async () => {
+      await home({ size });
+      await page.press('Play along');
+      const cut = await page.evaluate<string[]>(`(async () => {
+        const cut = [];
+        for (const station of document.querySelectorAll('.stations button')) {
+          station.click();
+          await drawn();
+          const rows = [...document.querySelectorAll('.along-sounds .row')];
+          for (const row of rows) {
+            const [box, text] = [row, row.querySelector('small')].map((e) => e.getBoundingClientRect());
+            if (!isWhole(row.querySelector('small')) || text.bottom > box.bottom) cut.push(row.innerText);
+          }
+        }
+        return cut;
+      })()`);
+      expect(cut).toEqual([]);
+    });
+    it('the board names every instrument in full, also under a pinned song, and clear of the description', async () => {
+      await home({ size });
+      await showBoard(page);
+      const cut = () => page.evaluate<string[]>(`(async () => {
+        const cut = [];
+        for (const { id } of studio.catalog.patches) {
+          studio.dispatch({ type: 'setPreset', track: trackNow().id, preset: id });
+          await drawn();
+          const name = document.querySelector('[data-unit=instrument] b');
+          if (!isWhole(name)) cut.push(id + ': ' + name.textContent);
+          if (overlap('[data-unit=instrument] b', '.sound-title p')) cut.push(id + ' lies on the description');
+        }
+        return cut;
+      })()`);
+      expect(await cut()).toEqual([]);
+      await page.evaluate(`import('/src/ui/play/songs.ts').then((m) => m.playPart(studio, m.playableSongs(studio.catalog)[0], 0))`);
+      await page.rest();
+      expect(await cut(), 'under a pinned song').toEqual([]);
+    });
+    it('the arrows of the sound stay where they are when the board opens', async () => {
+      await home({ size });
+      const before = await boxOf(page, '.sound-steps');
+      await showBoard(page);
+      expect(await boxOf(page, '.sound-steps')).toEqual(before);
+    });
+    it('a notice covers nothing that can be touched', async () => {
+      await home({ size, query: '?guitar=jamstik' });
+      await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+      const covered = () => page.evaluate<string[]>(`(async () => {
+        // Until its typeface is here, the words are wider.
+        await document.fonts.ready;
+        const notice = document.querySelector('.notice');
+        const p = notice.getBoundingClientRect();
+        return [...document.querySelectorAll('.app button, .app [role=slider]')].filter((e) => {
+          const q = e.getBoundingClientRect();
+          return isThere(e) && !notice.contains(e) && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1;
+        }).map((e) => e.ariaLabel || e.innerText);
+      })()`);
+      for (const view of ['play', 'arrange', 'mix']) {
+        await showView(page, view);
+        await saveSound(page, 'A sound with quite a long name');
+        expect(await page.text('.notice'), view).toMatch(/My sounds/);
+        expect(await covered(), view).toEqual([]);
+      }
+      await page.tap('.session-button');
+      expect(await page.has('.session-about')).toBe(true);
+      await page.key('Escape');
+      await page.evaluate(`{
+        const audio = { state: 'failed', message: 'The sound output stopped.' };
+        Object.defineProperty(studio, 'audio', { configurable: true, get: () => audio });
+        studio.dispatch({ type: 'setTempo', bpm: 87 });
+      }`);
+      await page.rest();
+      expect(await page.text('.notice')).toBe('The sound output stopped. Try again');
+      expect(await covered(), 'trouble').toEqual([]);
+    });
+  });
+
+  describe.each(SIZES)('the tuner in a %s window', { timeout: 120_000 }, (_, size) => {
+    const tune = async (cents: number) => {
+      await page.evaluate(`guitar.pluck(5, 0, 90, 60000); guitar.bend(5, ${cents / 100})`);
+      await page.until(`document.querySelector('.tuner-note')`);
+    };
+    /** The colour of the band, clear of every string, and of the note, as three numbers each. */
+    const colors = () => page.evaluate<{ band: number[]; note: number[]; word: string }>(`(() => {
+      const canvas = document.querySelector('.tuner-strings canvas');
+      const [first, second] = [...document.querySelectorAll('.tuner-strings button')].map((e) => e.getBoundingClientRect());
+      const y = (first.bottom + second.top) / 2 - canvas.getBoundingClientRect().top;
+      const band = [...canvas.getContext('2d').getImageData(canvas.width / 2, Math.round(y * devicePixelRatio), 1, 1).data].slice(0, 3);
+      const note = getComputedStyle(document.querySelector('.tuner-note')).color.match(/\\d+/g).slice(0, 3).map(Number);
+      return { band, note, word: document.querySelector('.tuner-instruction p').textContent };
+    })()`);
+    const LAMP = [0xff, 0xc7, 0x74];
+
+    it('shows the note in the colour of its string, and turns to the lamp once it is right', async () => {
+      await home({ size, query: '?guitar=jamstik' });
+      await page.evaluate(`studio.dispatch({ type: 'setInput', config: { ...studio.view.input, mode: 'mpe', stringOrder: 'highFirst', cleanup: 'off' } })`);
+      await page.press('Tuner');
+      await page.until('document.querySelector(".tuner")');
+      await tune(-8);
+      await page.until('document.querySelector(".tuner-cents b").textContent === "8"');
+      expect(await page.text('.tuner-cents')).toBe('8 cents low');
+      const off = await colors();
+      expect(off.word).toBe('Tighten');
+      expect(off.note).toEqual([0xf3, 0x9b, 0x43]);
+      expect(off.band).not.toEqual(LAMP);
+      await tune(0.5);
+      await page.until('document.querySelector(".tuner-target").dataset.state === "inTune"');
+      await page.rest();
+      expect(await colors()).toEqual({ band: LAMP, note: LAMP, word: 'In tune' });
+    });
+    it('has the note over the band, and nothing on top of it', async () => {
+      await home({ size, query: '?guitar=jamstik' });
+      await page.press('Tuner');
+      await page.until('document.querySelector(".tuner")');
+      await page.tap('.tuner-strings button:nth-child(5)');
+      const off = await page.evaluate<number>(`(() => {
+        const { left, right } = document.querySelector('.tuner-note b').getBoundingClientRect();
+        return Math.abs((left + right) / 2 - innerWidth / 2);
+      })()`);
+      expect(off).toBeLessThan(1);
+      expect(await page.evaluate('overlap(".tuner-note", ".tuner-bar") || overlap(".tuner-note", ".tuner-strings")')).toBe(false);
+      expect(await page.text('.tuner-foot')).toBe('String 5 is held. Tap it again to let go.');
+      await page.tap('.tuner-strings button:nth-child(5)');
+      expect(await page.evaluate('studio.tuner.state.config.choice')).toBe('auto');
+    });
+  });
+
+  describe.each(SIZES)('the pedalboard in a %s window', { timeout: 120_000 }, (_, size) => {
+    it('has its footswitches, also those that are missing, on one line, and its valves clear of the first knob', async () => {
+      await home({ size });
+      await showBoard(page);
+      const middles = () => page.evaluate<number[]>(`[...document.querySelectorAll('.footswitch, .board-hear-it, .board-empty-place .button > .icon:not(.caret)')].map((e) => {
+        const { top, height } = e.getBoundingClientRect();
+        return top + height / 2;
+      })`);
+      const line = await middles();
+      expect(line).toHaveLength(7);
+      expect(Math.max(...line) - Math.min(...line)).toBeLessThan(1);
+      expect(await page.evaluate(`(() => {
+        const [valves, knob] = ['.board-valves', '[data-unit=amp] .knob-dial'].map((s) => document.querySelector(s).getBoundingClientRect());
+        return knob.left - valves.right;
+      })()`)).toBeGreaterThan(4);
+    });
+  });
+
+  describe('"Which song?"', { timeout: 120_000 }, () => {
+    const search = async () => {
+      await home();
+      await page.evaluate(`import('/src/ui/play/songs.ts').then((m) => m.isSearching.set(true))`);
+      await page.until('document.querySelector(".song-field input") === document.activeElement');
+    };
+    const marked = () => page.evaluate<number>(`[...document.querySelectorAll('.song-results button')].findIndex((one) => one.matches('[data-marked]'))`);
+
+    it('gets every letter, even when a tap beside the field has taken the cursor', async () => {
+      await search();
+      await page.type('mett');
+      await page.tap('.song-count');
+      expect(await page.evaluate('document.activeElement === document.body')).toBe(true);
+      for (const key of 'rock') await page.key(key);
+      expect(await page.evaluate('document.querySelector(".song-field input").value')).toBe('mettrock');
+      expect(await page.evaluate('[studio.status.state, studio.view.project.cycle.on]')).toEqual(['stopped', false]);
+    });
+    it('gets Backspace and Space as well, which then start nothing', async () => {
+      await search();
+      await page.type('hey');
+      await page.tap('.song-count');
+      await page.key(' ');
+      await page.key('j');
+      await page.tap('.song-count');
+      await page.key('Backspace');
+      expect(await page.evaluate('document.querySelector(".song-field input").value')).toBe('hey ');
+      expect(await page.evaluate('studio.status.state')).toBe('stopped');
+    });
+    it('marks what Enter takes, and the arrows move the mark from row to row', async () => {
+      await search();
+      expect(await marked()).toBe(-1);
+      await page.type('the');
+      expect(await marked()).toBe(0);
+      const columns = await page.evaluate<number>(`(() => {
+        const all = [...document.querySelectorAll('.song-results button')];
+        return all.filter((one) => one.offsetTop === all[0].offsetTop).length;
+      })()`);
+      expect(columns).toBeGreaterThan(1);
+      await page.key('ArrowDown');
+      expect(await marked()).toBe(columns);
+      const title = await page.text('[data-marked] b');
+      await page.key('Enter');
+      expect(await page.text('.pinned-song b')).toBe(title);
+    });
+    it('leaves a drummer their drums, and the arrows then go through drums', async () => {
+      await home();
+      const drums = await page.evaluate<string>(`studio.catalog.patches.find(({ category }) => category === 'drums').id`);
+      await dispatch(page, { type: 'setPreset', track: await page.evaluate('trackNow().id'), preset: drums });
+      await page.evaluate(`import('/src/ui/play/songs.ts').then((m) => m.playPart(studio, m.playableSongs(studio.catalog).find(({ parts }) => parts.length > 1), 0))`);
+      await page.rest();
+      expect(await page.text('.pinned > p')).toBe('This is the drummer. Choose another track to play a part.');
+      expect(await page.evaluate(`[...document.querySelectorAll('.pinned-parts button')].every((one) => one.disabled)`)).toBe(true);
+      await page.press('Next sound');
+      expect(await page.evaluate('[trackNow().patch.category, trackNow().patch.id]')).toEqual(['drums', expect.not.stringMatching(drums)]);
+    });
+  });
+
+  describe.each(SIZES)('what can be touched in a %s window', { timeout: 240_000 }, (_, size) => {
+    /** Everything that takes a finger, as boxes, and what is wrong with them. */
+    const faults = () => page.evaluate<string[]>(`(() => {
+      const LARGE = '.transport-button, .footswitch, .sound-steps button';
+      const all = [...document.querySelectorAll('button, a[href], input, textarea, [role=slider]')].filter((e) => {
+        if (!e.getClientRects().length || e.closest('[inert]') || e.disabled) return false;
+        if (getComputedStyle(e).pointerEvents === 'none') return false;
+        // What has scrolled out of its area cannot be touched.
+        const { left, top, width, height } = e.getBoundingClientRect();
+        const there = document.elementFromPoint(left + width / 2, top + height / 2);
+        return there !== null && (e.contains(there) || there.contains(e));
+      });
+      const name = (e) => (e.ariaLabel || e.innerText || e.className).replace(/\\s+/g, ' ').slice(0, 40);
+      const box = (e) => e.closest('.field-box, .knob') ?? e;
+      const found = [];
+      for (const e of all) {
+        const { width, height } = box(e).getBoundingClientRect();
+        const least = e.matches(LARGE) ? 64 : 48;
+        if (height < least - 0.5 || width < Math.min(least, 48) - 0.5) found.push(name(e) + ' is ' + Math.round(width) + ' x ' + Math.round(height));
+      }
+      all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
+        const [p, q] = [box(a), box(b)];
+        if (p === q || p.contains(q) || q.contains(p)) return;
+        const [r, s] = [p, q].map((one) => {
+          // Only what shows of it.
+          const { left, right, top, bottom } = one.getBoundingClientRect();
+          const area = one.closest('.scrolls, .track-column')?.getBoundingClientRect() ?? { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
+          return { left: Math.max(left, area.left), right: Math.min(right, area.right), top: Math.max(top, area.top), bottom: Math.min(bottom, area.bottom) };
+        });
+        const wide = Math.min(r.right, s.right) - Math.max(r.left, s.left);
+        const high = Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top);
+        if (wide > 1 && high > 1) found.push(name(a) + ' and ' + name(b) + ' share ' + Math.round(wide) + ' x ' + Math.round(high));
+      }));
+      return found;
+    })()`);
+    const start = async () => {
+      await home({ size, query: '?guitar=jamstik' });
+      await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+    };
+
+    it('is large enough and has its place to itself, while playing', async () => {
+      await start();
+      expect(await faults()).toEqual([]);
+      await page.press('Pedalboard');
+      expect(await faults(), 'the pedalboard').toEqual([]);
+      await page.evaluate(`import('/src/ui/play/songs.ts').then((m) => m.playPart(studio, m.playableSongs(studio.catalog).find(({ title }) => title.startsWith("I Guess That's Why")), 0))`);
+      await page.rest();
+      expect(await faults(), 'the pedalboard under a pinned song').toEqual([]);
+      await page.press('Sounds');
+      expect(await faults(), 'the sliders under a pinned song').toEqual([]);
+      await page.key('s');
+      await page.until('document.querySelector(".ask-panel .row")');
+      expect(await faults(), 'beside the panel for asking').toEqual([]);
+    });
+    it('is so on every shelf of sounds, with keys, and while looking for a song', async () => {
+      await start();
+      await page.press('Play along');
+      expect(await faults(), 'play along').toEqual([]);
+      await page.press('My sounds');
+      expect(await faults(), 'no sounds of one\'s own').toEqual([]);
+      for (const name of ['Dusty tape', 'A sound with quite a long name']) {
+        await page.evaluate(`studio.dispatch({ type: 'saveSound', patch: { ...trackNow().patch, id: '', name: '${name}' } })`);
+      }
+      await page.until('document.querySelectorAll(".own-tile").length === 2 && !document.querySelector(".notice")');
+      expect(await faults(), 'my sounds').toEqual([]);
+      await page.tap('.surface .chooser [data-value=keys]');
+      expect(await faults(), 'keys').toEqual([]);
+      await page.press('Play along');
+      await page.tap('.which-song');
+      await page.type('the');
+      expect(await faults(), 'the search').toEqual([]);
+    });
+    it('is so in the tuner without a guitar and with a string that is held', async () => {
+      await home({ size, query: '?guitar=none' });
+      await page.press('Tuner');
+      await page.until('document.querySelector(".tuner-trouble")');
+      expect(await faults(), 'nothing to listen to').toEqual([]);
+      expect(await page.evaluate('overlap(".tuner-trouble > div", ".tuner-strings button")')).toBe(false);
+      await page.close();
+      await home({ size, query: '?guitar=jamstik' });
+      await page.press('Tuner');
+      await page.until('document.querySelector(".tuner")');
+      await page.tap('.tuner-strings button:nth-child(2)');
+      expect(await faults(), 'a held string').toEqual([]);
+    });
+    it('is so in the other views as well', async () => {
+      await start();
+      await showView(page, 'arrange');
+      await page.until('document.querySelector(".track")');
+      expect(await faults(), 'arrange').toEqual([]);
+      await page.evaluate(`import('/src/ui/selection.ts').then((m) => m.setSelection({ region: studio.view.project.tracks[1].regions[0].id }))`);
+      await page.rest();
+      expect(await faults(), 'arrange with a region').toEqual([]);
+      await page.press('Edit');
+      await page.until('document.querySelector(".editor")');
+      expect(await faults(), 'the note editor').toEqual([]);
+      await page.press('Full height');
+      expect(await faults(), 'the note editor over all of the view').toEqual([]);
+      await page.press('Tidy timing');
+      expect(await faults(), 'tidying in the note editor').toEqual([]);
+      await showView(page, 'mix');
+      await page.until('document.querySelector(".strip")');
+      expect(await faults(), 'mix').toEqual([]);
+      const preset = await page.evaluate<string>('studio.catalog.patches[0].id');
+      for (const count of [8, 16]) {
+        const more = count - (await page.evaluate<number>('studio.view.project.tracks.length'));
+        for (let i = 0; i < more; i++) await dispatch(page, { type: 'addTrack', preset });
+        expect(await faults(), `mix with ${count} tracks`).toEqual([]);
+      }
+      await showView(page, 'arrange');
+      expect(await faults(), 'arrange with 16 tracks').toEqual([]);
+      await page.press('Tuner');
+      await page.until('document.querySelector(".tuner")');
+      expect(await faults(), 'tuner').toEqual([]);
+    });
+    it('is so in what opens over the views', async () => {
+      await start();
+      for (const [opener, thing] of [['.tempo-button', '.tempo-editor'], ['.record-start', '.menu'], ['.track-menu', '.menu'], ['.session-button', '.session-about']]) {
+        await page.tap(opener!);
+        await page.until(`document.querySelector('${thing}')`);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(await page.evaluate(`(() => {
+          const over = document.querySelector('${thing}');
+          const { left, top, right, bottom } = over.getBoundingClientRect();
+          return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight && over.scrollWidth <= over.clientWidth + 1;
+        })()`), thing).toBe(true);
+        expect((await faults()).filter((fault) => !fault.includes(' share ')), thing).toEqual([]);
+        await page.key('Escape');
+      }
+    });
+    it('is so for a guest in a full session', async () => {
+      const host = new PretendHost();
+      await guest({ size, host });
+      const names = ['Ana', 'Bartholomew', 'Chioma', 'Dee', 'Emil', 'Fatou', 'Gustav'];
+      const guests = names.map((name, i) => ({ ...host.me, id: i + 2, name }));
+      host.say({ type: 'players', players: [host.host, ...guests], settings: { rights: 'play', everyoneTransport: false, timing: 'auto' } });
+      await page.until('document.querySelector(".people-more")');
+      expect(await faults()).toEqual([]);
+      await showView(page, 'arrange');
+      await page.until('document.querySelector(".track")');
+      expect(await faults(), 'arrange').toEqual([]);
+      await showView(page, 'mix');
+      await page.until('document.querySelector(".strip")');
+      expect(await faults(), 'mix').toEqual([]);
+    });
+    it('is so on the sheets for the song and the guitar', async () => {
+      await start();
+      await page.tap('.song-button');
+      await page.until('document.querySelector(".templates")');
+      expect(await faults(), 'the song').toEqual([]);
+      await page.key('Escape');
+      await page.tap('.guitar-button');
+      await page.until('document.querySelector(".guitar-pages")');
+      for (const about of ['guitar', 'feel', 'remote', 'others']) {
+        await page.tap(`.guitar-pages [data-value=${about}]`);
+        expect(await faults(), about).toEqual([]);
+      }
+    });
+    it('is so at the door, where the words do not lie on the strings', async () => {
+      await guest({ size });
+      await page.evaluate(`sessionStorage.clear(); location.hash = '#join=${SECRET}'; location.reload()`).catch(() => {});
+      await page.until('document.querySelector(".door input")');
+      expect(await faults()).toEqual([]);
+      expect(await page.evaluate(`document.querySelector('.door-hint').getBoundingClientRect().bottom < document.querySelector('.start-strings').getBoundingClientRect().top`)).toBe(true);
+    });
+    it('has bar 1 of the timeline, the first bar of the notes and the nut of the neck below each other', async () => {
+      await start();
+      await showView(page, 'arrange');
+      await page.until('document.querySelector(".track")');
+      const side = await page.evaluate<number>("parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--side'))");
+      const leftOf = (selector: string) => page.evaluate<number>(`document.querySelector('${selector}').getBoundingClientRect().left`);
+      expect(await leftOf('.playhead')).toBeCloseTo(side - 0.75, 1);
+      // Where a header ends its lane does.
+      const heights = await page.evaluate<number[]>(`[...document.querySelectorAll('.track')].map((e) => e.getBoundingClientRect().height)`);
+      expect(new Set(heights).size).toBe(1);
+      expect(heights[0]).toBeGreaterThanOrEqual(96);
+      if (await page.has('.neck-strip')) expect(await leftOf('.neck-strip canvas')).toBeCloseTo(side - 8, 1);
+      else expect(size).toBe(SMALL);
+      await page.evaluate(`import('/src/ui/selection.ts').then((m) => { const { id } = studio.view.project.tracks[1].regions[0]; m.setSelection({ region: id, editor: id }); })`);
+      await page.until('document.querySelector(".editor .playhead")');
+      await page.rest();
+      expect(await leftOf('.editor .playhead')).toBeCloseTo(side - 0.75, 1);
+    });
+    it('has the faders of all tracks and the main one on the same scale', async () => {
+      await start();
+      await showView(page, 'mix');
+      await page.until('document.querySelector(".strip")');
+      const lines = () => page.evaluate<number[]>(`(() => {
+        const zero = [...document.querySelectorAll('.mix-scale span')].find((e) => e.textContent.trim() === '0').getBoundingClientRect();
+        const middles = [...document.querySelectorAll('.strip')].map((strip) => {
+          const { top, height } = strip.querySelector('.fader-handle').getBoundingClientRect();
+          return top + height / 2;
+        });
+        return [zero.top + zero.height / 2, ...middles];
+      })()`);
+      const level = async (count: number) => {
+        const { tracks } = await page.evaluate<{ tracks: { id: number; mix: object }[] }>('studio.view.project');
+        expect(tracks).toHaveLength(count);
+        for (const { id, mix } of tracks) await dispatch(page, { type: 'setMix', track: id, mix: { ...mix, volume: 0.8 } });
+        await page.rest();
+        const [zero, ...middles] = await lines();
+        for (const middle of middles) expect(Math.abs(middle - zero!), `${count} tracks`).toBeLessThan(1.1);
+      };
+      await level(4);
+      const preset = await page.evaluate<string>('studio.catalog.patches[0].id');
+      for (let i = 0; i < 4; i++) await dispatch(page, { type: 'addTrack', preset });
+      await page.rest();
+      await level(8);
+      for (let i = 0; i < 8; i++) await dispatch(page, { type: 'addTrack', preset });
+      await page.rest();
+      await level(16);
+    });
+    it('has a first line in which nothing meets, however far the song goes', async () => {
+      await start();
+      await dispatch(page, { type: 'setTempo', bpm: 186.5 });
+      await dispatch(page, { type: 'renameProject', name: 'A rather long name for a song' });
+      await page.evaluate('document.querySelector(".position").textContent = "128.4"');
+      const edges = await page.evaluate<[string, number, number][]>(`['.song b', '.transport', '.position', '.tempo-button', '.toggles', '.master'].map((one) => {
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector(one));
+        const { left, right } = one === '.song b' ? document.querySelector(one).getBoundingClientRect() : range.getBoundingClientRect();
+        return [one, left, right];
+      })`);
+      // The figure is set anew with every frame, so its width is measured apart.
+      const width = await page.evaluate<number>(`(() => {
+        const copy = document.querySelector('.position').cloneNode();
+        copy.textContent = '128.4';
+        copy.style.cssText = 'position: absolute; width: max-content';
+        document.body.append(copy);
+        const { width } = copy.getBoundingClientRect();
+        copy.remove();
+        return width;
+      })()`);
+      const position = edges.find(([one]) => one === '.position')!;
+      position[2] = position[1] + width;
+      edges.slice(1).forEach(([one, left], i) => expect(left, `${edges[i]![0]} and ${one}`).toBeGreaterThanOrEqual(edges[i]![2]));
+    });
+  });
+
+  describe('a guest on the "Same Wi-Fi" link', { timeout: 120_000 }, () => {
+    it('is not told to wait for recordings that nobody fetches', async () => {
+      const host = new PretendHost();
+      const recorded = host.session.catalog().patches.find(({ layers }) => layers[0]!.voice.type === 'sampled')!;
+      host.do({ type: 'setPreset', track: host.me.track!, preset: recorded.id });
+      await guest({ plain: true, host });
+      expect(await page.text('.sound-title h1')).toBe(recorded.name);
+      expect(await page.evaluate('[studio.jam.sound, studio.audio.state]')).toEqual(['atTheHost', 'running']);
+      expect(await page.has('.sound-loading')).toBe(false);
+    });
+    it('is offered nothing that cannot work there', async () => {
+      await guest({ plain: true });
+      expect(await page.evaluate('isSecureContext')).toBe(false);
+      for (const nothing of ['.tuner-button', '.guitar-button', '.master', '.toggles .button']) expect(await page.has(nothing), nothing).toBe(false);
+      await page.key('t');
+      expect(await page.evaluate('studio.view.tuner')).toBe(false);
+      expect(await page.text('.guitar-state')).toBe('No guitar on this link. Tap the neck to play.');
+      await showBoard(page);
+      expect(await page.text('[data-unit=instrument]')).not.toMatch(/Hear it/);
+      await showView(page, 'mix');
+      await page.until('isThere(document.querySelector(".strip:not(.main)"))');
+      expect(await page.has('.strip.main')).toBe(false);
+    });
+    it('has all of it on a secure page', async () => {
+      await guest();
+      for (const something of ['.tuner-button', '.master', '.toggles .button']) expect(await page.has(something), something).toBe(true);
+    });
+    it.each(SIZES)('can leave while a notice is there, in a %s window', async (_, size) => {
+      await guest({ plain: true, size });
+      expect(await page.text('.notice')).toBe("You will hear yourself through Mira's speakers.");
+      expect(await page.evaluate('overlap(".notice", ".leave-button")')).toBe(false);
+      await page.tap('.leave-button');
+      expect(await page.has('.leave-question')).toBe(true);
+    });
+  });
+});

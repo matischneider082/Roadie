@@ -1,0 +1,218 @@
+import { useEffect, useRef, useState } from 'react';
+import { useStudio, useView } from '../../core/react';
+import type { Template } from '../../core/model';
+import type { SavedSong } from '../../core/studio';
+import { Button, IconButton, Row, Sheet, useDraft } from '../controls';
+import { SHORTCUTS } from '../frame/shortcuts';
+import { AboutSounds } from './AboutSounds';
+import { savedWhen } from './savedWhen';
+import './songs.css';
+
+const TEMPLATES: readonly { template: Template; name: string; detail: string }[] = [
+  { template: 'justPlay', name: 'Just play', detail: 'One track with warm soul keys' },
+  { template: 'slowSoul', name: 'Slow soul', detail: 'Keys, bass, pad and drums, eight bars' },
+  { template: 'empty', name: 'Empty', detail: 'No tracks yet' },
+];
+
+/** Everything about the song as a whole: its name, new ones, saved ones and files. */
+export function SongsSheet({ onClose }: { onClose: () => void }) {
+  return (
+    <Sheet title="Song" side="left" onClose={onClose}>
+      <SongName />
+      <Files onOpened={onClose} />
+      <NewSong onDone={onClose} />
+      <SavedSongs onOpened={onClose} />
+      <Shortcuts />
+      <AboutSounds />
+    </Sheet>
+  );
+}
+
+function SongName() {
+  const studio = useStudio();
+  const name = useView((view) => view.project.name);
+  const draft = useDraft(name, (text) => {
+    const next = text.trim();
+    if (!next || next === name) return;
+    studio.dispatch({ type: 'renameProject', name: next });
+    studio.dispatch({ type: 'endGesture' });
+  });
+  return <input {...draft} className="text-field song-name" aria-label="Song name" maxLength={80} spellCheck={false} />;
+}
+
+function Files({ onOpened }: { onOpened: () => void }) {
+  const studio = useStudio();
+  const picker = useRef<HTMLInputElement>(null);
+  const [wav, setWav] = useState<'idle' | 'working' | { failed: string }>('idle');
+
+  const exportWav = async () => {
+    setWav('working');
+    try {
+      await studio.exportWav();
+      setWav('idle');
+    } catch (error) {
+      setWav({ failed: error instanceof Error ? error.message : String(error) });
+    }
+  };
+  const open = async (file: File | undefined) => {
+    if (!file) return;
+    const before = studio.view.revision;
+    await studio.openFile(file);
+    // If it was not a song, the notice says so and this stays open for another try.
+    if (studio.view.revision !== before) onOpened();
+  };
+  return (
+    <section>
+      <p className="hint">Songs are kept in this browser as you go. Save a file to back one up or open it in the desktop app.</p>
+      <div className="song-actions">
+        <Button icon="save" onClick={() => studio.saveFile()}>
+          Save as a file
+        </Button>
+        <Button icon="folder" onClick={() => picker.current?.click()}>
+          Open a file
+        </Button>
+        <Button icon="note" onClick={() => studio.exportMidi()}>
+          Export MIDI
+        </Button>
+        <Button icon="wave" disabled={wav === 'working'} onClick={() => void exportWav()}>
+          {wav === 'working' ? 'Making the WAV' : 'Export WAV'}
+        </Button>
+      </div>
+      {wav === 'working' && <div className="busy-bar" role="progressbar" aria-label="Making the WAV file" />}
+      {typeof wav === 'object' && (
+        <p className="problem" role="alert">
+          {wav.failed}
+        </p>
+      )}
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        accept=".json,application/json"
+        onChange={(event) => {
+          void open(event.currentTarget.files?.[0]);
+          event.currentTarget.value = '';
+        }}
+      />
+    </section>
+  );
+}
+
+function NewSong({ onDone }: { onDone: () => void }) {
+  const studio = useStudio();
+  const { name, hasWork } = useView((view) => ({
+    name: view.project.name,
+    hasWork: view.project.tracks.some((track) => track.regions.length > 0),
+  }));
+  const [asking, setAsking] = useState<Template | null>(null);
+  const create = (template: Template) => {
+    studio.dispatch({ type: 'newProject', template });
+    onDone();
+  };
+  return (
+    <section>
+      <h3>Start a new song</h3>
+      <div className="templates">
+        {TEMPLATES.map(({ template, name: label, detail }) => (
+          <Row
+            key={template}
+            aria-pressed={asking === template}
+            detail={detail}
+            onClick={() => (hasWork ? setAsking(template) : create(template))}
+          >
+            {label}
+          </Row>
+        ))}
+      </div>
+      {asking && (
+        <div className="confirm" role="alertdialog" aria-label="Start a new song">
+          <p>
+            Close <b>{name}</b>? It stays under Your songs, but its undo steps are lost.
+          </p>
+          <Button variant="second" onClick={() => setAsking(null)}>
+            Keep playing
+          </Button>
+          <Button variant="answer" onClick={() => create(asking)}>
+            Start new
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SavedSongs({ onOpened }: { onOpened: () => void }) {
+  const studio = useStudio();
+  const [songs, setSongs] = useState<SavedSong[] | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const refresh = () =>
+    studio.listSaved().then(setSongs, (error: unknown) => {
+      console.error(error);
+      setFailed(true);
+    });
+  useEffect(() => void refresh(), []);
+
+  const open = async (id: string) => {
+    await studio.openSaved(id);
+    onOpened();
+  };
+  const remove = async (id: string) => {
+    await studio.deleteSaved(id);
+    setDeleting(null);
+    await refresh();
+  };
+  return (
+    <section>
+      <h3>Your songs</h3>
+      {failed && <p className="problem">The songs in this browser could not be read. Reload the page to try again.</p>}
+      {songs?.length === 0 && <p className="hint">Nothing saved yet. A song appears here once you change something in it.</p>}
+      <ul className="saved-songs">
+        {songs?.map((song) =>
+          deleting === song.id ? (
+            <li key={song.id} className="confirm">
+              <p>
+                Delete <b>{song.name}</b>? This cannot be undone.
+              </p>
+              <Button variant="second" onClick={() => setDeleting(null)}>
+                Keep
+              </Button>
+              <Button variant="answer" onClick={() => void remove(song.id)}>
+                Delete
+              </Button>
+            </li>
+          ) : (
+            <li key={song.id}>
+              <Row
+                className="saved-song"
+                current={song.id === studio.currentSong}
+                aria-current={song.id === studio.currentSong || undefined}
+                detail={song.id === studio.currentSong ? 'Open now' : savedWhen(song.savedAt, Date.now())}
+                onClick={() => void open(song.id)}
+              >
+                {song.name}
+              </Row>
+              <IconButton icon="trash" label={`Delete ${song.name}`} onClick={() => setDeleting(song.id)} />
+            </li>
+          ),
+        )}
+      </ul>
+    </section>
+  );
+}
+
+function Shortcuts() {
+  return (
+    <section>
+      <h3>Keyboard shortcuts</h3>
+      <dl className="shortcuts">
+        {SHORTCUTS.map(([keys, does]) => (
+          <div key={keys}>
+            <dt>{keys}</dt>
+            <dd>{does}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}

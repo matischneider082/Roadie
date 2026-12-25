@@ -1,0 +1,393 @@
+/*
+ * Seven units on one signal line. A unit has its name, its knobs and, on the line, its footswitch. All knobs of the board
+ * stand at the same distance, one share of the width; the valves take one and a half, and Motion a little more than its knob,
+ * for the sake of its name. The lowest window leaves about 214 px: 48 for the name, 90 for the knobs and 64 for the footswitch.
+ */
+.board {
+  --between: 40px;
+  --share: calc((100cqw - var(--edge) - var(--margin) - 6 * var(--between)) / 14.75);
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns:
+    calc(2 * var(--share)) var(--share) calc(2 * var(--share)) calc(5.5 * var(--share)) calc(1.25 * var(--share))
+    var(--share) calc(2 * var(--share));
+  gap: var(--between);
+  grid-auto-rows: minmax(0, 242px);
+  align-content: center;
+  min-height: 0;
+}
+.board-unit,
+.board-empty-place {
+  position: relative;
+  display: grid;
+  grid-template: 52px minmax(90px, 114px) var(--tap-large) / minmax(0, 1fr);
+  /* From the line upwards, which is one for all of them. */
+  align-content: end;
+  row-gap: 6px;
+  min-width: 0;
+}
+.board-unit-name {
+  align-self: end;
+  margin: 0;
+  font: 500 21px/28px var(--hand);
+}
+/* The name of the place over what stands there, and the chevron after that. */
+.board-unit-kind.button {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  align-content: end;
+  align-self: end;
+  justify-content: start;
+  justify-self: start;
+  gap: 0 8px;
+  width: max-content;
+  min-width: 0;
+  /* Up to the next unit. */
+  max-width: calc(100% + 2 * var(--pad) + var(--between) - 10px);
+  height: 52px;
+  margin-left: calc(-1 * var(--pad));
+}
+.board-unit-kind .button-label {
+  display: contents;
+}
+.board-unit-kind :is(small, b) {
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-unit-kind small {
+  grid-column: 1 / -1;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.board-unit-kind b {
+  font: 500 21px/28px var(--hand);
+}
+/* What plays is the longest name on the board, and may take two lines. */
+.board-unit[data-unit='instrument'] .board-unit-kind b {
+  display: -webkit-box;
+  /* The room below is for a g or a p, which would be cut off otherwise. */
+  margin-block: 3px 0;
+  padding-bottom: 3px;
+  line-height: 22px;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* The rings of the first knobs stand at the edge of their unit, below its name. */
+.board-unit-kind b[data-long] {
+  font-size: 19px;
+}
+.board-knobs {
+  display: grid;
+  grid-auto-columns: var(--share);
+  grid-auto-flow: column;
+  align-items: end;
+  justify-items: start;
+  margin-left: -5px;
+}
+.board-unit-note {
+  align-self: center;
+  margin: 0;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+
+/* ---------------------------------------------------------------- the line */
+.board .footswitch::after {
+  right: calc(2px - var(--between));
+}
+/* Out at the right edge of the window. */
+.board-unit[data-unit='space'] .footswitch::after {
+  right: calc(-1 * var(--margin));
+}
+.board-hear-it {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: var(--tap-large);
+  margin-left: calc(-1 * var(--pad));
+  padding: 0 0 0 calc(var(--pad) + 5px);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  font: var(--type-dense);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.board-hear-it:active {
+  background-color: var(--touch);
+}
+.board-hear-it i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 39.75px;
+  height: 39.75px;
+  border: 1.75px solid var(--ivory);
+  border-radius: 50%;
+}
+.board-hear-it .icon {
+  width: 20px;
+  height: 20px;
+}
+.board-hear-it::after {
+  flex: 1;
+  height: 1.5px;
+  margin: 0 calc(2px - var(--between)) 0 3px;
+  background: var(--engraved);
+  content: '';
+}
+
+/* ---------------------------------------------------------------- switched off, or not there */
+.board-unit[data-off] :is(.board-unit-name, .board-unit-kind b) {
+  color: var(--quiet);
+}
+.board-empty-place .button {
+  grid-area: 1 / 1 / -1;
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: 0;
+  height: 100%;
+  margin: 0 calc(-1 * var(--pad));
+  padding: 4.5px 0 0 var(--pad);
+  font: 500 21px/28px var(--hand);
+  text-align: left;
+}
+/* As over the names of the other units. */
+.board-empty-place small {
+  display: block;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+/* In the ring, where the lamp would be. */
+.board-empty-place .button > .icon {
+  position: absolute;
+  bottom: 22px;
+  left: calc(var(--pad) + 14px);
+  width: 20px;
+  height: 20px;
+}
+.board-empty-place .caret {
+  display: none;
+}
+.board-empty-ring {
+  position: absolute;
+  bottom: 11px;
+  left: 3px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--quiet);
+  stroke-width: 2.2px;
+  stroke-linecap: round;
+  stroke-dasharray: 0 1;
+  pointer-events: none;
+}
+.board-empty-place::after {
+  position: absolute;
+  right: calc(2px - var(--between));
+  bottom: 31.25px;
+  left: 50px;
+  height: 1.5px;
+  background: var(--engraved);
+  content: '';
+}
+
+/* To be read from the stool, while both hands play. */
+.notice.pedal-notice {
+  margin: 0;
+  font: 500 26px/1.2 var(--read);
+  pointer-events: none;
+}
+/* Another notice has the line, so this one stands below it, over the view. */
+.app:has(.notice:not(.pedal-notice)) .notice.pedal-notice {
+  top: calc(var(--top-bar) + var(--second-row) + 8px);
+}
+
+/* ---------------------------------------------------------------- the amplifier */
+/* Its valves stand under its name, before the knobs, and as high as there is room. */
+.board-unit[data-unit='amp'] .board-knobs {
+  grid-area: 2 / 1;
+  margin-left: calc(1.5 * var(--share) - 5px);
+}
+.board-valves {
+  grid-area: 2 / 1;
+  align-self: end;
+  justify-self: start;
+  height: min(112px, 100%);
+  /* Clear of the first knob. */
+  max-width: calc(1.5 * var(--share) - 14px);
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.board-valves * {
+  vector-effect: non-scaling-stroke;
+}
+.board-valves {
+  /* What light does to metal and glass. */
+  --hot: color-mix(in srgb, var(--lamp), var(--halo) 25%);
+}
+.board-valves stop {
+  stop-color: var(--halo);
+}
+#valve-light stop {
+  stop-color: var(--hot);
+}
+#valve-cap stop {
+  stop-color: color-mix(in srgb, var(--quiet), var(--hot) calc(var(--heat) * 50%));
+}
+.valves-halo {
+  fill: url(#valve-halo);
+  opacity: calc(var(--heat) * 0.5);
+}
+.valve-light {
+  fill: url(#valve-light);
+  opacity: calc(0.15 + 0.85 * var(--heat));
+}
+.board-unit[data-off] .valve-light {
+  opacity: 0;
+}
+.valve-plate {
+  fill: color-mix(in srgb, var(--body), color-mix(in srgb, var(--halo) 42%, black) calc(var(--heat) * 100%));
+}
+.valve-rods {
+  stroke: color-mix(in srgb, var(--engraved), var(--lamp) calc(var(--heat) * 60%));
+  stroke-width: 1.25px;
+}
+.valve-glow {
+  stroke: var(--halo);
+  stroke-opacity: var(--heat);
+  vector-effect: none;
+}
+/* Metal that begins to glow is orange, and nearly white only when it is hot. */
+.valve-heater {
+  stroke: color-mix(in srgb, var(--halo), var(--ivory) calc(var(--heat) * 100%));
+  stroke-width: 2.1px;
+}
+.board-unit[data-off] .valve-heater {
+  stroke: var(--engraved);
+}
+.valve-cap {
+  fill: url(#valve-cap);
+}
+/* Light from above on the left shoulder. */
+.valve-shine {
+  stroke: var(--ivory);
+  stroke-width: 1.4px;
+  opacity: 0.34;
+}
+.valve-glass {
+  stroke: color-mix(in srgb, var(--quiet), var(--lamp) calc(var(--heat) * 75%));
+  stroke-width: 1.5px;
+}
+.valve-foot {
+  fill: var(--hair);
+}
+.valve-rim {
+  stroke: color-mix(in srgb, var(--quiet), var(--lamp) calc(var(--heat) * 80%));
+  stroke-width: 2px;
+}
+.valve-dots {
+  stroke: var(--engraved);
+  stroke-width: 1.75px;
+  stroke-dasharray: 0.01 4.6;
+}
+
+/* The lowest window has room for the parts, and little between them. */
+@media (max-height: 799px) {
+  .board {
+    grid-auto-rows: minmax(0, 202px);
+    align-content: end;
+  }
+  .board-unit,
+  .board-empty-place {
+    grid-template-rows: 46px minmax(72px, 84px) var(--tap-large);
+    row-gap: 4px;
+  }
+  .board-unit-kind.button {
+    height: var(--tap);
+  }
+  .board-empty-place .button {
+    height: calc(100% + 1.5px);
+    margin-top: -1.5px;
+    padding-top: 0;
+  }
+  .board .knob-name {
+    height: 44px;
+    margin-top: -24px;
+  }
+}
+@media (max-height: 839px) {
+  /* Under a pinned song the words over the names have to go, and the menus reach up beside the description of the sound. */
+  .sound[data-pinned] .board {
+    grid-auto-rows: minmax(0, 184px);
+  }
+  .sound[data-pinned] :is(.board-unit, .board-empty-place) {
+    grid-template-rows: 28px minmax(72px, 84px) var(--tap-large);
+  }
+  .sound[data-pinned] .board-unit-kind.button {
+    margin-top: -20px;
+  }
+  .sound[data-pinned] :is(.board-unit-kind, .board-empty-place) small {
+    display: none;
+  }
+  .sound[data-pinned] .board-empty-place .button {
+    height: 100%;
+    margin-top: 0;
+    padding-top: 0;
+  }
+  /* Two lines of it have to stay clear of the description. */
+  .sound[data-pinned] .board-unit[data-unit='instrument'] .board-unit-kind b[data-long] {
+    margin: 0;
+    padding-bottom: 1px;
+    font-size: 15px;
+    line-height: 16px;
+  }
+}
+@container view (max-width: 1399px) {
+  .board {
+    --between: 24px;
+  }
+  .board-unit-more {
+    display: none;
+  }
+  .board-unit-name,
+  .board-unit-kind b,
+  .board-empty-place .button {
+    font-size: 18px;
+  }
+  .board-unit-kind.button {
+    gap: 0 4px;
+  }
+  .board-knobs .knob {
+    min-width: 54px;
+  }
+  .board-unit-kind b[data-long] {
+    font-size: 16px;
+  }
+  .board-unit-kind b[data-longest] {
+    line-height: 18px;
+  }
+  .board-unit-kind small:has(+ b[data-longest]) {
+    display: none;
+  }
+}
+/* With the panel for asking open the board goes sideways. */
+@container view (max-width: 1120px) {
+  .board {
+    --share: 68px;
+    margin: 0 calc(-1 * var(--margin)) 0 calc(-1 * var(--edge));
+    padding: 0 var(--margin) 0 var(--edge);
+    overflow: auto hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+}

@@ -1,0 +1,254 @@
+.chooser.guitar-pages {
+  margin-bottom: 14px;
+}
+.sheet-body .guitar-page > section:first-child {
+  padding-top: 8px;
+}
+.explain {
+  margin: 4px 0 0;
+  color: var(--quiet);
+  font: 400 17px/1.4 var(--read);
+}
+.sheet-body section.connection {
+  padding-top: 0;
+}
+.connection-state {
+  position: relative;
+  margin: 0 0 6px;
+  font: var(--type-heading);
+}
+/* In the margin, like every lamp. */
+.connection-state .lamp {
+  position: absolute;
+  top: calc(50% - 4px);
+  left: -19px;
+}
+.connection > .button {
+  margin: 4px 0 12px;
+}
+.ports {
+  margin: 4px 0 8px;
+}
+
+.string-meters {
+  display: grid;
+  gap: 4px;
+  margin-top: 18px;
+}
+.string-meters > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.string-letter {
+  width: 14px;
+  font: 500 18px/24px var(--hand);
+}
+.string-meters svg {
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+}
+.string-meters path {
+  vector-effect: non-scaling-stroke;
+}
+.string-swing {
+  fill: currentcolor;
+  fill-opacity: 0.13;
+  stroke: currentcolor;
+  stroke-opacity: 0.5;
+  stroke-width: 1px;
+  scale: 1 0;
+  visibility: hidden;
+}
+[data-sounds] > svg .string-swing {
+  visibility: visible;
+}
+[data-sounds] > svg .string-line {
+  /* Pure while it sounds; at rest its colour is set on it. */
+  stroke: currentcolor !important;
+}
+.string-note {
+  width: 44px;
+  height: 24px;
+  font: 600 18px/24px var(--hand);
+}
+.button.guitar-tuner {
+  margin-top: 14px;
+}
+
+/* ---------------------------------------------------------------- the switch */
+.mode-switch {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 16px;
+}
+.mode-switch button {
+  position: relative;
+  height: 100%;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--choice);
+  font: var(--type-value);
+  cursor: pointer;
+}
+.mode-switch button:active {
+  background-color: var(--touch);
+}
+.mode-switch .mode-auto {
+  margin-left: calc(-1 * var(--pad));
+  padding: 0 var(--pad);
+  font: var(--type-view);
+  text-align: left;
+}
+.mode-switch button[aria-checked='true'] {
+  color: var(--ivory);
+}
+.mode-switch button[aria-checked='true']::after {
+  position: absolute;
+  bottom: 8px;
+  left: calc(50% - 12px);
+  width: 24px;
+  height: 2px;
+  background: var(--ivory);
+  content: '';
+}
+.mode-switch .mode-auto[aria-checked='true']::after {
+  bottom: 36px;
+  left: var(--pad);
+  width: 38px;
+}
+/* Seen from the front: a slot and a lever in one of three places. */
+.mode-slot {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  height: 104px;
+}
+.mode-slot button {
+  padding: 48px 0 0;
+}
+.mode-groove {
+  position: absolute;
+  top: 27px;
+  right: calc(100% / 6);
+  left: calc(100% / 6);
+  height: 1.5px;
+  background: var(--engraved);
+}
+.mode-lever {
+  position: absolute;
+  top: 12px;
+  width: 7px;
+  height: 32px;
+  margin-left: -3.5px;
+  border-radius: 3.5px;
+  background: var(--ivory);
+  transition: left 0.12s;
+}
+.mode-slot[data-auto] .mode-lever {
+  background: var(--quiet);
+}
+
+/* ---------------------------------------------------------------- tuning */
+.tunings {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 calc(-1 * var(--pad));
+}
+
+.tunings .button:not([data-here]) {
+  color: var(--choice);
+}
+.string-tunings {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin: 18px 0 8px;
+}
+.string-tunings > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.string-tunings .button {
+  width: 100%;
+}
+.string-tunings output {
+  font: var(--type-value);
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 72px;
+}
+.setting-row > :is(.stepper, .chooser):last-child {
+  margin-right: calc(-1 * var(--pad));
+}
+.string-order {
+  padding-bottom: 12px;
+}
+.setting-row b,
+.string-order b,
+.mappings b {
+  font: var(--type-control);
+  line-height: 1.3;
+}
+.setting-row .explain {
+  margin: 0;
+  font: var(--type-second);
+}
+.setting-row .chooser button {
+  --pad: 10px;
+}
+
+/* ---------------------------------------------------------------- remote control */
+.fret-remote {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+.fret-remote-box[data-off] {
+  opacity: 0.55;
+}
+.fret-remote text {
+  text-anchor: middle;
+}
+.fret-number {
+  fill: var(--quiet);
+  font: 500 17px var(--hand);
+}
+.fret-command {
+  font: 500 16px var(--hand);
+}
+.mappings {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.mappings li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  margin-right: calc(-1 * var(--pad));
+}
+.mappings li span:not(.button-label) {
+  flex: 1;
+  color: var(--quiet);
+}
+.mappings b {
+  width: 150px;
+}
+.learn-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 10px calc(-1 * var(--pad)) 0;
+}
+.learn-buttons .button {
+  justify-content: flex-start;
+}

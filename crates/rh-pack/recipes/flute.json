@@ -1,0 +1,33 @@
+{
+  "id": "flute",
+  "name": "Flute",
+  "category": "leads",
+  "blurb": "A concert flute with a gentle vibrato: airy down low, clear and singing further up. For melodies above the chords; play from the middle of the neck upwards.",
+  "author": "Sam Gossner and Simon Dalzell, Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VSCO-2-CE",
+  "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html",
+  "sources": [
+    {
+      "github": "sgossner/VSCO-2-CE",
+      "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+      "files": "Woodwinds/Flute/susvib/LDFlute_susvib_*.wav"
+    }
+  ],
+  "maps": [
+    {
+      "files": "susvib/LDFlute_susvib_(?<note>[A-G]#?\\d)_v1_(?<round>\\d)\\.wav$",
+      "octave": 1
+    }
+  ],
+  "sound": {
+    "even": 0.95,
+    "lean": 1.5,
+    "attackDb": 26,
+    "evenTone": 0.3,
+    "held": { "settleSecs": 0.06, "riseSecs": 0.02, "calm": 0.5, "width": 0.5, "evenPartials": 0.5, "lowCut": 0.7, "loopSecs": [1.5, 6], "fadeSecs": 0.25 }
+  },
+  "releaseSecs": 0.45,
+  "keys": [55, 100],
+  "sizeMb": 25
+}

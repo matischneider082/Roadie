@@ -1,0 +1,28 @@
+# The same text on every computer, except Windows scripts, which need Windows line endings.
+* text=auto eol=lf
+*.cmd text eol=crlf
+# These would not even start with Windows line endings.
+*.sh text eol=lf
+*.command text eol=lf
+
+# Never touch these.
+*.aac binary
+*.rhpack binary
+*.flac binary
+*.gif binary
+*.icns binary
+*.ico binary
+*.jpg binary
+*.mid binary
+*.png binary
+*.ttf binary
+*.wasm binary
+*.wav binary
+*.webp binary
+*.woff2 binary
+# What a guitar sent, compared byte for byte in tests.
+*.csv -text
+
+# Not counted as code of ours, and folded up when somebody looks at a change.
+Cargo.lock linguist-generated=true
+package-lock.json linguist-generated=true

@@ -1,0 +1,67 @@
+# Builds the browser app and the website and publishes both on GitHub Pages. People type their keys into the
+# browser app, so nothing but GitHub's own actions runs here, and no cache is used.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  # After new instrument packs have been released, start it by hand.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  # One at a time, and never stop in the middle of publishing.
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    # While the repository is private there is no website either.
+    if: github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --no-self-update
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+        working-directory: apps/web
+      # The sound engine, licences.txt, and then the page around them.
+      - run: npm run build
+        working-directory: apps/web
+      - run: npm test
+        working-directory: apps/web
+      - name: Fetch the instrument packs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/fetch-instruments.sh assets/instruments
+      - run: npm ci --ignore-scripts
+        working-directory: site
+      - run: node site/build.mjs --play apps/web/dist --instruments assets/instruments
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site/dist
+
+  deploy:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write # to publish
+      id-token: write # proves to GitHub Pages which workflow this comes from
+    environment:
+      name: github-pages
+      url: ${{ steps.published.outputs.page_url }}
+    steps:
+      - id: published
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,435 @@
+[
+  {
+    "id": "arena-crunch",
+    "name": "Arena Crunch",
+    "category": "guitar",
+    "blurb": "Rock guitar through a pushed amp, for power chords and big solos.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "electric-guitar", "softness": 0, "swell": 0, "noise": 0.4, "size": 0.5 }, "level": 0.95, "transpose": 0, "pan": -0.5 },
+      { "voice": { "type": "plucked", "material": "steel", "pickPosition": 0.16, "body": 0, "decaySecs": 9, "attack": 0.6 }, "level": 0.75, "transpose": 0, "pan": 0.5 }
+    ],
+    "dirt": { "kind": "overdrive", "amount": 0.18, "tone": 0.55 },
+    "shape": { "amp": "stack", "low": 0, "mid": 0.05, "midHz": 1200, "high": 0.05, "squash": 0, "room": 0.3, "width": 0.52 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.58, 0.52, 0, 0.2, 0.08, 0.6],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.75, "expression": 0.2 },
+    "gainDb": -4
+  },
+  {
+    "id": "highway-organ",
+    "name": "Highway Organ",
+    "category": "organ",
+    "blurb": "Overdriven organ, speaker spinning fast; hold two notes and growl.",
+    "layers": [
+      { "voice": { "type": "organ", "drawbars": [8, 8, 8, 8, 4, 3, 2, 3, 6], "percussion": 0.3, "click": 0.5, "attackMs": 3 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "overdrive", "amount": 0.4, "tone": 0.6 },
+    "shape": { "amp": "tweed", "low": 0.3, "mid": 0.08, "midHz": 1100, "high": 0.2, "squash": 0, "room": 0.15, "width": 0.55 },
+    "motion": "rotary",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.62, 0.5, 0.75, 0.22, 0, 0.45],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.6, "expression": 0 },
+    "gainDb": -4.5
+  },
+  {
+    "id": "iron-hall",
+    "name": "Iron Hall",
+    "category": "guitar",
+    "blurb": "Two walls of heavy guitar, tight and scooped, for low riffs.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "electric-guitar", "softness": 0, "swell": 0, "noise": 0.4, "size": 0.6 }, "level": 1, "transpose": 0, "pan": -0.75 },
+      { "voice": { "type": "plucked", "material": "steel", "pickPosition": 0.14, "body": 0, "decaySecs": 9, "attack": 0.75 }, "level": 1, "transpose": 0, "pan": 0.75 }
+    ],
+    "dirt": { "kind": "overdrive", "amount": 0.25, "tone": 0.75 },
+    "shape": { "amp": "modern", "low": 0.1, "mid": -0.2, "midHz": 650, "high": 0.08, "squash": 0, "room": 0.12, "width": 0.5 },
+    "motion": "flanger",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.6, 0.9, 0, 0.06, 0, 0.36],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.7, "expression": 0.1 },
+    "gainDb": -2.5
+  },
+  {
+    "id": "grinder-bass",
+    "name": "Grinder Bass",
+    "category": "bass",
+    "blurb": "Gritty bass hit with a pick, to double a heavy riff.",
+    "layers": [
+      { "voice": { "type": "plucked", "material": "bassRound", "pickPosition": 0.16, "body": 0, "decaySecs": 12, "attack": 0.9 }, "level": 0.8, "transpose": -12, "pan": 0 },
+      { "voice": { "type": "sampled", "instrument": "flatwound-bass", "softness": 0.3, "swell": 0, "noise": 0.3, "size": 0.5 }, "level": 0.7, "transpose": -12, "pan": 0 }
+    ],
+    "dirt": { "kind": "overdrive", "amount": 0.45, "tone": 0.6 },
+    "shape": { "amp": "bass", "low": 0.25, "mid": 0.15, "midHz": 1500, "high": 0.2, "squash": 0.55, "room": 0.08, "width": 0.5 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.62, 0.45, 0, 0, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.65, "expression": 0.1 },
+    "gainDb": 3
+  },
+  {
+    "id": "porch-light",
+    "name": "Porch Light",
+    "category": "guitar",
+    "blurb": "Warm guitar on the edge of breaking up; it answers when you dig in.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "electric-guitar", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 0.85, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "plucked", "material": "steel", "pickPosition": 0.22, "body": 0, "decaySecs": 9, "attack": 0.45 }, "level": 0.4, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tweed", "low": 0.1, "mid": 0.12, "midHz": 1100, "high": 0, "squash": 0.12, "room": 0.36, "width": 0.5 },
+    "motion": "tremolo",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.57, 0.6, 0, 0.2, 0, 0.6],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.85, "expression": 0.2 },
+    "gainDb": -3
+  },
+  {
+    "id": "juke-upright",
+    "name": "Juke Upright",
+    "category": "keys",
+    "blurb": "A bar-room piano gone out of tune, for shuffles and boogie.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "grand-piano", "softness": 0, "swell": 0, "noise": 0.7, "size": 0.66 }, "level": 0.75, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "grand", "felt": 0.2, "noise": 0.5, "shimmer": 1, "width": 0.5, "decaySecs": 7 }, "level": 0.65, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": -0.25, "mid": 0.36, "midHz": 1500, "high": 0.3, "squash": 0.25, "room": 0.5, "width": 0.44 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.74, 0.36, 0.42, 0.12, 0, 0.45],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.62, "expression": 0 },
+    "gainDb": 1.5
+  },
+  {
+    "id": "reed-harp",
+    "name": "Reed Harp",
+    "category": "leads",
+    "blurb": "Overblown mouth harp through a small, hot amp, for short wails.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.62, "spread": 0, "sub": 0, "noise": 0.2, "cutoff": 0.6, "resonance": 0.16, "envAmount": 0.18, "attackMs": 28, "decayMs": 500, "sustain": 0.85, "releaseMs": 110, "vibrato": 0.18, "drop": 0, "dropMs": 60, "glass": 0, "glassRatio": 2 }, "level": 0.8, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "sampled", "instrument": "muted-trumpet", "softness": 0, "swell": 0, "noise": 0.4, "size": 0.5 }, "level": 0.55, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tweed", "low": -0.4, "mid": 0.35, "midHz": 1700, "high": -0.1, "squash": 0, "room": 0.35, "width": 0.5 },
+    "motion": "tremolo",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.55, 0.55, 0.2, 0.22, 0.1, 0.4],
+    "play": { "mono": true, "glideMs": 35, "velocityCurve": 0.6, "expression": 0.55 },
+    "gainDb": -5.5
+  },
+  {
+    "id": "dust-road-twang",
+    "name": "Dust Road Twang",
+    "category": "guitar",
+    "blurb": "Bright, snappy guitar with a short echo, for double stops.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "electric-guitar", "softness": 0, "swell": 0, "noise": 0.4, "size": 0.5 }, "level": 0.75, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "plucked", "material": "steel", "pickPosition": 0.1, "body": 0, "decaySecs": 7, "attack": 0.65 }, "level": 0.5, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "clean", "low": -0.2, "mid": 0.1, "midHz": 2400, "high": 0.2, "squash": 0.42, "room": 0.35, "width": 0.55 },
+    "motion": "tremolo",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.65, 0.45, 0.16, 0.22, 0.2, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.15 },
+    "gainDb": -1
+  },
+  {
+    "id": "lonely-steel",
+    "name": "Lonely Steel",
+    "category": "guitar",
+    "blurb": "Notes that swell in like a pedal steel and love every bend.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "electric-guitar", "softness": 0.2, "swell": 0.34, "noise": 0.2, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "synth", "shape": 0.5, "spread": 0, "sub": 0, "noise": 0, "cutoff": 0.42, "resonance": 0.05, "envAmount": 0.1, "attackMs": 260, "decayMs": 9000, "sustain": 0.6, "releaseMs": 500, "vibrato": 0.2, "drop": 0, "dropMs": 60, "glass": 0, "glassRatio": 2 }, "level": 0.42, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "clean", "low": -0.15, "mid": 0, "midHz": 900, "high": 0.05, "squash": 0.55, "room": 0.25, "width": 0.6 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.62, 0.32, 0.12, 0.45, 0.2, 0.75],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.65, "expression": 0.2 },
+    "gainDb": -1.5
+  },
+  {
+    "id": "slow-jam-bells",
+    "name": "Slow Jam Bells",
+    "category": "keys",
+    "blurb": "Soft bell keys with air around them, for a few well-chosen notes.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.05, "spread": 0.35, "sub": 0, "noise": 0.17, "cutoff": 0.74, "resonance": 0.05, "envAmount": 0.15, "attackMs": 2, "decayMs": 3800, "sustain": 0, "releaseMs": 600, "vibrato": 0, "drop": 0, "dropMs": 60, "glass": 0.52, "glassRatio": 5 }, "level": 1, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "sampled", "instrument": "vibraphone", "softness": 0.4, "swell": 0, "noise": 0.3, "size": 0.5 }, "level": 0.45, "transpose": 12, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": -0.1, "mid": 0, "midHz": 900, "high": 0.25, "squash": 0.18, "room": 0.2, "width": 0.68 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.6, 0, 0.3, 0.45, 0.12, 0.55],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.7, "expression": 0 },
+    "gainDb": -0.5
+  },
+  {
+    "id": "silk-lead",
+    "name": "Silk Lead",
+    "category": "leads",
+    "blurb": "High, whistling lead that slides from note to note.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.4, "spread": 0.08, "sub": 0, "noise": 0.05, "cutoff": 0.57, "resonance": 0.1, "envAmount": 0.12, "attackMs": 22, "decayMs": 900, "sustain": 0.9, "releaseMs": 260, "vibrato": 0.4, "drop": 0, "dropMs": 60, "glass": 0, "glassRatio": 2 }, "level": 1, "transpose": 12, "pan": 0 },
+      { "voice": { "type": "synth", "shape": 0.62, "spread": 0.2, "sub": 0, "noise": 0, "cutoff": 0.42, "resonance": 0.1, "envAmount": 0.15, "attackMs": 30, "decayMs": 900, "sustain": 0.85, "releaseMs": 240, "vibrato": 0.35, "drop": 0, "dropMs": 60, "glass": 0, "glassRatio": 2 }, "level": 0.18, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": 0, "mid": 0, "midHz": 900, "high": 0, "squash": 0.2, "room": 0.15, "width": 0.6 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.52, 0.15, 0.2, 0.35, 0.22, 0.5],
+    "play": { "mono": true, "glideMs": 110, "velocityCurve": 0.5, "expression": 0.5 },
+    "gainDb": 0.5
+  },
+  {
+    "id": "bedroom-sub",
+    "name": "Bedroom Sub",
+    "category": "bass",
+    "blurb": "Deep, soft bass you feel more than hear; it slides between notes.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.6, "spread": 0, "sub": 0, "noise": 0, "cutoff": 0.29, "resonance": 0.05, "envAmount": 0.18, "attackMs": 7, "decayMs": 2600, "sustain": 0.6, "releaseMs": 260, "vibrato": 0, "drop": 0, "dropMs": 60, "glass": 0, "glassRatio": 2 }, "level": 1, "transpose": -12, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "low": 0.1, "mid": 0, "midHz": 900, "high": 0, "squash": 0.35, "room": 0, "width": 0.5 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.5, 0.55, 0, 0, 0, 0.5],
+    "play": { "mono": true, "glideMs": 75, "velocityCurve": 0.5, "expression": 0.25 },
+    "gainDb": 0.8
+  },
+  {
+    "id": "lighter-glow",
+    "name": "Lighter Glow",
+    "category": "keys",
+    "blurb": "Electric piano with strings rising under it, for slow choruses.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "stage-piano", "softness": 0.1, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 0.85, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "sampled", "instrument": "string-section", "softness": 0.15, "swell": 0.42, "noise": 0.5, "size": 0.5 }, "level": 0.36, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": 0.05, "mid": -0.1, "midHz": 400, "high": 0.15, "squash": 0.2, "room": 0.2, "width": 0.64 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.63, 0.08, 0.3, 0.45, 0, 0.62],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.65, "expression": 0.1 },
+    "gainDb": 0
+  },
+  {
+    "id": "wide-curtain",
+    "name": "Wide Curtain",
+    "category": "pads",
+    "blurb": "Old string machine in a slow swirl, for chords held a whole bar.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.68, "spread": 0.7, "sub": 0, "noise": 0, "cutoff": 0.62, "resonance": 0.04, "envAmount": 0.08, "attackMs": 110, "decayMs": 1500, "sustain": 0.92, "releaseMs": 950, "vibrato": 0, "drop": 0, "dropMs": 60, "glass": 0, "glassRatio": 2 }, "level": 1, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "synth", "shape": 0.68, "spread": 0.8, "sub": 0, "noise": 0, "cutoff": 0.68, "resonance": 0.04, "envAmount": 0.05, "attackMs": 160, "decayMs": 1500, "sustain": 0.92, "releaseMs": 1200, "vibrato": 0, "drop": 0, "dropMs": 60, "glass": 0, "glassRatio": 2 }, "level": 0.55, "transpose": 12, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "low": -0.45, "mid": 0.05, "midHz": 1800, "high": 0.05, "squash": 0.1, "room": 0.15, "width": 0.75 },
+    "motion": "phaser",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.52, 0.15, 0.4, 0.45, 0, 0.55],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.55, "expression": 0.4 },
+    "gainDb": -3.5
+  },
+  {
+    "id": "montuno-grand",
+    "name": "Montuno Grand",
+    "category": "keys",
+    "blurb": "Bright piano doubled an octave up, to ride over a loud band.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "grand-piano", "softness": 0, "swell": 0, "noise": 0.6, "size": 0.54 }, "level": 0.85, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "sampled", "instrument": "grand-piano", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.54 }, "level": 0.55, "transpose": 12, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": -0.18, "mid": 0.3, "midHz": 2800, "high": 0.6, "squash": 0.28, "room": 0.32, "width": 0.52 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.8, 0.3, 0, 0.18, 0, 0.42],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.5, "expression": 0 },
+    "gainDb": 0.8
+  },
+  {
+    "id": "baby-upright",
+    "name": "Baby Upright",
+    "category": "bass",
+    "blurb": "Electric upright bass, all thump, for Latin lines and walking.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "upright-bass", "softness": 0, "swell": 0, "noise": 0.8, "size": 0.5 }, "level": 1, "transpose": -12, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "bass", "low": -0.05, "mid": 0.45, "midHz": 260, "high": 0.4, "squash": 0.35, "room": 0.15, "width": 0.5 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.7, 0.55, 0, 0.04, 0, 0.44],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.65, "expression": 0.1 },
+    "gainDb": 1.5
+  },
+  {
+    "id": "phased-suitcase",
+    "name": "Phased Suitcase",
+    "category": "keys",
+    "blurb": "Stage piano turning slowly through a phaser, for wide jazz chords.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "stage-piano", "softness": 0, "swell": 0, "noise": 0.6, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "clean", "low": 0.1, "mid": 0.12, "midHz": 450, "high": 0.2, "squash": 0.28, "room": 0.22, "width": 0.62 },
+    "motion": "phaser",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.7, 0.45, 0.4, 0.3, 0, 0.55],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.52, "expression": 0 },
+    "gainDb": 0
+  },
+  {
+    "id": "fretless-moon",
+    "name": "Fretless Moon",
+    "category": "bass",
+    "blurb": "Singing bass without frets; slide into notes and let them bloom.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "flatwound-bass", "softness": 0.3, "swell": 0, "noise": 0.3, "size": 0.5 }, "level": 0.45, "transpose": -12, "pan": 0 },
+      { "voice": { "type": "synth", "shape": 0.7, "spread": 0, "sub": 0, "noise": 0, "cutoff": 0.42, "resonance": 0.75, "envAmount": 0.6, "attackMs": 130, "decayMs": 1500, "sustain": 0.6, "releaseMs": 200, "vibrato": 0, "drop": 0, "dropMs": 60, "glass": 0, "glassRatio": 2 }, "level": 1, "transpose": -12, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": 0, "mid": 0.75, "midHz": 700, "high": 0, "squash": 0.42, "room": 0.12, "width": 0.6 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.55, 0.15, 0.3, 0.15, 0, 0.6],
+    "play": { "mono": true, "glideMs": 85, "velocityCurve": 0.6, "expression": 0.2 },
+    "gainDb": 1.5
+  },
+  {
+    "id": "fusion-whistle",
+    "name": "Fusion Whistle",
+    "category": "leads",
+    "blurb": "Rounded, vocal synth lead for long lines that slide.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.5, "spread": 0, "sub": 0.12, "noise": 0, "cutoff": 0.44, "resonance": 0.35, "envAmount": 0.28, "attackMs": 9, "decayMs": 700, "sustain": 0.85, "releaseMs": 200, "vibrato": 0.3, "drop": 0, "dropMs": 60, "glass": 0, "glassRatio": 2 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tweed", "low": 0, "mid": 0.1, "midHz": 1000, "high": 0, "squash": 0.2, "room": 0.22, "width": 0.5 },
+    "motion": "phaser",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.55, 0.42, 0, 0.28, 0.26, 0.5],
+    "play": { "mono": true, "glideMs": 65, "velocityCurve": 0.6, "expression": 0.45 },
+    "gainDb": 0
+  },
+  {
+    "id": "after-hours-vibes",
+    "name": "After Hours Vibes",
+    "category": "keys",
+    "blurb": "Vibraphone, motor turning fast, for jazz runs and glowing chords.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "vibraphone", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": 0, "mid": 0, "midHz": 900, "high": 0.05, "squash": 0.3, "room": 0.34, "width": 0.58 },
+    "motion": "tremolo",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.64, 0, 0.48, 0.34, 0, 0.58],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.7, "expression": 0 },
+    "gainDb": -0.5
+  },
+  {
+    "id": "kompa-shimmer",
+    "name": "Kompa Shimmer",
+    "category": "guitar",
+    "blurb": "Clean, tight rhythm guitar with a light sweep, for sixteenths.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "electric-guitar", "softness": 0.2, "swell": 0, "noise": 0.35, "size": 0.5 }, "level": 0.75, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "plucked", "material": "steel", "pickPosition": 0.14, "body": 0, "decaySecs": 6, "attack": 0.55 }, "level": 0.45, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "clean", "low": -0.5, "mid": 0.15, "midHz": 2600, "high": 0.35, "squash": 0.45, "room": 0.2, "width": 0.66 },
+    "motion": "flanger",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.72, 0.6, 0.24, 0.16, 0.08, 0.4],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.85, "expression": 0.1 },
+    "gainDb": -0.2
+  },
+  {
+    "id": "concert-strings",
+    "name": "Concert Strings",
+    "category": "pads",
+    "blurb": "Clear strings in a big hall, for melodies that rise and fall.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "string-section", "softness": 0, "swell": 0.26, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "low": 0, "mid": 0, "midHz": 900, "high": 0.12, "squash": 0.4, "room": 0.2, "width": 0.52 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.56, 0, 0, 0.58, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.6, "expression": 0.45 },
+    "gainDb": -3
+  },
+  {
+    "id": "bubble-organ",
+    "name": "Bubble Organ",
+    "category": "organ",
+    "blurb": "Short, muffled organ for chops between the beats.",
+    "layers": [
+      { "voice": { "type": "organ", "drawbars": [6, 6, 8, 6, 5, 5, 2, 2, 4], "percussion": 0.35, "click": 0.3, "attackMs": 3 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tweed", "low": -0.25, "mid": 0.2, "midHz": 750, "high": -0.4, "squash": 0.15, "room": 0.18, "width": 0.5 },
+    "motion": "rotary",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.3, 0.35, 0.3, 0.14, 0.12, 0.3],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.6, "expression": 0 },
+    "gainDb": -5
+  },
+  {
+    "id": "echo-yard",
+    "name": "Echo Yard",
+    "category": "guitar",
+    "blurb": "One thin chop, then a long echo that wanders off.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "electric-guitar", "softness": 0.1, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 0.75, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "plucked", "material": "steel", "pickPosition": 0.1, "body": 0, "decaySecs": 6, "attack": 0.55 }, "level": 0.45, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "clean", "low": -0.8, "mid": 0.2, "midHz": 1500, "high": 0.1, "squash": 0.45, "room": 0.2, "width": 0.6 },
+    "motion": "phaser",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.6, 0.6, 0.14, 0.3, 0.62, 0.3],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.1 },
+    "gainDb": 1.5
+  },
+  {
+    "id": "dread-weight",
+    "name": "Dread Weight",
+    "category": "bass",
+    "blurb": "Huge, round bass that shakes the floor and leaves the top free.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "flatwound-bass", "softness": 0.4, "swell": 0, "noise": 0.1, "size": 0.42 }, "level": 1, "transpose": -12, "pan": 0 },
+      { "voice": { "type": "synth", "shape": 0.25, "spread": 0, "sub": 0, "noise": 0, "cutoff": 0.45, "resonance": 0, "envAmount": 0.1, "attackMs": 14, "decayMs": 2500, "sustain": 0.55, "releaseMs": 160, "vibrato": 0, "drop": 0, "dropMs": 60, "glass": 0, "glassRatio": 2 }, "level": 0.35, "transpose": -12, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "bass", "low": 0.2, "mid": 0.12, "midHz": 300, "high": -0.5, "squash": 0.45, "room": 0, "width": 0.5 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.45, 0.3, 0, 0, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.6, "expression": 0.15 },
+    "gainDb": -3
+  },
+  {
+    "id": "paper-reed",
+    "name": "Paper Reed",
+    "category": "leads",
+    "blurb": "Breathy little reed keyboard for a few long notes and much echo.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.74, "spread": 0.06, "sub": 0, "noise": 0.18, "cutoff": 0.6, "resonance": 0.12, "envAmount": 0.1, "attackMs": 45, "decayMs": 600, "sustain": 0.9, "releaseMs": 130, "vibrato": 0.25, "drop": 0, "dropMs": 60, "glass": 0, "glassRatio": 2 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "low": -0.35, "mid": 0.2, "midHz": 1300, "high": -0.1, "squash": 0.15, "room": 0.25, "width": 0.5 },
+    "motion": "tremolo",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.5, 0.2, 0.12, 0.3, 0.42, 0.4],
+    "play": { "mono": true, "glideMs": 20, "velocityCurve": 0.6, "expression": 0.55 },
+    "gainDb": 0
+  }
+]

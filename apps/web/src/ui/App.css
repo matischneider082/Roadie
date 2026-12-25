@@ -1,0 +1,173 @@
+/* Ground rules for the whole page. Colours and sizes are in tokens.css. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  /* Fingers play and drag here; the browser does nothing with them unless an area asks. */
+  touch-action: none;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--enamel);
+  color: var(--ivory);
+  font: var(--type-text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+input,
+textarea {
+  user-select: text;
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+:focus {
+  outline: none;
+}
+/* Only for those who use the Tab key; see controls/keyboard.ts. Fields always show it. */
+:root[data-keyboard] :focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: 0;
+}
+:root[data-keyboard] :is([role='dialog'], [role='menu']):focus-visible {
+  outline: none;
+}
+.icon {
+  display: block;
+  flex: none;
+}
+
+/*
+ * The one class for areas that scroll with a finger. What goes on beyond an edge fades out there, so that it
+ * is plain to see that there is more.
+ */
+@property --fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.scrolls {
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  mask-image: linear-gradient(transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+}
+/* A mouse needs the bar, when it is there: a plain thin line, without the arrows that the standard one has on Windows. */
+.scrolls::-webkit-scrollbar {
+  width: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .scrolls::-webkit-scrollbar {
+    width: 6px;
+  }
+  .scrolls:hover::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: var(--hair);
+  }
+}
+@supports not selector(::-webkit-scrollbar) {
+  .scrolls {
+    scrollbar-color: transparent transparent;
+    scrollbar-width: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .scrolls {
+      scrollbar-width: thin;
+    }
+    .scrolls:hover {
+      scrollbar-color: var(--hair) transparent;
+    }
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .scrolls {
+    animation: fade-edges linear both;
+    animation-timeline: scroll(self);
+  }
+  @keyframes fade-edges {
+    from {
+      --fade-start: 0px;
+      --fade-end: 26px;
+    }
+    8% {
+      --fade-start: 20px;
+    }
+    92% {
+      --fade-end: 26px;
+    }
+    to {
+      --fade-start: 20px;
+      --fade-end: 0px;
+    }
+  }
+}
+
+#root {
+  height: 100%;
+}
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+.below {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+/* How high the neck is with everything over and under it: the line with the chord, the names of touched notes, numbers. */
+.view,
+.start-screen {
+  --surface: calc(var(--tap) + 16px + 5.84 * var(--pitch) + var(--numbers));
+}
+.view[data-board] {
+  --surface: calc(var(--tap) + 16px + 5.84 * var(--pitch-board) + var(--numbers));
+}
+/* Narrower while a panel is open beside it; styles inside can answer with `@container view (...)`. */
+.view-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  container: view / inline-size;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+  /* The edges of what scrolls move with the finger only. */
+  *:not(.scrolls),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

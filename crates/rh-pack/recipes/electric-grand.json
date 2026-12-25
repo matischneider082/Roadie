@@ -1,0 +1,47 @@
+{
+  "id": "electric-grand",
+  "name": "Electric grand",
+  "category": "keys",
+  "blurb": "Real strings and hammers heard through pickups: bright, wiry and percussive. For big ballads, punchy rock chords and 80s pop.",
+  "author": "Greg Sullivan, conversion by kinwie",
+  "licence": "CC BY 4.0, conversion CC BY 3.0",
+  "home": "https://github.com/sfzinstruments/GregSullivan.E-Pianos",
+  "credit": "Yamaha CP80 samples by Greg Sullivan (http://www.sullivang.net/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); SFZ/FLAC conversion by kinwie (https://github.com/sfzinstruments/GregSullivan.E-Pianos), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Retuned and edited.",
+  "sources": [
+    {
+      "github": "sfzinstruments/GregSullivan.E-Pianos",
+      "commit": "8c3e581acda3594b553948ff0222d4f84a698376",
+      "files": "CP80/Samples/*.flac"
+    }
+  ],
+  "maps": [
+    {
+      "files": "/(?<key>\\d+)-[A-G]#?\\d-(?<layer>PP|MP|FF|F)\\.flac$",
+      "layers": ["PP", "MP", "F", "FF"],
+      "splits": [50, 78, 103]
+    }
+  ],
+  "leaveOut": ["060-C4", "082-A#5", "102-F#7", "107-B7"],
+  "fixes": [
+    { "files": "/072-", "tone": [{ "kind": "lowCut", "hz": 130 }, { "kind": "lowCut", "hz": 130 }] },
+    { "files": "/076-", "tone": [{ "kind": "lowCut", "hz": 130 }, { "kind": "lowCut", "hz": 130 }] },
+    { "files": "/080-", "tone": [{ "kind": "lowCut", "hz": 130 }, { "kind": "lowCut", "hz": 130 }] },
+    { "files": "/085-", "tone": [{ "kind": "lowCut", "hz": 130 }, { "kind": "lowCut", "hz": 130 }] },
+    { "files": "/088-", "tone": [{ "kind": "lowCut", "hz": 130 }, { "kind": "lowCut", "hz": 130 }] },
+    { "files": "/091-", "tone": [{ "kind": "lowCut", "hz": 130 }, { "kind": "lowCut", "hz": 130 }] },
+    { "files": "/095-", "tone": [{ "kind": "lowCut", "hz": 130 }, { "kind": "lowCut", "hz": 130 }] },
+    { "files": "/097-", "tone": [{ "kind": "lowCut", "hz": 130 }, { "kind": "lowCut", "hz": 130 }] }
+  ],
+  "sound": {
+    "longestSecs": 30,
+    "rangeDb": 16,
+    "evenReach": 9,
+    "evenTone": 0.5,
+    "tone": [
+      { "kind": "lowCut", "hz": 55 },
+      { "kind": "lowCut", "hz": 55 }
+    ]
+  },
+  "releaseSecs": 0.35,
+  "sizeMb": 20
+}

@@ -1,0 +1,59 @@
+{
+  "id": "soft-piano",
+  "name": "Soft piano",
+  "category": "keys",
+  "blurb": "A real grand played quietly with the soft pedal down: dark, close and intimate. For slow chords, lullabies and film-like melodies.",
+  "author": "Karoryfer Samples and Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sfzinstruments/Osiris_Piano",
+  "credit": "Osiris Piano by Karoryfer Samples and Versilian Studios (https://github.com/sfzinstruments/Osiris_Piano), CC0 1.0, edited.",
+  "sources": [
+    {
+      "github": "sfzinstruments/Osiris_Piano",
+      "commit": "18c6afccb60cff458edbf7c394571783e074e1e9",
+      "files": "UC/A/Piano_UC_MicA_*.flac"
+    }
+  ],
+  "maps": [
+    {
+      "files": "UC_MicA_(?<note>[A-G]-?\\d)_vl(?<layer>\\d)\\.flac$",
+      "layers": ["1", "2"],
+      "octave": 1,
+      "keys": [28, 95],
+      "splits": [74]
+    }
+  ],
+  "leaveOut": ["_G3_", "_E5_vl1"],
+  "fixes": [
+    { "files": "_E1_vl1", "skipMs": 26 },
+    { "files": "_A3_", "gainDb": 1 },
+    { "files": "_B3_", "gainDb": 1.5 },
+    { "files": "_C4_", "gainDb": 2 },
+    { "files": "_D4_", "gainDb": 2.5 },
+    { "files": "_E4_", "gainDb": 3 },
+    { "files": "_F4_", "gainDb": 3.5 },
+    { "files": "_G4_", "gainDb": 3 },
+    { "files": "_A4_", "gainDb": 6.5 },
+    { "files": "_B4_", "gainDb": 5 },
+    { "files": "_C5_", "gainDb": 6 },
+    { "files": "_D5_", "gainDb": 6 },
+    { "files": "_E5_", "gainDb": 7 },
+    { "files": "_F5_", "gainDb": 7 },
+    { "files": "_G5_", "gainDb": 7 },
+    { "files": "_A5_", "gainDb": 8 },
+    { "files": "_B5_", "gainDb": 8 }
+  ],
+  "sound": {
+    "longestSecs": 9,
+    "rangeDb": 12,
+    "even": 1,
+    "evenReach": 9,
+    "evenTone": 0.6,
+    "attackDb": 22,
+    "saveBits": true,
+    "balance": 0.75
+  },
+  "releaseSecs": 0.42,
+  "undampedFrom": 90,
+  "sizeMb": 30
+}

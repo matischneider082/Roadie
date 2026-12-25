@@ -1,0 +1,146 @@
+/*
+ * Every colour and size of the interface, from docs/develop/look.md. Canvas code reads the same colours from
+ * controls/palette.ts, and a test keeps the two alike.
+ */
+:root {
+  /* ---------------------------------------------------------------- colours */
+  /* The window: one sheet of slate enamel, lit from above. Flat `ground` where bands would show. */
+  --top: #212726;
+  --ground: #1b201f;
+  --low: #161a1a;
+  /* Names, deeds, values, handles, playhead, selection. */
+  --ivory: #f1ece0;
+  /* What can be chosen. */
+  --choice: #c3c9c5;
+  /* Descriptions, second lines, meters, notes without a string. */
+  --quiet: #a3aaa7;
+  /* Drawn but off: tracks of sliders, dark lamps, rings of knobs, whatever is disabled. Never for something to read. */
+  --engraved: #707a77;
+  /* Fret wires, bar lines, dividers. */
+  --hair: #46504d;
+  /* Regions and text fields. */
+  --body: #2a3130;
+  /* Under a finger, an open menu, the selected region. */
+  --touch: #37403e;
+  /* On, and nothing else. */
+  --lamp: #ffc774;
+  --halo: #ff9a3c;
+  /* Recording, and nothing else. */
+  --record: #ff4b40;
+
+  /* Strings and what they played, and nothing else. As guitarists count: 6 is the low E. */
+  --string-1: #b68bf5;
+  --string-2: #54a8ee;
+  --string-3: #62c684;
+  --string-4: #e9d251;
+  --string-5: #f39b43;
+  --string-6: #f0685b;
+  --string-0: var(--quiet);
+
+  --enamel: linear-gradient(var(--top), var(--low)) fixed;
+  --glow: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--halo) 50%, transparent),
+    color-mix(in srgb, var(--halo) 16%, transparent) 45%,
+    transparent
+  );
+  --shadow: 0 10px 28px rgb(8 11 10 / 0.55);
+
+  /* ---------------------------------------------------------------- type */
+  /* Barlow is read, Barlow Semi Condensed is touched. SemiBold only for what sounds at this moment. */
+  --read: 'Barlow', 'Segoe UI', sans-serif;
+  --hand: 'Barlow Semi Condensed', 'Barlow', 'Segoe UI', sans-serif;
+
+  --size-name: 104px;
+  --type-bar: 500 54px/1 var(--hand);
+  --type-chord: 600 44px/1 var(--hand);
+  /* The heading of a sheet or a panel, and of a part of one. */
+  --type-title: 500 30px/1.15 var(--read);
+  --type-heading: 500 22px/1.25 var(--read);
+  /* Sounds in a list; the current one is Medium. */
+  --type-list: 400 25px/1.2 var(--read);
+  --type-list-current: 500 25px/1.2 var(--read);
+  /* Tracks, songs, people. */
+  --type-item: 500 20px/1.25 var(--read);
+  /* What stands above a slider or under a fader. */
+  --type-value: 500 24px/1 var(--hand);
+  --type-view: 500 20px/1 var(--hand);
+  --type-control: 500 18px/1 var(--hand);
+  --type-dense: 500 17px/1 var(--hand);
+  --type-blurb: 400 20px/1.3 var(--read);
+  --type-text: 400 18px/1.45 var(--read);
+  /* Second lines and numbers on scales. Nothing is smaller. */
+  --type-second: 400 15px/1.3 var(--read);
+
+  /* ---------------------------------------------------------------- places */
+  /* Where text begins at the left. Lamps hang in the margin before it. */
+  --edge: 48px;
+  --margin: 40px;
+  /* Where the right half of a view begins: the sliders of Play, Cycle and "Sounds" 16 px after it. */
+  --column: calc(61.8vw - 29px);
+  /* Their middles are at 40 and 100. */
+  --top-bar: 72px;
+  --second-row: 52px;
+  /* The smallest touch area, and that of the transport, of footswitches and of the arrows of the sound. */
+  --tap: 48px;
+  --tap-large: 64px;
+  /* Clear on each side of a word that can be touched. */
+  --pad: 12px;
+  --radius: 8px;
+  --panel-width: 440px;
+  --sheet-width: 640px;
+  /* The drawn neck: the distance of two strings, and beside the pedalboard. */
+  --pitch: 44px;
+  --pitch-board: 38px;
+  /* Below the neck, for the numbers of the frets. */
+  --numbers: 34px;
+  --knob: 64px;
+  /* Where the strings begin on the neck, and beside a timeline. */
+  --nut: 100px;
+  --side: 328px;
+
+  /* ---------------------------------------------------------------- motion, as an answer only */
+  --fade: 120ms;
+  --open: 160ms;
+
+  /* What lies over what. */
+  --layer-overlay: 10;
+  --layer-sheet: 20;
+  --layer-bar: 30;
+  --layer-popover: 40;
+  --layer-toast: 50;
+  --layer-start: 60;
+}
+@media (max-width: 1399px) {
+  :root {
+    --size-name: 80px;
+    --type-bar: 500 46px/1 var(--hand);
+    --type-chord: 600 38px/1 var(--hand);
+    --type-title: 500 26px/1.15 var(--read);
+    --type-list: 400 22px/1.2 var(--read);
+    --type-list-current: 500 22px/1.2 var(--read);
+    --type-item: 500 18px/1.25 var(--read);
+    --type-value: 500 22px/1 var(--hand);
+    --type-blurb: 400 18px/1.3 var(--read);
+    --edge: 36px;
+    --margin: 28px;
+    --top-bar: 70px;
+    --second-row: 50px;
+    --panel-width: 400px;
+    --pitch: 36px;
+    --pitch-board: 32px;
+    --numbers: 28px;
+    --knob: 52px;
+    --nut: 84px;
+    --side: 270px;
+  }
+}
+/* As wide as the large screen but low, as in a browser with its bars: what is large gives a little, so that all of it has its room. */
+@media (min-width: 1400px) and (max-height: 839px) {
+  :root {
+    --size-name: 80px;
+    --pitch: 38px;
+    --pitch-board: 34px;
+    --numbers: 28px;
+  }
+}

@@ -1,0 +1,797 @@
+/** A guest in somebody else's song: the whole browser side against a pretend host. */
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { GuestStudio } from '../src/core/jam/guest';
+import { advance } from '../src/core/jam/position';
+import { heldKeys } from '../src/core/status';
+import { Studio } from '../src/core/studio';
+import { LATENCY_SECS, openBrowser, PretendHost, SECRET, TICKET } from './jam-host';
+import { FakeContext, FakeInput, FakeMidi, settle } from './support/browser';
+
+// A second of song is a lot of work for a busy computer.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+
+let studio: Studio;
+let host: PretendHost;
+let browser: ReturnType<typeof openBrowser>;
+const link = `#join=${SECRET}`;
+const jam = () => studio.jam!;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance'] });
+  for (const how of ['error', 'warn'] as const) vi.spyOn(console, how).mockImplementation(() => {});
+});
+afterEach(async () => {
+  await studio?.dispose();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+/** Time goes by for everybody: timers, the network and, 8 ms at a time, the sound. Returns the loudest sample. */
+async function pass(ms: number): Promise<number> {
+  let peak = 0;
+  for (let i = 0; i < ms / 8; i++) {
+    vi.advanceTimersByTime(8);
+    const context = FakeContext.all.at(-1);
+    if (context?.state === 'running') peak = Math.max(peak, await context.render(0.008));
+    else await settle(1);
+  }
+  return peak;
+}
+
+/** Loading an engine takes real time, whatever the pretend clock says. */
+async function engineLoaded(): Promise<void> {
+  const latest = Date.now() + 15_000;
+  while (studio.audio.state === 'starting' && Date.now() < latest) await settle(5);
+}
+
+async function open(hash = link, options: Parameters<typeof openBrowser>[1] = {}): Promise<void> {
+  browser = openBrowser(hash, options);
+  host ??= new PretendHost();
+  studio = await Studio.create();
+}
+async function joined(options: Parameters<typeof openBrowser>[1] = {}, prepare?: () => void): Promise<void> {
+  browser = openBrowser(link, options);
+  host = new PretendHost();
+  prepare?.();
+  studio = await Studio.create();
+  jam().join('Ana');
+  await engineLoaded();
+  await pass(400);
+  expect(jam().state).toBe('joined');
+}
+const mine = () => studio.view.project.tracks.find((track) => track.id === jam().me!.track)!;
+const hostTick = (ahead = 0) => {
+  const { tick, at, tempo: bpm, cycle, timeSig, state } = host.transport;
+  return state === 'playing' ? advance(tick, host.now() + ahead - at, { bpm, cycle, timeSig }) : tick;
+};
+
+describe('joining', () => {
+  test('a name, the host\'s yes, and the song is there', async () => {
+    host = undefined as unknown as PretendHost;
+    openBrowser(link);
+    host = new PretendHost();
+    host.welcoming = false;
+    await open();
+    expect(jam()).toMatchObject({ state: 'naming', me: null, message: null });
+    expect(browser.location.hash).toBe('');
+    expect(JSON.stringify(browser.history.replaceState.mock.calls)).not.toContain(SECRET);
+
+    // Installing the browser again took the pretend sockets with it.
+    host = new PretendHost();
+    host.welcoming = false;
+    jam().join('  Ana\u202e\n ');
+    expect(jam().state).toBe('waiting');
+    await settle(5);
+    await pass(60);
+    expect(host.of('hello')).toHaveLength(1);
+    expect(host.of('hello')[0]).toMatchObject({ protocol: 1, secret: SECRET, name: 'Ana', ticket: null, makesSound: true });
+    expect(jam()).toMatchObject({ state: 'waiting', host: 'Mira' });
+
+    host.letIn();
+    await engineLoaded();
+    await pass(100);
+    expect(jam()).toMatchObject({ state: 'joined', rights: 'play', mode: 'rightAway', sound: 'here' });
+    expect(jam().players.map(({ name }) => name)).toEqual(['Mira', 'Ana']);
+    expect(studio.view.project).toEqual(host.project);
+    expect(studio.view.armed).toBe(host.me.track);
+    expect(studio.audio.state).toBe('running');
+    await pass(400);
+    expect(jam().delay).toBe(5);
+  });
+
+  test('the secret is nowhere to be found, and the ticket only in this tab', async () => {
+    await joined();
+    const { sessionStorage, localStorage } = globalThis;
+    expect(sessionStorage.getItem('roadie.jam-ticket')).toContain(TICKET);
+    expect(JSON.stringify(browser.location)).not.toContain(SECRET);
+    const kept = ['roadie.jam-ticket', 'roadie.port', 'roadie.tuner'].map((key) => `${sessionStorage.getItem(key)}${localStorage.getItem(key)}`);
+    expect(kept.join()).not.toContain(SECRET);
+  });
+
+  test('a link that was cut short says so', async () => {
+    await open('#join=0123');
+    expect(jam()).toMatchObject({ state: 'refused', canAsk: false, message: expect.stringContaining('the whole link') });
+    jam().join('Ana');
+    expect(jam().state).toBe('refused');
+  });
+
+  test('the page of a session without a secret is not taken for one\'s own app', async () => {
+    browser = openBrowser('');
+    const core = globalThis.fetch;
+    const asked: unknown[] = [];
+    vi.stubGlobal('fetch', async (url: string, options?: RequestInit) => {
+      if (url !== '/jam') return core(url);
+      asked.push(options?.method);
+      return new Response(null, { status: 426 });
+    });
+    studio = await Studio.create();
+    expect(asked).toEqual(['HEAD']);
+    expect(jam()).toMatchObject({ state: 'refused', message: expect.stringContaining('the whole link') });
+  });
+
+  test('a host who cannot be reached is tried a few times', async () => {
+    await open();
+    host = new PretendHost();
+    host.reachable = false;
+    jam().join('Ana');
+    await settle(5);
+    for (let i = 0; i < 40; i++) vi.advanceTimersByTime(1000);
+    expect(host.lines).toBe(5);
+    expect(jam()).toMatchObject({ state: 'refused', message: expect.stringContaining('cannot be reached') });
+    host.reachable = true;
+    jam().join('Ana');
+    await pass(200);
+    expect(jam().state).toBe('joined');
+  });
+
+  test('not now is an answer, and asking again is possible', async () => {
+    await open();
+    host = new PretendHost();
+    host.welcoming = false;
+    jam().join('Ana');
+    await pass(60);
+    host.say({ type: 'closed', why: 'notNow', text: 'Mira cannot let you in right now.', comeBack: false });
+    await pass(60);
+    expect(jam()).toMatchObject({ state: 'refused', message: 'Mira cannot let you in right now.' });
+    host.welcoming = true;
+    jam().join('Ana');
+    await pass(100);
+    expect(jam().state).toBe('joined');
+  });
+});
+
+describe('sound', () => {
+  test('own notes sound at once, and go to the host with the place where they were heard', async () => {
+    await joined();
+    studio.touchOn(1, 60, 100, 0);
+    await settle(3);
+    expect(await pass(16)).toBeGreaterThanOrEqual(0);
+    expect(await pass(200)).toBeGreaterThan(0.01);
+    studio.touchOff(1);
+    await pass(50);
+    const [first] = host.of('notes');
+    expect(first).toMatchObject({ track: host.me.track, notes: [{ tick: 0, ev: { type: 'on', key: 60, vel: 100 } }] });
+    expect(host.of('notes').flatMap(({ notes }) => notes).at(-1)!.ev.type).toBe('off');
+  });
+
+  test('the playhead is where the host\'s is, over an uneven connection', async () => {
+    await joined({}, () => {
+      let turn = 0;
+      host.delay = () => [22, 35, 21, 60, 24][turn++ % 5]!;
+    });
+    await pass(1500);
+    host.play(960);
+    await pass(2500);
+    expect(studio.status.state).toBe('playing');
+    // The status is about sound that is heard a little later.
+    const { bpm } = { bpm: host.project.tempo };
+    const perMs = (bpm * 960) / 60_000;
+    for (let i = 0; i < 20; i++) {
+      await pass(64);
+      const heard = hostTick(LATENCY_SECS * 1000);
+      expect(Math.abs(studio.status.tick - heard) / perMs).toBeLessThan(25);
+      expect(Math.abs(studio.playheadTick() - heard) / perMs).toBeLessThan(40);
+    }
+    studio.touchOn(1, 60, 100, 0);
+    await pass(24);
+    const { tick } = host.of('notes').at(-1)!.notes[0]!;
+    expect(Math.abs(tick - hostTick(-24)) / perMs).toBeLessThan(25);
+  });
+
+  test('every note says which run of the song it was heard in', async () => {
+    await joined();
+    host.play(0);
+    await pass(800);
+    const { run } = host.transport;
+    let finger = 0;
+    /** Play a note now, and see what the host is told about it. */
+    const strike = async (wait: number) => {
+      const before = host.of('notes').length;
+      studio.touchOn(++finger, 60, 100, 0);
+      await pass(wait);
+      const message = host.of('notes').slice(before).find(({ notes }) => notes.some(({ ev }) => ev.type === 'on'))!;
+      return { run: message.run, tick: message.notes.find(({ ev }) => ev.type === 'on')!.tick };
+    };
+    expect(await strike(24)).toMatchObject({ run });
+    // The host has stopped, and the guest cannot know yet. The news arrives while the note is under way.
+    const there = hostTick();
+    host.stop(0);
+    const perMs = (host.project.tempo * 960) / 60_000;
+    const late = await strike(24);
+    expect(late.run).toBe(run);
+    expect(Math.abs(late.tick - there) / perMs).toBeLessThan(25);
+    await pass(100);
+    expect(await strike(24)).toEqual({ run: run + 1, tick: 0 });
+  });
+
+  test('stopping and starting again follows', async () => {
+    await joined();
+    host.play(0);
+    await pass(800);
+    host.stop(0);
+    await pass(100);
+    expect(studio.status).toMatchObject({ state: 'stopped', tick: 0 });
+    host.play(3840);
+    await pass(300);
+    expect(studio.status.state).toBe('playing');
+    expect(studio.status.tick).toBeGreaterThan(3840);
+  });
+
+  test('a small distance is closed by playing a trace faster, without a jump', async () => {
+    await joined();
+    host.play(0);
+    await pass(3600);
+    const perMs = (host.project.tempo * 960) / 60_000;
+    // The host's sound card has run ahead by 24 ms, which no guest should hear about.
+    host.transport = { ...host.transport, tick: 24 * perMs };
+    host.say({ type: 'transport', transport: host.transport });
+    const behind = () => (hostTick(LATENCY_SECS * 1000) - studio.status.tick) / perMs;
+    await pass(24);
+    expect(behind()).toBeGreaterThan(15);
+    let steepest = 0;
+    for (let i = 0; i < 100; i++) {
+      const before = studio.status.tick;
+      await pass(48);
+      steepest = Math.max(steepest, studio.status.tick - before);
+    }
+    expect(Math.abs(behind())).toBeLessThan(8);
+    // One status of 16 ms more or less may fall into 48 ms; a jump of 24 ms on top would show.
+    expect(steepest / perMs).toBeLessThan(48 + 17);
+    // And the tempo is what it was.
+    const [tick, now] = [studio.status.tick, performance.now()];
+    await pass(960);
+    expect((studio.status.tick - tick) / perMs / (performance.now() - now)).toBeCloseTo(1, 1.5);
+  });
+
+  test('changes of the host arrive in the engine and on the screen, and untouched parts stay the same', async () => {
+    await joined();
+    const { tracks } = studio.view.project;
+    host.do({ type: 'setTempo', bpm: 131 });
+    host.do({ type: 'setMix', track: tracks[0]!.id, mix: { volume: 0.1, pan: 0, mute: false, solo: false } });
+    await pass(50);
+    expect(studio.view.project).toEqual(host.project);
+    expect(studio.view.project.tracks[1]).toBe(tracks[1]);
+    expect(studio.view).toMatchObject({ canUndo: true, undoLabel: host.session.view.undoLabel });
+    host.do({ type: 'addTrack', preset: studio.catalog.patches[3]!.id });
+    await pass(50);
+    expect(studio.view.project).toEqual(host.project);
+    expect(host.lines).toBe(1);
+    // The meters of the engine know the new track.
+    expect(studio.status.tracks.filter(({ id }) => id !== 0)).toHaveLength(host.project.tracks.length);
+  });
+
+  test('others are heard, and fall silent when they are gone', async () => {
+    await joined();
+    const ev = { type: 'on', note: 7, key: 48, vel: 110, string: 0 };
+    host.say({ type: 'notes', player: 3, track: host.project.tracks[0]!.id, later: false, notes: [{ tick: 0, ev }] });
+    expect(await pass(250)).toBeGreaterThan(0.003);
+    host.say({ type: 'silence', player: 3 });
+    await pass(1500);
+    expect(await pass(100)).toBeLessThan(0.003);
+    expect(host.lines).toBe(1);
+  });
+
+  test('a guitar plays through this browser\'s engine to the host', async () => {
+    const guitar = new FakeInput('j', 'Jamstik MIDI OUT');
+    await joined({ midi: new FakeMidi(guitar) });
+    expect(studio.link).toMatchObject({ state: 'connected', isJamstik: true });
+    guitar.play(0x90, 52, 100);
+    await settle(3);
+    await pass(100);
+    guitar.play(0x80, 52, 0);
+    await pass(50);
+    const notes = host.of('notes').flatMap((message) => message.notes);
+    expect(notes[0]!.ev).toMatchObject({ type: 'on', key: 52 });
+    expect(notes.some(({ ev }) => ev.type === 'off')).toBe(true);
+  });
+
+  test('without the host\'s leave to play nothing is sent, and the guest is told why', async () => {
+    await joined({}, () => (host.me = { ...host.me, rights: 'listen', track: null }));
+    studio.touchOn(1, 60, 100, 0);
+    await pass(50);
+    expect(host.of('notes')).toEqual([]);
+    expect(studio.view.notice).toMatch(/You are listening/);
+    expect(jam().may).toMatchObject({ play: false, transport: false, song: false });
+  });
+});
+
+describe('changing the song', () => {
+  const knob = (value: number) => studio.dispatch({ type: 'setMacro', track: jam().me!.track!, index: 0, value });
+
+  test('a knob of one\'s own sound turns at once', async () => {
+    await joined();
+    knob(0.9);
+    expect(mine().patch.macros[0]).toBe(0.9);
+    await pass(100);
+    expect(host.of('wish').at(-1)!.action).toMatchObject({ type: 'setMacro', value: 0.9 });
+    expect(host.project.tracks[1]!.patch.macros[0]).toBeCloseTo(0.9);
+    expect(mine().patch.macros[0]).toBeCloseTo(0.9);
+    expect(studio.view.notice).toBeNull();
+  });
+
+  test('and turns back when the host refuses it', async () => {
+    await joined({}, () => (host.refuse = () => 'Mira has muted you for the moment.'));
+    const before = mine().patch.macros[0];
+    knob(0.9);
+    expect(mine().patch.macros[0]).toBe(0.9);
+    await pass(100);
+    expect(mine().patch.macros[0]).toBe(before);
+    expect(studio.view.notice).toBe('Mira has muted you for the moment.');
+  });
+
+  test('and goes back by itself when the host never answers', async () => {
+    await joined();
+    const before = mine().patch.macros[0];
+    vi.spyOn(host, 'answer').mockImplementation(() => {});
+    knob(0.9);
+    await pass(2000);
+    expect(mine().patch.macros[0]).toBe(0.9);
+    await pass(2600);
+    expect(mine().patch.macros[0]).toBe(before);
+    expect(studio.view.notice).toContain('did not answer');
+  });
+
+  test('footswitches of the pedalboard work on the guest\'s own sound', async () => {
+    await joined();
+    const { patch } = mine();
+    studio.dispatch({ type: 'runRemote', command: 'stomp3' });
+    expect(mine().patch.bypass).toEqual({ ...patch.bypass, amp: true });
+    await pass(100);
+    expect(host.of('wish').at(-1)!.action).toMatchObject({ type: 'setSound', track: jam().me!.track });
+    expect(host.project.tracks[1]!.patch.bypass.amp).toBe(true);
+    studio.dispatch({ type: 'runRemote', command: 'stomp3' });
+    await pass(100);
+    expect(host.project.tracks[1]!.patch.bypass.amp).toBe(false);
+    // Dragging a knob of the board sends a few positions, and the last one counts.
+    const wishes = host.of('wish').length;
+    for (let i = 1; i <= 40; i++) {
+      studio.dispatch({ type: 'setSound', track: mine().id, patch: { ...mine().patch, shape: { ...patch.shape, room: i / 40 } } });
+      expect(mine().patch.shape.room).toBeCloseTo(i / 40);
+      await pass(16);
+    }
+    await pass(300);
+    expect(host.of('wish').length - wishes).toBeLessThan(18);
+    expect(host.project.tracks[1]!.patch.shape.room).toBe(1);
+    expect(mine().patch.shape.room).toBe(1);
+  });
+
+  test('the parts of the song that is pinned here are nobody else\'s business, but the guitar steps through them', async () => {
+    await joined();
+    const [bass, keys] = ['bass', 'keys'].map((kind) => studio.catalog.patches.find(({ category }) => category === kind)!.id);
+    const press = async (command: 'nextSound' | 'prevSound') => {
+      studio.dispatch({ type: 'runRemote', command });
+      await pass(100);
+      return mine().patch.id;
+    };
+    const wishes = host.of('wish').length;
+    studio.dispatch({ type: 'setSoundRow', presets: [bass!, keys!] });
+    await pass(100);
+    expect(host.of('wish').length).toBe(wishes);
+    expect(studio.view.notice).toBeNull();
+    const round = [await press('nextSound'), await press('nextSound'), await press('nextSound'), await press('prevSound')];
+    expect(round).toEqual([bass, keys, bass, keys]);
+    // From any other sound back to the part that was on.
+    studio.dispatch({ type: 'setPreset', track: mine().id, preset: studio.catalog.patches.find(({ category }) => category === 'pads')!.id });
+    await pass(100);
+    expect(await press('nextSound')).toBe(keys);
+    studio.dispatch({ type: 'setSoundRow', presets: [] });
+    expect([bass, keys]).not.toContain(await press('nextSound'));
+    expect(host.of('wish').some(({ action }) => action.type === 'setSoundRow')).toBe(false);
+  });
+
+  test('what is too much for the connection is refused here, in plain words', async () => {
+    await joined();
+    const bends = Array.from({ length: 9000 }, (_, at) => ({ at, value: 0.123456789 }));
+    const note = { id: 1, start: 0, len: 10, key: 60, vel: 90, string: 0, bends, expr: [] };
+    studio.dispatch({ type: 'updateNotes', region: 1, notes: [note] });
+    expect(studio.view.notice).toContain('too much');
+    await pass(100);
+    expect(host.of('wish')).toHaveLength(0);
+  });
+
+  test('while dragging, older positions coming back do not make it jump', async () => {
+    await joined({}, () => (host.delay = () => 60));
+    for (let i = 1; i <= 40; i++) {
+      knob(i / 40);
+      await pass(16);
+      expect(mine().patch.macros[0]).toBe(i / 40);
+    }
+    studio.dispatch({ type: 'endGesture' });
+    await pass(400);
+    expect(mine().patch.macros[0]).toBe(1);
+    expect(host.of('wish').length).toBeLessThan(20);
+  });
+
+  test('anything else waits for the host', async () => {
+    await joined();
+    const { name } = mine();
+    studio.dispatch({ type: 'renameTrack', track: mine().id, name: 'Ana on keys' });
+    expect(mine().name).toBe(name);
+    await pass(50);
+    expect(mine().name).toBe('Ana on keys');
+  });
+
+  test('volume, click, tuner and guitar settings are one\'s own', async () => {
+    await joined();
+    studio.dispatch({ type: 'setMaster', volume: 0.2 });
+    studio.dispatch({ type: 'setMetronome', metronome: { ...studio.view.project.metronome, on: true } });
+    studio.dispatch({ type: 'setInput', config: { ...studio.view.input, transpose: 3 } });
+    studio.dispatch({ type: 'setTuner', open: true });
+    await pass(50);
+    expect(studio.view).toMatchObject({ tuner: true, input: { transpose: 3 }, project: { masterVolume: 0.2, metronome: { on: true } } });
+    expect(host.of('wish')).toEqual([]);
+    host.do({ type: 'setMaster', volume: 0.7 });
+    await pass(50);
+    expect(studio.view.project.masterVolume).toBe(0.2);
+  });
+
+  test('looking at another track does not take it over', async () => {
+    await joined();
+    const [theirs] = studio.view.project.tracks;
+    studio.dispatch({ type: 'armTrack', track: theirs!.id });
+    expect(studio.view.armed).toBe(theirs!.id);
+    expect(studio.view.notice).toContain('your own track');
+    studio.touchOn(1, 60, 100);
+    await pass(50);
+    expect(host.of('notes')[0]!.track).toBe(host.me.track);
+    expect(host.of('wish')).toEqual([]);
+  });
+
+  test('what guests can never do says why and is not even asked', async () => {
+    await joined();
+    const { view } = studio;
+    const patch = mine().patch;
+    const file = new File(['x'], 'x');
+    const attempts: (() => unknown)[] = [
+      () => studio.dispatch({ type: 'newProject', template: 'empty' }),
+      () => studio.dispatch({ type: 'loadProject', json: '{}' }),
+      () => studio.dispatch({ type: 'saveSound', patch }),
+      () => studio.dispatch({ type: 'learn', command: 'record' }),
+      () => studio.saveFile(),
+      () => studio.exportMidi(),
+      () => studio.openFile(file),
+      () => studio.importSounds(file),
+      () => studio.shareSounds(),
+      () => studio.openSaved('x'),
+      () => studio.ai.open(),
+      () => studio.playDemo(),
+      () => studio.dispatch({ type: 'setMix', track: patch ? mine().id : 0, mix: { ...mine().mix, solo: true } }),
+    ];
+    for (const attempt of attempts) {
+      await attempt();
+      expect(studio.view.notice, String(attempt)).toMatch(/\w{4,}.*\.$/);
+      studio.dispatch({ type: 'endGesture' });
+    }
+    await expect(studio.exportWav()).rejects.toThrow(/belongs to the host/);
+    expect(await studio.listSaved()).toEqual([]);
+    expect(studio.view.project).toBe(view.project);
+    await pass(50);
+    expect(host.of('wish')).toEqual([]);
+  });
+});
+
+describe('when the connection breaks', () => {
+  test('the song plays on, and the guest is back without asking', async () => {
+    await joined();
+    host.play(0);
+    await pass(600);
+    const { project } = studio.view;
+    host.line!.cut();
+    expect(jam()).toMatchObject({ state: 'reconnecting' });
+    studio.dispatch({ type: 'setTempo', bpm: 200 });
+    expect(studio.view.notice).toMatch(/Not connected/);
+    await pass(100);
+    expect(studio.status.state).toBe('playing');
+    await pass(500);
+    expect(jam().state).toBe('joined');
+    expect(host.of('hello').at(-1)).toMatchObject({ ticket: TICKET, secret: SECRET });
+    // Nothing was drawn anew and nothing was loaded again.
+    expect(studio.view.project).toBe(project);
+    expect(studio.status.state).toBe('playing');
+    expect(studio.status.tick).toBeGreaterThan(0);
+  });
+
+  test('what changed meanwhile is caught up on without stopping', async () => {
+    await joined();
+    host.play(0);
+    await pass(400);
+    host.line!.cut();
+    host.session.dispatch({ type: 'renameProject', name: 'While you were away' });
+    host.session.dispatch({ type: 'deleteTrack', track: host.project.tracks[0]!.id });
+    await pass(700);
+    expect(jam().state).toBe('joined');
+    expect(studio.view.project).toEqual(host.project);
+    expect(studio.status.state).toBe('playing');
+    expect(studio.status.tracks.filter(({ id }) => id !== 0)).toHaveLength(host.project.tracks.length);
+  });
+
+  test('a page that was reloaded comes back with the ticket alone', async () => {
+    await joined();
+    const kept = sessionStorage.getItem('roadie.jam-ticket')!;
+    await studio.dispose();
+    openBrowser('');
+    sessionStorage.setItem('roadie.jam-ticket', kept);
+    host = new PretendHost();
+    studio = await Studio.create();
+    expect(jam()).toMatchObject({ state: 'reconnecting', name: 'Ana' });
+    await pass(100);
+    expect(host.of('hello')[0]).toMatchObject({ secret: '', ticket: TICKET, name: 'Ana' });
+    expect(jam().state).toBe('joined');
+    // Sound needs a tap first. Until then the screen follows the host.
+    host.play(960);
+    await pass(500);
+    expect(studio.audio.state).toBe('off');
+    expect(Math.abs(studio.playheadTick() - hostTick())).toBeLessThan(5);
+    await studio.start();
+    await pass(300);
+    expect(studio.audio.state).toBe('running');
+    expect(studio.status.tick).toBeGreaterThan(960);
+  });
+
+  test('a host who wants to be asked again is asked', async () => {
+    // As when this device has another address in the host's network than before.
+    await joined();
+    const answer = host.answer.bind(host);
+    host.answer = (message) => (message.type === 'hello' ? host.say({ type: 'waiting', host: 'Sam' }) : answer(message));
+    host.line!.cut();
+    await pass(600);
+    expect(jam()).toMatchObject({ state: 'waiting', host: 'Sam' });
+    host.letIn();
+    await pass(50);
+    expect(jam().state).toBe('joined');
+  });
+
+  test('a connection that died without a word is noticed', async () => {
+    await joined();
+    // Asleep: packets vanish, the browser believes in the connection.
+    host.answer = () => {};
+    vi.advanceTimersByTime(20_000);
+    expect(jam().state).toBe('reconnecting');
+  });
+
+  test('on waking up it is checked at once', async () => {
+    await joined();
+    host.answer = () => {};
+    browser.page.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(4000);
+    expect(jam().state).toBe('reconnecting');
+  });
+
+  test('a hidden page, whose timers sleep, still answers for itself', async () => {
+    await joined();
+    const before = host.of('ping').length;
+    // Only the engine and the network have anything to say.
+    const real = globalThis.setTimeout;
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    timers.mockImplementation(((act: () => void, ms = 0) => (ms > 100 ? 0 : real(act, ms))) as typeof setTimeout);
+    await pass(6000);
+    timers.mockRestore();
+    expect(host.of('ping').length - before).toBeGreaterThan(5);
+    expect(jam().state).toBe('joined');
+  });
+
+  test('for more than ten minutes, it is over', async () => {
+    await joined();
+    host.reachable = false;
+    host.line!.cut();
+    for (let i = 0; i < 620; i++) vi.advanceTimersByTime(1000);
+    expect(jam()).toMatchObject({ state: 'ended', message: expect.stringContaining('gone') });
+    expect(sessionStorage.getItem('roadie.jam-ticket')).toBeNull();
+  });
+});
+
+describe('the end', () => {
+  test.each([
+    ['sessionEnded', 'Mira has ended the session.'],
+    ['removed', 'Mira has taken you out of the session.'],
+  ])('%s is said and final', async (why, text) => {
+    await joined();
+    host.play(0);
+    await pass(200);
+    host.say({ type: 'closed', why, text, comeBack: false });
+    await pass(100);
+    expect(jam()).toMatchObject({ state: 'ended', message: text });
+    expect(sessionStorage.getItem('roadie.jam-ticket')).toBeNull();
+    const { lines } = host;
+    await pass(3000);
+    expect(host.lines).toBe(lines);
+    expect(studio.status.state).toBe('stopped');
+  });
+
+  test('leaving is said to the host', async () => {
+    await joined();
+    jam().leave();
+    await pass(50);
+    expect(host.heard.at(-1)).toEqual({ type: 'leave' });
+    expect(jam().state).toBe('ended');
+  });
+
+  test('another link in the same tab starts over', async () => {
+    await joined();
+    host.say({ type: 'closed', why: 'sessionEnded', text: 'Over.', comeBack: false });
+    await pass(50);
+    browser.location.hash = `#join=${'cd'.repeat(16)}`;
+    window.dispatchEvent(new Event('hashchange'));
+    expect(jam()).toMatchObject({ state: 'naming', name: 'Ana', message: null });
+    expect(browser.location.hash).toBe('');
+  });
+});
+
+describe('a browser without sound of its own', () => {
+  test('is an instrument that sounds at the host\'s, and says so', async () => {
+    await joined({ silent: true });
+    expect(host.of('hello')[0]!.makesSound).toBe(false);
+    expect(jam().sound).toBe('atTheHost');
+    expect(studio.view.notice).toBe("You will hear yourself through Mira's speakers.");
+    expect(studio.link).toMatchObject({ state: 'unsupported', message: expect.stringContaining('Anywhere') });
+    expect(studio.audio.state).toBe('running');
+
+    host.play(960);
+    await pass(500);
+    studio.touchOn(4, 64, 90, 1);
+    studio.touchBend(4, 0.5);
+    await pass(40);
+    expect(heldKeys(studio.status)).toEqual([65]);
+    expect(studio.status.strings[0]).toMatchObject({ on: true, key: 64 });
+    expect(Math.abs(studio.status.tick - hostTick())).toBeLessThan(80);
+    studio.touchOff(4);
+    await pass(40);
+    const notes = host.of('notes').flatMap((message) => message.notes);
+    expect(notes.map(({ ev }) => ev.type)).toEqual(['on', 'bend', 'off']);
+    expect(Math.abs(notes[0]!.tick - hostTick(-80))).toBeLessThan(40);
+    expect(heldKeys(studio.status)).toEqual([]);
+    expect(FakeContext.all).toEqual([]);
+    expect(studio.chordName([60, 64, 67])).toBeTruthy();
+    await studio.start();
+  });
+
+  test('when the sound output fails, notes still reach the host', async () => {
+    await joined({}, () => (FakeContext.refuse = true));
+    expect(studio.audio.state).toBe('failed');
+    expect(jam().sound).toBe('atTheHost');
+    expect(host.of('makesSound').at(-1)?.on ?? host.of('hello')[0]!.makesSound).toBe(false);
+    studio.touchOn(1, 60, 100);
+    await pass(20);
+    expect(host.of('notes')).toHaveLength(1);
+  });
+});
+
+describe('a host who talks nonsense', () => {
+  test('one bad message: the song is fetched anew', async () => {
+    await joined();
+    host.say('{"type":"change","seq":"x"}');
+    await pass(600);
+    expect(jam().state).toBe('joined');
+    expect(host.lines).toBe(2);
+  });
+
+  test('a gap in the changes: the same', async () => {
+    await joined();
+    host.seq += 3;
+    host.do({ type: 'setTempo', bpm: 99 });
+    await pass(600);
+    expect(host.lines).toBe(2);
+    expect(studio.view.project.tempo).toBe(99);
+  });
+
+  test('an edit into nowhere, and a command the engine cannot read', async () => {
+    await joined();
+    host.change([], [{ op: 'splice', path: ['project', 'tracks', 77, 'regions'], at: 0, remove: 0, insert: [] }]);
+    await pass(600);
+    expect(host.lines).toBe(2);
+    // The song changes on the screen, and the engine takes in nothing of it.
+    host.play(0);
+    await pass(300);
+    host.session.dispatch({ type: 'setTempo', bpm: 200 });
+    host.change([{ type: 'setTempo', bpm: 200 }, { type: 'setPatch', id: 1, patch: { layers: 'none' } }], [{ op: 'set', path: ['project', 'tempo'], value: 200 }]);
+    host.play(0);
+    await pass(800);
+    expect(host.lines).toBe(3);
+    const [tick, now] = [studio.status.tick, performance.now()];
+    await pass(480);
+    // It was loaded again and plays at the right speed: 3.2 ticks a millisecond.
+    expect((studio.status.tick - tick) / (performance.now() - now)).toBeCloseTo(3.2, 0.7);
+    expect(jam().state).toBe('joined');
+    expect(studio.audio.state).toBe('running');
+  });
+
+  test('again and again: that is the end, in plain words', async () => {
+    await joined();
+    for (let i = 0; i < 8 && jam().state !== 'ended'; i++) {
+      host.say('nonsense');
+      await pass(700);
+    }
+    expect(jam()).toMatchObject({ state: 'ended', message: expect.stringContaining('understand each other') });
+  });
+
+  test('a welcome with a song that is none', async () => {
+    await open();
+    host = new PretendHost();
+    host.letIn = () =>
+      host.say({ type: 'welcome', protocol: 1, you: 2, ticket: TICKET, players: [host.host, host.me], settings: { rights: 'play', everyoneTransport: false, timing: 'auto' }, seq: 1, project: { tracks: 5 }, view: {}, transport: host.transport });
+    jam().join('Ana');
+    await pass(100);
+    expect(jam().state).toBe('ended');
+    expect(studio.view.project.tracks).toEqual([]);
+  });
+
+  test('nothing is believed before the welcome', async () => {
+    await open();
+    host = new PretendHost();
+    host.welcoming = false;
+    jam().join('Ana');
+    await pass(60);
+    host.play(960);
+    host.do({ type: 'setTempo', bpm: 99 });
+    await pass(60);
+    expect(jam()).toMatchObject({ state: 'waiting', players: [] });
+  });
+});
+
+describe('one\'s own songs and settings', () => {
+  test('are not touched by a visit', async () => {
+    browser = openBrowser('');
+    localStorage.setItem('roadie.port', 'mine');
+    studio = await Studio.create();
+    expect(studio.jam).toBeNull();
+    studio.dispatch({ type: 'renameProject', name: 'My own' });
+    await studio.dispose();
+    const { indexedDB, localStorage: real } = globalThis;
+
+    openBrowser(link);
+    vi.stubGlobal('indexedDB', indexedDB);
+    vi.stubGlobal('localStorage', real);
+    host = new PretendHost();
+    studio = await Studio.create();
+    jam().join('Ana');
+    await pass(200);
+    studio.choosePort('theirs');
+    studio.tuner.configure?.({ reference: 432 } as never);
+    studio.dispatch({ type: 'renameTrack', track: mine().id, name: 'Theirs' });
+    await pass(2000);
+    expect(localStorage.getItem('roadie.port')).toBe('theirs');
+    await studio.dispose();
+    expect(localStorage).toBe(real);
+    expect(real.getItem('roadie.port')).toBe('mine');
+    expect(real.getItem('roadie.tuner')).toBeNull();
+
+    openBrowser('');
+    vi.stubGlobal('indexedDB', indexedDB);
+    vi.stubGlobal('localStorage', real);
+    studio = await Studio.create();
+    expect(studio.jam).toBeNull();
+    expect(studio.view.project.name).toBe('My own');
+    expect((await studio.listSaved()).map(({ name }) => name)).toEqual(['My own']);
+  });
+});
+
+test('the interface finds everything a Studio has', async () => {
+  await open('');
+  const own = studio;
+  const names = Object.getOwnPropertyNames(Studio.prototype).filter((name) => name !== 'constructor');
+  await own.dispose();
+  await open();
+  const guest = studio as unknown as GuestStudio & Record<string, unknown>;
+  for (const name of [...names, ...Object.keys(own)]) expect(guest[name], name).toBeDefined();
+});

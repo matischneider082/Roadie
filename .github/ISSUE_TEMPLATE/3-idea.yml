@@ -1,0 +1,20 @@
+name: An idea
+description: Something Roadie could do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do that you cannot do now?
+      description: The moment where you missed it says more than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: As it would feel with both hands on the guitar, if it is about playing.
+  - type: textarea
+    id: now
+    attributes:
+      label: What do you do instead today?

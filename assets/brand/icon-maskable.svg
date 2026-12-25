@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Roadie</title>
+  <rect width="512" height="512" fill="#1d2025"/><g transform="translate(77 77) scale(.7)">
+  <path d="M182 122V96a28 28 0 0 1 28-28h92a28 28 0 0 1 28 28v26" fill="none" stroke="#9ba3af" stroke-width="20" stroke-linecap="round"/>
+  <rect x="44" y="118" width="424" height="312" rx="40" fill="#dba35a"/>
+  <rect x="74" y="148" width="364" height="190" rx="18" fill="#15171b"/>
+  <g id="valve">
+    <!-- glass with its tip, lit from inside -->
+    <path d="M180 162c3 0 5 4 6 10 24 5 40 24 40 50v96h-92v-96c0-26 16-45 40-50 1-6 3-10 6-10z" fill="#ff8a3c"/>
+    <!-- silvering at the top, plate, heater -->
+    <path d="M146 214c3-19 16-31 34-31s31 12 34 31z" fill="#ffc58a"/>
+    <rect x="152" y="228" width="56" height="70" rx="6" fill="#8a4a24"/>
+    <path d="M170 298v-54a10 10 0 0 1 20 0v54" fill="none" stroke="#ffe9b8" stroke-width="9"/>
+    <rect x="128" y="306" width="104" height="32" rx="7" fill="#9ba3af"/>
+  </g>
+  <use href="#valve" x="152"/>
+  <g fill="#15171b"><circle cx="122" cy="384" r="24"/><circle cx="206" cy="384" r="24"/><circle cx="290" cy="384" r="24"/></g>
+  <path d="M122 384l-11-14M206 384v-18M290 384l12-13" stroke="#edeff2" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="380" cy="384" r="16" fill="#ff5247"/>
+</g></svg>

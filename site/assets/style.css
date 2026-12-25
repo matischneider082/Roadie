@@ -1,0 +1,435 @@
+/* The look of the app (docs/develop/look.md): slate enamel on stage, and by day ivory paper with slate ink. */
+
+@font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url('fonts/barlow-400.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 500; font-display: swap; src: url('fonts/barlow-500.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 600; font-display: swap; src: url('fonts/barlow-600.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 500; font-display: swap; src: url('fonts/semi-500.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; font-display: swap; src: url('fonts/semi-600.woff2') format('woff2'); }
+
+/* ---------------------------------------------------------------- colours */
+
+:root {
+  /* On stage: the app's own colours. The top of the front page is always like this. */
+  --stage-top: #212726;
+  --stage: #1b201f;
+  --stage-low: #161a1a;
+  --stage-body: #2a3130;
+  --stage-touch: #37403e;
+  --stage-line: #46504d;
+  --stage-engraved: #707a77;
+  --stage-text: #f1ece0;
+  --stage-choice: #c3c9c5;
+  --stage-muted: #a3aaa7;
+  /* A small warm light means "on", and nothing else has this colour. */
+  --lamp: #ffc774;
+  --halo: #ff9a3c;
+
+  /* As guitarists count: 1 is the high e, 6 the low E. Only for strings and what they played. */
+  --string-1: #b68bf5;
+  --string-2: #54a8ee;
+  --string-3: #62c684;
+  --string-4: #e9d251;
+  --string-5: #f39b43;
+  --string-6: #f0685b;
+
+  /* By day. */
+  --page: #f5f1e8;
+  --panel: #fffdf8;
+  --line: #d3ccbd;
+  --engraved: #8b8778;
+  --text: #1b201f;
+  --muted: #565f5c;
+  --touch: #e6dfcf;
+  --careful: #a3231a;
+
+  --body: 'Barlow', 'Segoe UI', system-ui, sans-serif;
+  --label: 'Barlow Semi Condensed', 'Barlow', 'Segoe UI', system-ui, sans-serif;
+  --edge: clamp(1.1rem, 4vw, 4rem);
+  /* Space beside the text, so that everything on a page starts on one line, however wide the screen is. */
+  --wide: 104rem;
+  --side: max(var(--edge), calc((100vw - var(--wide)) / 2));
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: var(--stage);
+    --panel: var(--stage-body);
+    --line: var(--stage-line);
+    --engraved: var(--stage-engraved);
+    --text: var(--stage-text);
+    --muted: var(--stage-muted);
+    --touch: var(--stage-touch);
+    --careful: #ff8a80;
+  }
+}
+/* Whatever stands on slate, also by day. */
+.bar, .stage, .wish, .remote, .text pre {
+  --page: var(--stage);
+  --panel: var(--stage-body);
+  --line: var(--stage-line);
+  --engraved: var(--stage-engraved);
+  --text: var(--stage-text);
+  --muted: var(--stage-muted);
+  --touch: var(--stage-touch);
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- everything */
+
+*, ::before, ::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 400 1.125rem/1.6 var(--body);
+  overflow-wrap: break-word;
+}
+h1, h2, h3 { font-family: var(--body); font-weight: 500; letter-spacing: -.012em; line-height: 1.12; margin: 0; text-wrap: balance; }
+p, ul, ol, dl { margin: 0; }
+img, svg { max-width: 100%; height: auto; }
+a { color: inherit; text-underline-offset: .2em; text-decoration-color: var(--engraved); text-decoration-thickness: 1.5px; }
+a:hover { text-decoration-color: currentcolor; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 6px; }
+::selection { background: var(--stage-engraved); color: var(--stage-text); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: var(--edge); top: -5rem; z-index: 5; background: var(--stage-text); color: var(--stage-low); padding: .6rem 1rem; }
+.skip:focus { top: .5rem; }
+
+/* One filled answer on a screen, and the others in outline. */
+.button {
+  display: inline-block;
+  font: 500 1.2rem/1.2 var(--label);
+  padding: .9rem 1.6rem;
+  border: 1.5px solid var(--engraved);
+  border-radius: 99px;
+  text-decoration: none;
+  color: var(--text);
+  transition: background-color .12s;
+}
+.button:hover { background: var(--touch); }
+.button.first { background: var(--text); border-color: var(--text); color: var(--page); }
+.button.first:hover { background: color-mix(in srgb, var(--text) 86%, var(--page)); }
+
+/* ---------------------------------------------------------------- top and bottom of every page */
+
+.bar {
+  background: linear-gradient(var(--stage-top), var(--stage));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .8rem var(--side);
+}
+/* One pixel over the stage, or paper shows between them on screens with a fraction of a pixel. */
+.front .bar { background: var(--stage-top); position: relative; margin-bottom: -1px; }
+.bar a { color: inherit; text-decoration: none; }
+.home { display: flex; align-items: center; gap: .6rem; font: 500 1.45rem/1 var(--body); letter-spacing: -.01em; }
+.home img { display: block; width: 36px; }
+.bar nav { display: flex; align-items: center; gap: clamp(.2rem, 1.6vw, 1.4rem); font: 500 1.15rem/1 var(--label); }
+.bar nav a { position: relative; padding: .9rem .5rem; color: var(--stage-choice); }
+.bar nav a:hover, .bar nav a[aria-current] { color: var(--text); }
+/* Where you are: ivory, with a line under the word. */
+.bar nav a[aria-current]::after { content: ''; position: absolute; left: .5rem; right: .5rem; bottom: .5rem; height: 2px; background: currentcolor; }
+.bar nav a.play { color: var(--stage-low); background: var(--text); border-radius: 99px; padding-inline: 1.3rem; }
+.bar nav a.play:hover { background: color-mix(in srgb, var(--text) 86%, var(--page)); }
+.front .bar nav a.play { display: none; }
+
+.foot {
+  border-top: 1px solid var(--line);
+  padding: 2.2rem var(--side) 3rem;
+  color: var(--muted);
+  font-size: 1rem;
+  display: grid;
+  gap: .7rem;
+}
+.foot p { max-width: 75ch; }
+
+/* ---------------------------------------------------------------- the front page: on stage */
+
+.stage { background: linear-gradient(var(--stage-top), var(--stage) 60vh, var(--stage-low)); }
+.opening {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(15rem, 31vw, 32rem);
+  gap: clamp(1.5rem, 5vw, 6rem);
+  align-items: end;
+  padding: clamp(1.4rem, 4vh, 4.5rem) var(--side) 0;
+}
+.say { padding-bottom: clamp(1.6rem, 4vh, 4rem); }
+.say h1 { font-size: clamp(2.7rem, min(6.2vw, 9.4vh), 7rem); line-height: .98; letter-spacing: -.02em; }
+.say h1 span { display: block; }
+.say p { max-width: 35rem; margin-top: 1.3rem; font-size: clamp(1.15rem, 1.5vw, 1.4rem); line-height: 1.5; color: var(--muted); }
+.say .go { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.7rem; color: var(--text); }
+
+/* The amp of the app, in the same lines. It stands on the edge of the neck, and its valves glow brighter when a string sounds. */
+@property --heat { syntax: '<number>'; inherits: true; initial-value: .72; }
+.amp { --heat: .72; --hot: color-mix(in srgb, var(--lamp), var(--halo) 25%); display: block; width: 100%; margin-bottom: -1px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; transition: --heat 1.6s ease-out; }
+.amp.hot { --heat: 1; transition-duration: .05s; }
+.amp * { vector-effect: non-scaling-stroke; }
+.amp .line { stroke: var(--muted); stroke-width: 1.5px; }
+.amp .shelf { stroke: var(--engraved); stroke-width: 1.5px; }
+.amp .value { stroke: var(--text); stroke-width: 2.5px; }
+.amp .on { fill: var(--lamp); }
+.amp stop { stop-color: var(--halo); }
+.amp #valve-light stop { stop-color: var(--hot); }
+.amp #valve-cap stop { stop-color: color-mix(in srgb, var(--muted), var(--hot) calc(var(--heat) * 50%)); }
+.amp .halo { opacity: calc(var(--heat) * .55); }
+.amp .light { opacity: calc(.15 + .85 * var(--heat)); }
+.amp .plate { fill: color-mix(in srgb, var(--panel), color-mix(in srgb, var(--halo) 42%, black) calc(var(--heat) * 100%)); }
+.amp .rods { stroke: color-mix(in srgb, var(--engraved), var(--lamp) calc(var(--heat) * 60%)); stroke-width: 1.25px; }
+.amp .glow { stroke: var(--halo); stroke-opacity: var(--heat); vector-effect: none; }
+.amp .heater { stroke: color-mix(in srgb, var(--halo), var(--text) calc(var(--heat) * 100%)); stroke-width: 3px; }
+.amp .shine { stroke: var(--text); stroke-width: 1.5px; opacity: .34; }
+.amp .glass { stroke: color-mix(in srgb, var(--muted), var(--lamp) calc(var(--heat) * 75%)); stroke-width: 1.5px; }
+.amp .foot { fill: var(--line); }
+.amp .rim { stroke: color-mix(in srgb, var(--muted), var(--lamp) calc(var(--heat) * 80%)); stroke-width: 2px; }
+
+/* The neck, drawn as in the app: high e on top, a colour for each string, and a string that sounds opens from the finger on. */
+.neck {
+  --row: clamp(2.1rem, 5vh, 3.1rem);
+  --nut: clamp(3.4rem, 6vw, 6.25rem);
+  --zoom: 1;
+  position: relative;
+  height: calc(var(--row) * 6);
+  background: rgb(8 11 10 / .3);
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+.board { position: absolute; top: 0; bottom: 0; left: var(--nut); width: calc((100% - var(--nut)) * var(--zoom)); border-left: 3px solid var(--muted); }
+.board i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.board u { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--engraved); }
+/* Frets get closer together towards the body, by the twelfth root of two. */
+.f1 { left: 11.22%; } .f2 { left: 21.8%; } .f3 { left: 31.8%; } .f4 { left: 41.26%; } .f5 { left: 50.18%; }
+.f6 { left: 58.58%; } .f7 { left: 66.52%; } .f8 { left: 74.02%; } .f9 { left: 81.08%; } .f10 { left: 87.76%; } .f11 { left: 94.06%; }
+.board u.m3 { left: 26.8%; } .board u.m5 { left: 45.72%; } .board u.m7 { left: 62.55%; } .board u.m9 { left: 77.55%; }
+
+/* --at is where the finger is, as a share of the board. */
+.string { --at: 0; position: absolute; left: 0; right: 0; height: var(--row); font: 500 1.1rem/var(--row) var(--label); color: var(--colour); padding-left: calc(var(--nut) / 2 - .5em); }
+.string.at2 { --at: .1651; }
+.string::before { content: ''; position: absolute; left: var(--nut); right: 0; top: 50%; height: var(--thick); margin-top: calc(var(--thick) / -2); background: color-mix(in srgb, var(--colour) 55%, var(--stage)); }
+.string :is(b, svg) { left: calc(var(--nut) + (100% - var(--nut)) * var(--at) * var(--zoom)); }
+.string svg { position: absolute; top: 15%; width: 190%; height: 70%; max-width: none; fill: color-mix(in srgb, var(--colour) 15%, transparent); stroke: color-mix(in srgb, var(--colour) 45%, transparent); transform-origin: 0 50%; }
+.string svg * { vector-effect: non-scaling-stroke; }
+.string svg .wire { stroke: var(--colour); stroke-width: var(--thick); }
+.string.rests :is(b, svg) { display: none; }
+.string.rings .swing { animation: ring 2.4s ease-out forwards; transform-origin: 0 50%; }
+@keyframes ring { 0% { transform: scaleY(1.25); } 100% { transform: scaleY(.12); } }
+.s1 { --colour: var(--string-1); --thick: 1.5px; top: 0; }
+.s2 { --colour: var(--string-2); --thick: 1.75px; top: var(--row); }
+.s3 { --colour: var(--string-3); --thick: 2.25px; top: calc(var(--row) * 2); }
+.s4 { --colour: var(--string-4); --thick: 2.75px; top: calc(var(--row) * 3); }
+.s5 { --colour: var(--string-5); --thick: 3.25px; top: calc(var(--row) * 4); }
+.s6 { --colour: var(--string-6); --thick: 4px; top: calc(var(--row) * 5); }
+.string b {
+  --disc: calc(var(--row) * .76);
+  position: absolute;
+  top: 50%;
+  width: var(--disc);
+  height: var(--disc);
+  margin: calc(var(--disc) / -2);
+  border-radius: 50%;
+  background: var(--colour);
+  color: var(--stage-low);
+  text-align: center;
+  font: 600 1.05rem/var(--disc) var(--label);
+}
+
+.strum { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 2.4rem; padding: 1.1rem var(--side) 0; }
+.strum[hidden] { display: none; }
+.strum > p { font-size: 1.05rem; color: var(--muted); max-width: none; }
+.strum div, .strum fieldset { display: flex; flex-wrap: wrap; border: 0; margin: 0 0 0 -.8rem; padding: 0; }
+/* Words, as in the app. What can be touched is larger than what is drawn. */
+.strum button, .strum label span {
+  display: block;
+  position: relative;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 .8rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: 500 1.2rem/48px var(--label);
+  cursor: pointer;
+  transition: background-color .12s;
+}
+.strum label span { color: var(--stage-choice); }
+.strum button:hover, .strum label:hover span { background: var(--stage-body); }
+.strum button:active { background: var(--touch); }
+.strum input { position: absolute; opacity: 0; }
+.strum input:checked + span { color: var(--text); }
+.strum input:checked + span::after { content: ''; position: absolute; left: .8rem; right: .8rem; bottom: 9px; height: 2px; background: currentcolor; }
+.strum input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 3px; }
+
+.seen { padding: clamp(2.5rem, 7vw, 6rem) var(--side); }
+.seen img { display: block; border: 1px solid var(--line); border-radius: 10px; width: 100%; }
+.seen p { max-width: 62ch; margin-top: 1.3rem; color: var(--muted); }
+
+/* ---------------------------------------------------------------- the front page: the rest */
+
+.part { padding: clamp(3rem, 7vw, 6.5rem) var(--side); border-top: 1px solid var(--line); }
+.part h2 { font-size: clamp(1.95rem, 4vw, 3.4rem); letter-spacing: -.018em; }
+.part h3 { font-size: 1.4rem; margin-bottom: .4rem; }
+.part .lead { font-size: 1.25rem; line-height: 1.5; margin-top: 1rem; color: var(--muted); max-width: 44rem; }
+.part .lead + p { margin-top: 1rem; }
+.part .more, .part .lead + .more { margin-top: 1.6rem; }
+.stage + .part { border-top: 0; }
+
+/* The six frets, drawn as on the page "Hands-free" of the app. */
+.remote { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); margin-top: 2.6rem; background: var(--stage-low); border-radius: 10px; overflow: hidden; }
+.remote li { position: relative; padding: 1.4rem .5rem 1.1rem; text-align: center; font: 500 1.15rem/1.2 var(--label); border-left: 1px solid var(--line); }
+.remote li:first-child { border-left: 0; }
+.remote b { position: relative; display: block; width: 2.6rem; margin: 0 auto .9rem; border-radius: 50%; background: var(--string-6); color: var(--stage-low); font: 600 1.25rem/2.6rem var(--label); }
+.remote li::before { content: ''; position: absolute; left: 0; right: 0; top: calc(2.7rem - 2px); height: 4px; background: color-mix(in srgb, var(--string-6) 55%, var(--stage)); }
+
+.three { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 2rem clamp(1.5rem, 4vw, 4rem); margin-top: 2.6rem; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 2rem clamp(2rem, 6vw, 6rem); align-items: center; }
+.pair.other { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.pair img { display: block; border-radius: 10px; border: 1px solid var(--line); width: 100%; }
+.pair .drawing svg { display: block; width: 100%; border-radius: 10px; }
+
+/* A wish and its answer, as in the app's panel. */
+.wish { background: linear-gradient(var(--stage-top), var(--stage-low)); border-radius: 10px; padding: clamp(1.3rem, 3vw, 2.2rem); padding-left: clamp(2rem, 4vw, 3rem); }
+.wish q { display: block; quotes: none; color: var(--muted); font-size: 1.05rem; }
+.wish p { margin-top: .5rem; font-size: clamp(1.2rem, 1.8vw, 1.45rem); line-height: 1.4; }
+.wish .idea { position: relative; margin-top: 1.8rem; font-size: 1.05rem; color: var(--muted); }
+.wish .idea strong { display: block; font: 500 1.6rem/1.25 var(--body); color: var(--text); }
+/* The lamp hangs in the margin: this one is on the guitar now. */
+.wish .idea::before { content: ''; position: absolute; left: -1.35rem; top: .75rem; width: .6rem; height: .6rem; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 10px 3px rgb(255 154 60 / .35); }
+
+.radio { width: 100%; border-collapse: collapse; margin-top: 2.4rem; font-size: 1.1rem; }
+.radio th, .radio td { text-align: left; vertical-align: baseline; padding: .85rem 1.2rem .85rem 0; border-bottom: 1px solid var(--line); }
+.radio thead th { font: 500 1rem/1.3 var(--label); color: var(--muted); }
+.radio tbody th { font: 500 1.3rem/1.2 var(--body); }
+
+.ways { list-style: none; padding: 0; margin-top: 2.4rem; }
+.ways li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) auto; gap: .6rem 2.5rem; align-items: center; padding: 1.5rem 0; border-top: 1px solid var(--line); }
+.ways li:last-child { border-bottom: 1px solid var(--line); }
+.ways h3 { margin: 0; font-size: 1.7rem; }
+.ways .button { min-width: 13rem; text-align: center; }
+.facts { columns: 2; column-gap: clamp(2rem, 6vw, 6rem); padding: 0; margin-top: 2rem; list-style: none; }
+.facts li { break-inside: avoid; padding-left: 2.1rem; position: relative; margin-bottom: 1rem; }
+/* The handle of a slider. */
+.facts li::before { content: ''; position: absolute; left: 0; top: .68em; width: 1.25rem; height: 4px; border-radius: 2px; background: var(--text); }
+
+/* ---------------------------------------------------------------- guide and developer pages */
+
+.docs { --wide: 74rem; --side: max(var(--edge), calc((100vw - var(--wide)) / 2)); }
+.book { padding: clamp(1.4rem, 4vw, 3rem) var(--side) 4rem; display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: 0 clamp(2rem, 5vw, 5rem); grid-template-rows: auto 1fr; }
+.search { display: block; grid-area: 1 / 1; margin-bottom: 1.4rem; }
+.contents { grid-area: 2 / 1; font-family: var(--label); font-weight: 500; font-size: 1.08rem; line-height: 1.3; }
+.text { grid-area: 1 / 2 / 3 / 3; max-width: 46rem; }
+.contents h2 { font: 500 1rem/1.3 var(--body); letter-spacing: 0; color: var(--muted); margin: 1.6rem 0 .3rem; }
+.contents ul { list-style: none; padding: 0; }
+.contents p { margin: 0; }
+.contents a { display: block; width: fit-content; padding: .38rem 0; color: var(--text); text-decoration: 2px underline transparent; text-underline-offset: .32em; }
+.contents a:hover { text-decoration-color: var(--engraved); }
+.contents a[aria-current] { text-decoration-color: currentcolor; }
+.to-contents { display: none; }
+.contents small, .soon { font-family: var(--label); font-weight: 500; font-size: .85em; line-height: 1; color: var(--text); background: color-mix(in srgb, var(--muted) 22%, transparent); border-radius: 4px; padding: .15em .45em; }
+h2 .soon { font-size: 1.15rem; vertical-align: middle; letter-spacing: 0; }
+
+.search label { font: 500 1rem/1.4 var(--label); }
+.search input { display: block; width: 100%; min-height: 48px; margin-top: .3rem; padding: 0 .9rem; font: 400 1.1rem var(--body); color: var(--text); background: var(--panel); border: 1px solid var(--engraved); border-radius: 6px; }
+.search input:focus-visible { outline-offset: 0; }
+.search ol { list-style: none; padding: 0; margin-top: .6rem; }
+.search li a { display: block; padding: .55rem 0; border-bottom: 1px solid var(--line); text-decoration: none; line-height: 1.35; }
+.search li strong { display: block; font: 500 1.08rem/1.3 var(--body); }
+.search li span { color: var(--muted); font-size: .95rem; }
+.search #found p { margin-top: .7rem; color: var(--muted); font-size: 1rem; }
+
+.text h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); letter-spacing: -.02em; margin-bottom: 1.2rem; }
+.text h2 { font-size: 1.8rem; margin: 2.8rem 0 .8rem; }
+.text h3 { font-size: 1.32rem; margin: 2rem 0 .5rem; }
+.text h2 a, .text h3 a { color: inherit; text-decoration: none; }
+.text h2 a:hover, .text h3 a:hover { text-decoration: underline; }
+.text :is(h2, h3) { scroll-margin-top: 1.2rem; }
+.text p, .text ul, .text ol { margin-bottom: 1.05rem; }
+.text h1 + p { font-size: 1.3rem; line-height: 1.5; color: var(--muted); }
+.text ul, .text ol { padding-left: 1.5rem; }
+.text li { margin-bottom: .45rem; }
+.text li::marker { color: var(--muted); }
+.text li > ul, .text li > ol { margin: .45rem 0; }
+.text strong { font-weight: 600; }
+.text .picture { display: block; margin: 1.6rem 0; }
+.text .picture img { display: block; border-radius: 10px; border: 1px solid var(--line); }
+.text .drawing { display: block; margin: 1.6rem 0; }
+.text .drawing svg { display: block; border-radius: 10px; }
+.text .missing { display: block; padding: 2rem; border: 2px dashed var(--careful); }
+.text code { font: .95em/1.5 ui-monospace, Consolas, 'Cascadia Mono', 'Liberation Mono', Menlo, monospace; background: color-mix(in srgb, var(--muted) 16%, transparent); border-radius: 4px; padding: .1em .32em; }
+.text pre { background: var(--stage-low); border-radius: 8px; padding: 1rem 1.2rem; overflow-x: auto; margin: 0 0 1.2rem; line-height: 1.5; }
+.text pre code { background: none; padding: 0; font-size: 1rem; }
+.text pre code:not([class]) { white-space: pre-wrap; overflow-wrap: anywhere; }
+.table { overflow-x: auto; margin: 0 0 1.4rem; }
+.table table { border-collapse: collapse; width: 100%; font-size: 1.05rem; line-height: 1.45; }
+.table th, .table td { text-align: left; vertical-align: top; padding: .6rem 1rem .6rem 0; border-bottom: 1px solid var(--line); }
+.table code, .table td:first-child strong { white-space: nowrap; }
+.table thead th { font: 500 1.05rem/1.3 var(--label); color: var(--muted); }
+.table thead tr:not(:has(th:not(:empty))) { display: none; }
+
+/* As a warning in the app: a line beside it, and no box. */
+.box { border-left: 3px solid var(--text); padding: .1rem 0 .1rem 1.3rem; margin: 1.8rem 0; }
+.box > :last-child { margin-bottom: 0; }
+.box .box-title { font: 500 1.1rem/1.3 var(--label); color: var(--muted); margin-bottom: .2rem; }
+
+.edit { margin-top: 3rem; font-size: 1rem; }
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; border-top: 1px solid var(--line); padding-top: 1.2rem; margin-top: 1rem; }
+.steps a { font: 500 1.25rem/1.3 var(--body); text-decoration: none; padding: .4rem 0; }
+.steps small { display: block; font: 400 1rem/1.4 var(--body); color: var(--muted); }
+.steps [rel='next'] { text-align: right; }
+
+.lost { padding: 14vh var(--side); min-height: 70vh; }
+.lost p { max-width: 40rem; }
+.lost h1 { font-size: clamp(2.6rem, 7vw, 5rem); margin-bottom: 1.2rem; }
+
+/* ---------------------------------------------------------------- narrow screens */
+
+@media (max-width: 62rem) {
+  .three { grid-template-columns: 1fr 1fr; }
+  .three > :first-child { grid-column: 1 / -1; }
+  .pair, .pair.other { grid-template-columns: minmax(0, 1fr); }
+  .ways li { grid-template-columns: 1fr auto; }
+  .ways p { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 54rem) {
+  .book { display: block; }
+  .to-contents { display: inline-block; font: 500 1.1rem/1 var(--label); padding: .8rem 0; margin-bottom: .6rem; }
+  .contents { border-top: 1px solid var(--line); margin-top: 2.5rem; padding-top: 1.2rem; font-size: 1.15rem; }
+  .contents a { padding-block: .7rem; }
+  .text h1 + p { font-size: 1.2rem; }
+}
+@media (max-width: 40rem) {
+  body { font-size: 1.0625rem; }
+  .opening { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .say { padding-bottom: 1.6rem; }
+  .say h1 { font-size: clamp(2.6rem, 12.6vw, 5rem); }
+  .say .go .button { flex: 1 1 auto; text-align: center; }
+  .amp { width: 46vw; margin-left: auto; }
+  .neck { --zoom: 1.75; }
+  .home { font-size: 1.3rem; gap: .45rem; }
+  .bar nav a { padding-inline: .4rem; font-size: 1.05rem; }
+  .bar nav a.play { padding-inline: .8rem; }
+  .docs .bar nav a.code { display: none; }
+  .strum > p { flex-basis: 100%; }
+  .three { grid-template-columns: 1fr; }
+  .remote { grid-template-columns: repeat(3, 1fr); }
+  .remote li:nth-child(4) { border-left: 0; }
+  .radio thead { position: absolute; clip-path: inset(50%); }
+  .radio tr { display: block; padding: .9rem 0; border-bottom: 1px solid var(--line); }
+  .radio tbody th, .radio td { display: block; padding: .1rem 0; border: 0; }
+  .facts { columns: 1; }
+  .ways li { grid-template-columns: 1fr; }
+  .ways p { grid-row: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .string.rings .swing { animation: none; }
+  .amp { transition: none; }
+}
+@media (forced-colors: active) {
+  .string::before, .board i, .facts li::before, .remote li::before { background: CanvasText; }
+}

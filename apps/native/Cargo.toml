@@ -1,0 +1,132 @@
+[package]
+name = "roadie"
+description = "Roadie: a MIDI workstation for the Jamstik guitar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+default-run = "roadie"
+
+[lib]
+name = "roadie"
+
+[[bin]]
+name = "roadie"
+path = "src/main.rs"
+
+# What AI apps such as Claude and Antigravity start to reach the running app.
+[[bin]]
+name = "roadie-mcp"
+path = "src/bin/roadie-mcp.rs"
+
+[features]
+# Windows has its own code for sound. This swaps in what macOS and Linux use, to try that out on Windows.
+portable-audio = ["dep:cpal"]
+
+[dependencies]
+rh-model.workspace = true
+rh-ai.workspace = true
+rh-dsp.workspace = true
+rh-guitar.workspace = true
+rh-engine.workspace = true
+rh-session.workspace = true
+rh-tuner.workspace = true
+rh-jam.workspace = true
+# Only for writing the PNG of `--shot`.
+rh-lab.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+# egui draws the interface. glow (OpenGL) starts faster and builds smaller than wgpu.
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow"] }
+midir = "0.11"
+rtrb = "0.4"
+rfd = "0.18"
+dirs = "7"
+
+# Claude through Anthropic's own library; the other services with the web client it brings along.
+# Both use the encryption that comes with the system, so there is no second one to compile.
+anthropic = { version = "0.5", default-features = false, features = ["native-tls"] }
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
+# Erases keys from memory.
+zeroize = "1"
+base64 = "0.23"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt", "sync", "time"] }
+
+# Live sessions: the small web server guests connect to. hyper and most of the rest came with reqwest.
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+flate2 = "1"
+tokio-tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
+getrandom = "0.4"
+qrcode = { version = "0.14", default-features = false }
+
+# The handles eframe gives out and rfd takes.
+raw-window-handle = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+# The version midir and accesskit already use, so only one copy is built.
+windows = { version = "0.62", features = [
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_NetworkManagement_WindowsFirewall",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Credentials",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Ole",
+    "Win32_System_Pipes",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+] }
+# `#[implement]` expands to paths in this crate.
+windows-core = "0.62"
+# Only with the feature "portable-audio", see above.
+cpal = { version = "0.18", optional = true }
+
+# Everywhere but on Windows: sound through CoreAudio or ALSA, the system's key store, and egui's own way to the
+# clipboard and the browser.
+[target.'cfg(not(windows))'.dependencies]
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+cpal = "0.18"
+eframe = { version = "0.38", default-features = false, features = ["clipboard", "links"] }
+keyring = "4"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAccessibility", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["wayland", "x11"] }
+# Already here for file dialogs and screen readers.
+zbus = "5"
+
+[build-dependencies]
+# Reads the icon in assets/brand.
+png = "0.18"
+winresource = "0.1"

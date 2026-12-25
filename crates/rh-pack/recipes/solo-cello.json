@@ -1,0 +1,41 @@
+{
+  "id": "solo-cello",
+  "name": "Solo cello",
+  "category": "leads",
+  "blurb": "One cello, bowed close by: woody and breathing, darker when you pick softly. For slow melodies and long bass notes under a chord, across the whole neck.",
+  "author": "Karoryfer Lecolds and bigcat instruments, played by Kamila Borowiak",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sfzinstruments/karoryfer-bigcat.cello",
+  "credit": "Karoryfer x bigcat cello, played by Kamila Borowiak (CC0 1.0), https://github.com/sfzinstruments/karoryfer-bigcat.cello",
+  "sources": [
+    {
+      "github": "sfzinstruments/karoryfer-bigcat.cello",
+      "commit": "6fd75fbfc1dbb3109bf26220ba1adea46188a18b",
+      "files": ["Samples/sus/*_p_g.wav", "Samples/sus/*_mf_g.wav", "Samples/sus/*_f_g.wav"]
+    }
+  ],
+  "leaveOut": ["A2_f_g", "Gb3_f_g"],
+  "maps": [
+    {
+      "files": "sus/(?<note>[A-G]b?\\d)_(?<layer>p|f)_g\\.wav$",
+      "layers": ["p", "mf", "f"],
+      "splits": [33, 72],
+      "octave": 1
+    },
+    {
+      "files": "sus/(?<note>[A-G]b?\\d)_(?<layer>mf)_g\\.wav$",
+      "layers": ["p", "mf", "f"],
+      "splits": [33, 72],
+      "octave": 1,
+      "gainDb": -2.5
+    }
+  ],
+  "sound": {
+    "even": 0.95,
+    "lean": 0.5,
+    "evenTone": 0.5,
+    "held": { "leaveEndSecs": 0.8, "settleSecs": 0.06, "riseSecs": 0.035, "calm": 0.7, "evenPartials": 0.65, "lowCut": 0.6, "loopSecs": [1.2, 5], "fadeSecs": 0.25 }
+  },
+  "releaseSecs": 0.6,
+  "sizeMb": 30
+}

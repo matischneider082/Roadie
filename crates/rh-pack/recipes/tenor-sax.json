@@ -1,0 +1,35 @@
+{
+  "id": "tenor-sax",
+  "name": "Tenor sax",
+  "category": "leads",
+  "blurb": "A tenor saxophone, dry and direct, with reed and breath up close. For soul and jazz melodies, answers to a singer and slow bends; happiest on the four lower strings.",
+  "author": "Music Technology Group, prepared by kinwie",
+  "licence": "CC BY 3.0 (recordings), CC BY 4.0 (prepared version)",
+  "home": "https://github.com/sfzinstruments/MTG.SoloSax",
+  "credit": "Saxophone recordings by MTG (https://freesound.org/people/MTG), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/); trimmed, looped SFZ version by kinwie (https://github.com/sfzinstruments/MTG.SoloSax), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); further edited for this app",
+  "sources": [
+    {
+      "github": "sfzinstruments/MTG.SoloSax",
+      "commit": "b494d256549b3d088fdec176ce82867f8a1f58b2",
+      "files": ["MTG Solo Saxophones/Samples/ten_p_*.flac", "MTG Solo Saxophones/Samples/ten_f_*.flac", "MTG Solo Saxophones/Samples/ten_k_*.flac"]
+    }
+  ],
+  "maps": [
+    {
+      "files": "Samples/ten_(?<layer>p|f)_(?<key>\\d\\d)\\.flac$",
+      "layers": ["p", "f"],
+      "shift": 43
+    },
+    { "files": "Samples/ten_k_(?<round>\\d\\d)\\.flac$", "part": "noise", "gainDb": 6, "mix": { "tone": [{ "kind": "lowCut", "hz": 180 }, { "kind": "lowCut", "hz": 180 }] } }
+  ],
+  "leaveOut": ["ten_k_12", "ten_k_19", "ten_k_21", "ten_k_22", "ten_k_26"],
+  "sound": {
+    "even": 0.95,
+    "lean": 0.5,
+    "evenTone": 0.5,
+    "held": { "settleSecs": 0.06, "riseSecs": 0.008, "calm": 0.8, "evenPartials": 0.55, "lowCut": 0.7, "loopSecs": [1.0, 4], "fadeSecs": 0.25 }
+  },
+  "releaseSecs": 0.4,
+  "keys": [41, 81],
+  "sizeMb": 25
+}

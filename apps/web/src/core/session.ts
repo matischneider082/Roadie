@@ -1,0 +1,127 @@
+/**
+ * The document layer (`rh-session`) running in WebAssembly, with typed inputs and outputs.
+ * Knows nothing about audio, storage or the page: `studio.ts` connects it to those.
+ */
+import type { Action, Catalog, Patch, SessionView } from './model';
+import { STATUS_LEN } from './status';
+import { applyDelta, type ViewDelta } from './view';
+import { Core, CoreCrash, decode, encode, type Bytes, type CoreExports } from './wasm';
+
+export { CoreCrash };
+
+/**
+ * Touch ids from here up are for the editor to let notes be heard. They sound like any other touch
+ * but are not music: neither Capture nor a recording takes notice of them. Fingers stay below.
+ * The same number as `rh_session::PREVIEW_TOUCH`.
+ */
+export const PREVIEW_TOUCH = 0x0080_0000;
+
+/** Whole numbers in the core. */
+const WHOLE = new Set([
+  'tick', 'start', 'end', 'len', 'at', 'grid', 'contentLen', 'key', 'vel', 'semitones', 'transpose',
+]);
+/** For `JSON.stringify`, so that a drag may pass fractions of a tick or semitone. */
+export function roundWhole(this: unknown, field: string, value: unknown): unknown {
+  if (field === 'drawbars' && Array.isArray(value)) return value.map(Math.round);
+  return typeof value === 'number' && WHOLE.has(field) ? Math.round(value) : value;
+}
+
+export class SessionCore {
+  /** Replaced, never mutated, when something changes. */
+  view!: SessionView;
+  /** The instance the session lives in, for calls that need no session. */
+  readonly core: Core;
+  #session: number;
+
+  constructor(module: WebAssembly.Module) {
+    this.core = new Core(module);
+    if (this.core.fn.rh_status_len() !== STATUS_LEN) {
+      throw new Error('roadie.wasm does not match this page. Rebuild it with "npm run wasm".');
+    }
+    this.#session = this.core.call((fn) => fn.rh_session_new());
+    this.fullSync();
+  }
+
+  // Each of these returns commands to pass on to the engine, already encoded, or null.
+
+  dispatch(action: Action): Bytes | null {
+    const json = encode(JSON.stringify(action, roundWhole));
+    return this.#update((fn) => fn.rh_session_dispatch(this.#session, this.core.input(json)));
+  }
+  /** Takes events exactly as the engine encoded them. */
+  events(json: Uint8Array): Bytes | null {
+    return this.#update((fn) => fn.rh_session_events(this.#session, this.core.input(json)));
+  }
+  status(block: Float64Array): Bytes | null {
+    const bytes = new Uint8Array(block.buffer, block.byteOffset, block.byteLength);
+    return this.#update((fn) => fn.rh_session_status(this.#session, this.core.input(bytes)));
+  }
+  loadSettings(json: string): Bytes | null {
+    return this.#update((fn) => fn.rh_session_load_settings(this.#session, this.core.inputText(json)));
+  }
+  /** Everything a fresh engine needs to know. */
+  fullSync(): Bytes | null {
+    return this.#update((fn) => fn.rh_session_full_sync(this.#session));
+  }
+  /** Call once the engine has a recorded instrument, so that sounds using it are built again. */
+  refreshInstrument(id: string): Bytes | null {
+    return this.#update((fn) => fn.rh_session_refresh_instrument(this.#session, this.core.inputText(id)));
+  }
+
+  /** Ids of the recorded instruments this song uses, the most urgent first. */
+  instrumentsNeeded(): string[] {
+    return this.core.json<string[]>((fn) => fn.rh_session_instruments_needed(this.#session));
+  }
+  /** Input set-up, learned controls and own sounds. Save it when `input`, `mappings` or `mySounds` change. */
+  settingsJson(): string {
+    return this.core.text((fn) => fn.rh_session_settings(this.#session));
+  }
+  projectJson(): string {
+    return this.core.text((fn) => fn.rh_session_project_json(this.#session));
+  }
+  /** Text of a `.rhsound.json` file with these own sounds, or all of them. */
+  soundsJson(ids: readonly string[] = []): string {
+    return this.core.text((fn) => fn.rh_session_export_sounds(this.#session, this.core.inputJson(ids)));
+  }
+  /** The view as the core sees it, for checking `view` against. */
+  fullView(): SessionView {
+    return this.core.json<SessionView>((fn) => fn.rh_session_full_view(this.#session));
+  }
+  exportMidi(): Bytes {
+    return this.core.data((fn) => fn.rh_session_export_midi(this.#session));
+  }
+  /** Takes seconds for a long song. */
+  exportWav(sampleRate: number): Bytes {
+    return this.core.data((fn) => fn.rh_session_export_wav(this.#session, sampleRate));
+  }
+
+  catalog(): Catalog {
+    return this.core.json<Catalog>((fn) => fn.rh_catalog());
+  }
+  /** The sound with every number in range, as it would be after `setSound`. */
+  sanitize(patch: Patch): Patch {
+    const json = encode(JSON.stringify(patch, roundWhole));
+    return this.core.json<Patch>((fn) => fn.rh_sanitize_sound(this.core.input(json)));
+  }
+  chordName(keys: readonly number[]): string | null {
+    const bytes = Uint8Array.from(keys, (key) => Math.min(127, Math.max(0, key)));
+    return this.core.text((fn) => fn.rh_chord_name(this.core.input(bytes))) || null;
+  }
+  placeOnNeck(key: number, nearFret: number): { string: number; fret: number } | null {
+    const place = this.core.call((fn) => fn.rh_place_on_neck(this.#session, key, nearFret));
+    return place === 0 ? null : { string: place >> 8, fret: place & 255 };
+  }
+
+  /** For tests: make the core panic. */
+  crash(): void {
+    this.core.call((fn) => fn.rh_debug_panic());
+  }
+
+  #update(f: (fn: CoreExports) => number): Bytes | null {
+    const changes = this.core.data(f);
+    if (changes.length > 0) {
+      this.view = applyDelta(this.view ?? null, JSON.parse(decode(changes)) as ViewDelta);
+    }
+    return this.core.commands();
+  }
+}

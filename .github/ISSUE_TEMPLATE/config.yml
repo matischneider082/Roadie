@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Something is unsafe
+    url: https://github.com/matischneider082/Roadie/security/advisories/new
+    about: Please report security problems here, where only the maintainers can read them.
+  - name: How does this work?
+    url: https://matischneider082.github.io/Roadie/guide/
+    about: The guide explains how to connect a guitar, find sounds, record, and what to do when notes feel late.

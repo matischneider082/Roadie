@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Roadie</title>
+  <rect width="512" height="512" rx="96" fill="#1d2025"/>
+  <path d="M176 104V80a28 28 0 0 1 28-28h104a28 28 0 0 1 28 28v24" fill="none" stroke="#9ba3af" stroke-width="32"/>
+  <rect x="32" y="104" width="448" height="352" rx="44" fill="#dba35a"/>
+  <rect x="72" y="144" width="368" height="224" fill="#15171b"/>
+  <path d="M112 368V240a56 56 0 0 1 112 0v128zM288 368V240a56 56 0 0 1 112 0v128z" fill="#ff8a3c"/>
+  <path d="M148 368V248a20 20 0 0 1 40 0v120zM324 368V248a20 20 0 0 1 40 0v120z" fill="#ffe3a8"/>
+</svg>

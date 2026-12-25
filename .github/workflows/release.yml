@@ -1,0 +1,134 @@
+# A tag such as v0.2.0 makes a draft release with the desktop app for every system. Nobody sees a draft until
+# a person has looked at it and pressed Publish. The instrument packs have to be released before, see
+# docs/develop/make-a-release.md.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Check the version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag has to be the version in Cargo.toml
+        run: |
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml says $version."
+            exit 1
+          fi
+
+  test:
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test.yml
+
+  # Runs code from hundreds of packages, so it may write nothing and gets no way to sign anything. No cache is
+  # used either: what people install is built from what this tag names, and from nothing left behind.
+  build:
+    name: Build for ${{ matrix.system }}
+    needs: test
+    strategy:
+      matrix:
+        include:
+          - system: Windows
+            os: windows-latest
+          - system: macOS
+            os: macos-latest
+          - system: Linux
+            os: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get what the Linux app is built with
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            pkg-config libasound2-dev libssl-dev libwayland-dev libxkbcommon-dev
+      - run: rustup toolchain install --no-self-update
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Fetch the instrument packs
+        # Git's bash. What Windows calls bash by itself belongs to its Linux subsystem.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/fetch-instruments.sh assets/instruments needed
+      # Builds the browser app and both programs, and packs them with the instruments and all licences.
+      # It stops when a program names a folder of this computer or needs something others may not have.
+      - run: node scripts/package.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: roadie-${{ matrix.system }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+          # Already packed.
+          compression-level: 0
+          retention-days: 3
+
+  draft:
+    name: Make the draft release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # to make the release and attach files to it
+      id-token: write # to sign, in the name of this workflow, that it built these files from this tag
+      attestations: write # to store that signature
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+          pattern: roadie-*
+          merge-multiple: true
+      - name: Write the checksums
+        working-directory: files
+        run: |
+          # One for every system, or something went wrong above.
+          test "$(ls | wc -l)" = 3
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: files/SHA256SUMS
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            To check that a file was built here from this version, and by nobody else:
+
+            ```
+            gh attestation verify <file> --repo ${{ github.repository }}
+            ```
+
+            `SHA256SUMS` has the checksums. The programs are not signed with a paid certificate, so Windows and macOS warn the first time they are opened. The guide says what to do then.
+        run: |
+          gh release create "$GITHUB_REF_NAME" files/* \
+            --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "Roadie ${GITHUB_REF_NAME#v}" --notes "$NOTES" --generate-notes

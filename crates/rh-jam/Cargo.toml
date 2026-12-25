@@ -1,0 +1,17 @@
+[package]
+name = "rh-jam"
+description = "Live sessions: messages, roster, rights, limits and clocks. No network."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Exports TypeScript types for the web app, see `messages.rs`.
+ts = ["dep:ts-rs", "rh-model/ts"]
+
+[dependencies]
+rh-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ts-rs = { version = "11", optional = true }

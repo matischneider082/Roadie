@@ -1,0 +1,136 @@
+# Style, common mistakes and all tests, on every system the apps are for. Runs on every push to main
+# and every pull request, and release.yml runs it before it builds anything.
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions: {}
+
+concurrency:
+  # Not `github.workflow`: when release.yml calls this, that would be release.yml's own group.
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  style:
+    name: Style
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look for private things and files that do not belong here
+        run: node .github/scripts/nothing-private.mjs
+      - name: Scripts have to be marked as runnable, which Windows does not do by itself
+        run: |
+          plain=$(git ls-files --stage -- '*.sh' '*.command' | grep -v '^100755' || true)
+          if [[ -n $plain ]]; then
+            echo "::error::Run git update-index --chmod=+x on these files:"
+            echo "$plain"
+            exit 1
+          fi
+      # rust-toolchain.toml says which one and which parts.
+      - run: rustup toolchain install --no-self-update
+      - run: cargo fmt --all --check
+
+  core:
+    name: Core and desktop app (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Windows
+            os: windows-latest
+          - system: macOS
+            os: macos-latest
+          - system: Linux
+            os: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get what the Linux app is built with
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            pkg-config libasound2-dev libssl-dev libwayland-dev libxkbcommon-dev
+      - run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Caches made by pull requests would only push those of main out.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  web:
+    name: Browser app and website (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Windows
+            os: windows-latest
+          - system: Linux
+            os: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            site/package-lock.json
+      # No package needs its install script, so none gets to run one.
+      - run: npm ci --ignore-scripts
+        working-directory: apps/web
+      - name: Everything of others needs the text of its licence
+        run: node scripts/licences.mjs --check
+      # Builds the core for the browser, checks the types and makes the page.
+      - run: npm run build
+        working-directory: apps/web
+      - run: npm test
+        working-directory: apps/web
+      - run: npm ci --ignore-scripts
+        working-directory: site
+      # Stops when a link, a heading or a picture in the documentation does not exist.
+      - run: node site/build.mjs --play apps/web/dist
+
+  # The one check to require in the repository's rules: it stays the same when jobs are added above.
+  all:
+    name: All tests
+    if: always()
+    needs: [style, core, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail unless everything above went well
+        env:
+          FINE: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+        run: test "$FINE" = true

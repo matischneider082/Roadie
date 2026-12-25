@@ -1,0 +1,71 @@
+# Known security problems, licences and origins of everything the apps are built from. Once a week, because
+# problems are found in packages that have not changed, and whenever the packages change.
+name: Audit
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["**/Cargo.lock", "**/Cargo.toml", deny.toml, "**/package-lock.json", .github/workflows/audit.yml]
+  pull_request:
+    paths: ["**/Cargo.lock", "**/Cargo.toml", deny.toml, "**/package-lock.json", .github/workflows/audit.yml]
+
+permissions: {}
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      CARGO_DENY: 0.22.3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --no-self-update
+      - id: kept
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-${{ env.CARGO_DENY }}-${{ runner.os }}-${{ runner.arch }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: cargo install cargo-deny --version "$CARGO_DENY" --locked
+      - run: cargo deny --locked check
+
+  npm:
+    name: JavaScript packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: [apps/web, site]
+    defaults:
+      run:
+        working-directory: ${{ matrix.folder }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      # What ends up in the app must have no known problem at all.
+      - run: npm audit --package-lock-only --omit=dev
+      # The tools it is built with may have small ones for a while.
+      - run: npm audit --package-lock-only --audit-level=high
+      - run: npm ci --ignore-scripts
+      # That every package was published by whoever the registry says.
+      - run: npm audit signatures

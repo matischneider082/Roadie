@@ -1,0 +1,48 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "apps/native"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "PolyForm-Noncommercial-1.0.0"
+# The parts only make sense together, so none of them goes to crates.io.
+publish = false
+
+[workspace.dependencies]
+rh-model = { path = "crates/rh-model" }
+rh-lab = { path = "crates/rh-lab" }
+rh-dsp = { path = "crates/rh-dsp" }
+rh-guitar = { path = "crates/rh-guitar" }
+rh-engine = { path = "crates/rh-engine" }
+rh-session = { path = "crates/rh-session" }
+rh-ai = { path = "crates/rh-ai" }
+rh-tuner = { path = "crates/rh-tuner" }
+rh-jam = { path = "crates/rh-jam" }
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: numbers come back exactly, and every build reads them the same way as the app, where the
+# anthropic crate turns it on.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+# Audio code must keep up even in debug builds.
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3
+[profile.dev.package.rh-dsp]
+opt-level = 3
+[profile.dev.package.rh-engine]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+# The Claude SDK is a third of a million generated lines that wait for the network all day. Optimising it
+# takes ten minutes and gains nothing.
+[profile.dev.package.anthropic]
+opt-level = 0
+[profile.release.package.anthropic]
+opt-level = 0
+codegen-units = 16

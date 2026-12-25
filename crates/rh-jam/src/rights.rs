@@ -1,0 +1,700 @@
+//! Who may do what.
+//!
+//! [`grant`] is the only way for a guest's wish to reach the host's session. It decides by what an
+//! action touches, brings numbers into range, and refuses everything it does not know.
+
+use crate::{transport::MAX_TICK, Refusal, Why};
+use rh_model::*;
+use serde::{Deserialize, Serialize};
+
+/// What the host allows somebody.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum Rights {
+    Listen,
+    /// Play, and do as they like with their own track.
+    #[default]
+    Play,
+    /// Play, and change the whole song.
+    Change,
+}
+
+/// Where somebody stands when they wish for something.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Standing<'a> {
+    pub rights: Rights,
+    pub muted: bool,
+    pub track: Option<TrackId>,
+    /// Everyone can start and stop.
+    pub transport: bool,
+    /// Tracks other people play on, the host included.
+    pub taken: &'a [TrackId],
+}
+
+/// What an action touches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Touches {
+    /// One track, by its number, or something on it.
+    Track(TrackId),
+    /// The song as everybody has it.
+    Song,
+    /// Whether the song runs and where.
+    Transport,
+    /// Starts or ends a recording, which is both.
+    Recording,
+    /// Nothing anybody notices.
+    Nothing,
+    /// The host's computer, or something only the host can mean.
+    Host,
+    /// Something that is not there.
+    Gone,
+}
+
+fn touches(action: &Action, p: &Project) -> Touches {
+    let track = |id: TrackId| match p.tracks.iter().any(|t| t.id == id) {
+        true => Touches::Track(id),
+        false => Touches::Gone,
+    };
+    let region = |id: RegionId| home(p, id).map_or(Touches::Gone, |t| Touches::Track(t.id));
+    match *action {
+        Action::RenameTrack { track: id, .. }
+        | Action::SetPreset { track: id, .. }
+        | Action::StepPreset { track: id, .. }
+        | Action::SetMacro { track: id, .. }
+        | Action::SetMix { track: id, .. }
+        | Action::SetSound { track: id, .. }
+        | Action::AddRegion { track: id, .. } => track(id),
+
+        Action::ResizeRegion { region: id, .. }
+        | Action::TrimRegionStart { region: id, .. }
+        | Action::SplitRegion { region: id, .. }
+        | Action::DuplicateRegion { region: id }
+        | Action::DeleteRegion { region: id }
+        | Action::MuteRegion { region: id, .. }
+        | Action::QuantizeRegion { region: id, .. }
+        | Action::TransposeRegion { region: id, .. }
+        | Action::AddNote { region: id, .. }
+        | Action::UpdateNotes { region: id, .. }
+        | Action::DeleteNotes { region: id, .. } => region(id),
+        Action::MoveRegion {
+            region: id,
+            to_track,
+            ..
+        } => match (region(id), track(to_track)) {
+            (Touches::Gone, _) | (_, Touches::Gone) => Touches::Gone,
+            (from, to) if from == to => to,
+            _ => Touches::Song,
+        },
+
+        Action::DuplicateTrack { track: id }
+        | Action::DeleteTrack { track: id }
+        | Action::MoveTrack { track: id, .. } => match track(id) {
+            Touches::Gone => Touches::Gone,
+            _ => Touches::Song,
+        },
+        Action::RenameProject { .. }
+        | Action::SetTempo { .. }
+        | Action::SetTimeSig { .. }
+        | Action::SetCycle { .. }
+        | Action::SetMetronome { .. }
+        | Action::SetMaster { .. }
+        | Action::AddTrack { .. }
+        | Action::AddGroove { .. }
+        | Action::Undo
+        | Action::Redo => Touches::Song,
+
+        Action::PlayStop | Action::Rewind | Action::Seek { .. } | Action::Panic => {
+            Touches::Transport
+        }
+        Action::ToggleRecord | Action::RecordOnFirstNote => Touches::Recording,
+        Action::EndGesture => Touches::Nothing,
+
+        // Whole parts at once, for the host's own AI app. Guests edit region by region, where every size is
+        // checked.
+        Action::TidyTrack { .. }
+        | Action::EditNotes { .. }
+        | Action::AddPart { .. }
+        | Action::SetTrack { .. } => Touches::Host,
+
+        // Other songs, files, settings, the host's guitar and own sounds. Whatever is added to the
+        // list of actions later is the host's alone until somebody decides otherwise here.
+        _ => Touches::Host,
+    }
+}
+
+/// The track a region is on.
+fn home(p: &Project, id: RegionId) -> Option<&Track> {
+    p.tracks
+        .iter()
+        .find(|t| t.regions.iter().any(|r| r.id == id))
+}
+
+/// Check a wish. What comes back is safe to dispatch, and may be a little less than was asked for.
+pub(crate) fn grant(action: Action, who: Standing, p: &Project) -> Result<Action, Why> {
+    let touched = touches(&action, p);
+    match touched {
+        Touches::Host => return Err(Why::HostOnly),
+        _ if who.muted => return Err(Why::Muted),
+        _ if who.rights == Rights::Listen => return Err(Why::Listening),
+        Touches::Gone => return Err(Why::Pointless),
+        Touches::Transport if !who.transport => return Err(Why::Transport),
+        Touches::Recording if !who.transport => return Err(Why::Transport),
+        Touches::Song | Touches::Recording if who.rights < Rights::Change => {
+            return Err(Why::ChangesTheSong)
+        }
+        Touches::Track(id) if who.rights < Rights::Change && who.track != Some(id) => {
+            return Err(Why::NotYours)
+        }
+        _ => {}
+    }
+    if matches!(action, Action::DeleteTrack { track } if who.taken.contains(&track)) {
+        return Err(Why::NotYours);
+    }
+    if !p_has_room(&action, p) {
+        return Err(Why::Pointless);
+    }
+    tidy(action, who, p).ok_or(Why::Pointless)
+}
+
+/// Guests cannot make a song grow without end.
+const MAX_NOTES: usize = 60_000;
+const MAX_REGIONS: usize = 2_000;
+
+/// Would the song still have a sensible size?
+fn p_has_room(action: &Action, p: &Project) -> bool {
+    let regions = || p.tracks.iter().flat_map(|t| &t.regions);
+    let size = |id| regions().find(|r| r.id == id).map_or(0, |r| r.notes.len());
+    let more = match action {
+        Action::AddNote { .. } => 1,
+        Action::AddRegion { .. } | Action::SplitRegion { .. } => 0,
+        Action::DuplicateRegion { region } => size(*region),
+        Action::DuplicateTrack { track } => {
+            let copied = p.tracks.iter().filter(|t| t.id == *track);
+            copied.flat_map(|t| &t.regions).map(|r| r.notes.len()).sum()
+        }
+        Action::AddGroove { bars, .. } => *bars as usize * 32,
+        _ => return true,
+    };
+    let notes: usize = regions().map(|r| r.notes.len()).sum();
+    notes + more <= MAX_NOTES && regions().count() < MAX_REGIONS
+}
+
+const MAX_NAME: usize = 80;
+const MAX_ID: usize = 64;
+/// Notes in one wish.
+const MAX_BATCH: usize = 4096;
+
+/// Bring everything into range. `None` when no sense can be made of it. The session does much of
+/// this again; doing it here means that nothing wild travels any further than this function.
+fn tidy(mut action: Action, who: Standing, p: &Project) -> Option<Action> {
+    let track = |id: TrackId| p.tracks.iter().find(|t| t.id == id);
+    match &mut action {
+        Action::RenameProject { name } | Action::RenameTrack { name, .. } => {
+            *name = crate::names::line(name, MAX_NAME)
+        }
+        Action::SetTimeSig { sig } => sig.num = sig.num.clamp(1, 16),
+        Action::SetTempo { bpm } => *bpm = finite(*bpm)?.clamp(30.0, 300.0),
+        Action::SetMaster { volume } => *volume = finite(*volume)?.clamp(0.0, 1.0),
+        Action::SetMetronome { metronome } => {
+            metronome.volume = finite(metronome.volume)?.clamp(0.0, 1.0)
+        }
+        Action::SetCycle { cycle } => {
+            tick(&mut cycle.start);
+            tick(&mut cycle.end);
+        }
+        Action::Seek { tick: at }
+        | Action::SplitRegion { at, .. }
+        | Action::MoveRegion { start: at, .. }
+        | Action::TrimRegionStart { start: at, .. }
+        | Action::ResizeRegion { len: at, .. } => tick(at),
+        Action::AddRegion { start, len, .. } => {
+            tick(start);
+            tick(len);
+        }
+        Action::AddGroove {
+            groove,
+            start,
+            bars,
+        } => {
+            tick(start);
+            *bars = (*bars).clamp(1, 64);
+            fits(groove, MAX_ID)?;
+        }
+        Action::AddTrack { preset } | Action::SetPreset { preset, .. } => fits(preset, MAX_ID)?,
+        Action::StepPreset { offset, .. } => *offset = (*offset).clamp(-100, 100),
+        Action::SetMacro { index, value, .. } => {
+            *value = finite(*value)?.clamp(0.0, 1.0);
+            ((*index as usize) < MACRO_COUNT).then_some(())?;
+        }
+        Action::SetMix { track: id, mix } => {
+            mix.volume = finite(mix.volume)?.clamp(0.0, 1.0);
+            mix.pan = finite(mix.pan)?.clamp(-1.0, 1.0);
+            // Solo silences everybody else, so it is not a matter of one's own track.
+            if who.rights < Rights::Change {
+                mix.solo = track(*id)?.mix.solo;
+            }
+        }
+        Action::SetSound { patch, .. } => (patch.layers.len() <= 4).then_some(())?,
+        Action::QuantizeRegion { quantize, .. } => {
+            quantize.grid = quantize.grid.clamp(0, PPQ * 4);
+            quantize.strength = finite(quantize.strength)?.clamp(0.0, 1.0);
+            quantize.swing = finite(quantize.swing)?.clamp(0.0, 1.0);
+        }
+        Action::TransposeRegion { semitones, .. } => *semitones = (*semitones).clamp(-48, 48),
+        Action::AddNote { note, .. } => {
+            tick(&mut note.start);
+            tick(&mut note.len);
+            note.key = note.key.min(127);
+            note.vel = note.vel.clamp(1, 127);
+        }
+        Action::UpdateNotes { notes, .. } => {
+            let sane = |n: &Note| n.bends.iter().chain(&n.expr).all(|p| p.value.is_finite());
+            (notes.len() <= MAX_BATCH && notes.iter().all(sane)).then_some(())?;
+            for note in notes {
+                tick(&mut note.start);
+                tick(&mut note.len);
+                note.key = note.key.min(127);
+                note.vel = note.vel.clamp(1, 127);
+                let points = note.bends.iter_mut().chain(&mut note.expr);
+                points.for_each(|point| tick(&mut point.at));
+            }
+        }
+        Action::DeleteNotes { notes, .. } => {
+            notes.sort_unstable();
+            notes.dedup();
+            (notes.len() <= MAX_BATCH).then_some(())?;
+        }
+        _ => {}
+    }
+    Some(action)
+}
+
+fn finite(value: f32) -> Option<f32> {
+    value.is_finite().then_some(value)
+}
+
+fn tick(tick: &mut Tick) {
+    *tick = (*tick).clamp(0, MAX_TICK);
+}
+
+fn fits(text: &str, max: usize) -> Option<()> {
+    (text.len() <= max).then_some(())
+}
+
+impl Why {
+    /// What the person who wished for it reads.
+    pub fn text(self) -> &'static str {
+        match self {
+            Why::Listening => "You are listening. The host can let you play.",
+            Why::Muted => "The host has muted you for now.",
+            Why::NotYours => "Somebody else plays on this track. You can change your own.",
+            Why::ChangesTheSong => {
+                "This changes the song for everybody. The host can allow you to do that."
+            }
+            Why::Transport => "Only the host starts and stops the song at the moment.",
+            Why::HostOnly => "Only the host can do this, on their own computer.",
+            Why::Pointless => "That did not work. It may have changed in the meantime.",
+            Why::TooFast => "That was a lot at once. Wait a moment and try again.",
+            Why::Session => "The host's computer could not do that.",
+        }
+    }
+}
+
+impl From<Why> for Refusal {
+    fn from(why: Why) -> Self {
+        Self {
+            why,
+            text: why.text().to_owned(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fixtures::{note, patch, project};
+
+    /// A player on track 2; the host is on track 1.
+    fn standing(rights: Rights) -> Standing<'static> {
+        Standing {
+            rights,
+            muted: false,
+            track: Some(2),
+            transport: false,
+            taken: &[1],
+        }
+    }
+
+    fn ask(action: Action, rights: Rights) -> Result<Action, Why> {
+        grant(action, standing(rights), &project())
+    }
+
+    /// Every action, aimed at the player's own track 2 where it can be aimed.
+    fn on_own_track() -> Vec<Action> {
+        let new = NewNote {
+            start: 0,
+            len: 240,
+            key: 60,
+            vel: 90,
+            string: 0,
+        };
+        vec![
+            Action::RenameTrack {
+                track: 2,
+                name: "Solo".into(),
+            },
+            Action::SetPreset {
+                track: 2,
+                preset: "velvet-room".into(),
+            },
+            Action::StepPreset {
+                track: 2,
+                offset: 1,
+            },
+            Action::SetMacro {
+                track: 2,
+                index: 0,
+                value: 0.5,
+            },
+            Action::SetMix {
+                track: 2,
+                mix: Mix::default(),
+            },
+            Action::SetSound {
+                track: 2,
+                patch: patch("x"),
+            },
+            Action::AddRegion {
+                track: 2,
+                start: 9000,
+                len: 960,
+            },
+            Action::MoveRegion {
+                region: 21,
+                to_track: 2,
+                start: 960,
+            },
+            Action::ResizeRegion {
+                region: 21,
+                len: 960,
+            },
+            Action::TrimRegionStart {
+                region: 21,
+                start: 960,
+            },
+            Action::SplitRegion {
+                region: 21,
+                at: 960,
+            },
+            Action::DuplicateRegion { region: 21 },
+            Action::DeleteRegion { region: 21 },
+            Action::MuteRegion {
+                region: 21,
+                muted: true,
+            },
+            Action::QuantizeRegion {
+                region: 21,
+                quantize: Quantize::default(),
+            },
+            Action::TransposeRegion {
+                region: 21,
+                semitones: 2,
+            },
+            Action::AddNote {
+                region: 21,
+                note: new,
+            },
+            Action::UpdateNotes {
+                region: 21,
+                notes: vec![note(120, 5)],
+            },
+            Action::DeleteNotes {
+                region: 21,
+                notes: vec![120],
+            },
+        ]
+    }
+
+    fn on_the_song() -> Vec<Action> {
+        vec![
+            Action::RenameProject {
+                name: "Ours".into(),
+            },
+            Action::SetTempo { bpm: 90.0 },
+            Action::SetTimeSig {
+                sig: TimeSig::default(),
+            },
+            Action::SetCycle {
+                cycle: Cycle::default(),
+            },
+            Action::SetMetronome {
+                metronome: Metronome::default(),
+            },
+            Action::SetMaster { volume: 0.5 },
+            Action::AddTrack {
+                preset: "velvet-room".into(),
+            },
+            Action::DuplicateTrack { track: 2 },
+            Action::DeleteTrack { track: 2 },
+            Action::MoveTrack {
+                track: 2,
+                to_index: 0,
+            },
+            Action::MoveRegion {
+                region: 21,
+                to_track: 3,
+                start: 0,
+            },
+            Action::AddGroove {
+                groove: "slow".into(),
+                start: 0,
+                bars: 4,
+            },
+            Action::Undo,
+            Action::Redo,
+        ]
+    }
+
+    fn on_the_host() -> Vec<Action> {
+        vec![
+            Action::NewProject {
+                template: Template::Empty,
+            },
+            Action::LoadProject { json: "{}".into() },
+            Action::Capture,
+            Action::ArmTrack { track: 2 },
+            Action::ArmNeighbour { offset: 1 },
+            Action::SaveSound { patch: patch("x") },
+            Action::RenameSound {
+                id: "x".into(),
+                name: "y".into(),
+            },
+            Action::DeleteSound { id: "x".into() },
+            Action::ImportSounds { json: "[]".into() },
+            Action::SetInput {
+                config: InputConfig::default(),
+            },
+            Action::SetTuner { open: true },
+            Action::Learn { command: None },
+            Action::RemoveMapping {
+                trigger: Trigger::Cc {
+                    channel: 1,
+                    number: 64,
+                },
+            },
+            Action::RunRemote {
+                command: RemoteCommand::Record,
+            },
+            Action::TidyTrack {
+                track: 2,
+                from: 0,
+                to: 9000,
+                tidy: Tidy {
+                    quantize: Quantize::default(),
+                    roll: 0,
+                    behind: 0,
+                    drop_touches: false,
+                },
+                copy: false,
+            },
+            Action::EditNotes {
+                track: 2,
+                edits: vec![NoteEdit {
+                    id: 120,
+                    delete: true,
+                    ..NoteEdit::default()
+                }],
+            },
+            Action::AddPart {
+                name: "Mine".into(),
+                patch: Box::new(patch("x")),
+                notes: vec![],
+                mute: Some(2),
+            },
+            Action::SetTrack {
+                track: 2,
+                name: "Mine".into(),
+                mix: Mix {
+                    solo: true,
+                    ..Mix::default()
+                },
+            },
+        ]
+    }
+
+    fn transport() -> Vec<Action> {
+        vec![
+            Action::PlayStop,
+            Action::Rewind,
+            Action::Seek { tick: 0 },
+            Action::Panic,
+        ]
+    }
+
+    fn recording() -> Vec<Action> {
+        vec![Action::ToggleRecord, Action::RecordOnFirstNote]
+    }
+
+    fn all_refused(actions: Vec<Action>, rights: Rights, why: Why) {
+        for action in actions {
+            assert_eq!(ask(action.clone(), rights), Err(why), "{action:?}");
+        }
+    }
+
+    fn all_granted(actions: Vec<Action>, rights: Rights) {
+        for action in actions {
+            assert_eq!(ask(action.clone(), rights), Ok(action));
+        }
+    }
+
+    #[test]
+    fn what_belongs_to_the_host_is_never_granted() {
+        for rights in [Rights::Listen, Rights::Play, Rights::Change] {
+            all_refused(on_the_host(), rights, Why::HostOnly);
+        }
+    }
+
+    #[test]
+    fn a_listener_changes_nothing() {
+        for actions in [on_own_track(), on_the_song(), transport(), recording()] {
+            all_refused(actions, Rights::Listen, Why::Listening);
+        }
+    }
+
+    #[test]
+    fn a_player_does_as_they_like_on_their_own_track_only() {
+        all_granted(on_own_track(), Rights::Play);
+        all_refused(on_the_song(), Rights::Play, Why::ChangesTheSong);
+        let elsewhere = Standing {
+            track: Some(3),
+            ..standing(Rights::Play)
+        };
+        for action in on_own_track() {
+            let answer = grant(action.clone(), elsewhere, &project());
+            assert_eq!(answer, Err(Why::NotYours), "{action:?}");
+        }
+        let nowhere = Standing {
+            track: None,
+            ..elsewhere
+        };
+        for action in on_own_track() {
+            assert_eq!(grant(action, nowhere, &project()), Err(Why::NotYours));
+        }
+    }
+
+    #[test]
+    fn who_may_change_the_song_may_change_all_tracks() {
+        all_granted(on_own_track(), Rights::Change);
+        all_granted(on_the_song(), Rights::Change);
+        let name = Action::RenameTrack {
+            track: 1,
+            name: "Yours".into(),
+        };
+        all_granted(vec![name], Rights::Change);
+    }
+
+    #[test]
+    fn a_track_somebody_plays_on_cannot_be_deleted_by_a_guest() {
+        let action = Action::DeleteTrack { track: 1 };
+        assert_eq!(ask(action, Rights::Change), Err(Why::NotYours));
+    }
+
+    #[test]
+    fn starting_and_stopping_is_the_hosts_unless_everyone_can() {
+        for rights in [Rights::Play, Rights::Change] {
+            all_refused(transport(), rights, Why::Transport);
+            all_refused(recording(), rights, Why::Transport);
+            let everyone = Standing {
+                transport: true,
+                ..standing(rights)
+            };
+            for action in transport() {
+                assert_eq!(grant(action.clone(), everyone, &project()), Ok(action));
+            }
+            for action in recording() {
+                let allowed = grant(action, everyone, &project()).is_ok();
+                assert_eq!(allowed, rights == Rights::Change);
+            }
+        }
+    }
+
+    #[test]
+    fn who_is_muted_is_as_good_as_not_there() {
+        let muted = Standing {
+            muted: true,
+            transport: true,
+            ..standing(Rights::Change)
+        };
+        for action in [on_own_track(), on_the_song(), transport(), recording()].concat() {
+            assert_eq!(grant(action, muted, &project()), Err(Why::Muted));
+        }
+    }
+
+    #[test]
+    fn numbers_are_brought_into_range_or_refused() {
+        let ok = |action| ask(action, Rights::Change).unwrap();
+        assert_eq!(
+            ok(Action::SetTempo { bpm: 1e9 }),
+            Action::SetTempo { bpm: 300.0 }
+        );
+        assert_eq!(ok(Action::Undo), Action::Undo);
+        let cycle = Cycle {
+            on: true,
+            start: i64::MIN,
+            end: i64::MAX,
+        };
+        let Action::SetCycle { cycle } = ok(Action::SetCycle { cycle }) else {
+            panic!()
+        };
+        assert_eq!((cycle.start, cycle.end), (0, MAX_TICK));
+        let bad = [
+            Action::SetTempo { bpm: f32::INFINITY },
+            Action::SetMaster { volume: f32::NAN },
+            Action::SetMacro {
+                track: 2,
+                index: 6,
+                value: 0.5,
+            },
+            Action::SetPreset {
+                track: 2,
+                preset: "x".repeat(1000),
+            },
+            Action::DeleteNotes {
+                region: 21,
+                notes: (0..100_000).collect(),
+            },
+            Action::DeleteTrack { track: 999 },
+            Action::DeleteRegion { region: 999 },
+        ];
+        all_refused(bad.to_vec(), Rights::Change, Why::Pointless);
+    }
+
+    #[test]
+    fn solo_needs_the_right_to_change_the_song() {
+        let mix = Mix {
+            solo: true,
+            volume: 0.4,
+            ..Mix::default()
+        };
+        let action = Action::SetMix { track: 2, mix };
+        let Ok(Action::SetMix { mix: got, .. }) = ask(action.clone(), Rights::Play) else {
+            panic!()
+        };
+        assert_eq!((got.solo, got.volume), (false, 0.4));
+        assert_eq!(ask(action.clone(), Rights::Change), Ok(action));
+    }
+
+    #[test]
+    fn a_song_cannot_be_blown_up() {
+        let mut p = project();
+        p.tracks[1].regions[0].notes = (0..MAX_NOTES as u32).map(|id| note(id, 0)).collect();
+        let action = Action::DuplicateRegion { region: 21 };
+        assert_eq!(
+            grant(action, standing(Rights::Play), &p),
+            Err(Why::Pointless)
+        );
+        let action = Action::DeleteRegion { region: 21 };
+        assert!(grant(action, standing(Rights::Play), &p).is_ok());
+    }
+}

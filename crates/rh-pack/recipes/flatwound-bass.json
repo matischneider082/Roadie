@@ -1,0 +1,43 @@
+{
+  "id": "flatwound-bass",
+  "name": "Flatwound bass",
+  "category": "bass",
+  "blurb": "An electric bass with smooth flatwound strings played with the fingers: deep, round and out of the way. For soul, reggae, bossa nova and old-school grooves.",
+  "author": "spacecoyote, edited by D. Smolken, Karoryfer Samples",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sfzinstruments/karoryfer.pastabass",
+  "credit": "Karoryfer Samples, Pastabass, recorded by spacecoyote (CC0). https://github.com/sfzinstruments/karoryfer.pastabass",
+  "sources": [
+    {
+      "github": "sfzinstruments/karoryfer.pastabass",
+      "commit": "90135cd026db5d4fa0fe538240b4203f085f5244",
+      "files": [
+        "samples/fetuccine/bb2_vl1_rr1.wav", "samples/fetuccine/bb2_vl1_rr2.wav", "samples/fetuccine/bb2_vl2_rr1.wav", "samples/fetuccine/bb2_vl2_rr2.wav", "samples/fetuccine/bb2_vl4_rr1.wav", "samples/fetuccine/bb2_vl4_rr2.wav",
+        "samples/fetuccine/bb3_vl1_rr1.wav", "samples/fetuccine/bb3_vl1_rr2.wav", "samples/fetuccine/bb3_vl2_rr1.wav", "samples/fetuccine/bb3_vl2_rr2.wav", "samples/fetuccine/bb3_vl4_rr1.wav", "samples/fetuccine/bb3_vl4_rr2.wav",
+        "samples/fetuccine/bb4_vl1_rr1.wav", "samples/fetuccine/bb4_vl1_rr2.wav", "samples/fetuccine/bb4_vl2_rr1.wav", "samples/fetuccine/bb4_vl2_rr2.wav", "samples/fetuccine/bb4_vl4_rr1.wav", "samples/fetuccine/bb4_vl4_rr2.wav",
+        "samples/fetuccine/db3_vl1_rr1.wav", "samples/fetuccine/db3_vl1_rr2.wav", "samples/fetuccine/db3_vl2_rr1.wav", "samples/fetuccine/db3_vl2_rr2.wav", "samples/fetuccine/db3_vl4_rr1.wav", "samples/fetuccine/db3_vl4_rr2.wav",
+        "samples/fetuccine/db4_vl1_rr1.wav", "samples/fetuccine/db4_vl1_rr2.wav", "samples/fetuccine/db4_vl2_rr1.wav", "samples/fetuccine/db4_vl2_rr2.wav", "samples/fetuccine/db4_vl4_rr1.wav", "samples/fetuccine/db4_vl4_rr2.wav",
+        "samples/fetuccine/db5_vl1_rr1.wav", "samples/fetuccine/db5_vl1_rr2.wav", "samples/fetuccine/db5_vl2_rr1.wav", "samples/fetuccine/db5_vl2_rr2.wav", "samples/fetuccine/db5_vl4_rr1.wav", "samples/fetuccine/db5_vl4_rr2.wav",
+        "samples/fetuccine/e2_vl1_rr1.wav", "samples/fetuccine/e2_vl1_rr2.wav", "samples/fetuccine/e2_vl2_rr1.wav", "samples/fetuccine/e2_vl2_rr2.wav", "samples/fetuccine/e2_vl4_rr1.wav", "samples/fetuccine/e2_vl4_rr2.wav",
+        "samples/fetuccine/e3_vl1_rr1.wav", "samples/fetuccine/e3_vl1_rr2.wav", "samples/fetuccine/e3_vl2_rr1.wav", "samples/fetuccine/e3_vl2_rr2.wav", "samples/fetuccine/e3_vl4_rr1.wav", "samples/fetuccine/e3_vl4_rr2.wav",
+        "samples/fetuccine/e4_vl1_rr1.wav", "samples/fetuccine/e4_vl1_rr2.wav", "samples/fetuccine/e4_vl2_rr1.wav", "samples/fetuccine/e4_vl2_rr2.wav", "samples/fetuccine/e4_vl4_rr1.wav", "samples/fetuccine/e4_vl4_rr2.wav",
+        "samples/fetuccine/g2_vl1_rr1.wav", "samples/fetuccine/g2_vl1_rr2.wav", "samples/fetuccine/g2_vl2_rr1.wav", "samples/fetuccine/g2_vl2_rr2.wav", "samples/fetuccine/g2_vl4_rr1.wav", "samples/fetuccine/g2_vl4_rr2.wav",
+        "samples/fetuccine/g3_vl1_rr1.wav", "samples/fetuccine/g3_vl1_rr2.wav", "samples/fetuccine/g3_vl2_rr1.wav", "samples/fetuccine/g3_vl2_rr2.wav", "samples/fetuccine/g3_vl4_rr1.wav", "samples/fetuccine/g3_vl4_rr2.wav",
+        "samples/fetuccine/g4_vl1_rr1.wav", "samples/fetuccine/g4_vl1_rr2.wav", "samples/fetuccine/g4_vl2_rr1.wav", "samples/fetuccine/g4_vl2_rr2.wav", "samples/fetuccine/g4_vl4_rr1.wav", "samples/fetuccine/g4_vl4_rr2.wav"
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "fetuccine/(?<note>[a-g]b?\\d)_vl(?<layer>[124])_rr(?<round>[12])\\.wav$",
+      "layers": ["1", "2", "4"],
+      "splits": [50, 98],
+      "octave": -1
+    }
+  ],
+  "fixes": [{ "files": "_vl4_", "mend": true }],
+  "sound": { "quietBelow": true, "attackDb": 30, "faded": true, "even": 0.95, "lean": 0, "rangeDb": 11, "evenTone": 0.8, "evenRing": 0.75 },
+  "releaseSecs": 0.24,
+  "keys": [24, 67],
+  "sizeMb": 45
+}

@@ -1,0 +1,579 @@
+/**
+ * Everything a user interface needs, in one object.
+ *
+ *     const studio = await Studio.create();          // no sound yet
+ *     button.onclick = () => studio.start();         // first tap: sound and guitar
+ *     studio.dispatch({ type: 'playStop' });         // every edit and button is an Action
+ *     studio.subscribe(() => draw(studio.view));     // the song, link or audio state changed
+ *     requestAnimationFrame(() => meters(studio.status));
+ *
+ * React components use the hooks in `react.tsx` instead of `subscribe`.
+ *
+ * Public interface:
+ *   catalog, view, status, audio, link             what to draw
+ *   subscribe(fn)                                  returns the function that unsubscribes
+ *   dispatch(action)                               fractions of a tick are rounded for you
+ *   start()                                        also resumes, and retries after a failure
+ *   playheadTick()                                 `status.tick`, smoothed for drawing
+ *   touchOn, touchBend, touchOff                   on-screen playing; starts the sound if needed
+ *   choosePort(id | null)                          null = automatic
+ *   chordName(keys), placeOnNeck(key, nearFret)
+ *   openTuner(source?), closeTuner()               `tuner` has the rest: reading, state, settings
+ *   playDemo(), stopDemo()                         a few notes, to hear a sound without the guitar
+ *   ai                                             asking a language model for sounds, see `ideas.ts`
+ *   instruments                                    how far each recorded instrument is, by id
+ *   shareSounds(ids?), importSounds(file)          My sounds as a file
+ *   saveFile, openFile, exportMidi, exportWav      browser downloads and uploads
+ *   currentSong, listSaved, openSaved, deleteSaved songs kept in this browser, saved by themselves
+ *   heldBack, dropHeldBack()                       the last song, if the page did not survive it
+ *   broke()                                        the interface cannot go on; it may be the song
+ *   dispose()
+ *   jam                                            being a guest in somebody else's song, see `jam/index.ts`
+ *
+ * `view`, `link` and `audio` are replaced when they change and never mutated, and unchanged tracks,
+ * regions and notes keep their identity. `status` is one object, mutated in place.
+ */
+import { AudioHost, type AudioState } from './audio';
+import { download, fileName } from './download';
+import { Library } from './library';
+import { MidiInputs, type MidiLink } from './midi';
+import { Ai, type AiState } from './ideas';
+import type { InstrumentState } from './instruments';
+import type { Jam } from './jam';
+import { isAtAHost, takeEntry, type Entry } from './jam/address';
+import type { Action, Catalog, EngineStatus, SessionView } from './model';
+import { Playhead } from './playhead';
+import { Opening } from './opening';
+import { packMidi } from './protocol';
+import { CoreCrash, PREVIEW_TOUCH, SessionCore } from './session';
+import { emptyStatus, readStatus, STATUS_LEN } from './status';
+import type { SavedSong } from './storage';
+import { TunerHost, type TunerSource, type TunerState } from './tuner';
+import type { Bytes } from './wasm';
+import type { WavReply, WavRequest } from './export.worker';
+
+export type { AiState, AudioState, InstrumentState, MidiLink, SavedSong, TunerSource, TunerState };
+
+const PORT_KEY = 'roadie.port';
+const WAV_SAMPLE_RATE = 48_000;
+/** These do nothing without an engine, so they start one. */
+const NEED_SOUND: ReadonlySet<Action['type']> = new Set(['playStop', 'toggleRecord', 'recordOnFirstNote']);
+
+const RESTORED = 'Something went wrong with that, so your song was put back as it was. Earlier steps cannot be undone.';
+/** Songs and sounds are text, and far smaller. Reading something huge would only make the page give up. */
+const LARGEST_FILE = 50 * 2 ** 20;
+const TOO_LARGE = 'That file is larger than 50 MB, so it is not a song or a sound from this app. Choose another one.';
+const NOT_SAVED = 'Your song could not be saved in this browser. Save it as a file to be safe.';
+
+/** Beyond the touches the editor uses to let notes be heard. */
+const FIRST_DEMO_ID = PREVIEW_TOUCH + 0x10_0000;
+/** Seconds from the start, seconds held, key, velocity: a chord spread out, then two notes above it. */
+const DEMO = [
+  [0, 1.9, 45, 62],
+  [0.12, 1.8, 52, 54],
+  [0.24, 1.7, 60, 58],
+  [0.36, 1.6, 64, 62],
+  [0.95, 0.4, 67, 70],
+  [1.4, 1.2, 69, 76],
+] as const;
+
+interface Touch {
+  key: number;
+  vel: number;
+  string: number;
+  semis: number;
+}
+
+export class Studio {
+  readonly catalog: Catalog;
+  view: SessionView;
+  readonly status: EngineStatus = emptyStatus();
+  audio: AudioState = { state: 'off' };
+  link: MidiLink;
+  /** Its `state` changes tell `subscribe` too. */
+  readonly tuner: TunerHost;
+  readonly ai: Ai;
+  /** Null, unless this page was opened through somebody's invitation. */
+  readonly jam: Jam | null = null;
+  /**
+   * The song that was open when the page last stopped working. It is not opened by itself; `openSaved`
+   * opens it all the same, and `dropHeldBack` goes on without it.
+   */
+  heldBack: SavedSong | null = null;
+
+  #module: WebAssembly.Module;
+  #session: SessionCore;
+  #settings: string;
+  #audio: AudioHost;
+  #midi: MidiInputs;
+  #library: Library;
+  #opening = new Opening();
+  #playhead = new Playhead();
+  #touches = new Map<number, Touch>();
+  /** Timers of the notes of `playDemo` that have not started or ended yet. */
+  #demo = new Set<ReturnType<typeof setTimeout>>();
+  #listeners = new Set<() => void>();
+  /** `view.notice` came from here, so the session does not know it has to go. */
+  #ownNotice = false;
+  /** Told again to a session that takes the place of a crashed one. */
+  #soundRow: Extract<Action, { type: 'setSoundRow' }> | null = null;
+  #lastChord: { keys: string; name: string | null } = { keys: '', name: null };
+
+  /** Loads the core, the last open song and this device's settings; or somebody else's song, for a guest. */
+  static async create(): Promise<Studio> {
+    await current?.dispose();
+    const entry = takeEntry() ?? ((await isAtAHost()) ? { secret: null } : null);
+    if (entry) return asGuest(entry);
+    const studio = new Studio(await loadCore());
+    current = studio;
+    await studio.#restore();
+    void studio.#midi.connectIfAllowed();
+    return studio;
+  }
+
+  private constructor(module: WebAssembly.Module) {
+    this.#module = module;
+    this.#session = new SessionCore(module);
+    this.#settings = this.#session.settingsJson();
+    this.view = this.#session.view;
+    this.catalog = this.#session.catalog();
+    this.#library = new Library({
+      name: () => this.view.project.name,
+      projectJson: () => this.#session.projectJson(),
+      settingsJson: () => this.#settings,
+      failed: () => this.#notify(NOT_SAVED),
+    });
+    this.#audio = new AudioHost(module, {
+      ready: () => this.#engineReady(),
+      tick: (events, status) => this.#engineTick(events, status),
+      lost: () => this.#engineLost(),
+      change: (audio) => {
+        this.audio = audio;
+        this.#changed();
+      },
+      instrumentReady: (id) => this.#update((session) => session.refreshInstrument(id)),
+      instrumentsChanged: () => this.#changed(),
+      idle: () => this.status.state === 'stopped' && this.status.voices === 0 && this.#touches.size === 0,
+    });
+    this.#midi = new MidiInputs(
+      {
+        message: (status, data1, data2) => this.#audio.send(packMidi(status, data1, data2)),
+        lost: () => this.#audio.send({ type: 'midiLost' }),
+        change: (link) => {
+          this.link = link;
+          this.#changed();
+        },
+      },
+      localStorage.getItem(PORT_KEY) ?? undefined,
+    );
+    this.link = this.#midi.link;
+    this.tuner = new TunerHost(module);
+    this.tuner.subscribe(() => this.#changed());
+    this.ai = new Ai(module, {
+      view: () => this.view,
+      dispatch: (action) => this.#dispatch(action),
+      notify: (notice) => this.#notify(notice),
+    });
+    document.addEventListener('visibilitychange', this.#saveWhenHidden);
+    window.addEventListener('pagehide', this.#saveNow);
+  }
+
+  // ------------------------------------------------------------------ state
+
+  /** `listener` runs after `view`, `link` or `audio` was replaced. Returns how to stop that. */
+  subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  };
+
+  /** Recorded instruments that were asked for so far, by id. Until one is ready a modelled voice plays. */
+  get instruments(): ReadonlyMap<string, InstrumentState> {
+    return this.#audio.instruments.states;
+  }
+
+  /** Where to draw the playhead right now: `status.tick`, gliding between snapshots. */
+  playheadTick(): number {
+    const { tempo, cycle } = this.view.project;
+    return this.#playhead.read(this.status, tempo, cycle, performance.now() / 1000);
+  }
+
+  dispatch(action: Action): void {
+    if (NEED_SOUND.has(action.type) && this.audio.state !== 'running') {
+      void this.start().then(() => {
+        if (this.audio.state === 'running') this.#dispatch(action);
+      });
+    } else {
+      this.#dispatch(action);
+    }
+  }
+
+  // ------------------------------------------------------------------ sound and guitar
+
+  /**
+   * Start sound and look for the guitar. Must be called from a tap or key press the first time.
+   * Never rejects: `audio` and `link` tell how it went. Harmless when already running.
+   */
+  start(): Promise<void> {
+    // Not awaited: the user may take their time over the browser's MIDI question.
+    void this.#midi.connect();
+    return this.#audio.start();
+  }
+
+  choosePort(id: string | null): void {
+    if (id === null) localStorage.removeItem(PORT_KEY);
+    else localStorage.setItem(PORT_KEY, id);
+    this.#midi.choose(id);
+  }
+
+  /** `id` identifies the finger, e.g. `event.pointerId`. `string` is 1..=6, or 0 for none. */
+  touchOn(id: number, key: number, vel: number, string = 0): void {
+    if (this.audio.state === 'off') void this.start();
+    this.#touches.set(id, { key, vel, string, semis: 0 });
+    this.#audio.send({ type: 'touchOn', id, key, vel, string });
+  }
+  touchBend(id: number, semis: number): void {
+    const touch = this.#touches.get(id);
+    if (!touch) return;
+    touch.semis = semis;
+    this.#audio.send({ type: 'touchBend', id, semis });
+  }
+  touchOff(id: number): void {
+    if (this.#touches.delete(id)) this.#audio.send({ type: 'touchOff', id });
+  }
+
+  /** Hear the armed track's sound without picking up the guitar. */
+  playDemo(): void {
+    this.stopDemo();
+    if (this.audio.state === 'off') void this.start();
+    const after = (secs: number, act: () => void) => {
+      const timer = setTimeout(() => {
+        this.#demo.delete(timer);
+        act();
+      }, secs * 1000);
+      this.#demo.add(timer);
+    };
+    for (const [i, [at, secs, key, vel]] of DEMO.entries()) {
+      const id = FIRST_DEMO_ID + i;
+      after(at, () => this.touchOn(id, key, vel));
+      after(at + secs, () => this.touchOff(id));
+    }
+  }
+  stopDemo(): void {
+    for (const timer of this.#demo) clearTimeout(timer);
+    this.#demo.clear();
+    for (const i of DEMO.keys()) this.touchOff(FIRST_DEMO_ID + i);
+  }
+
+  // ------------------------------------------------------------------ tuner
+
+  /**
+   * Show the tuner. Playing is not heard until it is closed. For the microphone, call it from a tap;
+   * without a source it listens to the same one as last time.
+   */
+  openTuner(source: TunerSource = this.tuner.state.source): void {
+    if (source === 'guitar' && this.audio.state === 'off') void this.start();
+    void this.tuner.open(source);
+    if (!this.view.tuner) this.#dispatch({ type: 'setTuner', open: true });
+  }
+  closeTuner(): void {
+    this.#dispatch({ type: 'setTuner', open: false });
+  }
+
+  chordName(keys: readonly number[]): string | null {
+    const cacheKey = keys.join();
+    if (cacheKey !== this.#lastChord.keys) {
+      const name = this.#try((session) => session.chordName(keys)) ?? null;
+      this.#lastChord = { keys: cacheKey, name };
+    }
+    return this.#lastChord.name;
+  }
+
+  /** Where to show a key that did not come from a string, with the current tuning. */
+  placeOnNeck(key: number, nearFret = 5): { string: number; fret: number } | null {
+    return this.#try((session) => session.placeOnNeck(key, nearFret)) ?? null;
+  }
+
+  // ------------------------------------------------------------------ files
+
+  saveFile(): void {
+    download(this.#file('roadie.json'), this.#session.projectJson(), 'application/json');
+  }
+  /** A file that is not a song leaves the open one alone and says so in `view.notice`. */
+  async openFile(file: File): Promise<void> {
+    if (file.size > LARGEST_FILE) return this.#notify(TOO_LARGE);
+    this.#dispatch({ type: 'loadProject', json: await file.text() });
+  }
+  /** Own sounds as a file to give to someone else; all of them unless some are named. */
+  shareSounds(ids: readonly string[] = []): void {
+    const { mySounds } = this.view;
+    if (mySounds.length === 0) return this.#notify('There is no sound of your own to share yet.');
+    const only = ids.length === 1 ? mySounds.find((sound) => sound.id === ids[0]) : undefined;
+    download(fileName(only?.name ?? 'My sounds', 'rhsound.json'), this.#session.soundsJson(ids), 'application/json');
+  }
+  /** Add the sounds of such a file to My sounds. `view.notice` says how it went. */
+  async importSounds(file: File): Promise<void> {
+    if (file.size > LARGEST_FILE) return this.#notify(TOO_LARGE);
+    this.#dispatch({ type: 'importSounds', json: await file.text() });
+  }
+  exportMidi(): void {
+    download(this.#file('mid'), this.#session.exportMidi(), 'audio/midi');
+  }
+  /** Resolves when the download starts, which can take a while. Rejects with a readable message. */
+  async exportWav(): Promise<void> {
+    if (this.view.project.tracks.every((track) => track.regions.length === 0)) {
+      throw new Error('There is nothing in this song to export yet.');
+    }
+    const name = this.#file('wav');
+    const request: WavRequest = {
+      module: this.#module,
+      projectJson: this.#session.projectJson(),
+      sampleRate: WAV_SAMPLE_RATE,
+    };
+    download(name, await renderInWorker(request), 'audio/wav');
+  }
+
+  // ------------------------------------------------------------------ songs kept in this browser
+
+  /** Id of the open song. `listSaved` only has it once something in it was changed. */
+  get currentSong(): string {
+    return this.#library.current;
+  }
+  /** Newest first. */
+  listSaved(): Promise<SavedSong[]> {
+    return this.#library.list();
+  }
+  async openSaved(id: string): Promise<void> {
+    if (id === this.#library.current) return;
+    const json = await this.#library.load(id);
+    if (json === undefined) return this.#notify('That song is no longer there.');
+    this.#opening.begin(id);
+    this.#dispatch({ type: 'loadProject', json }, id);
+  }
+  /** Go on with a new song. The one that was held back stays in the list. */
+  dropHeldBack(): void {
+    this.heldBack = null;
+    this.#opening.forget();
+    void this.#library.forgetLast();
+    this.#changed();
+  }
+  /** The interface has given up. If a song was just opened, it is held back next time. */
+  broke(): void {
+    this.#opening.failed();
+  }
+  /** Deleting the open song keeps it open; it is saved again when it changes. */
+  deleteSaved(id: string): Promise<void> {
+    return this.#library.delete(id);
+  }
+
+  /** Save, stop the sound and let go of the guitar. */
+  async dispose(): Promise<void> {
+    document.removeEventListener('visibilitychange', this.#saveWhenHidden);
+    window.removeEventListener('pagehide', this.#saveNow);
+    this.#opening.dispose();
+    this.stopDemo();
+    this.tuner.dispose();
+    this.ai.dispose();
+    this.#midi.dispose();
+    this.#audio.dispose();
+    this.#listeners.clear();
+    await this.#library.close();
+  }
+
+  // ------------------------------------------------------------------ inside
+
+  /** `songId` is given when the action opens a song that is already saved under that id. */
+  #dispatch(action: Action, songId?: string): void {
+    const replacesSong = action.type === 'newProject' || action.type === 'loadProject';
+    if (replacesSong) void this.#library.flush();
+    if (this.#ownNotice) this.#notify(null);
+    if (action.type === 'setSoundRow') this.#soundRow = action;
+    const { revision } = this.view;
+    this.#update((session) => session.dispatch(action));
+    if (!replacesSong || this.view.revision === revision) return;
+    this.#library.startNew(songId);
+    this.heldBack = null;
+    if (!songId) this.#opening.begin(this.#library.current);
+    if (songId) void this.#library.remember();
+    else if (action.type === 'loadProject') this.#library.songChanged();
+  }
+
+  /** Let the session do something, then pass on its commands and show what changed. */
+  #update(f: (session: SessionCore) => Bytes | null): void {
+    const commands = this.#try(f);
+    if (commands) this.#audio.send({ type: 'commands', json: commands }, [commands.buffer]);
+    const before = this.view;
+    const view = this.#session.view;
+    // After a crash the session is a new one and has nothing in common with the old view.
+    if (view === before) return;
+    this.view = view;
+    if (view.project !== before.project) this.#library.songChanged();
+    if (view.project !== before.project || view.armed !== before.armed) {
+      this.#askForInstruments();
+      this.ai.songChanged();
+    }
+    if (view.input !== before.input) this.tuner.configure({ tuning: view.input.tuning });
+    if (view.tuner !== before.tuner) {
+      // A pedal or the frets can open and close it too.
+      if (view.tuner) void this.tuner.open(this.tuner.state.source);
+      else this.tuner.close();
+    }
+    if (view.input !== before.input || view.mappings !== before.mappings || view.mySounds !== before.mySounds) {
+      this.#settings = this.#try((session) => session.settingsJson()) ?? this.#settings;
+      this.#library.settingsChanged();
+    }
+    this.#changed();
+  }
+
+  /** Recordings the song needs, then those of the sounds before and after the current one. */
+  #askForInstruments(): void {
+    const needed = this.#try((session) => session.instrumentsNeeded()) ?? [];
+    const { project, armed, mySounds } = this.view;
+    const sounds = [...this.catalog.patches, ...mySounds];
+    const at = sounds.findIndex(({ id }) => id === project.tracks.find((track) => track.id === armed)?.patch.id);
+    const near = at < 0 ? [] : [sounds[(at + 1) % sounds.length]!, sounds.at(at - 1)!];
+    for (const { voice } of near.flatMap((sound) => sound.layers)) {
+      if (voice.type === 'sampled') needed.push(voice.instrument);
+    }
+    this.#audio.instruments.need([...new Set(needed)]);
+  }
+
+  /** A call the core refuses is a bug in the caller: log it. A crash costs only the undo history. */
+  #try<T>(f: (session: SessionCore) => T): T | undefined {
+    try {
+      return f(this.#session);
+    } catch (error) {
+      console.error(error);
+      if (error instanceof CoreCrash) this.#recover();
+      return undefined;
+    }
+  }
+
+  #recover(): void {
+    const song = JSON.stringify(this.view.project);
+    this.#session = this.#rebuild(song) ?? new SessionCore(this.#module);
+    this.view = this.#session.view;
+    this.#engineReady();
+    this.#notify(RESTORED);
+  }
+
+  #rebuild(song: string): SessionCore | null {
+    try {
+      const session = new SessionCore(this.#module);
+      session.loadSettings(this.#settings);
+      session.dispatch({ type: 'loadProject', json: song });
+      if (this.#soundRow) session.dispatch(this.#soundRow);
+      return session;
+    } catch (error) {
+      console.error('The song itself makes the core crash', error);
+      return null;
+    }
+  }
+
+  async #restore(): Promise<void> {
+    const { settings, project, held } = await this.#library.restore(this.#opening.suspect);
+    this.heldBack = held ?? null;
+    if (settings) this.#try((session) => session.loadSettings(settings));
+    if (project) {
+      this.#opening.begin(this.#library.current);
+      this.#try((session) => session.dispatch({ type: 'loadProject', json: project }));
+    }
+    this.view = this.#session.view;
+    this.#settings = this.#session.settingsJson();
+    this.tuner.configure({ tuning: this.view.input.tuning });
+    this.#askForInstruments();
+  }
+
+  /** Bring a new engine up to date, including keys held on the screen right now. */
+  #engineReady(): void {
+    this.#update((session) => session.fullSync());
+    for (const [id, { key, vel, string, semis }] of this.#touches) {
+      this.#audio.send({ type: 'touchOn', id, key, vel, string });
+      if (semis !== 0) this.#audio.send({ type: 'touchBend', id, semis });
+    }
+  }
+
+  #engineTick(events: Bytes | null, status: Float64Array | null): void {
+    if (events) this.#update((session) => session.events(events));
+    if (status) this.#setStatus(status);
+  }
+
+  /** The session learns that the transport stopped, and keeps what was recorded so far. */
+  #engineLost(): void {
+    const { tick } = this.status;
+    if (this.view.recording) {
+      const stopped = new TextEncoder().encode(JSON.stringify([{ type: 'recordStopped', tick: Math.round(tick) }]));
+      this.#update((session) => session.events(stopped));
+    }
+    const silent = new Float64Array(STATUS_LEN);
+    silent[1] = tick;
+    this.#setStatus(silent);
+  }
+
+  #setStatus(block: Float64Array): void {
+    readStatus(block, this.status);
+    this.#playhead.update(this.status.tick, performance.now() / 1000);
+    this.tuner.hearGuitar(block);
+    this.#update((session) => session.status(block));
+  }
+
+  /** Show a message the way the session shows its own. */
+  #notify(notice: string | null): void {
+    this.#ownNotice = notice !== null;
+    this.view = { ...this.view, notice };
+    this.#session.view = this.view;
+    this.#changed();
+  }
+
+  #changed(): void {
+    for (const listener of this.#listeners) listener();
+  }
+
+  #file(extension: string): string {
+    return fileName(this.view.project.name, extension);
+  }
+
+  #saveNow = (): void => void this.#library.flush();
+  #saveWhenHidden = (): void => {
+    if (document.visibilityState === 'hidden') this.#saveNow();
+  };
+}
+
+/** What an interface sees of a `Studio`. */
+export type StudioShape = { [K in keyof Studio]: Studio[K] };
+
+/** The studio of this page. There can be only one: it owns the sound output and the MIDI port. */
+let current: Pick<Studio, 'dispose'> | undefined;
+
+/** A guest has the same shape, which its class promises, but not the same insides. */
+async function asGuest(entry: Entry): Promise<Studio> {
+  const [module, { GuestStudio }] = await Promise.all([loadCore(), import('./jam/guest')]);
+  const guest = new GuestStudio(module, entry);
+  current = guest;
+  return guest as StudioShape as Studio;
+}
+
+/** Compiled once; the page, the worklet and the export worker each make their own instance. */
+async function loadCore(): Promise<WebAssembly.Module> {
+  const version = import.meta.env.PROD ? `?v=${__CORE_VERSION__}` : '';
+  const response = await fetch(`${import.meta.env.BASE_URL}roadie.wasm${version}`, { cache: 'no-cache' });
+  if (!response.ok || !response.headers.get('content-type')?.includes('wasm')) {
+    throw new Error('roadie.wasm is missing. Build it with "npm run wasm".');
+  }
+  return WebAssembly.compile(await response.arrayBuffer());
+}
+
+function renderInWorker(request: WavRequest): Promise<Bytes> {
+  const worker = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' });
+  return new Promise<Bytes>((resolve, reject) => {
+    const failed = (reason: unknown) => {
+      console.error('WAV export failed', reason);
+      reject(new Error('The song could not be turned into a WAV file.'));
+    };
+    worker.onerror = (event) => failed(event.message);
+    worker.onmessage = ({ data }: MessageEvent<WavReply>) => {
+      if ('wav' in data && data.wav.length > 0) resolve(data.wav);
+      else failed('error' in data ? data.error : 'the core returned nothing');
+    };
+    worker.postMessage(request);
+  }).finally(() => worker.terminate());
+}

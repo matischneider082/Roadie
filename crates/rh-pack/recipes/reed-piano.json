@@ -1,0 +1,39 @@
+{
+  "id": "reed-piano",
+  "name": "Reed electric piano",
+  "category": "keys",
+  "blurb": "Hollow and woody when touched lightly, growling when hit. For soul and funk chords, vintage pop and riffs that need an edge.",
+  "author": "Greg Sullivan, conversion by kinwie",
+  "licence": "CC BY 4.0, conversion CC BY 3.0",
+  "home": "https://github.com/sfzinstruments/GregSullivan.E-Pianos",
+  "credit": "Wurlitzer EP203W samples by Greg Sullivan (http://www.sullivang.net/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); SFZ/FLAC conversion by kinwie (https://github.com/sfzinstruments/GregSullivan.E-Pianos), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Retuned and edited.",
+  "sources": [
+    {
+      "github": "sfzinstruments/GregSullivan.E-Pianos",
+      "commit": "8c3e581acda3594b553948ff0222d4f84a698376",
+      "files": "Wurlitzer EP200/Samples/*.flac"
+    }
+  ],
+  "maps": [
+    {
+      "files": "/(?<note>[a-g]b?\\d)(?<layer>pp|mp|ff|f)\\.flac$",
+      "layers": ["pp", "mp", "f", "ff"],
+      "splits": [55, 80, 104]
+    }
+  ],
+  "leaveOut": ["db5pp"],
+  "fixes": [
+    { "files": "/g5", "tone": [{ "kind": "lowCut", "hz": 160 }, { "kind": "lowCut", "hz": 160 }] },
+    { "files": "/db6", "tone": [{ "kind": "lowCut", "hz": 200 }, { "kind": "lowCut", "hz": 200 }] },
+    { "files": "/ab6", "tone": [{ "kind": "lowCut", "hz": 250 }, { "kind": "lowCut", "hz": 250 }] }
+  ],
+  "sound": {
+    "rangeDb": 15,
+    "evenReach": 9,
+    "evenRing": 0.6,
+    "evenTone": 0.5,
+    "tone": [{ "kind": "bell", "hz": 50, "db": -36, "octaves": 0.08 }]
+  },
+  "releaseSecs": 0.26,
+  "sizeMb": 10
+}

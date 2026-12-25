@@ -1,0 +1,669 @@
+//! Edits: actions that change the document and can be undone.
+//!
+//! [`apply`] is a plain function on a [`Project`]. It either makes the whole change or leaves the
+//! project untouched. Undo and the engine are handled by the caller, which compares before and after.
+
+use crate::{
+    grooves,
+    history::MergeKey,
+    notes, overdub,
+    regions::{self, *},
+    repair,
+    sanitize::sanitize,
+    sounds,
+};
+use rh_model::*;
+use std::{collections::HashMap, ops::Range};
+
+pub struct Done {
+    /// For the undo button.
+    pub label: &'static str,
+    pub merge: Option<MergeKey>,
+    /// Hand the guitar to this track.
+    pub arm: Option<TrackId>,
+}
+
+/// Why nothing happened.
+pub enum Refusal {
+    /// A stale id or a pointless value.
+    Ignored,
+    /// Something the user should be told.
+    Because(String),
+}
+
+type Outcome = Result<Done, Refusal>;
+
+fn done(label: &'static str) -> Outcome {
+    Ok(Done {
+        label,
+        merge: None,
+        arm: None,
+    })
+}
+
+fn merging(label: &'static str, key: MergeKey) -> Outcome {
+    Ok(Done {
+        label,
+        merge: Some(key),
+        arm: None,
+    })
+}
+
+/// Drags that cut into their surroundings. Each step of such a gesture starts again from the
+/// project as it was before the drag, so that passing over a region does not eat it.
+pub fn drag_key(action: &Action) -> Option<MergeKey> {
+    match *action {
+        Action::MoveRegion { region, .. } => Some(MergeKey::Move(region)),
+        Action::ResizeRegion { region, .. } => Some(MergeKey::Resize(region)),
+        Action::TrimRegionStart { region, .. } => Some(MergeKey::Trim(region)),
+        _ => None,
+    }
+}
+
+/// `armed` is the track the player is on; drummer patterns prefer it when it is a drum track.
+/// `mine` are the player's own sounds.
+pub fn apply(p: &mut Project, action: Action, armed: Option<TrackId>, mine: &[Patch]) -> Outcome {
+    match action {
+        Action::RenameProject { name } => {
+            p.name = repair::name(&name, "Untitled");
+            merging("Rename song", MergeKey::ProjectName)
+        }
+        Action::SetTempo { bpm } => {
+            p.tempo = repair::tempo(bpm, p.tempo);
+            merging("Change tempo", MergeKey::Tempo)
+        }
+        Action::SetTimeSig { sig } => {
+            p.time_sig = repair::time_sig(sig);
+            merging("Change time signature", MergeKey::TimeSig)
+        }
+        Action::SetCycle { cycle } => {
+            let was_on =
+                std::mem::replace(&mut p.cycle, repair::cycle(cycle, p.time_sig.bar_ticks())).on;
+            match (was_on, p.cycle.on) {
+                (false, true) => done("Turn on cycle"),
+                (true, false) => done("Turn off cycle"),
+                _ => merging("Change cycle", MergeKey::Cycle),
+            }
+        }
+        Action::SetMetronome { metronome } => {
+            let old = p.metronome;
+            p.metronome = repair::metronome(metronome, old);
+            if p.metronome
+                == (Metronome {
+                    volume: p.metronome.volume,
+                    ..old
+                })
+            {
+                merging("Change click", MergeKey::ClickVolume)
+            } else {
+                done("Change click")
+            }
+        }
+        Action::SetMaster { volume } => {
+            p.master_volume = repair::within(volume, 0.0, 1.0, p.master_volume);
+            merging("Change main volume", MergeKey::Master)
+        }
+
+        Action::AddTrack { preset } => add_track(p, known(mine, &preset)?),
+        Action::DuplicateTrack { track } => duplicate_track(p, track),
+        Action::DeleteTrack { track } => {
+            let i = track_index(p, track)?;
+            p.tracks.remove(i);
+            done("Delete track")
+        }
+        Action::RenameTrack { track, name } => {
+            let track = track_mut(p, track)?;
+            track.name = repair::name(&name, &track.patch.name);
+            merging("Rename track", MergeKey::TrackName(track.id))
+        }
+        Action::MoveTrack { track, to_index } => {
+            let from = track_index(p, track)?;
+            let track = p.tracks.remove(from);
+            p.tracks
+                .insert((to_index as usize).min(p.tracks.len()), track);
+            done("Move track")
+        }
+        Action::SetPreset { track, preset } => set_sound(
+            track_mut(p, track)?,
+            known(mine, &preset)?,
+            MergeKey::Preset,
+        ),
+        Action::StepPreset { track, offset } => {
+            let track = track_mut(p, track)?;
+            let patch = sounds::step(mine, &track.patch, offset).ok_or(Refusal::Ignored)?;
+            set_sound(track, patch.clone(), MergeKey::Preset)
+        }
+        Action::SetSound { track, patch } => {
+            set_sound(track_mut(p, track)?, sanitize(patch), MergeKey::Sound)
+        }
+        Action::SetMacro {
+            track,
+            index,
+            value,
+        } => {
+            let track = track_mut(p, track)?;
+            let slot = track
+                .patch
+                .macros
+                .get_mut(index as usize)
+                .ok_or(Refusal::Ignored)?;
+            *slot = repair::within(value, 0.0, 1.0, *slot);
+            // The same key as for the whole sound: two knobs turned at once are one step.
+            merging("Change sound", MergeKey::Sound(track.id))
+        }
+        Action::SetMix { track, mix } => set_mix(track_mut(p, track)?, mix),
+
+        Action::AddRegion { track, start, len } => add_region(p, track, start, len),
+        Action::MoveRegion {
+            region,
+            to_track,
+            start,
+        } => move_region(p, region, to_track, start),
+        Action::ResizeRegion { region, len } => {
+            let (regions, i) = region_place(p, region)?;
+            let limit = regions.get(i + 1).map_or(MAX_TICK, |r| r.start) - regions[i].start;
+            regions[i].len = len.clamp(MIN_REGION.min(limit), limit);
+            merging("Resize region", MergeKey::Resize(region))
+        }
+        Action::TrimRegionStart { region, start } => trim_start(p, region, start),
+        Action::SplitRegion { region, at } => split_region(p, region, at),
+        Action::DuplicateRegion { region } => duplicate_region(p, region),
+        Action::DeleteRegion { region } => {
+            let (regions, i) = region_place(p, region)?;
+            regions.remove(i);
+            done("Delete region")
+        }
+        Action::MuteRegion { region, muted } => {
+            region_mut(p, region)?.muted = muted;
+            done(if muted {
+                "Mute region"
+            } else {
+                "Unmute region"
+            })
+        }
+        Action::QuantizeRegion { region, quantize } => {
+            let region = region_mut(p, region)?;
+            region.quantize = repair::quantize(quantize, region.quantize);
+            merging("Tidy timing", MergeKey::Quantize(region.id))
+        }
+        Action::TransposeRegion { region, semitones } => transpose(p, region, semitones),
+        Action::AddGroove {
+            groove,
+            start,
+            bars,
+        } => add_groove(p, &groove, start, bars, armed),
+
+        Action::AddNote { region, note } => add_note(p, region, note),
+        Action::UpdateNotes { region, notes } => update_notes(p, region, notes),
+        Action::DeleteNotes { region, notes } => {
+            let region = region_mut(p, region)?;
+            region.notes.retain(|n| !notes.contains(&n.id));
+            done("Delete notes")
+        }
+
+        Action::TidyTrack {
+            track,
+            from,
+            to,
+            tidy,
+            copy,
+        } => tidy_track(p, track, from..to, repair::tidy(tidy), copy, armed),
+        Action::EditNotes { track, edits } => {
+            let i = track_index(p, track)?;
+            // One wrong edit takes back all of them.
+            let mut track = p.tracks[i].clone();
+            notes::edit(&mut track, &edits)?;
+            p.tracks[i] = track;
+            done("Edit notes")
+        }
+        Action::AddPart {
+            name,
+            patch,
+            notes,
+            mute,
+        } => add_part(p, &name, sanitize(*patch), notes, mute, armed),
+        Action::SetTrack { track, name, mix } => set_track(track_mut(p, track)?, &name, mix),
+        _ => Err(Refusal::Ignored),
+    }
+}
+
+// ---------------------------------------------------------------- finding things
+
+fn track_index(p: &Project, id: TrackId) -> Result<usize, Refusal> {
+    p.tracks
+        .iter()
+        .position(|t| t.id == id)
+        .ok_or(Refusal::Ignored)
+}
+
+fn track_mut(p: &mut Project, id: TrackId) -> Result<&mut Track, Refusal> {
+    p.tracks
+        .iter_mut()
+        .find(|t| t.id == id)
+        .ok_or(Refusal::Ignored)
+}
+
+/// The regions a region sits among, and its index there.
+fn region_place(p: &mut Project, id: RegionId) -> Result<(&mut Vec<Region>, usize), Refusal> {
+    p.tracks
+        .iter_mut()
+        .find_map(|t| {
+            let i = t.regions.iter().position(|r| r.id == id)?;
+            Some((&mut t.regions, i))
+        })
+        .ok_or(Refusal::Ignored)
+}
+
+fn region_mut(p: &mut Project, id: RegionId) -> Result<&mut Region, Refusal> {
+    region_place(p, id).map(|(regions, i)| &mut regions[i])
+}
+
+fn known(mine: &[Patch], preset: &str) -> Result<Patch, Refusal> {
+    sounds::find(mine, preset)
+        .cloned()
+        .ok_or_else(|| Refusal::Because("That sound is not here any more.".into()))
+}
+
+// ---------------------------------------------------------------- tracks
+
+fn room_for_a_track(p: &Project) -> Result<(), Refusal> {
+    if p.tracks.len() < MAX_TRACKS {
+        return Ok(());
+    }
+    let text = format!("A song can hold {MAX_TRACKS} tracks. Delete one to make room.");
+    Err(Refusal::Because(text))
+}
+
+/// `base`, or `base 2`, `base 3` ... if tracks with that name exist.
+fn free_name(p: &Project, base: &str) -> String {
+    repair::free_name(base, |name| p.tracks.iter().any(|t| t.name == name))
+}
+
+/// Append a track with this sound. The caller has checked for room.
+pub fn push_track(p: &mut Project, patch: Patch) -> TrackId {
+    let id = Ids(&mut p.next_id).next();
+    let name = free_name(p, &patch.name);
+    p.tracks.push(Track {
+        id,
+        name,
+        patch,
+        mix: Mix::default(),
+        regions: vec![],
+    });
+    id
+}
+
+fn add_track(p: &mut Project, patch: Patch) -> Outcome {
+    room_for_a_track(p)?;
+    let id = push_track(p, patch);
+    Ok(Done {
+        label: "Add track",
+        merge: None,
+        arm: Some(id),
+    })
+}
+
+/// Append a track with a name of its own. `Err` says why there is no room.
+pub fn add_named_track(p: &mut Project, patch: Patch, name: &str) -> Result<TrackId, String> {
+    if let Err(Refusal::Because(why)) = room_for_a_track(p) {
+        return Err(why);
+    }
+    let name = free_name(p, name);
+    let id = push_track(p, patch);
+    if let Some(track) = p.tracks.last_mut() {
+        track.name = name;
+    }
+    Ok(id)
+}
+
+/// Put a copy of a track, changed or not, behind the one it was made from.
+fn insert_copy(p: &mut Project, i: usize, mut copy: Track) -> TrackId {
+    copy.name = free_name(p, &copy.name);
+    let mut ids = Ids(&mut p.next_id);
+    copy.id = ids.next();
+    copy.regions.iter_mut().for_each(|r| ids.renew(r));
+    let id = copy.id;
+    p.tracks.insert(i + 1, copy);
+    id
+}
+
+fn duplicate_track(p: &mut Project, id: TrackId) -> Outcome {
+    let i = track_index(p, id)?;
+    room_for_a_track(p)?;
+    let arm = Some(insert_copy(p, i, p.tracks[i].clone()));
+    Ok(Done {
+        label: "Duplicate track",
+        merge: None,
+        arm,
+    })
+}
+
+fn set_sound(track: &mut Track, patch: Patch, key: fn(TrackId) -> MergeKey) -> Outcome {
+    // A track the user has not named is called after its sound.
+    if track.name == track.patch.name {
+        track.name.clone_from(&patch.name);
+    }
+    track.patch = patch;
+    merging("Change sound", key(track.id))
+}
+
+fn set_track(track: &mut Track, name: &str, mix: Mix) -> Outcome {
+    let name = repair::name(name, &track.name);
+    let renamed = name != track.name;
+    track.name = name;
+    match (set_mix(track, mix), renamed) {
+        (Ok(_), true) => done("Change track"),
+        (Ok(what), false) => done(what.label),
+        (Err(_), true) => done("Rename track"),
+        (Err(why), false) => Err(why),
+    }
+}
+
+fn set_mix(track: &mut Track, mix: Mix) -> Outcome {
+    let old = track.mix;
+    let new = repair::mix(mix, old);
+    track.mix = new;
+    match (new.mute != old.mute, new.solo != old.solo) {
+        (true, _) => done(if new.mute {
+            "Mute track"
+        } else {
+            "Unmute track"
+        }),
+        (_, true) => done(if new.solo {
+            "Solo track"
+        } else {
+            "Unsolo track"
+        }),
+        _ if new.pan != old.pan => merging("Change pan", MergeKey::Pan(track.id)),
+        _ if new.volume != old.volume => merging("Change volume", MergeKey::Volume(track.id)),
+        // The same position again, in the middle of a drag.
+        _ => Err(Refusal::Ignored),
+    }
+}
+
+// ---------------------------------------------------------------- regions
+
+fn add_region(p: &mut Project, track: TrackId, start: Tick, len: Tick) -> Outcome {
+    let start = start.clamp(0, MAX_TICK - MIN_REGION);
+    let i = track_index(p, track)?;
+    let regions = &p.tracks[i].regions;
+    if regions
+        .iter()
+        .any(|r| overlaps(r, start, start + MIN_REGION))
+    {
+        return Err(Refusal::Because("There is already a region here.".into()));
+    }
+    let len = len.clamp(MIN_REGION, next_start(regions, start) - start);
+    let id = Ids(&mut p.next_id).next();
+    let track = &mut p.tracks[i];
+    insert(&mut track.regions, blank(id, &track.name, start, len));
+    done("Add region")
+}
+
+fn move_region(p: &mut Project, id: RegionId, to_track: TrackId, start: Tick) -> Outcome {
+    let to = track_index(p, to_track)?;
+    let (regions, i) = region_place(p, id)?;
+    let mut region = regions.remove(i);
+    region.start = start.clamp(0, MAX_TICK - region.len);
+    place(p, to, region);
+    merging("Move region", MergeKey::Move(id))
+}
+
+/// Put a region on a track, cutting away whatever is in its place.
+fn place(p: &mut Project, track: usize, region: Region) {
+    let regions = &mut p.tracks[track].regions;
+    carve(
+        regions,
+        region.start,
+        end(&region),
+        &mut Ids(&mut p.next_id),
+        |_| true,
+    );
+    insert(regions, region);
+}
+
+fn trim_start(p: &mut Project, id: RegionId, start: Tick) -> Outcome {
+    let mut next_id = p.next_id;
+    let (regions, i) = region_place(p, id)?;
+    let floor = i.checked_sub(1).map_or(0, |left| end(&regions[left]));
+    let region = &mut regions[i];
+    let latest = (end(region) - MIN_REGION).max(region.start);
+    move_start(region, start.clamp(floor, latest), &mut Ids(&mut next_id));
+    p.next_id = next_id;
+    merging("Trim region", MergeKey::Trim(id))
+}
+
+fn split_region(p: &mut Project, id: RegionId, at: Tick) -> Outcome {
+    let mut next_id = p.next_id;
+    let (regions, i) = region_place(p, id)?;
+    let region = &mut regions[i];
+    if at < region.start + MIN_REGION || at > end(region) - MIN_REGION {
+        return Err(Refusal::Because(
+            "Put the playhead inside the region to split it.".into(),
+        ));
+    }
+    let right = split(region, at - region.start, &mut Ids(&mut next_id));
+    regions.insert(i + 1, right);
+    p.next_id = next_id;
+    done("Split region")
+}
+
+fn duplicate_region(p: &mut Project, id: RegionId) -> Outcome {
+    let (regions, i) = region_place(p, id)?;
+    let mut copy = regions[i].clone();
+    copy.start = end(&copy);
+    if end(&copy) > MAX_TICK {
+        return Err(Refusal::Because("The song cannot get any longer.".into()));
+    }
+    Ids(&mut p.next_id).renew(&mut copy);
+    let track = p
+        .tracks
+        .iter()
+        .position(|t| t.regions.iter().any(|r| r.id == id));
+    place(p, track.ok_or(Refusal::Ignored)?, copy);
+    done("Duplicate region")
+}
+
+fn transpose(p: &mut Project, id: RegionId, semitones: i8) -> Outcome {
+    let on_drums = p
+        .tracks
+        .iter()
+        .any(|t| t.patch.category == Category::Drums && t.regions.iter().any(|r| r.id == id));
+    if on_drums {
+        return Err(Refusal::Because(
+            "Drums stay where they are: each key is a drum.".into(),
+        ));
+    }
+    region_mut(p, id)?.transpose = semitones.clamp(-48, 48);
+    merging("Transpose region", MergeKey::Transpose(id))
+}
+
+fn add_groove(
+    p: &mut Project,
+    groove: &str,
+    start: Tick,
+    bars: u16,
+    armed: Option<TrackId>,
+) -> Outcome {
+    let groove = grooves::find(groove)
+        .ok_or_else(|| Refusal::Because("That pattern is not part of this version.".into()))?;
+    let is_drums = |t: &&Track| t.patch.category == Category::Drums;
+    let playing_drums = p
+        .tracks
+        .iter()
+        .find(|t| Some(t.id) == armed)
+        .filter(is_drums);
+    let track = match playing_drums.or_else(|| p.tracks.iter().find(is_drums)) {
+        Some(t) => t.id,
+        None => {
+            room_for_a_track(p)?;
+            push_track(p, groove.patch())
+        }
+    };
+    let bar = p.time_sig.bar_ticks();
+    let start = bar_floor(start.clamp(0, MAX_TICK - bar), bar);
+    let bars = (bars.max(1) as Tick).min((MAX_TICK - start) / bar);
+    let mut region = blank(0, &groove.name, start, bars * bar);
+    region.notes = groove.notes(p.time_sig, bars);
+    Ids(&mut p.next_id).renew(&mut region);
+    let i = track_index(p, track)?;
+    place(p, i, region);
+    done("Add drummer")
+}
+
+// ---------------------------------------------------------------- whole parts
+
+/// `track` steps back for a new one, which gets the guitar if it was there.
+fn step_back(p: &mut Project, i: usize, armed: Option<TrackId>, new: TrackId) -> Option<TrackId> {
+    p.tracks[i].mix.mute = true;
+    (armed == Some(p.tracks[i].id)).then_some(new)
+}
+
+fn tidy_track(
+    p: &mut Project,
+    track: TrackId,
+    place: Range<Tick>,
+    tidy: Tidy,
+    copy: bool,
+    armed: Option<TrackId>,
+) -> Outcome {
+    let i = track_index(p, track)?;
+    if copy {
+        room_for_a_track(p)?;
+    }
+    let mut tidied = p.tracks[i].clone();
+    let place = place.start.clamp(0, MAX_TICK)..place.end.clamp(0, MAX_TICK);
+    notes::tidy(&mut tidied, p.tempo, place, &tidy)?;
+    let mut arm = None;
+    if copy {
+        tidied.mix.mute = false;
+        let new = insert_copy(p, i, tidied);
+        arm = step_back(p, i, armed, new);
+    } else {
+        p.tracks[i] = tidied;
+    }
+    Ok(Done {
+        label: "Tidy timing",
+        merge: None,
+        arm,
+    })
+}
+
+/// Far more than anybody writes at once, and few enough to play.
+const MAX_PART: usize = 10_000;
+
+fn add_part(
+    p: &mut Project,
+    name: &str,
+    patch: Patch,
+    new: Vec<NewNote>,
+    mute: Option<TrackId>,
+    armed: Option<TrackId>,
+) -> Outcome {
+    room_for_a_track(p)?;
+    let old = mute.map(|id| track_index(p, id)).transpose()?;
+    let bar = p.time_sig.bar_ticks();
+    let notes = new.into_iter().take(MAX_PART).map(|n| {
+        let mut note = Note {
+            id: 0,
+            start: n.start.clamp(0, MAX_TICK - bar),
+            len: n.len.max(notes::SHORTEST),
+            key: n.key,
+            vel: n.vel,
+            string: n.string,
+            bends: vec![],
+            expr: vec![],
+        };
+        repair::note(&mut note, MAX_TICK);
+        note
+    });
+    let mut notes: Vec<Note> = notes.collect();
+    regions::sort_notes(&mut notes);
+    // One finger to a key: written twice it is one note, and struck again it ends the one before.
+    notes.dedup_by(|again, note| {
+        let same = (again.start, again.key, again.string) == (note.start, note.key, note.string);
+        if same {
+            (note.len, note.vel) = (note.len.max(again.len), note.vel.max(again.vel));
+        }
+        same
+    });
+    notes::part_same_keys(&mut notes, |_, _| true);
+    let (Some(first), Some(to)) = (notes.first(), overdub::end_bar(&notes, bar)) else {
+        return Err(Refusal::Ignored);
+    };
+    let from = bar_floor(first.start, bar);
+    let name = repair::name(name, &patch.name);
+    let id = add_named_track(p, patch, &name).map_err(Refusal::Because)?;
+    let Some(mut track) = p.tracks.pop() else {
+        return Err(Refusal::Ignored);
+    };
+    let mut region = blank(0, &track.name, from, to - from);
+    notes.iter_mut().for_each(|n| n.start -= from);
+    region.notes = notes;
+    Ids(&mut p.next_id).renew(&mut region);
+    track.regions.push(region);
+    let mut arm = None;
+    if let Some(i) = old {
+        track.mix = Mix {
+            mute: false,
+            ..p.tracks[i].mix
+        };
+        arm = step_back(p, i, armed, id);
+        p.tracks.insert(i + 1, track);
+    } else {
+        p.tracks.push(track);
+    }
+    Ok(Done {
+        label: "Add part",
+        merge: None,
+        arm,
+    })
+}
+
+// ---------------------------------------------------------------- notes
+
+fn add_note(p: &mut Project, region: RegionId, new: NewNote) -> Outcome {
+    let id = p.next_id;
+    let region = region_mut(p, region)?;
+    if new.start < 0 || new.start >= region.len {
+        return Err(Refusal::Ignored);
+    }
+    let mut note = Note {
+        id,
+        // Tapping on a later repeat of a loop means the note it repeats.
+        start: new.start % region.content_len,
+        len: new.len.max(MIN_REGION / 2),
+        key: new.key,
+        vel: new.vel,
+        string: new.string,
+        bends: vec![],
+        expr: vec![],
+    };
+    repair::note(&mut note, region.content_len);
+    region.notes.push(note);
+    regions::sort_notes(&mut region.notes);
+    p.next_id += 1;
+    done("Add note")
+}
+
+fn update_notes(p: &mut Project, region: RegionId, notes: Vec<Note>) -> Outcome {
+    let region = region_mut(p, region)?;
+    // By id, as a drag may change thousands of notes many times a second.
+    let places: HashMap<_, _> = region
+        .notes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.id, i))
+        .collect();
+    let mut touched = vec![];
+    for mut new in notes {
+        if let Some(i) = places.get(&new.id) {
+            repair::note(&mut new, region.content_len);
+            touched.push(new.id);
+            region.notes[*i] = new;
+        }
+    }
+    regions::sort_notes(&mut region.notes);
+    touched.sort_unstable();
+    merging("Edit notes", MergeKey::Notes(region.id, touched))
+}

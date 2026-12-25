@@ -1,0 +1,359 @@
+{
+  "id": "studio-kit",
+  "name": "Studio kit",
+  "category": "drums",
+  "blurb": "A real kit played with sticks by a session drummer, dry and natural with an honest left and right. Fits most songs, from a light groove to a big chorus.",
+  "author": "Versilian Studios and Karoryfer Samples, played by Austin McMahon",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sfzinstruments/virtuosity_drums",
+  "credit": "Virtuosity Drums by Versilian Studios and Karoryfer Samples, played by Austin McMahon (CC0 1.0), https://github.com/sfzinstruments/virtuosity_drums; shaker made from Swirly Drums by Karoryfer Samples (CC0 1.0), https://github.com/sfzinstruments/karoryfer.swirly-drums",
+  "sources": [
+    {
+      "github": "sfzinstruments/virtuosity_drums",
+      "commit": "9f04cf9a734527edfbb0a4eee1f674e45bbf71bc",
+      "files": [
+        "Samples/oh/kick/oh_kick_snon_vl*.flac",
+        "Samples/kickmic/kick/kickmic_kick_snon_vl*.flac",
+        "Samples/oh/snare/oh_snare_center_vl*.flac",
+        "Samples/oh/snare/oh_snare_crossstick_vl*.flac",
+        "Samples/oh/snare/oh_snare_rimshot_vl*.flac",
+        "Samples/snaremic/snare/snaremic_snare_center_vl*.flac",
+        "Samples/snaremic/snare/snaremic_snare_crossstick_vl*.flac",
+        "Samples/snaremic/snare/snaremic_snare_rimshot_vl*.flac",
+        "Samples/oh/hh/oh_hh_closed_vl*.flac",
+        "Samples/oh/hh/oh_hh_half_vl*.flac",
+        "Samples/oh/hh/oh_hh_open_vl*.flac",
+        "Samples/oh/hh/oh_hh_pedal_vl*.flac",
+        "Samples/oh/ride/oh_ride_ride_vl*.flac",
+        "Samples/oh/ride/oh_ride_bell_vl*.flac",
+        "Samples/oh/crash/oh_crash_crash_vl*.flac",
+        "Samples/oh/htom/oh_htom_center_vl*.flac",
+        "Samples/oh/ltom/oh_ltom_center_vl*.flac"
+      ]
+    },
+    {
+      "github": "sfzinstruments/karoryfer.swirly-drums",
+      "commit": "c40dafe0011cb2e54c0c220ff0fa308a11fc60f5",
+      "files": "Samples/snare_stir/stir_dl*_rr1.wav"
+    }
+  ],
+  "maps": [
+    {
+      "files": "oh_(?<drum>kick)_snon_vl(?<layer>\\d)_rr(?<round>\\d)\\.flac$",
+      "layers": ["1", "2", "3", "4"],
+      "drums": { "kick": 36 },
+      "mix": {
+        "loudness": [-47, -25.5],
+        "mirror": true,
+        "mics": [
+          {
+            "swap": ["oh/kick/oh_", "kickmic/kick/kickmic_"],
+            "gainDb": -6,
+            "laterMs": 0.9,
+            "inverted": true
+          }
+        ],
+        "semitones": -2.5,
+        "cut": [0, 0.9],
+        "fallSecs": 0.75,
+        "tone": [
+          { "kind": "bell", "hz": 146, "db": -8, "octaves": 0.35 },
+          { "kind": "bell", "hz": 221, "db": -8, "octaves": 0.35 },
+          { "kind": "high", "hz": 1800, "db": 8 }
+        ]
+      }
+    },
+    {
+      "files": "oh_snare_(?<drum>crossstick)_vl(?<layer>2|6|10|14)\\.flac$",
+      "layers": ["2", "6", "10", "14"],
+      "drums": { "crossstick": 37 },
+      "mix": {
+        "loudness": [-54, -32],
+        "mirror": true,
+        "mics": [{ "swap": ["oh/snare/oh_", "snaremic/snare/snaremic_"], "laterMs": 1.8, "pan": -0.08 }],
+        "longestSecs": 0.8
+      }
+    },
+    {
+      "files": "oh_snare_(?<drum>crossstick)_vl(?<layer>4|8|12|16)\\.flac$",
+      "layers": ["4", "8", "12", "16"],
+      "drums": { "crossstick": 37 },
+      "mix": {
+        "loudness": [-54, -32],
+        "mirror": true,
+        "mics": [{ "swap": ["oh/snare/oh_", "snaremic/snare/snaremic_"], "laterMs": 1.8, "pan": -0.08 }],
+        "longestSecs": 0.8
+      }
+    },
+    {
+      "files": "oh_snare_(?<drum>center)_vl(?<layer>2|8|14|20|26|32)\\.flac$",
+      "layers": ["2", "8", "14", "20", "26", "32"],
+      "drums": { "center": 38 },
+      "mix": {
+        "loudness": [-53, -28.5],
+        "mirror": true,
+        "mics": [{ "swap": ["oh/snare/oh_", "snaremic/snare/snaremic_"], "laterMs": 1.8, "pan": -0.08 }]
+      }
+    },
+    {
+      "files": "oh_snare_(?<drum>center)_vl(?<layer>4|10|16|22|28|34)\\.flac$",
+      "layers": ["4", "10", "16", "22", "28", "34"],
+      "drums": { "center": 38 },
+      "mix": {
+        "loudness": [-53, -28.5],
+        "mirror": true,
+        "mics": [{ "swap": ["oh/snare/oh_", "snaremic/snare/snaremic_"], "laterMs": 1.8, "pan": -0.08 }]
+      }
+    },
+    {
+      "files": "oh_snare_(?<drum>center)_vl(?<layer>6|12|18|24|30|36)\\.flac$",
+      "layers": ["6", "12", "18", "24", "30", "36"],
+      "drums": { "center": 38 },
+      "mix": {
+        "loudness": [-53, -28.5],
+        "mirror": true,
+        "mics": [{ "swap": ["oh/snare/oh_", "snaremic/snare/snaremic_"], "laterMs": 1.8, "pan": -0.08 }]
+      }
+    },
+    {
+      "files": "oh_snare_(?<drum>rimshot)_vl(?<layer>2|6|10)\\.flac$",
+      "layers": ["2", "6", "10"],
+      "drums": { "rimshot": 40 },
+      "mix": {
+        "loudness": [-51, -26.5],
+        "mirror": true,
+        "mics": [{ "swap": ["oh/snare/oh_", "snaremic/snare/snaremic_"], "laterMs": 1.8, "pan": -0.08 }],
+        "crestDb": 16
+      }
+    },
+    {
+      "files": "oh_snare_(?<drum>rimshot)_vl(?<layer>4|8|12)\\.flac$",
+      "layers": ["4", "8", "12"],
+      "drums": { "rimshot": 40 },
+      "mix": {
+        "loudness": [-51, -26.5],
+        "mirror": true,
+        "mics": [{ "swap": ["oh/snare/oh_", "snaremic/snare/snaremic_"], "laterMs": 1.8, "pan": -0.08 }],
+        "crestDb": 16
+      }
+    },
+    {
+      "files": "oh_(?<drum>ltom)_center_vl(?<layer>2|6|10|14)\\.flac$",
+      "layers": ["2", "6", "10", "14"],
+      "drums": { "ltom": 41 },
+      "mix": { "loudness": [-45, -23.5], "mirror": true, "longestSecs": 2, "semitones": -3, "pan": 0.2 }
+    },
+    {
+      "files": "oh_(?<drum>ltom)_center_vl(?<layer>4|8|12|16)\\.flac$",
+      "layers": ["4", "8", "12", "16"],
+      "drums": { "ltom": 41 },
+      "mix": { "loudness": [-45, -23.5], "mirror": true, "longestSecs": 2, "semitones": -3, "pan": 0.2 }
+    },
+    {
+      "files": "oh_(?<drum>htom)_center_vl(?<layer>2|6|10|14)\\.flac$",
+      "layers": ["2", "6", "10", "14"],
+      "drums": { "htom": 48 },
+      "mix": { "loudness": [-45, -23.5], "mirror": true, "semitones": -2, "pan": -0.1 }
+    },
+    {
+      "files": "oh_(?<drum>htom)_center_vl(?<layer>4|8|12|16)\\.flac$",
+      "layers": ["4", "8", "12", "16"],
+      "drums": { "htom": 48 },
+      "mix": { "loudness": [-45, -23.5], "mirror": true, "semitones": -2, "pan": -0.1 }
+    },
+    {
+      "files": "oh_hh_(?<drum>closed)_vl(?<layer>\\d)_rr(?<round>\\d)\\.flac$",
+      "layers": ["1", "2", "3", "4"],
+      "drums": { "closed": 42 },
+      "mix": {
+        "loudness": [-58, -37.5],
+        "mirror": true,
+        "tone": [{ "kind": "lowCut", "hz": 180 }],
+        "crestDb": 17
+      }
+    },
+    {
+      "files": "oh_hh_(?<drum>pedal)_vl(?<layer>\\d)_rr(?<round>[12])\\.flac$",
+      "layers": ["1", "2", "3"],
+      "drums": { "pedal": 44 },
+      "mix": {
+        "loudness": [-57, -38],
+        "mirror": true,
+        "longestSecs": 0.8,
+        "attackDb": 22,
+        "tone": [{ "kind": "lowCut", "hz": 120 }, { "kind": "lowCut", "hz": 120 }]
+      }
+    },
+    {
+      "files": "oh_hh_(?<drum>open)_vl(?<layer>\\d)_rr1\\.flac$",
+      "layers": ["1", "2", "3", "4"],
+      "drums": { "open": 46 },
+      "mix": {
+        "loudness": [-51, -27.5],
+        "mirror": true,
+        "tone": [{ "kind": "lowCut", "hz": 180 }],
+        "crestDb": 17
+      }
+    },
+    {
+      "files": "oh_crash_(?<drum>crash)_vl(?<layer>\\d)_rr1\\.flac$",
+      "layers": ["1", "2", "3"],
+      "drums": { "crash": 49 },
+      "mix": {
+        "loudness": [-44.5, -23.5],
+        "mirror": true,
+        "tone": [{ "kind": "lowCut", "hz": 100 }],
+        "pan": 0.1
+      }
+    },
+    {
+      "files": "oh_crash_(?<drum>crash)_vl(?<layer>\\d)_rr1\\.flac$",
+      "layers": ["1", "2", "3"],
+      "drums": { "crash": 57 },
+      "mix": {
+        "loudness": [-44.5, -23.5],
+        "mirror": false,
+        "semitones": -2,
+        "longestSecs": 5,
+        "tone": [{ "kind": "lowCut", "hz": 100 }],
+        "pan": -0.1
+      }
+    },
+    {
+      "files": "oh_crash_(?<drum>crash)_vl(?<layer>\\d)_rr1\\.flac$",
+      "layers": ["1", "2", "3"],
+      "drums": { "crash": 55 },
+      "mix": {
+        "loudness": [-49, -29],
+        "mirror": false,
+        "semitones": 5,
+        "cut": [0, 1.4],
+        "fallSecs": 1.1,
+        "tone": [{ "kind": "lowCut", "hz": 200 }]
+      }
+    },
+    {
+      "files": "oh_ride_(?<drum>ride)_vl(?<layer>\\d)_rr(?<round>[12])\\.flac$",
+      "layers": ["1", "2", "3"],
+      "drums": { "ride": 51 },
+      "mix": {
+        "loudness": [-49.5, -31.5],
+        "mirror": true,
+        "tone": [{ "kind": "lowCut", "hz": 150 }],
+        "crestDb": 16
+      }
+    },
+    {
+      "files": "oh_ride_(?<drum>ride)_vl(?<layer>\\d)_rr(?<round>2)\\.flac$",
+      "layers": ["1", "2", "3"],
+      "drums": { "ride": 59 },
+      "mix": {
+        "loudness": [-49.5, -31.5],
+        "mirror": true,
+        "semitones": -2,
+        "longestSecs": 3,
+        "tone": [{ "kind": "lowCut", "hz": 150 }],
+        "crestDb": 16
+      }
+    },
+    {
+      "files": "oh_ride_(?<drum>bell)_vl(?<layer>\\d)_rr1\\.flac$",
+      "layers": ["1", "2", "3"],
+      "drums": { "bell": 53 },
+      "mix": {
+        "loudness": [-48.5, -28],
+        "mirror": true,
+        "tone": [{ "kind": "lowCut", "hz": 150 }],
+        "crestDb": 16
+      }
+    },
+    {
+      "files": "oh_hh_(?<drum>half)_vl(?<layer>\\d)_rr(?<round>[12])\\.flac$",
+      "layers": ["1", "2", "3", "4"],
+      "drums": { "half": 54 },
+      "mix": {
+        "loudness": [-56.5, -34.5],
+        "mirror": false,
+        "semitones": 6,
+        "cut": [0, 0.4],
+        "fallSecs": 0.36,
+        "tone": [{ "kind": "lowCut", "hz": 2200 }, { "kind": "lowCut", "hz": 2200 }]
+      }
+    },
+    {
+      "files": "(?<drum>stir)_dl(?<layer>[1-4])_rr1\\.wav$",
+      "layers": ["1", "2", "3", "4"],
+      "drums": { "stir": 70 },
+      "mix": {
+        "loudness": [-50.5, -31],
+        "pan": 0.25,
+        "cut": [0.5, 0.15],
+        "riseSecs": 0.025,
+        "fallSecs": 0.125,
+        "tone": [
+          { "kind": "lowCut", "hz": 2500 },
+          { "kind": "lowCut", "hz": 2500 },
+          { "kind": "high", "hz": 6500, "db": 6 }
+        ],
+        "semitones": 4
+      }
+    },
+    {
+      "files": "(?<drum>stir)_dl(?<layer>[1-4])_rr1\\.wav$",
+      "layers": ["1", "2", "3", "4"],
+      "drums": { "stir": 70 },
+      "mix": {
+        "loudness": [-50.5, -31],
+        "pan": 0.25,
+        "cut": [1.9, 0.15],
+        "riseSecs": 0.025,
+        "fallSecs": 0.125,
+        "tone": [
+          { "kind": "lowCut", "hz": 2500 },
+          { "kind": "lowCut", "hz": 2500 },
+          { "kind": "high", "hz": 6500, "db": 6 }
+        ],
+        "semitones": 4
+      }
+    },
+    {
+      "files": "(?<drum>stir)_dl(?<layer>[1-4])_rr1\\.wav$",
+      "layers": ["1", "2", "3", "4"],
+      "drums": { "stir": 70 },
+      "mix": {
+        "loudness": [-50.5, -31],
+        "pan": 0.25,
+        "cut": [2.8, 0.15],
+        "riseSecs": 0.025,
+        "fallSecs": 0.125,
+        "tone": [
+          { "kind": "lowCut", "hz": 2500 },
+          { "kind": "lowCut", "hz": 2500 },
+          { "kind": "high", "hz": 6500, "db": 6 }
+        ],
+        "semitones": 4
+      }
+    },
+    {
+      "files": "(?<drum>stir)_dl(?<layer>[1-4])_rr1\\.wav$",
+      "layers": ["1", "2", "3", "4"],
+      "drums": { "stir": 70 },
+      "mix": {
+        "loudness": [-50.5, -31],
+        "pan": 0.25,
+        "cut": [4.4, 0.15],
+        "riseSecs": 0.025,
+        "fallSecs": 0.125,
+        "tone": [
+          { "kind": "lowCut", "hz": 2500 },
+          { "kind": "lowCut", "hz": 2500 },
+          { "kind": "high", "hz": 6500, "db": 6 }
+        ],
+        "semitones": 4
+      }
+    }
+  ],
+  "sound": { "longestSecs": 6 },
+  "chokes": [[42, 44, 46]],
+  "sizeMb": 40
+}

@@ -1,0 +1,34 @@
+{
+  "id": "pianet",
+  "name": "Mellow reed piano",
+  "category": "keys",
+  "blurb": "Plucked reeds, rounder and gentler than the other electric pianos. For mellow chords under a voice and dreamy arpeggios.",
+  "author": "Greg Sullivan, conversion by kinwie",
+  "licence": "CC BY 4.0, conversion CC BY 3.0",
+  "home": "https://github.com/sfzinstruments/GregSullivan.E-Pianos",
+  "credit": "Hohner Pianet T samples by Greg Sullivan (http://www.sullivang.net/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); SFZ/FLAC conversion by kinwie (https://github.com/sfzinstruments/GregSullivan.E-Pianos), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Edited.",
+  "sources": [
+    {
+      "github": "sfzinstruments/GregSullivan.E-Pianos",
+      "commit": "8c3e581acda3594b553948ff0222d4f84a698376",
+      "files": "Pianet T/Samples/*.flac"
+    }
+  ],
+  "maps": [
+    {
+      "files": "/(?<key>\\d+)_[A-G]#?\\d_(?<layer>P|FF)\\.flac$",
+      "layers": ["P", "FF"],
+      "splits": [82]
+    },
+    { "files": "/(?<key>\\d+)_[A-G]#?\\d_release\\.flac$", "part": "release", "gainDb": -8 }
+  ],
+  "sound": {
+    "looping": "none",
+    "longestSecs": 30,
+    "rangeDb": 11,
+    "evenRing": 0.6,
+    "evenTone": 0.3
+  },
+  "releaseSecs": 0.24,
+  "sizeMb": 20
+}

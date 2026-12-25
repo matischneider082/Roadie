@@ -1,0 +1,58 @@
+[
+  {
+    "id": "slow-soul-kit",
+    "name": "Slow Soul Kit",
+    "category": "drums",
+    "blurb": "Brushes and a soft kick for slow, late songs.",
+    "layers": [
+      { "voice": { "type": "drums", "kit": "brushes", "tune": 0.5, "damp": 0.4 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "shape": { "amp": "none", "low": 0.06, "mid": 0, "midHz": 900, "high": 0, "squash": 0.18, "room": 0.38, "width": 0.56 },
+    "motion": "none",
+    "macros": [0.5, 0, 0, 0.25, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 1, "expression": 0 },
+    "gainDb": 2.2
+  },
+  {
+    "id": "studio-kit",
+    "name": "Studio Kit",
+    "category": "drums",
+    "blurb": "Dry, natural drums that suit most songs.",
+    "layers": [
+      { "voice": { "type": "drums", "kit": "studio", "tune": 0.5, "damp": 0.4 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "shape": { "amp": "none", "low": 0.05, "mid": 0, "midHz": 900, "high": 0.06, "squash": 0.2, "room": 0.32, "width": 0.55 },
+    "motion": "none",
+    "macros": [0.5, 0, 0, 0.12, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 1, "expression": 0 },
+    "gainDb": 1.9
+  },
+  {
+    "id": "vinyl-kit",
+    "name": "Vinyl Kit",
+    "category": "drums",
+    "blurb": "Dusty drums for lazy, laid-back beats.",
+    "layers": [
+      { "voice": { "type": "drums", "kit": "vinyl", "tune": 0.46, "damp": 0.45 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "shape": { "amp": "tape", "low": 0, "mid": 0, "midHz": 900, "high": 0, "squash": 0.3, "room": 0.2, "width": 0.5 },
+    "motion": "none",
+    "macros": [0.5, 0.45, 0, 0.08, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 1, "expression": 0 },
+    "gainDb": 1.4
+  },
+  {
+    "id": "machine-kit",
+    "name": "Machine Kit",
+    "category": "drums",
+    "blurb": "Clean drum machine for steady, modern grooves.",
+    "layers": [
+      { "voice": { "type": "drums", "kit": "machine", "tune": 0.5, "damp": 0.4 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "shape": { "amp": "none", "low": 0, "mid": 0, "midHz": 900, "high": 0, "squash": 0.12, "room": 0.08, "width": 0.5 },
+    "motion": "none",
+    "macros": [0.5, 0, 0, 0.12, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 1, "expression": 0 },
+    "gainDb": 2.7
+  }
+]

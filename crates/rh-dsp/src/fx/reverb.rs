@@ -1,0 +1,541 @@
+//! The room every track shares: a warm, dense chamber of about 2.2 seconds.
+//!
+//! ```text
+//! in -> low cut -> pre-delay -> diffusers -+-> spray of echoes ----------------(+)-> out
+//!                                          +-> network of sixteen lines -> taps --^
+//! ```
+//!
+//! What sets a good plate or chamber apart from a cheap one is how it starts and how evenly it ends.
+//!
+//! * **Start.** The diffusers smear every sound within a few milliseconds, and the *spray*, some
+//!   sixty echoes at random times with random signs, carries it on without a gap until the network
+//!   has filled up. No single echo sticks out.
+//! * **End.** Sixteen delay lines feed each other through a Hadamard matrix, with another diffuser
+//!   inside each loop, so echoes multiply with every pass. Every line loses treble faster than the
+//!   middle and a little bass too, and drifts slowly in length. That spreads the resonances so
+//!   thickly that none can be heard ringing.
+
+use super::parts::{add_echo, cubic, flush, sane, OnePole, Phase};
+use std::f32::consts::{FRAC_1_SQRT_2, TAU};
+
+const LINES: usize = 16;
+/// Line lengths in milliseconds, spread evenly by ratio and rounded to primes in `new`.
+const LENGTH_MS: [f32; LINES] = [
+    31.1, 89.7, 44.9, 69.1, 34.3, 83.3, 49.3, 63.7, 37.3, 77.7, 53.9, 58.7, 41.1, 73.1, 51.1, 61.3,
+];
+/// Diffusers inside the loops, in milliseconds, and their strength.
+const WASH_MS: [f32; LINES] = [
+    7.9, 4.3, 10.1, 5.9, 8.7, 3.7, 6.7, 9.3, 5.3, 11.3, 4.7, 7.3, 9.9, 6.1, 8.3, 5.1,
+];
+const WASH: f32 = 0.5;
+/// Seconds to fall by 60 dB: in the bass, in the middle, and at `BRIGHT_HZ`.
+const BASS_DECAY_SECS: f32 = 1.75;
+const DECAY_SECS: f32 = 2.3;
+const BRIGHT_DECAY_SECS: f32 = 1.0;
+/// Below here the bass decay takes over.
+const BASS_HZ: f32 = 240.0;
+const BRIGHT_HZ: f32 = 4_000.0;
+const PRE_DELAY_MS: f32 = 7.0;
+/// Diffusers: length left and right in milliseconds, and strength.
+const DIFFUSERS: [(f32, f32, f32); 5] = [
+    (1.13, 1.27, 0.7),
+    (2.77, 2.51, 0.7),
+    (4.19, 4.57, 0.68),
+    (6.83, 6.31, 0.62),
+    (9.71, 10.43, 0.56),
+];
+/// From this diffuser on the sides are blended, so each multiplies the echoes of both.
+const BLEND_FROM: usize = 2;
+/// The spray: echoes per ear, how long it lasts, and its level against the network.
+const SPRAY: usize = 36;
+const SPRAY_MS: f32 = 84.0;
+const SPRAY_LEVEL: f32 = 0.46;
+/// How far a line drifts, in milliseconds either way.
+const DRIFT_MS: f32 = 0.2;
+/// Frames worked on at once.
+const PART: usize = 32;
+/// The drift is recomputed this often and ramped in between.
+const CONTROL: usize = 32;
+const GAIN: f32 = 0.5;
+/// About -120 dB: below this the room is asleep.
+const SILENCE: f32 = 1e-6;
+
+/// Shared stereo reverb, fed by every track's Space send.
+pub struct Reverb {
+    entry: Entry,
+    spray: Spray,
+    room: Room,
+    top: [OnePole; 2],
+    top_coef: f32,
+    /// Samples since anything was audible.
+    quiet: usize,
+    asleep: bool,
+    /// Counts down while `reset` fades the tail.
+    fade: f32,
+    fade_step: f32,
+    fading: bool,
+}
+
+impl Reverb {
+    pub fn new(sample_rate: f32) -> Self {
+        Self {
+            entry: Entry::new(sample_rate),
+            spray: Spray::new(sample_rate),
+            room: Room::new(sample_rate),
+            top: Default::default(),
+            top_coef: OnePole::coef(sample_rate, 7_000.0),
+            quiet: 0,
+            asleep: true,
+            fade: 1.0,
+            fade_step: 1.0 / (0.005 * sample_rate),
+            fading: false,
+        }
+    }
+
+    /// Read the send buses, add the wet signal to `out_l` and `out_r`.
+    pub fn process_add(
+        &mut self,
+        send_l: &[f32],
+        send_r: &[f32],
+        out_l: &mut [f32],
+        out_r: &mut [f32],
+    ) {
+        let input = send_l.chunks(PART).zip(send_r.chunks(PART));
+        let output = out_l.chunks_mut(PART).zip(out_r.chunks_mut(PART));
+        for ((l, r), (out_l, out_r)) in input.zip(output) {
+            let loud = l.iter().chain(r).any(|x| sane(*x).abs() > SILENCE);
+            if self.asleep && !loud {
+                continue;
+            }
+            self.asleep = false;
+            let heard = self.process_part(l, r, out_l, out_r);
+            self.quiet = if loud || heard > SILENCE {
+                0
+            } else {
+                self.quiet + l.len()
+            };
+            // Longer than any gap between two echoes in the network.
+            if self.quiet > self.room.longest * 2 {
+                self.clear();
+            }
+        }
+    }
+
+    /// Returns the loudest sample of what it added.
+    fn process_part(
+        &mut self,
+        send_l: &[f32],
+        send_r: &[f32],
+        out_l: &mut [f32],
+        out_r: &mut [f32],
+    ) -> f32 {
+        let n = send_l.len();
+        let (mut l, mut r) = ([0.0; PART], [0.0; PART]);
+        for i in 0..n {
+            (l[i], r[i]) = self.entry.tick(sane(send_l[i]), sane(send_r[i]));
+        }
+        let mut early = [[0.0; PART]; 2];
+        self.spray.play([&l[..n], &r[..n]], &mut early);
+        let mut loudest = 0.0f32;
+        for i in 0..n {
+            let (a, b) = self.room.tick(l[i], r[i]);
+            if self.fading {
+                self.fade = (self.fade - self.fade_step).max(0.0);
+            }
+            let gain = GAIN * self.fade;
+            let a = self.top[0].low(a + early[0][i], self.top_coef) * gain;
+            let b = self.top[1].low(b + early[1][i], self.top_coef) * gain;
+            loudest = loudest.max(a.abs()).max(b.abs());
+            out_l[i] += a;
+            out_r[i] += b;
+        }
+        if self.fade == 0.0 {
+            self.clear();
+        }
+        loudest
+    }
+
+    /// Silence the room: the tail fades within about 5 ms of further processing.
+    pub fn reset(&mut self) {
+        self.fading = !self.asleep;
+    }
+
+    fn clear(&mut self) {
+        self.entry.clear();
+        self.spray.clear();
+        self.room.clear();
+        self.top = Default::default();
+        self.quiet = 0;
+        self.asleep = true;
+        self.fade = 1.0;
+        self.fading = false;
+    }
+}
+
+/// Tone, pre-delay and diffusion.
+struct Entry {
+    cut: [[OnePole; 2]; 2],
+    cut_coef: f32,
+    wait: [Ring; 2],
+    diffusers: [Diffuser; DIFFUSERS.len()],
+}
+
+struct Diffuser {
+    left: Ring,
+    right: Ring,
+    strength: f32,
+}
+
+impl Entry {
+    fn new(sample_rate: f32) -> Self {
+        let ring = |ms: f32| Ring::new(next_prime((ms * 0.001 * sample_rate) as usize));
+        Self {
+            cut: Default::default(),
+            cut_coef: OnePole::coef(sample_rate, 215.0),
+            wait: [ring(PRE_DELAY_MS), ring(PRE_DELAY_MS)],
+            diffusers: DIFFUSERS.map(|(l, r, strength)| Diffuser {
+                left: ring(l),
+                right: ring(r),
+                strength,
+            }),
+        }
+    }
+
+    #[inline]
+    fn tick(&mut self, l: f32, r: f32) -> (f32, f32) {
+        let mut x = [l, r];
+        for ((x, cut), wait) in x.iter_mut().zip(&mut self.cut).zip(&mut self.wait) {
+            let once = cut[0].high(*x, self.cut_coef);
+            *x = wait.swap(flush(cut[1].high(once, self.cut_coef)));
+        }
+        let [mut l, mut r] = x;
+        for (i, d) in self.diffusers.iter_mut().enumerate() {
+            l = d.left.diffuse(l, d.strength);
+            r = d.right.diffuse(r, d.strength);
+            if i >= BLEND_FROM {
+                (l, r) = ((l - r) * FRAC_1_SQRT_2, (l + r) * FRAC_1_SQRT_2);
+            }
+        }
+        (l, r)
+    }
+
+    fn clear(&mut self) {
+        self.cut = Default::default();
+        self.wait.iter_mut().for_each(Ring::clear);
+        for d in &mut self.diffusers {
+            d.left.clear();
+            d.right.clear();
+        }
+    }
+}
+
+/// Echoes at random times with random signs, louder first. Their number is what matters: each comes
+/// out of the diffusers as a small cloud already, and the clouds overlap.
+struct Spray {
+    /// Both inputs, each a power of two long.
+    memory: [Box<[f32]>; 2],
+    mask: usize,
+    at: usize,
+    /// Per ear: delay in frames, which input, and level.
+    echoes: [[(usize, usize, f32); SPRAY]; 2],
+}
+
+impl Spray {
+    fn new(sample_rate: f32) -> Self {
+        let mut dice = 0x2F6E_2B1Du32;
+        let mut unit = || {
+            dice ^= dice << 13;
+            dice ^= dice >> 17;
+            dice ^= dice << 5;
+            dice as f32 / u32::MAX as f32
+        };
+        let echoes = [0, 1].map(|ear: usize| {
+            std::array::from_fn(|i| {
+                // One echo somewhere in each of equally long stretches.
+                let part = (i as f32 + unit()) / SPRAY as f32;
+                let delay = (part * SPRAY_MS * 0.001 * sample_rate) as usize;
+                // Mostly the near side, some from across.
+                let input = if i % 3 == 2 { 1 - ear } else { ear };
+                let sign = if unit() < 0.5 { -1.0 } else { 1.0 };
+                // Hands over to the network, which takes this long to fill up.
+                let level = (1.0 - part * part) * (0.8 + 0.4 * unit());
+                (delay, input, sign * level * SPRAY_LEVEL)
+            })
+        });
+        let slots = ((SPRAY_MS * 0.001 * sample_rate) as usize + PART + 1).next_power_of_two();
+        Self {
+            memory: [(); 2].map(|_| vec![0.0; slots].into_boxed_slice()),
+            mask: slots - 1,
+            at: 0,
+            echoes,
+        }
+    }
+
+    fn play(&mut self, input: [&[f32]; 2], out: &mut [[f32; PART]; 2]) {
+        let n = input[0].len();
+        for (memory, x) in self.memory.iter_mut().zip(input) {
+            for (i, x) in x.iter().enumerate() {
+                memory[(self.at + i) & self.mask] = *x;
+            }
+        }
+        for (out, echoes) in out.iter_mut().zip(&self.echoes) {
+            for (delay, input, level) in echoes {
+                let from = self.at.wrapping_sub(*delay);
+                add_echo(&mut out[..n], &self.memory[*input & 1], from, *level);
+            }
+        }
+        self.at = (self.at + n) & self.mask;
+    }
+
+    fn clear(&mut self) {
+        self.memory.iter_mut().for_each(|m| m.fill(0.0));
+    }
+}
+
+/// A fixed whole-sample delay.
+struct Ring {
+    buf: Box<[f32]>,
+    at: usize,
+}
+
+impl Ring {
+    fn new(delay: usize) -> Self {
+        Self {
+            buf: vec![0.0; delay.max(1)].into_boxed_slice(),
+            at: 0,
+        }
+    }
+    #[inline]
+    fn swap(&mut self, x: f32) -> f32 {
+        let old = std::mem::replace(&mut self.buf[self.at], x);
+        self.at += 1;
+        if self.at == self.buf.len() {
+            self.at = 0;
+        }
+        old
+    }
+    /// All-pass: spreads a click into a cloud without colouring it.
+    #[inline]
+    fn diffuse(&mut self, x: f32, strength: f32) -> f32 {
+        let old = self.buf[self.at];
+        let new = flush(x - strength * old);
+        self.swap(new);
+        old + strength * new
+    }
+    fn clear(&mut self) {
+        self.buf.fill(0.0);
+    }
+}
+
+/// The feedback network.
+struct Room {
+    /// All lines side by side: sample `t` of line `i` is at `(t & mask) * LINES + i`.
+    memory: Box<[f32]>,
+    mask: usize,
+    at: usize,
+    length: [f32; LINES],
+    longest: usize,
+    /// Second place at which each line is heard, in whole samples.
+    halfway: [usize; LINES],
+    /// The diffusers inside the loops, laid out like `memory`.
+    wash: Box<[f32]>,
+    wash_mask: usize,
+    wash_length: [usize; LINES],
+    /// Loop gain per line, already scaled for the matrix.
+    gain: [f32; LINES],
+    /// Treble damping per line, and its state.
+    damp: [f32; LINES],
+    state: [f32; LINES],
+    /// Share of the bass taken away per pass, and the filter that finds it.
+    thin: [f32; LINES],
+    bass: [f32; LINES],
+    bass_coef: f32,
+    drift: Drift,
+}
+
+impl Room {
+    fn new(sample_rate: f32) -> Self {
+        let lengths = LENGTH_MS.map(|ms| next_prime((ms * 0.001 * sample_rate) as usize));
+        let longest = lengths.into_iter().max().unwrap_or(1);
+        let drift = Drift::new(sample_rate);
+        let slots = (longest + drift.reach + 8).next_power_of_two();
+        let wash_length = WASH_MS.map(|ms| next_prime((ms * 0.001 * sample_rate) as usize));
+        let wash_slots = (wash_length.into_iter().max().unwrap_or(1) + 2).next_power_of_two();
+        let decay = |secs: f32| -> [f32; LINES] {
+            // The diffuser inside makes each loop longer by its own length.
+            std::array::from_fn(|i| {
+                let loop_length = (lengths[i] + wash_length[i]) as f32;
+                10f32.powf(-3.0 * loop_length / (secs * sample_rate))
+            })
+        };
+        let (mid, bright) = (decay(DECAY_SECS), decay(BRIGHT_DECAY_SECS));
+        let bass = decay(BASS_DECAY_SECS);
+        let turn = (TAU * BRIGHT_HZ / sample_rate).cos();
+        Self {
+            memory: vec![0.0; slots * LINES].into_boxed_slice(),
+            mask: slots - 1,
+            at: 0,
+            length: lengths.map(|n| n as f32),
+            longest,
+            halfway: std::array::from_fn(|i| {
+                (lengths[i] as f32 * (0.38 + 0.3 * (i as f32 * 0.618_034).fract())) as usize
+            }),
+            wash: vec![0.0; wash_slots * LINES].into_boxed_slice(),
+            wash_mask: wash_slots - 1,
+            wash_length,
+            // A 16 x 16 Hadamard matrix keeps the energy when scaled by a quarter.
+            gain: mid.map(|g| g * 0.25),
+            damp: std::array::from_fn(|i| damping(bright[i] / mid[i], turn)),
+            state: [0.0; LINES],
+            thin: std::array::from_fn(|i| 1.0 - bass[i] / mid[i]),
+            bass: [0.0; LINES],
+            bass_coef: OnePole::coef(sample_rate, BASS_HZ),
+            drift,
+        }
+    }
+
+    #[inline]
+    fn tick(&mut self, l: f32, r: f32) -> (f32, f32) {
+        let offset = self.drift.tick();
+        let mut x = [0.0; LINES];
+        for i in 0..LINES {
+            let delay = self.length[i] + offset[i];
+            let whole = delay as usize;
+            let base = self.at.wrapping_sub(whole);
+            let tap = |k: usize| self.memory[(base.wrapping_sub(k) & self.mask) * LINES + i];
+            x[i] = cubic(tap(0), tap(1), tap(2), tap(3), delay - whole as f32);
+        }
+
+        let mut out = (0.0, 0.0);
+        for (i, v) in x.iter().enumerate() {
+            let row = self.at.wrapping_sub(self.halfway[i]) & self.mask;
+            let early = self.memory[row * LINES + i];
+            // Sign patterns with nothing in common, so left and right stay unrelated.
+            let flip = |bit: usize, x: f32| if (i >> bit) & 1 == 0 { x } else { -x };
+            out.0 += 0.8 * flip(0, *v) + 0.6 * flip(2, early);
+            out.1 += 0.8 * flip(1, *v) + 0.6 * flip(3, early);
+        }
+
+        for i in 0..LINES {
+            self.state[i] = flush(self.state[i] + (x[i] - self.state[i]) * self.damp[i]);
+            let y = self.state[i];
+            self.bass[i] = flush(self.bass[i] + (y - self.bass[i]) * self.bass_coef);
+            x[i] = (y - self.bass[i] * self.thin[i]) * self.gain[i];
+        }
+        hadamard(&mut x);
+        self.wash(&mut x);
+
+        self.at = (self.at + 1) & self.mask;
+        let row = &mut self.memory[self.at * LINES..][..LINES];
+        for (i, (slot, v)) in row.iter_mut().zip(x).enumerate() {
+            let input = if i & 1 == 0 { l } else { r };
+            *slot = flush(v + if i & 4 == 0 { input } else { -input } * 0.35);
+        }
+        out
+    }
+
+    /// One all-pass diffuser per line.
+    #[inline]
+    fn wash(&mut self, x: &mut [f32; LINES]) {
+        let old: [f32; LINES] = std::array::from_fn(|i| {
+            let row = self.at.wrapping_sub(self.wash_length[i]) & self.wash_mask;
+            self.wash[row * LINES + i]
+        });
+        let row = &mut self.wash[(self.at & self.wash_mask) * LINES..][..LINES];
+        for i in 0..LINES {
+            let new = flush(x[i] - WASH * old[i]);
+            row[i] = new;
+            x[i] = old[i] + WASH * new;
+        }
+    }
+
+    fn clear(&mut self) {
+        self.memory.fill(0.0);
+        self.wash.fill(0.0);
+        self.state = [0.0; LINES];
+        self.bass = [0.0; LINES];
+    }
+}
+
+/// Coefficient of a one-pole low-pass that is unity in the bass and `ratio` where `cos(w) = turn`.
+fn damping(ratio: f32, turn: f32) -> f32 {
+    let q = (ratio as f64).powi(2);
+    let b = 1.0 - q * turn as f64;
+    let pole = (b - (b * b - (1.0 - q).powi(2)).max(0.0).sqrt()) / (1.0 - q).max(1e-9);
+    1.0 - pole.clamp(0.0, 0.99) as f32
+}
+
+/// Sixteen slow, unrelated wobbles.
+struct Drift {
+    phase: [Phase; LINES],
+    turns: [f32; LINES],
+    now: [f32; LINES],
+    step: [f32; LINES],
+    left: usize,
+    depth: f32,
+    /// Largest offset in whole samples.
+    reach: usize,
+}
+
+impl Drift {
+    fn new(sample_rate: f32) -> Self {
+        let depth = DRIFT_MS * 0.001 * sample_rate;
+        let mut drift = Self {
+            phase: std::array::from_fn(|i| Phase((i as f32 * 0.618_034).fract())),
+            turns: std::array::from_fn(|i| {
+                (0.31 + 0.83 * (i as f32 * 0.381_966).fract()) * CONTROL as f32 / sample_rate
+            }),
+            now: [0.0; LINES],
+            step: [0.0; LINES],
+            left: 0,
+            depth,
+            reach: depth.ceil() as usize + 1,
+        };
+        drift.now = std::array::from_fn(|i| depth * (TAU * drift.phase[i].0).sin());
+        drift
+    }
+
+    #[inline]
+    fn tick(&mut self) -> &[f32; LINES] {
+        if self.left == 0 {
+            self.left = CONTROL;
+            for i in 0..LINES {
+                let goal = self.depth * (TAU * self.phase[i].step(self.turns[i])).sin();
+                self.step[i] = (goal - self.now[i]) / CONTROL as f32;
+            }
+        }
+        self.left -= 1;
+        for (now, step) in self.now.iter_mut().zip(&self.step) {
+            *now += step;
+        }
+        &self.now
+    }
+}
+
+/// Fast Walsh-Hadamard transform: every output is a signed sum of all inputs.
+#[inline]
+fn hadamard(x: &mut [f32; LINES]) {
+    let mut half = LINES / 2;
+    while half > 0 {
+        let mut start = 0;
+        while start < LINES {
+            for i in start..start + half {
+                let (a, b) = (x[i], x[i + half]);
+                x[i] = a + b;
+                x[i + half] = a - b;
+            }
+            start += 2 * half;
+        }
+        half /= 2;
+    }
+}
+
+fn next_prime(from: usize) -> usize {
+    let prime = |n: usize| {
+        n > 1
+            && (2..)
+                .take_while(|d| d * d <= n)
+                .all(|d| !n.is_multiple_of(d))
+    };
+    (from.max(2)..).find(|n| prime(*n)).unwrap_or(from)
+}

@@ -1,0 +1,192 @@
+[
+  {
+    "id": "flash-fm", "name": "Flash FM", "music": "Pop, electropop", "groove": "four-on-the-floor",
+    "sounds": [
+      { "preset": "neon-lift", "role": "chords", "hint": "Short chords off the beat" },
+      { "preset": "speedboat-lead", "role": "lead", "hint": "Long notes with a bend at the end" },
+      { "preset": "rubber-pulse", "role": "bass", "hint": "Octaves on the two low strings" }
+    ]
+  },
+  {
+    "id": "vice-city-fm", "name": "Vice City FM", "music": "80s pop", "groove": "eighties-snare",
+    "sounds": [
+      { "preset": "sunset-brass", "role": "chords", "hint": "Big chords, held until they open up" },
+      { "preset": "glass-causeway", "role": "chords", "hint": "Let every chord ring like a bell" },
+      { "preset": "chorus-coast", "role": "lead", "hint": "Slow arpeggios, one note per string" },
+      { "preset": "night-drive-bass", "role": "bass", "hint": "Steady eighths, palm near the bridge" }
+    ]
+  },
+  {
+    "id": "v-rock", "name": "V-Rock", "music": "Classic rock", "groove": "straight-pop",
+    "sounds": [
+      { "preset": "arena-crunch", "role": "chords", "hint": "Power chords; dig in for the chorus" },
+      { "preset": "highway-organ", "role": "lead", "hint": "Hold two notes and let them growl" },
+      { "preset": "round-bass", "role": "bass", "hint": "Root notes, locked to the kick" }
+    ]
+  },
+  {
+    "id": "the-chamber-106-6", "name": "The Chamber 106.6", "music": "Metal", "groove": "double-kick",
+    "sounds": [
+      { "preset": "iron-hall", "role": "chords", "hint": "Palm mutes on the low strings" },
+      { "preset": "arena-crunch", "role": "lead", "hint": "Solos high up the neck, wide bends" },
+      { "preset": "grinder-bass", "role": "bass", "hint": "The same riff, an octave below" }
+    ]
+  },
+  {
+    "id": "gloriana-blues-radio", "name": "Gloriana Blues Radio", "music": "Blues", "groove": "blues-shuffle",
+    "sounds": [
+      { "preset": "porch-light", "role": "lead", "hint": "Bend up, wait, then answer yourself" },
+      { "preset": "juke-upright", "role": "chords", "hint": "Shuffle chords on the middle strings" },
+      { "preset": "reed-harp", "role": "lead", "hint": "Short wails between the sung lines" },
+      { "preset": "baby-upright", "role": "bass", "hint": "Walk up and down, one note a beat" }
+    ]
+  },
+  {
+    "id": "back-country-radio", "name": "Back Country Radio", "music": "Country", "groove": "train-beat",
+    "sounds": [
+      { "preset": "dust-road-twang", "role": "lead", "hint": "Double stops, snapped with the pick" },
+      { "preset": "lonely-steel", "role": "chords", "hint": "Slow bends up into each chord" },
+      { "preset": "flatwound", "role": "bass", "hint": "Root, then fifth, one for each kick" }
+    ]
+  },
+  {
+    "id": "honey-fm", "name": "Honey FM", "music": "90s R&B, soul", "groove": "neo-soul",
+    "sounds": [
+      { "preset": "velvet-room", "role": "chords", "hint": "Rich ninth chords, played softly" },
+      { "preset": "silk-lead", "role": "lead", "hint": "Slide between notes, lean on the bends" },
+      { "preset": "slow-jam-bells", "role": "lead", "hint": "Two or three notes to answer the voice" },
+      { "preset": "bedroom-sub", "role": "bass", "hint": "Few notes, each held to its end" }
+    ]
+  },
+  {
+    "id": "emotion-98-3", "name": "Emotion 98.3", "music": "Power ballads", "groove": "half-time",
+    "sounds": [
+      { "preset": "lighter-glow", "role": "chords", "hint": "Broken chords, every string left ringing" },
+      { "preset": "wide-curtain", "role": "chords", "hint": "Hold each chord for the whole bar" },
+      { "preset": "arena-crunch", "role": "lead", "hint": "The big solo: long notes, slow bends" },
+      { "preset": "round-bass", "role": "bass", "hint": "One long note under every chord" }
+    ]
+  },
+  {
+    "id": "dirty-south-classics", "name": "Dirty South Classics", "music": "Southern rap", "groove": "trap-half-time",
+    "sounds": [
+      { "preset": "trunk-rattler", "role": "bass", "hint": "Slide between the low notes" },
+      { "preset": "haunted-hallway", "role": "lead", "hint": "A dark loop of three notes" },
+      { "preset": "sunday-menace", "role": "chords", "hint": "Short minor chords, never in a hurry" }
+    ]
+  },
+  {
+    "id": "vice-city-rap-radio", "name": "Vice City Rap Radio", "music": "Modern rap", "groove": "trap-half-time",
+    "sounds": [
+      { "preset": "haunted-hallway", "role": "lead", "hint": "Three notes high up, round and round" },
+      { "preset": "trunk-rattler", "role": "bass", "hint": "One low note, then slide to the next" },
+      { "preset": "sunday-menace", "role": "chords", "hint": "One minor chord, held low and quiet" }
+    ]
+  },
+  {
+    "id": "stockyard-fm", "name": "Stockyard FM", "music": "Electro, distorted disco", "groove": "four-on-the-floor",
+    "sounds": [
+      { "preset": "cathedral-fuzz", "role": "bass", "hint": "Sixteenth-note octaves, picked hard" },
+      { "preset": "chrome-choir", "role": "chords", "hint": "Stabs on the beat, then let go" },
+      { "preset": "speedboat-lead", "role": "lead", "hint": "One soaring line with slow bends" }
+    ]
+  },
+  {
+    "id": "circoloco-records-radio", "name": "CircoLoco Records Radio", "music": "House, techno", "groove": "four-on-the-floor",
+    "sounds": [
+      { "preset": "warehouse-stab", "role": "chords", "hint": "One stab, then let the echo work" },
+      { "preset": "piano-at-six", "role": "lead", "hint": "Bright riffs on the thin strings" },
+      { "preset": "hollow-organ-bass", "role": "bass", "hint": "Short notes between the kicks" }
+    ]
+  },
+  {
+    "id": "the-vault-radio", "name": "The Vault Radio", "music": "House, techno", "groove": "four-on-the-floor",
+    "sounds": [
+      { "preset": "piano-at-six", "role": "chords", "hint": "Hard, bright chords ahead of the beat" },
+      { "preset": "warehouse-stab", "role": "lead", "hint": "Answer the piano with a single stab" },
+      { "preset": "hollow-organ-bass", "role": "bass", "hint": "Bounce from the root to its octave" }
+    ]
+  },
+  {
+    "id": "cocoteo-fm", "name": "Cocoteo FM", "music": "Reggaeton, bachata, modern Latin", "groove": "dembow",
+    "sounds": [
+      { "preset": "balcony-pluck", "role": "chords", "hint": "Minor arpeggios, picked evenly" },
+      { "preset": "bachata-silk", "role": "lead", "hint": "Tremolo picking on the thin strings" },
+      { "preset": "dembow-low", "role": "bass", "hint": "Long low notes under the kick" }
+    ]
+  },
+  {
+    "id": "radio-la-ola", "name": "Radio La Ola", "music": "Salsa, classic Latin", "groove": "son-clave",
+    "sounds": [
+      { "preset": "montuno-grand", "role": "chords", "hint": "Syncopated octaves, over and over" },
+      { "preset": "after-hours-vibes", "role": "lead", "hint": "Quick runs where the piano breathes" },
+      { "preset": "baby-upright", "role": "bass", "hint": "Land just ahead of the one" }
+    ]
+  },
+  {
+    "id": "afrobank-fm", "name": "AfroBank FM", "music": "Amapiano, afrobeat, highlife", "groove": "amapiano",
+    "sounds": [
+      { "preset": "log-drum", "role": "bass", "hint": "Syncopated low notes, space between" },
+      { "preset": "highlife-sparkle", "role": "lead", "hint": "Two-string figures that keep bouncing" },
+      { "preset": "lagos-combo", "role": "chords", "hint": "Short chords, a little behind the beat" }
+    ]
+  },
+  {
+    "id": "radio-on-u", "name": "Radio On-U", "music": "Dub, reggae", "groove": "one-drop",
+    "sounds": [
+      { "preset": "echo-yard", "role": "chords", "hint": "One chop off the beat, then listen" },
+      { "preset": "bubble-organ", "role": "chords", "hint": "Quick, muffled chords between the beats" },
+      { "preset": "paper-reed", "role": "lead", "hint": "A few long notes and lots of air" },
+      { "preset": "dread-weight", "role": "bass", "hint": "Leave the first beat empty" }
+    ]
+  },
+  {
+    "id": "leonida-jazz-radio", "name": "Leonida Jazz Radio", "music": "Fusion, jazz", "groove": "bossa",
+    "sounds": [
+      { "preset": "phased-suitcase", "role": "chords", "hint": "Extended chords, lightly touched" },
+      { "preset": "fusion-whistle", "role": "lead", "hint": "Long lines with slides between notes" },
+      { "preset": "fretless-moon", "role": "bass", "hint": "Sing the low line, slide into it" }
+    ]
+  },
+  {
+    "id": "worldwide-fm", "name": "Worldwide FM", "music": "Jazz, soul, fusion", "groove": "neo-soul",
+    "sounds": [
+      { "preset": "after-hours-vibes", "role": "lead", "hint": "Melodies with room around each note" },
+      { "preset": "phased-suitcase", "role": "chords", "hint": "Slow chords; let the swirl move them" },
+      { "preset": "fusion-whistle", "role": "lead", "hint": "Answer the singer, then step back" },
+      { "preset": "fretless-moon", "role": "bass", "hint": "Long notes that lean into the next" }
+    ]
+  },
+  {
+    "id": "the-sniper-of-la-perle", "name": "The Sniper of La Perle", "music": "Kompa, Haitian club", "groove": "four-on-the-floor",
+    "sounds": [
+      { "preset": "kompa-shimmer", "role": "chords", "hint": "Steady muted sixteenths" },
+      { "preset": "highlife-sparkle", "role": "lead", "hint": "Little runs that answer the rhythm" },
+      { "preset": "baby-upright", "role": "bass", "hint": "Round, short notes that push ahead" }
+    ]
+  },
+  {
+    "id": "symphony-fm", "name": "Symphony FM", "music": "Classical", "groove": null,
+    "sounds": [
+      { "preset": "open-grand", "role": "chords", "hint": "Broken chords with a light touch" },
+      { "preset": "concert-strings", "role": "lead", "hint": "Slow melodies, one bow for each note" },
+      { "preset": "baby-upright", "role": "bass", "hint": "Plucked roots, soft and even" }
+    ]
+  },
+  {
+    "id": "kaleidoscope-fm", "name": "Kaleidoscope FM", "music": "World pop", "groove": "straight-pop",
+    "sounds": [
+      { "preset": "open-grand", "role": "chords", "hint": "Simple chords, one to a bar" },
+      { "preset": "concert-strings", "role": "lead", "hint": "A high line that swells and fades" },
+      { "preset": "baby-upright", "role": "bass", "hint": "Follow the lowest note of the chord" }
+    ]
+  },
+  {
+    "id": "score", "name": "The score", "music": "Music between the stations", "groove": "four-on-the-floor",
+    "sounds": [
+      { "preset": "chrome-choir", "role": "chords", "hint": "Gritty chords, choked short" },
+      { "preset": "speedboat-lead", "role": "lead", "hint": "Fast arpeggios, one note per pick" },
+      { "preset": "night-drive-bass", "role": "bass", "hint": "Sixteenths that never let up" }
+    ]
+  }
+]

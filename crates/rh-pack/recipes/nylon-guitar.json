@@ -1,0 +1,66 @@
+{
+  "id": "nylon-guitar",
+  "name": "Nylon guitar",
+  "category": "guitar",
+  "blurb": "A classical guitar with nylon strings: round and woody under the fingers, clearer with a pick when you play harder. For ballads, bossa nova and quiet fingerpicking.",
+  "author": "Meta Platforms, Creative Audio team",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/facebookincubator/Meta-open-sound/tree/main/systems/instruments/meta-nylon-guitar",
+  "credit": "Nylon guitar samples: Meta Open Sound (CC0). https://github.com/facebookincubator/Meta-open-sound",
+  "sources": [
+    {
+      "zip": "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-nylon-guitar-v1.0.1/meta-open-sound-meta-nylon-guitar-wav.zip",
+      "files": [
+        { "path": "INSGuitarNylon_StringA_Vel01Finger_A2_01.wav", "sha256": "10834e5ed177df1e368dff62c7eb7267c856e12d7107fbc13cbc1e881bcd537c" },
+        { "path": "INSGuitarNylon_StringA_Vel01Finger_Cs3_01.wav", "sha256": "c09ddaed17c6af7e04428be3c595ad4362ef4e0c2ab016b6539c88b44ba97538" },
+        { "path": "INSGuitarNylon_StringA_Vel01Finger_F3_01.wav", "sha256": "b3c8b2765128de3ca9ce3bc01e2f5147ea32bdc478460e8d1ffd609a49c8451e" },
+        { "path": "INSGuitarNylon_StringA_Vel03Pick_A2_01.wav", "sha256": "4738232a39452aa2b51ae113f3a2af93ff66873693cfb6baf4ad8e9b0c13ab4c" },
+        { "path": "INSGuitarNylon_StringA_Vel03Pick_Cs3_01.wav", "sha256": "bf2fc274968c71b85c33210772907c9cc4520fea9dc14d96b277897f852e8218" },
+        { "path": "INSGuitarNylon_StringA_Vel03Pick_F3_01.wav", "sha256": "219231d054d20abb8f00c60392ca0bad79ce44466e0e5624af71732479838b81" },
+        { "path": "INSGuitarNylon_StringB_Vel01Finger_B4_01.wav", "sha256": "f94af6209f4ee0b1e0348f6930d2cfc65d708b0b7940218883020ff2efbb28be" },
+        { "path": "INSGuitarNylon_StringB_Vel01Finger_G4_01.wav", "sha256": "364c186720c41f44d6ac272bf68794581a772bffa35b1c1e7a8b04ae09f1e245" },
+        { "path": "INSGuitarNylon_StringB_Vel03Pick_B4_01.wav", "sha256": "b85f0364696560caf7f2e67b631864d960f4b4ccb28bd9b1881a5f66a8eb229f" },
+        { "path": "INSGuitarNylon_StringB_Vel03Pick_G4_01.wav", "sha256": "7e809e7fef020ca124d7f92fb996d5db0177247f088cd1b74a5e1c77f421daca" },
+        { "path": "INSGuitarNylon_StringD_Vel01Finger_As3_01.wav", "sha256": "c95798b5ed13c29caf884371430b287b010b63d52e6e5edfb15d57412d70b0a4" },
+        { "path": "INSGuitarNylon_StringD_Vel01Finger_D3_01.wav", "sha256": "894312b8a37d78e6e3d18cc2e0dd1ed59e615fa07999a2794a93ca34d7ea0d48" },
+        { "path": "INSGuitarNylon_StringD_Vel03Pick_As3_01.wav", "sha256": "f1000ba64b52f965a0f48e23d704a135b0af2835a53d6e4b9c91e8fce307de8c" },
+        { "path": "INSGuitarNylon_StringD_Vel03Pick_D3_01.wav", "sha256": "d143bc71daa108c28e7663b09fb7d6386d8758346441c4a9bed5e3ddab74748a" },
+        { "path": "INSGuitarNylon_StringG_Vel01Finger_Ds4_01.wav", "sha256": "cf101b6794a2e963db8898ef8e8a484bc79db7aac227b98fcf98f2d127c98236" },
+        { "path": "INSGuitarNylon_StringG_Vel01Finger_G3_01.wav", "sha256": "4434af6ec9c04e7d5bd67ac7fdbd54e1221eee146abe42402bc7802d091e1c1e" },
+        { "path": "INSGuitarNylon_StringG_Vel03Pick_Ds4_01.wav", "sha256": "2d69b600e17e02dc3729fe1732dd2e638c0c75c7173138b6afd35d51aa66a78b" },
+        { "path": "INSGuitarNylon_StringG_Vel03Pick_G3_01.wav", "sha256": "6e3d295c8892e367e89274c00575738e731bc2682afebb5de536de2449442d92" },
+        { "path": "INSGuitarNylon_StringHighE_Vel01Finger_B5_01.wav", "sha256": "32b4c9346dbddfe703dcf5e1411984e9cc0100b6f062318f98937c2ffb2155ab" },
+        { "path": "INSGuitarNylon_StringHighE_Vel01Finger_E4_01.wav", "sha256": "c4d25d2b5b03e48ad0b30d3ad3d7579bc77f16deb124c2ee6a0f343473a6ab3d" },
+        { "path": "INSGuitarNylon_StringHighE_Vel01Finger_E5_01.wav", "sha256": "ffc6b72f3a0c7eefa74c5232001f69da62bb9ddaaf5d36546216f9a99e72bb5e" },
+        { "path": "INSGuitarNylon_StringHighE_Vel03Pick_B5_01.wav", "sha256": "d5243788bfb3558ece4a14158fe3702308be09b2f6856566ff2a7f80beb1d2f3" },
+        { "path": "INSGuitarNylon_StringHighE_Vel03Pick_E4_01.wav", "sha256": "455a1a6127fb4809539af8bb4621420d8b313c047c509929e545c6d73615fa1a" },
+        { "path": "INSGuitarNylon_StringHighE_Vel03Pick_E5_01.wav", "sha256": "09dce0ec6171be057a149aab4539679360de80949b67f95a5f8220378ef2b133" },
+        { "path": "INSGuitarNylon_StringLowE_Vel01Finger_E2_01.wav", "sha256": "f82ba8fa6b2c193b4f2ecc8b78e192d78a037734e9e5210e7033e256d61d6596" },
+        { "path": "INSGuitarNylon_StringLowE_Vel01Finger_Gs2_01.wav", "sha256": "f602c14139c81f5811b36bef6cdbda2a28b411e891949a6d5d34c29c143f7db5" },
+        { "path": "INSGuitarNylon_StringLowE_Vel03Pick_E2_01.wav", "sha256": "85a7e9d97e42d350bb188d085f71460b0e6d108c684bf00f6deb6297bf35567b" },
+        { "path": "INSGuitarNylon_StringLowE_Vel03Pick_Gs2_01.wav", "sha256": "ffd5dc252b864111f76c26880f306c316afabf51f8a7fc5a34517b705cf667a5" }
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "INSGuitarNylon_String\\w+_(?<layer>Vel01Finger|Vel03Pick)_(?<note>[A-G]s?\\d)_01\\.wav$",
+      "layers": ["Vel01Finger", "Vel03Pick"],
+      "splits": [88]
+    }
+  ],
+  "leaveOut": ["StringG_Vel01Finger_G3", "StringG_Vel03Pick_G3"],
+  "fixes": [
+    { "files": "Vel01Finger", "tone": [{ "kind": "high", "hz": 1200, "db": 4 }] },
+    { "files": "Vel03Pick", "tone": [{ "kind": "high", "hz": 1800, "db": -2.5 }] },
+    { "files": "StringG_Vel01Finger_Ds4", "tone": [{ "kind": "lowCut", "hz": 180 }] },
+    { "files": "StringB_Vel01Finger_G4", "tone": [{ "kind": "lowCut", "hz": 180 }] },
+    { "files": "StringB_Vel01Finger_B4", "tone": [{ "kind": "lowCut", "hz": 260 }] },
+    { "files": "StringHighE_Vel01Finger_E5", "tone": [{ "kind": "lowCut", "hz": 350 }] },
+    { "files": "StringHighE_Vel01Finger_B5", "skipMs": 10, "tone": [{ "kind": "lowCut", "hz": 500 }] }
+  ],
+  "sound": { "quietBelow": true, "attackDb": 17, "even": 0.95, "lean": -1, "rangeDb": 12, "evenTone": 0.75, "evenRing": 0.8 },
+  "releaseSecs": 0.32,
+  "keys": [36, 88],
+  "sizeMb": 40
+}

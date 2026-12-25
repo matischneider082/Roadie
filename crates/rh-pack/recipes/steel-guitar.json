@@ -1,0 +1,62 @@
+{
+  "id": "steel-guitar",
+  "name": "Steel-string guitar",
+  "category": "guitar",
+  "blurb": "An acoustic guitar with steel strings, warm below and bright on top, ringing for a long time. For strummed chords, open tunings and folk or country picking.",
+  "author": "Meta Platforms, Creative Audio team",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/facebookincubator/Meta-open-sound/tree/main/systems/instruments/meta-steel-guitar",
+  "credit": "Steel guitar samples: Meta Open Sound (CC0). https://github.com/facebookincubator/Meta-open-sound",
+  "sources": [
+    {
+      "zip": "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.1/meta-open-sound-meta-steel-guitar-wav.zip",
+      "files": [
+        { "path": "INSGuitarSteel_StringA_Vel01_A2_01.wav", "sha256": "a455c0f9bcff6afd45e0cdbf3d77e49765cca938e4fee3b9921b385155c69abe" },
+        { "path": "INSGuitarSteel_StringA_Vel01_F3_01.wav", "sha256": "2a7762e26f94305d05112be260bfb9027a80716f979678e322f0d46933b7b685" },
+        { "path": "INSGuitarSteel_StringA_Vel03_A2_01.wav", "sha256": "7976e0ff2832e6184ff2d579de3f389eb0e254ec15077ce90a9b24bf97816510" },
+        { "path": "INSGuitarSteel_StringA_Vel03_F3_01.wav", "sha256": "6098f41bc30b9c77bcfadac8740bf38b037f7ad4a9163794fdc6cea24e24e5d1" },
+        { "path": "INSGuitarSteel_StringB_Vel01_B4_01.wav", "sha256": "86da6681c559e7b0be4c3615a2fdcbb3db487644053387acbacf812a5d502b61" },
+        { "path": "INSGuitarSteel_StringB_Vel01_G4_01.wav", "sha256": "c180bde6860c235532d135ef7037378b6533d153251fc134614478d7a56b8c8f" },
+        { "path": "INSGuitarSteel_StringB_Vel03_B4_01.wav", "sha256": "ac7bd12208a276d9f30d2a27b78d401619c5faa50190a02cb2366e988b4a509b" },
+        { "path": "INSGuitarSteel_StringB_Vel03_G4_01.wav", "sha256": "593dc769fedd414c2dbebcec7fef0175b6ad44577b72e216d4644ee952cc7662" },
+        { "path": "INSGuitarSteel_StringD_Vel01_As3_01.wav", "sha256": "c35718b5e6bd3d7a49e24b60c6f92f7cc673baa486c60c5154dc1e905a4079e8" },
+        { "path": "INSGuitarSteel_StringD_Vel01_D3_01.wav", "sha256": "c6f3c1d9167bb57c34bfd9d4342979a180103bd4f0c6caf9149e46404f476c0d" },
+        { "path": "INSGuitarSteel_StringD_Vel03_As3_01.wav", "sha256": "15007b1da7d7781ce99d0d4511911132176797a69ca5f32fb7f0e9874455e1df" },
+        { "path": "INSGuitarSteel_StringD_Vel03_D3_01.wav", "sha256": "e7672d44f05443fb788752e537b5c59b718436040d6cbd9a6117a67182c2c19a" },
+        { "path": "INSGuitarSteel_StringG_Vel01_Ds4_01.wav", "sha256": "c29d7123238a9b33bc9542d5e4ef56eb533f5d402f7e1e1f34ded188dc3eb3e9" },
+        { "path": "INSGuitarSteel_StringG_Vel01_G3_01.wav", "sha256": "14b57df3e2ecd0c7c8e6eefd667984656baa73e8a057fafa0b77873a84fdd269" },
+        { "path": "INSGuitarSteel_StringG_Vel03_Ds4_01.wav", "sha256": "b1253fd83bfa1fc272845ad8d0f582d7560712f23afe38cfb23b5bddf2510e73" },
+        { "path": "INSGuitarSteel_StringG_Vel03_G3_01.wav", "sha256": "e51d3ca5901955f7f34cdafcc47d40ac5dd7353b90c19e945a0ec5f285e6ee33" },
+        { "path": "INSGuitarSteel_StringHighE_Vel01_B5_01.wav", "sha256": "d8e1fe9b9b6812804fd8f8d44366429a41f18b92a8b65800bb37ee954768fbf7" },
+        { "path": "INSGuitarSteel_StringHighE_Vel01_E4_01.wav", "sha256": "bcf635962938ea2b2c2fa8d33efbe08e51eb53a1d7a84688d3375e2fe1ee9682" },
+        { "path": "INSGuitarSteel_StringHighE_Vel01_E5_01.wav", "sha256": "3aeb72e4fb7da282e99593435af789f4df8c3bf601ad498be49f99ea68eada75" },
+        { "path": "INSGuitarSteel_StringHighE_Vel03_B5_01.wav", "sha256": "250f9415dd093be1d8dce2b0ff6e5e8afeca6f8d78222941c15f66985bbea368" },
+        { "path": "INSGuitarSteel_StringHighE_Vel03_E4_01.wav", "sha256": "8854083c8b908b294284152bc062d51897a1245b84e166d300c63e22a0085f36" },
+        { "path": "INSGuitarSteel_StringHighE_Vel03_E5_01.wav", "sha256": "4e707697bdce239ae2c1458a6f6f8d51b3ab37c808b205166816211b03219d35" },
+        { "path": "INSGuitarSteel_StringLowE_Vel01_E2_01.wav", "sha256": "2aec683465b451489a8c6970332552303d45f16a1a89f1887ac3dd2cea02e218" },
+        { "path": "INSGuitarSteel_StringLowE_Vel03_E2_01.wav", "sha256": "f9f16cc9ab353fa2b19988ee3ddff9e2c2fca75e02264ab047ec4b3ec767436b" }
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "INSGuitarSteel_String\\w+_(?<layer>Vel01|Vel03)_(?<note>[A-G]s?\\d)_01\\.wav$",
+      "layers": ["Vel01", "Vel03"],
+      "splits": [60]
+    }
+  ],
+  "leaveOut": ["StringG_Vel01_G3", "StringG_Vel03_G3"],
+  "fixes": [
+    { "files": "_Vel01_", "tone": [{ "kind": "high", "hz": 1200, "db": 4 }] },
+    { "files": "_Vel03_", "tone": [{ "kind": "high", "hz": 1800, "db": -2 }] },
+    { "files": "StringG_Vel01_Ds4", "tone": [{ "kind": "lowCut", "hz": 180 }] },
+    { "files": "StringB_Vel01_G4", "tone": [{ "kind": "lowCut", "hz": 210 }] },
+    { "files": "StringB_Vel01_B4", "tone": [{ "kind": "lowCut", "hz": 270 }] },
+    { "files": "StringHighE_Vel01_E5", "tone": [{ "kind": "lowCut", "hz": 360 }] },
+    { "files": "StringHighE_Vel01_B5", "tone": [{ "kind": "lowCut", "hz": 500 }] }
+  ],
+  "sound": { "quietBelow": true, "attackDb": 24, "even": 0.95, "lean": -1, "rangeDb": 12, "evenTone": 0.75, "evenRing": 0.8 },
+  "releaseSecs": 0.32,
+  "keys": [36, 88],
+  "sizeMb": 40
+}

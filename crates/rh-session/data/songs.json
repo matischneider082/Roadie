@@ -1,0 +1,2219 @@
+[
+  {
+    "title": "Electric Feel", "artist": "MGMT", "station": "flash-fm",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Loop one riff and let it bounce" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "Airy single notes, slide into the long ones" }
+    ]
+  },
+  {
+    "title": "Bulletproof", "artist": "La Roux", "station": "flash-fm",
+    "parts": [
+      { "role": "chords", "preset": "neon-lift", "hint": "Tight stabs, let go of the strings early" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Even picking, every note the same length" }
+    ]
+  },
+  {
+    "title": "Around the World", "artist": "Daft Punk", "station": "flash-fm",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Round, springy notes, damp each one after it" },
+      { "role": "chords", "preset": "chrome-choir", "hint": "Clipped stabs, like a robot singing" }
+    ]
+  },
+  {
+    "title": "Lean On", "artist": "Major Lazer, DJ Snake & MØ", "station": "flash-fm",
+    "parts": [
+      { "role": "chords", "preset": "balcony-pluck", "hint": "Small broken chords, soft pick" },
+      { "role": "lead", "preset": "silk-lead", "hint": "Quick slides, like a chopped-up voice" },
+      { "role": "bass", "preset": "deep-sub-bass", "hint": "Long, simple notes under the beat" }
+    ]
+  },
+  {
+    "title": "Strict Machine", "artist": "Goldfrapp", "station": "flash-fm",
+    "parts": [
+      { "role": "bass", "preset": "cathedral-fuzz", "hint": "Grinding low riff, dig in and stop cleanly" },
+      { "role": "chords", "preset": "neon-lift", "hint": "Stabs between the bass notes, not on top" }
+    ]
+  },
+  {
+    "title": "DARE", "artist": "Gorillaz, Shaun Ryder, Roses Gabor", "station": "flash-fm",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Jump between octaves, stay loose" },
+      { "role": "chords", "preset": "neon-lift", "hint": "Short chords off the beat" }
+    ]
+  },
+  {
+    "title": "Spinning Around", "artist": "Kylie Minogue", "station": "flash-fm",
+    "parts": [
+      { "role": "chords", "preset": "soft-electric", "hint": "Light sixteenth scratches on the top strings" },
+      { "role": "bass", "preset": "round-bass", "hint": "Busy disco line, fingers rather than pick" }
+    ]
+  },
+  {
+    "title": "Lemon", "artist": "U2", "station": "flash-fm",
+    "parts": [
+      { "role": "chords", "preset": "echo-yard", "hint": "Brief chords, let the echo fill the gaps" },
+      { "role": "bass", "preset": "round-bass", "hint": "Steady and deep, change notes slowly" }
+    ]
+  },
+  {
+    "title": "Only Happy When It Rains", "artist": "Garbage", "station": "flash-fm",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Downstrokes, mute with the palm in between" },
+      { "role": "lead", "preset": "chorus-coast", "hint": "Thin ringing line above the wall of guitar" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Drive straight ahead with a pick" }
+    ]
+  },
+  {
+    "title": "No Rain, No Flowers", "artist": "The Black Keys", "station": "flash-fm",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "Warm fills between the sung lines" },
+      { "role": "chords", "preset": "reed-and-smoke", "hint": "Soft soul chords, touch them lightly" }
+    ]
+  },
+  {
+    "title": "1901", "artist": "Phoenix", "station": "flash-fm",
+    "parts": [
+      { "role": "chords", "preset": "chorus-coast", "hint": "Tight strumming high on the neck" },
+      { "role": "lead", "preset": "chrome-choir", "hint": "Gritty stabs, cut every one off cleanly" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Plain driving line, no slides" }
+    ]
+  },
+  {
+    "title": "Copycat", "artist": "Billie Eilish", "station": "flash-fm",
+    "parts": [
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Few low notes, let the grit speak" },
+      { "role": "chords", "preset": "haunted-hallway", "hint": "Sparse and quiet, leave silence around it" }
+    ]
+  },
+  {
+    "title": "Havana", "artist": "Camila Cabello", "station": "flash-fm",
+    "parts": [
+      { "role": "chords", "preset": "montuno-grand", "hint": "Dry piano figure, lean on the off-beats" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Short, plump notes that dance around the beat" }
+    ]
+  },
+  {
+    "title": "Alive and Kicking", "artist": "Simple Minds", "station": "vice-city-fm",
+    "parts": [
+      { "role": "chords", "preset": "glass-causeway", "hint": "Wide chords, let all of them ring over" },
+      { "role": "lead", "preset": "chorus-coast", "hint": "Chiming high notes with plenty of air" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Steady eighths that never rush" }
+    ]
+  },
+  {
+    "title": "Head Over Heels", "artist": "Tears For Fears", "station": "vice-city-fm",
+    "parts": [
+      { "role": "chords", "preset": "open-grand", "hint": "Firm piano figure, same weight on each note" },
+      { "role": "lead", "preset": "chorus-coast", "hint": "Ringing arpeggios, keep fingers down" },
+      { "role": "chords", "preset": "wide-curtain", "hint": "Slow background chords, swell into them" }
+    ]
+  },
+  {
+    "title": "Love on Your Side", "artist": "Thompson Twins", "station": "vice-city-fm",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Snappy and playful, short notes" },
+      { "role": "chords", "preset": "glass-causeway", "hint": "Bright accents, two or three strings" }
+    ]
+  },
+  {
+    "title": "People Are People", "artist": "Depeche Mode", "station": "vice-city-fm",
+    "parts": [
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Machine-tight, no slides at all" },
+      { "role": "chords", "preset": "chrome-choir", "hint": "Metallic hits, think of hammers" }
+    ]
+  },
+  {
+    "title": "When the Lights Go Out", "artist": "Naked Eyes", "station": "vice-city-fm",
+    "parts": [
+      { "role": "chords", "preset": "glass-causeway", "hint": "Bell-like chords, pick softly" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Pulse gently under the melody" }
+    ]
+  },
+  {
+    "title": "If You Leave", "artist": "Orchestral Manoeuvres in the Dark", "station": "vice-city-fm",
+    "parts": [
+      { "role": "chords", "preset": "wide-curtain", "hint": "Hold each chord until the next one" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "Long singing notes, bend up into them" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Light, even pulse" }
+    ]
+  },
+  {
+    "title": "Things Can Only Get Better", "artist": "Howard Jones", "station": "vice-city-fm",
+    "parts": [
+      { "role": "chords", "preset": "sunset-brass", "hint": "Brass hits, all strings at once and short" },
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Funky and springy, mute between notes" }
+    ]
+  },
+  {
+    "title": "You Might Think", "artist": "The Cars", "station": "vice-city-fm",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Chugging eighths, palm close to the bridge" },
+      { "role": "lead", "preset": "neon-lift", "hint": "Cheeky synth answers, short and bright" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Follow the chug note for note" }
+    ]
+  },
+  {
+    "title": "Land of Confusion", "artist": "Genesis", "station": "vice-city-fm",
+    "parts": [
+      { "role": "chords", "preset": "sunset-brass", "hint": "Big chords, hold them like a fanfare" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Muted chugs, open up on the accents" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Insistent and even, let it push the song" }
+    ]
+  },
+  {
+    "title": "Thieves Like Us", "artist": "New Order", "station": "vice-city-fm",
+    "parts": [
+      { "role": "lead", "preset": "chorus-coast", "hint": "Carry the tune high up on one string" },
+      { "role": "chords", "preset": "wide-curtain", "hint": "Patient chords, no hurry to change" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Sequencer feel, same touch every time" }
+    ]
+  },
+  {
+    "title": "Just Like Heaven", "artist": "The Cure", "station": "vice-city-fm",
+    "parts": [
+      { "role": "lead", "preset": "chorus-coast", "hint": "Falling melody line, let notes overlap" },
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Brisk steady strumming, loose wrist" },
+      { "role": "chords", "preset": "velvet-strings", "hint": "Soft high chords behind the guitars" }
+    ]
+  },
+  {
+    "title": "Walking on the Moon", "artist": "The Police", "station": "vice-city-fm",
+    "parts": [
+      { "role": "chords", "preset": "chorus-coast", "hint": "One wide chord, then leave it alone" },
+      { "role": "bass", "preset": "round-bass", "hint": "Very few notes, the holes are the groove" }
+    ]
+  },
+  {
+    "title": "Flesh for Fantasy", "artist": "Billy Idol", "station": "vice-city-fm",
+    "parts": [
+      { "role": "chords", "preset": "chorus-coast", "hint": "Moody ringing chords, pick slowly" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Snarling fills, use pinched slides" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Dark, steady throb" }
+    ]
+  },
+  {
+    "title": "Panama", "artist": "Van Halen", "station": "v-rock",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Swaggering chords, let open strings ring" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Quick pull-offs, wide bends, lots of attitude" },
+      { "role": "bass", "preset": "round-bass", "hint": "Solid roots under the fireworks" }
+    ]
+  },
+  {
+    "title": "Money for Nothing", "artist": "Dire Straits", "station": "v-rock",
+    "parts": [
+      { "role": "lead", "preset": "arena-crunch", "hint": "Bare fingers, snap the strings, mute the rest" },
+      { "role": "chords", "preset": "wide-curtain", "hint": "Slow synth haze behind the riff" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Even eighths, hold the riff together" }
+    ]
+  },
+  {
+    "title": "Cocaine", "artist": "Eric Clapton", "station": "v-rock",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Lazy riff, sit a little behind the beat" },
+      { "role": "lead", "preset": "porch-light", "hint": "Short singing phrases, squeeze the bends" }
+    ]
+  },
+  {
+    "title": "Pour Some Sugar On Me", "artist": "Def Leppard", "station": "v-rock",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Huge chords with gaps for the crowd" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Simple and heavy, land with the kick drum" }
+    ]
+  },
+  {
+    "title": "Hammer to Fall", "artist": "Queen", "station": "v-rock",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Ringing open chords, stop them dead" },
+      { "role": "lead", "preset": "porch-light", "hint": "Vocal-like lines, shake the long notes" },
+      { "role": "bass", "preset": "round-bass", "hint": "Melodic runs between the chords" }
+    ]
+  },
+  {
+    "title": "Give Me All Your Love", "artist": "Whitesnake", "station": "v-rock",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Bluesy shuffle, swing the muted notes" },
+      { "role": "chords", "preset": "highway-organ", "hint": "Hold two notes and let them growl" },
+      { "role": "lead", "preset": "iron-hall", "hint": "Fast runs, finish on a wide vibrato" }
+    ]
+  },
+  {
+    "title": "Got Me Under Pressure", "artist": "ZZ Top", "station": "v-rock",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Relentless driving riff, small pick strokes" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Glue it to the drum machine" }
+    ]
+  },
+  {
+    "title": "Dr. Feelgood", "artist": "Mötley Crüe", "station": "v-rock",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Chug low, slide into the accents" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Double the riff, dirty and tight" }
+    ]
+  },
+  {
+    "title": "Rhythm of Love", "artist": "Yes", "station": "v-rock",
+    "parts": [
+      { "role": "bass", "preset": "grinder-bass", "hint": "Bright picked bass, let it growl up front" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Broad synth chords, play them proudly" },
+      { "role": "lead", "preset": "speedboat-lead", "hint": "Soaring line, slide between positions" }
+    ]
+  },
+  {
+    "title": "Runaway", "artist": "Bon Jovi", "station": "v-rock",
+    "parts": [
+      { "role": "chords", "preset": "glass-causeway", "hint": "Fast repeated high notes, keep them even" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Big chords under the keyboard" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Pumping eighths, never let up" }
+    ]
+  },
+  {
+    "title": "Freedom Overspill", "artist": "Steve Winwood", "station": "v-rock",
+    "parts": [
+      { "role": "chords", "preset": "highway-organ", "hint": "Punchy chords, add a held top note" },
+      { "role": "lead", "preset": "porch-light", "hint": "Slide-style phrases, glide into each note" },
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Thick and funky, leave short rests" }
+    ]
+  },
+  {
+    "title": "Georgy Porgy", "artist": "Toto", "station": "v-rock",
+    "parts": [
+      { "role": "chords", "preset": "midnight-tines", "hint": "Silky full chords, short and on time" },
+      { "role": "lead", "preset": "soft-electric", "hint": "Clean little fills, barely there" },
+      { "role": "bass", "preset": "flatwound", "hint": "Deep pocket, ghost a few muted notes" }
+    ]
+  },
+  {
+    "title": "For What It's Worth", "artist": "Stevie Nicks", "station": "v-rock",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Gentle strumming, let the bass string lead" },
+      { "role": "lead", "preset": "dust-road-twang", "hint": "Single high notes, let them ring and fade" }
+    ]
+  },
+  {
+    "title": "Master of Puppets", "artist": "Metallica", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Fast downstrokes, wrist loose, palm down" },
+      { "role": "lead", "preset": "iron-hall", "hint": "Slow harmony lines, wide even vibrato" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Shadow the riff exactly" }
+    ]
+  },
+  {
+    "title": "Seek & Destroy", "artist": "Metallica", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Stomping riff, lift the palm on accents" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Lock in with the kick drum" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Quick bluesy licks, dig in" }
+    ]
+  },
+  {
+    "title": "Raining Blood", "artist": "Slayer", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Tremolo pick low, tiny pick movements" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Fast and dry, damp the other strings" }
+    ]
+  },
+  {
+    "title": "Payback", "artist": "Slayer", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Blunt fast chords, keep them short" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Hammer along with the drums" }
+    ]
+  },
+  {
+    "title": "I", "artist": "Black Sabbath", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Slow heavy chords, let them hang" },
+      { "role": "lead", "preset": "porch-light", "hint": "Thick bends, take your time" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Bend the low notes a little, stay loose" }
+    ]
+  },
+  {
+    "title": "Symphony of Destruction", "artist": "Megadeth", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Two-hit chugs, silence in between" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Same rhythm as the guitar, no extras" },
+      { "role": "lead", "preset": "iron-hall", "hint": "Fast runs, pick near the bridge" }
+    ]
+  },
+  {
+    "title": "Freewheel Burning", "artist": "Judas Priest", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Racing eighths, stay relaxed" },
+      { "role": "lead", "preset": "iron-hall", "hint": "Rapid runs, then one screaming bend" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Gallop straight ahead" }
+    ]
+  },
+  {
+    "title": "The Trooper", "artist": "Iron Maiden", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "bass", "preset": "grinder-bass", "hint": "Gallop with two fingers, light touch" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Melody in harmony, let it sing" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Galloping mutes on the low strings" }
+    ]
+  },
+  {
+    "title": "Blood and Thunder", "artist": "Mastodon", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Rolling riff, mix open notes with mutes" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Thick and dirty, follow every turn" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Ragged high line over the riff" }
+    ]
+  },
+  {
+    "title": "Sober", "artist": "Tool", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "bass", "preset": "grinder-bass", "hint": "One droning riff, let the grit breathe" },
+      { "role": "chords", "preset": "iron-hall", "hint": "Hold back, then open up fully" },
+      { "role": "lead", "preset": "chorus-coast", "hint": "Eerie slow notes in the quiet parts" }
+    ]
+  },
+  {
+    "title": "I'm Broken", "artist": "Pantera", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Groove first, snap the mutes hard" },
+      { "role": "lead", "preset": "iron-hall", "hint": "Squeal the high notes, wide vibrato" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Thump right on the riff" }
+    ]
+  },
+  {
+    "title": "Sugar", "artist": "System of a Down", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Jumpy stop-start riff, choke it quickly" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Bouncy and rough, leave the gaps empty" }
+    ]
+  },
+  {
+    "title": "In The End", "artist": "Linkin Park", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "chords", "preset": "candlelight-grand", "hint": "Small repeated piano figure, light touch" },
+      { "role": "chords", "preset": "iron-hall", "hint": "Wide sustained chords when it gets loud" },
+      { "role": "bass", "preset": "deep-sub-bass", "hint": "Long notes underneath, stay simple" }
+    ]
+  },
+  {
+    "title": "Battery", "artist": "Metallica", "station": "the-chamber-106-6",
+    "parts": [
+      { "role": "chords", "preset": "nylon-evening", "hint": "Calm fingerpicking for the quiet start" },
+      { "role": "chords", "preset": "iron-hall", "hint": "Very fast downstrokes, rest when you can" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Precise and dry, right with the guitar" }
+    ]
+  },
+  {
+    "title": "Got My Mojo Working", "artist": "Muddy Waters", "station": "gloriana-blues-radio",
+    "parts": [
+      { "role": "lead", "preset": "reed-harp", "hint": "Short wailing calls, leave room to answer" },
+      { "role": "chords", "preset": "juke-upright", "hint": "Rolling shuffle chords" },
+      { "role": "bass", "preset": "flatwound", "hint": "Walk steadily, one note after the other" }
+    ]
+  },
+  {
+    "title": "Smokestack Lightnin'", "artist": "Howlin' Wolf", "station": "gloriana-blues-radio",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "One hypnotic riff, do not change it" },
+      { "role": "lead", "preset": "reed-harp", "hint": "Moan on single notes, bend them down" }
+    ]
+  },
+  {
+    "title": "Ice Pick", "artist": "Albert Collins", "station": "gloriana-blues-radio",
+    "parts": [
+      { "role": "lead", "preset": "dust-road-twang", "hint": "Snap the strings with bare fingers" },
+      { "role": "chords", "preset": "slow-burn-organ", "hint": "Soft held chords behind the guitar" },
+      { "role": "bass", "preset": "flatwound", "hint": "Easy walking line" }
+    ]
+  },
+  {
+    "title": "Yonder Wall", "artist": "Freddie King", "station": "gloriana-blues-radio",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "Punchy phrases, attack them hard" },
+      { "role": "chords", "preset": "juke-upright", "hint": "Bright chords on the shuffle" },
+      { "role": "bass", "preset": "flatwound", "hint": "Bounce with the shuffle" }
+    ]
+  },
+  {
+    "title": "Stone Crazy", "artist": "Buddy Guy", "station": "gloriana-blues-radio",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "Whisper, then shout, big bends" },
+      { "role": "chords", "preset": "slow-burn-organ", "hint": "Swell gently under the solo" }
+    ]
+  },
+  {
+    "title": "Blue Guitar", "artist": "Earl Hooker", "station": "gloriana-blues-radio",
+    "parts": [
+      { "role": "lead", "preset": "lonely-steel", "hint": "Slide slowly, hold the end of each phrase" },
+      { "role": "bass", "preset": "flatwound", "hint": "Soft slow walk" }
+    ]
+  },
+  {
+    "title": "I'm a Man", "artist": "Bo Diddley", "station": "gloriana-blues-radio",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "One riff, stop, wait for the voice" },
+      { "role": "lead", "preset": "reed-harp", "hint": "Answer the riff, dirty and short" }
+    ]
+  },
+  {
+    "title": "Boogie Chillen'", "artist": "John Lee Hooker", "station": "gloriana-blues-radio",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "Drone the low strings and stomp your foot" }
+    ]
+  },
+  {
+    "title": "Bright Lights, Big City", "artist": "Keith Richards", "station": "gloriana-blues-radio",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "Relaxed two-string shuffle" },
+      { "role": "lead", "preset": "reed-harp", "hint": "Lazy fills at the end of the line" },
+      { "role": "bass", "preset": "flatwound", "hint": "Plain and steady, nothing fancy" }
+    ]
+  },
+  {
+    "title": "Chains and Things", "artist": "B.B. King", "station": "gloriana-blues-radio",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "Few notes, each with a quick vibrato" },
+      { "role": "chords", "preset": "reed-and-smoke", "hint": "Dark electric piano chords, let them sit" },
+      { "role": "bass", "preset": "round-bass", "hint": "Slow and heavy, wait for the beat" }
+    ]
+  },
+  {
+    "title": "Feels So Good #1", "artist": "Junior Kimbrough", "station": "gloriana-blues-radio",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "Circle around a drone, never hurry" },
+      { "role": "bass", "preset": "round-bass", "hint": "Repeat one low figure, sway with it" }
+    ]
+  },
+  {
+    "title": "Bring It On Home", "artist": "Sonny Boy Williamson II", "station": "gloriana-blues-radio",
+    "parts": [
+      { "role": "lead", "preset": "reed-harp", "hint": "Talk with it, cup your notes with bends" },
+      { "role": "chords", "preset": "porch-light", "hint": "Quiet shuffle, stay out of the way" }
+    ]
+  },
+  {
+    "title": "The Fireman", "artist": "George Strait", "station": "back-country-radio",
+    "parts": [
+      { "role": "lead", "preset": "dust-road-twang", "hint": "Quick swinging licks, pick near the bridge" },
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Brisk boom-chick, bass string then chord" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Bouncy two-step for the dancers" }
+    ]
+  },
+  {
+    "title": "Rhinestone Cowboy", "artist": "Glen Campbell", "station": "back-country-radio",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Open strumming, smile a little" },
+      { "role": "chords", "preset": "velvet-strings", "hint": "Sweeping high chords in the chorus" },
+      { "role": "bass", "preset": "flatwound", "hint": "Warm and simple, follow the roots" }
+    ]
+  },
+  {
+    "title": "Gold Dust Woman", "artist": "Waylon Jennings", "station": "back-country-radio",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "Brooding strums, let them decay" },
+      { "role": "lead", "preset": "lonely-steel", "hint": "Long eerie slides far behind the voice" }
+    ]
+  },
+  {
+    "title": "Waymore's Blues", "artist": "Waylon Jennings", "station": "back-country-radio",
+    "parts": [
+      { "role": "chords", "preset": "dust-road-twang", "hint": "Thumb keeps a steady low pulse" },
+      { "role": "lead", "preset": "lonely-steel", "hint": "Slow answers between the lines" }
+    ]
+  },
+  {
+    "title": "A Country Boy Can Survive", "artist": "Hank Williams, Jr.", "station": "back-country-radio",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Slow picked chords, let the low string boom" },
+      { "role": "lead", "preset": "dust-road-twang", "hint": "A few grim notes, no hurry" }
+    ]
+  },
+  {
+    "title": "The Conversation", "artist": "Hank Williams, Jr., Waylon Jennings", "station": "back-country-radio",
+    "parts": [
+      { "role": "chords", "preset": "dust-road-twang", "hint": "Chugging low strings, damped with the palm" },
+      { "role": "lead", "preset": "lonely-steel", "hint": "Reply after each singer" },
+      { "role": "bass", "preset": "round-bass", "hint": "Heavy and slow, stay behind the beat" }
+    ]
+  },
+  {
+    "title": "When You're Hot, You're Hot", "artist": "Jerry Reed", "station": "back-country-radio",
+    "parts": [
+      { "role": "lead", "preset": "nylon-evening", "hint": "Snappy fingerpicking, pull the strings hard" },
+      { "role": "chords", "preset": "dust-road-twang", "hint": "Funky chops, short and dry" },
+      { "role": "bass", "preset": "flatwound", "hint": "Strut, leave cheeky rests" }
+    ]
+  },
+  {
+    "title": "Polk Salad Annie", "artist": "Tony Joe White", "station": "back-country-radio",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "Swampy low riff, growl on it" },
+      { "role": "lead", "preset": "reed-harp", "hint": "Rough little cries between verses" },
+      { "role": "bass", "preset": "flatwound", "hint": "Thick groove, let it build" }
+    ]
+  },
+  {
+    "title": "You Can Have Her", "artist": "George Jones, Johnny Paycheck", "station": "back-country-radio",
+    "parts": [
+      { "role": "chords", "preset": "juke-upright", "hint": "Barroom piano, bounce the chords" },
+      { "role": "lead", "preset": "dust-road-twang", "hint": "Double stops, two strings together" }
+    ]
+  },
+  {
+    "title": "Pickup Man", "artist": "Joe Diffie", "station": "back-country-radio",
+    "parts": [
+      { "role": "lead", "preset": "dust-road-twang", "hint": "Chicken picking, pick and finger together" },
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Lively strumming, accent the backbeat" },
+      { "role": "bass", "preset": "round-bass", "hint": "Bouncy roots and fifths" }
+    ]
+  },
+  {
+    "title": "Talkin' to Myself Again", "artist": "Tammy Wynette", "station": "back-country-radio",
+    "parts": [
+      { "role": "lead", "preset": "lonely-steel", "hint": "Slow bends that cry into the chord" },
+      { "role": "chords", "preset": "satin-keys", "hint": "Soft held chords for a sad song" }
+    ]
+  },
+  {
+    "title": "Louisiana Saturday Night", "artist": "Mel McDaniel", "station": "back-country-radio",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Foot-stomping strums, keep it loose" },
+      { "role": "lead", "preset": "dust-road-twang", "hint": "Fiddle-like runs on open strings" }
+    ]
+  },
+  {
+    "title": "Last Thing You Need", "artist": "Morgan Wallen", "station": "back-country-radio",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Easy fingerpicked pattern" },
+      { "role": "lead", "preset": "lonely-steel", "hint": "Distant swells between the lines" }
+    ]
+  },
+  {
+    "title": "Vision of Love", "artist": "Mariah Carey", "station": "honey-fm",
+    "parts": [
+      { "role": "chords", "preset": "candlelight-grand", "hint": "Gospel-style chords, roll them slowly" },
+      { "role": "bass", "preset": "bedroom-sub", "hint": "Long soft notes, change with the chords" }
+    ]
+  },
+  {
+    "title": "Sweet Love", "artist": "Anita Baker", "station": "honey-fm",
+    "parts": [
+      { "role": "chords", "preset": "velvet-room", "hint": "Warm rich chords, lay back" },
+      { "role": "bass", "preset": "round-bass", "hint": "Smooth lines, connect the notes" },
+      { "role": "chords", "preset": "candlelight-grand", "hint": "Small piano answers up high" }
+    ]
+  },
+  {
+    "title": "Solid", "artist": "Ashford & Simpson", "station": "honey-fm",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Popping line, snap off the ends" },
+      { "role": "chords", "preset": "glass-causeway", "hint": "Crisp chords on the backbeat" }
+    ]
+  },
+  {
+    "title": "After the Love Has Gone", "artist": "Earth, Wind and Fire", "station": "honey-fm",
+    "parts": [
+      { "role": "chords", "preset": "midnight-tines", "hint": "Many colourful chords, move smoothly" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Gentle horn-section swells" },
+      { "role": "bass", "preset": "round-bass", "hint": "Sing along with the low line" }
+    ]
+  },
+  {
+    "title": "Looking for a New Love", "artist": "Jody Watley", "station": "honey-fm",
+    "parts": [
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Cool and hard-edged, short notes" },
+      { "role": "chords", "preset": "neon-lift", "hint": "Sharp stabs, leave space after them" }
+    ]
+  },
+  {
+    "title": "She Blew My Mind (69 Times)", "artist": "Rick James", "station": "honey-fm",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Strutting funk line, mute as you go" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Quick horn-like punches" }
+    ]
+  },
+  {
+    "title": "Your Sweetness Is My Weakness", "artist": "Barry White", "station": "honey-fm",
+    "parts": [
+      { "role": "chords", "preset": "velvet-strings", "hint": "Lush held chords, slow swell" },
+      { "role": "chords", "preset": "soft-electric", "hint": "Lightly muted scratches" },
+      { "role": "bass", "preset": "round-bass", "hint": "Slow, deep and unhurried" }
+    ]
+  },
+  {
+    "title": "You're Makin' Me High", "artist": "Toni Braxton", "station": "honey-fm",
+    "parts": [
+      { "role": "chords", "preset": "satin-keys", "hint": "Smoky chords, play them late" },
+      { "role": "bass", "preset": "bedroom-sub", "hint": "Sit deep, slide into a few notes" }
+    ]
+  },
+  {
+    "title": "Feels Good", "artist": "Tony! Toni! Toné!", "station": "honey-fm",
+    "parts": [
+      { "role": "chords", "preset": "glass-causeway", "hint": "Bouncy stabs with a swing" },
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Swinging, playful, lots of short notes" }
+    ]
+  },
+  {
+    "title": "Creep", "artist": "TLC", "station": "honey-fm",
+    "parts": [
+      { "role": "lead", "preset": "silk-lead", "hint": "Lazy horn line, slide up into notes" },
+      { "role": "chords", "preset": "soft-electric", "hint": "Slow muted plucks" },
+      { "role": "bass", "preset": "bedroom-sub", "hint": "Laid back, drag it slightly" }
+    ]
+  },
+  {
+    "title": "Twisted", "artist": "Keith Sweat", "station": "honey-fm",
+    "parts": [
+      { "role": "chords", "preset": "slow-jam-bells", "hint": "High bell chords, plenty of air" },
+      { "role": "bass", "preset": "bedroom-sub", "hint": "Slow swells of low end" }
+    ]
+  },
+  {
+    "title": "Love Don't Live Here Anymore", "artist": "Rose Royce", "station": "honey-fm",
+    "parts": [
+      { "role": "chords", "preset": "velvet-room", "hint": "Sparse chords, let each one fade" },
+      { "role": "chords", "preset": "velvet-strings", "hint": "Mournful high lines, held long" },
+      { "role": "bass", "preset": "round-bass", "hint": "A few low notes, very soft" }
+    ]
+  },
+  {
+    "title": "In the Air Tonight", "artist": "Phil Collins", "station": "emotion-98-3",
+    "parts": [
+      { "role": "chords", "preset": "warm-analog-pad", "hint": "Dark held chords, barely touch the strings" },
+      { "role": "bass", "preset": "fretless-moon", "hint": "Wait for it, then long low notes" }
+    ]
+  },
+  {
+    "title": "Against All Odds (Take a Look at Me Now)", "artist": "Phil Collins", "station": "emotion-98-3",
+    "parts": [
+      { "role": "chords", "preset": "candlelight-grand", "hint": "Plain piano chords, all heart" },
+      { "role": "chords", "preset": "velvet-strings", "hint": "Grow slowly towards the chorus" }
+    ]
+  },
+  {
+    "title": "Tonight, Tonight, Tonight", "artist": "Genesis", "station": "emotion-98-3",
+    "parts": [
+      { "role": "chords", "preset": "glass-pad", "hint": "Hold tense chords, change them rarely" },
+      { "role": "lead", "preset": "speedboat-lead", "hint": "A few wide notes, far apart" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Quiet restless pulse" }
+    ]
+  },
+  {
+    "title": "Dream Weaver", "artist": "Gary Wright", "station": "emotion-98-3",
+    "parts": [
+      { "role": "chords", "preset": "wide-curtain", "hint": "Floating chords, let them overlap" },
+      { "role": "lead", "preset": "fusion-whistle", "hint": "Drifting single notes with slow slides" },
+      { "role": "chords", "preset": "suitcase-soul", "hint": "Steady soft chords below" }
+    ]
+  },
+  {
+    "title": "Drive", "artist": "The Cars", "station": "emotion-98-3",
+    "parts": [
+      { "role": "chords", "preset": "warm-analog-pad", "hint": "Breathing chords, soft pick" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Slow heartbeat, very even" }
+    ]
+  },
+  {
+    "title": "Listen to Your Heart", "artist": "Roxette", "station": "emotion-98-3",
+    "parts": [
+      { "role": "chords", "preset": "open-grand", "hint": "Ringing piano chords, lots of drama" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Full chords in the chorus, let them sustain" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Soaring melody, slow vibrato" }
+    ]
+  },
+  {
+    "title": "I Guess That's Why They Call It the Blues", "artist": "Elton John", "station": "emotion-98-3",
+    "parts": [
+      { "role": "chords", "preset": "open-grand", "hint": "Rolling piano chords with a bluesy lilt" },
+      { "role": "lead", "preset": "reed-harp", "hint": "Sweet harmonica-like lines, bend softly" },
+      { "role": "bass", "preset": "flatwound", "hint": "Warm and round, stay out of the way" }
+    ]
+  },
+  {
+    "title": "The Flame", "artist": "Cheap Trick", "station": "emotion-98-3",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Picked chords, one string at a time" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Aching long bends" },
+      { "role": "chords", "preset": "lighter-glow", "hint": "Hold the chorus open" }
+    ]
+  },
+  {
+    "title": "Lie to Me", "artist": "Chris Isaak", "station": "emotion-98-3",
+    "parts": [
+      { "role": "lead", "preset": "dust-road-twang", "hint": "Lonely low melody, gentle bends" },
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Soft strums, brush with the thumb" }
+    ]
+  },
+  {
+    "title": "Love Bites", "artist": "Def Leppard", "station": "emotion-98-3",
+    "parts": [
+      { "role": "chords", "preset": "chorus-coast", "hint": "Shimmering arpeggios, let them blur" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Crying notes, hold until they fade" },
+      { "role": "chords", "preset": "wide-curtain", "hint": "Thick chords behind everything" }
+    ]
+  },
+  {
+    "title": "Fool (If You Think It's Over)", "artist": "Chris Rea", "station": "emotion-98-3",
+    "parts": [
+      { "role": "chords", "preset": "velvet-room", "hint": "Easy, rounded chords" },
+      { "role": "lead", "preset": "lonely-steel", "hint": "Smooth slide phrases, few and slow" },
+      { "role": "bass", "preset": "flatwound", "hint": "Soft and rolling" }
+    ]
+  },
+  {
+    "title": "It Keeps You Runnin'", "artist": "The Doobie Brothers", "station": "emotion-98-3",
+    "parts": [
+      { "role": "chords", "preset": "suitcase-soul", "hint": "Bouncing chords, a little behind" },
+      { "role": "bass", "preset": "round-bass", "hint": "Loping line, relax the wrist" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "Brief synth-like fills" }
+    ]
+  },
+  {
+    "title": "Don't You Know", "artist": "Jan Hammer Group", "station": "worldwide-fm",
+    "parts": [
+      { "role": "lead", "preset": "fusion-whistle", "hint": "Bend it like a guitar solo" },
+      { "role": "chords", "preset": "phased-suitcase", "hint": "Funky chords with short rests" },
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Bubbling line under the solo" }
+    ]
+  },
+  {
+    "title": "Atmosphere Strut", "artist": "Cloud One", "station": "worldwide-fm",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Strutting disco line, light touch" },
+      { "role": "lead", "preset": "fusion-whistle", "hint": "Spacey swoops, slide a long way" },
+      { "role": "chords", "preset": "slow-phase", "hint": "Hazy chords, let the swirl do the work" }
+    ]
+  },
+  {
+    "title": "Free as the Wind", "artist": "The Crusaders", "station": "worldwide-fm",
+    "parts": [
+      { "role": "chords", "preset": "suitcase-soul", "hint": "Soulful comping, answer the melody" },
+      { "role": "lead", "preset": "breathy-lead", "hint": "Smooth phrases, breathe between them" },
+      { "role": "bass", "preset": "flatwound", "hint": "Fat and relaxed" }
+    ]
+  },
+  {
+    "title": "The First Time Ever I Saw Your Face", "artist": "Roberta Flack", "station": "worldwide-fm",
+    "parts": [
+      { "role": "chords", "preset": "candlelight-grand", "hint": "Very slow and quiet, let chords die away" },
+      { "role": "chords", "preset": "nylon-evening", "hint": "Fingertips only, almost a whisper" },
+      { "role": "bass", "preset": "flatwound", "hint": "Single deep notes, long gaps" }
+    ]
+  },
+  {
+    "title": "McDonalds Drug Money", "artist": "Roy Ayers, Thundercat, Om'Mas Keith", "station": "worldwide-fm",
+    "parts": [
+      { "role": "chords", "preset": "after-hours-vibes", "hint": "Soft mallet chords, let them shimmer" },
+      { "role": "bass", "preset": "fretless-moon", "hint": "Busy melodic line, slide often" },
+      { "role": "lead", "preset": "after-hours-vibes", "hint": "Warm single-note runs" }
+    ]
+  },
+  {
+    "title": "Del Oro", "artist": "Floating Points", "station": "worldwide-fm",
+    "parts": [
+      { "role": "chords", "preset": "phased-suitcase", "hint": "Loose chords, let them drift" },
+      { "role": "bass", "preset": "deep-sub-bass", "hint": "Slow notes, felt more than heard" }
+    ]
+  },
+  {
+    "title": "Glad to Know You (Todd Terje Re-Edit)", "artist": "Chaz Jankel", "station": "worldwide-fm",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Elastic disco funk, keep looping" },
+      { "role": "chords", "preset": "soft-electric", "hint": "Scratchy chops, right hand never stops" },
+      { "role": "lead", "preset": "fusion-whistle", "hint": "Playful synth answers" }
+    ]
+  },
+  {
+    "title": "Smile", "artist": "Jamiroquai", "station": "worldwide-fm",
+    "parts": [
+      { "role": "bass", "preset": "round-bass", "hint": "Acid jazz groove, plenty of ghost notes" },
+      { "role": "chords", "preset": "phased-suitcase", "hint": "Crisp, colourful chords" }
+    ]
+  },
+  {
+    "title": "I'm a Sucker for Your Love", "artist": "Teena Marie", "station": "worldwide-fm",
+    "parts": [
+      { "role": "bass", "preset": "round-bass", "hint": "Snap the strings, make it pop" },
+      { "role": "chords", "preset": "soft-electric", "hint": "Tight funk scratches" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Horn hits, short and together" }
+    ]
+  },
+  {
+    "title": "What You Won't Do for Love", "artist": "Bobby Caldwell", "station": "worldwide-fm",
+    "parts": [
+      { "role": "chords", "preset": "velvet-room", "hint": "Mellow chords just off the beat" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "Horn-like line, smooth and unhurried" },
+      { "role": "bass", "preset": "flatwound", "hint": "Laid-back and warm" }
+    ]
+  },
+  {
+    "title": "Hold Tight", "artist": "Change", "station": "worldwide-fm",
+    "parts": [
+      { "role": "bass", "preset": "round-bass", "hint": "Driving disco line, stay light" },
+      { "role": "chords", "preset": "soft-electric", "hint": "Steady choppy rhythm, mute between strokes" },
+      { "role": "chords", "preset": "velvet-strings", "hint": "Quick rising sweeps" }
+    ]
+  },
+  {
+    "title": "Star Chasers", "artist": "4hero", "station": "worldwide-fm",
+    "parts": [
+      { "role": "chords", "preset": "velvet-strings", "hint": "Sweeping chords, long bows" },
+      { "role": "bass", "preset": "fretless-moon", "hint": "Gliding low melody" },
+      { "role": "chords", "preset": "glass-pad", "hint": "Soft halo, change it slowly" }
+    ]
+  },
+  {
+    "title": "Player's Ball", "artist": "Outkast", "station": "dirty-south-classics",
+    "parts": [
+      { "role": "bass", "preset": "round-bass", "hint": "Slow rolling funk, let notes bloom" },
+      { "role": "chords", "preset": "slow-phase", "hint": "Smoky chords, one per change" },
+      { "role": "lead", "preset": "silk-lead", "hint": "Thin whistling line, lots of glide" }
+    ]
+  },
+  {
+    "title": "Damn It Feels Good to Be a Gangsta", "artist": "Geto Boys", "station": "dirty-south-classics",
+    "parts": [
+      { "role": "chords", "preset": "soft-electric", "hint": "Clean, easy-going chords, loop them" },
+      { "role": "bass", "preset": "round-bass", "hint": "Relaxed and round, sit back" }
+    ]
+  },
+  {
+    "title": "Side 2 Side", "artist": "Three 6 Mafia", "station": "dirty-south-classics",
+    "parts": [
+      { "role": "chords", "preset": "haunted-hallway", "hint": "Creepy small loop, never vary it" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Long low hits, let them rattle" }
+    ]
+  },
+  {
+    "title": "What U Gon' Do", "artist": "Lil Jon & the Eastside Boyz", "station": "dirty-south-classics",
+    "parts": [
+      { "role": "lead", "preset": "speedboat-lead", "hint": "Short siren-like loop, same every time" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Big slow notes with the kick" }
+    ]
+  },
+  {
+    "title": "Slow Motion", "artist": "Juvenile, Soulja Slim", "station": "dirty-south-classics",
+    "parts": [
+      { "role": "chords", "preset": "slow-jam-bells", "hint": "Gentle loop, pick softly" },
+      { "role": "bass", "preset": "bedroom-sub", "hint": "Slow bounce, slide between notes" }
+    ]
+  },
+  {
+    "title": "Bling Bling", "artist": "B.G.", "station": "dirty-south-classics",
+    "parts": [
+      { "role": "chords", "preset": "sunday-menace", "hint": "Brisk little organ stabs" },
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Quick bouncing notes" }
+    ]
+  },
+  {
+    "title": "Da Baddest Bitch", "artist": "Trina", "station": "dirty-south-classics",
+    "parts": [
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Bouncy, short, right on the beat" },
+      { "role": "chords", "preset": "haunted-hallway", "hint": "High eerie loop" }
+    ]
+  },
+  {
+    "title": "Push It", "artist": "Rick Ross", "station": "dirty-south-classics",
+    "parts": [
+      { "role": "chords", "preset": "sunset-brass", "hint": "Dramatic held chords, like a film" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Heavy notes, long tails" }
+    ]
+  },
+  {
+    "title": "#1 Stunna", "artist": "Big Tymers, Juvenile, Lil Wayne", "station": "dirty-south-classics",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Bouncing bass with quick hops" },
+      { "role": "chords", "preset": "neon-lift", "hint": "Bright stabs, keep them tiny" }
+    ]
+  },
+  {
+    "title": "Lemonade", "artist": "Gucci Mane", "station": "dirty-south-classics",
+    "parts": [
+      { "role": "chords", "preset": "juke-upright", "hint": "Bright plinking loop, two strings" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Sliding low notes" }
+    ]
+  },
+  {
+    "title": "I'm a Thug", "artist": "Trick Daddy", "station": "dirty-south-classics",
+    "parts": [
+      { "role": "chords", "preset": "soft-electric", "hint": "Simple plucked loop, damp the ends" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Deep and steady" }
+    ]
+  },
+  {
+    "title": "Step in the Arena", "artist": "Gang Starr", "station": "dirty-south-classics",
+    "parts": [
+      { "role": "bass", "preset": "flatwound", "hint": "Short dusty loop, thumb only" },
+      { "role": "chords", "preset": "reed-and-smoke", "hint": "Jazzy chord chopped off early" }
+    ]
+  },
+  {
+    "title": "Hungry Child", "artist": "Hot Chip", "station": "stockyard-fm",
+    "parts": [
+      { "role": "chords", "preset": "warehouse-stab", "hint": "Hold back, let the echo answer" },
+      { "role": "bass", "preset": "hollow-organ-bass", "hint": "Short bouncing notes" },
+      { "role": "chords", "preset": "glass-pad", "hint": "Slow chords in the background" }
+    ]
+  },
+  {
+    "title": "North American Scum", "artist": "LCD Soundsystem", "station": "stockyard-fm",
+    "parts": [
+      { "role": "bass", "preset": "grinder-bass", "hint": "Stubborn repeated line, do not vary it" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Scratchy, nervous strums" }
+    ]
+  },
+  {
+    "title": "Space Invaders", "artist": "Digitalism", "station": "stockyard-fm",
+    "parts": [
+      { "role": "lead", "preset": "chrome-choir", "hint": "Chopped synth riff, very short notes" },
+      { "role": "bass", "preset": "cathedral-fuzz", "hint": "Dirty pulsing low end" }
+    ]
+  },
+  {
+    "title": "Emerge", "artist": "Fischerspooner", "station": "stockyard-fm",
+    "parts": [
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Cold, steady sequence" },
+      { "role": "lead", "preset": "speedboat-lead", "hint": "Long rising notes, build slowly" }
+    ]
+  },
+  {
+    "title": "Good Lies", "artist": "Overmono", "station": "stockyard-fm",
+    "parts": [
+      { "role": "bass", "preset": "deep-sub-bass", "hint": "Rounded low notes off the beat" },
+      { "role": "lead", "preset": "silk-lead", "hint": "Chopped, voice-like phrases" },
+      { "role": "chords", "preset": "warehouse-stab", "hint": "Single ghostly chords" }
+    ]
+  },
+  {
+    "title": "Never Come Back", "artist": "Caribou", "station": "stockyard-fm",
+    "parts": [
+      { "role": "chords", "preset": "piano-at-six", "hint": "Hammering house chords" },
+      { "role": "bass", "preset": "hollow-organ-bass", "hint": "Springy line around the kick" }
+    ]
+  },
+  {
+    "title": "Soon", "artist": "Holy Ghost!", "station": "stockyard-fm",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Disco octaves, light and quick" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Warm analog chords, ease into them" }
+    ]
+  },
+  {
+    "title": "Illegal", "artist": "PinkPantheress", "station": "stockyard-fm",
+    "parts": [
+      { "role": "chords", "preset": "warm-analog-pad", "hint": "Dreamy chords, repeat them gently" },
+      { "role": "bass", "preset": "deep-sub-bass", "hint": "Quick soft notes, keep them low" }
+    ]
+  },
+  {
+    "title": "Overpowered", "artist": "Róisín Murphy", "station": "stockyard-fm",
+    "parts": [
+      { "role": "bass", "preset": "cathedral-fuzz", "hint": "Squelchy riff, short and nasty" },
+      { "role": "chords", "preset": "glass-pad", "hint": "Cool high chords, held long" }
+    ]
+  },
+  {
+    "title": "Monroe", "artist": "Mount Kimbie", "station": "stockyard-fm",
+    "parts": [
+      { "role": "chords", "preset": "slow-phase", "hint": "Washed-out chords, slightly unsteady" },
+      { "role": "bass", "preset": "round-bass", "hint": "Soft plucked line" }
+    ]
+  },
+  {
+    "title": "DVNO", "artist": "Justice", "station": "score",
+    "parts": [
+      { "role": "bass", "preset": "cathedral-fuzz", "hint": "Slap-like octaves, snap the high ones" },
+      { "role": "chords", "preset": "velvet-strings", "hint": "Disco string stabs, quick and bright" },
+      { "role": "chords", "preset": "chrome-choir", "hint": "Gritty chords, choke them hard" }
+    ]
+  },
+  {
+    "title": "One Night/All Night", "artist": "Justice & Tame Impala", "station": "score",
+    "parts": [
+      { "role": "bass", "preset": "cathedral-fuzz", "hint": "Heavy disco drive, let it distort" },
+      { "role": "chords", "preset": "chrome-choir", "hint": "Crushed stabs that breathe with the kick" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "Hazy voice-like line, slide softly" }
+    ]
+  },
+  {
+    "title": "Afterimage", "artist": "Justice ft. RIMON", "station": "score",
+    "parts": [
+      { "role": "lead", "preset": "speedboat-lead", "hint": "Fast arpeggios, one note per pick" },
+      { "role": "chords", "preset": "chrome-choir", "hint": "Wide gritty chords, hold them" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Urgent sixteenths, tiny pick strokes" }
+    ]
+  },
+  {
+    "title": "Birdland", "artist": "Weather Report", "station": "leonida-jazz-radio",
+    "parts": [
+      { "role": "lead", "preset": "fusion-whistle", "hint": "Big tune, slide into the long notes" },
+      { "role": "bass", "preset": "fretless-moon", "hint": "Sing on the bass, high and clear" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Full band chords, play them with joy" }
+    ]
+  },
+  {
+    "title": "Sorceress", "artist": "Return to Forever", "station": "leonida-jazz-radio",
+    "parts": [
+      { "role": "chords", "preset": "phased-suitcase", "hint": "Dark funky chords, jab them" },
+      { "role": "lead", "preset": "fusion-whistle", "hint": "Twisting runs with quick bends" },
+      { "role": "bass", "preset": "round-bass", "hint": "Nimble, hard-plucked groove" }
+    ]
+  },
+  {
+    "title": "School Days", "artist": "Stanley Clarke", "station": "leonida-jazz-radio",
+    "parts": [
+      { "role": "bass", "preset": "round-bass", "hint": "Pluck hard, let chords on the bass ring" },
+      { "role": "lead", "preset": "soft-electric", "hint": "Clean quick runs, light pick" },
+      { "role": "chords", "preset": "phased-suitcase", "hint": "Keep out of the way of the bass" }
+    ]
+  },
+  {
+    "title": "Wild Dog", "artist": "Stanley Clarke & George Duke", "station": "leonida-jazz-radio",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Growling funk, attack each note" },
+      { "role": "chords", "preset": "phased-suitcase", "hint": "Spiky chords between the bass notes" },
+      { "role": "lead", "preset": "fusion-whistle", "hint": "Wild bends, big slides" }
+    ]
+  },
+  {
+    "title": "Power", "artist": "Marcus Miller", "station": "leonida-jazz-radio",
+    "parts": [
+      { "role": "bass", "preset": "round-bass", "hint": "Snap the strings near the bridge" },
+      { "role": "chords", "preset": "suitcase-soul", "hint": "Short dark chords, wait for gaps" },
+      { "role": "lead", "preset": "breathy-lead", "hint": "Strong simple melody" }
+    ]
+  },
+  {
+    "title": "Fleer Ultra", "artist": "Thundercat", "station": "leonida-jazz-radio",
+    "parts": [
+      { "role": "bass", "preset": "fretless-moon", "hint": "Rapid runs, soft touch, stay fluid" },
+      { "role": "chords", "preset": "phased-suitcase", "hint": "Rich chords, hazy and quick" }
+    ]
+  },
+  {
+    "title": "Night Crawler", "artist": "Bob James", "station": "leonida-jazz-radio",
+    "parts": [
+      { "role": "chords", "preset": "midnight-tines", "hint": "Glassy chords with a light bounce" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "Smooth tune, small slides" },
+      { "role": "bass", "preset": "round-bass", "hint": "Tidy groove, never too loud" }
+    ]
+  },
+  {
+    "title": "Maputo", "artist": "Bob James & David Sanborn", "station": "leonida-jazz-radio",
+    "parts": [
+      { "role": "lead", "preset": "breathy-lead", "hint": "Bright singing tune, bend into it" },
+      { "role": "chords", "preset": "satin-keys", "hint": "Crisp chords with an easy sway" },
+      { "role": "bass", "preset": "fretless-moon", "hint": "Supple line, glide at the ends" }
+    ]
+  },
+  {
+    "title": "Mystery", "artist": "Miles Davis", "station": "leonida-jazz-radio",
+    "parts": [
+      { "role": "lead", "preset": "breathy-lead", "hint": "A few muted notes, lots of silence" },
+      { "role": "bass", "preset": "flatwound", "hint": "Short loop, hip-hop feel" },
+      { "role": "chords", "preset": "reed-and-smoke", "hint": "One smoky chord at a time" }
+    ]
+  },
+  {
+    "title": "Crosswind", "artist": "Billy Cobham", "station": "leonida-jazz-radio",
+    "parts": [
+      { "role": "chords", "preset": "soft-electric", "hint": "Tight funk chords, sharp accents" },
+      { "role": "chords", "preset": "phased-suitcase", "hint": "Ride the groove with short jabs" },
+      { "role": "bass", "preset": "round-bass", "hint": "Tough and exact, follow the drums" }
+    ]
+  },
+  {
+    "title": "Rotation", "artist": "Herb Alpert", "station": "leonida-jazz-radio",
+    "parts": [
+      { "role": "lead", "preset": "mellow-lead", "hint": "Cool long notes, easy vibrato" },
+      { "role": "chords", "preset": "after-hours-vibes", "hint": "Circling mallet pattern" },
+      { "role": "bass", "preset": "round-bass", "hint": "Hypnotic and soft" }
+    ]
+  },
+  {
+    "title": "Time Limit", "artist": "Casiopea", "station": "leonida-jazz-radio",
+    "parts": [
+      { "role": "lead", "preset": "chorus-coast", "hint": "Fast clean melody, precise pick" },
+      { "role": "chords", "preset": "phased-suitcase", "hint": "Bright syncopated chords" },
+      { "role": "bass", "preset": "round-bass", "hint": "Busy snapping line, stay tight" }
+    ]
+  },
+  {
+    "title": "Fantastic Man", "artist": "William Onyeabor", "station": "afrobank-fm",
+    "parts": [
+      { "role": "chords", "preset": "lagos-combo", "hint": "Thin organ chords, loop them happily" },
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Simple synth line, same every round" },
+      { "role": "lead", "preset": "fusion-whistle", "hint": "Cheeky little answers" }
+    ]
+  },
+  {
+    "title": "No Discrimination", "artist": "Tony Allen & The Afro Messengers", "station": "afrobank-fm",
+    "parts": [
+      { "role": "chords", "preset": "lagos-combo", "hint": "Off-beat organ stabs" },
+      { "role": "bass", "preset": "round-bass", "hint": "Short loop, lean into the drums" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "Brassy riff, tight and repeated" }
+    ]
+  },
+  {
+    "title": "Bigger", "artist": "Burna Boy", "station": "afrobank-fm",
+    "parts": [
+      { "role": "chords", "preset": "velvet-room", "hint": "Soft chords, one per change" },
+      { "role": "bass", "preset": "dembow-low", "hint": "Warm bounce around the kick" }
+    ]
+  },
+  {
+    "title": "Giza", "artist": "Burna Boy ft. Seyi Vibez", "station": "afrobank-fm",
+    "parts": [
+      { "role": "bass", "preset": "log-drum", "hint": "Hollow low notes, slide between them" },
+      { "role": "chords", "preset": "warm-analog-pad", "hint": "Dim chords under the drums" }
+    ]
+  },
+  {
+    "title": "Joha", "artist": "Asake", "station": "afrobank-fm",
+    "parts": [
+      { "role": "bass", "preset": "log-drum", "hint": "Busy syncopated hits, stay light" },
+      { "role": "chords", "preset": "lagos-combo", "hint": "Quick cheerful stabs" }
+    ]
+  },
+  {
+    "title": "Goro City", "artist": "Manu Dibango", "station": "afrobank-fm",
+    "parts": [
+      { "role": "lead", "preset": "breathy-lead", "hint": "Gruff short phrases, repeat and vary" },
+      { "role": "chords", "preset": "soft-electric", "hint": "Nonstop funk scratches" },
+      { "role": "bass", "preset": "round-bass", "hint": "Rubbery loop, lots of drive" }
+    ]
+  },
+  {
+    "title": "Run No More (A Vuo Mo)", "artist": "Hugh Masekela", "station": "afrobank-fm",
+    "parts": [
+      { "role": "lead", "preset": "mellow-lead", "hint": "Bold open melody, slide off the ends" },
+      { "role": "chords", "preset": "highlife-sparkle", "hint": "Rolling two-string figures" },
+      { "role": "bass", "preset": "round-bass", "hint": "Dancing line, bounce on it" }
+    ]
+  },
+  {
+    "title": "Sarama", "artist": "Oumou Sangaré", "station": "afrobank-fm",
+    "parts": [
+      { "role": "lead", "preset": "nylon-evening", "hint": "Dry plucked loop, thumb against finger" },
+      { "role": "bass", "preset": "flatwound", "hint": "Circling low riff, very steady" }
+    ]
+  },
+  {
+    "title": "Bi Magni", "artist": "Souley Kanté", "station": "afrobank-fm",
+    "parts": [
+      { "role": "lead", "preset": "highlife-sparkle", "hint": "Sparkling runs, let the strings ring" },
+      { "role": "bass", "preset": "round-bass", "hint": "Gentle bounce" }
+    ]
+  },
+  {
+    "title": "Disco Hi-Life", "artist": "Orlando Julius", "station": "afrobank-fm",
+    "parts": [
+      { "role": "chords", "preset": "highlife-sparkle", "hint": "Bright chopped chords, never stop" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "Happy unison riff, short notes" },
+      { "role": "bass", "preset": "round-bass", "hint": "Disco drive with a highlife swing" }
+    ]
+  },
+  {
+    "title": "Holy Ghost", "artist": "Omah Lay", "station": "afrobank-fm",
+    "parts": [
+      { "role": "chords", "preset": "slow-jam-bells", "hint": "Soft high chords, space between" },
+      { "role": "bass", "preset": "bedroom-sub", "hint": "Warm slow notes" }
+    ]
+  },
+  {
+    "title": "YAWA", "artist": "Fireboy DML", "station": "afrobank-fm",
+    "parts": [
+      { "role": "chords", "preset": "balcony-pluck", "hint": "Light plucked pattern" },
+      { "role": "bass", "preset": "dembow-low", "hint": "Easy bounce, short notes" }
+    ]
+  },
+  {
+    "title": "EoO", "artist": "Bad Bunny", "station": "cocoteo-fm",
+    "parts": [
+      { "role": "bass", "preset": "dembow-low", "hint": "Punch with the kick, short and heavy" },
+      { "role": "chords", "preset": "balcony-pluck", "hint": "Simple dark loop, stay strict" }
+    ]
+  },
+  {
+    "title": "Otra Noche en Miami", "artist": "Bad Bunny", "station": "cocoteo-fm",
+    "parts": [
+      { "role": "chords", "preset": "warm-analog-pad", "hint": "Melancholy chords, let them glow" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Soft eighties pulse" },
+      { "role": "lead", "preset": "silk-lead", "hint": "Slow lonely line, long glides" }
+    ]
+  },
+  {
+    "title": "CANDY", "artist": "ROSALÍA", "station": "cocoteo-fm",
+    "parts": [
+      { "role": "chords", "preset": "glass-pad", "hint": "Icy chords, held very still" },
+      { "role": "bass", "preset": "dembow-low", "hint": "Soft low hits, lots of room" }
+    ]
+  },
+  {
+    "title": "Canalla", "artist": "Romeo Santos, El Chaval de la Bachata", "station": "cocoteo-fm",
+    "parts": [
+      { "role": "lead", "preset": "bachata-silk", "hint": "Quick picked runs, add small rolls" },
+      { "role": "chords", "preset": "nylon-evening", "hint": "Light rhythm strums, mute with the palm" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Syncopated and round" }
+    ]
+  },
+  {
+    "title": "Intocable", "artist": "Don Omar", "station": "cocoteo-fm",
+    "parts": [
+      { "role": "chords", "preset": "balcony-pluck", "hint": "Broken chords, soft and even" },
+      { "role": "bass", "preset": "dembow-low", "hint": "Bounce around the kick" }
+    ]
+  },
+  {
+    "title": "Nuestra Canción", "artist": "Elvis Crespo", "station": "cocoteo-fm",
+    "parts": [
+      { "role": "chords", "preset": "montuno-grand", "hint": "Fast syncopated octaves" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Marching beat, two firm notes" },
+      { "role": "lead", "preset": "sunset-brass", "hint": "Quick horn-like riffs" }
+    ]
+  },
+  {
+    "title": "EL MAKINON", "artist": "KAROL G, Mariah Angeliq", "station": "cocoteo-fm",
+    "parts": [
+      { "role": "chords", "preset": "haunted-hallway", "hint": "Small dark loop, few notes" },
+      { "role": "bass", "preset": "dembow-low", "hint": "Deep and lazy, slide a little" }
+    ]
+  },
+  {
+    "title": "CHORRITO PA LAS ANIMAS", "artist": "FEID", "station": "cocoteo-fm",
+    "parts": [
+      { "role": "chords", "preset": "slow-jam-bells", "hint": "Gentle melancholy loop" },
+      { "role": "bass", "preset": "dembow-low", "hint": "Warm, unhurried bounce" }
+    ]
+  },
+  {
+    "title": "Amanece", "artist": "Anuel AA, Haze", "station": "cocoteo-fm",
+    "parts": [
+      { "role": "chords", "preset": "nylon-evening", "hint": "Spanish-style broken chords" },
+      { "role": "bass", "preset": "dembow-low", "hint": "Low and steady under the guitar" }
+    ]
+  },
+  {
+    "title": "Pepas", "artist": "Farruko", "station": "cocoteo-fm",
+    "parts": [
+      { "role": "lead", "preset": "speedboat-lead", "hint": "Festival tune, strong even notes" },
+      { "role": "bass", "preset": "hollow-organ-bass", "hint": "Hard bouncing low notes" },
+      { "role": "chords", "preset": "neon-lift", "hint": "Rising stabs before the big moment" }
+    ]
+  },
+  {
+    "title": "Macacoa 2000", "artist": "Rauw Alejandro", "station": "cocoteo-fm",
+    "parts": [
+      { "role": "chords", "preset": "neon-lift", "hint": "Quick club stabs" },
+      { "role": "bass", "preset": "dembow-low", "hint": "Tight and punchy" }
+    ]
+  },
+  {
+    "title": "MOJABI GHOST", "artist": "Tainy, Bad Bunny", "station": "cocoteo-fm",
+    "parts": [
+      { "role": "chords", "preset": "chorus-coast", "hint": "Misty ringing chords" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Smooth steady pulse" },
+      { "role": "chords", "preset": "warm-analog-pad", "hint": "Wide soft backdrop" }
+    ]
+  },
+  {
+    "title": "Floral", "artist": "Skream", "station": "circoloco-records-radio",
+    "parts": [
+      { "role": "chords", "preset": "warehouse-stab", "hint": "One stab, let the echo work" },
+      { "role": "bass", "preset": "hollow-organ-bass", "hint": "Bouncy line, short notes" }
+    ]
+  },
+  {
+    "title": "The Attention Deficit Track", "artist": "Skream & Jackmaster", "station": "circoloco-records-radio",
+    "parts": [
+      { "role": "bass", "preset": "cathedral-fuzz", "hint": "Restless dirty loop" },
+      { "role": "lead", "preset": "neon-lift", "hint": "Tiny jumpy stabs" }
+    ]
+  },
+  {
+    "title": "Rhythm of the Night", "artist": "Michael Bibi", "station": "circoloco-records-radio",
+    "parts": [
+      { "role": "bass", "preset": "hollow-organ-bass", "hint": "Rolling low groove, keep it small" },
+      { "role": "chords", "preset": "warehouse-stab", "hint": "Rare hits, mostly silence" }
+    ]
+  },
+  {
+    "title": "Turbo Rosso", "artist": "Jimi Jules", "station": "circoloco-records-radio",
+    "parts": [
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Racing even pulse" },
+      { "role": "lead", "preset": "speedboat-lead", "hint": "Long rising line, add tension" }
+    ]
+  },
+  {
+    "title": "Don't Break My Heart", "artist": "Jimi Jules", "station": "circoloco-records-radio",
+    "parts": [
+      { "role": "chords", "preset": "glass-pad", "hint": "Tender chords, change them slowly" },
+      { "role": "bass", "preset": "deep-sub-bass", "hint": "Warm rolling notes" }
+    ]
+  },
+  {
+    "title": "This Rhythm", "artist": "Prospa", "station": "circoloco-records-radio",
+    "parts": [
+      { "role": "chords", "preset": "piano-at-six", "hint": "Rave piano, strike and release" },
+      { "role": "bass", "preset": "hollow-organ-bass", "hint": "Jump between low and high notes" }
+    ]
+  },
+  {
+    "title": "Baby", "artist": "Prospa & Murda Beatz", "station": "circoloco-records-radio",
+    "parts": [
+      { "role": "chords", "preset": "piano-at-six", "hint": "Bright syncopated chords" },
+      { "role": "bass", "preset": "deep-sub-bass", "hint": "Long round notes" }
+    ]
+  },
+  {
+    "title": "Bootlicker", "artist": "Seth Troxler", "station": "circoloco-records-radio",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Odd, wobbly loop, repeat it forever" },
+      { "role": "chords", "preset": "warehouse-stab", "hint": "Dry stab, damp it at once" }
+    ]
+  },
+  {
+    "title": "The Church (DJ Lag & Palms Trax Remix)", "artist": "Rampa", "station": "circoloco-records-radio",
+    "parts": [
+      { "role": "chords", "preset": "sunday-organ", "hint": "Gospel-like organ chords, held" },
+      { "role": "bass", "preset": "log-drum", "hint": "Dark hollow hits, few of them" }
+    ]
+  },
+  {
+    "title": "Addicted", "artist": "Larry Latenight", "station": "circoloco-records-radio",
+    "parts": [
+      { "role": "bass", "preset": "hollow-organ-bass", "hint": "Simple loop, push the off-beats" },
+      { "role": "chords", "preset": "neon-lift", "hint": "Quick filtered stabs" }
+    ]
+  },
+  {
+    "title": "COLLECT THE COMMAS", "artist": "PAWSA", "station": "circoloco-records-radio",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Chunky groove, lots of rests" },
+      { "role": "chords", "preset": "soft-electric", "hint": "Tiny muted scratches" }
+    ]
+  },
+  {
+    "title": "Home Now", "artist": "Aline Umber & Krol", "station": "circoloco-records-radio",
+    "parts": [
+      { "role": "chords", "preset": "warm-analog-pad", "hint": "Soft late-night chords" },
+      { "role": "bass", "preset": "hollow-organ-bass", "hint": "Gentle heartbeat bounce" }
+    ]
+  },
+  {
+    "title": "AHH YEA", "artist": "Playboi Carti", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Distorted low hits, let them roar" },
+      { "role": "lead", "preset": "haunted-hallway", "hint": "Tiny high loop" }
+    ]
+  },
+  {
+    "title": "RHYNO", "artist": "Travis Scott", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "sunday-menace", "hint": "Dark drone chords, hardly move" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Long slides between low notes" }
+    ]
+  },
+  {
+    "title": "Xanny Family", "artist": "Future", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "haunted-hallway", "hint": "Gloomy slow loop" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Heavy and late" }
+    ]
+  },
+  {
+    "title": "Don't Chart", "artist": "Cardi B", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Hard short notes with the kick" },
+      { "role": "chords", "preset": "concert-strings", "hint": "Cold low chords, barely moving" }
+    ]
+  },
+  {
+    "title": "All There", "artist": "Jeezy ft. Bankroll Fresh", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "sunset-brass", "hint": "Menacing brass hits" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Huge slow notes" }
+    ]
+  },
+  {
+    "title": "Cookin", "artist": "21 Savage", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "haunted-hallway", "hint": "Sparse eerie bells" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Low and patient" }
+    ]
+  },
+  {
+    "title": "Rock N Roll", "artist": "Central Cee", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "soft-electric", "hint": "Clean picked loop, damp gently" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Quick slides, up and back" }
+    ]
+  },
+  {
+    "title": "FLA Flow", "artist": "Denzel Curry ft. 454", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Jumpy, short and rough" },
+      { "role": "chords", "preset": "glass-pad", "hint": "Cloudy chords behind the drums" }
+    ]
+  },
+  {
+    "title": "WAKIN UP FLEX", "artist": "Young Thug", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "lead", "preset": "silk-lead", "hint": "Sing-song line, glide a lot" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Roomy, slow slides" }
+    ]
+  },
+  {
+    "title": "That's It", "artist": "Yung Lean ft. Future & Metro Boomin", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "glass-pad", "hint": "Cold floating chords" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Simple deep pulse" }
+    ]
+  },
+  {
+    "title": "Unforgettable", "artist": "French Montana, Swae Lee", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "warm-analog-pad", "hint": "Hazy island chords, soft edges" },
+      { "role": "bass", "preset": "bedroom-sub", "hint": "Easy sway, leave rests" },
+      { "role": "lead", "preset": "silk-lead", "hint": "Dreamy high answers" }
+    ]
+  },
+  {
+    "title": "Players", "artist": "Coi Leray", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Old-school funk loop, snap it" },
+      { "role": "lead", "preset": "neon-lift", "hint": "Small falling riff, short notes" }
+    ]
+  },
+  {
+    "title": "712PM", "artist": "Future", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "haunted-hallway", "hint": "Restless dark loop, light pick" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Push hard on the first note" }
+    ]
+  },
+  {
+    "title": "Bad and Boujee", "artist": "Migos & Lil Uzi Vert", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "haunted-hallway", "hint": "Slow mysterious loop, few notes" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Deep notes with long tails" }
+    ]
+  },
+  {
+    "title": "Nonstop", "artist": "Drake", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "bass", "preset": "trunk-rattler", "hint": "The bass is the song, slide with care" },
+      { "role": "lead", "preset": "silk-lead", "hint": "Short whistled motif, very dry" }
+    ]
+  },
+  {
+    "title": "Outside", "artist": "Cardi B", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "sunday-menace", "hint": "Tense little stabs" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Big and simple" }
+    ]
+  },
+  {
+    "title": "CONTEST", "artist": "Travis Scott & SoFaygo", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "lead", "preset": "speedboat-lead", "hint": "Bright looping line" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Distorted long notes" }
+    ]
+  },
+  {
+    "title": "Type Shit", "artist": "Future, Metro Boomin, Travis Scott & Playboi Carti", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "glass-pad", "hint": "Slow ominous chords" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Wide spaces, heavy landings" },
+      { "role": "lead", "preset": "haunted-hallway", "hint": "Distant repeated notes" }
+    ]
+  },
+  {
+    "title": "Hoochie Coochie", "artist": "Sexyy Red", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Bouncy club low end" },
+      { "role": "lead", "preset": "neon-lift", "hint": "Two or three bright notes, looped" }
+    ]
+  },
+  {
+    "title": "Cyclone", "artist": "Baby Bash ft. T-Pain", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "lead", "preset": "speedboat-lead", "hint": "Buzzing club line, glide between notes" },
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Tight snappy bounce" },
+      { "role": "chords", "preset": "neon-lift", "hint": "Glossy stabs on the beat" }
+    ]
+  },
+  {
+    "title": "Skrilla", "artist": "Kodak Black", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "slow-jam-bells", "hint": "Simple bell loop, pick lightly" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Loose, slightly behind" }
+    ]
+  },
+  {
+    "title": "TF?", "artist": "Don Toliver", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "slow-phase", "hint": "Drowsy swirling chords" },
+      { "role": "bass", "preset": "bedroom-sub", "hint": "Slow soft slides" }
+    ]
+  },
+  {
+    "title": "Brokey", "artist": "Latto", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "juke-upright", "hint": "Cheeky short piano loop" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Hop from note to note" }
+    ]
+  },
+  {
+    "title": "She Make It Clap (Remix)", "artist": "Soulja Boy & French Montana", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Fast bounce, short notes" },
+      { "role": "lead", "preset": "neon-lift", "hint": "Tiny sharp riff, over and over" }
+    ]
+  },
+  {
+    "title": "FE!N", "artist": "Travis Scott, Playboi Carti", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "lead", "preset": "chrome-choir", "hint": "Harsh nagging loop, strict time" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Overdriven pulse, stay relentless" }
+    ]
+  },
+  {
+    "title": "Dior", "artist": "Pop Smoke", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Drill slides, glide up and down" },
+      { "role": "chords", "preset": "concert-strings", "hint": "Tense high chords, short bows" }
+    ]
+  },
+  {
+    "title": "Hustlin'", "artist": "Rick Ross", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "sunday-menace", "hint": "Huge organ chords, dig in" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Slow menacing notes" }
+    ]
+  },
+  {
+    "title": "Love Me", "artist": "Lil Wayne, Drake, Future", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "warm-analog-pad", "hint": "Murky chords, held long" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Soft start, long decay" }
+    ]
+  },
+  {
+    "title": "NOKIA", "artist": "Drake", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "lead", "preset": "neon-lift", "hint": "Ringtone-like riff, crisp and short" },
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Bubbly dance groove" }
+    ]
+  },
+  {
+    "title": "SICKO MODE", "artist": "Travis Scott", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "sunday-menace", "hint": "Eerie organ, let it hang" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Change the feel when the beat flips" },
+      { "role": "lead", "preset": "haunted-hallway", "hint": "Bouncing high loop" }
+    ]
+  },
+  {
+    "title": "Dreams and Nightmares", "artist": "Meek Mill", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "candlelight-grand", "hint": "Sad rolling piano, then stop" },
+      { "role": "chords", "preset": "velvet-strings", "hint": "Hopeful high chords" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Silent at first, then full weight" }
+    ]
+  },
+  {
+    "title": "Mo Bamba", "artist": "Sheck Wes", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "lead", "preset": "slow-jam-bells", "hint": "Childlike loop, slightly wonky" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Raw distorted hits" }
+    ]
+  },
+  {
+    "title": "T-Shirt", "artist": "Migos", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "glass-pad", "hint": "Icy echoing chords" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Patient, let it breathe" }
+    ]
+  },
+  {
+    "title": "Fried (She a Vibe)", "artist": "Future, Metro Boomin", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "slow-phase", "hint": "Swirling, playful loop" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Springy low hits" }
+    ]
+  },
+  {
+    "title": "Up", "artist": "Cardi B", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "sunday-menace", "hint": "Stark loop, two strings only" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Hits together with the voice" }
+    ]
+  },
+  {
+    "title": "TGIF", "artist": "GloRilla", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "sunset-brass", "hint": "Rowdy brass-like stabs" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Stomp along with the crowd" }
+    ]
+  },
+  {
+    "title": "Roll in Peace", "artist": "Kodak Black", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "chords", "preset": "slow-jam-bells", "hint": "Wistful loop, soft pick" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Slow slides, long notes" }
+    ]
+  },
+  {
+    "title": "50 Bands", "artist": "Latto ft. Flo Milli", "station": "vice-city-rap-radio",
+    "parts": [
+      { "role": "lead", "preset": "silk-lead", "hint": "Small whistled loop, sharp and dry" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Quick, confident bounce" }
+    ]
+  },
+  {
+    "title": "Bemba Colorá", "artist": "Celia Cruz", "station": "radio-la-ola",
+    "parts": [
+      { "role": "chords", "preset": "montuno-grand", "hint": "Driving octave pattern, never let go" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Push ahead of the beat" },
+      { "role": "lead", "preset": "sunset-brass", "hint": "Bright shouts between the voices" }
+    ]
+  },
+  {
+    "title": "Descarga Cubana", "artist": "Cachao", "station": "radio-la-ola",
+    "parts": [
+      { "role": "bass", "preset": "baby-upright", "hint": "The bass leads, stretch and tease" },
+      { "role": "chords", "preset": "montuno-grand", "hint": "Short repeating figure, leave space" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "Jam-session lines, short and bold" }
+    ]
+  },
+  {
+    "title": "La Hija De Lola", "artist": "Charlie Palmieri", "station": "radio-la-ola",
+    "parts": [
+      { "role": "chords", "preset": "montuno-grand", "hint": "Rippling octaves, show off a little" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Solid and syncopated" }
+    ]
+  },
+  {
+    "title": "Pedro Navaja", "artist": "Willie Colón, Rubén Blades", "station": "radio-la-ola",
+    "parts": [
+      { "role": "bass", "preset": "baby-upright", "hint": "Sly prowling line" },
+      { "role": "chords", "preset": "montuno-grand", "hint": "Start sparse, build with the story" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "Trombone-like slides, no hurry" }
+    ]
+  },
+  {
+    "title": "Llorarás", "artist": "Oscar D'León", "station": "radio-la-ola",
+    "parts": [
+      { "role": "chords", "preset": "montuno-grand", "hint": "Rolling figure, thumb and fingers" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Bouncy, skip the downbeat now and then" }
+    ]
+  },
+  {
+    "title": "Periódico de Ayer", "artist": "Héctor Lavoe", "station": "radio-la-ola",
+    "parts": [
+      { "role": "chords", "preset": "velvet-strings", "hint": "Elegant sweeping lines" },
+      { "role": "chords", "preset": "montuno-grand", "hint": "Understated off-beat chords" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Smooth and sure" }
+    ]
+  },
+  {
+    "title": "Mi Tierra", "artist": "Gloria Estefan", "station": "radio-la-ola",
+    "parts": [
+      { "role": "chords", "preset": "nylon-evening", "hint": "Warm strummed rhythm, light wrist" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "Proud melody with a gentle fall" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Roots and fifths, a touch early" }
+    ]
+  },
+  {
+    "title": "Brujeria", "artist": "El Gran Combo de Puerto Rico", "station": "radio-la-ola",
+    "parts": [
+      { "role": "chords", "preset": "montuno-grand", "hint": "Crisp dance-floor pattern" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Steady bounce for the dancers" },
+      { "role": "lead", "preset": "breathy-lead", "hint": "Tight horn-section riffs" }
+    ]
+  },
+  {
+    "title": "Que Bueno Baila Usted", "artist": "Benny Moré", "station": "radio-la-ola",
+    "parts": [
+      { "role": "chords", "preset": "montuno-grand", "hint": "Elegant octaves, relaxed swing" },
+      { "role": "lead", "preset": "sunset-brass", "hint": "Big-band stabs, let go fast" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Old-style wooden thump" }
+    ]
+  },
+  {
+    "title": "Anacaona", "artist": "Cheo Feliciano", "station": "radio-la-ola",
+    "parts": [
+      { "role": "chords", "preset": "after-hours-vibes", "hint": "Cool mallet chords on the off-beats" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Simple and hypnotic" },
+      { "role": "chords", "preset": "montuno-grand", "hint": "Small answers to the singer" }
+    ]
+  },
+  {
+    "title": "Rebelión (No Le Pegue a la Negra)", "artist": "Joe Arroyo y La Verdad", "station": "radio-la-ola",
+    "parts": [
+      { "role": "chords", "preset": "montuno-grand", "hint": "Flying piano figure, hands loose" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Urgent, always leaning forward" },
+      { "role": "lead", "preset": "sunset-brass", "hint": "Bold horn line, full notes" }
+    ]
+  },
+  {
+    "title": "Abusadora", "artist": "Wilfrido Vargas", "station": "radio-la-ola",
+    "parts": [
+      { "role": "lead", "preset": "breathy-lead", "hint": "Rapid short riff, clean picking" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Straight merengue march" },
+      { "role": "chords", "preset": "montuno-grand", "hint": "Fast bright chords" }
+    ]
+  },
+  {
+    "title": "West Coast (Solomun Remix)", "artist": "Lana Del Rey", "station": "the-vault-radio",
+    "parts": [
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Dark hypnotic pulse" },
+      { "role": "lead", "preset": "dust-road-twang", "hint": "Distant surf-like notes, lots of echo" },
+      { "role": "chords", "preset": "glass-pad", "hint": "Pale chords, almost still" }
+    ]
+  },
+  {
+    "title": "Baby (Tony Romera Remix)", "artist": "Four Tet", "station": "the-vault-radio",
+    "parts": [
+      { "role": "bass", "preset": "hollow-organ-bass", "hint": "Firm rolling low end" },
+      { "role": "lead", "preset": "silk-lead", "hint": "Chopped voice-like bits" }
+    ]
+  },
+  {
+    "title": "XTC", "artist": "DJ Koze", "station": "the-vault-radio",
+    "parts": [
+      { "role": "chords", "preset": "warm-analog-pad", "hint": "Glowing chords, swell very slowly" },
+      { "role": "bass", "preset": "deep-sub-bass", "hint": "Soft heartbeat" }
+    ]
+  },
+  {
+    "title": "Damn", "artist": "Dom Dolla & Solomun", "station": "the-vault-radio",
+    "parts": [
+      { "role": "bass", "preset": "cathedral-fuzz", "hint": "Growling loop, tight rests" },
+      { "role": "chords", "preset": "warehouse-stab", "hint": "Hits far apart" }
+    ]
+  },
+  {
+    "title": "Simulation (Mano Le Tough Remix)", "artist": "Róisín Murphy", "station": "the-vault-radio",
+    "parts": [
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Patient low sequence" },
+      { "role": "chords", "preset": "glass-pad", "hint": "Misty chords that creep in" }
+    ]
+  },
+  {
+    "title": "Nothing But You (DJ Tennis Remix)", "artist": "Bob Moses", "station": "the-vault-radio",
+    "parts": [
+      { "role": "chords", "preset": "chorus-coast", "hint": "Moody picked chords" },
+      { "role": "bass", "preset": "deep-sub-bass", "hint": "Warm steady roots" }
+    ]
+  },
+  {
+    "title": "E Samba 2018", "artist": "Junior Jack, Tube & Berger", "station": "the-vault-radio",
+    "parts": [
+      { "role": "chords", "preset": "piano-at-six", "hint": "Carnival chords, sharp rhythm" },
+      { "role": "bass", "preset": "hollow-organ-bass", "hint": "Bounce with the percussion" }
+    ]
+  },
+  {
+    "title": "Armed", "artist": "Pryda", "station": "the-vault-radio",
+    "parts": [
+      { "role": "lead", "preset": "speedboat-lead", "hint": "Huge slow melody, hold it back" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Straight driving sixteenths" }
+    ]
+  },
+  {
+    "title": "Simple Times", "artist": "SG Lewis & DJ Seinfeld", "station": "the-vault-radio",
+    "parts": [
+      { "role": "chords", "preset": "neon-lift", "hint": "Sunny stabs, light and quick" },
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Happy disco bounce" }
+    ]
+  },
+  {
+    "title": "Ye Ye", "artist": "Daphni", "station": "the-vault-radio",
+    "parts": [
+      { "role": "lead", "preset": "chrome-choir", "hint": "Rough looped riff, no changes" },
+      { "role": "bass", "preset": "cathedral-fuzz", "hint": "Thick, simple, loud" }
+    ]
+  },
+  {
+    "title": "Trippy Yeah", "artist": "Jimi Jules & Black Coffee", "station": "the-vault-radio",
+    "parts": [
+      { "role": "chords", "preset": "phased-suitcase", "hint": "Swirling late-night chords" },
+      { "role": "bass", "preset": "log-drum", "hint": "Soft hollow low notes" }
+    ]
+  },
+  {
+    "title": "Chimicalissimo", "artist": "Argoman", "station": "the-vault-radio",
+    "parts": [
+      { "role": "chords", "preset": "warehouse-stab", "hint": "Rave-style stab, one per phrase" },
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Springy eighth notes" }
+    ]
+  },
+  {
+    "title": "Guantanamera", "artist": "Wyclef Jean ft. Ms. Lauryn Hill, Celia Cruz & Jeni Fujita", "station": "the-sniper-of-la-perle",
+    "parts": [
+      { "role": "chords", "preset": "nylon-evening", "hint": "Easy Cuban strum, brush the strings" },
+      { "role": "bass", "preset": "round-bass", "hint": "Hip-hop pocket, soft and deep" },
+      { "role": "chords", "preset": "montuno-grand", "hint": "Tiny piano answers" }
+    ]
+  },
+  {
+    "title": "6:45", "artist": "Naïka", "station": "the-sniper-of-la-perle",
+    "parts": [
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Light rhythmic strums" },
+      { "role": "bass", "preset": "bedroom-sub", "hint": "Smooth and low" }
+    ]
+  },
+  {
+    "title": "Flanm", "artist": "Emeline Michel", "station": "the-sniper-of-la-perle",
+    "parts": [
+      { "role": "chords", "preset": "nylon-evening", "hint": "Gentle fingerpicked pattern" },
+      { "role": "bass", "preset": "flatwound", "hint": "Calm, singing low notes" }
+    ]
+  },
+  {
+    "title": "La Familia", "artist": "Djakout", "station": "the-sniper-of-la-perle",
+    "parts": [
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Steady muted sixteenths" },
+      { "role": "bass", "preset": "round-bass", "hint": "Rolling kompa line, never stop" },
+      { "role": "lead", "preset": "fusion-whistle", "hint": "Bubbly synth solo with bends" }
+    ]
+  },
+  {
+    "title": "Haitian Scarface", "artist": "Kodak Black", "station": "the-sniper-of-la-perle",
+    "parts": [
+      { "role": "chords", "preset": "haunted-hallway", "hint": "Slow brooding loop" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Low slides, take your time" }
+    ]
+  },
+  {
+    "title": "Jessica", "artist": "Michaël Brun w/ J Balvin, SAINt JHN, Charly Black & J Perry", "station": "the-sniper-of-la-perle",
+    "parts": [
+      { "role": "chords", "preset": "balcony-pluck", "hint": "Breezy plucked chords" },
+      { "role": "bass", "preset": "dembow-low", "hint": "Friendly bounce" },
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Soft scratches on top" }
+    ]
+  },
+  {
+    "title": "Tu Me Touches", "artist": "T-Vice", "station": "the-sniper-of-la-perle",
+    "parts": [
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Silky strums, keep the hand moving" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "Romantic synth line, slow slides" },
+      { "role": "bass", "preset": "round-bass", "hint": "Warm, round and constant" }
+    ]
+  },
+  {
+    "title": "Child Support", "artist": "Zenglen", "station": "the-sniper-of-la-perle",
+    "parts": [
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Tight high chords, crisp mutes" },
+      { "role": "bass", "preset": "round-bass", "hint": "Lively line, lock to the bell" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Short horn-like accents" }
+    ]
+  },
+  {
+    "title": "Fresh From Head To Toe", "artist": "Billy Blue", "station": "the-sniper-of-la-perle",
+    "parts": [
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Strong slow bounce" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Proud fanfare stabs" }
+    ]
+  },
+  {
+    "title": "Ou Paka Gangster", "artist": "Barikad Crew", "station": "the-sniper-of-la-perle",
+    "parts": [
+      { "role": "chords", "preset": "sunday-menace", "hint": "Stern repeating chords" },
+      { "role": "bass", "preset": "trunk-rattler", "hint": "Hits with the drums" }
+    ]
+  },
+  {
+    "title": "Chokola", "artist": "Alan Cavé", "station": "the-sniper-of-la-perle",
+    "parts": [
+      { "role": "chords", "preset": "velvet-room", "hint": "Tender chords, let them melt" },
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Whispering muted strums" },
+      { "role": "bass", "preset": "round-bass", "hint": "Slow sway, hug the drums" }
+    ]
+  },
+  {
+    "title": "Tranble", "artist": "Roody Roodboy", "station": "the-sniper-of-la-perle",
+    "parts": [
+      { "role": "lead", "preset": "neon-lift", "hint": "Frantic carnival riff" },
+      { "role": "bass", "preset": "dembow-low", "hint": "Fast and punchy" }
+    ]
+  },
+  {
+    "title": "Under Me Sleng Teng Version", "artist": "King Jammy", "station": "radio-on-u",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "One small looping riff, deadpan" },
+      { "role": "chords", "preset": "bubble-organ", "hint": "Dry off-beat chops" }
+    ]
+  },
+  {
+    "title": "Ras Menilik Congo - Harp", "artist": "Augustus Pablo", "station": "radio-on-u",
+    "parts": [
+      { "role": "lead", "preset": "paper-reed", "hint": "Wandering melody, breathe between lines" },
+      { "role": "bass", "preset": "dread-weight", "hint": "Slow and wide" },
+      { "role": "chords", "preset": "echo-yard", "hint": "Rare chops, long echo" }
+    ]
+  },
+  {
+    "title": "Black Panta", "artist": "Lee Perry & The Upsetters", "station": "radio-on-u",
+    "parts": [
+      { "role": "bass", "preset": "dread-weight", "hint": "Carry the tune, everything else drops out" },
+      { "role": "chords", "preset": "echo-yard", "hint": "One chop, let it fly away" }
+    ]
+  },
+  {
+    "title": "Big Ship", "artist": "Freddie McGregor", "station": "radio-on-u",
+    "parts": [
+      { "role": "chords", "preset": "bubble-organ", "hint": "Bubbling left-right pattern" },
+      { "role": "bass", "preset": "dread-weight", "hint": "Sweet melodic line, smooth touch" },
+      { "role": "chords", "preset": "echo-yard", "hint": "Clean off-beat skank" }
+    ]
+  },
+  {
+    "title": "Mr. Cop", "artist": "Gregory Isaacs", "station": "radio-on-u",
+    "parts": [
+      { "role": "chords", "preset": "echo-yard", "hint": "Cool, lazy chops" },
+      { "role": "bass", "preset": "dread-weight", "hint": "Heavy, leave long rests" }
+    ]
+  },
+  {
+    "title": "Skylarking", "artist": "Horace Andy", "station": "radio-on-u",
+    "parts": [
+      { "role": "bass", "preset": "dread-weight", "hint": "Loop it with a loose swing" },
+      { "role": "chords", "preset": "juke-upright", "hint": "Thin piano chops off the beat" },
+      { "role": "chords", "preset": "bubble-organ", "hint": "Soft shuffle underneath" }
+    ]
+  },
+  {
+    "title": "Everything I Own", "artist": "Ken Boothe", "station": "radio-on-u",
+    "parts": [
+      { "role": "chords", "preset": "bubble-organ", "hint": "Warm gentle bubble" },
+      { "role": "bass", "preset": "flatwound", "hint": "Sing along with the melody" },
+      { "role": "chords", "preset": "soft-electric", "hint": "Light chops, damp at once" }
+    ]
+  },
+  {
+    "title": "Silly Games", "artist": "Janet Kay", "station": "radio-on-u",
+    "parts": [
+      { "role": "chords", "preset": "soft-electric", "hint": "Sweet clean chops, tiny strokes" },
+      { "role": "bass", "preset": "dread-weight", "hint": "Round and tender, not too loud" },
+      { "role": "chords", "preset": "satin-keys", "hint": "Soft lovers rock chords" }
+    ]
+  },
+  {
+    "title": "Hurt So Good", "artist": "Susan Cadogan", "station": "radio-on-u",
+    "parts": [
+      { "role": "chords", "preset": "echo-yard", "hint": "Crisp chops, keep them short" },
+      { "role": "bass", "preset": "dread-weight", "hint": "Easy rocking line" },
+      { "role": "lead", "preset": "sunset-brass", "hint": "Sweet little horn replies" }
+    ]
+  },
+  {
+    "title": "Frontline Dub", "artist": "Creation Rebel", "station": "radio-on-u",
+    "parts": [
+      { "role": "bass", "preset": "dread-weight", "hint": "Huge and slow, feel it in the floor" },
+      { "role": "chords", "preset": "echo-yard", "hint": "Scattered chops, trust the echo" }
+    ]
+  },
+  {
+    "title": "Dub Inspector", "artist": "Adrian Sherwood", "station": "radio-on-u",
+    "parts": [
+      { "role": "bass", "preset": "dread-weight", "hint": "Strict heavy loop" },
+      { "role": "chords", "preset": "bubble-organ", "hint": "Muffled bursts, then nothing" }
+    ]
+  },
+  {
+    "title": "Ragnampaiza Version", "artist": "The Revolutionaries", "station": "radio-on-u",
+    "parts": [
+      { "role": "bass", "preset": "dread-weight", "hint": "March along with the drums" },
+      { "role": "chords", "preset": "bubble-organ", "hint": "Steady shuffling chops" },
+      { "role": "lead", "preset": "paper-reed", "hint": "Thin eerie tune on top" }
+    ]
+  },
+  {
+    "title": "Geburt einer Nation", "artist": "Laibach", "station": "kaleidoscope-fm",
+    "parts": [
+      { "role": "chords", "preset": "sunset-brass", "hint": "Stern marching chords, no swing" },
+      { "role": "chords", "preset": "iron-hall", "hint": "Slow massive chords" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Stomp with the drums" }
+    ]
+  },
+  {
+    "title": "Nobel", "artist": "Touré Kunda", "station": "kaleidoscope-fm",
+    "parts": [
+      { "role": "chords", "preset": "highlife-sparkle", "hint": "Bright interlocking plucks" },
+      { "role": "bass", "preset": "round-bass", "hint": "Bouncy, dance on it" }
+    ]
+  },
+  {
+    "title": "Danse ta vie", "artist": "Sylvie Vartan", "station": "kaleidoscope-fm",
+    "parts": [
+      { "role": "chords", "preset": "glass-causeway", "hint": "Glossy eighties chords" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Workout pulse, stay even" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Short flashy fills" }
+    ]
+  },
+  {
+    "title": "Lola", "artist": "Heinz Rudolf Kunze", "station": "kaleidoscope-fm",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Hearty strumming, slam the accents" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Full chords for the singalong" },
+      { "role": "bass", "preset": "round-bass", "hint": "Plain and solid" }
+    ]
+  },
+  {
+    "title": "Gloria", "artist": "Mona Carita", "station": "kaleidoscope-fm",
+    "parts": [
+      { "role": "chords", "preset": "sunset-brass", "hint": "Triumphant stabs, all strings at once" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Galloping disco pulse" },
+      { "role": "lead", "preset": "speedboat-lead", "hint": "Bright hook, strong and even" }
+    ]
+  },
+  {
+    "title": "Kumbia Dark", "artist": "Kumbia Queers", "station": "kaleidoscope-fm",
+    "parts": [
+      { "role": "chords", "preset": "lagos-combo", "hint": "Wobbly combo organ, on the off-beat" },
+      { "role": "lead", "preset": "chorus-coast", "hint": "Gloomy twangy melody" },
+      { "role": "bass", "preset": "round-bass", "hint": "Simple cumbia sway" }
+    ]
+  },
+  {
+    "title": "Sinfonía Agridulce", "artist": "Mexican Institute of Sound", "station": "kaleidoscope-fm",
+    "parts": [
+      { "role": "chords", "preset": "concert-strings", "hint": "Grand looping chords, long bows" },
+      { "role": "bass", "preset": "round-bass", "hint": "Round low notes with a cumbia step" },
+      { "role": "chords", "preset": "nylon-evening", "hint": "Light strums on top" }
+    ]
+  },
+  {
+    "title": "Stupid Girl", "artist": "Trevor M. Simpson & Hi Lo Singers", "station": "kaleidoscope-fm",
+    "parts": [
+      { "role": "chords", "preset": "sunday-organ", "hint": "Bright held chords" },
+      { "role": "bass", "preset": "round-bass", "hint": "Neat and bouncy" }
+    ]
+  },
+  {
+    "title": "Rokkibaby", "artist": "Rolf Bergström & Pyhimykset", "station": "kaleidoscope-fm",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "Rock and roll shuffle, swing it" },
+      { "role": "chords", "preset": "juke-upright", "hint": "Pounding high chords" },
+      { "role": "bass", "preset": "round-bass", "hint": "Walk up and down" }
+    ]
+  },
+  {
+    "title": "Tvoj Svijet", "artist": "Brazil", "station": "kaleidoscope-fm",
+    "parts": [
+      { "role": "chords", "preset": "glass-causeway", "hint": "Clear, simple chords" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Steady gentle pulse" }
+    ]
+  },
+  {
+    "title": "Al Zman Saib", "artist": "Fadoul", "station": "kaleidoscope-fm",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "Raw funky riff, rough is good" },
+      { "role": "bass", "preset": "round-bass", "hint": "Thumping, right with the drums" }
+    ]
+  },
+  {
+    "title": "Chia Tay Trong Mua", "artist": "Phuong Thanh", "station": "kaleidoscope-fm",
+    "parts": [
+      { "role": "chords", "preset": "lighter-glow", "hint": "Tender ballad chords, let them ring" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "Sad slow melody, small bends" }
+    ]
+  },
+  {
+    "title": "Herz aus Glas", "artist": "Marianne Rosenberg", "station": "kaleidoscope-fm",
+    "parts": [
+      { "role": "chords", "preset": "neon-lift", "hint": "Glittering disco stabs" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Cool ticking pulse" },
+      { "role": "chords", "preset": "soft-electric", "hint": "Light quick strums" }
+    ]
+  },
+  {
+    "title": "Mass in B Minor, BWV 232: Sanctus", "artist": "Bach", "station": "symphony-fm",
+    "parts": [
+      { "role": "chords", "preset": "concert-strings", "hint": "Broad flowing chords, change as one" },
+      { "role": "lead", "preset": "breathy-lead", "hint": "Radiant high line, light and clear" },
+      { "role": "bass", "preset": "concert-strings", "hint": "Great slow steps, very even" }
+    ]
+  },
+  {
+    "title": "Piano Concerto No. 2 in G Minor, Op. 16: IV. Finale", "artist": "Prokofiev", "station": "symphony-fm",
+    "parts": [
+      { "role": "chords", "preset": "open-grand", "hint": "Fierce leaping chords, stay relaxed" },
+      { "role": "chords", "preset": "concert-strings", "hint": "Sharp short bows" }
+    ]
+  },
+  {
+    "title": "Les préludes", "artist": "Liszt", "station": "symphony-fm",
+    "parts": [
+      { "role": "chords", "preset": "concert-strings", "hint": "Start in a whisper, grow to a storm" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Heroic held chords" },
+      { "role": "bass", "preset": "concert-strings", "hint": "Long searching notes" }
+    ]
+  },
+  {
+    "title": "La valse", "artist": "Ravel", "station": "symphony-fm",
+    "parts": [
+      { "role": "chords", "preset": "concert-strings", "hint": "Swirling waltz, lean on the first beat" },
+      { "role": "lead", "preset": "breathy-lead", "hint": "Quick curling phrases" },
+      { "role": "bass", "preset": "concert-strings", "hint": "Low murmurs, then the waltz step" }
+    ]
+  },
+  {
+    "title": "Sinfonia concertante for Violin and Viola, K. 364: II. Andante", "artist": "Mozart", "station": "symphony-fm",
+    "parts": [
+      { "role": "lead", "preset": "concert-strings", "hint": "Two voices in talk, answer yourself" },
+      { "role": "chords", "preset": "concert-strings", "hint": "Hushed pulsing chords" }
+    ]
+  },
+  {
+    "title": "Nocturnes, L. 91: II. Fêtes", "artist": "Debussy", "station": "symphony-fm",
+    "parts": [
+      { "role": "lead", "preset": "breathy-lead", "hint": "Darting dance figures, very light" },
+      { "role": "chords", "preset": "concert-strings", "hint": "Shimmer, pick fast and soft" },
+      { "role": "lead", "preset": "mellow-lead", "hint": "A far-off parade, slowly nearing" }
+    ]
+  },
+  {
+    "title": "Symphony No. 7: II. Allegretto", "artist": "Beethoven", "station": "symphony-fm",
+    "parts": [
+      { "role": "chords", "preset": "concert-strings", "hint": "Quiet solemn pulse, build layer by layer" },
+      { "role": "bass", "preset": "concert-strings", "hint": "Plain steady tread" }
+    ]
+  },
+  {
+    "title": "Symphony No. 5: IV", "artist": "Tchaikovsky", "station": "symphony-fm",
+    "parts": [
+      { "role": "chords", "preset": "concert-strings", "hint": "Majestic chords, full bows" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Noble march, hold your head high" }
+    ]
+  },
+  {
+    "title": "Symphony No. 6: I", "artist": "Mahler", "station": "symphony-fm",
+    "parts": [
+      { "role": "bass", "preset": "concert-strings", "hint": "Grim march, heavy repeated notes" },
+      { "role": "chords", "preset": "concert-strings", "hint": "Surge into the big tune" }
+    ]
+  },
+  {
+    "title": "Symphony No. 5: III", "artist": "Sibelius", "station": "symphony-fm",
+    "parts": [
+      { "role": "chords", "preset": "sunset-brass", "hint": "Slow swinging horn-like chords" },
+      { "role": "chords", "preset": "concert-strings", "hint": "Rustling fast notes, played softly" }
+    ]
+  },
+  {
+    "title": "Erlkönig", "artist": "Schubert", "station": "symphony-fm",
+    "parts": [
+      { "role": "chords", "preset": "open-grand", "hint": "Rapid repeated notes, hand loose" },
+      { "role": "bass", "preset": "concert-strings", "hint": "Rushing low figure, then wait" }
+    ]
+  },
+  {
+    "title": "Messiah: Aria \"I know That my Redeemer liveth\"", "artist": "Handel", "station": "symphony-fm",
+    "parts": [
+      { "role": "lead", "preset": "concert-strings", "hint": "Calm singing line, no hurry" },
+      { "role": "chords", "preset": "velvet-strings", "hint": "Soft chords, breathe with the voice" }
+    ]
+  }
+]

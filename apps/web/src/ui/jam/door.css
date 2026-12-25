@@ -1,0 +1,216 @@
+/*
+ * The page of an invitation. It is laid out like the app behind it: the words where the name of the sound will be, the strings
+ * where they will be played, and between them the amp, which gets warm on the way in. Also seen on phones, unlike the app.
+ */
+.door {
+  --surface: calc(var(--tap) + 50px + 5.84 * var(--pitch));
+  position: relative;
+  height: 100%;
+  overflow: hidden auto;
+  background: var(--enamel);
+  touch-action: pan-y;
+}
+.door-page {
+  position: relative;
+  display: grid;
+  grid-template: 'words amp' auto 'answer amp' 1fr / minmax(0, 1fr) auto;
+  gap: 0 64px;
+  /* The strings begin below it. */
+  min-height: calc(100% - var(--surface) + var(--tap));
+  padding: calc(var(--top-bar) + var(--second-row)) calc(var(--margin) + 4vw) 24px var(--edge);
+}
+.door [role='status'] {
+  grid-area: words;
+}
+.door h1 {
+  max-width: 15em;
+  margin: 0 0 0 -0.03em;
+  font: 500 calc(var(--size-name) * 0.7) / 1.04 var(--read);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.door p {
+  max-width: 34em;
+  margin: 16px 0 0;
+  color: var(--quiet);
+  font: var(--type-blurb);
+}
+.door-answer {
+  grid-area: answer;
+  max-width: 520px;
+  margin-top: 28px;
+}
+.door label {
+  display: block;
+  margin-bottom: 8px;
+  font: var(--type-control);
+}
+.door-row {
+  display: flex;
+  gap: 16px;
+}
+.door .field-box {
+  flex: 1;
+  min-width: 0;
+}
+.door .door-row .button {
+  min-width: 118px;
+}
+.door .door-hint {
+  margin-top: 14px;
+  font: 400 17px/1.4 var(--read);
+}
+a.door-way {
+  text-decoration: none;
+}
+
+/* ---------------------------------------------------------------- the amp */
+@property --heat {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+.door-amp {
+  position: relative;
+  grid-area: amp;
+  align-self: center;
+  width: clamp(220px, 44vh, 440px);
+  aspect-ratio: 440 / 372;
+  color: var(--quiet);
+}
+.door-amp > svg:first-child {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+}
+.door-amp > svg:first-child * {
+  vector-effect: non-scaling-stroke;
+}
+.door-amp :is(.amp-shelf, .amp-ring) {
+  stroke: var(--engraved);
+}
+.door-amp .amp-value {
+  stroke: var(--ivory);
+  stroke-width: 2.5px;
+}
+.door-amp .amp-lamp {
+  stroke: var(--engraved);
+  transition: fill 0.4s;
+}
+.door-amp .amp-halo {
+  opacity: 0;
+  stroke: none;
+  transition: opacity 0.4s;
+}
+.door-amp:not([data-heat='cold']) {
+  .amp-lamp {
+    fill: var(--lamp);
+    stroke: none;
+  }
+  .amp-halo {
+    opacity: 1;
+  }
+}
+/* Nothing goes through the wire. */
+.door-amp .valve-heater {
+  transition: stroke 1.2s;
+}
+.door-amp[data-heat='cold'] .valve-heater {
+  stroke: var(--engraved);
+}
+/* They stand on the shelf. */
+.door-amp .board-valves {
+  position: absolute;
+  bottom: 29.6%;
+  left: 50%;
+  height: 50%;
+  max-width: none;
+  translate: -50% 0;
+  transition: --heat 1.2s;
+}
+.door-amp[data-heat='warming'] .board-valves {
+  animation: door-warming 2.6s ease-in-out infinite alternate;
+}
+@keyframes door-warming {
+  from {
+    --heat: 0.22;
+  }
+}
+
+/* ---------------------------------------------------------------- on a phone */
+@media (max-width: 799px) {
+  .door {
+    --edge: 24px;
+    --margin: 24px;
+    --pitch: 30px;
+  }
+  .door-page {
+    grid-template: 'amp' auto 'words' auto 'answer' 1fr / minmax(0, 1fr);
+    min-height: 0;
+    padding: 6vh var(--margin) 24px var(--edge);
+  }
+  .door-amp {
+    justify-self: start;
+    width: clamp(120px, 24vh, 240px);
+    margin-bottom: 28px;
+  }
+  .door h1 {
+    font-size: 40px;
+  }
+}
+/* Lying on its side it has no height for anything but the words and what one answers. */
+@media (max-height: 559px) {
+  .door {
+    --edge: 32px;
+    --margin: 24px;
+  }
+  .door > .start-strings {
+    display: none;
+  }
+  .door-page {
+    grid-template: 'words amp' auto 'answer amp' 1fr / minmax(0, 1fr) auto;
+    gap: 0 32px;
+    min-height: 100%;
+    padding-block: 24px 16px;
+  }
+  .door-amp {
+    width: min(26vw, 200px);
+    margin: 0;
+  }
+  .door h1 {
+    font-size: 34px;
+  }
+  .door p {
+    margin-top: 8px;
+    font-size: 17px;
+  }
+  .door-answer {
+    margin-top: 14px;
+  }
+}
+@media (max-width: 799px) and (max-height: 700px) {
+  .door > .start-strings {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- inside, for a listener */
+.door.listening {
+  background: none;
+}
+.listening .door-page {
+  min-height: 100%;
+  padding-top: 16px;
+}
+.listening .door-page > div:not(.door-amp) {
+  grid-area: words;
+}
+.listening .door-amp {
+  align-self: start;
+  margin-top: 12px;
+}

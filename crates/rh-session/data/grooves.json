@@ -1,0 +1,438 @@
+[
+  {
+    "id": "slow-soul", "name": "Slow soul", "blurb": "Brushed and laid back, for late ballads",
+    "tempo": 86, "kit": "brushes", "beats": 4, "steps": 16, "swing": 0.3, "loose": 5, "breath": 7,
+    "lag": { "snare": 20, "shaker": 5, "hat": 3, "kick": 2 },
+    "bars": [
+      { "kick":   "8.....4.7.......",
+        "snare":  "....7..2....7..2",
+        "hat":    "5...3...5...3...",
+        "shaker": "3141314131413141" },
+      { "kick":   "8.....4.7..4....",
+        "snare":  "....7..2.2..7...",
+        "hat":    "5...3...5...3...",
+        "shaker": "3141314131413141" },
+      { "kick":   "8.....4.7.......",
+        "snare":  "....7..2....7..2",
+        "hat":    "5...3...5...3...",
+        "shaker": "3141314131413141" },
+      { "kick":   "8..3..4.7..4..3.",
+        "snare":  "....7..2.2..7...",
+        "hat":    "5...3...5.....4.",
+        "shaker": "3141314131413141" }
+    ],
+    "fill":
+      { "kick":   "8.....4.7.....4.",
+        "snare":  "....7..2.3.45.57",
+        "tom":    "...........4....",
+        "lowtom": "..............5.",
+        "hat":    "5...3...4.......",
+        "shaker": "31413141........" },
+    "landing": { "crash": "3" }
+  },
+  {
+    "id": "slow-soul-68", "name": "Slow soul in six", "blurb": "A swaying 6/8 for big, slow songs",
+    "tempo": 84, "kit": "brushes", "beats": 3, "steps": 12, "swing": 0, "loose": 6, "breath": 7,
+    "lag": { "snare": 24, "hat": 4 },
+    "bars": [
+      { "kick":  "8.........4.",
+        "snare": "......7.....",
+        "hat":   "6.3.4.6.3.4." },
+      { "kick":  "7.....3...4.",
+        "snare": "......7....2",
+        "hat":   "6.3.4.6.3.4." },
+      { "kick":  "8.........4.",
+        "snare": "......7.....",
+        "hat":   "6.3.4.6.3.4." },
+      { "kick":  "7...4.....4.",
+        "snare": "...2..7..2..",
+        "hat":   "6.3.4.6.3.41" }
+    ],
+    "fill":
+      { "kick":   "8.........5.",
+        "snare":  "......7.4.5.",
+        "tom":    ".......4....",
+        "lowtom": ".........5.6",
+        "hat":    "6.3.4......." },
+    "landing": { "ride": "6", "crash": "2" }
+  },
+  {
+    "id": "neo-soul", "name": "Neo soul", "blurb": "Dragging and drunk on purpose, kick ahead, snare late",
+    "tempo": 82, "kit": "vinyl", "beats": 4, "steps": 16, "swing": 0.55, "loose": 9, "breath": 8,
+    "lag": { "snare": 34, "hat": 16, "kick": -4, "rim": 26 },
+    "bars": [
+      { "kick":  "9..5..6...7.....",
+        "snare": "....8..2....8...",
+        "hat":   "6.4.6.4.6.4.6.4." },
+      { "kick":  "9......5.67..4..",
+        "snare": "....8..2.2..8..3",
+        "hat":   "6.4.6.436.4.6.4." },
+      { "kick":  "9..5..6...7.....",
+        "snare": "....8..2....8...",
+        "hat":   "6.4.6.4.6.4.6.4." },
+      { "kick":  "9..5...5.67.....",
+        "snare": "....8..2.3..8...",
+        "hat":   "6.4.6.4.6.4.6...",
+        "openhat": "..............5." }
+    ],
+    "fill":
+      { "kick":  "9..5..6...7..5..",
+        "snare": "....8..3.45.8.56",
+        "rim":   "...........5....",
+        "hat":   "6.4.6.4.6......." }
+  },
+  {
+    "id": "brushes-ballad", "name": "Brushes ballad", "blurb": "Barely there: brush sweeps and a soft ride",
+    "tempo": 66, "kit": "brushes", "beats": 4, "steps": 12, "swing": 0, "loose": 8, "breath": 6,
+    "lag": { "snare": 14, "ride": 4 },
+    "bars": [
+      { "kick":  "8.......5...",
+        "snare": "5..8..5..8..",
+        "ride":  "6..7.46..7.4",
+        "pedal": "...6.....6.." },
+      { "kick":  "8.....6.....",
+        "snare": "5..8..5..8.4",
+        "ride":  "6..7.46..7..",
+        "pedal": "...6.....6.." }
+    ],
+    "fill":
+      { "kick":   "8.....6....5",
+        "snare":  "5..8..5.668.",
+        "hightom": "........5...",
+        "lowtom": "...........6",
+        "ride":   "6..7.46.....",
+        "pedal":  "...6.....6.." }
+  },
+  {
+    "id": "straight-pop", "name": "Straight pop", "blurb": "Clean eighths that stay out of the way",
+    "tempo": 104, "kit": "studio", "beats": 4, "steps": 16, "swing": 0, "loose": 3, "breath": 5,
+    "lag": { "snare": 5 },
+    "bars": [
+      { "kick":  "9.......8.6.....",
+        "snare": "....8.......8...",
+        "hat":   "7.4.6.4.7.4.6.4." },
+      { "kick":  "9.....5.8.6.....",
+        "snare": "....8.......8..2",
+        "hat":   "7.4.6.4.7.4.6.4." }
+    ],
+    "fill":
+      { "kick":    "9.......8.......",
+        "snare":   "....8.....6.7788",
+        "hightom": "...........6....",
+        "hat":     "7.4.6.4.7......." },
+    "landing": { "crash": "7" }
+  },
+  {
+    "id": "half-time", "name": "Half-time", "blurb": "One big backbeat per bar, lots of air",
+    "tempo": 74, "kit": "studio", "beats": 4, "steps": 16, "swing": 0.15, "loose": 5, "breath": 6,
+    "lag": { "snare": 16, "hat": 2 },
+    "bars": [
+      { "kick":  "9.....5...5.....",
+        "snare": "........9.......",
+        "hat":   "7.345.3.6.345.3." },
+      { "kick":  "9..4..5......5..",
+        "snare": "........9....2..",
+        "hat":   "7.345.3.6.345...",
+        "openhat": "..............5." }
+    ],
+    "fill":
+      { "kick":    "9.....5.........",
+        "snare":   "........9..56...",
+        "hightom": "............76..",
+        "lowtom":  "..............78",
+        "hat":     "7.345.3.6......." },
+    "landing": { "crash": "6" }
+  },
+  {
+    "id": "backbeat-shuffle", "name": "Backbeat shuffle", "blurb": "A happy stomp with tambourine on every beat",
+    "tempo": 122, "kit": "studio", "beats": 4, "steps": 12, "swing": 0, "loose": 4, "breath": 5,
+    "lag": { "snare": 3, "tambourine": 4 },
+    "bars": [
+      { "kick":  "9....58.....",
+        "snare": "6..8..6..8..",
+        "tambourine": "5.36.35.36.3" },
+      { "kick":  "9....58....5",
+        "snare": "6..8..6..8..",
+        "tambourine": "5.36.35.36.3" }
+    ],
+    "fill":
+      { "kick":  "9....58.....",
+        "snare": "6..8..678789",
+        "hightom": ".......6....",
+        "tambourine": "5.36.35....." },
+    "landing": { "crash": "6" }
+  },
+  {
+    "id": "four-on-the-floor", "name": "Four on the floor", "blurb": "Steady kick, open hats between: made to move",
+    "tempo": 118, "kit": "machine", "beats": 4, "steps": 16, "swing": 0.1, "loose": 2, "breath": 4,
+    "lag": { "clap": 4 },
+    "bars": [
+      { "kick":    "9...8...9...8...",
+        "clap":    "....7.......7...",
+        "hat":     "4.2.4.2.4.2.4.2.",
+        "openhat": "..6...6...6...6.",
+        "shaker":  "2132213221322132" },
+      { "kick":    "9...8...9...8..3",
+        "clap":    "....7.......7...",
+        "hat":     "4.2.4.2.4.2.4.2.",
+        "openhat": "..6...6...6...6.",
+        "shaker":  "2132213221322132" }
+    ],
+    "fill":
+      { "kick":    "9...8...9.......",
+        "clap":    "....7.......7.77",
+        "hat":     "4.2.4.2.4.......",
+        "openhat": "..6...6.......6.",
+        "snare":   ".........4.5.6.." },
+    "landing": { "crash": "5" }
+  },
+  {
+    "id": "bossa", "name": "Bossa", "blurb": "Soft rim clave over a gentle heartbeat kick",
+    "tempo": 124, "kit": "studio", "beats": 4, "steps": 8, "swing": 0, "loose": 4, "breath": 5,
+    "lag": { "rim": 6 },
+    "bars": [
+      { "kick":   "8..67..6",
+        "rim":    "8..7..7.",
+        "hat":    "65656565",
+        "pedal":  "..5...5." },
+      { "kick":   "8..67..6",
+        "rim":    "..7..7..",
+        "hat":    "65656565",
+        "pedal":  "..5...5." }
+    ],
+    "fill":
+      { "kick":   "8..67..6",
+        "rim":    "..7.....",
+        "hightom": "....5...",
+        "lowtom": "......65",
+        "hat":    "6565....",
+        "pedal":  "..5...5." }
+  },
+  {
+    "id": "eighties-snare", "name": "Big eighties snare", "blurb": "Tight hats and a snare in a very large room",
+    "tempo": 118, "kit": "studio", "knobs": { "space": 0.55 }, "beats": 4, "steps": 16, "swing": 0, "loose": 2, "breath": 3,
+    "lag": { "snare": 3, "clap": 5 },
+    "bars": [
+      { "kick":    "7.......6.5.....",
+        "snare":   "....9.......9...",
+        "clap":    "....6.......6...",
+        "hat":     "7253635372536353" },
+      { "kick":    "7.....5...6.....",
+        "snare":   "....9.......9...",
+        "clap":    "....6.......6...",
+        "hat":     "72536353725363..",
+        "openhat": "..............5." }
+    ],
+    "fill":
+      { "kick":    "7.......7.......",
+        "snare":   "....9.......8.89",
+        "clap":    "....6.......6...",
+        "hightom": "......66........",
+        "tom":     "........66......",
+        "lowtom":  "..........56....",
+        "hat":     "72536..........." },
+    "landing": { "crash": "7" }
+  },
+  {
+    "id": "train-beat", "name": "Train beat", "blurb": "Brushes rolling down the line, for country and quick picking",
+    "tempo": 104, "kit": "brushes", "beats": 4, "steps": 16, "swing": 0, "loose": 4, "breath": 6,
+    "lag": { "pedal": 2 },
+    "bars": [
+      { "kick":   "7...5...6...5...",
+        "snare":  "3262327232623272",
+        "pedal":  "..6...6...6...6." },
+      { "kick":   "7...5...6.3.5...",
+        "snare":  "3262327232623274",
+        "pedal":  "..6...6...6...6." }
+    ],
+    "fill":
+      { "kick":   "7...5...7..7..7.",
+        "snare":  "3262327272372375",
+        "pedal":  "..6...6........." },
+    "landing": { "crash": "4" }
+  },
+  {
+    "id": "blues-shuffle", "name": "Blues shuffle", "blurb": "Triplets on the ride and a fat backbeat, for bends and answers",
+    "tempo": 96, "kit": "studio", "beats": 4, "steps": 12, "swing": 0, "loose": 5, "breath": 6,
+    "lag": { "snare": 9, "ride": 2, "pedal": 3 },
+    "bars": [
+      { "kick":  "8..4..7..4..",
+        "snare": "..28.2..28.2",
+        "ride":  "7.57.57.57.5",
+        "pedal": "...5.....5.." },
+      { "kick":  "8..4.57..4..",
+        "snare": "..28.2..28.3",
+        "ride":  "7.57.57.57.5",
+        "pedal": "...5.....5.." },
+      { "kick":  "8..4..7..4.5",
+        "snare": "..28.2.228.2",
+        "ride":  "7.57.57.57.5",
+        "pedal": "...5.....5.." }
+    ],
+    "fill":
+      { "kick":    "8..4..7.....",
+        "snare":   "..28.26.47..",
+        "hightom": ".......6....",
+        "lowtom":  "..........56",
+        "ride":    "7.57.5......",
+        "pedal":   "...5.....5.." },
+    "landing": { "crash": "6" }
+  },
+  {
+    "id": "double-kick", "name": "Double-kick drive", "blurb": "Galloping feet under a straight backbeat, for palm mutes",
+    "tempo": 160, "kit": "studio", "knobs": { "sustain": 0.1 }, "beats": 4, "steps": 16, "swing": 0, "loose": 2, "breath": 4,
+    "lag": { "snare": 2 },
+    "bars": [
+      { "kick":  "7.54..547.54..54",
+        "snare": "....8.......8...",
+        "ride":  "7...6...6...6..." },
+      { "kick":  "7.54..5454545454",
+        "snare": "....8.......8...",
+        "ride":  "7...6...6...6..." }
+    ],
+    "fill":
+      { "kick":    "6454545454545454",
+        "snare":   "....8.......7.78",
+        "hightom": "......66........",
+        "tom":     "........67......",
+        "lowtom":  "..........56....",
+        "ride":    "7...6..........." },
+    "landing": { "crash": "6" }
+  },
+  {
+    "id": "one-drop", "name": "One drop", "blurb": "The first beat stays empty, then kick and rim fall together",
+    "tempo": 74, "kit": "studio", "beats": 4, "steps": 16, "swing": 0.55, "loose": 5, "breath": 6,
+    "lag": { "kick": 4, "rim": 14, "hat": 2 },
+    "bars": [
+      { "kick":    "....9.......9...",
+        "rim":     "....7.......7...",
+        "hat":     "7.5.8.547.5.8.54" },
+      { "kick":    "....9.......9...",
+        "rim":     "....7..3....7...",
+        "hat":     "7.5.8.547.5.8...",
+        "openhat": "..............5." },
+      { "kick":    "....9.......9...",
+        "rim":     "....7.....4.7..3",
+        "hat":     "7.548.5.7.548.5." }
+    ],
+    "fill":
+      { "kick":    "....8...........",
+        "rim":     "....7...........",
+        "snare":   "..........5.7...",
+        "hightom": "........7..6....",
+        "tom":     ".............6..",
+        "lowtom":  "..............67",
+        "hat":     "7.5.8.5........." },
+    "landing": { "kick": "6", "crash": "4" }
+  },
+  {
+    "id": "dembow", "name": "Dembow", "blurb": "A kick on every beat and the snare that dances around it",
+    "tempo": 95, "kit": "machine", "beats": 4, "steps": 16, "swing": 0, "loose": 3, "breath": 5,
+    "lag": { "snare": 3, "clap": 6, "shaker": 4 },
+    "bars": [
+      { "kick":    "8...7...8...7...",
+        "snare":   "...7..8....7..8.",
+        "clap":    "......6.......6.",
+        "hat":     "7.5.7.5.7.5.7.5.",
+        "shaker":  "..32..32..32..32" },
+      { "kick":    "8...7...8...7..4",
+        "snare":   "...7..8....7..8.",
+        "clap":    "......6.......6.",
+        "hat":     "7.5.7.5.7.5.7...",
+        "openhat": "..............5.",
+        "shaker":  "..32..32..32..32" }
+    ],
+    "fill":
+      { "kick":    "8...7...8.......",
+        "snare":   "...7..8....7.678",
+        "clap":    "......6.......6.",
+        "hightom": "........6.6.....",
+        "lowtom":  "............6...",
+        "hat":     "7.5.7.5........." },
+    "landing": { "crash": "4" }
+  },
+  {
+    "id": "amapiano", "name": "Amapiano", "blurb": "Rolling shakers and a soft kick, with a hole left for your log drum",
+    "tempo": 112, "kit": "machine", "knobs": { "sustain": 0.2 }, "beats": 4, "steps": 16, "swing": 0.25, "loose": 4, "breath": 5,
+    "lag": { "shaker": 3, "rim": 6, "clap": 8 },
+    "bars": [
+      { "kick":    "9...7...8...7...",
+        "shaker":  "3264325332643253",
+        "rim":     "......6...5.....",
+        "openhat": "..4...4...4...4." },
+      { "kick":    "9...7...8.......",
+        "shaker":  "3264325332643253",
+        "rim":     "...6......5..5..",
+        "clap":    "............7...",
+        "openhat": "..4...4...4....." },
+      { "kick":    "9...7...8...7...",
+        "shaker":  "3264325332643255",
+        "rim":     "......6...5..4..",
+        "openhat": "..4...4...4...4.",
+        "conga":   "..............46" }
+    ],
+    "fill":
+      { "kick":    "9...7...8.......",
+        "shaker":  "32643253326.....",
+        "rim":     "...6......5.....",
+        "clap":    "............7...",
+        "snare":   ".............456",
+        "openhat": "..4...4........." },
+    "landing": { "crash": "3" }
+  },
+  {
+    "id": "trap-half-time", "name": "Trap half-time", "blurb": "Hats that stutter and roll over one heavy clap a bar",
+    "tempo": 140, "kit": "machine", "knobs": { "sustain": 0.3 }, "beats": 4, "steps": 16, "swing": 0, "loose": 3, "breath": 5,
+    "lag": { "snare": 3, "clap": 6 },
+    "bars": [
+      { "kick":    "9.....6...8.....",
+        "snare":   "........8.......",
+        "clap":    "........8.......",
+        "hat":     "7.5.7.5.7...7.56",
+        "openhat": "..........5....." },
+      { "kick":    "9..6......8..5..",
+        "snare":   "........8.......",
+        "clap":    "........8.......",
+        "hat":     "7...5...7...5...7...5...7.5.4567" },
+      { "kick":    "9.....6...8..7..",
+        "snare":   "........8.......",
+        "clap":    "........8.......",
+        "hat":     "7.....5.....7.....5.....7.....5.....7.....4.6.8." }
+    ],
+    "fill":
+      { "kick":    "9.....6........8",
+        "snare":   "................8.........3.5.67",
+        "clap":    "........8.......",
+        "hat":     "7.....5.....7.....5.....7.6.5.7.6.5.7..........." },
+    "landing": { "crash": "4" }
+  },
+  {
+    "id": "son-clave", "name": "Son clave", "blurb": "Clave, congas and bell: put your notes between theirs",
+    "tempo": 92, "kit": "studio", "beats": 4, "steps": 16, "swing": 0, "loose": 4, "breath": 5,
+    "lag": { "conga": 3, "lowconga": 3, "slap": 2, "shaker": 4 },
+    "bars": [
+      { "kick":     "7.....7.6.....7.",
+        "rim":      "7..6..7...6.7...",
+        "slap":     "..6.......6.....",
+        "conga":    "......76......76",
+        "cowbell":  "5...4...5...4...",
+        "shaker":   "4243424342434243" },
+      { "kick":     "7.....7.6.....7.",
+        "rim":      "7..6..7...6.7...",
+        "slap":     "..6.......6.....",
+        "conga":    "......7.......76",
+        "lowconga": ".......6.6......",
+        "cowbell":  "5...4...5...4...",
+        "shaker":   "4243424342434243" }
+    ],
+    "fill":
+      { "kick":     "7.....7.6.....7.",
+        "rim":      "7..6..7...6.7...",
+        "slap":     "..6.....6..6....",
+        "conga":    "......7..66.7.7.",
+        "lowconga": ".......6.....7.8",
+        "cowbell":  "5...4...........",
+        "shaker":   "42434243........" },
+    "landing": { "crash": "4" }
+  }
+]
