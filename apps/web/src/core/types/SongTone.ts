@@ -6,6 +6,10 @@ import type { StationSound } from "./StationSound";
  */
 export type SongTone = { title: string, artist: string, 
 /**
- * [`Station::id`], or "score".
+ * [`Station::id`], or "score". A song that no station plays has none.
  */
-station: string, parts: Array<StationSound>, };
+station?: string, 
+/**
+ * A drummer pattern that fits, by [`GrooveInfo::id`]. A song on a station takes the station's.
+ */
+groove?: string, parts: Array<StationSound>, };

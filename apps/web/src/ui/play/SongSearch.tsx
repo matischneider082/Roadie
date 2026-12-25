@@ -29,7 +29,7 @@ export function SongSearch() {
   // Before anything is typed: something to look at, and for those who do not know what to type.
   const onAir = catalog.stations.filter(({ id }) => songs.some((song) => song.station === id));
   const station = onAir.find(({ id }) => id === lastStation.get()) ?? onAir[0];
-  const shown = isEmpty ? songs.filter((song) => song.station === station?.id) : found;
+  const shown = isEmpty ? songs.filter((song) => station !== undefined && song.station === station.id) : found;
   // The best one, until the arrows say otherwise.
   const marked = moved ?? (isEmpty || shown.length === 0 ? null : 0);
 
@@ -53,7 +53,8 @@ export function SongSearch() {
   const close = () => isSearching.set(false);
   const choose = (song: Song) => {
     close();
-    lastStation.set(song.station);
+    // A song that no station plays leaves the open one open.
+    if (song.station !== null) lastStation.set(song.station);
     playPart(studio, song, 0);
     void previewSong(studio, song);
   };

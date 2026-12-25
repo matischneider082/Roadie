@@ -393,8 +393,14 @@ pub struct Catalog {
 pub struct SongTone {
     pub title: String,
     pub artist: String,
-    /// [`Station::id`], or "score".
-    pub station: String,
+    /// [`Station::id`], or "score". A song that no station plays has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub station: Option<String>,
+    /// A drummer pattern that fits, by [`GrooveInfo::id`]. A song on a station takes the station's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub groove: Option<String>,
     pub parts: Vec<StationSound>,
 }
 

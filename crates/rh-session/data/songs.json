@@ -2215,5 +2215,789 @@
       { "role": "lead", "preset": "concert-strings", "hint": "Calm singing line, no hurry" },
       { "role": "chords", "preset": "velvet-strings", "hint": "Soft chords, breathe with the voice" }
     ]
+  },
+  {
+    "title": "Sunshine of Your Love", "artist": "Cream", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "One thick riff, lazy and right in the pocket" },
+      { "role": "lead", "preset": "porch-light", "hint": "Round, singing bends with the tone rolled down" },
+      { "role": "bass", "preset": "round-bass", "hint": "Double the riff, then wander a little" }
+    ]
+  },
+  {
+    "title": "Smoke on the Water", "artist": "Deep Purple", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Pluck two strings at once, no strumming" },
+      { "role": "chords", "preset": "highway-organ", "hint": "Growling chords under the riff" },
+      { "role": "bass", "preset": "round-bass", "hint": "Steady eighths that push from below" }
+    ]
+  },
+  {
+    "title": "Whole Lotta Love", "artist": "Led Zeppelin", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Muted chug, open up at the end of each round" },
+      { "role": "lead", "preset": "porch-light", "hint": "Short fiery answers with gaps between" },
+      { "role": "bass", "preset": "round-bass", "hint": "Shadow the riff, warm and loud" }
+    ]
+  },
+  {
+    "title": "Stairway to Heaven", "artist": "Led Zeppelin", "groove": "half-time",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Gentle fingerpicking, let the notes overlap" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Build slowly, save the fast phrases for late" },
+      { "role": "chords", "preset": "soft-electric", "hint": "Chiming chords for the middle part" }
+    ]
+  },
+  {
+    "title": "Back in Black", "artist": "AC/DC", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Hit, then silence; the gaps carry it" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Bluesy bends with a quick, nervous vibrato" },
+      { "role": "bass", "preset": "round-bass", "hint": "Simple and late, right with the kick" }
+    ]
+  },
+  {
+    "title": "Highway to Hell", "artist": "AC/DC", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Open ringing chords, damp them between hits" },
+      { "role": "bass", "preset": "round-bass", "hint": "Stay out at first, then plain eighths" }
+    ]
+  },
+  {
+    "title": "Sweet Child o' Mine", "artist": "Guns N' Roses", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "arena-crunch", "hint": "Skip across the strings evenly, neck pickup feel" },
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Broad strums that leave the melody room" },
+      { "role": "bass", "preset": "round-bass", "hint": "High and tuneful, almost a second melody" }
+    ]
+  },
+  {
+    "title": "Hotel California", "artist": "Eagles", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Picked patterns, one chord flowing into the next" },
+      { "role": "lead", "preset": "porch-light", "hint": "Two voices in harmony, bend them together" },
+      { "role": "bass", "preset": "flatwound", "hint": "Leave holes, answer the drums" }
+    ]
+  },
+  {
+    "title": "(I Can't Get No) Satisfaction", "artist": "The Rolling Stones", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "cathedral-fuzz", "hint": "A buzzing riff, long notes held to the end" },
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Bright strums, light on the wrist" },
+      { "role": "bass", "preset": "flatwound", "hint": "Bounce around the riff without copying it" }
+    ]
+  },
+  {
+    "title": "Layla", "artist": "Derek and the Dominos", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "arena-crunch", "hint": "Urgent high riff, quick pull-offs" },
+      { "role": "chords", "preset": "open-grand", "hint": "Rolling piano for the long ending" },
+      { "role": "lead", "preset": "lonely-steel", "hint": "Slide lines far up, let them cry" }
+    ]
+  },
+  {
+    "title": "Comfortably Numb", "artist": "Pink Floyd", "groove": "half-time",
+    "parts": [
+      { "role": "lead", "preset": "arena-crunch", "hint": "Huge slow bends, let each one speak" },
+      { "role": "chords", "preset": "velvet-strings", "hint": "Wide held chords, change them gently" },
+      { "role": "bass", "preset": "round-bass", "hint": "Few notes, deep and patient" }
+    ]
+  },
+  {
+    "title": "Wish You Were Here", "artist": "Pink Floyd", "groove": "half-time",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Loose strums with small fills in between" },
+      { "role": "lead", "preset": "nylon-evening", "hint": "Hesitant little phrases, as if thinking aloud" }
+    ]
+  },
+  {
+    "title": "All Along the Watchtower", "artist": "The Jimi Hendrix Experience", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Hard accents, then keep the wrist moving" },
+      { "role": "lead", "preset": "porch-light", "hint": "A new colour for every solo, slide, then wah" },
+      { "role": "bass", "preset": "round-bass", "hint": "Restless, always on the way somewhere" }
+    ]
+  },
+  {
+    "title": "Purple Haze", "artist": "The Jimi Hendrix Experience", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Stabbing chords with plenty of grit" },
+      { "role": "lead", "preset": "cathedral-fuzz", "hint": "Fuzzy riff, shake the ends of the phrases" },
+      { "role": "bass", "preset": "round-bass", "hint": "Stomp along on every beat" }
+    ]
+  },
+  {
+    "title": "Little Wing", "artist": "The Jimi Hendrix Experience", "groove": "half-time",
+    "parts": [
+      { "role": "chords", "preset": "soft-electric", "hint": "Chords and small melodies in the same hand" },
+      { "role": "lead", "preset": "porch-light", "hint": "Tender bends, never in a hurry" },
+      { "role": "chords", "preset": "slow-jam-bells", "hint": "Single bell notes on top, very sparing" }
+    ]
+  },
+  {
+    "title": "Sultans of Swing", "artist": "Dire Straits", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "dust-road-twang", "hint": "Fingers instead of a pick, crisp and quick" },
+      { "role": "chords", "preset": "soft-electric", "hint": "Dry, clipped strums on the beat" },
+      { "role": "bass", "preset": "round-bass", "hint": "Light and lively, keep it moving" }
+    ]
+  },
+  {
+    "title": "Smells Like Teen Spirit", "artist": "Nirvana", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Scratch the muted strings between chords" },
+      { "role": "lead", "preset": "chorus-coast", "hint": "Sparse, lonely notes for the quiet parts" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Even eighths, rough when it gets loud" }
+    ]
+  },
+  {
+    "title": "Come as You Are", "artist": "Nirvana", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "chorus-coast", "hint": "Watery riff low on the neck, let it wobble" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Big plain chords when it opens up" },
+      { "role": "bass", "preset": "round-bass", "hint": "Follow the riff closely" }
+    ]
+  },
+  {
+    "title": "Alive", "artist": "Pearl Jam", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "A rolling riff, lean on the slides" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "A long solo; start with one idea and repeat it" },
+      { "role": "bass", "preset": "fretless-moon", "hint": "Slide between notes, warm and wide" }
+    ]
+  },
+  {
+    "title": "Black Hole Sun", "artist": "Soundgarden", "groove": "half-time",
+    "parts": [
+      { "role": "chords", "preset": "slow-phase", "hint": "Swirling broken chords, let them blur" },
+      { "role": "chords", "preset": "iron-hall", "hint": "Heavy chords, dragged a little" },
+      { "role": "bass", "preset": "round-bass", "hint": "Slow, winding line below" }
+    ]
+  },
+  {
+    "title": "Everlong", "artist": "Foo Fighters", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Fast, soft strums that never stop" },
+      { "role": "chords", "preset": "soft-electric", "hint": "The same pattern clean, for the start" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Drive in eighths, keep the pick close" }
+    ]
+  },
+  {
+    "title": "Free Bird", "artist": "Lynyrd Skynyrd", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "lonely-steel", "hint": "Slow slides that sing like a voice" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Racing repeated licks for the fast half" },
+      { "role": "chords", "preset": "slow-burn-organ", "hint": "Church-like chords, hold them long" }
+    ]
+  },
+  {
+    "title": "Sweet Home Alabama", "artist": "Lynyrd Skynyrd", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "dust-road-twang", "hint": "Pick through the chord, snap the top strings" },
+      { "role": "chords", "preset": "juke-upright", "hint": "Honky-tonk runs between the lines" },
+      { "role": "bass", "preset": "flatwound", "hint": "Relaxed, with a small fill every round" }
+    ]
+  },
+  {
+    "title": "La Grange", "artist": "ZZ Top", "groove": "blues-shuffle",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "Murmur the boogie, then turn it up" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Squeal the high notes with the side of the thumb" },
+      { "role": "bass", "preset": "round-bass", "hint": "One groove, no detours" }
+    ]
+  },
+  {
+    "title": "The Boys Are Back in Town", "artist": "Thin Lizzy", "groove": "backbeat-shuffle",
+    "parts": [
+      { "role": "lead", "preset": "arena-crunch", "hint": "Harmony lines, smooth and exactly together" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Swinging chords with a push before the beat" },
+      { "role": "bass", "preset": "round-bass", "hint": "Lead from below, add little runs" }
+    ]
+  },
+  {
+    "title": "Fortunate Son", "artist": "Creedence Clearwater Revival", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "Raw strums, a tiny twangy riff on top" },
+      { "role": "bass", "preset": "flatwound", "hint": "Straight and stubborn" }
+    ]
+  },
+  {
+    "title": "Message in a Bottle", "artist": "The Police", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "chorus-coast", "hint": "Stretched fingers, mute every note a little" },
+      { "role": "bass", "preset": "round-bass", "hint": "Punchy, leave the last beat free" }
+    ]
+  },
+  {
+    "title": "More Than a Feeling", "artist": "Boston", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "riverbank-steel", "hint": "Clear picked pattern, all fingers down" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Stacked guitars, broad and clean-edged" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "A tune you could hum, smooth vibrato" }
+    ]
+  },
+  {
+    "title": "The Thrill Is Gone", "artist": "B.B. King", "groove": "slow-soul",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "Say one thing, shake it, leave a pause" },
+      { "role": "chords", "preset": "velvet-strings", "hint": "Cool, quiet strings behind the lead" },
+      { "role": "bass", "preset": "round-bass", "hint": "Calm repeating line" }
+    ]
+  },
+  {
+    "title": "Pride and Joy", "artist": "Stevie Ray Vaughan and Double Trouble", "groove": "blues-shuffle",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "Bass note and chord in one swinging hand" },
+      { "role": "lead", "preset": "porch-light", "hint": "Strong pick, bends all the way up" },
+      { "role": "bass", "preset": "flatwound", "hint": "Walk with a spring in it" }
+    ]
+  },
+  {
+    "title": "Texas Flood", "artist": "Stevie Ray Vaughan and Double Trouble", "groove": "slow-soul-68",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "Attack hard, then let it almost vanish" },
+      { "role": "bass", "preset": "flatwound", "hint": "Slow steps, three to every beat" }
+    ]
+  },
+  {
+    "title": "Born Under a Bad Sign", "artist": "Albert King", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "Very wide bends, few notes" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Horn-like hits, short and dry" },
+      { "role": "bass", "preset": "round-bass", "hint": "The riff is yours; repeat it all night" }
+    ]
+  },
+  {
+    "title": "Cross Road Blues", "artist": "Robert Johnson", "groove": "blues-shuffle",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Thumb keeps time, fingers answer" },
+      { "role": "lead", "preset": "lonely-steel", "hint": "Shivering slides on the thin strings" }
+    ]
+  },
+  {
+    "title": "Sweet Home Chicago", "artist": "Robert Johnson", "groove": "blues-shuffle",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Rocking two-string boogie, tap your foot" },
+      { "role": "chords", "preset": "juke-upright", "hint": "Barroom chords on the off-beats" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Climb up and stroll back down" }
+    ]
+  },
+  {
+    "title": "Hide Away", "artist": "Freddie King", "groove": "blues-shuffle",
+    "parts": [
+      { "role": "lead", "preset": "dust-road-twang", "hint": "A cheerful tune, thumb and finger picks" },
+      { "role": "chords", "preset": "juke-upright", "hint": "Small shuffling chords, well behind" },
+      { "role": "bass", "preset": "flatwound", "hint": "Easy walk, stop when the band stops" }
+    ]
+  },
+  {
+    "title": "Red House", "artist": "The Jimi Hendrix Experience", "groove": "slow-soul-68",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "Trills and slurs, talk to yourself" },
+      { "role": "bass", "preset": "round-bass", "hint": "Low and slow, room between the steps" }
+    ]
+  },
+  {
+    "title": "Call It Stormy Monday (But Tuesday Is Just as Bad)", "artist": "T-Bone Walker", "groove": "slow-soul-68",
+    "parts": [
+      { "role": "lead", "preset": "late-set-guitar", "hint": "Jazzy single notes, light as conversation" },
+      { "role": "chords", "preset": "late-set-guitar", "hint": "Slide whole chords down into place" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Quiet walking, close to the drums" }
+    ]
+  },
+  {
+    "title": "Still Got the Blues", "artist": "Gary Moore", "groove": "slow-soul-68",
+    "parts": [
+      { "role": "lead", "preset": "arena-crunch", "hint": "Long crying notes with endless sustain" },
+      { "role": "chords", "preset": "lighter-glow", "hint": "Soft keys, one chord at a time" },
+      { "role": "bass", "preset": "round-bass", "hint": "Smooth, let each note lead to the next" }
+    ]
+  },
+  {
+    "title": "Mannish Boy", "artist": "Muddy Waters", "groove": "blues-shuffle",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "One riff and a stop, over and over" },
+      { "role": "lead", "preset": "reed-harp", "hint": "Growl right along with the riff" }
+    ]
+  },
+  {
+    "title": "Dust My Broom", "artist": "Elmore James", "groove": "blues-shuffle",
+    "parts": [
+      { "role": "lead", "preset": "rust-and-honey", "hint": "Fast slide triplets high up, really shake them" },
+      { "role": "chords", "preset": "juke-upright", "hint": "Hammered bar chords behind the slide" },
+      { "role": "bass", "preset": "flatwound", "hint": "Plain shuffle, hold it steady" }
+    ]
+  },
+  {
+    "title": "Boom Boom", "artist": "John Lee Hooker", "groove": "blues-shuffle",
+    "parts": [
+      { "role": "lead", "preset": "rust-and-honey", "hint": "Snap a short phrase, then wait for the band" },
+      { "role": "chords", "preset": "juke-upright", "hint": "Answer in the gaps, two hits at most" },
+      { "role": "bass", "preset": "baby-upright", "hint": "Swing hard, short notes" }
+    ]
+  },
+  {
+    "title": "Statesboro Blues", "artist": "The Allman Brothers Band", "groove": "blues-shuffle",
+    "parts": [
+      { "role": "lead", "preset": "lonely-steel", "hint": "Slide with bite, land right on the pitch" },
+      { "role": "chords", "preset": "highway-organ", "hint": "Stabs with the drums, then a long hold" },
+      { "role": "bass", "preset": "round-bass", "hint": "Busy and swinging, listen to the slide" }
+    ]
+  },
+  {
+    "title": "Seven Nation Army", "artist": "The White Stripes", "groove": "straight-pop",
+    "parts": [
+      { "role": "bass", "preset": "round-bass", "hint": "A marching riff, same weight on each note" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Raw slide chords when it explodes" },
+      { "role": "lead", "preset": "cathedral-fuzz", "hint": "Shrieking riff an octave higher" }
+    ]
+  },
+  {
+    "title": "Last Nite", "artist": "The Strokes", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "Choppy strums, a bit careless" },
+      { "role": "lead", "preset": "rust-and-honey", "hint": "A scrappy solo, more nerve than speed" },
+      { "role": "bass", "preset": "round-bass", "hint": "Jumpy eighths, keep smiling" }
+    ]
+  },
+  {
+    "title": "Reptilia", "artist": "The Strokes", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "A tight line picked close to the bridge" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Keep pumping, change only when you must" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Two-string shapes that interlock" }
+    ]
+  },
+  {
+    "title": "Do I Wanna Know?", "artist": "Arctic Monkeys", "groove": "half-time",
+    "parts": [
+      { "role": "lead", "preset": "rust-and-honey", "hint": "Swaggering low riff, slide into it" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Heavy and slow, under the riff" },
+      { "role": "chords", "preset": "wide-curtain", "hint": "Dim, distant chords like background voices" }
+    ]
+  },
+  {
+    "title": "I Bet You Look Good on the Dancefloor", "artist": "Arctic Monkeys", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Frantic strumming, then dead stops" },
+      { "role": "lead", "preset": "porch-light", "hint": "Quick, wiry riffs up high" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Run along at full speed" }
+    ]
+  },
+  {
+    "title": "Mr. Brightside", "artist": "The Killers", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "chorus-coast", "hint": "Rolling pattern high up, hold the shape" },
+      { "role": "chords", "preset": "wide-curtain", "hint": "Bright held chords for the big part" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Unbroken eighths, straight through" }
+    ]
+  },
+  {
+    "title": "Take Me Out", "artist": "Franz Ferdinand", "groove": "four-on-the-floor",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "Stomping riff, stop each note on time" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Sharp upstrokes between the drums" },
+      { "role": "bass", "preset": "round-bass", "hint": "Dance with the kick, short and square" }
+    ]
+  },
+  {
+    "title": "Karma Police", "artist": "Radiohead", "groove": "slow-soul",
+    "parts": [
+      { "role": "chords", "preset": "open-grand", "hint": "Weary piano chords, a little heavy" },
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Plain strums, stay even" },
+      { "role": "bass", "preset": "round-bass", "hint": "Melodic, move when the piano rests" }
+    ]
+  },
+  {
+    "title": "Wonderwall", "artist": "Oasis", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "riverbank-steel", "hint": "Busy strums, keep two fingers planted" },
+      { "role": "chords", "preset": "velvet-strings", "hint": "One low, sad line, like a cello" },
+      { "role": "bass", "preset": "flatwound", "hint": "Come in late and keep it round" }
+    ]
+  },
+  {
+    "title": "Don't Look Back in Anger", "artist": "Oasis", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "open-grand", "hint": "Simple, proud piano chords" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Singable phrases between the verses" },
+      { "role": "chords", "preset": "riverbank-steel", "hint": "Full strums from the elbow" }
+    ]
+  },
+  {
+    "title": "Where Is My Mind?", "artist": "Pixies", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "A little circling tune, always the same" },
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Light strums, change without hurry" },
+      { "role": "bass", "preset": "round-bass", "hint": "Roots with a steady pulse" }
+    ]
+  },
+  {
+    "title": "This Charming Man", "artist": "The Smiths", "groove": "backbeat-shuffle",
+    "parts": [
+      { "role": "lead", "preset": "highlife-sparkle", "hint": "Sparkling runs, let the strings chatter" },
+      { "role": "chords", "preset": "riverbank-steel", "hint": "Brisk, sunny strums" },
+      { "role": "bass", "preset": "round-bass", "hint": "Hopping line, play it with a grin" }
+    ]
+  },
+  {
+    "title": "There Is a Light That Never Goes Out", "artist": "The Smiths", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "riverbank-steel", "hint": "Soft, driving strums" },
+      { "role": "chords", "preset": "velvet-strings", "hint": "Swelling strings, rise with the tune" },
+      { "role": "lead", "preset": "morning-mist-flute", "hint": "A small floating melody on the thin strings" }
+    ]
+  },
+  {
+    "title": "Maps", "artist": "Yeah Yeah Yeahs", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "One note picked fast, steady as a clock" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Rough wide chords for the storm" }
+    ]
+  },
+  {
+    "title": "Float On", "artist": "Modest Mouse", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "chorus-coast", "hint": "Bouncing octaves, bend them out of shape" },
+      { "role": "chords", "preset": "soft-electric", "hint": "Muted, choppy chords" },
+      { "role": "bass", "preset": "round-bass", "hint": "Hold the floor with a dancing line" }
+    ]
+  },
+  {
+    "title": "The Less I Know the Better", "artist": "Tame Impala", "groove": "four-on-the-floor",
+    "parts": [
+      { "role": "bass", "preset": "round-bass", "hint": "Pick it, bouncy and bright; you lead" },
+      { "role": "chords", "preset": "glass-pad", "hint": "Hazy chords far behind" },
+      { "role": "lead", "preset": "soft-electric", "hint": "Thin shimmering fills" }
+    ]
+  },
+  {
+    "title": "Sweet Disposition", "artist": "The Temper Trap", "groove": "four-on-the-floor",
+    "parts": [
+      { "role": "lead", "preset": "echo-yard", "hint": "Pick simply, let the repeats do the rest" },
+      { "role": "chords", "preset": "glass-pad", "hint": "Slow glow under the echoes" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Pulse that grows as the song does" }
+    ]
+  },
+  {
+    "title": "Say It Ain't So", "artist": "Weezer", "groove": "half-time",
+    "parts": [
+      { "role": "chords", "preset": "soft-electric", "hint": "Lazy chops off the beat, small slides" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Crash in, everything open" },
+      { "role": "bass", "preset": "round-bass", "hint": "Loose and low, with a few fills" }
+    ]
+  },
+  {
+    "title": "Enter Sandman", "artist": "Metallica", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Creep in quietly, then full palm mutes" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Wah-like phrases, rock the tone slider" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Weighty, glued to the kick" }
+    ]
+  },
+  {
+    "title": "Paranoid", "artist": "Black Sabbath", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Quick downstrokes, no rests" },
+      { "role": "lead", "preset": "cathedral-fuzz", "hint": "Ragged buzzing solo" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Rattle along right beneath the guitar" }
+    ]
+  },
+  {
+    "title": "Iron Man", "artist": "Black Sabbath", "groove": "half-time",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Trudge; slide between the shapes" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Sudden fast runs, then back to the crawl" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Heavy steps, bend a little" }
+    ]
+  },
+  {
+    "title": "Breaking the Law", "artist": "Judas Priest", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Tight chug beneath the tune" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Clear, stern melody, pick each note" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Straight eighths, no frills" }
+    ]
+  },
+  {
+    "title": "Crazy Train", "artist": "Ozzy Osbourne", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Nimble riff with clean position jumps" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Flashy runs, tap if you like" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Stay put while the chords move" }
+    ]
+  },
+  {
+    "title": "Holy Wars... The Punishment Due", "artist": "Megadeth", "groove": "double-kick",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Rapid picking, small wrist, no tension" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Exotic winding runs, clean and exact" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Match every burst of the riff" }
+    ]
+  },
+  {
+    "title": "Walk", "artist": "Pantera", "groove": "half-time",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Bouncing riff with a tiny bend each time" },
+      { "role": "lead", "preset": "iron-hall", "hint": "Screaming bends, use the whole neck" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Thick stomp in step with the riff" }
+    ]
+  },
+  {
+    "title": "Ace of Spades", "artist": "Motörhead", "groove": "double-kick",
+    "parts": [
+      { "role": "bass", "preset": "grinder-bass", "hint": "Strum it like a guitar, flat out" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Dirty rock and roll at top speed" }
+    ]
+  },
+  {
+    "title": "Fear of the Dark", "artist": "Iron Maiden", "groove": "double-kick",
+    "parts": [
+      { "role": "lead", "preset": "chorus-coast", "hint": "Hushed melody for the opening" },
+      { "role": "chords", "preset": "arena-crunch", "hint": "Gallop once the drums arrive" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Clicking fingers, fast and light" }
+    ]
+  },
+  {
+    "title": "Holy Diver", "artist": "Dio", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Stately riff, let the accents ring" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Dramatic phrases, pinch the high ones" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Broad and even beneath the voice" }
+    ]
+  },
+  {
+    "title": "Duality", "artist": "Slipknot", "groove": "double-kick",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Blunt chords, stop them with both hands" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Low rumble, dig in with the pick" }
+    ]
+  },
+  {
+    "title": "Killing in the Name", "artist": "Rage Against the Machine", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Funky heavy riff, wait for the drums" },
+      { "role": "bass", "preset": "round-bass", "hint": "Pop the strings, hard and percussive" },
+      { "role": "lead", "preset": "speedboat-lead", "hint": "Make siren noises, bend wide" }
+    ]
+  },
+  {
+    "title": "Chop Suey!", "artist": "System of a Down", "groove": "double-kick",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Nervous strums to begin with" },
+      { "role": "chords", "preset": "iron-hall", "hint": "Jagged bursts, complete silence between" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Hang on tight through the turns" }
+    ]
+  },
+  {
+    "title": "Laid to Rest", "artist": "Lamb of God", "groove": "double-kick",
+    "parts": [
+      { "role": "chords", "preset": "iron-hall", "hint": "Crisp riff, mix mutes and quick slurs" },
+      { "role": "bass", "preset": "grinder-bass", "hint": "Lock with the feet of the drummer" }
+    ]
+  },
+  {
+    "title": "Superstition", "artist": "Stevie Wonder", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "reed-and-smoke", "hint": "Percussive riff, bounce off the strings" },
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Fat and springy beneath the keys" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Sharp horn lines, all together" }
+    ]
+  },
+  {
+    "title": "Play That Funky Music", "artist": "Wild Cherry", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "Snappy riff low down, choke it quickly" },
+      { "role": "bass", "preset": "round-bass", "hint": "Double the guitar, add a pop" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Brief brass punches" }
+    ]
+  },
+  {
+    "title": "Give Up the Funk (Tear the Roof off the Sucker)", "artist": "Parliament", "groove": "straight-pop",
+    "parts": [
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Big rubbery line, heavy on the first beat" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Party horns, short and proud" },
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Tiny scratches, almost all rhythm" }
+    ]
+  },
+  {
+    "title": "Kiss", "artist": "Prince", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Dry, bare chops with sixteenths in the wrist" },
+      { "role": "lead", "preset": "breathy-lead", "hint": "A few whispered notes, very little else" }
+    ]
+  },
+  {
+    "title": "Le Freak", "artist": "Chic", "groove": "four-on-the-floor",
+    "parts": [
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Silky scratching, ghost most strokes" },
+      { "role": "bass", "preset": "round-bass", "hint": "Elegant disco line, thumb or fingers" },
+      { "role": "chords", "preset": "velvet-strings", "hint": "Short bows, then a long sweep" }
+    ]
+  },
+  {
+    "title": "Good Times", "artist": "Chic", "groove": "four-on-the-floor",
+    "parts": [
+      { "role": "bass", "preset": "round-bass", "hint": "Steady hits, then a stroll" },
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Clean chops around the bass" },
+      { "role": "chords", "preset": "suitcase-soul", "hint": "Relaxed keys filling the corners" }
+    ]
+  },
+  {
+    "title": "Brick House", "artist": "Commodores", "groove": "straight-pop",
+    "parts": [
+      { "role": "bass", "preset": "round-bass", "hint": "Slap and leave air after it" },
+      { "role": "chords", "preset": "soft-electric", "hint": "Small stabs on two or three strings" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Horn shouts at the end of the phrase" }
+    ]
+  },
+  {
+    "title": "Cissy Strut", "artist": "The Meters", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "dust-road-twang", "hint": "Sly riff, let the drums answer" },
+      { "role": "chords", "preset": "bubble-organ", "hint": "Short organ chops, dry and dirty" },
+      { "role": "bass", "preset": "flatwound", "hint": "Same riff, dark and lazy" }
+    ]
+  },
+  {
+    "title": "Jungle Boogie", "artist": "Kool & the Gang", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "sunset-brass", "hint": "Loud, blunt horn riff" },
+      { "role": "bass", "preset": "round-bass", "hint": "Rumble under the horns" },
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Scratchy rhythm, loose wrist" }
+    ]
+  },
+  {
+    "title": "Can't Stop", "artist": "Red Hot Chili Peppers", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "porch-light", "hint": "Hit all strings, let only one of them sound" },
+      { "role": "bass", "preset": "round-bass", "hint": "Popping accents, melodic in the chorus" },
+      { "role": "lead", "preset": "soft-electric", "hint": "Tiny clean fills" }
+    ]
+  },
+  {
+    "title": "Thank You (Falettinme Be Mice Elf Agin)", "artist": "Sly & the Family Stone", "groove": "straight-pop",
+    "parts": [
+      { "role": "bass", "preset": "round-bass", "hint": "Thump with the thumb, pluck the answer" },
+      { "role": "chords", "preset": "porch-light", "hint": "Sparse muted licks, one idea each" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Soft horn swells between the lines" }
+    ]
+  },
+  {
+    "title": "Pick Up the Pieces", "artist": "Average White Band", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "corner-booth-sax", "hint": "Tight horn tune, clip the endings" },
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Dry sixteenths from start to finish" },
+      { "role": "bass", "preset": "round-bass", "hint": "Tidy and deep, leave the horns room" }
+    ]
+  },
+  {
+    "title": "Billie Jean", "artist": "Michael Jackson", "groove": "straight-pop",
+    "parts": [
+      { "role": "bass", "preset": "flatwound", "hint": "Even, prowling line; never vary the touch" },
+      { "role": "chords", "preset": "glass-pad", "hint": "Hushed short chords, float above the bass" },
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Tiny clean licks late in the song" }
+    ]
+  },
+  {
+    "title": "Beat It", "artist": "Michael Jackson", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "arena-crunch", "hint": "Sneaky riff, crisp and even" },
+      { "role": "lead", "preset": "arena-crunch", "hint": "Wild solo, taps and dives welcome" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Copy the riff, tight as a machine" }
+    ]
+  },
+  {
+    "title": "Every Breath You Take", "artist": "The Police", "groove": "straight-pop",
+    "parts": [
+      { "role": "lead", "preset": "chorus-coast", "hint": "Muted picking with wide stretches" },
+      { "role": "bass", "preset": "round-bass", "hint": "Pulse softly in eighths" },
+      { "role": "chords", "preset": "glass-pad", "hint": "Faint chords in the middle part" }
+    ]
+  },
+  {
+    "title": "Fast Car", "artist": "Tracy Chapman", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "steel-front-porch", "hint": "Circling fingerpicked figure, keep it rolling" },
+      { "role": "bass", "preset": "flatwound", "hint": "Slip in gently, long low notes" }
+    ]
+  },
+  {
+    "title": "Shape of You", "artist": "Ed Sheeran", "groove": "dembow",
+    "parts": [
+      { "role": "chords", "preset": "balcony-pluck", "hint": "Wooden plucks in a loop, short and light" },
+      { "role": "bass", "preset": "dembow-low", "hint": "Soft low notes with the kick" }
+    ]
+  },
+  {
+    "title": "Thinking Out Loud", "artist": "Ed Sheeran", "groove": "slow-soul",
+    "parts": [
+      { "role": "chords", "preset": "soft-electric", "hint": "Warm chords, tap the strings on the backbeat" },
+      { "role": "lead", "preset": "porch-light", "hint": "Sweet little solo, bend with care" },
+      { "role": "bass", "preset": "flatwound", "hint": "Old-soul line, unhurried" }
+    ]
+  },
+  {
+    "title": "Gravity", "artist": "John Mayer", "groove": "slow-soul-68",
+    "parts": [
+      { "role": "lead", "preset": "porch-light", "hint": "Hold back; one touching phrase is enough" },
+      { "role": "chords", "preset": "slow-burn-organ", "hint": "Barely moving organ chords" },
+      { "role": "bass", "preset": "flatwound", "hint": "Deep and slow, lean on the first beat" }
+    ]
+  },
+  {
+    "title": "Get Lucky", "artist": "Daft Punk", "groove": "four-on-the-floor",
+    "parts": [
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Silky rhythm, right hand never rests" },
+      { "role": "bass", "preset": "round-bass", "hint": "Supple disco line, a little behind" },
+      { "role": "chords", "preset": "suitcase-soul", "hint": "Warm keys on the longer notes" }
+    ]
+  },
+  {
+    "title": "Uptown Funk", "artist": "Mark Ronson ft. Bruno Mars", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "kompa-shimmer", "hint": "Tight little chops on the thin strings" },
+      { "role": "bass", "preset": "rubber-pulse", "hint": "Snappy line, silence is part of it" },
+      { "role": "chords", "preset": "sunset-brass", "hint": "Showy horn riffs, everyone at once" }
+    ]
+  },
+  {
+    "title": "Blinding Lights", "artist": "The Weeknd", "groove": "eighties-snare",
+    "parts": [
+      { "role": "lead", "preset": "neon-lift", "hint": "Bright racing hook, tiny pick strokes" },
+      { "role": "bass", "preset": "night-drive-bass", "hint": "Nonstop eighths, eyes on the road" },
+      { "role": "chords", "preset": "wide-curtain", "hint": "Big glowing chords behind" }
+    ]
+  },
+  {
+    "title": "I'm Yours", "artist": "Jason Mraz", "groove": "one-drop",
+    "parts": [
+      { "role": "chords", "preset": "nylon-evening", "hint": "Island strums, mute on the backbeat" },
+      { "role": "bass", "preset": "flatwound", "hint": "Friendly, bouncing roots" }
+    ]
+  },
+  {
+    "title": "Here Comes the Sun", "artist": "The Beatles", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "riverbank-steel", "hint": "Melody and chords together, high on the neck" },
+      { "role": "chords", "preset": "warm-analog-pad", "hint": "Gentle synth glow in the later verses" },
+      { "role": "bass", "preset": "flatwound", "hint": "Light, with little steps between chords" }
+    ]
+  },
+  {
+    "title": "Dreams", "artist": "Fleetwood Mac", "groove": "straight-pop",
+    "parts": [
+      { "role": "bass", "preset": "flatwound", "hint": "Hardly moves at all; trust that" },
+      { "role": "lead", "preset": "lonely-steel", "hint": "Volume swells that drift in and out" },
+      { "role": "chords", "preset": "suitcase-soul", "hint": "Airy keys, held and faded" }
+    ]
+  },
+  {
+    "title": "Time After Time", "artist": "Cyndi Lauper", "groove": "straight-pop",
+    "parts": [
+      { "role": "chords", "preset": "chorus-coast", "hint": "Muted, ticking chords, very gentle" },
+      { "role": "chords", "preset": "warm-analog-pad", "hint": "Soft wash, change it slowly" },
+      { "role": "bass", "preset": "round-bass", "hint": "A light bounce under the voice" }
+    ]
   }
 ]
