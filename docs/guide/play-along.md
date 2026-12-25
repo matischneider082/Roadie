@@ -9,7 +9,7 @@ Turn on the radio in the game, choose the same station in Roadie, and jam. Each 
 3. Tap a sound. It says whether it is for chords, lead or bass, and what to do with it.
 4. **Add drummer** lays a matching beat on a track of its own. It fills the cycle if that is on. Otherwise it plays to the end of the song, or for 32 bars.
 
-Choose **Which song?** to [search by title or artist](song-tones.md). Picking a result previews the tone and loops the station’s beat without adding a drum track.
+Choose **Which song?** to [search by title or artist](song-tones.md). Picking a result previews the tone and loops a matching beat without adding a drum track. The list also has songs that are on none of the stations.
 
 > [!TIP]
 > If the game runs on the same Windows computer, leave [Fast response](when-notes-feel-late.md) off. While it is on, other programs make no sound.

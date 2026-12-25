@@ -23,7 +23,7 @@ use eframe::egui::{
     Rect, RichText, Sense, TextEdit, Ui, WidgetInfo,
 };
 use rh_model::TransportState;
-use rh_model::{Action, Catalog, Category, GrooveInfo, SongTone, Track};
+use rh_model::{Action, Catalog, Category, GrooveInfo, SongTone, Station, Track};
 use std::{fmt::Write, rc::Rc};
 
 fn recording_url(song: &Song) -> String {
@@ -74,8 +74,8 @@ pub struct Part {
 pub struct Song {
     pub title: String,
     pub artist: String,
-    /// Id of the station that plays it.
-    pub station: String,
+    /// Id of the station that plays it, if one does.
+    pub station: Option<String>,
     /// Best first, at least one.
     pub parts: Vec<Part>,
     pub groove: Option<GrooveInfo>,
@@ -98,9 +98,11 @@ impl Song {
 /// The songs without parts whose sound does not exist, and without songs that have none left.
 pub fn playable(songs: &[SongTone], catalog: &Catalog) -> Vec<Rc<Song>> {
     let here = |id: &str| catalog.patches.iter().any(|p| p.id == id);
-    let groove = |station: &str| {
-        let station = catalog.stations.iter().find(|s| s.id == station)?;
-        let id = station.groove.as_ref()?;
+    let groove = |song: &SongTone| {
+        let on = |s: &&Station| song.station.as_ref() == Some(&s.id);
+        let station = catalog.stations.iter().find(on);
+        let of_station = station.and_then(|s| s.groove.as_ref());
+        let id = song.groove.as_ref().or(of_station)?;
         catalog.grooves.iter().find(|g| g.id == *id).cloned()
     };
     let song = |song: &SongTone| {
@@ -127,7 +129,7 @@ pub fn playable(songs: &[SongTone], catalog: &Catalog) -> Vec<Rc<Song>> {
                 artist: song.artist.clone(),
                 station: song.station.clone(),
                 parts,
-                groove: groove(&song.station),
+                groove: groove(song),
             })
         })
     };
@@ -247,8 +249,9 @@ impl Play {
         let Some(preset) = song.parts.get(part).map(|p| p.preset.clone()) else {
             return;
         };
-        if self.station.as_ref() != Some(&song.station) {
-            self.station = Some(song.station.clone());
+        // A song that no station plays leaves the open one open.
+        if song.station.is_some() && self.station != song.station {
+            self.station.clone_from(&song.station);
             self.reveal = true;
         }
         self.pinned = Some(Pinned { song, part });
@@ -480,11 +483,13 @@ impl Play {
         let stations = on_air(&studio.catalog().stations, studio.catalog());
         let mut there = stations.iter();
         let station = there.find(|s| self.station.as_ref() == Some(&s.id));
-        let has_songs = |id: &str| list.songs.iter().any(|s| s.station == id);
+        let has_songs = |id: &str| list.songs.iter().any(|s| s.station.as_deref() == Some(id));
         let station = station.filter(|s| has_songs(&s.id));
         let station = station.or_else(|| stations.iter().find(|s| has_songs(&s.id)));
         let found: Vec<Rc<Song>> = if empty {
-            let on = |s: &&Rc<Song>| station.is_some_and(|station| station.id == s.station);
+            let on = |s: &&Rc<Song>| {
+                station.is_some_and(|station| s.station.as_ref() == Some(&station.id))
+            };
             list.songs.iter().filter(on).cloned().collect()
         } else {
             let places = search.found.1.iter();
@@ -870,7 +875,8 @@ mod tests {
         SongTone {
             title: title.into(),
             artist: "Somebody".into(),
-            station: rh_session::catalog().stations[0].id.clone(),
+            station: Some(rh_session::catalog().stations[0].id.clone()),
+            groove: None,
             parts: parts.iter().map(part).collect(),
         }
     }
@@ -896,6 +902,28 @@ mod tests {
         let names: Vec<&str> = songs[0].parts.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names, ["Chords 1", "Chords 2", "Bass"]);
         assert_eq!(songs[0].kinds(), "Chords, Bass");
+    }
+
+    #[test]
+    fn a_song_without_a_station_brings_its_own_drummer() {
+        let catalog = rh_session::catalog();
+        let parts = [("flatwound", StationRole::Bass)];
+        let on_station = tone("On air", &parts);
+        let own = SongTone {
+            station: None,
+            groove: Some("blues-shuffle".into()),
+            ..tone("Off air", &parts)
+        };
+        let songs = playable(&[on_station, own], &catalog);
+        let drummers = songs
+            .iter()
+            .map(|s| s.groove.as_ref().map(|g| g.id.clone()));
+        let expected = [
+            catalog.stations[0].groove.clone(),
+            Some("blues-shuffle".into()),
+        ];
+        assert_eq!(drummers.collect::<Vec<_>>(), expected);
+        assert_eq!(songs[1].station, None);
     }
 
     #[test]

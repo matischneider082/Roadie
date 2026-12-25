@@ -149,6 +149,13 @@ describe('songs to play along with', () => {
     expect(one!.groove?.id).toBe(groove!.id);
     expect(stock([['chords', 'still-being-made']])).toEqual([]);
   });
+  it('bring their own drummer when no station plays them', () => {
+    const other = catalog.grooves[1]!;
+    const parts = [{ role: 'bass' as const, preset: bass.id, hint: 'Slowly' }];
+    const [one] = playableSongs({ ...catalog, songs: [{ title: 'A', artist: 'B', groove: other.id, parts }] });
+    expect(one!.station).toBeNull();
+    expect(one!.groove).toEqual(other);
+  });
   it('tell two parts of a kind apart', () => {
     const [one] = stock([['chords', keys.id], ['bass', bass.id], ['chords', bass.id]]);
     expect(one!.parts.map(({ name }) => name)).toEqual(['Chords 1', 'Bass', 'Chords 2']);
