@@ -7,8 +7,7 @@
  * It is one long evening, so each test begins where the one before it ended.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Browser } from 'playwright-core';
-import { browsers, Guest, launch, type Kind, type Shape } from './guest';
+import { browsers, Guest, type Kind, type Shape } from './guest';
 import { Host } from './host';
 import { homeAddress } from './wire';
 
@@ -35,7 +34,6 @@ async function eventually(what: string, isTrue: () => boolean, ms = 15_000): Pro
 
 describe.skipIf(!browsers.length)('a host and seven guests in real browsers', () => {
   let host: Host;
-  const running = new Map<Kind, Browser>();
   const guests: Guest[] = [];
   const all = <T>(work: (guest: Guest) => Promise<T>, some = guests) => Promise.all(some.map(work));
   const named = (name: string) => guests.find((guest) => guest.name === name)!;
@@ -58,18 +56,16 @@ describe.skipIf(!browsers.length)('a host and seven guests in real browsers', ()
     host = await Host.start();
     // Where one is missing, another takes its place.
     const kinds = new Map(BAND.map(({ kind }, i) => [kind, browsers.includes(kind) ? kind : browsers[i % browsers.length]!]));
-    for (const kind of new Set(kinds.values())) running.set(kind, await launch(kind));
-    console.info(`Guests in ${[...running].map(([kind, browser]) => `${kind} ${browser.version()}`).join(', ')}`);
     expect(homeAddress(), 'this computer is in no network').toBeDefined();
     for (const one of BAND) {
       const kind = kinds.get(one.kind)!;
-      guests.push(await Guest.open(running.get(kind)!, host, { ...one, kind }));
+      guests.push(await Guest.open(host, { ...one, kind }));
     }
+    console.info(`Guests in ${[...new Set(guests.map(({ browser }) => browser))].join(', ')}`);
   }, 20 * 60_000);
 
   afterAll(async () => {
     await all((guest) => guest.close());
-    for (const browser of running.values()) await browser.close();
     await host?.stop();
   }, 60_000);
 

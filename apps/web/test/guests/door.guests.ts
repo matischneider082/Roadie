@@ -1,13 +1,10 @@
 /** Temporary: how often is a click on Join lost, and what does the page know about it? */
 import { it } from 'vitest';
-import type { Browser } from 'playwright-core';
-import { browsers, Guest, launch, type Kind } from './guest';
+import { browsers, Guest } from './guest';
 import { Host } from './host';
 
 it.skipIf(!process.env.GUEST_DOOR)('the door, over and over', async () => {
   let host = await Host.start();
-  const running = new Map<Kind, Browser>();
-  for (const kind of browsers) running.set(kind, await launch(kind));
   const wanted = Number(process.env.GUEST_DOOR);
   const end = Date.now() + 10 * 60_000;
   let rounds = 0;
@@ -22,7 +19,7 @@ it.skipIf(!process.env.GUEST_DOOR)('the door, over and over', async () => {
     const guests: Guest[] = [];
     for (let i = 0; i < 7; i++) {
       const kind = browsers[i % browsers.length]!;
-      guests.push(await Guest.open(running.get(kind)!, host, { name: `G${i}`, kind, shape: i < 3 ? 'laptop' : 'phone', hasSound: true }));
+      guests.push(await Guest.open(host, { name: `G${i}`, kind, shape: i < 3 ? 'laptop' : 'phone', hasSound: true }));
     }
     await Promise.all(guests.map((guest) => guest.see('Sam invites you to play')));
     await Promise.all(guests.map((guest) => guest.knock()));
@@ -42,8 +39,6 @@ it.skipIf(!process.env.GUEST_DOOR)('the door, over and over', async () => {
     if (round === 0) console.info('FINE', guests[1]!.kind, await guests[1]!.page.evaluate('touches()'));
     await Promise.all(guests.map((guest) => guest.close()));
   }
-  for (const browser of running.values()) await browser.close();
   await host.stop();
-  // What passes says nothing, so this never does.
-  throw new Error(`LOST IN ALL: ${lost} of ${rounds * 7}`);
+  if (lost || rounds < 10) throw new Error(`LOST IN ALL: ${lost} of ${rounds * 7}`);
 }, 14 * 60_000);

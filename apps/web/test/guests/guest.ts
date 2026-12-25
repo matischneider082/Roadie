@@ -104,9 +104,11 @@ export class Guest {
     });
   }
 
-  static async open(browser: Browser, host: Host, who: { name: string; kind: Kind; shape: Shape; hasSound: boolean }): Promise<Guest> {
+  static async open(host: Host, who: { name: string; kind: Kind; shape: Shape; hasSound: boolean }): Promise<Guest> {
     const { name, kind, shape, hasSound } = who;
     const wire = await Wire.to(host.now.link!, hasSound ? undefined : homeAddress());
+    // Everybody has their own. Of two windows of one Firefox that are clicked at the same moment, one gets both clicks.
+    const browser = await launch(kind);
     const context = await browser.newContext(looks(kind, shape));
     await context.addInitScript(EARS);
     const page = await context.newPage();
@@ -170,8 +172,13 @@ export class Guest {
     if (folder) await this.page.screenshot({ path: `${folder}/${this.kind}-${this.shape}-${what}.png` }).catch(() => {});
   }
 
+  /** Its name and version. */
+  get browser(): string {
+    return `${this.kind} ${this.page.context().browser()!.version()}`;
+  }
+
   async close(): Promise<void> {
-    await this.page.context().close();
+    await this.page.context().browser()!.close();
     await this.wire.close();
   }
 }
@@ -188,4 +195,4 @@ function looks(kind: Kind, shape: Shape): BrowserContextOptions {
 const withoutProxy = () =>
   Object.fromEntries(Object.entries(process.env).filter((one): one is [string, string] => one[1] !== undefined && !/_proxy$/i.test(one[0])));
 
-export const launch = (kind: Kind): Promise<Browser> => KINDS[kind].launch({ ...LAUNCH[kind], env: withoutProxy() });
+const launch = (kind: Kind): Promise<Browser> => KINDS[kind].launch({ ...LAUNCH[kind], env: withoutProxy() });
