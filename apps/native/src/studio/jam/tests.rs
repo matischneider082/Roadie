@@ -588,26 +588,29 @@ fn guests_are_told_where_the_song_is_heard() {
     let tempo = project.tempo;
     ana.inbox.clear();
     band.studio().dispatch(Action::PlayStop);
+    // One block has one timestamp. A busy runner may pause us between any two
+    // blocks, so counting blocks is not a reliable measure of wall time.
+    band.bench.render(960);
+    let rendered = band.studio().with_host(|_, now| now).unwrap();
+    band.studio().tick();
+    let made = band.studio().status().tick;
     let start = Instant::now();
-    let mut blocks = 0u32;
-    // In step with the clock, as a sound card would.
-    let mut made = 0.0;
-    while start.elapsed() < Duration::from_millis(900) {
-        let due = Duration::from_secs_f64(f64::from(blocks) * 480.0 / 48_000.0);
-        std::thread::sleep(due.saturating_sub(start.elapsed()));
-        band.bench.render(480);
+    let told = loop {
         band.studio().tick();
-        made = band.studio().status().tick;
         ana.listen();
-        blocks += 1;
-    }
-    let now = band.studio().with_host(|_, now| now).unwrap();
-    let transport = ana.inbox.iter().rev().find_map(|m| match m {
-        HostMsg::Transport { transport } if transport.rolling() => Some(*transport),
-        _ => None,
-    });
-    let told = transport.expect("a word about it").tick_at(now);
-    let behind = ticks_to_secs(made - told, tempo) as f32 * 1000.0;
+        if let Some(transport) = ana.find(|m| match m {
+            HostMsg::Transport { transport } if transport.rolling() => Some(*transport),
+            _ => None,
+        }) {
+            break transport;
+        }
+        assert!(start.elapsed() < Duration::from_secs(5), "no transport");
+        std::thread::sleep(Duration::from_millis(2));
+    };
+    // The host advances the playhead if the UI wakes up late. Subtract that
+    // advance from the elapsed time to recover the speaker delay.
+    let advanced = ticks_to_secs(told.tick - made, tempo) * 1000.0;
+    let behind = (told.at - rendered - advanced) as f32;
     assert!(
         (behind - latency).abs() < 35.0,
         "{behind} ms behind the engine"
