@@ -1,0 +1,208 @@
+/* The same two text edges as Play, with the lesson above a playable octave. */
+@layer lesson {
+  .lesson {
+    flex: 1;
+    min-height: 0;
+    padding: 0 var(--margin) 8px var(--edge);
+  }
+  .lesson-ways,
+  .lesson-name,
+  .lesson-links,
+  .lesson-tones,
+  .lesson-guide {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .lesson-ways {
+    column-gap: 12px;
+  }
+  .lesson-ways .chooser {
+    margin-right: 16px;
+  }
+  .lesson-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 4cqw;
+    align-items: center;
+    margin-block: clamp(4px, 1.5vh, 28px);
+  }
+  .lesson-name,
+  .lesson-guide {
+    gap: 0 28px;
+  }
+  .lesson h1 {
+    margin: 0;
+    font: 500 clamp(2rem, 4.8cqw, 5rem)/1.1 var(--read);
+    letter-spacing: -0.025em;
+  }
+  .lesson h2 {
+    margin: 0 0 8px;
+    font: var(--type-heading);
+  }
+  .lesson p {
+    margin: 6px 0;
+    max-width: 58ch;
+    font: var(--type-text);
+    color: var(--choice);
+  }
+  .lesson-guide b {
+    font: var(--type-value);
+    white-space: pre;
+    font-variant-numeric: tabular-nums;
+  }
+  .lesson-guide p {
+    max-width: none;
+    font: var(--type-dense);
+    color: var(--quiet);
+  }
+  .lesson-links,
+  .lesson-tones {
+    margin-inline-start: -10px;
+    gap: 4px;
+  }
+  .lesson :is(.lesson-links, .lesson-tones) button {
+    min-width: var(--tap);
+    min-height: var(--tap);
+    border: 0;
+    padding: 6px 10px;
+    border-radius: var(--radius);
+    color: var(--ivory);
+    background: transparent;
+    font: var(--type-value);
+    cursor: pointer;
+  }
+  .lesson-links button {
+    text-align: start;
+  }
+  .lesson :is(.lesson-links, .lesson-tones) button:is(:hover, :active) {
+    background: var(--touch);
+  }
+  .lesson small {
+    display: block;
+    margin-block-start: 4px;
+    color: var(--quiet);
+    font: var(--type-second);
+  }
+  .practice-scroll {
+    flex: 1;
+    overflow: auto;
+    touch-action: pan-x;
+    padding-inline: var(--edge) var(--margin);
+    padding-top: 8px;
+  }
+  .practice {
+    min-width: 660px;
+    height: 100%;
+    display: grid;
+    grid-template-rows: repeat(6, minmax(26px, 1fr)) var(--numbers);
+  }
+  .practice-string,
+  .practice-numbers {
+    --wire: var(--quiet);
+    display: grid;
+    grid-template-columns: 32px 48px repeat(12, 1fr);
+    font: var(--type-dense);
+    color: var(--quiet);
+  }
+  .practice-string {
+    position: relative;
+    color: var(--wire);
+  }
+  .practice-string::before {
+    position: absolute;
+    content: '';
+    inset: 50% 0 auto 80px;
+    height: 2px;
+    background: color-mix(in oklch, var(--wire) 52%, transparent);
+  }
+  .practice-string > *,
+  .practice-numbers > span {
+    display: grid;
+    place-items: center;
+    position: relative;
+  }
+  .practice-string > :first-child {
+    justify-items: start;
+  }
+  .practice-string > :nth-child(n + 3) {
+    border-inline-end: 1px solid var(--hair);
+  }
+  .practice-string > :nth-child(2) {
+    border-inline-end: 3px solid var(--quiet);
+  }
+  .practice-string button {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+  .practice-string b {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    inline-size: clamp(24px, 3.6vh, 34px);
+    aspect-ratio: 1;
+    color: var(--low);
+    background: var(--wire);
+    font-weight: 600;
+  }
+  .practice-string button[data-root] b {
+    outline: 2px solid var(--ivory);
+    outline-offset: 2px;
+  }
+  .practice-string button:is(:hover, [data-sounding]) b {
+    background: var(--ivory);
+    border-radius: var(--radius);
+  }
+  @container view (max-width: 960px) {
+    .lesson-columns {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .lesson {
+      padding-inline: 20px;
+    }
+  }
+}
+.learning .surface {
+  height: min(var(--surface), 45%);
+}
+.learning .chord:not([data-held]) {
+  visibility: hidden;
+}
+@container view (max-width: 740px) {
+  .learning .surface-bar {
+    padding-inline: 20px;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+  }
+  .learning .surface-bar :is(.guitar-state, .typing-hint, .surface-options) {
+    display: none;
+  }
+  .learning .practice-scroll {
+    padding-inline: 20px;
+  }
+}
+@media (max-width: 1099px) {
+  .app:has(.learning) :is(.top-bar, .second-row) {
+    display: flex;
+    gap: 18px;
+    padding-inline: 20px;
+    overflow-x: auto;
+    touch-action: pan-x;
+    scrollbar-width: none;
+  }
+  .app:has(.learning) .top-bar > * {
+    flex: none;
+  }
+  .app:has(.learning) .top-bar .song {
+    max-width: 120px;
+  }
+  .app:has(.learning) .top-bar .master {
+    width: 170px;
+  }
+}

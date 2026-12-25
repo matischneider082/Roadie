@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useView } from '../../core/react';
 import { useNoticeClass, type Beside } from '../frame/Notice';
+import { surface } from '../frame/state';
 import { isSearching } from '../play/songs';
 import { useSelection } from '../selection';
 import './board.css';
@@ -20,7 +21,8 @@ export function PedalNotice({ beside }: { beside: Beside }) {
   });
   const isTuning = useView((view) => view.tuner);
   const isPlaying = useSelection((selection) => selection.view === 'play');
-  const isCovered = isSearching.use() || beside !== null;
+  const learning = surface.use() === 'learn';
+  const isCovered = isSearching.use() || beside !== null || learning;
   const isSeen = playShows.use() === 'board' && isPlaying && !isTuning && !isCovered;
   const before = useRef(sound);
   const [news, setNews] = useState<{ text: string } | null>(null);

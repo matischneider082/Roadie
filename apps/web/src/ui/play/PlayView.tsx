@@ -3,6 +3,8 @@ import type { Track } from '../../core/model';
 import { Pedalboard } from '../board/Pedalboard';
 import { playShows } from '../board/pedals';
 import { Button } from '../controls';
+import { surface } from '../frame/state';
+import { Learn } from './Learn';
 import { Macros } from './Macros';
 import { PinnedSong } from './PinnedSong';
 import './play.css';
@@ -16,7 +18,9 @@ import { useSongNames } from './useSongNames';
 /** For playing: the sound, its six sliders or its pedalboard, and an instrument to touch. */
 export function PlayView() {
   const track = useView((view) => view.project.tracks.find((t) => t.id === view.armed));
+  const shown = surface.use();
   useSongNames();
+  if (track && shown === 'learn') return <Learn />;
   return (
     <div className="play">
       {track ? <Sound track={track} /> : <NoTrack />}

@@ -31,7 +31,7 @@ export interface MidiLink {
 
 export interface MidiHandlers {
   /** One channel message: note, bend, controller, pressure or program change. */
-  message(status: number, data1: number, data2: number): void;
+  message(status: number, data1: number, data2: number, timeStamp: number): void;
   /** The device went away or was swapped; its notes will never end by themselves. */
   lost(): void;
   change(link: MidiLink): void;
@@ -151,7 +151,7 @@ export class MidiInputs {
       if (refresh !== this.#refreshes) return;
       if (opened) {
         this.#open.push(input);
-        input.onmidimessage = ({ data }) => this.#receive(input, data);
+        input.onmidimessage = (event) => this.#receive(input, event);
       } else taken ??= name;
     }
     // While one of the guitar's inputs is taken, only a note tells that it is the other one.
@@ -176,15 +176,17 @@ export class MidiInputs {
     this.#handlers.lost();
   }
 
-  #receive(input: MIDIInput, data: Uint8Array | null): void {
-    const [status = 0, data1 = 0, data2 = 0] = data ?? [];
+  #receive(input: MIDIInput, { data, timeStamp }: MIDIMessageEvent): void {
+    if (!data || (this.#leader && this.#leader !== input)) return;
+    const status = data[0] ?? 0;
     // System messages (clock, active sensing, SysEx) are of no use to the engine.
     if (status < 0x80 || status >= 0xf0) return;
+    const data2 = data[2] ?? 0;
     if (!this.#leader && (status & 0xf0) === 0x90 && data2 > 0) {
       this.#leader = input;
       if (this.link.state === 'busy') void this.#refresh();
     }
-    if (!this.#leader || this.#leader === input) this.#handlers.message(status, data1, data2);
+    this.#handlers.message(status, data[1] ?? 0, data2, timeStamp);
   }
 
   #busy(name: string, base: Pick<MidiLink, 'ports' | 'selected'>): MidiLink {

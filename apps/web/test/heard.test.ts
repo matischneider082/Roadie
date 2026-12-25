@@ -203,7 +203,32 @@ describe('in the worklet', () => {
 });
 
 describe('on the page', () => {
-  test('a key, a tap or a string goes to the engine with what was heard at that moment', async () => {
+  test.each([false, true])('a MIDI attack before pending port messages run (shared memory %s)', async (isolated) => {
+    vi.stubGlobal('crossOriginIsolated', isolated);
+    const guitar = new FakeInput('j', 'Jamstik MIDI OUT');
+    vi.resetModules();
+    fakeBrowser(new FakeMidi(guitar));
+    const studio = await Studio.create();
+    try {
+      await studio.start();
+      await settle();
+      const context = FakeContext.last;
+      await context.render(0.1);
+      guitar.play(0x90, 60, 100);
+      // No await between the input and process(). Even the limiter fits in this block.
+      const first = await context.render(128 / RATE);
+      expect(first > 0).toBe(isolated);
+      expect(await context.render(0.05)).toBeGreaterThan(0.001);
+      guitar.play(0x80, 60, 0);
+      await context.render(0.05);
+      expect(studio.status.keys.every((word) => word === 0)).toBe(true);
+    } finally {
+      await studio.dispose();
+    }
+  });
+
+  test.each([false, true])('a key, tap or string is recorded where heard (shared memory %s)', async (isolated) => {
+    vi.stubGlobal('crossOriginIsolated', isolated);
     const guitar = new FakeInput('j', 'Jamstik MIDI OUT');
     // The worklet has to come forward again in this browser.
     vi.resetModules();
@@ -237,8 +262,13 @@ describe('on the page', () => {
         vi.stubGlobal('event', undefined);
         await settle(2);
       };
-      await event(0.5, () => guitar.play(0x90, 60, 90));
-      await event(0.75, () => guitar.play(0x80, 60, 0));
+      // A Web MIDI event carries its own timestamp even in browsers without window.event.
+      const midi = (...bytes: number[]) => {
+        vi.stubGlobal('event', undefined);
+        guitar.playAt(now() - busy * 1000, ...bytes);
+      };
+      await event(0.5, () => midi(0x90, 60, 90));
+      await event(0.75, () => midi(0x80, 60, 0));
       await event(1, () => studio.touchOn(1, 62, 90));
       await event(1.25, () => studio.touchOff(1));
       await event(2, () => studio.dispatch({ type: 'toggleRecord' }));

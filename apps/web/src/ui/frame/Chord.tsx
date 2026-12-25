@@ -21,10 +21,20 @@ interface ChordProps {
 export function Chord({ withNotes }: ChordProps) {
   const studio = useStudio();
   const box = useRef<HTMLParagraphElement>(null);
-  const shown = useRef({ name: '', notes: '', until: 0 });
+  const shown = useRef({ name: '', notes: '', until: 0, held: false, tuner: false, keys: [-1, 0, 0, 0] });
   useFrame((status, _, now) => {
     const { current } = shown;
     const element = box.current!;
+    const tuner = !!studio.view.tuner;
+    const before = current.keys;
+    const next = status.keys;
+    if (tuner === current.tuner && before[0] === next[0] && before[1] === next[1] &&
+        before[2] === next[2] && before[3] === next[3]) {
+      if (current.held) current.until = now + STAYS_MS;
+      if (!current.name || now <= current.until) return;
+    }
+    current.tuner = tuner;
+    for (let i = 0; i < 4; i++) before[i] = next[i]!;
     const keys = heldKeys(status);
     // Strings plucked one after the other while tuning are no chord.
     const name = studio.view.tuner ? '' : (studio.chordName(keys) ?? '');
@@ -37,7 +47,8 @@ export function Chord({ withNotes }: ChordProps) {
       write(name, notes);
       current.until = now + STAYS_MS;
     } else if (current.name && now > current.until) write('', '');
-    element.toggleAttribute('data-held', name !== '');
+    current.held = name !== '';
+    element.toggleAttribute('data-held', current.held);
   });
   return (
     <p ref={box} className="chord" aria-label="Chord">

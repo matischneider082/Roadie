@@ -26,6 +26,7 @@ mod cleanup;
 mod detect;
 mod feel;
 mod fingering;
+pub mod harmony;
 mod held;
 mod input;
 mod intonation;

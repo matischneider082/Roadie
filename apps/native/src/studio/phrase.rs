@@ -112,7 +112,7 @@ impl Studio {
         self.bridge.send(cmds);
     }
 
-    pub(super) fn play_phrase(&mut self, notes: &[PhraseNote]) {
+    pub(crate) fn play_phrase(&mut self, notes: &[PhraseNote]) {
         self.stop_demo();
         self.phrase.start(notes, Instant::now());
         self.carry_on_phrase();

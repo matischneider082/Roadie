@@ -72,7 +72,7 @@ export function useIsNeck(): void {
 }
 
 /** Which instrument lies along the bottom of the Play view. */
-export const surface = createSavedStore('roadie.surface', ['neck', 'keys'], 'neck');
+export const surface = createSavedStore('roadie.surface', ['neck', 'keys', 'learn'], 'neck');
 
 /** The letters of the computer keyboard play notes. */
 export const typing = createStore(false);

@@ -5,6 +5,7 @@
  * the page arrive between blocks. A panic in the core turns into silence and a `crash` message.
  */
 import {
+  fencesMidi,
   PROCESSOR_NAME,
   type EngineOptions,
   type FromEngine,
@@ -14,6 +15,7 @@ import {
   type ToEngine,
 } from './protocol';
 import { STATUS_LEN } from './status';
+import { MidiQueue } from './midiQueue';
 import { Core, type Bytes, type CoreExports } from './wasm';
 
 // The worklet's global scope, which TypeScript's DOM library leaves out.
@@ -71,10 +73,24 @@ class EngineProcessor extends AudioWorkletProcessor {
   #eager = false;
   /** The end of the sound made so far, in context time. */
   #made = contextTime();
+  readonly #midi: MidiQueue | null;
+  readonly #playMidi = (midi: number, heard: number) => {
+    if (!this.#eager && Number.isFinite(heard)) this.#hearsLate(this.#core!, this.#made - heard);
+    this.#receive(midi);
+  };
 
   constructor(options: { processorOptions: EngineOptions }) {
     super();
-    this.port.onmessage = ({ data }: MessageEvent<ToEngine>) => this.#guard(() => this.#receive(data));
+    const buffer = options.processorOptions.midi;
+    this.#midi = buffer ? new MidiQueue(buffer) : null;
+    this.port.onmessage = ({ data }: MessageEvent<ToEngine>) => this.#guard(() => {
+      if (!this.#core) return;
+      if (fencesMidi(data)) {
+        this.#midi?.drain(this.#playMidi);
+        this.#midi?.portMessage();
+      }
+      this.#receive(data);
+    });
     for (let i = 0; i < STATUS_BUFFERS; i++) this.#freeStatus.push(new Float64Array(STATUS_LEN));
     this.#guard(() => {
       this.#core = new Core(options.processorOptions.module);
@@ -90,6 +106,8 @@ class EngineProcessor extends AudioWorkletProcessor {
     if (!core || !left) return core !== null;
     const started = clock();
     try {
+      this.#made = contextTime();
+      this.#midi?.drain(this.#playMidi);
       if (this.#lean && (this.#follow || contextTime() >= this.#lean.until)) this.#standUpright(core, this.#lean.bpm);
       if (this.#follow) this.#catchUp(core, this.#follow);
       this.#render(core, left, outputs[0]?.[1] ?? left);

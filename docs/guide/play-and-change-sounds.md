@@ -41,6 +41,17 @@ Every string has a colour, and a note keeps it everywhere: on the neck, in your 
 
 Switch to **Keys** if you would rather see a piano.
 
+## Learn a chord or scale
+
+In **Play**, choose **Learn** beside **Neck** and **Keys**. Choose a root and a pattern, then tap **Listen** to hear it with the current sound. Tap a marked fret to hear one note. These examples stay out of your recording.
+
+- **Chords** shows where to put your fingers in your tuning. Read the frets from the lowest string to the highest. An x means mute the string and 0 means leave it open. The dots show fingers, from 1 for your index to 4 for your little finger. A repeated finger can mean a barre.
+- Change the inversion to put a different note in the bass. For example, choose **1st (E)** on C major to hear C/E. Step through **Shape** to try other places to play it. Play on your MIDI guitar for hints about missing notes, extra notes and the bass.
+- Try a substitute and use **Back** to compare it with the original. Each suggestion says what the chords share or how the substitution changes the sound. Try it against the melody to decide whether it fits.
+- **Scales** and **Modes** show the notes across the neck. Start and finish on a ringed root. Switch to **Degrees** to see the intervals, or choose a chord from the scale to practise it.
+
+Roadie looks for up to five shapes with every chord tone, using four fingers across four adjacent frets, up to fret 15. This leaves out some familiar shortcuts, such as omitting the fifth of a seventh chord. If an inversion has no complete shape in your tuning, **Listen** still plays the notes in that inversion.
+
 ## Keep a sound
 
 Changed something you like? Open **My sounds** and tap **Keep this sound**. It is then there for every song. When you change it later, the same place says **Save changes**.

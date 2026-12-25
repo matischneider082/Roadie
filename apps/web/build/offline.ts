@@ -44,7 +44,12 @@ function filesIn(folder: string): string[] {
     .map((entry) => relative(folder, join(entry.parentPath, entry.name)).replaceAll('\\', '/'));
 }
 
-function serviceWorker(version: string, files: string[]): string {
+export const isolationHeaders = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+};
+
+export function serviceWorker(version: string, files: string[]): string {
   return `const CACHE = 'roadie-${version}';
 const FILES = ${JSON.stringify(files)};
 
@@ -67,12 +72,23 @@ self.addEventListener('activate', (event) => {
 
 const cached = (request) => caches.open(CACHE).then((cache) => cache.match(request));
 
+// Static hosts may not support custom headers. Enable shared MIDI on the next
+// ordinary visit, without reloading a song or losing a one-use jam invitation.
+function isolatePage(response) {
+  if (!response.ok || response.redirected || !response.headers.get('Content-Type')?.startsWith('text/html')) return response;
+  const headers = new Headers(response.headers);
+  const policy = ${JSON.stringify(isolationHeaders)};
+  if (Object.keys(policy).some((key) => headers.has(key))) return response;
+  for (const [key, value] of Object.entries(policy)) headers.set(key, value);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   event.respondWith(
     request.mode === 'navigate'
-      ? fetch(request, { cache: 'no-cache' }).catch(async () => (await cached('./')) ?? Response.error())
+      ? fetch(request, { cache: 'no-cache' }).catch(async () => (await cached('./')) ?? Response.error()).then(isolatePage)
       : cached(request).then(async (hit) => hit ?? (await caches.match(request)) ?? fetch(request)),
   );
 });

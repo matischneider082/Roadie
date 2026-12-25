@@ -70,6 +70,38 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.evaluate(HELP);
   };
 
+  it('learns a chord, changes bass and fingering, then explores modes', async () => {
+    await home({ size: SMALL, query: '?guitar=jamstik' });
+    await page.press('Learn');
+    expect(await page.text('.lesson h1')).toBe('C');
+    await page.evaluate('guitar.pluck(5, 3, 90, 2000)');
+    await page.until('document.querySelector(".lesson p[aria-live]").textContent.includes("E, G")');
+    await page.evaluate('guitar.pluck(4, 2); guitar.pluck(3, 0)');
+    await page.until('document.querySelector(".lesson p[aria-live]").textContent.includes("including the bass")');
+    await page.until('!document.querySelector(".practice [data-sounding]")');
+    await page.tap('.practice button');
+    expect(await page.text('.lesson-name button')).toContain('Listen');
+    await page.press('Root (C)');
+    await page.press('1st (E)');
+    expect(await page.text('.lesson h1')).toBe('C/E');
+    await page.press('Fingering: more');
+    expect(await page.text('.lesson .stepper output')).toContain('Shape 2');
+    await page.press('Listen');
+    await page.press('Stop example');
+    await page.tap('.lesson-links button');
+    expect(await page.text('.lesson h1')).toBe('Am');
+    await page.press('Back');
+    expect(await page.text('.lesson h1')).toBe('C/E');
+    await page.press('Modes');
+    await page.press('Ionian');
+    await page.press('Dorian');
+    await page.press('Degrees');
+    expect(await page.text('.lesson h1')).toBe('C Dorian');
+    expect(await page.has('.practice button[data-root]')).toBe(true);
+    await page.press('Neck');
+    expect(await page.has('.neck')).toBe(true);
+  }, 120_000);
+
   describe('a footswitch', { timeout: 120_000 }, () => {
     it('says what it did in every view where the board cannot be seen', async () => {
       await home();

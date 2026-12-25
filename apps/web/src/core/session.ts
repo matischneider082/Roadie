@@ -3,6 +3,7 @@
  * Knows nothing about audio, storage or the page: `studio.ts` connects it to those.
  */
 import type { Action, Catalog, Patch, SessionView } from './model';
+import type { Lesson, Study } from './harmony';
 import { STATUS_LEN } from './status';
 import { applyDelta, type ViewDelta } from './view';
 import { Core, CoreCrash, decode, encode, type Bytes, type CoreExports } from './wasm';
@@ -106,6 +107,12 @@ export class SessionCore {
   chordName(keys: readonly number[]): string | null {
     const bytes = Uint8Array.from(keys, (key) => Math.min(127, Math.max(0, key)));
     return this.core.text((fn) => fn.rh_chord_name(this.core.input(bytes))) || null;
+  }
+  lesson(study: Study, tuning: readonly number[], transpose: number): Lesson {
+    return this.core.json<Lesson>((fn) => fn.rh_lesson(this.core.inputJson([study, tuning, transpose])));
+  }
+  feedback(study: Study, keys: number[], transpose: number): string {
+    return this.core.text((fn) => fn.rh_practice(this.core.inputJson([study, keys, transpose])));
   }
   placeOnNeck(key: number, nearFret: number): { string: number; fret: number } | null {
     const place = this.core.call((fn) => fn.rh_place_on_neck(this.#session, key, nearFret));

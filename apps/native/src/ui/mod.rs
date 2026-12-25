@@ -109,6 +109,7 @@ impl Ui {
                 .top_line(ui, studio, &mut self.state, &mut self.popup);
             self.shell.at_the_door = !self.session.lists_waiting();
             self.shell.board.set(self.state.board);
+            self.shell.learning = self.play.learning;
             let room = window.width() - self.panel(window.width());
             let (state, popup) = (&mut self.state, &mut self.popup);
             self.shell

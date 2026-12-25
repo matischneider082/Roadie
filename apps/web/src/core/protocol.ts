@@ -40,6 +40,9 @@ export type ToEngine =
   | { type: 'recycle'; status: Float64Array<ArrayBuffer> }
   | { type: 'close' };
 
+/** All port traffic except empty status buffers must stay in order with live MIDI. */
+export const fencesMidi = (message: ToEngine): boolean => typeof message === 'number' || message.type !== 'recycle';
+
 export type Touch =
   | { type: 'touchOn'; id: number; key: number; vel: number; string: number }
   | { type: 'touchBend'; id: number; semis: number }
@@ -82,6 +85,7 @@ export type InstrumentAnswer = 'next' | 'installed' | { refused: Bytes };
 
 export interface EngineOptions {
   module: WebAssembly.Module;
+  midi?: SharedArrayBuffer;
 }
 
 export const PROCESSOR_NAME = 'roadie-engine';
