@@ -106,7 +106,8 @@ impl JamTransport {
     pub fn ms_between(&self, from: f64, to: f64) -> Ms {
         let straight = to - from;
         let ticks = match self.lap() {
-            Some((start, len)) if from >= start && to >= start => {
+            // Behind the end there is no way round: the playhead plays on from there.
+            Some((start, len)) if from.min(to) >= start && from.max(to) < start + len => {
                 (straight + len / 2.0).rem_euclid(len) - len / 2.0
             }
             _ => straight,
@@ -414,6 +415,18 @@ mod tests {
         }
         assert!(said < 36, "{said} announcements in a minute");
         assert_eq!(follower.now().run, 0);
+    }
+
+    #[test]
+    fn a_jump_out_of_the_loop_by_one_loop_is_a_jump() {
+        let inside = rolling(4800.0, LOOP);
+        let behind = rolling(4800.0 + 7680.0, LOOP);
+        let mut follower = Follower::default();
+        assert!(follower.observe(1000.0, sight(&inside, 1000.0, 0.0)));
+        assert!(!follower.observe(1016.0, sight(&behind, 1016.0, 0.0)));
+        assert!(follower.observe(1032.0, sight(&behind, 1032.0, 0.0)));
+        assert_eq!(follower.now().run, 1);
+        assert_eq!(follower.now().tick, behind.tick_at(1032.0));
     }
 
     #[test]
