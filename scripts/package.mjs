@@ -302,7 +302,11 @@ for size in 32 48 64 128 256 512; do
   mkdir -p "$icons/\${size}x$size/apps"
   cp "$here/icons/${PROGRAM}-$size.png" "$icons/\${size}x$size/apps/${PROGRAM}.png"
 done
-sed "s|^Exec=.*|Exec=\\"$here/${PROGRAM}\\" %f|" "$here/${PROGRAM}.desktop" > "$entry"
+{
+  sed '/^Exec=/,$d' "$here/${PROGRAM}.desktop"
+  printf 'Exec="%s/${PROGRAM}" %%f\\n' "$here"
+  sed '1,/^Exec=/d' "$here/${PROGRAM}.desktop"
+} > "$entry"
 echo "${NAME} is in the menu now."
 `;
 

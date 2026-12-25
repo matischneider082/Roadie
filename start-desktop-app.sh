@@ -36,7 +36,7 @@ else
 fi
 
 # Both programs: the app, and the small one that AI apps start to reach it.
-if ! cargo build --release -p "$name" --bins; then
+if ! cargo build --locked --release -p "$name" --bins; then
   echo >&2
   if [ ! -x "$app" ]; then
     echo "  Roadie did not build. The reason is written above." >&2
@@ -44,10 +44,10 @@ if ! cargo build --release -p "$name" --bins; then
     if [ "$(uname -s)" = Darwin ]; then
       echo "  If it mentions a linker or xcrun, run: xcode-select --install" >&2
     else
-      echo "  If it mentions alsa, openssl or pkg-config, install these first:" >&2
-      echo "    Debian, Ubuntu   sudo apt install build-essential pkg-config libasound2-dev libssl-dev" >&2
-      echo "    Fedora           sudo dnf install gcc pkgconf-pkg-config alsa-lib-devel openssl-devel" >&2
-      echo "    Arch             sudo pacman -S base-devel alsa-lib openssl" >&2
+      echo "  If it mentions ALSA, OpenSSL, Wayland, xkbcommon or pkg-config, install these first:" >&2
+      echo "    Debian, Ubuntu   sudo apt install build-essential pkg-config libasound2-dev libssl-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-0" >&2
+      echo "    Fedora           sudo dnf install gcc pkgconf-pkg-config alsa-lib-devel openssl-devel wayland-devel libxkbcommon-devel libxkbcommon-x11" >&2
+      echo "    Arch             sudo pacman -S base-devel alsa-lib openssl wayland libxkbcommon libxkbcommon-x11" >&2
     fi
     exit 1
   fi
