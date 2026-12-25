@@ -37,6 +37,8 @@ pub struct Flow {
     pub calls: AtomicU32,
     /// Times the sound ran out.
     pub gaps: AtomicU32,
+    /// Times rendering took longer than the audio it produced.
+    pub overruns: AtomicU32,
     /// Milliseconds until what is written now will be heard, as a float.
     delay: AtomicU32,
 }
@@ -51,6 +53,7 @@ impl Flow {
             broke: AtomicBool::new(false),
             calls: AtomicU32::new(0),
             gaps: AtomicU32::new(0),
+            overruns: AtomicU32::new(0),
             delay: AtomicU32::new(0),
         }
     }
@@ -172,12 +175,19 @@ impl Voice {
             self.ramp.apply(left, right);
             interleave(left, right, piece, self.channels, convert);
         }
-        let load = self.load.update(
-            started.elapsed().as_secs_f64(),
-            all as f64 / f64::from(self.rate),
-        );
-        rig.engine.set_load(load);
+        let spent = started.elapsed().as_secs_f64();
+        let audio = self.record_timing(spent, all);
+        rig.engine.set_load(self.load.update(spent, audio));
         true
+    }
+
+    fn record_timing(&self, spent: f64, frames: usize) -> f64 {
+        let audio = frames as f64 / f64::from(self.rate);
+        // Catch deadline misses even when a backend (such as CoreAudio) does not emit Xrun.
+        if frames >= 16 && spent > audio {
+            self.flow.overruns.fetch_add(1, Ordering::Relaxed);
+        }
+        audio
     }
 }
 
@@ -289,5 +299,18 @@ mod tests {
         let mut same = [1.0, 2.0];
         squeeze(&mut same, 1);
         assert_eq!(same, [1.0, 2.0]);
+    }
+
+    #[test]
+    fn callbacks_that_miss_their_budget_count_as_overruns() {
+        let (voice, flow, _wake) = voice(2, 1);
+        // 32 frames at 48 kHz is 0.667 ms.
+        voice.record_timing(0.0003, 32);
+        assert_eq!(flow.overruns.load(Ordering::Relaxed), 0);
+        voice.record_timing(0.0008, 32);
+        assert_eq!(flow.overruns.load(Ordering::Relaxed), 1);
+        // Tiny callbacks do not cause false alarms.
+        voice.record_timing(0.0001, 4);
+        assert_eq!(flow.overruns.load(Ordering::Relaxed), 1);
     }
 }

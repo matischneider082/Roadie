@@ -4,7 +4,7 @@
 use super::NATIVE_RATES;
 
 /// Frames to choose from, at 44.1 and 48 kHz. Twice as many last as long at 96 kHz.
-const SIZES: [u32; 6] = [64, 128, 256, 512, 1024, 2048];
+const SIZES: [u32; 7] = [32, 64, 128, 256, 512, 1024, 2048];
 const USUAL: usize = 2;
 const FAST: usize = 0;
 
@@ -113,6 +113,47 @@ impl Portions {
             Grown::No
         }
     }
+
+    /// Move on to a portion that is genuinely larger than `current` on this device.
+    pub fn grow_past(
+        &mut self,
+        fast: bool,
+        rate: u32,
+        range: Option<(u32, u32)>,
+        current: u32,
+    ) -> Grown {
+        let Some(range) = range else {
+            // Without a buffer range the device always gets its default size.
+            return if fast {
+                self.fast = FAST;
+                Grown::AsSlowAsUsual
+            } else {
+                Grown::No
+            };
+        };
+        let mut next = *self;
+        let usual = next.frames(false, rate, range);
+        loop {
+            match next.grow(fast) {
+                Grown::Larger => {
+                    let frames = next.frames(fast, rate, range);
+                    if fast && frames >= usual {
+                        self.fast = FAST;
+                        return Grown::AsSlowAsUsual;
+                    }
+                    if frames > current {
+                        *self = next;
+                        return Grown::Larger;
+                    }
+                }
+                Grown::AsSlowAsUsual => {
+                    *self = next;
+                    return Grown::AsSlowAsUsual;
+                }
+                Grown::No => return Grown::No,
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -156,9 +197,10 @@ mod tests {
         let p = Portions::default();
         assert_eq!(
             (p.frames(true, 48_000, ANY), p.frames(false, 48_000, ANY)),
-            (64, 256)
+            (32, 128)
         );
-        assert_eq!(p.frames(false, 96_000, ANY), 512, "just as long");
+        assert_eq!(p.frames(false, 96_000, ANY), 256, "just as long");
+        assert_eq!(p.frames(true, 48_000, (64, 4096)), 64);
         assert!(p.can_be_fast(48_000, ANY));
         assert!(!p.can_be_fast(48_000, (512, 4096)), "it takes 512 at least");
         assert!(!p.can_be_fast(48_000, (160, 4096)), "hardly any faster");
@@ -169,12 +211,56 @@ mod tests {
     fn portions_grow_until_it_makes_no_sense_any_more() {
         let mut p = Portions::default();
         assert_eq!(p.grow(true), Grown::Larger);
-        assert_eq!(p.frames(true, 48_000, ANY), 128);
+        assert_eq!(p.frames(true, 48_000, ANY), 64);
         assert_eq!(p.grow(true), Grown::AsSlowAsUsual);
-        for size in [512, 1024, 2048] {
+        for size in [256, 512, 1024, 2048] {
             assert_eq!(p.grow(false), Grown::Larger);
             assert_eq!(p.frames(false, 48_000, ANY), size);
         }
         assert_eq!(p.grow(false), Grown::No);
+    }
+
+    #[test]
+    fn clamped_portions_skip_unchanged_sizes() {
+        // When the device clamps 32 up to 64, fast mode has no room below the 128 usual size.
+        let mut clamped = Portions::default();
+        assert_eq!(
+            clamped.grow_past(true, 48_000, Some((64, 4096)), 64),
+            Grown::AsSlowAsUsual
+        );
+
+        // When the minimum is already 512, usual mode jumps straight to 1024 in one reopen.
+        let mut high_min = Portions::default();
+        assert_eq!(
+            high_min.grow_past(false, 48_000, Some((512, 4096)), 512),
+            Grown::Larger
+        );
+        assert_eq!(high_min.frames(false, 48_000, (512, 4096)), 1024);
+
+        // Already at the device maximum or using an unknown range: never trigger a pointless reopen.
+        let mut capped = Portions::default();
+        let before = capped;
+        assert_eq!(
+            capped.grow_past(false, 48_000, Some((16, 128)), 128),
+            Grown::No
+        );
+        assert_eq!(capped, before);
+        assert_eq!(capped.grow_past(false, 48_000, None, 128), Grown::No);
+        assert_eq!(
+            capped.grow_past(true, 48_000, Some((16, 64)), 32),
+            Grown::AsSlowAsUsual
+        );
+
+        // At 96 kHz portions are doubled: 64 -> 128 -> AsSlowAsUsual (usual is 256).
+        let mut fast_96 = Portions::default();
+        assert_eq!(
+            fast_96.grow_past(true, 96_000, Some((32, 4096)), 64),
+            Grown::Larger
+        );
+        assert_eq!(fast_96.frames(true, 96_000, (32, 4096)), 128);
+        assert_eq!(
+            fast_96.grow_past(true, 96_000, Some((32, 4096)), 128),
+            Grown::AsSlowAsUsual
+        );
     }
 }

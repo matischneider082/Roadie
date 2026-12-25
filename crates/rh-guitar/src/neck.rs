@@ -111,7 +111,7 @@ pub(crate) fn finger_chord(
         best: [NOWHERE; STRINGS],
         best_cost: f32::INFINITY,
     };
-    search.place_from(0, 0.0);
+    search.place_from(0, 0.0, 0, None);
     search.best
 }
 
@@ -136,45 +136,47 @@ impl Search<'_> {
     const OPEN_UP_THE_NECK: f32 = 0.8;
     const OPEN_POSITION: u8 = 3;
 
-    fn place_from(&mut self, depth: usize, cost: f32) {
-        if cost + stretch(self.reach()) >= self.best_cost {
+    fn place_from(&mut self, depth: usize, cost: f32, used: u8, reach: Option<(u8, u8)>) {
+        if cost + stretch(reach) >= self.best_cost {
             return;
         }
         let Some(&i) = self.order.get(depth) else {
-            return self.finish(cost);
+            return self.finish(cost, reach);
         };
         let note = self.notes[i];
         for string in (1..=STRINGS as u8).rev() {
-            let taken = self.places.iter().any(|(used, _)| *used == string);
-            let Some(fret) = fret_on(string, note.key, self.tuning).filter(|_| !taken) else {
+            let bit = 1 << (string - 1);
+            if used & bit != 0 {
+                continue;
+            }
+            let Some(fret) = fret_on(string, note.key, self.tuning) else {
                 continue;
             };
-            let crossed = self.order[..depth]
-                .iter()
-                .filter(|lower| (1..string).contains(&self.places[**lower].0))
-                .count();
+            // Lower pitches have already been placed. A set bit below this one
+            // means one of them lies on a higher string.
+            let crossed = (used & (bit - 1)).count_ones();
+            let next = match (fret, reach) {
+                (0, _) => reach,
+                (_, None) => Some((fret, fret)),
+                (_, Some((low, high))) => Some((low.min(fret), high.max(fret))),
+            };
             let moved = note.shown != 0 && note.shown != string;
             self.places[i] = (string, fret);
             self.place_from(
                 depth + 1,
                 cost + crossed as f32 * Self::CROSSED + f32::from(u8::from(moved)) * Self::MOVED,
+                used | bit,
+                next,
             );
             self.places[i] = NOWHERE;
         }
-        self.place_from(depth + 1, cost + Self::NO_PLACE);
+        self.place_from(depth + 1, cost + Self::NO_PLACE, used, reach);
     }
 
-    /// Lowest and highest fretted (not open) fret so far.
-    fn reach(&self) -> Option<(u8, u8)> {
-        let fretted = || self.places.iter().map(|p| p.1).filter(|fret| *fret > 0);
-        Some((fretted().min()?, fretted().max()?))
-    }
-
-    fn finish(&mut self, cost: f32) {
+    fn finish(&mut self, cost: f32, reach: Option<(u8, u8)>) {
         let placed = self.places.iter().filter(|p| p.0 != 0).count().max(1) as f32;
         let open = self.places.iter().filter(|p| p.0 != 0 && p.1 == 0).count() as f32;
         let height = self.places.iter().map(|p| f32::from(p.1)).sum::<f32>() / placed;
-        let reach = self.reach();
         let shift = reach.map_or(0.0, |(low, _)| f32::from(low.abs_diff(self.hand.0)));
         let up_the_neck = reach.is_some_and(|(low, _)| low > Self::OPEN_POSITION);
         let odd_open = if up_the_neck {

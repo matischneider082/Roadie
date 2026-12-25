@@ -14,9 +14,9 @@ In the app the guitar panel says how long the computer takes, on the page **Soun
 
 The app can do better than usual. Switch on **Fast response** in the guitar panel, on the page **Sound output**.
 
-On macOS and Linux it makes the portions of sound smaller, and other programs do not notice.
+On macOS and Linux it asks for smaller portions of sound. At 48 kHz Roadie starts by asking for 128 frames in normal use and 32 with Fast response. The sound device may need larger portions.
 
-On Windows, programs normally share the speakers, and that takes time: about 30 ms on the laptop Roadie was made on. With Fast response Roadie talks to the speakers directly, which takes about 8 ms there. Two things to know:
+On Windows, programs normally share the speakers. With Fast response Roadie talks to the speakers directly. It starts with 4 ms of sound ready, or more if your driver needs it. That is only part of the delay. Check **Sound output** for the estimate on your computer. Roadie allows more time if it keeps missing a deadline.
 
 - Other programs make no sound while it is on. A video or a game will be silent. Roadie lets go of the speakers when you minimise it, or when it has been quiet in the background for 15 seconds.
 - Changing over makes a gap of up to half a second.

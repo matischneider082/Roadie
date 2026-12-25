@@ -12,8 +12,7 @@
 //! offered as fast as it can, and then stays that far behind for good: about 100 ms, when sharing
 //! the device costs 28. So here the stream is rationed. The device's own clock tells what has been
 //! heard, and no more than [`Pace`] is ever written ahead of that. Since drivers differ, a fast
-//! stream is timed after a moment, and given up again if it is not faster than sharing. There it
-//! measures 8 ms, against 28 to 35 when sharing.
+//! stream is timed after a moment, and given up again if it is not faster than sharing.
 
 use super::{
     keep_playing, lock, sample::Sample, Gauges, Refusal, Report, Stage, Stopped, StreamInfo,
@@ -36,9 +35,7 @@ use windows::{
     core::{implement, w, Error, Result, HRESULT, PCWSTR},
     Win32::{
         Devices::FunctionDiscovery::PKEY_Device_FriendlyName,
-        Foundation::{
-            CloseHandle, E_ACCESSDENIED, HANDLE, PROPERTYKEY, WAIT_OBJECT_0, WAIT_TIMEOUT,
-        },
+        Foundation::{CloseHandle, E_ACCESSDENIED, HANDLE, PROPERTYKEY, WAIT_OBJECT_0},
         Media::Audio::*,
         System::{
             Com::{
@@ -196,9 +193,7 @@ pub fn run(stage: Stage, control: Arc<Control>) {
     }
     let mut player = Player {
         control: control.clone(),
-        pace: Pace::default(),
-        cannot_be_fast: vec![],
-        shared_ms: None,
+        memory: Memory::default(),
     };
     let stage = Mutex::new(stage);
     keep_playing(&stage, &control, || {
@@ -216,14 +211,67 @@ pub fn run(stage: Stage, control: Arc<Control>) {
     }
 }
 
+/// What we have learned about one playback device during this session.
+#[derive(Clone, Copy, Debug, Default)]
+struct DeviceMemory {
+    /// What fast response has got away with so far on this device.
+    pace: Pace,
+    /// The delay last measured while sharing this device, in milliseconds.
+    shared_ms: Option<f32>,
+    /// Turned out to be unable to do fast response, so it is not asked again.
+    cannot_be_fast: bool,
+}
+
+/// Per-device timing memory so switching devices never poisons another device's fast-response bar
+/// or pace.
+#[derive(Default)]
+struct Memory(Vec<(String, DeviceMemory)>);
+
+impl Memory {
+    fn get(&self, id: Option<&str>) -> DeviceMemory {
+        let Some(id) = id else {
+            return DeviceMemory::default();
+        };
+        self.0
+            .iter()
+            .find(|(known, _)| known == id)
+            .map(|(_, state)| *state)
+            .unwrap_or_default()
+    }
+
+    fn entry(&mut self, id: &str) -> &mut DeviceMemory {
+        let at = match self.0.iter().position(|(known, _)| known == id) {
+            Some(at) => at,
+            None => {
+                self.0.push((id.to_owned(), DeviceMemory::default()));
+                self.0.len() - 1
+            }
+        };
+        &mut self.0[at].1
+    }
+
+    fn record_pace(&mut self, id: Option<&str>, pace: Pace) {
+        if let Some(id) = id {
+            self.entry(id).pace = pace;
+        }
+    }
+
+    fn record_shared(&mut self, id: Option<&str>, ms: f32) {
+        if let Some(id) = id {
+            self.entry(id).shared_ms = Some(ms);
+        }
+    }
+
+    fn forbid_fast(&mut self, id: Option<&str>) {
+        if let Some(id) = id {
+            self.entry(id).cannot_be_fast = true;
+        }
+    }
+}
+
 struct Player {
     control: Arc<Control>,
-    /// What fast response has got away with so far.
-    pace: Pace,
-    /// Devices that turned out to be unable to do fast response, so they are not asked again.
-    cannot_be_fast: Vec<String>,
-    /// The delay last measured while sharing the device, in milliseconds.
-    shared_ms: Option<f32>,
+    memory: Memory,
 }
 
 /// Why a stream ended without an error.
@@ -244,7 +292,8 @@ impl Player {
         self.control.take_reopen();
         // SAFETY: a plain COM call.
         let device = unsafe { devices.GetDefaultAudioEndpoint(eRender, eMultimedia) }?;
-        let mut stream = self.open(stage, &device)?;
+        let id = device_id(&device);
+        let mut stream = self.open(stage, &device, id.as_deref())?;
         stage.rig_for(stream.info.sample_rate);
         stage
             .gauges
@@ -254,22 +303,26 @@ impl Player {
         let rig = stage.rig.as_mut().expect("rig_for made one");
         let ended = stream.play(rig, &mut stage.end, &self.control, &stage.gauges);
         match &stream.queue {
-            Queue::Exclusive(trial) => self.pace = trial.pace,
+            Queue::Exclusive(trial) => self.memory.record_pace(id.as_deref(), trial.pace),
             // A stream that did not last long enough to be measured says nothing.
-            Queue::Shared(_) => self.shared_ms = stream.measured_ms().or(self.shared_ms),
+            Queue::Shared(_) => {
+                if let Some(ms) = stream.measured_ms() {
+                    self.memory.record_shared(id.as_deref(), ms);
+                }
+            }
         }
         if matches!(ended, Ok(Ended::NotFaster)) {
-            self.cannot_be_fast.extend(device_id(&device));
+            self.memory.forbid_fast(id.as_deref());
             stage.report(Report::FastRefused(Refusal::NotFaster));
         }
         ended
     }
 
     /// Open the device the way it was asked for, or else the way that always works.
-    fn open(&mut self, stage: &mut Stage, device: &IMMDevice) -> Result<Stream> {
+    fn open(&mut self, stage: &mut Stage, device: &IMMDevice, id: Option<&str>) -> Result<Stream> {
         let wanted = self.control.fast();
-        let id = device_id(device);
-        if id.is_some_and(|id| self.cannot_be_fast.contains(&id)) {
+        let remembered = self.memory.get(id);
+        if remembered.cannot_be_fast {
             let mut stream = Stream::shared(device, wanted)?;
             stream.info.can_be_exclusive = false;
             return Ok(stream);
@@ -277,7 +330,7 @@ impl Player {
         if !wanted {
             return Stream::shared(device, false);
         }
-        let trial = Trial::new(self.pace, self.shared_ms);
+        let trial = Trial::new(remembered.pace, remembered.shared_ms);
         let refused = match Stream::exclusive(device, stage.rate(), trial) {
             Ok(stream) => return Ok(stream),
             Err(e) => Refusal::from(&e),
@@ -527,9 +580,15 @@ impl Stream {
             // Without a clock there is no telling how far ahead to write.
             return Err(Error::from(AUDCLNT_E_UNSUPPORTED_FORMAT));
         }
-        let usual = default_period(&client, rate);
+        let (usual_hns, shortest_hns) = device_periods(&client);
+        let usual = (usual_hns as f64 / 1e7 * rate as f64).round().max(1.0) as u32;
         let (period, queue) = match trial {
-            Some(trial) => (rate / 1000, Queue::Exclusive(trial)),
+            Some(mut trial) => {
+                // Keep at least one hardware period plus one 1 ms wake-up of headroom.
+                let shortest_ms = shortest_hns as f32 / 10_000.0;
+                trial.pace = trial.pace.at_least(shortest_ms + 1.0);
+                (rate / 1000, Queue::Exclusive(trial))
+            }
             None => (period, Queue::Shared(Cushion::new(period, buffer, rate))),
         };
         Ok(Self {
@@ -589,10 +648,6 @@ impl Stream {
             // SAFETY: both handles outlive the wait.
             let woke =
                 unsafe { WaitForMultipleObjects(&[control.event.0, self.signal.0], false, 1000) };
-            if woke == WAIT_TIMEOUT {
-                // The device stopped asking for sound, for example after the computer slept.
-                break Err(Error::from(AUDCLNT_E_DEVICE_INVALIDATED));
-            }
             if woke == WAIT_OBJECT_0 {
                 if control.stopping() {
                     break Ok(Ended::Stop);
@@ -605,6 +660,10 @@ impl Stream {
                 // Refused earlier and no longer wanted: nothing changes for a shared stream.
                 self.wanted_fast = fast;
                 continue;
+            }
+            if woke.0 != WAIT_OBJECT_0.0 + 1 {
+                // The device stopped asking for sound, for example after the computer slept.
+                break Err(Error::from(AUDCLNT_E_DEVICE_INVALIDATED));
             }
             deadline.woke(epoch.elapsed().as_secs_f64());
             let ran_out = self.ran_out();
@@ -650,11 +709,17 @@ impl Stream {
         let rate = self.info.sample_rate as f32;
         self.ramp
             .down(self.info.period.max((FADE_IN_SECS * rate) as u32));
-        let delay = Duration::from_secs_f32(match &self.queue {
+        let fallback_ms = match &self.queue {
             // Its own cushion, and about two periods inside Windows.
-            Queue::Shared(cushion) => cushion.millis() * 3.0 / 1000.0,
-            Queue::Exclusive(trial) => trial.pace.millis() * 1.5 / 1000.0,
-        });
+            Queue::Shared(cushion) => cushion.millis() * 3.0,
+            Queue::Exclusive(trial) => trial.pace.millis() * 1.5,
+        };
+        let max_ms = LONGEST.as_secs_f32() * 1000.0;
+        let floor_ms = fallback_ms.clamp(0.0, max_ms);
+        let delay_ms = self
+            .measured_ms()
+            .map_or(floor_ms, |ms| ms.clamp(floor_ms, max_ms));
+        let delay = Duration::from_secs_f32(delay_ms / 1000.0);
         let start = Instant::now();
         let mut faded = None;
         while start.elapsed() < LONGEST {
@@ -977,7 +1042,7 @@ impl Clock {
         let empty = heard > 0.0 && heard >= self.written as f64;
         if empty {
             // Some devices count on while they have nothing to play. Catch up with them.
-            self.written = heard as u64;
+            self.written = heard.ceil() as u64;
         }
         Some(empty)
     }
@@ -1072,6 +1137,35 @@ mod tests {
             good.worth_it(60.0, 90.0),
             "one bad reading later on does not end it"
         );
+        let mut beats_low_latency = Trial::new(Pace::default(), Some(10.0));
+        assert!(beats_low_latency.worth_it(1.6, 4.5));
+    }
+
+    #[test]
+    fn device_memory_keeps_devices_apart() {
+        let mut memory = Memory::default();
+        let mut slower = Pace::default();
+        slower.slow_down();
+        slower.slow_down();
+        memory.record_pace(Some("usb"), slower);
+        memory.record_shared(Some("usb"), 10.0);
+        memory.forbid_fast(Some("usb"));
+
+        let speakers = memory.get(Some("speakers"));
+        assert_eq!(speakers.pace, Pace::default());
+        assert_eq!(speakers.shared_ms, None);
+        assert!(!speakers.cannot_be_fast);
+
+        let mut trial = Trial::new(speakers.pace, speakers.shared_ms);
+        assert!(
+            trial.worth_it(1.6, 8.0),
+            "another device's low shared delay must not reject speakers"
+        );
+
+        let usb = memory.get(Some("usb"));
+        assert_eq!(usb.pace, slower);
+        assert_eq!(usb.shared_ms, Some(10.0));
+        assert!(usb.cannot_be_fast);
     }
 
     #[test]

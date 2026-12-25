@@ -35,7 +35,12 @@ const COMMANDS: usize = 1024;
 const GARBAGE: usize = 1024;
 const EVENTS: usize = 4096;
 const STATUSES: usize = 4;
-const MIDI: usize = 2048;
+const MIDI: usize = 4096;
+/// Free slots kept in the MIDI ring so continuous bend and expression floods never drop notes or
+/// controls.
+const MIDI_SHAPE_RESERVE: usize = 512;
+/// Free slots kept in the MIDI ring so note bursts never drop releases or unplug events.
+const MIDI_RELEASE_RESERVE: usize = 64;
 const GUEST_NOTES: usize = 4096;
 /// Notes of guests carried out at once, so that a flood does not hold up the sound.
 const GUEST_NOTES_AT_ONCE: usize = 256;
@@ -53,13 +58,25 @@ pub enum MidiPacket {
         bytes: [u8; 3],
         at: Instant,
     },
-    Disconnected,
+    Disconnected {
+        at: Instant,
+    },
 }
 
 impl MidiPacket {
     /// A message that has just come. `None` for system exclusive and anything else that is not a short one.
     pub fn from_bytes(message: &[u8]) -> Option<Self> {
         Self::that_came(message, Instant::now())
+    }
+
+    /// The device was unplugged or switched away from just now.
+    pub fn disconnected() -> Self {
+        Self::Disconnected { at: Instant::now() }
+    }
+
+    #[cfg(test)]
+    fn disconnected_at(at: Instant) -> Self {
+        Self::Disconnected { at }
     }
 
     fn that_came(message: &[u8], at: Instant) -> Option<Self> {
@@ -73,6 +90,50 @@ impl MidiPacket {
             bytes,
             at,
         })
+    }
+
+    /// Free slots left behind after this packet is admitted, so continuous streams cannot crowd out
+    /// notes, note bursts cannot crowd out releases, and `Disconnected` keeps the last slot.
+    fn headroom(self) -> usize {
+        match self {
+            Self::Disconnected { .. } => 0,
+            Self::Message { len, bytes, .. } => {
+                let status = bytes[0];
+                let release = (status & 0xF0 == 0x80 && len == 3)
+                    || (status & 0xF0 == 0x90 && len == 3 && bytes[2] == 0)
+                    || (status & 0xF0 == 0xB0
+                        && len == 3
+                        && ((bytes[1] == 64 && bytes[2] < 64) || matches!(bytes[1], 120 | 123)));
+                if release {
+                    return 1;
+                }
+                let disposable = status >= 0xF0
+                    || matches!(status & 0xF0, 0xA0 | 0xD0 | 0xE0)
+                    || (status & 0xF0 == 0xB0 && len == 3 && matches!(bytes[1], 7 | 11 | 71));
+                if disposable {
+                    MIDI_SHAPE_RESERVE
+                } else {
+                    MIDI_RELEASE_RESERVE
+                }
+            }
+        }
+    }
+
+    /// Put the packet into `out` unless the ring is too full for its priority. Real-time safe.
+    pub fn push_to(self, out: &mut Producer<Self>) -> bool {
+        let slots = out.slots();
+        let reserve = self.headroom();
+        if slots <= reserve {
+            // Even the release reserve ran out. Silence the MIDI source in order
+            // instead of leaving an indefinitely held note or sustain pedal.
+            if slots == 1 && reserve == 1 {
+                if let Self::Message { at, .. } = self {
+                    let _ = out.push(Self::Disconnected { at });
+                }
+            }
+            return false;
+        }
+        out.push(self).is_ok()
     }
 }
 
@@ -438,8 +499,7 @@ impl AudioEnd {
     fn take_midi(&mut self, now: Instant, before: Option<Instant>, engine: &mut Engine) {
         while let Ok(packet) = self.midi.peek().copied() {
             let came = match packet {
-                MidiPacket::Message { at, .. } => at,
-                MidiPacket::Disconnected => now,
+                MidiPacket::Message { at, .. } | MidiPacket::Disconnected { at } => at,
             };
             if before.is_some_and(|before| came >= before) {
                 return;
@@ -448,7 +508,7 @@ impl AudioEnd {
             as_of(engine, self.delay, now.saturating_duration_since(came));
             match packet {
                 MidiPacket::Message { len, bytes, .. } => engine.midi(&bytes[..len as usize]),
-                MidiPacket::Disconnected => engine.midi_disconnected(),
+                MidiPacket::Disconnected { .. } => engine.midi_disconnected(),
             }
         }
     }
@@ -677,8 +737,81 @@ mod tests {
             .push(MidiPacket::from_bytes(&[0x90, 64, 100]).unwrap())
             .unwrap();
         assert_ne!(s.status().keys, [0; 4]);
-        s.midi.push(MidiPacket::Disconnected).unwrap();
+        s.midi.push(MidiPacket::disconnected()).unwrap();
         assert_eq!(s.status().keys, [0; 4]);
+    }
+
+    #[test]
+    fn continuous_midi_flood_never_drops_notes_or_disconnect() {
+        let mut s = Setup::new();
+        let at = Instant::now();
+        let bend = MidiPacket::that_came(&[0xE1, 0, 64], at).unwrap();
+        let expr = MidiPacket::that_came(&[0xB1, 11, 90], at).unwrap();
+        for i in 0..MIDI {
+            let packet = if i % 2 == 0 { bend } else { expr };
+            let _ = packet.push_to(&mut s.midi);
+        }
+        assert_eq!(s.midi.slots(), MIDI_SHAPE_RESERVE);
+        assert!(!bend.push_to(&mut s.midi));
+        assert!(!expr.push_to(&mut s.midi));
+
+        let note_on = MidiPacket::that_came(&[0x90, 64, 100], at).unwrap();
+        let note_off = MidiPacket::that_came(&[0x80, 64, 0], at).unwrap();
+        let pedal_up = MidiPacket::that_came(&[0xB0, 64, 0], at).unwrap();
+        assert!(note_on.push_to(&mut s.midi));
+        assert!(note_off.push_to(&mut s.midi));
+        assert!(pedal_up.push_to(&mut s.midi));
+        assert!(MidiPacket::disconnected_at(at).push_to(&mut s.midi));
+    }
+
+    #[test]
+    fn note_burst_still_leaves_room_for_releases_and_disconnect() {
+        let mut s = Setup::new();
+        let at = Instant::now();
+        let note_on = MidiPacket::that_came(&[0x90, 60, 100], at).unwrap();
+        for _ in 0..MIDI {
+            let _ = note_on.push_to(&mut s.midi);
+        }
+        assert_eq!(s.midi.slots(), MIDI_RELEASE_RESERVE);
+        assert!(!note_on.push_to(&mut s.midi));
+
+        let note_off = MidiPacket::that_came(&[0x90, 60, 0], at).unwrap();
+        for _ in 0..MIDI_RELEASE_RESERVE - 1 {
+            assert!(note_off.push_to(&mut s.midi));
+        }
+        assert_eq!(s.midi.slots(), 1);
+        assert!(!note_off.push_to(&mut s.midi));
+        assert!(!MidiPacket::disconnected_at(at).push_to(&mut s.midi));
+        assert_eq!(s.midi.slots(), 0);
+        assert_eq!(s.status().keys, [0; 4]);
+    }
+
+    #[test]
+    fn disconnect_keeps_its_timestamp_relative_to_commands() {
+        let mut s = Setup::new();
+        let start = Instant::now();
+        let t_note = start;
+        let t_unplug = start + Duration::from_millis(2);
+        let t_replug_note = start + Duration::from_millis(4);
+        let t_panic = start + Duration::from_millis(6);
+        let t_render = start + Duration::from_millis(10);
+
+        s.midi
+            .push(MidiPacket::that_came(&[0x90, 60, 100], t_note).unwrap())
+            .unwrap();
+        s.midi.push(MidiPacket::disconnected_at(t_unplug)).unwrap();
+        s.midi
+            .push(MidiPacket::that_came(&[0x90, 64, 100], t_replug_note).unwrap())
+            .unwrap();
+        s.ui.send_as_of(t_panic, [EngineCmd::Panic]);
+
+        let (mut l, mut r) = ([0.0; FRAMES], [0.0; FRAMES]);
+        s.audio.render_as_of(t_render, &mut s.rig, &mut l, &mut r);
+        assert_eq!(
+            s.rig.engine.status().keys,
+            [0; 4],
+            "disconnect and replug note happened before Panic"
+        );
     }
 
     /// A clock on the wall that a test moves, speakers that take their time, and a thread for the sound that is

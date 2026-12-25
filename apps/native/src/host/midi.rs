@@ -149,7 +149,13 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 struct OpenPort {
     id: String,
+    number: u32,
     _connection: MidiInputConnection<()>,
+    /// The OS thread calling us back on Linux, once it has.
+    #[cfg(target_os = "linux")]
+    thread: Arc<std::sync::atomic::AtomicI32>,
+    #[cfg(target_os = "linux")]
+    hurried: bool,
 }
 
 /// Which of the open ports is being played: the number of the first one that sent a note, or 0.
@@ -175,13 +181,26 @@ impl Leader {
         leader == 0 || leader == port
     }
 
+    fn current(&self) -> Option<u32> {
+        let port = self.0.load(Ordering::Acquire);
+        (port != 0).then_some(port)
+    }
+
     fn known(&self) -> bool {
-        self.0.load(Ordering::Acquire) != 0
+        self.current().is_some()
     }
 
     fn reset(&self) {
         self.0.store(0, Ordering::Release);
     }
+}
+
+fn next_port_number(opened: &mut u32) -> u32 {
+    *opened = opened.wrapping_add(1);
+    if *opened == 0 {
+        *opened = 1;
+    }
+    *opened
 }
 
 struct Scout {
@@ -223,15 +242,36 @@ impl Scout {
         if self.open.iter().any(gone) {
             self.close();
         }
+        // Once one port of a multi-port guitar has sent a note, drop unused siblings and stop
+        // probing them: they can no longer pass bytes, and probing a busy sibling wakes other apps.
+        let active_leader = self
+            .leader
+            .current()
+            .filter(|&number| self.open.iter().any(|open| open.number == number));
+        if let Some(leader) = active_leader {
+            self.open.retain(|open| open.number == leader);
+        }
         let mut busy = None;
-        for (name, port) in &chosen {
-            if self.open.iter().any(|open| open.id == port.id()) {
-                continue;
+        if active_leader.is_none() {
+            for (name, port) in &chosen {
+                if self.open.iter().any(|open| open.id == port.id()) {
+                    continue;
+                }
+                match self.connect(port) {
+                    Ok(open) => self.open.push(open),
+                    Err(ConnectErrorKind::InvalidPort) => {}
+                    Err(_) => busy = busy.or(Some(name)),
+                }
             }
-            match self.connect(port) {
-                Ok(open) => self.open.push(open),
-                Err(ConnectErrorKind::InvalidPort) => {}
-                Err(_) => busy = busy.or(Some(name)),
+        }
+        #[cfg(target_os = "linux")]
+        for open in &mut self.open {
+            if !open.hurried {
+                let tid = open.thread.load(Ordering::Acquire);
+                if tid != 0 {
+                    open.hurried = true;
+                    crate::host::system::hurry(tid);
+                }
             }
         }
         // While one of the guitar's inputs is taken, only a note tells that it is the other one.
@@ -249,22 +289,36 @@ impl Scout {
     fn connect(&mut self, port: &midir::MidiInputPort) -> Result<OpenPort, ConnectErrorKind> {
         let mut input = MidiInput::new(CLIENT).map_err(|_| ConnectErrorKind::Other("init"))?;
         input.ignore(Ignore::All);
-        self.opened += 1;
-        let (number, leader, out) = (self.opened, self.leader.clone(), self.out.clone());
+        let number = next_port_number(&mut self.opened);
+        let (leader, out) = (self.leader.clone(), self.out.clone());
+        #[cfg(target_os = "linux")]
+        let (thread, us) = {
+            let thread = Arc::new(std::sync::atomic::AtomicI32::new(0));
+            (thread.clone(), thread)
+        };
         let forward = move |_time: u64, message: &[u8], _: &mut ()| {
+            #[cfg(target_os = "linux")]
+            if us.load(Ordering::Relaxed) == 0 {
+                // SAFETY: a plain call that cannot fail.
+                us.store(unsafe { libc::gettid() }, Ordering::Release);
+            }
             if !leader.lets_through(number, message) {
                 return;
             }
             if let Some(packet) = MidiPacket::from_bytes(message) {
-                // Full only if the audio thread has stopped, and then nobody is listening.
-                let _ = lock(&out).push(packet);
+                packet.push_to(&mut lock(&out));
             }
         };
         input
             .connect(port, "Roadie input", forward, ())
             .map(|connection| OpenPort {
                 id: port.id(),
+                number,
                 _connection: connection,
+                #[cfg(target_os = "linux")]
+                thread,
+                #[cfg(target_os = "linux")]
+                hurried: false,
             })
             .map_err(|e| e.kind())
     }
@@ -274,7 +328,7 @@ impl Scout {
         if !self.open.is_empty() {
             self.open.clear();
             self.leader.reset();
-            let _ = lock(&self.out).push(MidiPacket::Disconnected);
+            MidiPacket::disconnected().push_to(&mut lock(&self.out));
         }
     }
 
@@ -439,14 +493,25 @@ mod tests {
         assert!(leader.lets_through(1, &bend) && leader.lets_through(2, &bend));
         assert!(leader.lets_through(1, &off), "ending a note is not playing");
         assert!(!leader.known());
+        assert_eq!(leader.current(), None);
         assert!(leader.lets_through(2, &on));
+        assert_eq!(leader.current(), Some(2));
         for message in [on, off, bend] {
             assert!(leader.lets_through(2, &message));
             assert!(!leader.lets_through(1, &message), "the same note twice");
         }
         leader.reset();
+        assert_eq!(leader.current(), None);
         assert!(leader.lets_through(1, &on));
+        assert_eq!(leader.current(), Some(1));
         assert!(leader.lets_through(1, &[0xc0, 3]) && leader.lets_through(1, &[]));
+    }
+
+    #[test]
+    fn port_numbers_never_collide_with_unknown_leader() {
+        let mut opened = u32::MAX;
+        assert_eq!(next_port_number(&mut opened), 1);
+        assert_eq!(next_port_number(&mut opened), 2);
     }
 
     #[test]

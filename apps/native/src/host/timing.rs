@@ -18,12 +18,26 @@ pub struct Dropouts {
 impl Dropouts {
     /// Closer together than this many seconds is a pattern.
     const PATTERN_SECS: f64 = 10.0;
+    /// Closer together than this belongs to the same hiccup, or to a change that has not settled
+    /// yet.
+    const SAME_HICCUP_SECS: f64 = 0.2;
 
     /// The sound ran out at `now` (seconds). True if it also did a short while ago.
     pub fn again(&mut self, now: f64) -> bool {
-        self.last
-            .replace(now)
-            .is_some_and(|t| now - t < Self::PATTERN_SECS)
+        if !now.is_finite() {
+            return false;
+        }
+        if let Some(last) = self.last {
+            let gap = now - last;
+            if gap < Self::SAME_HICCUP_SECS {
+                return false;
+            }
+            self.last = Some(now);
+            gap < Self::PATTERN_SECS
+        } else {
+            self.last = Some(now);
+            false
+        }
     }
 }
 
@@ -36,7 +50,9 @@ pub struct Pace {
 
 impl Default for Pace {
     fn default() -> Self {
-        Self { millis: 8.0 }
+        // Four 1 ms wake-ups of headroom. Repeated misses grow this independently
+        // of the callback size and the driver's (often much larger) buffer.
+        Self { millis: 4.0 }
     }
 }
 
@@ -50,6 +66,16 @@ impl Pace {
 
     pub fn frames(self, rate: u32) -> u32 {
         (self.millis / 1000.0 * rate as f32) as u32
+    }
+
+    /// Never ask for less headroom than the driver's own period allows.
+    pub fn at_least(self, millis: f32) -> Self {
+        if !millis.is_finite() {
+            return self;
+        }
+        Self {
+            millis: millis.clamp(self.millis, Self::SLOWEST),
+        }
     }
 
     /// Allow more time from now on.
@@ -71,10 +97,17 @@ pub struct Cushion {
 impl Cushion {
     pub fn new(period: u32, buffer: u32, rate: u32) -> Self {
         let period = period.max(1);
-        // A long period leaves plenty of time to render the next one; a short one needs a spare.
-        let long = period as f64 / rate as f64 >= 0.008;
+        let rate = rate.max(1);
+        // Keep a second period only on devices waking more often than every 2 ms.
+        // At 128 frames / 48 kHz a spare would add 2.67 ms to every pluck.
+        let long = period as f64 / rate as f64 >= 0.002;
         let max = buffer.max(period);
-        let frames = if long { period } else { period * 2 }.min(max);
+        let frames = if long {
+            period
+        } else {
+            period.saturating_mul(2)
+        }
+        .min(max);
         Self {
             period,
             frames,
@@ -112,6 +145,8 @@ pub struct Deadline {
 
 impl Deadline {
     pub fn new(period: u32, rate: u32) -> Self {
+        let period = period.max(1);
+        let rate = rate.max(1);
         Self {
             period_secs: period as f64 / rate as f64,
             rate: rate as f64,
@@ -126,7 +161,16 @@ impl Deadline {
             self.last_take = Some(now);
             return;
         };
-        let periods = ((now - last) / self.period_secs).round().max(0.0);
+        let elapsed = ((now - last) / self.period_secs).max(0.0);
+        // A late wake beyond half a period still belongs to the same period, not an early next
+        // one; only a signal close to the next tick (or right after a late start) snaps earlier.
+        let periods = if elapsed < 0.5 {
+            0.0
+        } else if elapsed < 1.0 {
+            1.0
+        } else {
+            (elapsed + 0.05).floor()
+        };
         let expected = last + periods * self.period_secs;
         // Trust early signals at once and drift slowly otherwise, as the sound card's clock differs
         // slightly from the computer's.
@@ -196,7 +240,7 @@ mod tests {
     #[test]
     fn steady_playback_has_no_dropouts() {
         let jitter: Vec<f64> = (0..5000).map(|i| (i * 7 % 11) as f64 * 0.00005).collect();
-        assert_eq!(simulate(128, 256, &jitter), 0);
+        assert_eq!(simulate(128, 128, &jitter), 0);
         assert_eq!(simulate(480, 480, &jitter), 0);
     }
 
@@ -218,15 +262,18 @@ mod tests {
     #[test]
     fn the_cushion_grows_only_for_repeated_dropouts() {
         let mut c = Cushion::new(128, 400, RATE);
-        assert_eq!(c.frames(), 256);
+        assert_eq!(c.frames(), 128);
         c.dropout(1.0);
-        assert_eq!(c.frames(), 256, "one accident costs no latency");
+        assert_eq!(c.frames(), 128, "one accident costs no latency");
         c.dropout(30.0);
-        assert_eq!(c.frames(), 256);
+        assert_eq!(c.frames(), 128);
         c.dropout(33.0);
-        assert_eq!(c.frames(), 384);
+        assert_eq!(c.frames(), 256);
         c.dropout(34.0);
+        assert_eq!(c.frames(), 384);
+        c.dropout(35.0);
         assert_eq!(c.frames(), 400, "never more than the buffer holds");
+        assert_eq!(Cushion::new(64, 256, RATE).frames(), 128);
         assert_eq!(
             Cushion::new(480, 1056, RATE).frames(),
             480,
@@ -238,7 +285,7 @@ mod tests {
     fn a_fast_stream_slows_down_step_by_step_and_then_stops() {
         let mut pace = Pace::default();
         let mut last = pace.frames(48_000);
-        assert_eq!(last, 384);
+        assert_eq!(last, 192);
         for _ in 0..3 {
             pace.slow_down();
             assert!(pace.frames(48_000) > last);
@@ -256,5 +303,42 @@ mod tests {
         let after = (0..300).map(|_| m.update(0.001, 0.01)).last().unwrap();
         assert!(after < 0.11);
         assert_eq!(m.update(9.0, 0.01), 1.0);
+    }
+
+    #[test]
+    fn late_wake_jitter_within_a_short_period_is_not_a_dropout() {
+        let mut delays = vec![0.0; 400];
+        // At 128 frames / 48 kHz (2.67 ms), a 1.5 ms wake delay is past half a period yet finishes
+        // well in time; it must not shift the clock phase and turn a later 1.8 ms wake into a gap.
+        delays[200] = 0.0015;
+        delays[205] = 0.0018;
+        assert_eq!(simulate(128, 128, &delays), 0);
+
+        let mut stall = vec![0.0; 400];
+        stall[200] = 0.003;
+        assert_eq!(simulate(128, 128, &stall), 1);
+    }
+
+    #[test]
+    fn one_hiccup_burst_does_not_cascade_dropouts() {
+        let mut d = Dropouts::default();
+        assert!(!d.again(1.0));
+        for t in [1.001, 1.002, 1.01, 1.05, 1.15] {
+            assert!(!d.again(t), "same hiccup at {t}");
+        }
+        assert!(d.again(1.25), "sustained underruns grow after settling");
+        assert!(!d.again(1.26), "does not cascade on the next tick");
+        assert!(d.again(1.5), "still failing grows another step");
+        assert!(!d.again(f64::NAN));
+    }
+
+    #[test]
+    fn pace_respects_driver_floor() {
+        let fast = Pace::default();
+        assert_eq!(fast.at_least(3.0), fast);
+        assert_eq!(fast.at_least(4.0), fast);
+        assert_eq!(fast.at_least(6.0).millis(), 6.0);
+        assert_eq!(fast.at_least(50.0).millis(), Pace::SLOWEST);
+        assert_eq!(fast.at_least(f32::NAN), fast);
     }
 }

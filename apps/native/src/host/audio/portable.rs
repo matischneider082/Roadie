@@ -4,14 +4,14 @@
 //! The system asks for sound on a thread of its own, see [`voice`](super::voice). The audio thread here opens
 //! the stream, watches over it, and opens another when the device changes or cannot keep up.
 //!
-//! The usual portion is 256 frames, about 5 ms. *Fast response* starts with 64 frames and takes the smallest
+//! The usual portion is 128 frames, about 2.7 ms. *Fast response* starts with 32 frames and takes the smallest
 //! number that works. Other programs keep sounding either way, so it can stay on for as long as it is wanted.
 
 use super::{
     keep_playing, lock,
     plan::{Grown, Portions, Rates},
     voice::{Flow, Voice},
-    Refusal, Report, Stage, Stopped, StreamInfo,
+    Gauges, Refusal, Report, Stage, Stopped, StreamInfo,
 };
 use crate::host::{
     system::{NAME, SOUND_SETTINGS},
@@ -169,7 +169,7 @@ impl Player {
             lock(&self.stage).report(Report::FastRefused(Refusal::Unsupported));
         }
         let fast = wanted && can_be_fast;
-        let config = StreamConfig {
+        let mut config = StreamConfig {
             channels: usual.channels(),
             sample_rate: rates.device,
             buffer_size: match range {
@@ -178,19 +178,34 @@ impl Player {
             },
         };
 
-        let mut stream = Stream::open(&device, config, usual.sample_format(), rates, &self.stage)
-            .or_else(|e| match e.kind() {
-                // Not every device means what it says about portions.
-                ErrorKind::UnsupportedConfig if range.is_some() => {
-                    let config = StreamConfig {
-                        buffer_size: BufferSize::Default,
-                        ..config
+        let mut stream = loop {
+            match Stream::open(&device, config, usual.sample_format(), rates, &self.stage) {
+                Ok(stream) => break stream,
+                // Not every device means what it says about portions; step up before giving up.
+                Err(e) if e.kind() == ErrorKind::UnsupportedConfig => {
+                    let (BufferSize::Fixed(frames), Some(bounds)) = (config.buffer_size, range)
+                    else {
+                        return Err(no_sound(e));
                     };
-                    Stream::open(&device, config, usual.sample_format(), rates, &self.stage)
+                    match self.portions[at]
+                        .1
+                        .grow_past(fast, rates.device, Some(bounds), frames)
+                    {
+                        Grown::Larger => {
+                            let next = self.portions[at].1.frames(fast, rates.device, bounds);
+                            config.buffer_size = BufferSize::Fixed(next);
+                        }
+                        Grown::AsSlowAsUsual => {
+                            self.not_faster(id);
+                            return Ok(());
+                        }
+                        Grown::No => config.buffer_size = BufferSize::Default,
+                    }
                 }
-                _ => Err(e),
-            })
-            .map_err(no_sound)?;
+                Err(e) => return Err(no_sound(e)),
+            }
+        };
+        let portions = self.portions[at].1;
         let period = stream
             .stream
             .buffer_size()
@@ -198,13 +213,13 @@ impl Player {
                 BufferSize::Fixed(frames) => frames,
                 BufferSize::Default => 0,
             });
-        let as_slow = |r| period >= portions.frames(false, rates.device, r);
+        let as_slow = |r| period == 0 || period >= portions.frames(false, rates.device, r);
         if fast && range.is_some_and(as_slow) {
             // It took the small portions and gave us large ones.
             self.not_faster(id);
             return Ok(());
         }
-        {
+        let gauges = {
             let mut stage = lock(&self.stage);
             stage.rig_for(rates.engine());
             let millis = 1000.0 * period as f32 / rates.device as f32;
@@ -222,9 +237,21 @@ impl Player {
                 can_be_exclusive: can_be_fast,
                 speakers: is_speakers(&device),
             }));
-        }
+            stage.gauges.clone()
+        };
+        let fixed_range = range.filter(|_| matches!(config.buffer_size, BufferSize::Fixed(_)));
         stream.stream.play().map_err(no_sound)?;
-        let ended = self.watch(&stream, wanted, fast);
+        let ended = self.watch(
+            &stream,
+            gauges,
+            Running {
+                rate: rates.device,
+                range: fixed_range,
+                period,
+                wanted,
+                fast,
+            },
+        );
         if !matches!(ended, Ended::Broke(_)) {
             stream.fade_out();
         }
@@ -233,7 +260,11 @@ impl Player {
             Ended::Asked => Ok(()),
             Ended::Broke(why) => Err(why),
             Ended::CannotKeepUp => {
-                if self.portions[at].1.grow(fast) == Grown::AsSlowAsUsual {
+                if self.portions[at]
+                    .1
+                    .grow_past(fast, rates.device, fixed_range, period)
+                    == Grown::AsSlowAsUsual
+                {
                     self.not_faster(id);
                 }
                 Ok(())
@@ -247,12 +278,11 @@ impl Player {
     }
 
     /// Look after a running stream until there is a reason to end it.
-    fn watch(&self, stream: &Stream, mut wanted: bool, fast: bool) -> Ended {
-        let gauges = lock(&self.stage).gauges.clone();
+    fn watch(&self, stream: &Stream, gauges: Arc<Gauges>, mut run: Running) -> Ended {
         let (flow, control) = (&stream.flow, &self.control);
         let began = Instant::now();
         let (mut calls, mut called) = (0, began);
-        let (mut gaps, mut dropouts) = (0, Dropouts::default());
+        let (mut gaps, mut overruns, mut dropouts) = (0, 0, Dropouts::default());
         let mut can_grow = true;
         let mut smooth: Option<f32> = None;
         #[cfg(target_os = "linux")]
@@ -263,11 +293,11 @@ impl Player {
                 return Ended::Asked;
             }
             let wish = control.fast.load(Ordering::Acquire);
-            if (wish && !wanted) || (!wish && fast) {
+            if (wish && !run.wanted) || (!wish && run.fast) {
                 return Ended::Asked;
             }
             // Refused earlier and no longer wanted: nothing changes for the usual stream.
-            wanted = wish;
+            run.wanted = wish;
             if flow.broke.load(Ordering::Acquire) {
                 return Ended::Broke(Stopped::EngineBroke);
             }
@@ -304,9 +334,13 @@ impl Player {
                 smooth = Some(ms);
                 gauges.latency_ms.store(ms.to_bits(), Ordering::Relaxed);
             }
-            let now = flow.gaps.load(Ordering::Relaxed);
-            let new = now.wrapping_sub(gaps);
-            gaps = now;
+            let now_gaps = flow.gaps.load(Ordering::Relaxed);
+            let new_gaps = now_gaps.wrapping_sub(gaps);
+            gaps = now_gaps;
+            let now_overruns = flow.overruns.load(Ordering::Relaxed);
+            let new_overruns = now_overruns.wrapping_sub(overruns);
+            overruns = now_overruns;
+            let new = new_gaps.max(new_overruns);
             let at = began.elapsed().as_secs_f64();
             // Starting up is always bumpy; judge the stream once it has settled.
             if new > 0 && at > 0.5 {
@@ -315,7 +349,8 @@ impl Player {
                     let id = &stream.id;
                     let known = self.portions.iter().find(|(known, _)| known == id);
                     let mut next = known.map(|(_, p)| *p).unwrap_or_default();
-                    can_grow = next.grow(fast) != Grown::No;
+                    can_grow =
+                        next.grow_past(run.fast, run.rate, run.range, run.period) != Grown::No;
                     if can_grow {
                         return Ended::CannotKeepUp;
                     }
@@ -323,6 +358,15 @@ impl Player {
             }
         }
     }
+}
+
+/// Parameters of the running stream needed while watching over it.
+struct Running {
+    rate: u32,
+    range: Option<(u32, u32)>,
+    period: u32,
+    wanted: bool,
+    fast: bool,
 }
 
 /// Why a stream ended.
