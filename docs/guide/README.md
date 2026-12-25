@@ -10,7 +10,7 @@ Roadie is a music workstation for MIDI guitars. Every page here is about one thi
 
 ## Play
 
-- [Play and change sounds](play-and-change-sounds.md): the screen you play from, and how to keep a sound
+- [Play and change sounds](play-and-change-sounds.md): the screen you play from, chords and scales to learn, and how to keep a sound
 - [Tune](tune.md): with what the guitar measures, or with a microphone
 - [Record, loop and capture](record-and-loop.md): by pedal, by fret, or after the fact
 - [Arrange and mix](arrange-and-mix.md): from a few takes to a song, with a drummer
@@ -19,7 +19,7 @@ Roadie is a music workstation for MIDI guitars. Every page here is about one thi
 ## Find a sound
 
 - [Song tones and the pedalboard](song-tones.md): the sound for a song, and the pedals and the amp behind it
-- [Roadie Radio](play-along.md): sounds and a part to play for each station
+- [Roadie Radio](play-along.md): sounds and a part to play for each station of GTA VI's radio
 - [Ask for a sound](ask-for-a-sound.md): in your own words, answered by a language model
 - [Let an AI app do it](let-an-ai-app-do-it.md): from Claude, Antigravity, Cursor or VS Code
 

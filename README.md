@@ -9,7 +9,8 @@ An open-source music workstation for MIDI guitars / controllers.
 Your guitar becomes a grand piano, an upright bass, a string section or a wall of amps. Roadie records what you play as notes, so you can change the sound of a take afterwards. Most of it works with both hands on the strings.
 
 - **Sounds:** more than 90, about half of them made with recordings of real instruments. Shape them with six sliders, or on a [pedalboard](docs/guide/song-tones.md#the-pedalboard).
-- **Which song?** Type a title and get [a sound that suits it](docs/guide/song-tones.md), or play along with [the radio of GTA VI](docs/guide/play-along.md).
+- **Which song?** Type a title and get [a sound that suits it](docs/guide/song-tones.md), or play along with the stations of GTA VI under [Roadie Radio](docs/guide/play-along.md).
+- **Learn** [chords, scales and modes](docs/guide/play-and-change-sounds.md#learn-a-chord-or-scale) on the neck, with hints while you play.
 - **Record, loop, arrange and mix**, with a drummer, and with a [Capture](docs/guide/record-and-loop.md#capture) button for what you played when nothing was recording.
 - **Tune** with what the guitar itself measures.
 - **Ask for a sound** [in your own words](docs/guide/ask-for-a-sound.md), if you have an account with a language model or run one yourself.

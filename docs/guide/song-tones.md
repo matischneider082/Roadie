@@ -6,7 +6,7 @@ Pick a song and get a sound that suits it. You do not need to know anything abou
 
 1. In the Play view choose **Roadie Radio**, then tap the field **Which song?**.
 2. Type a title or an artist. Songs appear with every letter. Accents, capitals and small slips do not matter.
-3. Tap the song or use the arrow keys and press `Enter`. When stopped, Roadie plays a short example of the first tone. If the station has a drummer, a matching beat loops at its own tempo.
+3. Tap the song or use the arrow keys and press `Enter`. If your song is stopped, Roadie plays a short example of the first tone. If the station has a drummer, a matching beat loops at its own tempo.
 4. Choose **Stop preview** to silence both, or **Preview** to hear them again. The beat stays out of your project unless you choose **Add drummer**.
 5. Choose **YouTube Music** to search for the original recording in your browser. This stops the preview.
 
@@ -20,7 +20,7 @@ The tips are general advice about a kind of sound. There are no recordings, lyri
 
 The song you choose is pinned above the name of the sound.
 
-![A pinned song above the name of the sound: its title and artist, its parts Bass and Lead, a tip and Add drummer](../../site/pictures/pinned-song.webp)
+![A pinned song above the name of the sound: its title and artist, its parts Bass and Lead, a tip, Add drummer, Stop preview and YouTube Music](../../site/pictures/pinned-song.webp)
 
 - **The parts** stand beside the title. Tap **Bass** and your guitar has the bass sound for this song.
 - **The tip** beside them says what to do with the sound, such as "Loop one riff and let it bounce".

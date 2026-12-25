@@ -48,7 +48,7 @@ On an Anywhere link use headphones, and connect a MIDI guitar as [in the browser
 
 If your connection breaks, the page connects again by itself. Your place is kept for ten minutes, and reloading the page is fine too. If you close the page or leave, open the link again and knock once more, with the same name. When the host has let you in, you have your old track back.
 
-Some things belong to the host and are not there for guests: opening, saving and exporting songs, Capture, asking for a sound, and teaching pedals.
+Some things belong to the host and are not there for guests: opening, saving and exporting songs, Capture, previewing a song, asking for a sound, and teaching pedals.
 
 ## Who may do what
 

@@ -23,6 +23,7 @@ Clearing the browser's data for the page deletes everything the browser version 
 | You let people into a live session, Anywhere | The same | The same, through Cloudflare |
 | You start an Anywhere link | The new address of your session, to see whether it works for others by now | Cloudflare |
 | You use the Anywhere link on Windows and have said yes, the first time and then about once a month | A request for Cloudflare's program | GitHub, which hosts it |
+| You tap **YouTube Music** beside a [pinned song](song-tones.md#the-pinned-song) | The artist and title, as a search that opens in your browser | YouTube Music, which belongs to Google |
 | The browser version opens, or needs a recorded instrument | A request for a file, as with every website | GitHub, which hosts this website |
 
 That is all. In particular:

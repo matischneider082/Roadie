@@ -9,6 +9,7 @@ Roadie turns a MIDI guitar into a piano, a bass, a string section or a wall of a
 - **Play** sounds made from recordings and models of real instruments.
 - **Find a sound** by the title of a song, by radio station, or by describing it in your own words.
 - **Shape it** with six sliders, or on a pedalboard with an amp.
+- **Learn** chords, scales and modes on the neck, with hints while you play.
 - **Tune** the guitar without plugging in anything else.
 - **Record** in layers, loop, and get back what you played when nothing was recording.
 - **Arrange and mix** a whole song, with a drummer.
