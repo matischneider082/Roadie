@@ -16,7 +16,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The service runs without a desktop. Build here and open the app on a Mac with a window server.
+  mac_build:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      vars.ROADIE_MACOS_RUNNER != ''
+    runs-on: ${{ vars.ROADIE_MACOS_RUNNER || 'macos-15' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        # Actions masks this value in the runner's public startup log.
+        env:
+          HOSTNAME_MASK: ${{ secrets.ROADIE_MACOS_HOSTNAME }}
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --no-self-update
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: node scripts/package.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: macOS-unchecked
+          path: dist/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
   package:
+    needs: mac_build
+    # Pull requests and other hosted builds skip the optional job above.
+    if: ${{ !cancelled() && !failure() }}
     strategy:
       fail-fast: false
       matrix:
@@ -24,7 +56,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        id: mac
+        if: runner.os == 'macOS' && needs.mac_build.result == 'success'
+        with:
+          name: macOS-unchecked
+          path: dist/
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.mac.outcome == 'skipped'
         with:
           persist-credentials: false
       - if: runner.os == 'Linux'
@@ -33,12 +72,15 @@ jobs:
           sudo apt-get install -y pkg-config libasound2-dev libssl-dev libwayland-dev \
             libxkbcommon-dev libxkbcommon-x11-0 xvfb xauth libgl1-mesa-dri
       - run: rustup toolchain install --no-self-update
+        if: steps.mac.outcome == 'skipped'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: steps.mac.outcome == 'skipped'
         with:
           node-version: 26
           package-manager-cache: false
       # Previews use the modelled instruments. Releases still require the recordings.
       - run: node scripts/package.mjs
+        if: steps.mac.outcome == 'skipped'
       - name: Open the unpacked app and render a chord and the Play screen
         timeout-minutes: 4
         shell: bash

@@ -6,13 +6,13 @@ Pick a song and get a sound that suits it. You do not need to know anything abou
 
 1. In the Play view choose **Roadie Radio**, then tap the field **Which song?**.
 2. Type a title or an artist. Songs appear with every letter. Accents, capitals and small slips do not matter.
-3. Tap the song or use the arrow keys and press `Enter`. If your song is stopped, Roadie plays a short example of the first tone. If the station has a drummer, a matching beat loops at its own tempo.
+3. Tap the song or use the arrow keys and press `Enter`. If your song is stopped, Roadie plays a short example of the first tone. If the song has a drummer, a matching beat loops at its own tempo.
 4. Choose **Stop preview** to silence both, or **Preview** to hear them again. The beat stays out of your project unless you choose **Add drummer**.
 5. Choose **YouTube Music** to search for the original recording in your browser. This stops the preview.
 
 ![Which song: a few letters in the search field, and the songs that fit, each with the parts there are](../../site/pictures/which-song.webp)
 
-The list has about 300 songs from [GTA VI's radio stations](play-along.md). Before you type, it shows those of one station. For each song there are up to three parts, such as chords, lead or bass.
+The list has about 400 songs: about 300 from [GTA VI's radio stations](play-along.md), and 100 widely played guitar songs in rock, blues, indie, metal, funk and pop. Before you type, it shows those of one station. Type to find the others. For each song there are up to three parts, such as chords, lead or bass.
 
 The tips are general advice about a kind of sound. There are no recordings, lyrics or tabs in Roadie.
 
@@ -25,7 +25,7 @@ The song you choose is pinned above the name of the sound.
 - **The parts** stand beside the title. Tap **Bass** and your guitar has the bass sound for this song.
 - **The tip** beside them says what to do with the sound, such as "Loop one riff and let it bounce".
 - **The large arrows** go through the parts of the song instead of through all sounds. "Next sound" and "Previous sound" on a pedal or a fret do the same. If a song has only one part, they go through all sounds as usual.
-- **Add drummer** lays the beat of its station on a track of its own.
+- **Add drummer** lays the beat that goes with the song on a track of its own.
 - **Tap the title** to look for another song, and the cross to let this one go.
 
 While you play the drummer's track, the parts wait. Choose another track to go on. The pinned song is not saved in your song.

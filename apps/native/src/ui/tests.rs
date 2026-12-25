@@ -1485,7 +1485,8 @@ fn songs(s: &mut Stage) -> Vec<SongTone> {
     let song = |title: &str, artist: &str, parts| SongTone {
         title: title.into(),
         artist: artist.into(),
-        station: station.clone(),
+        station: Some(station.clone()),
+        groove: None,
         parts,
     };
     use StationRole::*;
