@@ -91,7 +91,7 @@ Read this before you change anything here. Everything that arrives is from a str
 
 ## What has not been tried
 
-All of this has run on one computer: in a simulator with delay, jitter and hostile guests, over real WebSockets, and with real browsers on `127.0.0.1`. A home network, the real tunnel, phones, Safari, Firefox and a real guitar in a guest's browser are still to come. To look at it without a second computer:
+All of this has run on one computer: in a simulator with delay, jitter and hostile guests, over real WebSockets, and with real browsers. In each of these a host and seven guests play, are cut off and come back; [Tests](tests.md#eight-people-in-real-browsers) says how the browsers are run. They are Chromium, Firefox and WebKit as Playwright builds them, which is not Safari on an iPhone. A home network, the real tunnel, real phones, Safari and a real guitar in a guest's browser are still to come. To look at it without a second computer:
 
 ```
 ROADIE_SERVE=300 cargo test -p roadie a_session_for_a_browser -- --ignored --nocapture

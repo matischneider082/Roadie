@@ -5,7 +5,7 @@ Invite people into the song that is open on your computer. They need a browser a
 ![Your computer holds the song. A phone in the same room and a laptop in another city exchange notes with it](../../site/pictures/session.svg)
 
 > [!IMPORTANT]
-> This part is new. It has been tried with host and guests on one computer, but not yet over a real network. [What has not been tried](#what-has-not-been-tried) says more. Try it with a patient friend before you count on it.
+> This part is new. It has been tested with eight people, but by programs and on one computer, not yet by a band over a real network. [What has not been tried](#what-has-not-been-tried) says more. Try it with a patient friend before you count on it.
 
 ## Invite people
 
@@ -96,13 +96,15 @@ The **Anywhere** link is encrypted between each computer and Cloudflare. Cloudfl
 
 ## What has not been tried
 
-Host and guests have been tried together on one computer, with real browsers: knocking, playing, recording, rights, leaving and ending. These have not:
+Tests on one computer run a host with seven guests at once, in Chromium, Firefox and WebKit, the engine of Safari. Some of them have the size and the touch screen of a phone. They knock, play together, are recorded, lose the connection, come back, reload the page and leave.
+
+A program that has the size of a phone is not a phone, and WebKit on a test computer is not Safari on an iPhone. These have not been tried:
 
 - the Same Wi-Fi link between two devices, with a home router and its firewall in between
 - the Anywhere link through Cloudflare, and so any real distance
-- phones and tablets, and scanning the code with one
+- a real phone or tablet, and scanning the code with one
+- Safari itself, on an iPhone, an iPad or a Mac
 - a real MIDI guitar in a guest's browser
-- Safari and Firefox
-- eight people at once, and what it is like to play and listen
+- eight real people at once, and what it is like to play and listen
 
 If you try one, [tell us how it went](https://github.com/matischneider082/Roadie/issues), but leave the link of the session out.
