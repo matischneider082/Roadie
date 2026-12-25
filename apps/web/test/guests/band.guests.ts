@@ -80,7 +80,7 @@ describe.skipIf(!browsers.length)('a host and seven guests in real browsers', ()
     onTestFailed(async () => {
       failed = true;
       for (const guest of guests) {
-        console.error(guest.name, guest.kind, guest.shape, guest.errors, await guest.page.locator('body').innerText().catch(String));
+        console.error(guest.name, guest.kind, guest.shape, guest.errors, await guest.page.evaluate('speaker()').catch(String), await guest.page.locator('body').innerText().catch(String));
         await guest.picture(`failed-${guest.name.slice(0, 3)}`);
       }
     });
@@ -94,6 +94,7 @@ describe.skipIf(!browsers.length)('a host and seven guests in real browsers', ()
     host.tell('let-in');
     await host.until('eight people with a track', ({ players }) => players.filter(({ track }) => track !== null).length === 7);
     await all((guest) => guest.isIn(8));
+    for (const guest of guests) console.info(guest.name, guest.kind, await guest.page.evaluate('speaker()'));
     expect(new Set(host.now.players.map(({ track }) => track)).size).toBe(7);
     for (const guest of guests) expect(guest.player.makesSound, guest.name).toBe(guest.hasSound);
   });

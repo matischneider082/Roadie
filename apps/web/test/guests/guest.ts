@@ -26,14 +26,24 @@ export type Shape = 'laptop' | 'phone';
 /** Listens at the page's loudspeaker. */
 const EARS = `(() => {
   const ears = [];
+  const contexts = [];
   const { connect } = AudioNode.prototype;
   AudioNode.prototype.connect = function (to, ...rest) {
     if (to instanceof AudioDestinationNode) {
       const ear = new AnalyserNode(this.context, { fftSize: 32768 });
       connect.call(this, ear);
       ears.push(ear);
+      contexts.push(this.context);
     }
     return connect.call(this, to, ...rest);
+  };
+  /** What the browser says about when its sound is heard, for when something is off. */
+  window.speaker = () => {
+    const context = contexts.at(-1);
+    if (!context) return 'none';
+    const { state, currentTime, baseLatency, outputLatency, sampleRate } = context;
+    const { contextTime, performanceTime } = context.getOutputTimestamp?.() ?? {};
+    return JSON.stringify({ state, now: performance.now(), currentTime, contextTime, performanceTime, baseLatency, outputLatency, sampleRate });
   };
   /** The largest sample of the last two thirds of a second. */
   window.loudness = () => {
