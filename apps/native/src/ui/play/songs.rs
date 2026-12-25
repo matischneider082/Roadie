@@ -22,8 +22,35 @@ use eframe::egui::{
     accesskit::Role, pos2, vec2, Align, Align2, Event, FontId, Frame, Id, Key, Margin, Modifiers,
     Rect, RichText, Sense, TextEdit, Ui, WidgetInfo,
 };
+use rh_model::TransportState;
 use rh_model::{Action, Catalog, Category, GrooveInfo, SongTone, Track};
-use std::rc::Rc;
+use std::{fmt::Write, rc::Rc};
+
+fn recording_url(song: &Song) -> String {
+    let mut url = String::from("https://music.youtube.com/search?q=");
+    for byte in format!("{} {}", song.artist, song.title).bytes() {
+        if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
+            url.push(char::from(byte));
+        } else {
+            write!(url, "%{byte:02X}").unwrap();
+        }
+    }
+    url
+}
+
+pub(super) fn stop_preview(studio: &mut Studio) {
+    studio.stop_demo();
+    studio.dispatch(Action::PreviewGroove { groove: None });
+}
+
+fn preview(studio: &mut Studio, song: &Song) {
+    if studio.status().state != TransportState::Stopped || studio.view().tuner {
+        return;
+    }
+    let groove = song.groove.as_ref().map(|g| g.id.clone());
+    studio.dispatch(Action::PreviewGroove { groove });
+    studio.play_demo();
+}
 
 /// Of what is typed, in characters.
 const LONGEST: usize = 80;
@@ -286,24 +313,77 @@ impl Play {
             .translate(vec2(16.0, 0.0));
         let button = icon_button(Icon::Close, "Let go of this song");
         if button.at(ui, close).clicked() {
+            stop_preview(studio);
             self.pinned = None;
+            return;
         }
         right = close.left() - size::GAP;
 
         // The parts are what fingers go for, so they always have their full size.
         let drummer = is_drummer(track);
         let current = pinned.current(&track.patch.id);
+        let roomy = rect.width() >= 1000.0;
+        let label = "Find the original on YouTube Music";
+        let button = if roomy {
+            Button::new("YouTube Music").icon(Icon::Export).says(label)
+        } else {
+            icon_button(Icon::Export, label)
+        };
+        let link = row.with_min_x(right - button.size(ui).x).with_max_x(right);
+        if button.at(ui, link).on_hover_text(label).clicked() {
+            stop_preview(studio);
+            ui.ctx()
+                .open_url(eframe::egui::OpenUrl::new_tab(recording_url(song)));
+        }
+        right = link.left() - size::GAP;
+        let playing = studio.status().previewing_groove || studio.demo_is_playing();
+        self.radio_preview = playing;
+        let (icon, label) = if playing {
+            (Icon::Stop, "Stop preview")
+        } else if song.groove.is_some() {
+            (Icon::Play, "Preview tone and groove")
+        } else {
+            (Icon::Play, "Preview tone")
+        };
+        let button = if roomy {
+            Button::new(if playing { "Stop preview" } else { "Preview" })
+                .icon(icon)
+                .says(label)
+        } else {
+            icon_button(icon, label)
+        };
+        let play = row.with_min_x(right - button.size(ui).x).with_max_x(right);
+        let enabled = playing || (!drummer && studio.status().state == TransportState::Stopped);
+        if button
+            .enabled(enabled)
+            .at(ui, play)
+            .on_hover_text(label)
+            .clicked()
+        {
+            if playing {
+                stop_preview(studio);
+            } else {
+                preview(studio, song);
+                self.radio_preview = true;
+            }
+        }
+        right = play.left() - size::GAP;
         let look = theme::measures(ui.ctx());
         let names: Vec<&str> = song.parts.iter().map(|p| p.name.as_str()).collect();
         let parts = Places::new("parts", &names, current)
             .gap(look.words)
             .enabled(!drummer);
-        let roomy = rect.width() >= 1000.0;
+        let drummer_width = Button::new("Drummer added").icon(Icon::Drum).size(ui).x;
+        let drummer_space = if roomy && song.groove.is_some() {
+            drummer_width + size::GAP
+        } else {
+            0.0
+        };
         // As wide as its words, but never at the cost of the parts.
         let words = line_width(painter, &song.title, &title_font());
         let words = words.max(line_width(painter, &song.artist, &theme::text(size::SMALL)));
         let most = (rect.width() * if roomy { 0.42 } else { 0.5 })
-            .min(right - row.left() - parts.width(ui) - 2.0 * look.words);
+            .min(right - drummer_space - row.left() - parts.width(ui) - 2.0 * look.words - 8.0);
         let title = row.with_max_x(row.left() + (words + 2.0).max(60.0).min(most));
         if song_button(ui, title, song) {
             self.search.open();
@@ -325,10 +405,11 @@ impl Play {
             let says = format!("{label}: {}, {:.0} bpm", groove.name, groove.tempo);
             let button = Button::new(label).icon(icon).says(&says);
             // As wide as the longer of the two labels, so that nothing moves.
-            let wide = Button::new("Drummer added").icon(icon).size(ui).x;
+            let wide = drummer_width;
             let place =
                 Rect::from_min_max(pos2(right - wide, row.top()), pos2(right, row.bottom()));
             if button.at(ui, place).clicked() {
+                stop_preview(studio);
                 self.drummer = Drummer::add(studio, groove);
             }
             right = place.left() - size::GAP;
@@ -443,7 +524,15 @@ impl Play {
         }
         match wish {
             None => return,
-            Some(Wish::Choose(song)) => self.play_part(studio, track, song, 0),
+            Some(Wish::Choose(song)) => {
+                self.play_part(studio, track, song.clone(), 0);
+                if is_drummer(track) {
+                    stop_preview(studio);
+                } else {
+                    preview(studio, &song);
+                    self.radio_preview = true;
+                }
+            }
             Some(Wish::Ask) => self.ask_for_song(shell),
             Some(Wish::Close) => {}
         }

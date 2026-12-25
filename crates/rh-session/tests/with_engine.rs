@@ -123,6 +123,37 @@ fn assert_near(notes: &[(Tick, Tick, u8)], expected: &[(Tick, Tick, u8)]) {
 }
 
 #[test]
+fn radio_drums_loop_off_the_timeline_and_yield_to_the_transport() {
+    let mut studio = Studio::new(Template::JustPlay);
+    let before = studio.s.view().project.clone();
+    let preview = || Action::PreviewGroove {
+        groove: Some("four-on-the-floor".into()),
+    };
+    studio.act(preview());
+    for _ in 0..3 {
+        studio.peak = 0.0;
+        for _ in 0..1500 {
+            studio.block();
+        }
+        let status = studio.engine.status();
+        assert!(status.previewing_groove && studio.peak > 0.01);
+        assert_eq!(status.state, TransportState::Stopped);
+        assert_eq!(status.tick, 0.0);
+    }
+    studio.act(Action::PreviewGroove { groove: None });
+    studio.block();
+    assert!(!studio.engine.status().previewing_groove);
+    assert_eq!(studio.s.view().project, before);
+    studio.act(preview());
+    studio.act(Action::PlayStop);
+    studio.block();
+    assert!(!studio.engine.status().previewing_groove);
+    studio.act(preview());
+    studio.block();
+    assert!(!studio.engine.status().previewing_groove);
+}
+
+#[test]
 fn a_take_with_count_in_is_recorded_and_plays_back() {
     let mut st = Studio::new(Template::JustPlay);
     st.click_off();

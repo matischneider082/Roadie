@@ -4,7 +4,7 @@
 use crate::{
     guests::{Guests, LastRun, LastTake},
     live::Live,
-    message::{Garbage, Tracks},
+    message::{Garbage, Preview, Tracks},
     mixer::{Mixer, Tail, TailId},
     queue::EventQueue,
     transport::{Heard, Transport},
@@ -54,6 +54,7 @@ pub(crate) struct Core {
     pub last_take: Option<LastTake>,
     /// Never grows past [`MAX_TRACKS`].
     pub tracks: Tracks,
+    pub preview: Option<Box<Preview>>,
     /// Never grows past [`MAX_TAILS`].
     pub tails: Vec<Tail>,
     pub next_tail: TailId,
@@ -86,6 +87,7 @@ impl Core {
             },
             last_take: None,
             tracks: Vec::with_capacity(MAX_TRACKS),
+            preview: None,
             tails: Vec::with_capacity(MAX_TAILS),
             next_tail: 0,
             live: Live::new(),
@@ -170,7 +172,10 @@ impl Core {
     }
 
     pub fn take_garbage(&mut self) -> Option<Garbage> {
-        self.garbage.pop()
+        self.preview
+            .take_if(|p| !p.playing)
+            .map(Garbage::of)
+            .or_else(|| self.garbage.pop())
     }
 
     // ------------------------------------------------------------ transport commands
@@ -411,6 +416,14 @@ impl Core {
 
     /// Do everything that is due on the current frame. Doing it twice is harmless.
     pub fn step(&mut self) {
+        if let Some(p) = self.preview.as_mut().filter(|p| p.playing) {
+            if p.clock.due() >= p.ticks {
+                // Carry the fractional tick across wraps to avoid drifting.
+                p.clock.set(p.clock.tick() - p.ticks as f64);
+                p.track.locate(0);
+            }
+            p.track.run(p.clock.due());
+        }
         if self.transport.state == TransportState::Stopped {
             return;
         }
@@ -457,6 +470,10 @@ impl Core {
     fn next_block(&self, limit: usize) -> usize {
         let most = limit.min(MAX_BLOCK) as u64;
         if self.transport.state == TransportState::Stopped {
+            if let Some(p) = self.preview.as_ref().filter(|p| p.playing) {
+                let next = p.ticks.min(p.track.player.next_note());
+                return most.min(p.clock.frames_until(next)).max(1) as usize;
+            }
             return most as usize;
         }
         let (mut stop, mut control) = (self.transport.next_stop(), Tick::MAX);
@@ -481,6 +498,13 @@ impl Core {
         let n = l.len();
         let listener = self.live.listener();
         self.mixer.begin(n);
+        if let Some(p) = self.preview.as_mut().filter(|p| p.playing) {
+            if let Some(instrument) = &mut p.track.instrument {
+                self.mixer
+                    .add(instrument, &mut p.track.strip, (1.0, 1.0), n);
+            }
+            p.clock.advance(n);
+        }
         for track in &mut self.tracks {
             if let Some(instrument) = &mut track.instrument {
                 if let Some(input) = input {
@@ -525,6 +549,7 @@ impl Core {
         status.state = self.transport.state;
         status.tick = self.transport.tick();
         status.count_in = self.transport.count_in();
+        status.previewing_groove = self.preview.as_ref().is_some_and(|p| p.playing);
         status.master_peak = self.mixer.take_peak();
         for (meter, track) in status.tracks.iter_mut().zip(&mut self.tracks) {
             *meter = TrackMeter {

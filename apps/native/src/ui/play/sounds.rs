@@ -121,7 +121,7 @@ impl Play {
         let look = theme::measures(ui.ctx());
         let mut more = vec![(Shelf::Mine, "My sounds")];
         if !self.stations(studio).is_empty() {
-            more.push((Shelf::Radio, "Play along"));
+            more.push((Shelf::Radio, "Roadie Radio"));
         }
         let names = CATEGORIES.map(|(_, label)| label);
         let extra: Vec<&str> = more.iter().map(|(_, label)| *label).collect();

@@ -99,6 +99,27 @@ export function playPart(studio: Stage, song: Song, part: number): void {
   studio.dispatch({ type: 'setPreset', track: track.id, preset: chosen.patch.id });
 }
 
+// Audio may still be starting on the first tap. A later choice or Stop cancels that request.
+let previewRequest = 0;
+
+export function stopPreview(studio: Studio): void {
+  ++previewRequest;
+  if (studio.jam) return;
+  studio.stopDemo();
+  studio.dispatch({ type: 'previewGroove', groove: null });
+}
+
+export async function previewSong(studio: Studio, song: Song): Promise<void> {
+  if (studio.jam || studio.status.state !== 'stopped' || studio.view.tuner) return;
+  const request = ++previewRequest;
+  if (studio.audio.state !== 'running') await studio.start();
+  if (request !== previewRequest || studio.audio.state !== 'running' || studio.status.state !== 'stopped' || studio.view.tuner) return;
+  const track = studio.view.project.tracks.find(({ id }) => id === studio.view.armed);
+  if (!track || isDrummer(track.patch)) return stopPreview(studio);
+  studio.dispatch({ type: 'previewGroove', groove: song.groove?.id ?? null });
+  studio.playDemo();
+}
+
 export function letGo(studio: Stage): void {
   pinnedSong.set(null);
   studio.dispatch({ type: 'setSoundRow', presets: [] });

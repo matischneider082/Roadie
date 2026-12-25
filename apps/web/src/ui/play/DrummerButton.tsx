@@ -2,6 +2,7 @@ import { useJam, useStudio, useView } from '../../core/react';
 import type { GrooveInfo } from '../../core/model';
 import { Button, Row } from '../controls';
 import { useStatus } from '../frame/useStatus';
+import { stopPreview } from './songs';
 import { addDrummer, drummerIn, lastDrummer } from './addDrummer';
 
 interface DrummerButtonProps {
@@ -20,6 +21,7 @@ export function DrummerButton({ groove, asTile }: DrummerButtonProps) {
   if (jam && !jam.granted.song) return null;
 
   const add = () => {
+    if (studio.status.previewingGroove) stopPreview(studio);
     const added = addDrummer(studio, groove, studio.playheadTick());
     if (added) lastDrummer.set(added);
   };
@@ -27,7 +29,7 @@ export function DrummerButton({ groove, asTile }: DrummerButtonProps) {
   const detail = there ? `From bar ${there.bar}${isStopped ? '. Press play.' : ''}` : `${groove.name}, ${Math.round(groove.tempo)} bpm`;
   if (!asTile) {
     return (
-      <Button icon={there ? 'check' : 'drum'} title={detail} aria-label={`${label}: ${detail}`} onClick={add}>
+      <Button icon={there ? 'check' : 'drum'} title={`${label}: ${detail}`} aria-label={`${label}: ${detail}`} onClick={add}>
         {label}
       </Button>
     );

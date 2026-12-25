@@ -4,9 +4,11 @@ Pick a song and get a sound that suits it. You do not need to know anything abou
 
 ## Which song?
 
-1. In the Play view choose **Play along**, then tap the field **Which song?**.
+1. In the Play view choose **Roadie Radio**, then tap the field **Which song?**.
 2. Type a title or an artist. Songs appear with every letter. Accents, capitals and small slips do not matter.
-3. Tap the song. Or press `Enter` for the marked one, and move the mark with the arrow keys.
+3. Tap the song or use the arrow keys and press `Enter`. When stopped, Roadie plays a short example of the first tone. If the station has a drummer, a matching beat loops at its own tempo.
+4. Choose **Stop preview** to silence both, or **Preview** to hear them again. The beat stays out of your project unless you choose **Add drummer**.
+5. Choose **YouTube Music** to search for the original recording in your browser. This stops the preview.
 
 ![Which song: a few letters in the search field, and the songs that fit, each with the parts there are](../../site/pictures/which-song.webp)
 

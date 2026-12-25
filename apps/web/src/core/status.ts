@@ -4,7 +4,7 @@
  */
 import type { EngineStatus, GuitarMode, StringLive, TrackMeter, TransportState } from './model';
 
-export const STATUS_LEN = 83;
+export const STATUS_LEN = 84;
 
 const STATES: readonly TransportState[] = ['stopped', 'countIn', 'playing', 'recording', 'waiting'];
 const MODES: readonly GuitarMode[] = ['single', 'multi', 'mpe'];
@@ -27,6 +27,7 @@ export function emptyStatus(): EngineStatus {
     modeKnown: false,
     bendRange: 2,
     highFirst: false,
+    previewingGroove: false,
     load: 0,
     voices: 0,
   };
@@ -46,6 +47,7 @@ export function readStatus(block: Float64Array, into: EngineStatus): void {
   into.load = at(11);
   into.voices = at(12);
   into.bendRange = at(INPUT_AT);
+  into.previewingGroove = at(INPUT_AT + 2) !== 0;
   into.highFirst = at(INPUT_AT + 1) !== 0;
   for (let i = 0; i < into.tracks.length; i++) {
     const track = into.tracks[i]!;

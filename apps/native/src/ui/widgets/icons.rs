@@ -92,28 +92,68 @@ impl Icon {
 
     /// Draw it as large as fits into the middle of `rect`. The lines are equally thin at every size.
     pub fn paint(self, painter: &Painter, rect: Rect, color: Color32) {
-        let side = rect.width().min(rect.height());
-        let (origin, unit) = (rect.center() - vec2(side, side) / 2.0, side / 24.0);
-        let at = |p: &Pos2| origin + p.to_vec2() * unit;
-        let pen = Stroke::new(self.pen(), color);
-        for part in shapes(self).iter() {
-            let points: Vec<Pos2> = part.points.iter().map(at).collect();
-            if part.filled {
-                painter.add(Shape::convex_polygon(points, color, Stroke::NONE));
-                continue;
-            }
-            // Round ends and corners.
-            for i in &part.joints {
-                painter.circle_filled(points[*i], pen.width / 2.0, color);
-            }
-            painter.add(if part.closed {
-                Shape::closed_line(points, pen)
-            } else {
-                Shape::line(points, pen)
-            });
-        }
+        draw_paths(painter, rect, color, self.pen(), &shapes(self));
     }
+}
 
+/// The same artwork as the web tuner, parsed once for the whole station list.
+pub fn station_mark(painter: &Painter, rect: Rect, station: &str, selected: bool) {
+    #[derive(serde::Deserialize)]
+    struct Mark {
+        color: u8,
+        paths: Vec<String>,
+    }
+    static MARKS: LazyLock<HashMap<String, (Color32, Vec<Part>)>> = LazyLock::new(|| {
+        let data = include_str!("../../../../../assets/station-marks.json");
+        let marks: HashMap<String, Mark> = serde_json::from_str(data).expect("station marks");
+        marks
+            .into_iter()
+            .map(|(id, mark)| {
+                let parts = mark.paths.iter().map(|path| parse(path)).collect();
+                (id, (crate::theme::string_color(mark.color), parts))
+            })
+            .collect()
+    });
+    let Some((color, parts)) = MARKS.get(station) else {
+        Icon::Speaker.paint(painter, rect, crate::theme::QUIET);
+        return;
+    };
+    let radius = rect.width() / 2.0;
+    if selected {
+        painter.circle_stroke(
+            rect.center(),
+            radius + 3.0,
+            Stroke::new(1.5, crate::theme::IVORY),
+        );
+    }
+    painter.circle_filled(rect.center(), radius, *color);
+    draw_paths(painter, rect.shrink(2.0), crate::theme::LOW, 2.2, parts);
+}
+
+fn draw_paths(painter: &Painter, rect: Rect, color: Color32, width: f32, parts: &[Part]) {
+    let side = rect.width().min(rect.height());
+    let (origin, unit) = (rect.center() - vec2(side, side) / 2.0, side / 24.0);
+    let at = |p: &Pos2| origin + p.to_vec2() * unit;
+    let pen = Stroke::new(width, color);
+    for part in parts {
+        let points: Vec<Pos2> = part.points.iter().map(at).collect();
+        if part.filled {
+            painter.add(Shape::convex_polygon(points, color, Stroke::NONE));
+            continue;
+        }
+        // Round ends and corners.
+        for i in &part.joints {
+            painter.circle_filled(points[*i], pen.width / 2.0, color);
+        }
+        painter.add(if part.closed {
+            Shape::closed_line(points, pen)
+        } else {
+            Shape::line(points, pen)
+        });
+    }
+}
+
+impl Icon {
     /// Width of the lines in logical pixels.
     fn pen(self) -> f32 {
         match self {

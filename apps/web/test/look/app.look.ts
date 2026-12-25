@@ -70,6 +70,29 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.evaluate(HELP);
   };
 
+  it('Roadie Radio previews a result by tap or Enter without writing drums into the song', async () => {
+    await home({ size: SMALL });
+    await page.press('Roadie Radio');
+    expect(await page.evaluate('document.querySelectorAll(".station-mark").length')).toBe(23);
+    await page.tap('.which-song');
+    await page.type('Electric Feel');
+    await page.tap('.song-results button');
+    await page.until('studio.status.previewingGroove && studio.demoIsPlaying');
+    expect(await page.evaluate('trackNow().patch.id')).toBe('rubber-pulse');
+    expect(await page.text('.pinned-song b')).toBe('Electric Feel');
+    expect(await page.evaluate('document.querySelector(".pinned a").href')).toBe('https://music.youtube.com/search?q=MGMT%20Electric%20Feel');
+    await page.press('Stop preview');
+    await page.until('!studio.status.previewingGroove && !studio.demoIsPlaying');
+    await page.size(...LARGE);
+    await page.rest();
+    await page.tap('.pinned-song');
+    await page.key('Enter');
+    await page.until('studio.status.previewingGroove && studio.demoIsPlaying');
+    await page.press('Let go of this song');
+    await page.until('!studio.status.previewingGroove && !studio.demoIsPlaying');
+    expect(await page.evaluate('studio.view.project.tracks.every(t => !t.regions.length)')).toBe(true);
+  });
+
   it('learns a chord, changes bass and fingering, then explores modes', async () => {
     await home({ size: SMALL, query: '?guitar=jamstik' });
     await page.press('Learn');
@@ -343,7 +366,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     });
     it('every sound of every station says in full what to do with it', async () => {
       await home({ size });
-      await page.press('Play along');
+      await page.press('Roadie Radio');
       const cut = await page.evaluate<string[]>(`(async () => {
         const cut = [];
         for (const station of document.querySelectorAll('.stations button')) {
@@ -598,7 +621,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     });
     it('is so on every shelf of sounds, with keys, and while looking for a song', async () => {
       await start();
-      await page.press('Play along');
+      await page.press('Roadie Radio');
       expect(await faults(), 'play along').toEqual([]);
       await page.press('My sounds');
       expect(await faults(), 'no sounds of one\'s own').toEqual([]);
@@ -609,7 +632,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await faults(), 'my sounds').toEqual([]);
       await page.tap('.surface .chooser [data-value=keys]');
       expect(await faults(), 'keys').toEqual([]);
-      await page.press('Play along');
+      await page.press('Roadie Radio');
       await page.tap('.which-song');
       await page.type('the');
       expect(await faults(), 'the search').toEqual([]);

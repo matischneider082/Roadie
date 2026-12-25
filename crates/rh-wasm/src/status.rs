@@ -18,6 +18,7 @@
 //! | 45..81   | 6 strings: on, key, fret, vel, bend, level                                 |
 //! | 81       | bend_range                                                                 |
 //! | 82       | high_first: 0 or 1                                                         |
+//! | 83       | previewing_groove: 0 or 1                                                  |
 
 use rh_model::*;
 
@@ -25,7 +26,7 @@ const TRACKS_AT: usize = 13;
 const STRINGS_AT: usize = TRACKS_AT + MAX_TRACKS * 2;
 const INPUT_AT: usize = STRINGS_AT + STRINGS * 6;
 /// How many `f64`s a status block holds.
-pub const STATUS_LEN: usize = INPUT_AT + 2;
+pub const STATUS_LEN: usize = INPUT_AT + 3;
 
 pub type StatusBlock = [f64; STATUS_LEN];
 
@@ -59,6 +60,7 @@ pub fn encode(status: &EngineStatus, block: &mut StatusBlock) {
     for (slot, track) in tracks.iter_mut().zip(&status.tracks) {
         *slot = [track.id as f64, track.peak as f64];
     }
+    block[INPUT_AT + 2] = status.previewing_groove as u8 as f64;
     block[INPUT_AT] = status.bend_range as f64;
     block[INPUT_AT + 1] = status.high_first as u8 as f64;
     let (strings, _) = block[STRINGS_AT..INPUT_AT].as_chunks_mut();
@@ -84,6 +86,7 @@ pub fn decode(block: &StatusBlock) -> EngineStatus {
         mode: MODES.get(block[9] as usize).copied().unwrap_or_default(),
         mode_known: block[10] != 0.0,
         bend_range: block[INPUT_AT] as f32,
+        previewing_groove: block[INPUT_AT + 2] != 0.0,
         high_first: block[INPUT_AT + 1] != 0.0,
         load: block[11] as f32,
         voices: block[12] as u16,
@@ -129,6 +132,7 @@ mod tests {
             mode_known: true,
             bend_range: 48.0,
             high_first: true,
+            previewing_groove: true,
             load: 0.125,
             voices: 40,
             ..EngineStatus::default()

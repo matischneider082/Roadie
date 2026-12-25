@@ -263,6 +263,10 @@ export class Studio {
       after(at + secs, () => this.touchOff(id));
     }
   }
+  get demoIsPlaying(): boolean {
+    return this.#demo.size > 0;
+  }
+
   stopDemo(): void {
     for (const timer of this.#demo) clearTimeout(timer);
     this.#demo.clear();

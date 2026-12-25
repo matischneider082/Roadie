@@ -193,6 +193,10 @@ impl Session {
         let cmds = match action {
             Action::NewProject { template } => self.open(templates::build(template)),
             Action::LoadProject { json } => self.load(&json),
+            Action::PreviewGroove { groove } => vec![groove
+                .as_deref()
+                .and_then(grooves::find)
+                .map_or(EngineCmd::StopGroove, grooves::Groove::preview)],
             Action::PlayStop => self.play_stop(),
             Action::ToggleRecord => self.toggle_record(),
             Action::RecordOnFirstNote => self.record_on_first_note(),

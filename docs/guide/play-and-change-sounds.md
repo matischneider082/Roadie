@@ -6,7 +6,7 @@ The Play view is where you start. It has the sound's name in large letters, soun
 
 ## Change the sound
 
-- Tap its name in the list. The categories above the list are keys, organ, guitar, bass, pads, leads, drums, [your own sounds](#keep-a-sound), and [the songs and radio stations](song-tones.md) under **Play along**.
+- Tap its name in the list. The categories above the list are keys, organ, guitar, bass, pads, leads, drums, [your own sounds](#keep-a-sound), and [the songs and radio stations](song-tones.md) under **Roadie Radio**.
 - Or tap the large arrows beside the name, to go through them one by one.
 - Or, on the guitar, pluck fret 16 or 17 on the low E string twice. That is [frets as buttons](record-and-loop.md#frets-as-buttons).
 

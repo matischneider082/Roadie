@@ -45,7 +45,7 @@ pub use button::{
 };
 pub use fader::{Dragged, Fader};
 pub use footswitch::{empty_ring, footswitch, plain_ring, signal, Stop, RING};
-pub use icons::{square, Icon};
+pub use icons::{square, station_mark, Icon};
 pub use knob::{dial, Knob};
 pub use paint::{focus_ring, touched};
 pub use places::{places, Places};
