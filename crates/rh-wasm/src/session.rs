@@ -219,6 +219,25 @@ pub extern "C" fn rh_chord_name(len: usize) -> i32 {
     })
 }
 
+#[no_mangle]
+pub extern "C" fn rh_practice(len: usize) -> i32 {
+    reply(|out| {
+        let (selection, keys, transpose): (_, Vec<u8>, _) = json_input(len)?;
+        out.extend_from_slice(rh_guitar::harmony::feedback(selection, &keys, transpose).as_bytes());
+        Ok(())
+    })
+}
+
+/// Reference material is computed on the page, never on the render thread.
+#[no_mangle]
+pub extern "C" fn rh_lesson(len: usize) -> i32 {
+    reply(|out| {
+        let (selection, tuning, transpose) = json_input(len)?;
+        let lesson = rh_guitar::harmony::lesson(selection, tuning, transpose);
+        serde_json::to_writer(out, &lesson).map_err(text)
+    })
+}
+
 /// Where a key is best played with the current tuning: `string * 256 + fret`, or 0 if nowhere.
 #[no_mangle]
 pub extern "C" fn rh_place_on_neck(handle: u32, key: u8, near_fret: u8) -> u32 {
