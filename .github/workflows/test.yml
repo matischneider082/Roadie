@@ -161,6 +161,14 @@ jobs:
         env:
           GUEST_BROWSERS: chromium,firefox,webkit
           GUEST_PICTURES: ${{ runner.temp }}/guests
+      # Temporary, to find out why a click on Join is lost now and then.
+      - name: The door, over and over
+        if: ${{ !cancelled() }}
+        run: npx vitest run --project guests test/guests/door.guests.ts
+        working-directory: apps/web
+        env:
+          GUEST_BROWSERS: chromium,firefox,webkit
+          GUEST_DOOR: 60
       - name: Keep pictures of their screens, to see what went wrong
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

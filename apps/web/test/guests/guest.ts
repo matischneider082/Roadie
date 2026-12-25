@@ -45,6 +45,14 @@ const EARS = `(() => {
     const { contextTime, performanceTime } = context.getOutputTimestamp?.() ?? {};
     return JSON.stringify({ state, now: performance.now(), currentTime, contextTime, performanceTime, baseLatency, outputLatency, sampleRate });
   };
+  const touches = [];
+  for (const type of ['mousemove', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'submit', 'input']) {
+    window.addEventListener(type, ({ target, clientX, clientY }) => {
+      touches.push([Math.round(performance.now()), type, target.tagName, target.textContent?.slice(0, 12), clientX, clientY].join(' '));
+    }, true);
+  }
+  /** What arrived here of the clicks, for when something is off. */
+  window.touches = () => touches.slice(-12);
   /** The largest sample of the last two thirds of a second. */
   window.loudness = () => {
     const ear = ears.at(-1);
