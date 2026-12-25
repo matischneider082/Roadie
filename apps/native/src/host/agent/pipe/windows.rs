@@ -103,8 +103,11 @@ impl Door {
 /// Wait for one more connection. `first` must be true for the first one, and fails when some other program
 /// has already taken the name.
 fn listen(name: &str, first: bool) -> io::Result<NamedPipeServer> {
-    // Full access for this user, protected from inherited rules, and nobody else is mentioned.
-    let rules = HSTRING::from(format!("D:P(A;;GA;;;{})", Me::ask()?.as_text()?));
+    // Full access for this user, protected from inherited rules, and nobody else is mentioned. The owner is named
+    // as well: what a program makes that runs as administrator would otherwise belong to all administrators, and
+    // [`connect`] would not know it for our own.
+    let me = Me::ask()?.as_text()?;
+    let rules = HSTRING::from(format!("O:{me}D:P(A;;GA;;;{me})"));
     let mut descriptor = PSECURITY_DESCRIPTOR::default();
     // SAFETY: Windows allocates the descriptor, which stays alive until after the pipe has been created. The
     // attributes are a plain structure of the right size that points to it.

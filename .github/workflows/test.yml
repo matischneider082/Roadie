@@ -132,5 +132,8 @@ jobs:
     steps:
       - name: Fail unless everything above went well
         env:
-          FINE: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
-        run: test "$FINE" = true
+          RESULTS: ${{ toJSON(needs) }}
+        # Asks for success and not for the absence of failure: a job that never gets a computer ends as neither.
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
