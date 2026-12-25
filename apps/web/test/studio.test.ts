@@ -137,6 +137,15 @@ describe('sound', () => {
     expect(FakeContext.all).toHaveLength(1);
   });
 
+  test('after a call on an iPhone any tap brings the sound back', async () => {
+    await started();
+    FakeContext.last.suspendedByBrowser('interrupted');
+    expect(studio.audio.state).toBe('off');
+    page.dispatchEvent(new Event('pointerup'));
+    expect(studio.audio.state).toBe('running');
+    expect(FakeContext.all).toHaveLength(1);
+  });
+
   test('a crashed engine is replaced by one that knows the song', async () => {
     await started();
     studio.dispatch({ type: 'setMaster', volume: 0.5 });

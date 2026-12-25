@@ -77,8 +77,11 @@ const MISMATCH = 'This page and the host no longer understand each other. Reload
 const LEFT = 'You have left the session.';
 
 /** One line, without what cannot be seen, and not too long. */
-const cleanName = (name: string): string =>
-  name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, LONGEST_NAME).trim();
+const cleanName = (name: string): string => {
+  const line = name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim();
+  // By whole characters: half of an emoji is something the host cannot read.
+  return [...line].slice(0, LONGEST_NAME).join('').trim();
+};
 
 export function openSocket(): Socket {
   const address = new URL(SOCKET_PATH, location.href);

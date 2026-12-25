@@ -23,6 +23,7 @@ use tokio_tungstenite::tungstenite::{
 };
 
 mod full;
+mod served;
 
 struct Band {
     bench: Bench,

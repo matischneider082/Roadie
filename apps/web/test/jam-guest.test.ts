@@ -67,6 +67,17 @@ const hostTick = (ahead = 0) => {
 };
 
 describe('joining', () => {
+  test('a long name is not cut in the middle of an emoji', async () => {
+    host = undefined as unknown as PretendHost;
+    await open();
+    jam().join(`Ana ${'🎸'.repeat(30)}`);
+    await pass(100);
+    expect(host.of('hello')[0]!.name).toBe(`Ana ${'🎸'.repeat(20)}`);
+    jam().leave();
+    await open(`${link}&from=${'%F0%9F%8E%B8'.repeat(30)}`);
+    expect(jam().host).toBe('🎸'.repeat(24));
+  });
+
   test('a name, the host\'s yes, and the song is there', async () => {
     host = undefined as unknown as PretendHost;
     openBrowser(link);

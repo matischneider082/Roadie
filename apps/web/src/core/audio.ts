@@ -296,11 +296,12 @@ export class AudioHost {
 
   /**
    * Browsers allow sound from the moment a finger leaves the screen, not when it lands. When that
-   * landing is what started the audio, this is where it gets going.
+   * landing is what started the audio, this is where it gets going. An iPhone calls it interrupted and not
+   * suspended after a call.
    */
   #onGesture = (): void => {
     const live = this.#live;
-    if (live && live.context.state === 'suspended') void live.context.resume();
+    if (live && !['running', 'closed'].includes(live.context.state)) live.context.resume().catch(() => {});
   };
 
   /** The headphones we asked for may just have been plugged in. The browser moves a living context itself. */

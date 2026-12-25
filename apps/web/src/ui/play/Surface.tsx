@@ -12,21 +12,24 @@ const SURFACES = [
   { value: 'keys', label: 'Keys' },
   { value: 'learn', label: 'Learn' },
 ] as const;
+/** Where there is no room for lessons. */
+const TO_TOUCH = SURFACES.filter(({ value }) => value !== 'learn');
 
 /**
  * The instrument along the bottom: neck or keys. On the line above it, where a guitarist looks, stand the guitar's state,
  * or what helps, and the chord being played.
  */
-export function Surface({ children }: { children?: ReactNode }) {
+export function Surface({ children, hasLessons = true }: { children?: ReactNode; hasLessons?: boolean }) {
   useIsNeck();
-  const shown = surface.use();
+  const chosen = surface.use();
+  const shown = chosen === 'learn' && !hasLessons ? 'neck' : chosen;
   const typed = typing.use();
   const octave = keysOctave.use();
   const hasOptions = shown === 'keys' || typed;
   return (
     <section className="surface" aria-label="Play here">
       <div className="surface-bar" data-options={hasOptions || undefined}>
-        <Chooser label="Instrument to touch" options={SURFACES} value={shown} onChange={surface.set} />
+        <Chooser label="Instrument to touch" options={hasLessons ? SURFACES : TO_TOUCH} value={shown} onChange={surface.set} />
         {typed ? <p className="typing-hint">{TYPING_HINT}</p> : <GuitarState inFull={shown === 'neck'} />}
         <Chord withNotes />
         {hasOptions && (
