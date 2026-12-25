@@ -216,6 +216,9 @@ mod tests {
             let visitor = connect(&name).unwrap();
             let rules = rules_of(&visitor).unwrap();
             let me = name.rsplit(".v1.").next().unwrap();
+            // Windows writes the administrator account that every computer has as two letters.
+            let built_in = me.starts_with("S-1-5-21-") && me.ends_with("-500");
+            let me = if built_in { "LA" } else { me };
             assert_eq!(
                 rules,
                 format!("D:P(A;;FA;;;{me})"),
