@@ -532,7 +532,7 @@ fn header(
             pos2(at.name.left() + 3.0, at.mute.center().y),
             look.lifted,
         );
-        let more = icon_button(Icon::More, "Track menu").salt(id);
+        let more = icon_button(Icon::More, "Track menu").tag(id);
         let more = more.icon_size(23.0).ink(theme::QUIET);
         if more.at(ui, at.more).clicked() {
             *open = Some(Open::Menu {
@@ -545,7 +545,7 @@ fn header(
 
     let Mix { mute, solo, .. } = track.mix;
     let quiet = |icon, name, on: bool| {
-        let button = icon_button(icon, name).lamp(on).salt(id);
+        let button = icon_button(icon, name).lamp(on).tag(id);
         button.icon_size(24.0).ink(theme::QUIET)
     };
     if quiet(Icon::Mute, "Mute", mute).at(ui, at.mute).clicked() {

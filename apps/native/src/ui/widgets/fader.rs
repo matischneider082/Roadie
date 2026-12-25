@@ -47,7 +47,7 @@ enum Look {
 ///
 /// ```ignore
 /// let mut volume = track.mix.volume;
-/// let drag = Fader::vertical("Volume").salt(track.id).neutral(0.8).at(ui, rect, &mut volume);
+/// let drag = Fader::vertical("Volume").tag(track.id).neutral(0.8).at(ui, rect, &mut volume);
 /// if drag.changed { studio.dispatch(Action::SetMix { track: track.id, mix: Mix { volume, ..track.mix } }); }
 /// if drag.ended { studio.dispatch(Action::EndGesture); }
 /// ```
@@ -62,7 +62,7 @@ pub struct Fader<'a> {
     ink: Color32,
     travel: Option<f32>,
     off: bool,
-    salt: Id,
+    tag: Id,
 }
 
 /// How far a finger must move before the value follows, so that a tap changes nothing.
@@ -101,7 +101,7 @@ impl<'a> Fader<'a> {
             ink: theme::IVORY,
             travel: None,
             off: false,
-            salt: Id::NULL,
+            tag: Id::NULL,
         }
     }
     /// Up is more, as on a mixing desk: a wide handle on a line. `name` is what screen readers say.
@@ -154,8 +154,8 @@ impl<'a> Fader<'a> {
         self
     }
     /// Tells apart faders with the same name in the same place.
-    pub fn salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.salt = Id::NULL.with(salt);
+    pub fn tag(mut self, tag: impl std::hash::Hash + std::fmt::Debug) -> Self {
+        self.tag = Id::NULL.with(tag);
         self
     }
 
@@ -200,7 +200,7 @@ impl<'a> Fader<'a> {
 
     /// Draw it here and let fingers change `value`.
     pub fn at(self, ui: &Ui, rect: Rect, value: &mut f32) -> Dragged {
-        let id = ui.unique_id().with(("fader", self.name, self.salt));
+        let id = ui.unique_id().with(("fader", self.name, self.tag));
         let hold: Arc<Mutex<Hold>> = ui
             .ctx()
             .data_mut(|d| d.get_temp_mut_or_default::<Arc<Mutex<Hold>>>(id).clone());

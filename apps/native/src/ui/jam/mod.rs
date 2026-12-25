@@ -299,7 +299,7 @@ fn header(ui: &Ui, rect: Rect, deeds: &mut Vec<Deed>) {
 fn page(
     ui: &mut Ui,
     area: Rect,
-    salt: impl std::hash::Hash + std::fmt::Debug,
+    tag: impl std::hash::Hash + std::fmt::Debug,
     add: impl FnOnce(&mut Ui, f32),
 ) {
     const TOP: i8 = 8;
@@ -307,7 +307,7 @@ fn page(
     let mut part = ui.new_child(UiBuilder::new().max_rect(area).id_salt("page"));
     part.set_clip_rect(area.intersect(ui.clip_rect()));
     let out = ScrollArea::vertical()
-        .id_salt(salt)
+        .id_salt(tag)
         .auto_shrink(false)
         .show(&mut part, |ui| {
             let side = side_margin(ui);

@@ -189,9 +189,9 @@ impl Play {
             0.0
         };
         let (mut picked, mut drummer, mut answer) = (None, false, None);
-        let salt = ("station", &station.id);
+        let tag = ("station", &station.id);
         let height = cells.height() + tip;
-        scrolling(ui, rect, salt, height, |ui, area| {
+        scrolling(ui, rect, tag, height, |ui, area| {
             if tip > 0.0 {
                 answer = tip_about_silence(ui, area.with_max_y(area.top() + TIP));
             }

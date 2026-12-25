@@ -508,7 +508,7 @@ fn idea(ui: &mut Ui, at: (usize, usize), sound: &Patch, seen: &Seen, deeds: &mut
         format!("Play a phrase with {called}")
     };
     let icon = if playing { Icon::Stop } else { Icon::Play };
-    let button = icon_button(icon, &says).salt(at).icon_size(24.0);
+    let button = icon_button(icon, &says).tag(at).icon_size(24.0);
     let played = button.at(ui, play).clicked();
     if played {
         deeds.push(if playing {
@@ -524,10 +524,10 @@ fn idea(ui: &mut Ui, at: (usize, usize), sound: &Patch, seen: &Seen, deeds: &mut
     };
     if kept {
         let button = Button::new("Kept").icon(Icon::Check).icon_size(18.0);
-        button.ink(theme::QUIET).says(&says).salt(at).at(ui, keep);
+        button.ink(theme::QUIET).says(&says).tag(at).at(ui, keep);
     } else if Button::new("Keep")
         .says(&says)
-        .salt(at)
+        .tag(at)
         .at(ui, keep)
         .clicked()
     {

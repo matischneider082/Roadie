@@ -1,31 +1,50 @@
 /**
- * Brings songs, sounds and settings over from the time when Roadie was called Claude MIDI. This browser knew them
- * under other names, which are in this file on purpose.
+ * Brings songs, sounds and settings over from the time when Roadie had another name. At first it was called
+ * Claude MIDI, then Rhoadie. This browser knew them under those names, which are in this file on purpose.
  *
- * What the player has made is only read there, never changed or deleted. Only keys for AI services move, because a
- * copy that nobody knows of would still be there after "Forget". It happens once, before the app looks for
- * anything of its own. If it does not work, the app opens without it and the next start tries again.
+ * Everything comes from the latest name that was used in this browser, in one step. Rhoadie took over what it
+ * found of Claude MIDI. So where there was a Rhoadie, nothing older is looked at.
+ *
+ * What the player has made is only read there, never changed or deleted. Only keys for AI services move,
+ * because a copy that nobody knows of would still be there after "Forget". It happens once, before the app
+ * looks for anything of its own. If it does not work, the app opens without it and the next start tries
+ * again.
  */
 
-const OLD_DATABASE = 'claude-midi';
-const DATABASE = 'roadie';
-/** The same in both, see `storage.ts`. */
+/** The latest first. The database of that time was called this, and the settings began with it. */
+const OLD_NAMES = ['rhoadie', 'claude-midi'] as const;
+type OldName = (typeof OLD_NAMES)[number];
+const NAME = 'roadie';
+/** Where the guitar set-up, learned pedals and own sounds are among the `values`, see `library.ts`. */
+const SETTINGS = 'settings';
+
+/** The same in all of them, see `storage.ts`. */
 const STORES = ['songs', 'projects', 'values'] as const;
-/** Says how far this has got: `here` after copying, `done` when the old copies of our own files are gone too. */
+/**
+ * Says how far this has got: `waiting` when the songs could not be copied, `here` after copying, `done` when the
+ * old copies of our own files are gone too.
+ */
 const PROGRESS = 'roadie.moved-in';
-/** A song that did not open, by the old name. The next start finds out by itself. */
-const NOT_NEEDED = 'claude-midi.opening';
+/** For the player, when it did not work. */
+export const NOT_HERE_YET =
+  'Your songs from before could not be brought over. They are still in this browser, and Roadie tries again the next time you open it.';
+/**
+ * Settings that stay behind: how far Rhoadie had got with the same, and a song that did not open. The next
+ * start finds out about that one by itself.
+ */
+const NOT_NEEDED = /\.(moved-in|opening)$/;
 
-const KEY = 'claude-midi-ai-key-';
-
-/** `claude-midi.port` is `roadie.port`, and `claude-midi-ai` is `roadie-ai`. */
-const newName = (key: string): string => key.replace(/^claude-midi/, 'roadie');
+/** Copies of the app's own files, and the recorded instruments of the oldest version. */
+const OLD_CACHES = /^((rhoadie|claude-midi)-[0-9a-f]{12}|cm-instruments)$/;
+/** Recorded instruments are still kept in this one, see `packs.ts`, but by the address they came from. */
+const INSTRUMENTS = 'rh-instruments';
+const OLD_ADDRESS = /^\/rhoadie\//i;
 
 /**
- * True when something came over. Settings are read while the page loads, which is before this can run, so the page
- * then has to load once more.
+ * True when something came over. Settings are read while the page loads, which is before this can run, so the
+ * page then has to load once more. `failed` is called when there is something that could not come.
  */
-export async function bringOver(): Promise<boolean> {
+export async function bringOver(failed: () => void = () => {}): Promise<boolean> {
   // Guests are in somebody else's song. Loading again would also lose the secret of their link.
   if (/^#join=/.test(globalThis.location?.hash ?? '')) return false;
   let progress: string | null;
@@ -36,31 +55,57 @@ export async function bringOver(): Promise<boolean> {
     return false;
   }
   if (progress === 'here') await tidyUp();
-  if (progress !== null) return false;
+  if (progress !== null && progress !== 'waiting') return false;
   try {
-    const songs = await copyDatabase();
-    const settings = copySettings();
+    const copied = await copyEverything(progress === 'waiting', failed);
     localStorage.setItem(PROGRESS, 'here');
-    return songs + settings > 0;
+    return copied > 0;
   } catch (error) {
     console.warn('Songs and settings from before could not be brought over', error);
     return false;
   }
 }
 
-function copySettings(): number {
+/** Returns how much was copied. `again` when an earlier start could not copy the songs. */
+async function copyEverything(again: boolean, failed: () => void): Promise<number> {
+  for (const old of OLD_NAMES) {
+    const settings = settingsOf(old);
+    let database: IDBDatabase | null = null;
+    try {
+      database = await openOld(old);
+      // It was never called that here.
+      if (!database && settings.length === 0) continue;
+      const songs = database ? await copyDatabase(database, again) : 0;
+      // From here on only settings are missing, and what the player changes from now on is newer.
+      if (again) localStorage.removeItem(PROGRESS);
+      return songs + copySettings(old, settings);
+    } catch (error) {
+      if (database || settings.length > 0) failed();
+      throw error;
+    }
+  }
+  return 0;
+}
+
+/** `rhoadie.port` or `rhoadie-ai`, for example. */
+function settingsOf(old: OldName): string[] {
   const names = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '');
+  return names.filter((name) => name.startsWith(`${old}.`) || name.startsWith(`${old}-`));
+}
+
+function copySettings(old: OldName, settings: string[]): number {
   let copied = 0;
-  for (const old of names) {
-    const value = localStorage.getItem(old);
-    if (!old.startsWith('claude-midi') || old === NOT_NEEDED || value === null) continue;
+  for (const setting of settings) {
+    const value = localStorage.getItem(setting);
+    if (NOT_NEEDED.test(setting) || value === null) continue;
+    const now = NAME + setting.slice(old.length);
     // Whatever is here already is newer.
-    if (localStorage.getItem(newName(old)) === null) {
-      localStorage.setItem(newName(old), value);
+    if (localStorage.getItem(now) === null) {
+      localStorage.setItem(now, value);
       copied++;
     }
     // Another key than the one here is not ours to throw away.
-    if (old.startsWith(KEY) && localStorage.getItem(newName(old)) === value) localStorage.removeItem(old);
+    if (setting.startsWith(`${old}-ai-key-`) && localStorage.getItem(now) === value) localStorage.removeItem(setting);
   }
   return copied;
 }
@@ -71,28 +116,23 @@ interface Entry {
   value: unknown;
 }
 
-async function copyDatabase(): Promise<number> {
-  const old = await openOld();
-  if (!old) return 0;
-  let entries: Entry[];
+async function copyDatabase(old: IDBDatabase, again: boolean): Promise<number> {
   try {
-    entries = await readAll(old);
-  } finally {
-    old.close();
-  }
-  if (entries.length === 0) return 0;
-  const now = await openNew();
-  try {
-    return await addMissing(now, entries);
-  } finally {
-    now.close();
+    const entries = await readAll(old).finally(() => old.close());
+    if (entries.length === 0) return 0;
+    const now = await openNew();
+    return await addMissing(now, entries, again).finally(() => now.close());
+  } catch (error) {
+    // The app opens without them and soon keeps settings of its own, which must not hide the old ones for good.
+    localStorage.setItem(PROGRESS, 'waiting');
+    throw error;
   }
 }
 
 /** Null when there is none. Asking for it must not make an empty one. */
-function openOld(): Promise<IDBDatabase | null> {
+function openOld(name: OldName): Promise<IDBDatabase | null> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(OLD_DATABASE);
+    const request = indexedDB.open(name);
     let missing = false;
     request.onupgradeneeded = () => {
       missing = true;
@@ -105,7 +145,7 @@ function openOld(): Promise<IDBDatabase | null> {
 
 function openNew(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1);
+    const request = indexedDB.open(NAME, 1);
     request.onupgradeneeded = () => {
       for (const name of STORES) request.result.createObjectStore(name);
     };
@@ -134,17 +174,21 @@ function readAll(database: IDBDatabase): Promise<Entry[]> {
   });
 }
 
-/** All of them or, when the browser runs out of space, none. Returns how many were missing. */
-function addMissing(database: IDBDatabase, entries: Entry[]): Promise<number> {
+/**
+ * All of them or, when the browser runs out of space, none. Returns how many were missing. When this is not the
+ * first try, the settings here are only from the time in between, so the old ones are taken up into them.
+ */
+function addMissing(database: IDBDatabase, entries: Entry[], again: boolean): Promise<number> {
   return new Promise((resolve, reject) => {
     let added = 0;
     const transaction = database.transaction([...STORES], 'readwrite');
     for (const { store, key, value } of entries) {
       const target = transaction.objectStore(store);
-      const known = target.count(key);
+      const known: IDBRequest<unknown> = target.get(key);
       known.onsuccess = () => {
-        if (known.result > 0) return;
-        target.put(value, key);
+        const isSettings = store === 'values' && key === SETTINGS;
+        if (known.result !== undefined && !(again && isSettings)) return;
+        target.put(known.result === undefined ? value : withSoundsOf(value, known.result), key);
         added++;
       };
     }
@@ -153,18 +197,38 @@ function addMissing(database: IDBDatabase, entries: Entry[]): Promise<number> {
   });
 }
 
+/** The old guitar set-up and learned pedals, with the own sounds of both. The core gives every sound a free name. */
+function withSoundsOf(old: unknown, now: unknown): unknown {
+  try {
+    const [settings, since] = [old, now].map((text) => JSON.parse(String(text)) as { mySounds?: unknown[] });
+    const all = new Map([...(settings!.mySounds ?? []), ...(since!.mySounds ?? [])].map((sound) => [JSON.stringify(sound), sound]));
+    return JSON.stringify({ ...settings, mySounds: [...all.values()] });
+  } catch {
+    return now;
+  }
+}
+
 /**
- * Lets go of the old copies of the app's own files and of recorded instruments, which are hundreds of megabytes and
- * come from the network again. Only at the start after, when no old page is likely to be open any more.
+ * Lets go of the old copies of the app's own files and of recorded instruments, which are hundreds of megabytes
+ * and come from the network again. Only the next time the page loads, once everything has come over.
  */
 async function tidyUp(): Promise<void> {
   try {
     if (typeof caches !== 'undefined') {
-      const ours = (await caches.keys()).filter((name) => /^claude-midi-[0-9a-f]{12}$/.test(name) || name === 'cm-instruments');
-      await Promise.all(ours.map((name) => caches.delete(name)));
+      const names = await caches.keys();
+      await Promise.all(names.filter((name) => OLD_CACHES.test(name)).map((name) => caches.delete(name)));
+      // Asking for one that is not there would make it.
+      if (names.includes(INSTRUMENTS)) await forgetOldAddress(await caches.open(INSTRUMENTS));
     }
     localStorage.setItem(PROGRESS, 'done');
   } catch {
     // Only space is lost, and the next start tries again.
   }
+}
+
+/** The page has moved, so nobody asks for what came from its old address any more. */
+async function forgetOldAddress(cache: Cache): Promise<void> {
+  const kept = await cache.keys();
+  const old = kept.filter(({ url }) => OLD_ADDRESS.test(new URL(url).pathname));
+  await Promise.all(old.map((request) => cache.delete(request)));
 }

@@ -55,12 +55,18 @@ pub fn attach_console() {
     imp::attach_console();
 }
 
-/// The folder songs, settings and such are kept in is called this, by the customs of the system.
-pub const APP_FOLDER: &str = if cfg!(target_os = "linux") {
-    "roadie"
-} else {
-    "Roadie"
-};
+/// What this app calls itself.
+pub const APP: &str = "Roadie";
+
+/// What the folders with the settings, data and sockets of an app are called, by the customs of the system. This
+/// app had other names before, and folders under each of them.
+pub fn app_folder(name: &str) -> String {
+    if cfg!(target_os = "linux") {
+        name.to_lowercase()
+    } else {
+        name.into()
+    }
+}
 
 /// Keys the way they are written on this system's keyboards. `keys` is like "Ctrl + Shift + Z".
 pub fn shortcut(keys: &str) -> Cow<'_, str> {
@@ -103,16 +109,18 @@ fn places_beside<'a>(program: &'a Path, name: &'a str) -> impl Iterator<Item = P
 /// and the recovery file.
 pub struct OnlyOne(imp::Claim);
 
+/// Windows knows a running app by a name of its own. Elsewhere a lock lies in the app's folder for sockets.
+const OUR_PLACE: &str = if cfg!(windows) { "RoadieStudio" } else { APP };
+
 impl OnlyOne {
     /// `None` when another one is running already. If the system cannot tell, better two studios than none.
     pub fn claim() -> Option<Self> {
-        imp::Claim::new().map(Self)
+        Self::claim_named(OUR_PLACE)
     }
 
-    /// The same under another name, for the version from before. `name` is one that `w!` has made.
-    #[cfg(windows)]
-    pub fn claim_named(name: windows::core::PCWSTR) -> Option<Self> {
-        imp::Claim::named(name).map(Self)
+    /// The same for a name the app had before.
+    pub fn claim_named(place: &str) -> Option<Self> {
+        imp::Claim::new(place).map(Self)
     }
 
     /// From now on, come to the front when somebody tries to open a second one.

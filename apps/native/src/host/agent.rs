@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! Claude, Antigravity, ... --MCP--> roadie-mcp --pipe or socket--> AgentHost --> studio/agents.rs
-//!                                   rpc.rs           pipe, wire.rs
+//!                                   rpc.rs          pipe, wire.rs
 //! ```
 //!
 //! An AI app starts `roadie-mcp` and speaks the Model Context Protocol with it ([`rpc`]). That

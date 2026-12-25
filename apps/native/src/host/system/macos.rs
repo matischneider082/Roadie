@@ -33,6 +33,6 @@ pub fn show_in_folder(path: &Path) -> io::Result<()> {
 }
 
 /// In Application Support. The folder for temporary files would do as well, but an AI app may have another one.
-pub fn run_folder() -> PathBuf {
-    super::unix::run_folder_in_data()
+pub fn run_folder(app: &str) -> PathBuf {
+    super::unix::run_folder_in_data(app)
 }

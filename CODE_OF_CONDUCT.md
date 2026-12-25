@@ -1,7 +1,7 @@
 # How we treat each other
 
-Roadie is for everybody who wants to make music, from the first chord on. Everybody who takes part here
-should feel welcome, whoever they are and however well they play or program.
+Roadie is for everybody who wants to make music, from the first chord on. Everybody who takes part here should
+feel welcome, whoever they are and however well they play or program.
 
 **Please**
 

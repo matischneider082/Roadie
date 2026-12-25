@@ -104,7 +104,7 @@ function look(file, bytes) {
   if (bytes.length > LARGEST) hit(`${(bytes.length / 1e6).toFixed(1)} MB. Large files belong into a release`);
   const kind = extname(file).toLowerCase();
   if (/(^|\/)(?:scratch|tmp|temp|draft)[_-]/i.test(file)) hit("the name says that it is left over from trying something out");
-  if (/\.(?:roadie|cmidi|rhsound|cmsound)\.json$/i.test(file)) hit(`a song or a sound of somebody`);
+  if (/\.(?:rh?oadie|cmidi|rhsound|cmsound)\.json$/i.test(file)) hit(`a song or a sound of somebody`);
   if (/^\.(wav|aiff?|flac|mp3|ogg|m4a|\w*pack|midi?|syx|mp4|mov|webm|zip|7z|gz|exe|dll|pdb|pem|key|pfx|p12|log|sqlite|db)$/.test(kind) && !ARTIFICIAL_PACK.test(file)) hit('files of this kind stay out of the repository');
   for (const what of detailsIn(kind, bytes)) hit(what);
 

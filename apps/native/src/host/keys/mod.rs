@@ -16,7 +16,7 @@ mod store;
 #[path = "windows.rs"]
 mod store;
 
-use super::system::{KEEPS_KEYS, NAME};
+use super::system::{APP, KEEPS_KEYS, NAME};
 use std::{
     fmt,
     sync::{
@@ -92,7 +92,7 @@ pub struct KeyRing {
 impl KeyRing {
     /// The one the app uses.
     pub fn standard() -> Self {
-        Self::named("Roadie")
+        Self::named(APP)
     }
 
     /// A separate ring, for tests and automated checks.
@@ -137,12 +137,17 @@ impl KeyRing {
         Err(format!("{NAME} did not delete the key. Try again."))
     }
 
+    /// Whether the store answered when it was last asked. Where it did not, nobody knows which keys are in it.
+    pub fn answers() -> bool {
+        !NO_STORE.load(Ordering::Acquire)
+    }
+
     /// One sentence about where a key is kept on this computer. Right from the first time a key was looked for.
     pub fn says_where() -> &'static str {
-        if NO_STORE.load(Ordering::Acquire) {
-            KEPT_FOR_NOW
-        } else {
+        if Self::answers() {
             KEEPS_KEYS
+        } else {
+            KEPT_FOR_NOW
         }
     }
 

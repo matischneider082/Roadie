@@ -4,7 +4,7 @@ This folder makes [matischneider082.github.io/Roadie](https://matischneider082.g
 
 ```
 npm ci
-npm run preview      builds it and shows it at http://127.0.0.1:5198/roadie/
+npm run preview      builds it and shows it at http://127.0.0.1:5198/Roadie/
 npm run look -- some-folder      pictures of every page, on phone, laptop and wide screen, light and dark
 ```
 

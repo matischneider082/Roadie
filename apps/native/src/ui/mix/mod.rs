@@ -459,7 +459,7 @@ fn track_strip(
         marks(painter, at);
         meter(painter, at.meter, &[look.meter]);
     }
-    let fader = Fader::vertical("Volume").salt(id).neutral(0.8);
+    let fader = Fader::vertical("Volume").tag(id).neutral(0.8);
     let drag = fader.at(ui, at.fader, &mut volume);
     let action = Action::SetMix {
         track: id,
@@ -470,7 +470,7 @@ fn track_strip(
         readout(painter, desk, at, volume, drag.held, ink);
     }
 
-    let mute = Button::new("Mute").lamp(mix.mute).left().salt(id);
+    let mute = Button::new("Mute").lamp(mix.mute).left().tag(id);
     if mute.at(ui, at.mute).clicked() {
         let mix = Mix {
             mute: !mix.mute,
@@ -478,7 +478,7 @@ fn track_strip(
         };
         wanted.extend([Action::SetMix { track: id, mix }, Action::EndGesture]);
     }
-    let solo = Button::new("Solo").lamp(mix.solo).left().salt(id);
+    let solo = Button::new("Solo").lamp(mix.solo).left().tag(id);
     if solo.at(ui, at.solo).clicked() {
         let mix = Mix {
             solo: !mix.solo,

@@ -211,8 +211,8 @@ for (const page of pages) {
   if (h1 !== 0) wrong.push(`${page.source} does not start with a title`);
   page.title = plain(tokens[1].children);
   page.description = shorten(plain(tokens.find((t, i) => t.type === 'inline' && tokens[i - 1].type === 'paragraph_open' && plain(t.children)).children), 160);
-  // A box that begins with "**Coming.**" says that something is not in Roadie yet. The contents and the
-  // front page (at `<!-- coming name-of-the-page -->`) then say so too. Take the box out when it is there.
+  // A box that begins with "**Coming.**" says that something is not in Roadie yet. The contents and the front
+  // page (at `<!-- coming name-of-the-page -->`) then say so too. Take the box out when it is there.
   page.coming = /^> \*\*Coming\.\*\*/m.test(read(page.source));
   if (page.coming) doubtful.push(`${page.source} is marked as coming`);
   page.tokens = tokens;

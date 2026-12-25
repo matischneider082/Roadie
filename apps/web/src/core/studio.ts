@@ -119,14 +119,18 @@ export class Studio {
   #soundRow: Extract<Action, { type: 'setSoundRow' }> | null = null;
   #lastChord: { keys: string; name: string | null } = { keys: '', name: null };
 
-  /** Loads the core, the last open song and this device's settings; or somebody else's song, for a guest. */
-  static async create(): Promise<Studio> {
+  /**
+   * Loads the core, the last open song and this device's settings; or somebody else's song, for a guest.
+   * `notice` is something to tell the player that happened before.
+   */
+  static async create(notice: string | null = null): Promise<Studio> {
     await current?.dispose();
     const entry = takeEntry() ?? ((await isAtAHost()) ? { secret: null } : null);
     if (entry) return asGuest(entry);
     const studio = new Studio(await loadCore());
     current = studio;
     await studio.#restore();
+    if (notice) studio.#notify(notice);
     void studio.#midi.connectIfAllowed();
     return studio;
   }

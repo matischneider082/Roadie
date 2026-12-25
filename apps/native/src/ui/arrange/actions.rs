@@ -458,7 +458,7 @@ fn step(ui: &Ui, rect: Rect, label: &str, icon: Icon, way: &str) -> bool {
         };
         crate::ui::widgets::icon_button(icon, name)
     } else {
-        Button::new(label).icon(icon).salt(way)
+        Button::new(label).icon(icon).tag(way)
     };
     button.at(ui, rect).clicked()
 }

@@ -72,7 +72,7 @@ impl Editor {
                 } else {
                     icon_button(icon, says).icon_size(22.0)
                 };
-                button.enabled(any && !drums).salt(says)
+                button.enabled(any && !drums).tag(says)
             };
             match TOOLS[i] {
                 Tool::All => Button::new("All").enabled(!empty),
@@ -181,7 +181,7 @@ impl Editor {
         }
         if self.full {
             // With the tracks in sight there is one above their names, which means the notes too.
-            let all = Button::new("Show all").left().salt("editor");
+            let all = Button::new("Show all").left().tag("editor");
             let rect = next(&all);
             if all.at(ui, rect).clicked() {
                 *roll = fitted;

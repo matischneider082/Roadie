@@ -8,7 +8,7 @@ use std::{
     process::Command,
 };
 use windows::{
-    core::{w, BOOL, HSTRING, PCWSTR},
+    core::{BOOL, HSTRING},
     Win32::{
         Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE},
         System::{
@@ -113,14 +113,10 @@ pub fn attach_console() {
 pub struct Claim(HANDLE);
 
 impl Claim {
-    pub fn new() -> Option<Self> {
-        Self::named(w!("Local\\RoadieStudio"))
-    }
-
-    /// `name` is one that `w!` has made.
-    pub fn named(name: PCWSTR) -> Option<Self> {
-        // SAFETY: a plain call; the name is a static string.
-        let claim = unsafe { CreateMutexW(None, false, name) };
+    pub fn new(place: &str) -> Option<Self> {
+        let name = HSTRING::from(format!("Local\\{place}"));
+        // SAFETY: a plain call with a text that outlives it.
+        let claim = unsafe { CreateMutexW(None, false, &name) };
         // SAFETY: reads the result of the call just made.
         let taken = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
         match claim {

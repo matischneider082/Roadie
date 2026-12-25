@@ -14,9 +14,9 @@
 use crate::{
     host::{
         keys::KeyRing,
-        system::{APP_FOLDER, NAME},
+        system::{app_folder, APP, NAME},
     },
-    moving::OLD_SONG_EXTENSION,
+    moving::OLD_SONG_EXTENSIONS,
 };
 use rh_ai::{provider::SchemaMode, Provider, Service};
 use rh_model::Action;
@@ -39,19 +39,47 @@ use std::{
 pub const SONG_EXTENSION: &str = "roadie.json";
 /// One or more of the player's own sounds, to give to someone else.
 pub const SOUND_EXTENSION: &str = "rhsound.json";
-/// In the player's documents, so it is called what the app is called.
-const SONGS_FOLDER: &str = "Roadie";
 /// What a dialog lets the player choose. macOS only looks at what follows the last full stop.
 const SONG_FILTER: &[&str] = if cfg!(target_os = "macos") {
     &["json"]
 } else {
-    &[SONG_EXTENSION, OLD_SONG_EXTENSION]
+    &[
+        SONG_EXTENSION,
+        OLD_SONG_EXTENSIONS[0],
+        OLD_SONG_EXTENSIONS[1],
+    ]
 };
 const RECENT_SONGS: usize = 30;
 /// Sample rate of exported WAV files.
 const WAV_RATE: u32 = 48_000;
 
 // ---------------------------------------------------------------- places
+
+/// The folders an app of some name has, by the customs of the system, see [`dirs`]. The versions with other names
+/// used the same ones, and `moving.rs` finds them by this. So when ours change, theirs have to stay.
+pub struct Folders {
+    /// In the player's documents, so it is called what the app is called.
+    pub songs: PathBuf,
+    pub config: PathBuf,
+    pub local: PathBuf,
+    /// Linux has a place of its own for what is neither settings nor worth a backup.
+    pub state: PathBuf,
+}
+
+impl Folders {
+    pub fn of(name: &str) -> Self {
+        let app = app_folder(name);
+        let home = dirs::home_dir().unwrap_or_else(std::env::temp_dir);
+        let or_home = |found: Option<PathBuf>| found.unwrap_or_else(|| home.clone());
+        let local = or_home(dirs::data_local_dir()).join(&app);
+        Self {
+            songs: or_home(dirs::document_dir()).join(name),
+            config: or_home(dirs::config_dir()).join(&app),
+            state: dirs::state_dir().map_or_else(|| local.clone(), |f| f.join(&app)),
+            local,
+        }
+    }
+}
 
 /// Where things are kept.
 #[derive(Clone, Debug)]
@@ -70,24 +98,17 @@ pub struct Places {
 }
 
 impl Places {
-    /// The usual folders of the system, see [`dirs`].
+    /// In the usual folders of the system.
     pub fn standard() -> Self {
-        let home = dirs::home_dir().unwrap_or_else(std::env::temp_dir);
-        let documents = dirs::document_dir().unwrap_or_else(|| home.clone());
-        let config = dirs::config_dir()
-            .unwrap_or_else(|| home.clone())
-            .join(APP_FOLDER);
-        let local = dirs::data_local_dir().unwrap_or(home).join(APP_FOLDER);
-        // Linux has a place of its own for what is neither settings nor worth a backup.
-        let state = dirs::state_dir().map_or_else(|| local.clone(), |f| f.join(APP_FOLDER));
+        let folders = Folders::of(APP);
         Self {
-            songs: documents.join(SONGS_FOLDER),
-            settings: config.join("settings.json"),
-            recovery: state.join(format!("recovery.{SONG_EXTENSION}")),
+            songs: folders.songs,
+            settings: folders.config.join("settings.json"),
+            recovery: folders.state.join(format!("recovery.{SONG_EXTENSION}")),
             keys: KeyRing::standard(),
-            link: local.join("AI apps"),
+            link: folders.local.join("AI apps"),
             link_name: "roadie".into(),
-            tools: local.join("Tools"),
+            tools: folders.local.join("Tools"),
         }
     }
 
@@ -160,11 +181,22 @@ fn strip_extension(name: &str) -> &str {
             .filter(|m| *m)
             .map(|_| &name[..at])
     };
+    let from_before = || {
+        let mut endings = OLD_SONG_EXTENSIONS.iter();
+        endings.find_map(|ending| ends_with(&format!(".{ending}")))
+    };
     ends_with(".roadie.json")
-        .or_else(|| ends_with(OLD_SONG_EXTENSION).map(|stem| stem.trim_end_matches('.')))
+        .or_else(from_before)
         .or_else(|| ends_with(".json"))
         .or_else(|| ends_with(".roadie"))
         .unwrap_or(name)
+}
+
+/// Whether a file is a song, by its name. One with an ending from before may lie in the songs folder as well.
+fn is_song(path: &Path) -> bool {
+    let name = path.to_string_lossy().to_lowercase();
+    let mut endings = OLD_SONG_EXTENSIONS.into_iter().chain([SONG_EXTENSION]);
+    endings.any(|ending| name.ends_with(ending))
 }
 
 /// Make sure a path chosen in a dialog ends in `.roadie.json`.
@@ -591,7 +623,7 @@ pub fn recent_songs(places: &Places, settings: &Settings) -> Vec<RecentSong> {
         .flatten()
         .map(|entry| entry.path());
     let mut songs: Vec<RecentSong> = here
-        .filter(|p| p.to_string_lossy().to_lowercase().ends_with(SONG_EXTENSION))
+        .filter(|path| is_song(path))
         .chain(settings.elsewhere.iter().cloned())
         .filter_map(|path| {
             let info = fs::metadata(&path).ok().filter(|m| m.is_file())?;

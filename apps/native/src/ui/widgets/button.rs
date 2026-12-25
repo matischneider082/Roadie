@@ -37,7 +37,7 @@ enum Look {
 /// The rectangle is what can be touched, at least 48 x 48. The content stands in its middle, or with [`Button::left`]
 /// [`Button::AIR`] inside its left edge: `rect.left()` is then the text edge minus `AIR`.
 ///
-/// Give buttons that repeat, for example one per track, a [`Button::salt`].
+/// Give buttons that repeat, for example one per track, a [`Button::tag`].
 #[must_use = "call show or at"]
 pub struct Button<'a> {
     label: &'a str,
@@ -53,7 +53,7 @@ pub struct Button<'a> {
     ink: Option<Color32>,
     min: Vec2,
     left: bool,
-    salt: Id,
+    tag: Id,
 }
 
 impl<'a> Button<'a> {
@@ -83,7 +83,7 @@ impl<'a> Button<'a> {
             ink: None,
             min: vec2(size::TOUCH, size::TOUCH),
             left: false,
-            salt: Id::NULL,
+            tag: Id::NULL,
         }
     }
     pub fn icon(mut self, icon: Icon) -> Self {
@@ -149,8 +149,8 @@ impl<'a> Button<'a> {
         self
     }
     /// Tells apart buttons with the same label in the same place.
-    pub fn salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.salt = Id::NULL.with(salt);
+    pub fn tag(mut self, tag: impl std::hash::Hash + std::fmt::Debug) -> Self {
+        self.tag = Id::NULL.with(tag);
         self
     }
 
@@ -204,7 +204,7 @@ impl<'a> Button<'a> {
 
     /// Place it exactly here.
     pub fn at(self, ui: &Ui, rect: Rect) -> Response {
-        let id = ui.unique_id().with(("button", self.label, self.salt));
+        let id = ui.unique_id().with(("button", self.label, self.tag));
         let sense = if self.enabled {
             Sense::click()
         } else {

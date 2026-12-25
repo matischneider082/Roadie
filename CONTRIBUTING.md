@@ -22,7 +22,7 @@ fetches the version and the parts it needs on the first build.
   `sudo apt install build-essential pkg-config libasound2-dev libssl-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-0`
 
 ```
-cargo run --release -p roadie         the desktop app
+cargo run --release -p roadie          the desktop app
 cd apps/web && npm ci && npm run dev   the browser app, at http://localhost:5199
 ```
 

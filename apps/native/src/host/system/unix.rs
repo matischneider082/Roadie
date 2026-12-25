@@ -1,6 +1,6 @@
 //! What macOS and Linux have in common: a private folder for sockets, and running only once.
 
-use super::APP_FOLDER;
+use super::{app_folder, APP};
 use std::{
     fs::{self, DirBuilder, File, TryLockError},
     io,
@@ -25,14 +25,19 @@ pub fn me() -> u32 {
 /// Where a socket or lock of this name goes: in a folder that belongs to this user and that nobody else can
 /// open. Makes the folder when it is not there yet, and refuses one that is not private.
 pub fn private_path(name: &str) -> io::Result<PathBuf> {
-    let usual = super::imp::run_folder();
+    private_path_of(APP, name)
+}
+
+/// The same for an app with another name, such as this one had before.
+fn private_path_of(app: &str, name: &str) -> io::Result<PathBuf> {
+    let usual = super::imp::run_folder(app);
     let path = usual.join(name);
     let path = if path.as_os_str().len() <= LONGEST_SOCKET {
         path
     } else {
         // A very long user name. Anybody can make folders in /tmp, which is why ownership is checked below.
         Path::new("/tmp")
-            .join(format!("{}-{}", "roadie", me()))
+            .join(format!("{}-{}", app.to_lowercase(), me()))
             .join(name)
     };
     make_private(path.parent().unwrap_or(&usual))?;
@@ -73,7 +78,7 @@ const LOCK: &str = "only-one.lock";
 const FRONT: &str = "front.sock";
 
 impl Claim {
-    pub fn new() -> Option<Self> {
+    pub fn new(app: &str) -> Option<Self> {
         let free = |lock| Self {
             _lock: lock,
             socket: None,
@@ -83,7 +88,7 @@ impl Claim {
             how.create(true).truncate(false).write(true).mode(0o600);
             how.open(path)
         };
-        let Ok(file) = private_path(LOCK).and_then(open) else {
+        let Ok(file) = private_path_of(app, LOCK).and_then(open) else {
             return Some(free(None));
         };
         match file.try_lock() {
@@ -129,9 +134,9 @@ pub fn show_other(_title: &str) {
 }
 
 /// The folder under the user's own data, for when the system has no better place for sockets.
-pub fn run_folder_in_data() -> PathBuf {
+pub fn run_folder_in_data(app: &str) -> PathBuf {
     let data = dirs::data_local_dir().unwrap_or_else(std::env::temp_dir);
-    data.join(APP_FOLDER).join("run")
+    data.join(app_folder(app)).join("run")
 }
 
 #[cfg(test)]

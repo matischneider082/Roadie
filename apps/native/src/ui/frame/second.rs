@@ -141,7 +141,7 @@ impl Shell {
         } else {
             session
         };
-        let session = session.open(state.session).salt("session");
+        let session = session.open(state.session).tag("session");
         let at = place(&session, right + Button::AIR);
         if session.at(ui, at).clicked() {
             state.session = !state.session;

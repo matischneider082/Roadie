@@ -36,13 +36,13 @@ pub fn knob(
     ui: &Ui,
     rect: Rect,
     name: &str,
-    salt: u32,
+    tag: u32,
     range: RangeInclusive<f32>,
     neutral: f32,
     value: &mut f32,
     words: impl Fn(f32) -> String,
 ) -> Dragged {
-    let id = ui.unique_id().with(("knob", name, salt));
+    let id = ui.unique_id().with(("knob", name, tag));
     let hold: Arc<Mutex<Hold>> = ui
         .ctx()
         .data_mut(|d| d.get_temp_mut_or_default::<Arc<Mutex<Hold>>>(id).clone());

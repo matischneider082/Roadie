@@ -226,7 +226,7 @@ fn transport(ui: &Ui, bar: &Bar, studio: &mut Studio, popup: &mut Option<Popup>)
     } else {
         (Icon::Play, "Play")
     };
-    let play = icon_button(icon, name).icon_size(48.6).salt("transport");
+    let play = icon_button(icon, name).icon_size(48.6).tag("transport");
     let play = if rolling {
         halo(ui.painter(), bar.play.center(), 24.0, 0.6);
         play.ink(theme::LAMP)

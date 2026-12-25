@@ -1,7 +1,7 @@
 /** Entry point. Has no components of its own, so that editing the core reloads the page in development. */
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { bringOver } from './core/moving';
+import { bringOver, NOT_HERE_YET } from './core/moving';
 import { StudioProvider } from './core/react';
 import { Studio } from './core/studio';
 import './fonts.css';
@@ -31,12 +31,13 @@ function keepForOffline(): void {
 }
 
 try {
-  // Songs and settings from the time of the old name. Settings are read while the page loads, so it loads once more.
-  if (await bringOver()) {
+  // Songs and settings from when the app had another name. Settings are read while the page loads, so it loads once more.
+  let isMissing = false;
+  if (await bringOver(() => (isMissing = true))) {
     location.reload();
     await new Promise(() => {});
   }
-  studio = await Studio.create();
+  studio = await Studio.create(isMissing ? NOT_HERE_YET : null);
   // For looking around from the browser's console.
   if (import.meta.env.DEV) Object.assign(window, { studio });
   const root = createRoot(element, {

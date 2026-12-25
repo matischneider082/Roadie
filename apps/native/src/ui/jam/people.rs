@@ -150,7 +150,7 @@ impl SessionPanel {
             vec2(size::TOUCH, size::TOUCH),
         );
         let says = format!("What {} may do", player.name);
-        let button = icon_button(Icon::More, &says).salt(player.id);
+        let button = icon_button(Icon::More, &says).tag(player.id);
         let button = button.at(ui, more);
         if response.clicked() || button.clicked() {
             self.menu = Some((player.id, more));
@@ -229,7 +229,7 @@ fn beside(ui: &Ui, button: Rect, items: &[Item]) -> Rect {
 /// answers under it.
 fn waits(ui: &mut Ui, knock: &Knock, first: bool, full: bool, deeds: &mut Vec<Deed>) {
     let says = format!("Let {} in", knock.name);
-    let yes = Button::new("Let in").salt(knock.id).says(&says);
+    let yes = Button::new("Let in").tag(knock.id).says(&says);
     let yes = yes.enabled(!full);
     let yes = if first && !full {
         yes.answer()
@@ -237,7 +237,7 @@ fn waits(ui: &mut Ui, knock: &Knock, first: bool, full: bool, deeds: &mut Vec<De
         yes.second()
     };
     let not = format!("Not now, {}", knock.name);
-    let no = Button::new("Not now").salt(knock.id).says(&not);
+    let no = Button::new("Not now").tag(knock.id).says(&not);
     let no = no.ink(theme::QUIET);
     let width = ui.available_width();
     let answers = yes.size(ui).x + no.size(ui).x;

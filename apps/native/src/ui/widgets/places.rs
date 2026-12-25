@@ -23,12 +23,12 @@ pub struct Places<'a> {
     size: f32,
     gap: f32,
     enabled: bool,
-    salt: Id,
+    tag: Id,
 }
 
 impl<'a> Places<'a> {
     pub fn new(
-        salt: impl std::hash::Hash + std::fmt::Debug,
+        tag: impl std::hash::Hash + std::fmt::Debug,
         labels: &'a [&'a str],
         chosen: impl Into<Option<usize>>,
     ) -> Self {
@@ -38,7 +38,7 @@ impl<'a> Places<'a> {
             size: size::LABEL,
             gap: 34.0,
             enabled: true,
-            salt: Id::NULL.with(salt),
+            tag: Id::NULL.with(tag),
         }
     }
     pub fn size(mut self, size: f32) -> Self {
@@ -94,7 +94,7 @@ impl<'a> Places<'a> {
     pub fn at(self, ui: &Ui, start: Pos2) -> Option<usize> {
         let painter = ui.painter();
         let font = theme::label(self.size);
-        let group = ui.unique_id().with(("places", self.salt));
+        let group = ui.unique_id().with(("places", self.tag));
         let mut picked = None;
         let cells = self.cells(ui);
         let mut left = start.x
@@ -143,11 +143,11 @@ impl<'a> Places<'a> {
 pub fn places(
     ui: &Ui,
     rect: Rect,
-    salt: impl std::hash::Hash + std::fmt::Debug,
+    tag: impl std::hash::Hash + std::fmt::Debug,
     labels: &[&str],
     chosen: impl Into<Option<usize>>,
 ) -> Option<usize> {
-    Places::new(salt, labels, chosen)
+    Places::new(tag, labels, chosen)
         .fitted(ui, rect.width())
         .at(ui, rect.left_center())
 }

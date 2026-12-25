@@ -78,14 +78,14 @@ pub fn paint_name(
 pub fn scrolling(
     ui: &mut Ui,
     rect: Rect,
-    salt: impl std::hash::Hash + std::fmt::Debug,
+    tag: impl std::hash::Hash + std::fmt::Debug,
     height: f32,
     add: impl FnOnce(&mut Ui, Rect),
 ) {
     let mut inner = ui.new_child(UiBuilder::new().max_rect(rect).id_salt("scrolling"));
     inner.set_clip_rect(rect.intersect(ui.clip_rect()));
     let out = ScrollArea::vertical()
-        .id_salt(salt)
+        .id_salt(tag)
         .auto_shrink(false)
         .show(&mut inner, |ui| {
             let (_, area) = ui.allocate_space(vec2(rect.width(), height));
@@ -117,7 +117,7 @@ pub struct Entry<'a> {
     enabled: bool,
     font: FontId,
     says: Option<&'a str>,
-    salt: Id,
+    tag: Id,
 }
 
 impl<'a> Entry<'a> {
@@ -140,7 +140,7 @@ impl<'a> Entry<'a> {
             enabled: true,
             font: theme::label(size::LABEL),
             says: None,
-            salt: Id::NULL,
+            tag: Id::NULL,
         }
     }
     /// Something to do.
@@ -193,8 +193,8 @@ impl<'a> Entry<'a> {
         self.says = Some(words);
         self
     }
-    pub fn salt(mut self, salt: impl std::hash::Hash + std::fmt::Debug) -> Self {
-        self.salt = Id::NULL.with(salt);
+    pub fn tag(mut self, tag: impl std::hash::Hash + std::fmt::Debug) -> Self {
+        self.tag = Id::NULL.with(tag);
         self
     }
 
@@ -240,7 +240,7 @@ impl<'a> Entry<'a> {
     }
 
     fn place(self, ui: &Ui, rect: Rect, laid: [Option<Arc<Galley>>; 2]) -> Response {
-        let id = ui.unique_id().with(("entry", self.name, self.salt));
+        let id = ui.unique_id().with(("entry", self.name, self.tag));
         let out = if self.choice.is_some() {
             Self::LAMP
         } else {

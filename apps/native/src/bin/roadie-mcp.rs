@@ -59,7 +59,7 @@ const TOO_SLOW: &str =
 
 fn switched_off() -> String {
     format!(
-        "Roadie is open, but its link to AI apps is switched off. Ask the user to switch it on: in  \
+        "Roadie is open, but its link to AI apps is switched off. Ask the user to switch it on: in \
          Roadie, open \"{}\" and turn on \"{}\". Then try again.",
         agent::PAGE,
         agent::SWITCH

@@ -94,7 +94,7 @@ fn control(ui: &Ui, rect: Rect, studio: &mut Studio, command: RemoteCommand, nam
     let y = rect.center().y;
     let label = if learning { "Cancel" } else { "Learn" };
     let says = format!("{label}: {name}");
-    let button = Button::new(label).salt(name).says(&says);
+    let button = Button::new(label).tag(name).says(&says);
     // The word ends where the column does.
     let wide = button.size(ui).x.max(Button::new("Cancel").size(ui).x);
     let end = rect.right() + Button::AIR;

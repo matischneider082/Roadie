@@ -101,14 +101,14 @@ fn address_of(path: &Path) -> String {
 
 /// `XDG_RUNTIME_DIR` is made for sockets. It is only there while somebody is signed in, and an AI app may have
 /// lost the variable, so its usual place is tried as well.
-pub fn run_folder() -> PathBuf {
+pub fn run_folder(app: &str) -> PathBuf {
     let named = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
     let usual = PathBuf::from(format!("/run/user/{}", super::unix::me()));
     let found = named.into_iter().chain([usual]);
     let found = found.into_iter().find(|f| f.is_absolute() && f.is_dir());
     match found {
-        Some(folder) => folder.join("roadie"),
-        None => super::unix::run_folder_in_data(),
+        Some(folder) => folder.join(super::app_folder(app)),
+        None => super::unix::run_folder_in_data(app),
     }
 }
 

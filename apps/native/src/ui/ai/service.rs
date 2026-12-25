@@ -382,7 +382,7 @@ fn test(ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
     let running = *seen.test == Lookup::Running;
     let button = Button::new(if running { "Testing" } else { "Test" })
         .enabled(!running)
-        .salt("test");
+        .tag("test");
     // The next step, while nothing has answered yet.
     let next = !seen.ready && *seen.test == Lookup::NotYet;
     let button = if next { button.answer() } else { button };
@@ -431,7 +431,7 @@ fn model_button(ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
     };
     let detail = known.map_or(String::new(), |m| capitalized(m.1));
     let entry = Entry::leads(name).about(&detail).says("Choose a model");
-    if entry.salt("model").show(ui).clicked() {
+    if entry.tag("model").show(ui).clicked() {
         deeds.push(Deed::Go(AskPage::Models));
     }
 }

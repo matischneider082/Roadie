@@ -80,7 +80,7 @@ pub enum End<'a> {
 /// One of a list that fills the width: a name, a line or two about it, and where it leads.
 pub fn entry(
     ui: &mut Ui,
-    salt: impl std::hash::Hash + std::fmt::Debug,
+    tag: impl std::hash::Hash + std::fmt::Debug,
     name: &str,
     detail: &str,
     end: End,
@@ -90,7 +90,7 @@ pub fn entry(
         End::Chosen => Entry::choice(name, true),
         End::Nothing => Entry::choice(name, false),
     };
-    entry.about(detail).salt(salt).show(ui)
+    entry.about(detail).tag(tag).show(ui)
 }
 
 /// A link to a page on the web.

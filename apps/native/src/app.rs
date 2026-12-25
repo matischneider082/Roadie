@@ -2,7 +2,7 @@
 
 use crate::{
     host::system::OnlyOne,
-    moving::{self, Before, OldPlace},
+    moving::{self, OldPlaces},
     studio::Studio,
     theme,
     ui::Ui,
@@ -127,13 +127,16 @@ pub fn run(song: Option<PathBuf>) -> eframe::Result {
     };
     // Kept until the window is closed, everything is written and the guitar is free again.
     let only = &mut only;
-    let Some(_old_place) = OldPlace::take() else {
-        OldPlace::say_that_it_is_open();
-        return Ok(());
+    let _old_places = match OldPlaces::take() {
+        Ok(places) => places,
+        Err(name) => {
+            moving::say_that_it_is_open(name);
+            return Ok(());
+        }
     };
     let places = crate::files::Places::standard();
     // Before anything is read from the new places.
-    let brought = Before::standard().and_then(|before| moving::bring_over(&before, &places));
+    let brought = moving::bring_over(&places);
     let size = crate::files::Settings::load(&places).window;
     eframe::run_native(
         TITLE,

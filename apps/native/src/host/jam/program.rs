@@ -20,7 +20,7 @@ use tokio::{io::AsyncWriteExt, time};
 
 /// Elsewhere there is nobody to ask who has signed a program, so there it has to be installed by the player.
 pub const CAN_FETCH: bool = cfg!(windows);
-const FILE_NAME: &str = if cfg!(windows) {
+pub const FILE_NAME: &str = if cfg!(windows) {
     "cloudflared.exe"
 } else {
     "cloudflared"

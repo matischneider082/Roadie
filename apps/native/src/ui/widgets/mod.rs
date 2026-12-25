@@ -26,7 +26,7 @@
 //! say what happened, and the caller talks to the `Studio`.
 //!
 //! Widgets are told apart by their label and the `Ui` they are in. When the same label appears more
-//! than once, for example on every track, add `.salt(track.id)`.
+//! than once, for example on every track, add `.tag(track.id)`.
 
 mod button;
 mod fader;
