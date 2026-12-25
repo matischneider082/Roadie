@@ -18,7 +18,7 @@ const SHELVES: readonly Option<Shelf>[] = [
   { value: 'leads', label: 'Leads' },
   { value: 'drums', label: 'Drums' },
   { value: 'mine', label: 'My sounds', apart: true },
-  { value: 'along', label: 'Play along', apart: true },
+  { value: 'along', label: 'Roadie Radio', apart: true },
 ];
 
 /** All sounds, one tap away. */

@@ -36,7 +36,7 @@ The name of the sound very large, its line of description under it, two large ar
 - A slider that was moved shows a small arrow beside its number, and a ring on its line where the sound had it. Tapping the number goes back there.
 - A slider whose part is switched off on the pedalboard is dark and says "Off" where its number is. A tap on that switches the part on again.
 - A sound whose recordings are loading shows a thin line, and says that a stand-in plays.
-- **Play along** has the field "Which song?" and the stations on the left, and on the right the sounds of the chosen station with role and hint, and "Add drummer". What is missing in this version is left out.
+- **Roadie Radio** has the field "Which song?" and the stations on the left, and on the right the sounds of the chosen station with role and hint, and "Add drummer". What is missing in this version is left out.
 
 ### Which song?
 

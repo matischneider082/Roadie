@@ -57,6 +57,7 @@ pub struct Play {
     /// The station whose sounds are shown, by its id.
     station: Option<String>,
     drummer: Option<radio::Drummer>,
+    radio_preview: bool,
     /// The songs with the sounds that are here, once they were needed.
     songs: OnceCell<Rc<songs::List>>,
     pub search: songs::Search,
@@ -258,6 +259,10 @@ impl Play {
         let there = armed.is_some() && !waiting;
         let search = there && self.search.open;
         let learning = self.learning && there && !search;
+        if (!there || learning || search) && self.radio_preview {
+            songs::stop_preview(studio);
+            self.radio_preview = false;
+        }
         let board = there && !search && !learning && shell.board.get();
         let layout = Layout::new(ui.max_rect(), look, self.pinned.is_some(), board);
         self.shown = Shown {
@@ -333,6 +338,10 @@ impl Play {
 
     /// End everything held on the screen, because the view is no longer shown.
     pub fn leave(&mut self, studio: &mut Studio) {
+        if self.radio_preview {
+            songs::stop_preview(studio);
+            self.radio_preview = false;
+        }
         self.learn.stop(studio);
         self.neck.release(studio);
         self.keyboard.release(studio);

@@ -176,6 +176,10 @@ pub enum Action {
         region: RegionId,
         semitones: i8,
     },
+    /// Start a temporary drum loop, or stop it with None. Never edits the song.
+    PreviewGroove {
+        groove: Option<String>,
+    },
     /// Lay a drummer pattern on a drum track, creating the track if there is none.
     AddGroove {
         groove: String,

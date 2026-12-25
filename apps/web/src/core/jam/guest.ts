@@ -481,6 +481,8 @@ export class GuestStudio implements StudioShape {
     this.#audio?.send({ type: 'touchOff', id });
   }
 
+  readonly demoIsPlaying = false;
+
   playDemo(): void {
     this.#notify(words.NO_DEMO);
   }

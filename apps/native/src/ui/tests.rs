@@ -827,13 +827,13 @@ fn everything_touchable_is_big_enough() {
     }
     s.screen = vec2(1180.0, 720.0);
     s.ui.play.shelf = Some(play::Shelf::Radio);
-    check(&mut s, "Play along on a small screen, with a song");
+    check(&mut s, "Roadie Radio on a small screen, with a song");
     s.ui.state.board = true;
     check(&mut s, "Pedalboard on a small screen, with a song");
     s.ui.play.pinned = None;
     check(&mut s, "Pedalboard on a small screen");
     s.ui.state.board = false;
-    check(&mut s, "Play along on a small screen");
+    check(&mut s, "Roadie Radio on a small screen");
     s.studio().open_tuner();
     check(&mut s, "Tuner on a small screen");
     s.screen = SCREEN;
@@ -1105,10 +1105,10 @@ fn stations(s: &mut Stage) -> Vec<Station> {
 #[test]
 fn a_station_brings_its_sounds_and_a_drummer() {
     let mut s = Stage::new("stations");
-    assert!(!s.has("Play along") || !s.studio().catalog().stations.is_empty());
+    assert!(!s.has("Roadie Radio") || !s.studio().catalog().stations.is_empty());
     s.ui.play.pretend.stations = stations(&mut s);
     s.rest(2);
-    s.tap(Role::RadioButton, "Play along");
+    s.tap(Role::RadioButton, "Roadie Radio");
     assert!(s.has("First FM") && s.has("Second FM"));
     assert!(
         !s.has("Nothing FM"),
@@ -1528,7 +1528,7 @@ fn a_song_is_found_pinned_and_let_go() {
     s.ui.play.pretend.songs = songs(&mut s);
     s.ui.play.pretend.stations = stations(&mut s);
     s.rest(2);
-    s.tap(Role::RadioButton, "Play along");
+    s.tap(Role::RadioButton, "Roadie Radio");
     s.tap(Role::Button, "Which song?");
     assert!(!s.has("Tone"), "the search has the room above the neck");
     write(&mut s, "FEEL");
@@ -1540,6 +1540,10 @@ fn a_song_is_found_pinned_and_let_go() {
     );
     s.tap(Role::Button, "Electric Feel by MGMT: Bass, Lead");
     assert_eq!(s.preset(), "flatwound", "its first part, at once");
+    assert!(s.studio().demo_is_playing());
+    assert!(s.has("Find the original on YouTube Music"));
+    s.tap(Role::Button, "Stop preview");
+    assert!(!s.studio().demo_is_playing());
     assert!(s.has("Tone") && s.has("Electric Feel by MGMT. Choose another song"));
     s.tap(Role::RadioButton, "Lead");
     assert_eq!(s.preset(), "mellow-lead");
@@ -1577,6 +1581,7 @@ fn the_search_works_from_the_keyboard() {
     s.key(Modifiers::NONE, Key::Enter);
     assert_eq!(s.preset(), "flatwound");
     assert!(!s.ui.play.search.open);
+    assert!(s.studio().demo_is_playing());
     // Letters are shortcuts again.
     s.key(Modifiers::NONE, Key::C);
     assert!(s.studio().view().project.cycle.on);
@@ -1795,7 +1800,7 @@ fn play_along_opens_at_the_station_that_is_on() {
     let preset = station.sounds[0].preset.clone();
     s.studio().dispatch(Action::SetPreset { track, preset });
     s.rest(3);
-    s.tap(Role::RadioButton, "Play along");
+    s.tap(Role::RadioButton, "Roadie Radio");
     s.rest(30);
     let row = s.find(Role::RadioButton, &station.name);
     let (top, bottom) = (
@@ -1882,7 +1887,7 @@ fn a_pedal_is_told_whenever_the_board_is_not_in_sight() {
     // With a song and the stations in a low window, the name has no line below it.
     (s.ui.state.session, s.ui.state.board) = (false, false);
     pin_a_song(&mut s);
-    s.tap(Role::RadioButton, "Play along");
+    s.tap(Role::RadioButton, "Roadie Radio");
     s.wait(8.0);
     press_pedal(&mut s, RemoteCommand::Stomp5);
     assert!(s.has("Echo off"), "{:?}", s.controls);
@@ -2070,7 +2075,7 @@ fn every_touch_area_is_large_enough_and_on_its_own() {
         full_board(&mut s);
         check(&s, "full pedalboard");
         s.tap(Role::RadioButton, "Sounds");
-        for shelf in ["My sounds", "Play along"] {
+        for shelf in ["My sounds", "Roadie Radio"] {
             s.tap(Role::RadioButton, shelf);
             check(&s, shelf);
         }

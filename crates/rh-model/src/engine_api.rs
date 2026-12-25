@@ -20,6 +20,14 @@ pub enum EngineCmd {
     Load {
         project: EngineProject,
     },
+    /// A practice loop with its own clock, outside the project and its transport.
+    PreviewGroove {
+        track: EngineTrack,
+        bpm: f32,
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        ticks: Tick,
+    },
+    StopGroove,
     /// Add a track, or replace the one with this id.
     PutTrack {
         track: EngineTrack,
@@ -441,6 +449,8 @@ pub struct EngineStatus {
     pub bend_range: f32,
     /// True when the first string channel is the high e.
     pub high_first: bool,
+    #[serde(default)]
+    pub previewing_groove: bool,
     /// Share of the available render time in use, 0..=1.
     pub load: f32,
     pub voices: u16,
@@ -494,6 +504,7 @@ impl Default for EngineStatus {
             mode_known: false,
             bend_range: 2.0,
             high_first: false,
+            previewing_groove: false,
             load: 0.0,
             voices: 0,
         }

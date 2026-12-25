@@ -19,6 +19,7 @@ pub(crate) enum Msg {
     Nothing,
     Load(Box<Song>),
     PutTrack(Box<Track>),
+    PreviewGroove(Option<Box<Preview>>),
     RemoveTrack(TrackId),
     SetPatch(TrackId, Box<Instrument>),
     SetEvents(TrackId, Box<Sequence>),
@@ -54,6 +55,14 @@ pub(crate) enum Msg {
     },
     Guest(Played),
     GuestLeft(u8),
+}
+
+/// The practice drummer has a private clock and never takes a project track slot.
+pub(crate) struct Preview {
+    pub track: Box<Track>,
+    pub clock: crate::transport::Clock,
+    pub ticks: Tick,
+    pub playing: bool,
 }
 
 /// Memory to free away from the audio thread.
@@ -103,6 +112,22 @@ pub fn prepare(cmd: EngineCmd, sample_rate: f32) -> EngineMsg {
     EngineMsg(match cmd {
         EngineCmd::Load { project } => Msg::Load(Box::new(song(project, rate))),
         EngineCmd::PutTrack { track: t } => Msg::PutTrack(track(t, rate)),
+        EngineCmd::PreviewGroove {
+            track: t,
+            bpm,
+            ticks,
+        } if bpm.is_finite() && (1..=MAX_TICK).contains(&ticks) => {
+            let mut track = track(t, rate);
+            track.strip.retarget(false);
+            track.strip.snap();
+            Msg::PreviewGroove(Some(Box::new(Preview {
+                track,
+                clock: crate::transport::Clock::new(rate, sane_tempo(bpm)),
+                ticks,
+                playing: true,
+            })))
+        }
+        EngineCmd::PreviewGroove { .. } | EngineCmd::StopGroove => Msg::PreviewGroove(None),
         EngineCmd::RemoveTrack { id } => Msg::RemoveTrack(id),
         EngineCmd::SetPatch { id, patch } => Msg::SetPatch(id, instrument(patch, rate)),
         EngineCmd::SetEvents { id, events } => Msg::SetEvents(id, Box::new(Sequence::new(&events))),

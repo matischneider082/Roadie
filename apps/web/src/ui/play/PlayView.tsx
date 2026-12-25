@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useStudio, useView } from '../../core/react';
 import type { Track } from '../../core/model';
 import { Pedalboard } from '../board/Pedalboard';
@@ -8,7 +9,7 @@ import { Learn } from './Learn';
 import { Macros } from './Macros';
 import { PinnedSong } from './PinnedSong';
 import './play.css';
-import { isSearching, pinnedSong } from './songs';
+import { isSearching, pinnedSong, stopPreview } from './songs';
 import { SongSearch } from './SongSearch';
 import { SoundPicker } from './SoundPicker';
 import { SoundTitle } from './SoundTitle';
@@ -30,6 +31,10 @@ export function PlayView() {
 }
 
 function Sound({ track }: { track: Track }) {
+  const studio = useStudio();
+  useEffect(() => () => {
+    if (pinnedSong.get()) stopPreview(studio);
+  }, [studio]);
   const shows = playShows.use();
   const pinned = pinnedSong.use();
   const searching = isSearching.use();

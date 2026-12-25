@@ -39,7 +39,7 @@ bendRange: number,
 /**
  * True when the first string channel is the high e.
  */
-highFirst: boolean, 
+highFirst: boolean, previewingGroove: boolean,
 /**
  * Share of the available render time in use, 0..=1.
  */

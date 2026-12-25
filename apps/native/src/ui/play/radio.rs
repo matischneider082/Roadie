@@ -1,4 +1,4 @@
-//! Playing along with a game's radio: its stations, and for each the sounds that fit, what to do with
+//! Roadie Radio: its stations, and for each the sounds that fit, what to do with
 //! them, and a drummer.
 
 use super::{sounds::Shelf, tiles, Play};
@@ -8,7 +8,7 @@ use crate::{
     ui::widgets::{
         balanced, close_button, field, focus_ring, line, line_width,
         paint::{self, lamp, touched},
-        scrolling, square, Button, Icon, NAME_AIR,
+        scrolling, square, station_mark, Button, Icon, NAME_AIR,
     },
 };
 use eframe::egui::{
@@ -126,7 +126,10 @@ impl Play {
                     focus_ring(ui, row);
                 }
                 let ink = if on { theme::IVORY } else { theme::CHOICE };
-                tiles::two_lines(ui, row, &station.name, &station.music, ink, on);
+                let center = pos2(row.left() + NAME_AIR + 16.0, row.center().y);
+                station_mark(ui.painter(), square(center, 32.0), &station.id, on);
+                let text = row.with_min_x(row.left() + 44.0);
+                tiles::two_lines(ui, text, &station.name, &station.music, ink, false);
                 if response.clicked() && !on {
                     picked = Some(i);
                 }

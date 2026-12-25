@@ -4,7 +4,7 @@ import { Button, Field, Icon, IconButton, isKeyboardUser } from '../controls';
 import { isCovered, isField } from '../frame/state';
 import { indexSongs, MOST_RESULTS, nextRow, searchSongs } from './findSongs';
 import { lastStation } from './PlayAlong';
-import { askForSong, isSearching, playableSongs, playPart, type Song } from './songs';
+import { askForSong, isSearching, playableSongs, playPart, previewSong, stopPreview, type Song } from './songs';
 
 /** What was typed last, so that looking again starts from there. */
 let lastTyped = '';
@@ -34,6 +34,7 @@ export function SongSearch() {
   const marked = moved ?? (isEmpty || shown.length === 0 ? null : 0);
 
   useEffect(() => {
+    if (studio.status.previewingGroove || studio.demoIsPlaying) stopPreview(studio);
     field.current!.focus();
     field.current!.select();
   }, []);
@@ -54,6 +55,7 @@ export function SongSearch() {
     close();
     lastStation.set(song.station);
     playPart(studio, song, 0);
+    void previewSong(studio, song);
   };
   /** Returns whether the key was for the search. */
   const onKey = ({ key, target, ctrlKey, metaKey, altKey, isComposing }: KeyboardEvent): boolean => {

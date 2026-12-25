@@ -179,7 +179,7 @@ export const PICTURES = {
   },
   'play-along': {
     async show(app) {
-      await app.tap('Play along');
+      await app.tap('Roadie Radio');
       await app.tap('Flash FM');
       await app.tap('Neon Lift');
       await app.sounds();
@@ -188,14 +188,14 @@ export const PICTURES = {
   },
   'which-song': {
     async show(app) {
-      await app.tap('Play along');
+      await app.tap('Roadie Radio');
       await app.tap('Which song?');
       await app.write('.song-field input', 'night');
     },
   },
   'pinned-song': {
     async show(app) {
-      await app.tap('Play along');
+      await app.tap('Roadie Radio');
       await app.tap('Which song?');
       await app.write('.song-field input', 'electric feel');
       await app.tap('Electric Feel');

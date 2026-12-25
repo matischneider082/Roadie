@@ -19,7 +19,7 @@ Roadie is a music workstation for MIDI guitars. Every page here is about one thi
 ## Find a sound
 
 - [Song tones and the pedalboard](song-tones.md): the sound for a song, and the pedals and the amp behind it
-- [Play along with GTA VI's radio](play-along.md): sounds and a part to play for each station
+- [Roadie Radio](play-along.md): sounds and a part to play for each station
 - [Ask for a sound](ask-for-a-sound.md): in your own words, answered by a language model
 - [Let an AI app do it](let-an-ai-app-do-it.md): from Claude, Antigravity, Cursor or VS Code
 

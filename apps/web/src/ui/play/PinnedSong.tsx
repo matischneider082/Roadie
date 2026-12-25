@@ -1,8 +1,9 @@
 import { useStudio } from '../../core/react';
 import type { Patch } from '../../core/model';
-import { Icon, IconButton } from '../controls';
+import { Button, Icon, IconButton } from '../controls';
+import { useStatus } from '../frame/useStatus';
 import { DrummerButton } from './DrummerButton';
-import { currentPart, isDrummer, isSearching, letGo, playPart, type Pinned } from './songs';
+import { currentPart, isDrummer, isSearching, letGo, playPart, previewSong, stopPreview, type Pinned } from './songs';
 
 /** The song being played along with: its parts, what to do with the current one, and a drummer. */
 export function PinnedSong({ pinned, sound }: { pinned: Pinned; sound: Patch }) {
@@ -10,6 +11,11 @@ export function PinnedSong({ pinned, sound }: { pinned: Pinned; sound: Patch }) 
   const { song } = pinned;
   const part = currentPart(pinned, sound);
   const drums = isDrummer(sound);
+  const playing = useStatus((status) => status.previewingGroove || studio.demoIsPlaying);
+  const stopped = useStatus((status) => status.state === 'stopped');
+  const preview = playing ? 'Stop preview' : song.groove ? 'Preview tone and groove' : 'Preview tone';
+  const original = 'https://music.youtube.com/search?q=' + encodeURIComponent(song.artist + ' ' + song.title);
+  const label = 'Find the original on YouTube Music';
   return (
     <section className="pinned" aria-label="Song you are playing along with">
       <button type="button" className="pinned-song" title="Choose another song" onClick={() => isSearching.set(true)}>
@@ -32,7 +38,35 @@ export function PinnedSong({ pinned, sound }: { pinned: Pinned; sound: Patch }) 
             : song.parts[part]!.hint}
       </p>
       {song.groove && <DrummerButton groove={song.groove} />}
-      <IconButton icon="close" edge="end" label="Let go of this song" onClick={() => letGo(studio)} />
+      {!studio.jam && (
+        <Button
+          className="radio-preview"
+          icon={playing ? 'stop' : 'play'}
+          title={preview}
+          aria-label={preview}
+          data-playing={playing || undefined}
+          disabled={!playing && (drums || !stopped)}
+          onClick={() => playing ? stopPreview(studio) : void previewSong(studio, song)}
+        >
+          {playing ? 'Stop preview' : 'Preview'}
+        </Button>
+      )}
+      <a
+        className="button radio-original"
+        href={original}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={label}
+        aria-label={label}
+        onClick={() => stopPreview(studio)}
+      >
+        <Icon name="share" />
+        <span>YouTube Music</span>
+      </a>
+      <IconButton icon="close" edge="end" label="Let go of this song" onClick={() => {
+        stopPreview(studio);
+        letGo(studio);
+      }} />
     </section>
   );
 }

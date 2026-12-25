@@ -88,7 +88,29 @@ impl Engine {
 
     fn carry_out(&mut self, msg: EngineMsg) -> Garbage {
         let Self { input, core, .. } = self;
+        if matches!(
+            msg.0,
+            Msg::Load(_)
+                | Msg::Play
+                | Msg::Record
+                | Msg::RecordOnFirstNote
+                | Msg::Stop
+                | Msg::Panic
+                | Msg::SetTuner(true)
+        ) {
+            if let Some(preview) = &mut core.preview {
+                preview.playing = false;
+            }
+        }
         match msg.0 {
+            Msg::PreviewGroove(next) => {
+                let old = if core.transport.state == TransportState::Stopped {
+                    std::mem::replace(&mut core.preview, next)
+                } else {
+                    next
+                };
+                return old.map_or_else(Garbage::default, Garbage::of);
+            }
             Msg::Nothing => {}
             Msg::Load(song) => {
                 let config = song.input;

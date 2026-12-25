@@ -86,6 +86,28 @@ pub fn find(id: &str) -> Option<&'static Groove> {
 }
 
 impl Groove {
+    /// Play the same pattern and kit as Add drummer without touching any project tracks.
+    pub fn preview(&self) -> EngineCmd {
+        let sig = TimeSig::default();
+        let ticks = sig.bar_ticks() * PHRASE;
+        let mut region = crate::regions::blank(0, &self.name, 0, ticks);
+        region.notes = self.notes(sig, PHRASE);
+        crate::regions::Ids(&mut 1).renew(&mut region);
+        EngineCmd::PreviewGroove {
+            track: EngineTrack {
+                id: 0,
+                patch: self.patch(),
+                mix: Mix {
+                    volume: 0.68,
+                    ..Mix::default()
+                },
+                events: crate::compile::compile(&[region]),
+            },
+            bpm: self.tempo,
+            ticks,
+        }
+    }
+
     pub fn info(&self) -> GrooveInfo {
         GrooveInfo {
             id: self.id.clone(),

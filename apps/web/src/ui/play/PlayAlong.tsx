@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
+import marks from '../../../../../assets/station-marks.json';
 import { useStudio } from '../../core/react';
 import { Icon, isKeyboardUser } from '../controls';
 import { createStore } from '../store';
@@ -19,7 +20,7 @@ interface PlayAlongProps {
 export const lastStation = createStore('');
 
 /**
- * What to play along with GTA VI's radio. First "Which song?", below it the stations, and beside them the
+ * Roadie Radio. First "Which song?", below it the stations, and beside them the
  * sounds of the chosen one, each with what to do with it, and a drummer.
  */
 export function PlayAlong({ stations, current, onChoose }: PlayAlongProps) {
@@ -51,6 +52,16 @@ export function PlayAlong({ stations, current, onChoose }: PlayAlongProps) {
   );
 }
 
+function StationMark({ id }: { id: string }) {
+  const mark = marks[id as keyof typeof marks];
+  if (!mark) return <Icon name="drum" />;
+  return (
+    <svg aria-hidden="true" className="station-mark" viewBox="0 0 24 24" style={{ backgroundColor: 'var(--string-' + mark.color + ')' }}>
+      {mark.paths.map((path) => <path key={path} d={path} />)}
+    </svg>
+  );
+}
+
 function Stations({ stations, shown }: { stations: readonly StationRow[]; shown: string }) {
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -67,7 +78,7 @@ function Stations({ stations, shown }: { stations: readonly StationRow[]; shown:
     list.current!.querySelector<HTMLElement>(`[data-station="${next.id}"]`)?.focus();
   };
   return (
-    <div ref={list} className="stations scrolls" role="radiogroup" aria-label="GTA VI radio" onKeyDown={onKeyDown}>
+    <div ref={list} className="stations scrolls" role="radiogroup" aria-label="Roadie Radio" onKeyDown={onKeyDown}>
       {stations.map(({ id, name, music }) => (
         <button
           key={id}
@@ -78,6 +89,7 @@ function Stations({ stations, shown }: { stations: readonly StationRow[]; shown:
           tabIndex={id === shown ? 0 : -1}
           onClick={() => lastStation.set(id)}
         >
+          <StationMark id={id} />
           <b>{name}</b>
           <span>{music}</span>
         </button>
