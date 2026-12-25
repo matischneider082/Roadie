@@ -45,6 +45,11 @@ if [[ ! -f $folder/CREDITS.md ]]; then
   exit 1
 fi
 
+# Between the first upload of the code and the first release of the packs there is a list, but nothing to fetch.
+if [[ ${2:-} != needed ]] && ! gh release view "$release" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+  echo "::warning::The release $release does not exist yet, so this is built without recorded instruments."
+  exit 0
+fi
 gh release download "$release" --repo "$GITHUB_REPOSITORY" --pattern '*.rhpack' --dir "$fresh"
 if command -v sha256sum > /dev/null; then
   (cd "$fresh" && sha256sum -c list)
