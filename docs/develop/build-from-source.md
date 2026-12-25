@@ -62,3 +62,16 @@ npm run preview
 ```
 
 It is made from `docs/guide`, `docs/develop` and `site`. The build stops when a link or a picture does not exist. [`site/README.md`](../../site/README.md) says more.
+
+## Try a desktop preview
+
+The [Desktop previews](https://github.com/matischneider082/Roadie/actions/workflows/desktop.yml) workflow packages a universal Mac app and a Linux x64 archive when the launchers or packaging recipe change. You can also run it by hand once the workflow is on the default branch.
+
+Sign in to GitHub, open the run for the commit you trust and download the artifact for your system within seven days. Unzip the download first. Inside are a picture of the Play screen and the archive to unpack as described in [Get Roadie](../guide/get-roadie.md#the-app). These builds use modelled sounds in place of the recorded instruments.
+
+The checks open a window and test audio rendering offline. To try the actual audio device, run one of these from the unpacked Roadie folder with the volume low. The window should open, play a chord and close.
+
+- macOS — `./Roadie.app/Contents/MacOS/roadie --smoke 3`
+- Linux — `./roadie --smoke 3`
+
+Then start Roadie normally, select your MIDI device and check that notes start and stop on all strings.
