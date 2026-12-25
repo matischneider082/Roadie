@@ -65,8 +65,8 @@ A good description of a problem helps as much as code. [CONTRIBUTING.md](CONTRIB
 
 ## Licence and credits
 
-The code is open for everybody to read, use, change and share, as long as it is not for commercial purposes and Roadie is credited. The exact terms are the [PolyForm Noncommercial License 1.0.0](LICENSE): whoever passes Roadie on, changed or not, passes on the licence and the line "Required Notice" at its top as well.
+The code is open for everybody to read, use, change and share, as long as it is not for commercial purposes and Roadie is credited. **The music you make with Roadie is yours, and you may sell it.** The exact terms are the [PolyForm Noncommercial License 1.0.0](LICENSE): whoever passes Roadie on, changed or not, passes on the licence and the line "Required Notice" at its top as well.
 
-The recorded instruments were given away by the people who played and recorded them, under licences of their own. The app lists them all under "About the sounds", and so does [`CREDITS.md`](assets/instruments/CREDITS.md). [What others made](THIRD_PARTY.md) has the typefaces and the software.
+The recorded instruments were given away by the people who played and recorded them, under licences of their own. Some of them ask to be named when you publish music with their recordings. The app lists them all under "About the sounds", and so does [`CREDITS.md`](assets/instruments/CREDITS.md). [What others made](THIRD_PARTY.md) has the typefaces and the software.
 
 This Roadie is a music workstation and has nothing to do with the Roadie tuners by Band Industries, which only share the name. It is not connected with Band Industries, with Zivix and its Jamstik guitars, with Rockstar Games and Take-Two Interactive, with Anthropic, or with any artist, and none of them has approved it. The names of stations, songs and games only say what a sound goes with. Roadie contains no music, recordings or artwork of theirs.

@@ -48,3 +48,5 @@ The names of stations, songs and games only say what a sound goes with. There is
 ## Licence
 
 Roadie itself is under the [PolyForm Noncommercial License 1.0.0](../../LICENSE). You may use, change and pass it on for anything that is not commercial, as long as you credit Roadie: the licence text and the line "Required Notice" at its top go with it. The recordings have licences of their own, which ask you to pass the credits on too.
+
+**The music you make with Roadie is yours, and you may sell it.** That is written at the top of the licence. If you use sounds with recordings under CC BY, name the people who made them where you publish the music. The list above, and "About the sounds" in the app, say which ones those are.

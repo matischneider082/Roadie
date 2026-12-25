@@ -1,6 +1,6 @@
 # Licences and recordings
 
-The code is under the [PolyForm Noncommercial License 1.0.0](../../LICENSE). Everybody may use, change and pass it on for purposes that are not commercial, with the licence and its "Required Notice". By sending in a change you agree that it is passed on under the same licence.
+The code is under the [PolyForm Noncommercial License 1.0.0](../../LICENSE). Everybody may use, change and pass it on for purposes that are not commercial, with the licence and its "Required Notice". An additional permission at its top lets everybody sell the music they make with Roadie. By sending in a change you agree that it is passed on under the same licence.
 
 This page is practical advice, not legal advice.
 
@@ -13,7 +13,7 @@ An app that contains recordings passes them on to everybody who gets the app. Ma
 | Public domain, CC0 | Yes. We name the author all the same |
 | CC BY 3.0 or 4.0 | Yes, with the credit it asks for |
 | CC BY-SA | Not at the moment. Whatever is made from the recordings would have to carry the same licence, and it is not clear how far that reaches |
-| Any licence with NC, "non-commercial" | No. Everybody may use Roadie, also for money |
+| Any licence with NC, "non-commercial" | No. Musicians may sell what they make with Roadie |
 | Any licence with ND, "no derivatives" | No. Cutting, looping and levelling are changes |
 | "Royalty-free", "free for your music" | No, unless it also says that the recordings may be passed on by themselves or in software |
 | No licence at all | No. Ask the author, and keep the answer |

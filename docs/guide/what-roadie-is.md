@@ -44,7 +44,7 @@ If you do, [tell us what happened](https://github.com/matischneider082/Roadie/is
 
 ## What it costs
 
-Nothing. The code is open, and everybody may use, change and share Roadie, but not for commercial purposes. [The licence](credits.md#licence) has the details. There is no account, no advertising and no paid version. Two things outside Roadie can cost money: a guitar, and a language model if you [ask for sounds](ask-for-a-sound.md) through a paid service.
+Nothing. The code is open, and everybody may use, change and share Roadie, but not for commercial purposes. The music you make with Roadie is yours, and you may sell it. [The licence](credits.md#licence) has the details. There is no account, no advertising and no paid version. Two things outside Roadie can cost money: a guitar, and a language model if you [ask for sounds](ask-for-a-sound.md) through a paid service.
 
 ## What it is not
 

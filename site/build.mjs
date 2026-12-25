@@ -274,7 +274,7 @@ ${BOOKS.map((b) => `<a href="${link(to, `${b.to}/index.html`)}"${inBook(b)}>${b.
 </header>
 ${body}
 <footer class="foot">
-<p>Roadie is free to use, change and share, with credit and not for commercial purposes, under the <a href="${REPOSITORY}/blob/main/LICENSE">PolyForm Noncommercial License</a>. The typeface is Barlow, under the <a href="${link(to, 'assets/fonts/OFL.txt')}">SIL Open Font License</a>. <a href="${REPOSITORY}/blob/main/THIRD_PARTY.md">What others made</a>.</p>
+<p>Roadie is free to use, change and share, with credit and not for commercial purposes, under the <a href="${REPOSITORY}/blob/main/LICENSE">PolyForm Noncommercial License</a>. The music you make with it is yours to sell. The typeface is Barlow, under the <a href="${link(to, 'assets/fonts/OFL.txt')}">SIL Open Font License</a>. <a href="${REPOSITORY}/blob/main/THIRD_PARTY.md">What others made</a>.</p>
 <p>This Roadie has nothing to do with the Roadie tuners by Band Industries, which only share the name. Not connected with Band Industries, Zivix and its Jamstik guitars, Rockstar Games, Take-Two Interactive, Anthropic or any artist. The names of stations, songs and games only say what a sound goes with. Roadie contains no music, recordings or artwork of theirs.</p>
 <p>This website sets no cookies, counts nobody and loads nothing from anywhere else.</p>
 </footer>
