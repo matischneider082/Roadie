@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button, Chooser, Stepper } from '../controls';
 import { Chord } from '../frame/Chord';
 import { GuitarState } from '../frame/GuitarState';
@@ -9,13 +10,14 @@ import { Neck } from './Neck';
 const SURFACES = [
   { value: 'neck', label: 'Neck' },
   { value: 'keys', label: 'Keys' },
+  { value: 'learn', label: 'Learn' },
 ] as const;
 
 /**
  * The instrument along the bottom: neck or keys. On the line above it, where a guitarist looks, stand the guitar's state,
  * or what helps, and the chord being played.
  */
-export function Surface() {
+export function Surface({ children }: { children?: ReactNode }) {
   useIsNeck();
   const shown = surface.use();
   const typed = typing.use();
@@ -36,7 +38,7 @@ export function Surface() {
           </div>
         )}
       </div>
-      {shown === 'neck' ? <Neck /> : <Keys />}
+      {children ?? (shown === 'keys' ? <Keys /> : shown === 'neck' ? <Neck /> : null)}
     </section>
   );
 }

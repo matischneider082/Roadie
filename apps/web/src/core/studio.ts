@@ -46,6 +46,7 @@ import { Playhead } from './playhead';
 import { Opening } from './opening';
 import { packMidi } from './protocol';
 import { CoreCrash, PREVIEW_TOUCH, SessionCore } from './session';
+import type { Study } from './harmony';
 import { emptyStatus, readStatus, STATUS_LEN } from './status';
 import type { SavedSong } from './storage';
 import { TunerHost, type TunerSource, type TunerState } from './tuner';
@@ -281,6 +282,14 @@ export class Studio {
   }
   closeTuner(): void {
     this.#dispatch({ type: 'setTuner', open: false });
+  }
+
+  lesson(study: Study) {
+    const { tuning, transpose } = this.view.input;
+    return this.#try((session) => session.lesson(study, tuning, transpose)) ?? null;
+  }
+  feedback(study: Study, keys: number[]): string {
+    return this.#try((session) => session.feedback(study, keys, this.view.input.transpose)) ?? '';
   }
 
   chordName(keys: readonly number[]): string | null {

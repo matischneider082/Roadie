@@ -66,6 +66,8 @@ export interface CoreExports {
   rh_preview_touch(): number;
   rh_catalog(): number;
   rh_chord_name(len: number): number;
+  rh_lesson(len: number): number;
+  rh_practice(len: number): number;
   rh_place_on_neck(session: number, key: number, nearFret: number): number;
 }
 

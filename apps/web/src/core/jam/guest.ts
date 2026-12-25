@@ -19,6 +19,7 @@ import type { Action, Bypass, Catalog, EngineCmd, EngineEvent, EngineStatus, Pro
 import { Playhead } from '../playhead';
 import { packMidi } from '../protocol';
 import { CoreCrash, PREVIEW_TOUCH, SessionCore } from '../session';
+import type { Study } from '../harmony';
 import { emptyStatus, readStatus } from '../status';
 import type { SavedSong } from '../storage';
 import type { StudioShape } from '../studio';
@@ -506,6 +507,13 @@ export class GuestStudio implements StudioShape {
   }
   closeTuner(): void {
     this.dispatch({ type: 'setTuner', open: false });
+  }
+  lesson(study: Study) {
+    const { tuning, transpose } = this.view.input;
+    return this.#onDesk((desk) => desk.lesson(study, tuning, transpose)) ?? null;
+  }
+  feedback(study: Study, keys: number[]): string {
+    return this.#onDesk((desk) => desk.feedback(study, keys, this.view.input.transpose)) ?? '';
   }
   chordName(keys: readonly number[]): string | null {
     return this.#onDesk((desk) => desk.chordName(keys)) ?? null;
