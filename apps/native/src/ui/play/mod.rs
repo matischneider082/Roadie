@@ -12,6 +12,7 @@
 //! place of everything above the neck.
 
 mod keyboard;
+mod learn;
 mod mine;
 mod neck;
 mod radio;
@@ -42,6 +43,8 @@ use std::{cell::OnceCell, rc::Rc};
 pub struct Play {
     /// Keys instead of the neck.
     pub show_keys: bool,
+    pub learning: bool,
+    learn: learn::Learn,
     /// The sounds that are listed; at first those of the current sound's category.
     pub shelf: Option<Shelf>,
     pub pretend: Pretend,
@@ -254,7 +257,8 @@ impl Play {
         let waiting = studio.status().state == TransportState::Waiting;
         let there = armed.is_some() && !waiting;
         let search = there && self.search.open;
-        let board = there && !search && shell.board.get();
+        let learning = self.learning && there && !search;
+        let board = there && !search && !learning && shell.board.get();
         let layout = Layout::new(ui.max_rect(), look, self.pinned.is_some(), board);
         self.shown = Shown {
             board: layout.board.is_some(),
@@ -265,6 +269,7 @@ impl Play {
         match &armed {
             _ if waiting => Shell::waiting(ui, ui.max_rect().with_max_y(layout.above.bottom())),
             Some(track) if self.search.open => self.search(ui, layout.above, studio, shell, track),
+            Some(_) if learning => self.learn.show(ui, layout.above, layout.surface, studio),
             Some(track) => {
                 self.pinned(ui, layout.pin, studio, track);
                 self.name(ui, &layout, studio, shell, track);
@@ -281,7 +286,10 @@ impl Play {
         }
         self.tell_pedals(studio, armed.as_ref());
         self.header(ui, &layout, studio, shell, link);
-        if self.show_keys {
+        if learning {
+            self.neck.release(studio);
+            self.keyboard.release(studio);
+        } else if self.show_keys {
             self.neck.release(studio);
             // Like the neck, they run from one edge to the other.
             let keys = layout.surface.with_max_y(ui.max_rect().bottom());
@@ -325,6 +333,7 @@ impl Play {
 
     /// End everything held on the screen, because the view is no longer shown.
     pub fn leave(&mut self, studio: &mut Studio) {
+        self.learn.stop(studio);
         self.neck.release(studio);
         self.keyboard.release(studio);
         self.shown = Shown::default();
@@ -335,16 +344,24 @@ impl Play {
         &mut self,
         ui: &Ui,
         layout: &Layout,
-        studio: &Studio,
+        studio: &mut Studio,
         shell: &Shell,
         link: &GuitarLink,
     ) {
         let (look, rect) = (layout.look, layout.header);
-        let on = usize::from(self.show_keys);
-        let ways = Places::new("surface", &["Neck", "Keys"], on).gap(look.words - 2.0);
+        let on = if self.learning {
+            2
+        } else {
+            usize::from(self.show_keys)
+        };
+        let ways = Places::new("surface", &["Neck", "Keys", "Learn"], on).gap(look.words - 2.0);
         let mut left = rect.left() + ways.width(ui);
         if let Some(i) = ways.at(ui, rect.left_center()) {
             self.show_keys = i == 1;
+            self.learning = i == 2;
+            if !self.learning {
+                self.learn.stop(studio);
+            }
         }
         let mut right = rect.right();
         if self.show_keys {

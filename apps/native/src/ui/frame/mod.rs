@@ -70,6 +70,7 @@ pub struct Shell {
     pub heard: Heard,
     /// Whether Play shows the pedalboard instead of the sounds. The words in the second line set it.
     pub board: Cell<bool>,
+    pub learning: bool,
     /// A view asked for the panel "Ask for a sound" during this frame, perhaps with words for its field.
     ask: Cell<bool>,
     wish: Cell<Option<SongWish>>,

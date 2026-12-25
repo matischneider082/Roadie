@@ -68,7 +68,7 @@ impl Shell {
     fn play_is_covered(&self, studio: &Studio, state: &UiState) -> bool {
         let status = studio.status().state;
         let soon = matches!(status, TransportState::CountIn | TransportState::Waiting);
-        soon || state.searching || play::armed_track(studio).is_none()
+        soon || state.searching || self.learning || play::armed_track(studio).is_none()
     }
 
     /// Sounds, Pedalboard and Ask for a sound. Returns the part of the line that they take.

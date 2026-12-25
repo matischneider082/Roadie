@@ -457,6 +457,7 @@ pub enum Moment {
     /// A new song would replace unsaved work.
     Confirm,
     Keys,
+    Learn,
     /// A sound from a category with few sounds.
     Few,
     /// Pretend that a Jamstik is plugged in.
@@ -482,7 +483,7 @@ pub enum Moment {
 }
 
 impl Moment {
-    const ALL: [(&'static str, Self); 28] = [
+    const ALL: [(&'static str, Self); 29] = [
         ("play", Self::Play),
         ("notes", Self::Notes),
         ("chord", Self::Chord),
@@ -499,6 +500,7 @@ impl Moment {
         ("trackMenu", Self::TrackMenu),
         ("confirm", Self::Confirm),
         ("keys", Self::Keys),
+        ("learn", Self::Learn),
         ("few", Self::Few),
         ("guitar", Self::Guitar),
         ("busy", Self::Busy),
@@ -1005,6 +1007,7 @@ impl Photographer {
             studio.pretend_held_back("Slow soul");
         }
         ui.play.show_keys = scene.has(Moment::Keys);
+        ui.play.learning = scene.has(Moment::Learn);
         if scene.has(Moment::Few) {
             let track = studio.view().armed.unwrap_or_default();
             let preset = "steel-front-porch".into();

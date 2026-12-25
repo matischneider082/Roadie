@@ -2030,6 +2030,31 @@ fn check_touch_areas(s: &Stage, what: &str) {
     }
 }
 
+#[test]
+fn exploring_chords_and_modes_keeps_the_song_intact() {
+    let mut s = Stage::new("study");
+    let before = s.preset();
+    s.tap(Role::RadioButton, "Learn");
+    s.tap(Role::Button, "Root (C)");
+    s.pick("1st (E)");
+    assert!(s.has("1st (E)"));
+    s.tap(Role::Button, "Fingering, more");
+    s.tap(Role::Button, "Am, Relative minor");
+    assert!(s.has("Minor"));
+    s.tap(Role::Button, "Back");
+    assert!(s.has("1st (E)"));
+    s.tap(Role::RadioButton, "Modes");
+    s.tap(Role::Button, "Ionian");
+    s.pick("Dorian");
+    s.tap(Role::RadioButton, "Degrees");
+    assert!(s.has("Dorian"));
+    s.tap(Role::Button, "Listen");
+    assert!(s.studio().demo_is_playing());
+    s.tap(Role::RadioButton, "Neck");
+    assert!(!s.studio().demo_is_playing());
+    assert_eq!(s.preset(), before);
+}
+
 /// Everything that can be touched on the way through the app, at both widths and in the smallest window: wide enough
 /// for a finger, 64 pixels for what is hit while playing, and nothing on top of anything else.
 #[test]
