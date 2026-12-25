@@ -8,7 +8,8 @@
 import workletUrl from './engine.worklet.ts?worker&url';
 import { Instruments } from './instruments';
 import { SpeakerClock } from './jam/speaker';
-import { isDeed, PROCESSOR_NAME, type EngineOptions, type FromEngine, type ToEngine } from './protocol';
+import { MidiQueue } from './midiQueue';
+import { fencesMidi, isDeed, PROCESSOR_NAME, type EngineOptions, type FromEngine, type ToEngine } from './protocol';
 import type { Bytes } from './wasm';
 
 export interface AudioState {
@@ -74,6 +75,7 @@ type WithStats = AudioContext & { playbackStats?: { underrunEvents: number } };
 interface Live {
   context: AudioContext;
   node: AudioWorkletNode;
+  midi: MidiQueue | null;
   startedAt: number;
   /** Total so far, and when it last went up. */
   underruns: number;
@@ -121,12 +123,15 @@ export class AudioHost {
    * Dropped while no engine is running; `ready` brings a new one up to date. What the player does goes
    * together with what they were hearing.
    */
-  send(message: ToEngine, transfer: Transferable[] = []): void {
-    const port = this.#live?.node.port;
-    if (!port) return;
-    const heard = isDeed(message) ? this.#heardAt(momentOfEvent()) : null;
+  send(message: ToEngine, transfer?: Transferable[], timeStamp?: number): void {
+    if (!this.#live) return;
+    const { node, midi } = this.#live;
+    const heard = isDeed(message) ? this.#heardAt(momentOfEvent(timeStamp)) : null;
+    if (typeof message === 'number' && midi?.push(message, heard)) return;
     const answer = heard !== null && isDeed(message) ? ({ type: 'answer', heard, what: message } satisfies ToEngine) : message;
-    port.postMessage(answer, transfer);
+    if (transfer) node.port.postMessage(answer, transfer);
+    else node.port.postMessage(answer);
+    if (fencesMidi(answer)) midi?.portMessage();
   }
 
   /** The `AudioContext` time whose sound left the speaker at this moment by `performance.now()`. */
@@ -179,8 +184,17 @@ export class AudioHost {
     context.resume().catch(() => {});
     try {
       await within(START_TIMEOUT_MS, context.audioWorklet.addModule(workletUrl));
-      const node = this.#createNode(context);
-      this.#live = { context, node, startedAt: performance.now(), underruns: 0, badSeconds: [] };
+      let buffer = MidiQueue.create();
+      let node: AudioWorkletNode;
+      try {
+        node = this.#createNode(context, buffer);
+      } catch (error) {
+        if (!buffer || !(error instanceof DOMException) || error.name !== 'DataCloneError') throw error;
+        buffer = undefined;
+        node = this.#createNode(context);
+      }
+      const midi = buffer ? new MidiQueue(buffer) : null;
+      this.#live = { context, node, midi, startedAt: performance.now(), underruns: 0, badSeconds: [] };
       await within(START_TIMEOUT_MS, this.#engineReady(node));
     } catch (error) {
       if (this.#live?.context !== context) void context.close();
@@ -194,8 +208,8 @@ export class AudioHost {
     await this.#resume(this.#live);
   }
 
-  #createNode(context: AudioContext): AudioWorkletNode {
-    const processorOptions: EngineOptions = { module: this.#module };
+  #createNode(context: AudioContext, midi?: SharedArrayBuffer): AudioWorkletNode {
+    const processorOptions: EngineOptions = { module: this.#module, midi };
     const node = new AudioWorkletNode(context, PROCESSOR_NAME, {
       numberOfInputs: 0,
       numberOfOutputs: 1,
@@ -247,6 +261,7 @@ export class AudioHost {
 
   /** Show what the context is doing. */
   #follow(live: Live): void {
+    this.#speaker.read(this.heardNow());
     if (live.context.state === 'running') {
       this.#progress = { time: live.context.currentTime, at: performance.now() };
       this.#set({ state: 'running', latencyMs: latencyOf(live.context) });
@@ -348,11 +363,11 @@ export class AudioHost {
  * When the key, tap or MIDI message happened that is being dealt with, by `performance.now()`. The page may
  * have been busy since. Without an event it is now.
  */
-function momentOfEvent(): number {
+export function momentOfEvent(timeStamp?: number): number {
   const now = performance.now();
   // The one the browser is telling the page about at this moment, wherever that led to this call.
-  const at = (globalThis as { event?: Event }).event?.timeStamp ?? now;
-  return at <= now && now - at < OLDEST_EVENT_MS ? at : now;
+  const at = timeStamp ?? (globalThis as { event?: Event }).event?.timeStamp ?? now;
+  return at > 0 && at <= now && now - at < OLDEST_EVENT_MS ? at : now;
 }
 
 function latencyOf(context: AudioContext): number {

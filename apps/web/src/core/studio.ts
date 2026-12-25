@@ -161,7 +161,7 @@ export class Studio {
     });
     this.#midi = new MidiInputs(
       {
-        message: (status, data1, data2) => this.#audio.send(packMidi(status, data1, data2)),
+        message: (status, data1, data2, at) => this.#audio.send(packMidi(status, data1, data2), undefined, at),
         lost: () => this.#audio.send({ type: 'midiLost' }),
         change: (link) => {
           this.link = link;

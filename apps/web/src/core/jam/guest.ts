@@ -11,7 +11,7 @@
  * A browser that offers no AudioWorklet, as on a plain http address, is a silent instrument: fingers go
  * to the host as notes and are heard there. Nothing here reads or writes this person's own songs.
  */
-import { AudioHost, type AudioState } from '../audio';
+import { AudioHost, momentOfEvent, type AudioState } from '../audio';
 import { Ai, type AiStage } from '../ideas';
 import type { InstrumentState } from '../instruments';
 import { MidiInputs, type MidiLink } from '../midi';
@@ -213,13 +213,13 @@ export class GuestStudio implements StudioShape {
   #newMidi(): MidiInputs {
     return new MidiInputs(
       {
-        message: (status, data1, data2) => {
+        message: (status, data1, data2, at) => {
           const kind = status & 0xf0;
           if (kind === 0x90 || kind === 0x80) {
             const key = data1 + this.#desk.view.input.transpose;
-            this.#strokes.add(key, kind === 0x90 && data2 > 0, performance.now());
+            this.#strokes.add(key, kind === 0x90 && data2 > 0, momentOfEvent(at));
           }
-          this.#audio?.send(packMidi(status, data1, data2));
+          this.#audio?.send(packMidi(status, data1, data2), undefined, at);
         },
         lost: () => this.#audio?.send({ type: 'midiLost' }),
         change: (link) => {
@@ -461,7 +461,7 @@ export class GuestStudio implements StudioShape {
     if (!this.#soundsHere) return this.#silent.touchOn(id, key, vel, string);
     if (this.audio.state === 'off') void this.start();
     this.#touches.set(id, { key, vel, string, semis: 0 });
-    this.#strokes.add(key, true, performance.now());
+    if (id < PREVIEW_TOUCH) this.#strokes.add(key, true, performance.now());
     this.#audio?.send({ type: 'touchOn', id, key, vel, string });
   }
   touchBend(id: number, semis: number): void {
@@ -476,7 +476,7 @@ export class GuestStudio implements StudioShape {
     const touch = this.#touches.get(id);
     if (!touch) return;
     this.#touches.delete(id);
-    this.#strokes.add(touch.key, false, performance.now());
+    if (id < PREVIEW_TOUCH) this.#strokes.add(touch.key, false, performance.now());
     this.#audio?.send({ type: 'touchOff', id });
   }
 

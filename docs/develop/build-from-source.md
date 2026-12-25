@@ -49,6 +49,8 @@ The app serves the same page to guests of a live session. Run `npm run build` in
 
 To try it without a guitar, add `?guitar=jamstik` to the address while developing. Then type `guitar.strum([0, 2, 0, 0, 0, 2])` in the browser's console.
 
+The development and preview servers send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. On static hosts without those headers, the offline worker adds them to the page on subsequent visits. On a secure, cross-origin isolated page the audio worklet reads live MIDI from shared memory at the start of each block. Until isolation is available, Roadie uses the worklet message port. The same port handles overflow, including note releases.
+
 ## Recorded instruments
 
 They are too large for the repository. Without them everything works, and modelled instruments stand in. To have them, copy the `.rhpack` files from the [releases](https://github.com/matischneider082/Roadie/releases) into `assets/instruments`, or [build them from the recordings](make-an-instrument-pack.md).

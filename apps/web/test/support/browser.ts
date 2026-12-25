@@ -131,7 +131,7 @@ export class FakeInput {
   type = 'input';
   state: MIDIPortDeviceState = 'connected';
   connection: MIDIPortConnectionState = 'closed';
-  onmidimessage: ((event: { data: Uint8Array }) => void) | null = null;
+  onmidimessage: ((event: { data: Uint8Array; timeStamp: number }) => void) | null = null;
   busy = false;
   constructor(
     readonly id: string,
@@ -145,7 +145,10 @@ export class FakeInput {
     this.connection = 'closed';
   }
   play(...bytes: number[]): void {
-    this.onmidimessage?.({ data: Uint8Array.from(bytes) });
+    this.playAt(performance.now(), ...bytes);
+  }
+  playAt(timeStamp: number, ...bytes: number[]): void {
+    this.onmidimessage?.({ data: Uint8Array.from(bytes), timeStamp });
   }
 }
 

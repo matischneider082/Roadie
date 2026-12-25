@@ -32,7 +32,7 @@ describe('the connection', () => {
     const links: MidiLink[] = [];
     let lost = 0;
     const inputs = new MidiInputs(
-      { message: (...m) => messages.push(m), lost: () => lost++, change: (link) => links.push(link) },
+      { message: (s, a, b) => messages.push([s, a, b]), lost: () => lost++, change: (link) => links.push(link) },
       selected,
     );
     await inputs.connect();
