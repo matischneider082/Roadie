@@ -236,6 +236,26 @@ describe('sound', () => {
     expect(await strike(24)).toEqual({ run: run + 1, tick: 0 });
   });
 
+  test('a browser that is wrong about when its sound is heard changes nothing', async () => {
+    // WebKit on Linux adds the age of the sound to the time, so that it lies further and further in the future.
+    await joined({}, () => {
+      Object.assign(FakeContext.prototype, {
+        getOutputTimestamp(this: FakeContext) {
+          return { contextTime: Math.max(1e-9, this.currentTime - LATENCY_SECS), performanceTime: performance.now() + this.currentTime * 1000 };
+        },
+      });
+    });
+    await pass(2000);
+    host.play(0);
+    await pass(800);
+    studio.touchOn(1, 60, 100, 0);
+    await pass(24);
+    const { run, notes } = host.of('notes').at(-1)!;
+    expect(run).toBe(host.transport.run);
+    const perMs = (host.project.tempo * 960) / 60_000;
+    expect(Math.abs(notes[0]!.tick - hostTick(-24)) / perMs).toBeLessThan(25);
+  });
+
   test('stopping and starting again follows', async () => {
     await joined();
     host.play(0);

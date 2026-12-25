@@ -53,6 +53,9 @@ const SETTLE_MS = 3000;
 /** An event that says it happened longer ago than this is from another clock. */
 const OLDEST_EVENT_MS = 1000;
 
+/** Clocks are rounded, but no sound was heard later than now by more than this. */
+const FUTURE_MS = 50;
+
 const START_TIMEOUT_MS = 10_000;
 const RESUME_TIMEOUT_MS = 3000;
 const WATCH_EVERY_MS = 1000;
@@ -147,9 +150,12 @@ export class AudioHost {
   heardNow(): { context: number; now: number } | null {
     const context = this.#live?.context;
     if (context?.state !== 'running') return null;
+    const now = performance.now();
     const { contextTime, performanceTime } = context.getOutputTimestamp?.() ?? {};
-    if (contextTime && performanceTime) return { context: contextTime, now: performanceTime };
-    return { context: context.currentTime - latencyOf(context) / 1000, now: performance.now() };
+    // It is about sound that has been heard. In WebKit on Linux it lies in the future, by more every second.
+    const canBe = performanceTime && performanceTime - now < FUTURE_MS;
+    if (contextTime && canBe) return { context: contextTime, now: performanceTime };
+    return { context: context.currentTime - latencyOf(context) / 1000, now };
   }
 
   dispose(): void {
