@@ -5,7 +5,7 @@ import { browsers, Guest, launch, type Kind } from './guest';
 import { Host } from './host';
 
 it.skipIf(!process.env.GUEST_DOOR)('the door, over and over', async () => {
-  const host = await Host.start();
+  let host = await Host.start();
   const running = new Map<Kind, Browser>();
   for (const kind of browsers) running.set(kind, await launch(kind));
   const wanted = Number(process.env.GUEST_DOOR);
@@ -14,6 +14,11 @@ it.skipIf(!process.env.GUEST_DOOR)('the door, over and over', async () => {
   let lost = 0;
   for (let round = 0; round < wanted && Date.now() < end; round++) {
     rounds++;
+    // It lets only so many knock in a minute, and only so many connections come from one computer.
+    if (round && round % 2 === 0) {
+      await host.stop();
+      host = await Host.start();
+    }
     const guests: Guest[] = [];
     for (let i = 0; i < 7; i++) {
       const kind = browsers[i % browsers.length]!;
@@ -23,10 +28,10 @@ it.skipIf(!process.env.GUEST_DOOR)('the door, over and over', async () => {
     await Promise.all(guests.map((guest) => guest.knock()));
     await Promise.all(
       guests.map(async (guest) => {
-        const isIn = await guest.page.getByText('Waiting for Sam').first().waitFor({ timeout: 6000 }).then(() => true, () => false);
+        const isIn = await guest.page.getByText('Sam invites you to play').waitFor({ state: 'detached', timeout: 6000 }).then(() => true, () => false);
         if (isIn) return;
         lost++;
-        const box = await guest.page.getByRole('button', { name: 'Join' }).boundingBox().catch(String);
+        const box = await guest.page.getByRole('button', { name: 'Join' }).boundingBox({ timeout: 1000 }).catch(String);
         const about = await guest.page.evaluate(`JSON.stringify({ now: performance.now(), focus: document.hasFocus(), seen: document.visibilityState, active: document.activeElement?.tagName, value: document.querySelector('input')?.value, touches: touches() })`).catch(String);
         console.error('LOST', round, guest.name, guest.kind, guest.shape, box, about, guest.errors);
         await guest.press('Join').catch(String);

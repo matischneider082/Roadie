@@ -212,8 +212,13 @@ describe.skipIf(!browsers.length)('a host and seven guests in real browsers', ()
   it('a finger that rests on the page selects nothing', async () => {
     for (const guest of guests) {
       const selects = await guest.page.evaluate(() => {
-        const { userSelect, webkitUserSelect } = getComputedStyle(document.querySelector('.surface')!);
-        return userSelect || webkitUserSelect;
+        // `auto` means whatever is true for the element around it, and Firefox leaves it at saying that.
+        for (let one: Element | null = document.querySelector('.surface'); one; one = one.parentElement) {
+          const { userSelect, webkitUserSelect } = getComputedStyle(one);
+          const said = userSelect || webkitUserSelect;
+          if (said !== 'auto') return said;
+        }
+        return 'auto';
       });
       expect(selects, guest.name).toBe('none');
     }
