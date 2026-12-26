@@ -13,9 +13,16 @@
  * because of a service: what went wrong is in `state.problem`, ready to show.
  */
 import type { Patch } from '../types/Patch';
+import { CARD_EVENT_NAME, cardFromPatch, type GenerativeCard, type JsonPatchOp } from './agui';
 import { workerBrain, type Brain, type Progress } from './brain';
 import { isSharedAddress, Keys, type Shelf } from './keys';
 import { MOVED, pause, send, whyNotSend, type Moved } from './net';
+import {
+  buildChatAppPrompt,
+  parseChatAppReply,
+  SignInBridge,
+  type SubscriptionProviderId,
+} from './signin';
 import type {
   Answer,
   ClaudeCall,
@@ -61,12 +68,22 @@ export interface DesignerState {
   readonly keyRemembered: boolean;
   /** False where other pages could read what this browser keeps for this one, so nothing is offered. */
   readonly canRemember: boolean;
+  /** Active subscription bridge selection (Antigravity, Claude, or ChatGPT) if enabled. */
+  readonly subscription: { readonly provider: SubscriptionProviderId; readonly model: string } | null;
+  /** Human-readable step label streamed over AG-UI SSE (`POST /v1/ag-ui`). */
+  readonly aguiStep: string | null;
+  /** Latest generative Amp, Pedal, and Rig cards returned by AG-UI or built locally. */
+  readonly cards: readonly GenerativeCard[];
+  /** Latest RFC 6902 state delta list emitted by AG-UI `STATE_DELTA`. */
+  readonly lastDeltas: readonly JsonPatchOp[];
   /** Everything needed to ask is there. */
   readonly ready: boolean;
 }
 
 interface Settings {
   provider: ProviderId;
+  /** Optional subscription provider routed through the localhost AG-UI bridge. */
+  subscription?: { provider: SubscriptionProviderId; model: string } | null;
   /** Models and addresses that differ from the usual ones. */
   models: Partial<Record<ProviderId, string>>;
   addresses: Partial<Record<ProviderId, string>>;
@@ -117,6 +134,9 @@ export class Designer {
       problem: null,
       turns: [],
       providers,
+      aguiStep: null,
+      cards: [],
+      lastDeltas: [],
       ...this.#facts(providers),
     };
   }
@@ -134,7 +154,48 @@ export class Designer {
   choose(provider: ProviderId): void {
     this.cancel();
     this.#settings.provider = provider;
+    this.#settings.subscription = null;
     this.#settingsChanged();
+  }
+  /** Select a subscription CLI routed via the localhost `roadie-signin/v1` AG-UI bridge. */
+  useSubscription(provider: SubscriptionProviderId, model: string): void {
+    this.cancel();
+    this.#settings.subscription = { provider, model: model.trim() };
+    this.#settingsChanged();
+  }
+  /** Return to API-key providers. */
+  clearSubscription(): void {
+    this.cancel();
+    this.#settings.subscription = null;
+    this.#settingsChanged();
+  }
+  /** Build a copyable sound-design prompt for phone/tablet chat apps without installing Roadie Desktop. */
+  async buildCopyPrompt(wish: string, current: Patch, ideas = 3): Promise<string> {
+    return buildChatAppPrompt({ wish, current, turns: [...this.#state.turns], ideas }, this.#brain);
+  }
+  /** Validate, level, and turn a pasted chat-app reply into a live turn with interactive Amp/Pedal cards. */
+  async importReply(wish: string, rawText: string): Promise<Reply | null> {
+    this.#change({ phase: 'listening', since: performance.now(), wish: wish.trim(), problem: null });
+    const outcome = await parseChatAppReply(rawText, this.#brain);
+    if ('problem' in outcome) {
+      this.#change({ phase: 'idle', since: null, problem: outcome.problem });
+      return null;
+    }
+    const primary = outcome.reply.sounds[0]!;
+    const cards = [cardFromPatch(primary, 'amp'), cardFromPatch(primary, 'rig')];
+    const turn: Turn = {
+      wish: wish.trim() || 'Pasted from chat app',
+      reply: outcome.reply,
+      picked: outcome.reply.sounds.length === 1 ? 0 : null,
+    };
+    this.#change({
+      phase: 'idle',
+      since: null,
+      turns: [...this.#state.turns, turn],
+      cards,
+      lastDeltas: [],
+    });
+    return outcome.reply;
   }
   /** Any name is allowed, also one that is not in the list. Empty goes back to the usual one. */
   setModel(model: string): void {
@@ -186,7 +247,10 @@ export class Designer {
     this.cancel();
     const mine = new AbortController();
     this.#current = mine;
-    this.#change({ phase: 'asking', since: performance.now(), wish: wish.trim(), problem: null });
+    this.#change({ phase: 'asking', since: performance.now(), wish: wish.trim(), problem: null, aguiStep: null });
+    if (this.#settings.subscription) {
+      return this.#askViaAgUi(mine, this.#settings.subscription, wish, current, ideas);
+    }
     const { service, key } = this.#line();
     let job: number | null = null;
     try {
@@ -203,8 +267,10 @@ export class Designer {
       const reply = await this.#withRecordings(progress.step.reply, mine.signal);
       if (mine.signal.aborted) return null;
       this.#remember(service, progress.mode);
+      const primary = reply.sounds[0]!;
+      const cards = [cardFromPatch(primary, 'amp'), cardFromPatch(primary, 'rig')];
       const turn: Turn = { wish: wish.trim(), reply, picked: reply.sounds.length === 1 ? 0 : null };
-      this.#finish(mine, { turns: [...this.#state.turns, turn] });
+      this.#finish(mine, { turns: [...this.#state.turns, turn], cards, lastDeltas: [], aguiStep: null });
       return reply;
     } catch (error) {
       // Not the service's fault but ours.
@@ -371,6 +437,58 @@ export class Designer {
     return { service: { provider: provider.id, model, address }, key: this.#keys.get(provider.id) };
   }
 
+  /** Stream a subscription turn over AG-UI SSE and commit live cards, deltas, and levelled sounds. */
+  async #askViaAgUi(
+    mine: AbortController,
+    sub: { provider: SubscriptionProviderId; model: string },
+    wish: string,
+    current: Patch,
+    ideas: number,
+  ): Promise<Reply | null> {
+    try {
+      const bridge = new SignInBridge();
+      const liveCards: GenerativeCard[] = [];
+      const liveDeltas: JsonPatchOp[] = [];
+      const outcome = await bridge.designAgUi(
+        sub.provider,
+        sub.model,
+        { wish, current, turns: [...this.#state.turns], ideas },
+        (event) => {
+          if (mine.signal.aborted) return;
+          if (event.type === 'STEP_STARTED') {
+            this.#change({ aguiStep: event.stepName });
+          } else if (event.type === 'STATE_DELTA') {
+            liveDeltas.push(...event.delta);
+            this.#change({ lastDeltas: [...liveDeltas] });
+          } else if (event.type === 'CUSTOM' && event.name === CARD_EVENT_NAME && event.value) {
+            liveCards.push(event.value as GenerativeCard);
+            this.#change({ cards: [...liveCards] });
+          }
+        },
+        mine.signal,
+      );
+      if (mine.signal.aborted) return null;
+      const reply = await this.#withRecordings(outcome.reply, mine.signal);
+      if (mine.signal.aborted) return null;
+      const turn: Turn = { wish: wish.trim(), reply, picked: reply.sounds.length === 1 ? 0 : null };
+      this.#finish(mine, {
+        turns: [...this.#state.turns, turn],
+        cards: outcome.cards,
+        lastDeltas: outcome.deltas,
+        aguiStep: null,
+      });
+      return reply;
+    } catch (error) {
+      if (mine.signal.aborted) return null;
+      const say = error instanceof Error ? error.message : 'Subscription bridge could not answer.';
+      this.#finish(mine, {
+        aguiStep: null,
+        problem: { kind: 'unreachable', say, link: '', detail: say, retryAfterSecs: null },
+      });
+      return null;
+    }
+  }
+
   #info(id: ProviderId, providers: readonly ProviderInfo[] = this.#state.providers): ProviderInfo {
     return providers.find((p) => p.id === id) ?? providers[0]!;
   }
@@ -380,6 +498,7 @@ export class Designer {
     const provider = this.#info(this.#settings.provider, providers);
     const model = this.#settings.models[provider.id] ?? provider.defaultModel;
     const hasKey = this.#keys.get(provider.id) !== '';
+    const sub = this.#settings.subscription ?? null;
     return {
       provider,
       model,
@@ -387,7 +506,8 @@ export class Designer {
       hasKey,
       keyRemembered: this.#keys.isRemembered(provider.id),
       canRemember: this.#keys.mayRemember,
-      ready: model !== '' && (hasKey || !provider.needsKey),
+      subscription: sub,
+      ready: sub !== null || (model !== '' && (hasKey || !provider.needsKey)),
     };
   }
 
@@ -471,6 +591,15 @@ function readSettings(shelf: Shelf | null, providers: ProviderInfo[], shared: bo
       Object.fromEntries(Object.entries(value ?? {}).filter((entry) => typeof entry[1] === 'string'));
     return {
       provider: known(saved.provider) ? saved.provider : fresh.provider,
+      subscription:
+        saved.subscription &&
+        typeof saved.subscription === 'object' &&
+        (saved.subscription.provider === 'antigravity' ||
+          saved.subscription.provider === 'claude' ||
+          saved.subscription.provider === 'chatgpt') &&
+        typeof saved.subscription.model === 'string'
+          ? { provider: saved.subscription.provider, model: saved.subscription.model }
+          : null,
       models: texts(saved.models),
       addresses: Object.fromEntries(
         Object.entries(texts(saved.addresses)).filter(([id]) => !shared && providers.some((p) => p.id === id && p.editAddress)),

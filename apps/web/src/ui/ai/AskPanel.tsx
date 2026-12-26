@@ -23,6 +23,7 @@ import { Roadie } from './Roadie';
 import { ModelsPage } from './ModelsPage';
 import { ServicePage } from './ServicePage';
 import { ServicesPage } from './ServicesPage';
+import { SignInPage } from './SignInPage';
 import { askedBefore, askPage, lastInUse, pageBehind, pageFor, type AskPage as PageName } from './state';
 
 export function AskPanel() {
@@ -100,9 +101,16 @@ function SoundDesigner() {
       onKeyDown={onKeyDown}
       actions={
         page === 'ask' && (
-          <Button className="ask-service" opens title="Who answers, and with which model" onClick={() => goTo('service')}>
+          <Button
+            className="ask-service"
+            opens
+            title="Who answers, and with which model"
+            onClick={() => goTo(designer!.subscription ? 'signin' : 'service')}
+          >
             <span className="ask-signal" data-busy={busy || undefined} aria-hidden="true" />
-            {designer!.provider.name}
+            {designer!.subscription
+              ? SUB_LABELS[designer!.subscription.provider]
+              : designer!.provider.name}
           </Button>
         )
       }
@@ -115,6 +123,7 @@ function SoundDesigner() {
       )}
       {designer && page === 'ask' && <AskPage designer={designer} />}
       {designer && page === 'services' && <ServicesPage designer={designer} />}
+      {designer && page === 'signin' && <SignInPage />}
       {designer && page === 'service' && <ServicePage key={designer.provider.id} designer={designer} />}
       {designer && page === 'models' && <ModelsPage designer={designer} />}
       {page === 'apps' && <AppsPage />}
@@ -122,10 +131,17 @@ function SoundDesigner() {
   );
 }
 
+const SUB_LABELS: Record<'antigravity' | 'claude' | 'chatgpt', string> = {
+  antigravity: 'Antigravity',
+  claude: 'Claude',
+  chatgpt: 'ChatGPT',
+};
+
 const BACK_TO: Record<PageName, string> = {
   roadie: 'Roadie',
   ask: 'your conversation',
   services: 'all services',
+  signin: 'sign in',
   service: 'the service',
   models: 'the models',
   apps: 'AI apps',
@@ -139,6 +155,8 @@ function titleOf(page: PageName, designer: DesignerState): string {
       return 'Sound design';
     case 'services':
       return 'Who should answer?';
+    case 'signin':
+      return 'Sign in';
     case 'service':
       return designer.provider.name;
     case 'models':

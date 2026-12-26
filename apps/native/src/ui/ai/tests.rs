@@ -471,7 +471,8 @@ fn an_ai_app_is_let_in_with_a_switch_and_set_up_with_copy() {
     assert!(s.has("Copied"));
     s.tap(Role::Button, "Claude Desktop");
     s.tap(Role::Button, "Copy");
-    assert_eq!(desk::copied(), set_ups[1].copy);
+    let claude = set_ups.iter().find(|s| s.app == "Claude Desktop").unwrap();
+    assert_eq!(desk::copied(), claude.copy);
     s.tap(Role::Switch, crate::host::agent::SWITCH);
     assert!(s.studio().agents_allowed());
     s.tap(Role::Switch, crate::host::agent::SWITCH);

@@ -3,6 +3,7 @@
 //! ```text
 //! roadie [song.roadie.json]
 //! roadie --offline-check
+//! roadie --signin-bridge [--port <port>]
 //! roadie --smoke <seconds> [--shot <picture.png>]
 //! roadie --shot <picture.png> --view mix --size 1180x720 --template busy
 //! ```
@@ -28,6 +29,7 @@ const PICTURE: [&str; 8] = [
 enum Command {
     Open(Option<PathBuf>),
     OfflineCheck,
+    SigninBridge { port: u16 },
     Smoke { seconds: f32, shot: Option<PathBuf> },
     Help(String),
 }
@@ -39,6 +41,22 @@ fn parse(args: impl Iterator<Item = String>) -> Command {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--offline-check" => return Command::OfflineCheck,
+            "--signin-bridge" => {
+                let mut port = roadie::host::signin_server::DEFAULT_PORT;
+                if let Some(next) = args.next() {
+                    if next == "--port" {
+                        match args.next().and_then(|p| p.parse::<u16>().ok()) {
+                            Some(p) if p > 0 => port = p,
+                            _ => {
+                                return Command::Help("--port needs a port number (1-65535)".into())
+                            }
+                        }
+                    } else {
+                        return Command::Help(format!("unknown option {next}"));
+                    }
+                }
+                return Command::SigninBridge { port };
+            }
             "--smoke" => {
                 let seconds = args
                     .next_if(|a| !a.starts_with("--"))
@@ -91,10 +109,30 @@ fn main() -> ExitCode {
             }
         },
         Command::OfflineCheck => finish(roadie::checks::offline_check),
+        Command::SigninBridge { port } => {
+            attach_console();
+            let runtime = match tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                Ok(rt) => rt,
+                Err(e) => {
+                    eprintln!("Could not start async runtime: {e}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            match runtime.block_on(roadie::host::signin_server::run_standalone(port)) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("{e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Command::Smoke { seconds, shot } => finish(|| roadie::checks::smoke(seconds, shot)),
         Command::Help(problem) => {
             attach_console();
-            eprintln!("{problem}\n\nroadie [song] | --offline-check | --smoke <seconds> [--shot <file.png>] | --shot <file.png> --view <name>");
+            eprintln!("{problem}\n\nroadie [song] | --offline-check | --signin-bridge [--port <port>] | --smoke <seconds> [--shot <file.png>] | --shot <file.png> --view <name>");
             ExitCode::from(2)
         }
     }
@@ -133,6 +171,18 @@ mod tests {
         assert!(matches!(parsed(""), Command::Open(None)));
         assert!(matches!(parsed("a.roadie.json"), Command::Open(Some(_))));
         assert!(matches!(parsed("--offline-check"), Command::OfflineCheck));
+        assert!(matches!(
+            parsed("--signin-bridge"),
+            Command::SigninBridge { port: 47621 }
+        ));
+        assert!(matches!(
+            parsed("--signin-bridge --port 48000"),
+            Command::SigninBridge { port: 48000 }
+        ));
+        assert!(matches!(
+            parsed("--signin-bridge --port 0"),
+            Command::Help(_)
+        ));
         assert!(matches!(
             parsed("--smoke 3"),
             Command::Smoke {

@@ -630,3 +630,250 @@
   min-height: var(--tap);
   font: var(--type-text);
 }
+
+/* ---------------------------------------------------------------- subscription sign-in & generative gear cards */
+.signin-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.signin-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ai-hair) 72%, transparent);
+  background: color-mix(in srgb, var(--ai-surface-deep) 68%, transparent);
+}
+.signin-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.signin-badge,
+.signin-provider {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ivory);
+  font: var(--type-dense);
+}
+.signin-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.signin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--hair) 78%, transparent);
+  background: var(--chassis-face);
+}
+.signin-sas-card,
+.signin-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--lamp) 55%, var(--hair));
+  background: color-mix(in srgb, var(--ground) 88%, var(--walnut));
+}
+.signin-kicker,
+.gear-kicker {
+  color: var(--quiet);
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.signin-sas,
+.signin-code {
+  color: var(--lamp);
+  font: 700 24px/1.1 var(--mono);
+  letter-spacing: 0.12em;
+}
+.signin-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.signin-paste {
+  width: 100%;
+  min-height: 96px;
+  padding: 10px 12px;
+  resize: vertical;
+  font: 400 14px/1.4 var(--mono);
+}
+
+.gear-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ai-hair) 78%, transparent);
+  background: var(--chassis-face);
+}
+.gear-card-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ivory);
+  text-align: left;
+  cursor: pointer;
+}
+.gear-card-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.gear-card-summary b {
+  font: var(--type-dense);
+  color: var(--ivory);
+}
+.gear-card-summary span {
+  font: var(--type-second);
+  color: var(--quiet);
+}
+.gear-card-action {
+  color: var(--ai-signal);
+  font: var(--type-dense);
+  white-space: nowrap;
+}
+.gear-delta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gear-delta-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ai-signal) 38%, var(--ai-hair));
+  background: color-mix(in srgb, var(--ai-signal) 10%, var(--ai-surface-deep));
+  color: var(--ivory);
+  font: 500 11px/1.2 var(--mono);
+}
+.gear-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--hair) 68%, transparent);
+}
+.gear-amp,
+.gear-pedals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gear-amp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gear-seg {
+  display: inline-flex;
+  border-radius: 8px;
+  border: 1px solid var(--hair);
+  overflow: hidden;
+  background: var(--low);
+}
+.gear-seg button {
+  min-height: var(--tap);
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--choice);
+  font: var(--type-second);
+  cursor: pointer;
+}
+.gear-seg button[aria-pressed='true'] {
+  background: var(--lamp);
+  color: var(--low);
+}
+.gear-sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 10px;
+}
+.gear-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--quiet);
+  font: 500 12px/1.2 var(--mono);
+}
+.gear-slider input[type='range'] {
+  width: 100%;
+  min-height: var(--tap);
+  accent-color: var(--lamp);
+}
+.gear-plaque {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--brass) 30%, var(--hair));
+  background: color-mix(in srgb, var(--low) 84%, var(--walnut));
+  color: var(--quiet);
+  font: 400 13px/1.4 var(--read);
+}
+.gear-plaque strong {
+  color: var(--ivory);
+}
+.gear-plaque a {
+  color: var(--ai-signal);
+}
+.gear-pedal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+}
+.gear-pedal {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 56px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--hair);
+  background: var(--low);
+  color: var(--choice);
+  text-align: left;
+  cursor: pointer;
+}
+.gear-pedal[data-active] {
+  border-color: color-mix(in srgb, var(--lamp) 70%, var(--hair));
+  background: var(--chassis-face-on);
+  color: var(--ivory);
+}
+.gear-pedal-top {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  font: 600 10px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+.gear-pedal b {
+  font: var(--type-dense);
+}

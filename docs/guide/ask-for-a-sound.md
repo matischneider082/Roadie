@@ -31,7 +31,19 @@ To request a tone for a song missing from [Which song?](song-tones.md#a-song-tha
 
 ## Choose who answers
 
-On first use, pick which language-model service should answer. You bring your own API key or run a local model on your computer.
+On first use, either **sign in with your own subscription** or pick an API-key / local model service.
+
+### Sign in with your subscription (no API key, no terminal)
+
+Open **Sound design → Sign in with your subscription** to use your existing **Antigravity**, **Claude**, or **ChatGPT** account via its official local CLI — Roadie never sees, copies, or stores your OAuth tokens.
+
+- **Desktop app:** Click **Sign in** beside a provider to open browser OAuth or show a copyable one-time device code, then pick a model and click **Use for Sound design**. Switch on **Allow browser sign-in bridge** to let Roadie Web (GitHub Pages, localhost, or any self-hosted deployment) pair securely over `127.0.0.1:47621` with PKCE + a matching code.
+- **Browser app:** Click **Pair with this computer**, confirm the matching code in the approval card, and design sounds over live **AG-UI** streams with interactive **Amp** and **Pedal** cards.
+- **Phone or no Desktop app:** Copy a ready-made prompt into the Antigravity, Claude, or ChatGPT app, then paste the JSON reply back to build, loudness-level, and tune the sound with interactive **Amp** and **Pedal** cards.
+
+See [Subscription bridge, AG-UI, and MCP Apps cards](../develop/subscription-bridge.md) for the open protocol and self-hosting guide.
+
+### API keys and local models
 
 | Service | What you need |
 |---|---|

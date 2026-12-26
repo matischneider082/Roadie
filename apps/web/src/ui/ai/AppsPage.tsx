@@ -15,6 +15,11 @@ const MCP_CAPABILITIES: readonly { title: string; items: readonly string[]; summ
     items: ['roadie-derivation/v1'],
     summary: 'Portable config-plus-metric profiles that lock exact rig settings and measured tone targets across sessions.',
   },
+  {
+    title: 'Interactive gear cards & AG-UI',
+    items: ['show_gear_card', 'ui://roadie/amp-card', 'ui://roadie/pedal-card', 'ui://roadie/rig-card', 'POST /v1/ag-ui'],
+    summary: 'Interactive Amp Head and Stompbox Pedal cards via MCP Apps inside Claude, ChatGPT, and Antigravity, plus live AG-UI SSE deltas.',
+  },
 ];
 
 /** AI apps cannot reach a web page. The desktop version exposes roadie-mcp and reproducible sound profiles. */

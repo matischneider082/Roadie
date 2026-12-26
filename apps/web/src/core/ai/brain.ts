@@ -8,7 +8,7 @@
 import type { Patch } from '../types/Patch';
 import { installPack, receivePack } from '../packs';
 import { Core, CoreCrash } from '../wasm';
-import type { Answer, Ask, Heard, HttpRequest, ModelInfo, Problem, ProviderInfo, SchemaMode, Service, Step } from './types';
+import type { Answer, Ask, Heard, HttpRequest, ModelInfo, Problem, ProviderInfo, Reply, SchemaMode, Service, Step } from './types';
 
 declare module '../wasm' {
   interface CoreExports {
@@ -25,6 +25,8 @@ declare module '../wasm' {
     rh_ai_hear(len: number): number;
     rh_ai_compare(len: number): number;
     rh_ai_level(len: number): number;
+    rh_ai_read_reply(len: number): number;
+    rh_ai_build_prompt(len: number): number;
     rh_samples_uninstall(len: number): number;
   }
 }
@@ -63,6 +65,10 @@ export interface Skills {
   hear(patch: Patch): { heard: Heard; words: string };
   compare(before: Patch, after: Patch): { audible: boolean; words: string };
   level(patch: Patch): Patch;
+  /** Parse, validate, and loudness-level a pasted chat-app reply JSON string. */
+  readReply(text: string): { reply: Reply } | { problem: Problem };
+  /** Format a complete sound-design prompt ready for Claude, ChatGPT, or Antigravity chat apps. */
+  buildPrompt(ask: Ask): { prompt: string };
   /** Level a sound again with the recordings it uses, once they are here. The same sound if they cannot be had. */
   withRecordings(patch: Patch): Promise<Patch>;
 }
@@ -126,6 +132,12 @@ export class LocalBrain implements Skills {
   level(patch: Patch): Patch {
     return this.#call('rh_ai_level', patch);
   }
+  readReply(text: string): { reply: Reply } | { problem: Problem } {
+    return this.#call('rh_ai_read_reply', { text });
+  }
+  buildPrompt(ask: Ask): { prompt: string } {
+    return this.#call('rh_ai_build_prompt', ask);
+  }
   async withRecordings(patch: Patch): Promise<Patch> {
     const ids = patch.layers.flatMap(({ voice }) => (voice.type === 'sampled' ? [voice.instrument] : []));
     if (ids.length === 0) return patch;
@@ -162,7 +174,9 @@ type JsonCall =
   | 'rh_ai_unreachable'
   | 'rh_ai_hear'
   | 'rh_ai_compare'
-  | 'rh_ai_level';
+  | 'rh_ai_level'
+  | 'rh_ai_read_reply'
+  | 'rh_ai_build_prompt';
 
 // ---------------------------------------------------------------- in a worker
 
@@ -183,6 +197,8 @@ const SKILLS: (keyof Skills)[] = [
   'hear',
   'compare',
   'level',
+  'readReply',
+  'buildPrompt',
   'withRecordings',
 ];
 

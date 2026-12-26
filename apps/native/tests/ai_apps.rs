@@ -826,10 +826,10 @@ fn retrieval_tools_derivation_import_and_resources_work_end_to_end() {
     let mut b = Bench::new("repro-mcp", true);
     b.introduce();
 
-    // 1. Static MCP resources work directly in roadie-mcp across all 8 URIs and reject unknown URIs.
+    // 1. Static MCP resources work directly in roadie-mcp (8 JSON + 3 MCP Apps HTML cards) and reject unknown URIs.
     let res_list = b.ask("resources/list", json!({}));
     let resources = res_list["result"]["resources"].as_array().unwrap();
-    assert_eq!(resources.len(), 8, "{res_list}");
+    assert_eq!(resources.len(), 11, "{res_list}");
     for uri in [
         "roadie://encyclopedia",
         "roadie://encyclopedia/amps",
@@ -840,6 +840,19 @@ fn retrieval_tools_derivation_import_and_resources_work_end_to_end() {
         let text = got["result"]["contents"][0]["text"].as_str().unwrap();
         let parsed: Value = serde_json::from_str(text).expect("valid JSON resource");
         assert!(parsed.is_object() || parsed.is_array(), "{uri}");
+    }
+    for uri in [
+        "ui://roadie/amp-card",
+        "ui://roadie/pedal-card",
+        "ui://roadie/rig-card",
+    ] {
+        let got = b.ask("resources/read", json!({"uri": uri}));
+        let content = &got["result"]["contents"][0];
+        assert_eq!(content["mimeType"], "text/html;profile=mcp-app", "{uri}");
+        assert!(
+            content["text"].as_str().unwrap().contains("ui/initialize"),
+            "{uri}"
+        );
     }
     let missing = b.ask("resources/read", json!({"uri": "roadie://unknown"}));
     assert_eq!(missing["error"]["code"], -32002, "{missing}");

@@ -17,8 +17,19 @@ export function ServicesPage({ designer }: { designer: DesignerState }) {
         computer.
       </p>
       <ul className="services">
+        <li>
+          <Row
+            current={Boolean(designer.subscription)}
+            aria-current={designer.subscription ? true : undefined}
+            detail="Antigravity, Claude, or ChatGPT — no API key"
+            end={designer.subscription ? 'In use' : <Icon name="right" size={18} />}
+            onClick={() => askPage.set('signin')}
+          >
+            Sign in with your subscription
+          </Row>
+        </li>
         {designer.providers.map((provider) => {
-          const inUse = designer.ready && provider.id === designer.provider.id;
+          const inUse = designer.ready && !designer.subscription && provider.id === designer.provider.id;
           return (
             <li key={provider.id}>
               <Row

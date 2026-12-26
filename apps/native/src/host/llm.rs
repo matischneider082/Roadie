@@ -9,6 +9,11 @@
 
 use super::{
     keys::{Key, KeyRing},
+    signin::{
+        self, AccountStatus, SignInFlow, SignInManager, SignInState, SubscriptionChoice,
+        SubscriptionProvider,
+    },
+    signin_server::{self, BridgeConfig, BridgeHandle, PairedSummary, PendingSummary},
     wake::Waker,
 };
 use anthropic::{
@@ -33,6 +38,7 @@ use rh_ai::{
 use rh_model::Patch;
 use std::{
     net::IpAddr,
+    path::PathBuf,
     sync::mpsc,
     thread::{self, JoinHandle},
     time::Duration,
@@ -78,6 +84,27 @@ pub enum News {
     Levelled { id: u64, sounds: Vec<Patch> },
     /// Whether this computer has a sign-in of Anthropic's own tools.
     SignIn(bool),
+    /// Latest subscription account statuses from local official CLIs.
+    Accounts(Vec<AccountStatus>),
+    /// Live sign-in flow update for Antigravity, Claude, or ChatGPT.
+    SignInFlow(SignInFlow),
+    /// Result of signing out of a subscription provider CLI.
+    SignOut {
+        provider: SubscriptionProvider,
+        result: Result<String, String>,
+    },
+    /// Current state of the localhost PKCE/SAS + AG-UI bridge.
+    Bridge(BridgeSnapshot),
+}
+
+/// Snapshot of the running (or stopped) localhost browser sign-in bridge.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BridgeSnapshot {
+    pub running: bool,
+    pub address: String,
+    pub error: Option<String>,
+    pub paired: Vec<PairedSummary>,
+    pub pending: Vec<PendingSummary>,
 }
 
 enum Order {
@@ -86,6 +113,12 @@ enum Order {
         line: Line,
         ask: Box<Ask>,
         mode: Option<SchemaMode>,
+    },
+    SubscriptionDesign {
+        id: u64,
+        choice: SubscriptionChoice,
+        ask: Box<Ask>,
+        tools_dir: Option<PathBuf>,
     },
     Cancel,
     Test {
@@ -101,6 +134,33 @@ enum Order {
         sounds: Vec<Patch>,
     },
     LookForSignIn,
+    RefreshAccounts {
+        tools_dir: Option<PathBuf>,
+    },
+    StartSignIn {
+        provider: SubscriptionProvider,
+        tools_dir: Option<PathBuf>,
+    },
+    CancelSignIn {
+        provider: SubscriptionProvider,
+    },
+    SignOut {
+        provider: SubscriptionProvider,
+        tools_dir: Option<PathBuf>,
+    },
+    BridgeSet {
+        enabled: bool,
+        tools_dir: Option<PathBuf>,
+    },
+    BridgeDecide {
+        pair_id: String,
+        approve: bool,
+        remember: bool,
+    },
+    BridgeRevoke {
+        origin: String,
+    },
+    BridgeRefresh,
 }
 
 /// The name of a service's entry in the [`KeyRing`].
@@ -180,6 +240,80 @@ impl LlmHost {
         self.send(|id| Order::Level { id, sounds })
     }
 
+    /// Ask for sounds using a signed-in local subscription CLI instead of an API key.
+    pub fn design_subscription(
+        &mut self,
+        choice: SubscriptionChoice,
+        ask: Ask,
+        tools_dir: Option<PathBuf>,
+    ) -> u64 {
+        let ask = Box::new(ask);
+        self.send(|id| Order::SubscriptionDesign {
+            id,
+            choice,
+            ask,
+            tools_dir,
+        })
+    }
+
+    /// Refresh installed/signed-in status across Antigravity, Claude, and ChatGPT.
+    pub fn refresh_accounts(&mut self, tools_dir: Option<PathBuf>) {
+        self.send(|_| Order::RefreshAccounts { tools_dir });
+    }
+
+    /// Launch official browser/device sign-in for a subscription provider.
+    pub fn start_subscription_signin(
+        &mut self,
+        provider: SubscriptionProvider,
+        tools_dir: Option<PathBuf>,
+    ) {
+        self.send(|_| Order::StartSignIn {
+            provider,
+            tools_dir,
+        });
+    }
+
+    /// Cancel an active subscription sign-in flow.
+    pub fn cancel_subscription_signin(&mut self, provider: SubscriptionProvider) {
+        self.send(|_| Order::CancelSignIn { provider });
+    }
+
+    /// Sign out via the provider's official logout subcommand.
+    pub fn sign_out_subscription(
+        &mut self,
+        provider: SubscriptionProvider,
+        tools_dir: Option<PathBuf>,
+    ) {
+        self.send(|_| Order::SignOut {
+            provider,
+            tools_dir,
+        });
+    }
+
+    /// Start or stop the localhost PKCE/SAS browser sign-in & AG-UI bridge.
+    pub fn set_bridge(&mut self, enabled: bool, tools_dir: Option<PathBuf>) {
+        self.send(|_| Order::BridgeSet { enabled, tools_dir });
+    }
+
+    /// Approve or deny a pending browser pairing request.
+    pub fn bridge_decide(&mut self, pair_id: String, approve: bool, remember: bool) {
+        self.send(|_| Order::BridgeDecide {
+            pair_id,
+            approve,
+            remember,
+        });
+    }
+
+    /// Revoke all tokens belonging to `origin`.
+    pub fn bridge_revoke(&mut self, origin: String) {
+        self.send(|_| Order::BridgeRevoke { origin });
+    }
+
+    /// Poll paired origins and pending browser approvals.
+    pub fn bridge_refresh(&mut self) {
+        self.send(|_| Order::BridgeRefresh);
+    }
+
     pub fn look_for_sign_in(&mut self) {
         self.send(|_| Order::LookForSignIn);
     }
@@ -223,6 +357,8 @@ impl Desk {
 
 async fn serve(mut inbox: orders::UnboundedReceiver<Order>, desk: Desk) {
     let mut designing: Option<Task<()>> = None;
+    let mut bridge: Option<BridgeHandle> = None;
+    let mut managers: Option<(Option<PathBuf>, SignInManager)> = None;
     while let Some(order) = inbox.recv().await {
         match order {
             Order::Design {
@@ -233,6 +369,22 @@ async fn serve(mut inbox: orders::UnboundedReceiver<Order>, desk: Desk) {
             } => {
                 hang_up(&mut designing);
                 designing = Some(tokio::spawn(design(id, line, *ask, mode, desk.clone())));
+            }
+            Order::SubscriptionDesign {
+                id,
+                choice,
+                ask,
+                tools_dir,
+            } => {
+                hang_up(&mut designing);
+                let desk = desk.clone();
+                designing = Some(tokio::spawn(async move {
+                    let result =
+                        signin::design_with_subscription(&choice, &ask, tools_dir.as_deref(), None)
+                            .await
+                            .map(|reply| (reply, SchemaMode::Schema));
+                    desk.tell(News::Designed { id, result });
+                }));
             }
             Order::Cancel => hang_up(&mut designing),
             Order::Test { id, line } => {
@@ -257,9 +409,138 @@ async fn serve(mut inbox: orders::UnboundedReceiver<Order>, desk: Desk) {
                 desk.tell(News::Levelled { id, sounds });
             }
             Order::LookForSignIn => desk.tell(News::SignIn(signed_in())),
+            Order::RefreshAccounts { tools_dir } => {
+                let desk = desk.clone();
+                tokio::spawn(async move {
+                    let accounts = signin::check_all_statuses(tools_dir.as_deref(), None).await;
+                    desk.tell(News::Accounts(accounts));
+                });
+            }
+            Order::StartSignIn {
+                provider,
+                tools_dir,
+            } => {
+                let manager = match &managers {
+                    Some((dir, mgr)) if *dir == tools_dir => mgr.clone(),
+                    _ => {
+                        let mgr = SignInManager::new(tools_dir.clone());
+                        managers = Some((tools_dir.clone(), mgr.clone()));
+                        mgr
+                    }
+                };
+                let initial = manager.start(provider, true);
+                desk.tell(News::SignInFlow(initial));
+                let desk = desk.clone();
+                tokio::spawn(async move {
+                    // Poll flow output every 250 ms until login completes, fails, or is cancelled.
+                    loop {
+                        time::sleep(Duration::from_millis(250)).await;
+                        let snap = manager.flow(provider);
+                        let done = !matches!(snap.state, SignInState::Waiting { .. });
+                        desk.tell(News::SignInFlow(snap));
+                        if done {
+                            let accounts =
+                                signin::check_all_statuses(tools_dir.as_deref(), None).await;
+                            desk.tell(News::Accounts(accounts));
+                            break;
+                        }
+                    }
+                });
+            }
+            Order::CancelSignIn { provider } => {
+                if let Some((_, mgr)) = &managers {
+                    desk.tell(News::SignInFlow(mgr.cancel(provider)));
+                }
+            }
+            Order::SignOut {
+                provider,
+                tools_dir,
+            } => {
+                let desk = desk.clone();
+                tokio::spawn(async move {
+                    let result = signin::sign_out(provider, tools_dir.as_deref(), None).await;
+                    desk.tell(News::SignOut { provider, result });
+                    let accounts = signin::check_all_statuses(tools_dir.as_deref(), None).await;
+                    desk.tell(News::Accounts(accounts));
+                });
+            }
+            Order::BridgeSet { enabled, tools_dir } => {
+                if enabled {
+                    if bridge.is_none() {
+                        match signin_server::start_bridge(BridgeConfig {
+                            port: signin_server::DEFAULT_PORT,
+                            tools_dir,
+                            ..BridgeConfig::default()
+                        })
+                        .await
+                        {
+                            Ok(handle) => bridge = Some(handle),
+                            Err(e) => {
+                                desk.tell(News::Bridge(BridgeSnapshot {
+                                    running: false,
+                                    address: format!(
+                                        "http://127.0.0.1:{}",
+                                        signin_server::DEFAULT_PORT
+                                    ),
+                                    error: Some(format!(
+                                        "Could not start bridge on 127.0.0.1:{}: {e}",
+                                        signin_server::DEFAULT_PORT
+                                    )),
+                                    paired: Vec::new(),
+                                    pending: Vec::new(),
+                                }));
+                                continue;
+                            }
+                        }
+                    }
+                } else if let Some(handle) = bridge.take() {
+                    handle.stop();
+                }
+                desk.tell(News::Bridge(bridge_snapshot(bridge.as_ref())));
+            }
+            Order::BridgeDecide {
+                pair_id,
+                approve,
+                remember,
+            } => {
+                if let Some(handle) = &bridge {
+                    if approve {
+                        handle.approve_pending(&pair_id, remember);
+                    } else {
+                        handle.deny_pending(&pair_id);
+                    }
+                }
+                desk.tell(News::Bridge(bridge_snapshot(bridge.as_ref())));
+            }
+            Order::BridgeRevoke { origin } => {
+                if let Some(handle) = &bridge {
+                    handle.revoke_origin(&origin);
+                }
+                desk.tell(News::Bridge(bridge_snapshot(bridge.as_ref())));
+            }
+            Order::BridgeRefresh => {
+                desk.tell(News::Bridge(bridge_snapshot(bridge.as_ref())));
+            }
         }
     }
+    if let Some(handle) = bridge.take() {
+        handle.stop();
+    }
     // The program is closing. Whatever is still running is dropped with the runtime.
+}
+
+/// Build a UI-friendly snapshot of the optional localhost bridge handle.
+fn bridge_snapshot(bridge: Option<&BridgeHandle>) -> BridgeSnapshot {
+    match bridge {
+        Some(handle) => BridgeSnapshot {
+            running: true,
+            address: handle.address(),
+            error: None,
+            paired: handle.paired_origins(),
+            pending: handle.pending_pairings(),
+        },
+        None => BridgeSnapshot::default(),
+    }
 }
 
 /// Dropping a request closes its connection, so the service stops working on it.

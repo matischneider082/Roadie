@@ -15,6 +15,7 @@ pub(super) mod parts;
 mod roadie;
 mod seen;
 mod service;
+mod signin;
 mod staged;
 #[cfg(test)]
 mod tests;
@@ -83,6 +84,8 @@ pub struct AskPanel {
     /// Give the typed key to Windows after this frame.
     save_key: bool,
     guide: apps::Guide,
+    /// Next UI clock timestamp when the running browser bridge should be polled.
+    bridge_poll_at: f64,
     /// In the last frame.
     page: Option<AskPage>,
     /// The page from which the player went to the AI apps.
@@ -109,6 +112,7 @@ impl Default for AskPanel {
             forms: Default::default(),
             save_key: false,
             guide: Default::default(),
+            bridge_poll_at: 0.0,
             page: None,
             before_apps: AskPage::Services,
             in_use: None,
@@ -205,6 +209,10 @@ impl AskPanel {
             AskPage::Service if seen.who.id == Provider::Claude && seen.signed_in.is_none() => {
                 deeds.push(Deed::LookForSignIn)
             }
+            AskPage::SignIn => {
+                deeds.push(Deed::RefreshAccounts);
+                deeds.push(Deed::BridgeRefresh);
+            }
             AskPage::Models if *seen.models == Lookup::NotYet => deeds.push(Deed::LookForModels),
             _ => {}
         }
@@ -257,6 +265,7 @@ impl AskPanel {
                         match page {
                             AskPage::Ask | AskPage::Roadie => {}
                             AskPage::Services => self.services_page(ui, seen, deeds),
+                            AskPage::SignIn => self.signin_page(ui, seen, deeds),
                             AskPage::Service => self.service_page(ui, seen, deeds),
                             AskPage::Models => self.models_page(ui, seen, deeds),
                             AskPage::Apps => self.apps_page(ui, seen, studio, deeds),
@@ -285,13 +294,17 @@ impl AskPanel {
         }
         let mut right = close.left() - 8.0;
         if page == AskPage::Ask {
-            let name = words::short_name(seen.who);
+            let (name, target) = if let Some(sub) = seen.subscription {
+                (sub.provider.name(), AskPage::SignIn)
+            } else {
+                (words::short_name(seen.who), AskPage::Service)
+            };
             let says = format!("{name} answers. Change that");
             let button = Button::new(name).says(&says);
             let wide = button.size(ui).x;
             let place = Rect::from_center_size(pos2(right - wide / 2.0, y), vec2(wide, 48.0));
             if button.at(ui, place).clicked() {
-                deeds.push(Deed::Go(AskPage::Service));
+                deeds.push(Deed::Go(target));
             }
             right = place.left();
         }
@@ -299,6 +312,7 @@ impl AskPanel {
             AskPage::Roadie => "Roadie",
             AskPage::Ask => "Sound design",
             AskPage::Services => "Who should answer?",
+            AskPage::SignIn => "Sign in",
             AskPage::Service => seen.who.name,
             AskPage::Models => "Choose a model",
             AskPage::Apps => PAGE,
@@ -381,6 +395,30 @@ impl AskPanel {
             Deed::Test => studio.ai_test(),
             Deed::LookForModels => studio.ai_load_models(),
             Deed::Allow(on) => studio.allow_agents(on),
+            Deed::RefreshAccounts => studio.ai_refresh_accounts(),
+            Deed::StartSubSignIn(provider) => studio.ai_start_subscription_signin(provider),
+            Deed::CancelSubSignIn(provider) => studio.ai_cancel_subscription_signin(provider),
+            Deed::SubSignOut(provider) => studio.ai_signout_subscription(provider),
+            Deed::UseSubscription(choice) => {
+                studio.ai_use_subscription(choice.map(|(provider, model)| {
+                    crate::host::signin::SubscriptionChoice { provider, model }
+                }));
+            }
+            Deed::SubModel(model) => studio.ai_set_subscription_model(&model),
+            Deed::BridgeToggle(on) => studio.ai_set_signin_bridge(on),
+            Deed::BridgeRefresh => studio.ai_bridge_refresh(),
+            Deed::BridgeDecide {
+                pair_id,
+                approve,
+                remember,
+            } => studio.ai_bridge_decide(pair_id, approve, remember),
+            Deed::BridgeRevoke(origin) => studio.ai_bridge_revoke(origin),
+            Deed::ConnectMcp(file, entry) => {
+                match crate::studio::agents::connect_mcp_json(&file, &entry) {
+                    Ok(msg) => self.guide.connected = Some(Ok(msg)),
+                    Err(err) => self.guide.connected = Some(Err(err)),
+                }
+            }
             Deed::Page(address) => ui.ctx().open_url(OpenUrl::new_tab(address)),
             Deed::ShowFile(file) => studio.show_in_folder(&file),
         }
@@ -442,7 +480,7 @@ impl AskPanel {
             } else {
                 AskPage::Roadie
             }),
-            AskPage::Service => Some(AskPage::Services),
+            AskPage::Service | AskPage::SignIn => Some(AskPage::Services),
             AskPage::Models => Some(AskPage::Service),
             AskPage::Apps => Some(self.before_apps),
         }

@@ -446,6 +446,15 @@ pub struct AiSettings {
     pub services: Vec<Service>,
     /// Ask Claude with the sign-in of Anthropic's own tools instead of a key.
     pub sign_in: bool,
+    /// Optional subscription-backed CLI selection (Antigravity, Claude, ChatGPT).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subscription: Option<crate::host::signin::SubscriptionChoice>,
+    /// Expose the origin-bound PKCE/SAS sign-in & AG-UI bridge on `127.0.0.1:47621`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub signin_bridge: bool,
+    /// Web origins the player chose to remember for the localhost sign-in bridge.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub trusted_origins: Vec<String>,
     /// How each service was last asked for its answer, because some do not understand the usual way.
     pub formats: Vec<(Service, SchemaMode)>,
     /// Let AI apps on this computer change sounds.

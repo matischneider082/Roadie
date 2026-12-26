@@ -10,6 +10,7 @@
 //! * [`instruments`]: loads recordings of real instruments.
 //! * [`wake`]: lets those threads wake a sleeping UI.
 //! * [`llm`]: asks language-model services for sounds. [`keys`]: has the system keep their keys.
+//! * [`signin`]: runs official local CLIs for subscription sign-in. [`signin_server`]: localhost PKCE/SAS bridge.
 //! * [`agent`]: lets AI apps on this computer reach the running app.
 //! * [`system`]: the rest of what differs between Windows, macOS and Linux.
 //! * [`jam`]: lets guests into a live session from their browsers.
@@ -26,6 +27,8 @@ pub mod jam;
 pub mod keys;
 pub mod llm;
 pub mod midi;
+pub mod signin;
+pub mod signin_server;
 pub mod system;
 pub mod timing;
 pub mod wake;

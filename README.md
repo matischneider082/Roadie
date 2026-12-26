@@ -16,7 +16,7 @@ A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, 
 - **Tune** with a MIDI guitar's own pitch sensors or any microphone and audio input.
 - **[Roadie](docs/guide/ask-for-a-sound.md)** answers guide questions, plays backing and adjusts the mix locally. Sound design can use a model you choose.
 - **[Move the panels and controls](docs/guide/play-and-change-sounds.md#move-panels-and-reset-the-layout)** and **[share a short video or GIF](docs/guide/play-and-change-sounds.md#share-a-video-or-gif)** of the neck or keys. Desktop clip export uses FFmpeg.
-- **Design a sound** [in your own words](docs/guide/ask-for-a-sound.md), or connect **Claude Code**, **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code** through [`roadie-mcp`](docs/guide/let-an-ai-app-do-it.md) (26 local tools and 8 `roadie://` resources).
+- **Design a sound** [in your own words](docs/guide/ask-for-a-sound.md) using your **Antigravity**, **Claude**, or **ChatGPT** subscription (zero-terminal sign-in, open-source PKCE/SAS bridge + **AG-UI** SSE stream for self-hosted web instances, and copy/paste fallback on phones), or connect **Claude Code**, **Codex (ChatGPT)**, **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code** via 1-click setup through [`roadie-mcp`](docs/guide/let-an-ai-app-do-it.md) (27 local tools, 11 resources, and interactive **MCP Apps** Amp & Pedal cards inside Claude, ChatGPT and Antigravity).
 - **Play on any screen, or with friends** who [join from a link](docs/guide/live-sessions.md) in their browser — on laptops, tablets and phones, or paired as a companion stage controller (`Pedals`, `Shortcuts`, `XY Pad`).
 
 ## Get it
