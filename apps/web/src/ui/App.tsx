@@ -15,7 +15,7 @@
  * For a guest in somebody else's song it is slimmer: the people stand beside the views, and what guests cannot
  * have is left out. What they see before and after is in jam/Door.tsx.
  */
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import './tokens.css';
 import './App.css';
 import { isControllerMode } from '../core/jam';
@@ -46,15 +46,24 @@ import { SongsSheet } from './songs/SongsSheet';
 import { askPanel } from './store';
 
 /** Lazily loaded secondary views to keep initial Play load fast. */
-const loadArrange = () => import('./arrange/ArrangeView');
-const loadMix = () => import('./mix/MixView');
-const loadTuner = () => import('./tuner/TunerView');
-const ArrangeView = lazy(async () => ({ default: (await loadArrange()).ArrangeView }));
-const MixView = lazy(async () => ({ default: (await loadMix()).MixView }));
-const TunerView = lazy(async () => ({ default: (await loadTuner()).TunerView }));
+const [ArrangeView, loadArrange] = ahead(async () => (await import('./arrange/ArrangeView')).ArrangeView);
+const [MixView, loadMix] = ahead(async () => (await import('./mix/MixView')).MixView);
+const [TunerView, loadTuner] = ahead(async () => (await import('./tuner/TunerView')).TunerView);
 const AskPanel = lazy(async () => ({ default: (await import('./ai/AskPanel')).AskPanel }));
 const ControllerView = lazy(async () => ({ default: (await import('./controller')).ControllerView }));
 const GuitarShowroom = lazy(async () => ({ default: (await import('./showroom')).GuitarShowroom }));
+
+/**
+ * Like `lazy`, and the second part fetches it before it is wanted. What is there by then is shown at once: React would
+ * otherwise leave the place empty for a moment, and a finger that is quick would touch nothing.
+ */
+function ahead(load: () => Promise<ComponentType>): [ComponentType, () => Promise<unknown>] {
+  let ready: { default: ComponentType } | undefined;
+  const fetch = async () => (ready = { default: await load() });
+  // React takes the answer of this one within the call.
+  const now = { then: (done: (view: typeof ready) => void) => done(ready) } as unknown as ReturnType<typeof fetch>;
+  return [lazy(() => (ready ? now : fetch())), fetch];
+}
 
 /** Top-level application frame switching cleanly between desktop, tablet, and phone workstation shells. */
 export function App() {
