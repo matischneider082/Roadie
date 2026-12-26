@@ -116,6 +116,7 @@ impl Band {
             app: "test".into(),
             makes_sound: true,
             ticket: None,
+            controller: false,
         }
     }
 
@@ -1313,4 +1314,111 @@ fn an_ai_app_of_the_host_leaves_a_guest_in_peace() {
     }
     let theirs: Project = serde_json::from_value(copy["project"].clone()).unwrap();
     assert_eq!(&theirs, &band.studio().view().project);
+}
+
+/// A companion controller joins without claiming a track and drives the host's live rig and tuner.
+#[test]
+fn a_companion_controller_controls_the_hosts_rig_without_a_track() {
+    let mut band = Band::new("controller");
+    band.studio().dispatch(Action::NewProject {
+        template: Template::SlowSoul,
+    });
+    let tracks_before = band.studio().view().project.tracks.len();
+    let second_track = band.studio().view().project.tracks[1].id;
+
+    let mut pad = band.connect();
+    let hello = Hello {
+        controller: true,
+        makes_sound: false,
+        ..band.hello("iPad")
+    };
+    pad.say(&GuestMsg::Hello(hello));
+    band.until("controller knock", &mut [&mut pad], |s, _| {
+        s.jam().waiting().iter().any(|k| k.controller)
+    });
+    let knock = band.studio().jam().waiting()[0].clone();
+    assert!(knock.controller);
+    band.studio().let_in(knock.id);
+    let welcome = band.welcome(&mut pad);
+
+    // No player track created; seat has Rights::Control and track: None.
+    assert_eq!(band.studio().view().project.tracks.len(), tracks_before);
+    let seat = band.studio().jam().player(welcome.you).unwrap();
+    assert_eq!((seat.rights, seat.track, seat.makes_sound), (Rights::Control, None, false));
+
+    // Controller arms the second track, stomps Echo, and opens the tuner on the host.
+    pad.say(&GuestMsg::Wish {
+        id: 1,
+        action: Action::ArmTrack {
+            track: second_track,
+        },
+    });
+    pad.say(&GuestMsg::Wish {
+        id: 2,
+        action: Action::RunRemote {
+            command: RemoteCommand::Stomp5,
+        },
+    });
+    pad.say(&GuestMsg::Wish {
+        id: 3,
+        action: Action::SetTuner { open: true },
+    });
+    // Host-only action is still refused.
+    pad.say(&GuestMsg::Wish {
+        id: 4,
+        action: Action::LoadProject { json: "{}".into() },
+    });
+
+    band.until("answers", &mut [&mut pad], |_, guests| {
+        guests[0]
+            .inbox
+            .iter()
+            .filter(|m| matches!(m, HostMsg::Answer { .. }))
+            .count()
+            >= 4
+    });
+
+    assert_eq!(band.studio().view().armed, Some(second_track));
+    assert!(band.studio().view().tuner);
+    let track = band
+        .studio()
+        .view()
+        .project
+        .tracks
+        .iter()
+        .find(|t| t.id == second_track)
+        .unwrap();
+    assert!(track.patch.bypass.echo);
+
+    // Refused wish got an error answer; allowed wishes succeeded.
+    for id in [1, 2, 3] {
+        assert!(pad.inbox.iter().any(|m| matches!(
+            m,
+            HostMsg::Answer {
+                id: got,
+                refused: None
+            } if *got == id
+        )));
+    }
+    assert!(pad.inbox.iter().any(|m| matches!(
+        m,
+        HostMsg::Answer {
+            id: 4,
+            refused: Some(rh_jam::Refusal {
+                why: rh_jam::Why::HostOnly,
+                ..
+            })
+        }
+    )));
+
+    // Changes to armed track and tuner arrived in the delta edits.
+    band.pass(Duration::from_millis(120), &mut [&mut pad]);
+    let mut copy = json!({ "project": welcome.project, "view": welcome.view });
+    for message in &pad.inbox {
+        if let HostMsg::Change(change) = message {
+            assert!(rh_jam::delta::apply(&mut copy, &change.edits).is_ok());
+        }
+    }
+    assert_eq!(copy["view"]["armed"], json!(second_track));
+    assert_eq!(copy["view"]["tuner"], json!(true));
 }

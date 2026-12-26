@@ -122,6 +122,16 @@ impl Invitation {
             ..self
         }
     }
+
+    /// Open the page directly into companion controller pairing.
+    pub fn for_controller(self) -> Self {
+        let address = format!("{}&mode=controller", self.address);
+        Self {
+            code: QrCode::of(&address),
+            address,
+            ..self
+        }
+    }
 }
 
 /// Without the secret, for logs.
@@ -171,6 +181,8 @@ pub struct Knock {
     pub id: u64,
     pub name: String,
     pub since: Instant,
+    /// True when the device asked to connect as a companion controller.
+    pub controller: bool,
 }
 
 /// A guest who has been let in.
@@ -378,17 +390,28 @@ impl Studio {
         }
     }
 
-    /// Let somebody in who is waiting, with [`Jam::newcomers_may`]. They get a track of their own.
+    /// Let somebody in who is waiting, granting [`Rights::Control`] when they knocked as a controller.
     pub fn let_in(&mut self, knock: u64) {
         let Some(ticket) = random() else { return };
-        // The track follows with [`Event::NeedsTrack`], unless they come back to the one they had.
+        let is_controller = self
+            .jam
+            .knocks
+            .iter()
+            .any(|k| k.id == knock && k.controller);
+        // The track follows with [`Event::NeedsTrack`], unless they are a controller or come back to the one they had.
         let (track, view) = (None, self.session.view());
         let entry = Entry {
             ticket,
             track,
             view,
         };
-        let result = self.with_host(|host, now| host.let_in(now, knock, entry));
+        let result = self.with_host(|host, now| {
+            if is_controller {
+                host.let_in_as(now, knock, entry, Rights::Control)
+            } else {
+                host.let_in(now, knock, entry)
+            }
+        });
         if let Some(Err(rh_jam::Problem::Full)) = result {
             // They go on waiting, so they stay in the list.
             self.notify("The session is full. Remove somebody first.");
@@ -576,6 +599,7 @@ impl Studio {
                 id: knock.conn,
                 name: knock.name,
                 since: Instant::now(),
+                controller: knock.controller,
             }),
             Event::KnockGone { conn } => self.jam.knocks.retain(|k| k.id != conn),
             Event::Back { conn, .. } => self.let_in(conn),
@@ -860,6 +884,20 @@ fn deed(action: &Action) -> Option<&'static str> {
         }
         Action::Undo => "undid the last step",
         Action::Redo => "redid a step",
+        Action::RunRemote { command } => match command {
+            RemoteCommand::Stomp1
+            | RemoteCommand::Stomp2
+            | RemoteCommand::Stomp3
+            | RemoteCommand::Stomp4
+            | RemoteCommand::Stomp5
+            | RemoteCommand::Stomp6 => "switched a pedal",
+            RemoteCommand::NextSound | RemoteCommand::PrevSound => "chose another sound",
+            RemoteCommand::Capture | RemoteCommand::Record => "recorded something",
+            RemoteCommand::ToggleCycle => "changed the cycle",
+            RemoteCommand::ToggleClick => "changed the click",
+            RemoteCommand::Undo => "undid the last step",
+            _ => return None,
+        },
         _ => return None,
     })
 }

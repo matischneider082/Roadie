@@ -1,6 +1,6 @@
 use super::*;
 use crate::fixtures;
-use rh_model::{Cycle, Hearing, NoteId, PerfEvent, TransportState};
+use rh_model::{Cycle, Hearing, NoteId, PerfEvent, RemoteCommand, TransportState};
 use std::net::Ipv4Addr;
 
 const SECRET: [u8; 16] = [7; 16];
@@ -25,14 +25,20 @@ struct Player {
 }
 
 fn hello(secret: &str, name: &str, ticket: Option<&str>) -> String {
+    hello_as(secret, name, ticket, false)
+}
+
+/// Build a JSON hello message with an optional companion-controller flag.
+fn hello_as(secret: &str, name: &str, ticket: Option<&str>, controller: bool) -> String {
     let hello = GuestMsg::Hello(Hello {
         protocol: PROTOCOL,
         secret: Hidden(secret.into()),
         name: name.into(),
         sound: Some("velvet-room".into()),
         app: "test".into(),
-        makes_sound: true,
+        makes_sound: !controller,
         ticket: ticket.map(|t| Hidden(t.into())),
+        controller,
     });
     serde_json::to_string(&hello).unwrap()
 }
@@ -266,6 +272,7 @@ fn nobody_gets_in_without_the_hosts_yes() {
         name: "Ana".into(),
         sound: Some("velvet-room".into()),
         makes_sound: true,
+        controller: false,
     };
     assert_eq!(stage.events(), [Event::Knock(knock.clone())]);
     assert_eq!(stage.host.knocks(), [knock]);
@@ -1194,4 +1201,163 @@ fn a_connection_that_is_stuck_is_given_up_and_the_others_never_notice() {
     );
     assert_eq!(stage.host.players()[1].link, LinkQuality::Away);
     stage.come_back(ana);
+}
+
+#[test]
+fn a_controller_requires_host_approval_takes_no_track_and_stays_silent() {
+    let mut stage = Stage::new();
+    let conn = stage.connect();
+    // Even if a hostile controller claims makesSound: true, the host forces silent.
+    let raw = serde_json::json!({
+        "type": "hello",
+        "protocol": PROTOCOL,
+        "secret": Secret::new(SECRET).to_text(),
+        "name": "iPad",
+        "sound": "velvet-room",
+        "app": "test",
+        "makesSound": true,
+        "ticket": null,
+        "controller": true
+    })
+    .to_string();
+    stage.say(conn, &raw);
+    let knock = Knock {
+        conn,
+        name: "iPad".into(),
+        sound: None,
+        makes_sound: false,
+        controller: true,
+    };
+    assert_eq!(stage.events(), [Event::Knock(knock)]);
+
+    // Approving via let_in_as grants Rights::Control with no player track and no NeedsTrack event.
+    let entry = Entry {
+        ticket: [9; 16],
+        track: Some(2),
+        view: &stage.view,
+    };
+    let id = stage
+        .host
+        .let_in_as(stage.now, conn, entry, Rights::Control)
+        .unwrap();
+    let events = stage.events();
+    assert!(!events.iter().any(|e| matches!(e, Event::NeedsTrack { .. })));
+    let pad = stage
+        .host
+        .players()
+        .into_iter()
+        .find(|p| p.id == id)
+        .unwrap();
+    assert_eq!((pad.rights, pad.track, pad.makes_sound), (Rights::Control, None, false));
+
+    // Hostile MakesSound and Notes from a controller are ignored.
+    let fake_player = Player { conn, id, track: 1 };
+    stage.send(fake_player, &GuestMsg::MakesSound { on: true });
+    stage.play(fake_player, &[on(1), off(1)]);
+    assert_eq!(stage.engine(), []);
+    assert!(!stage.host.players()[1].makes_sound);
+
+    // Controller wishes for rig/transport succeed; destructive ones are refused.
+    stage.send(
+        fake_player,
+        &GuestMsg::Wish {
+            id: 1,
+            action: Action::RunRemote {
+                command: RemoteCommand::Stomp2,
+            },
+        },
+    );
+    stage.send(
+        fake_player,
+        &GuestMsg::Wish {
+            id: 2,
+            action: Action::ArmTrack { track: 2 },
+        },
+    );
+    stage.send(
+        fake_player,
+        &GuestMsg::Wish {
+            id: 3,
+            action: Action::LoadProject { json: "{}".into() },
+        },
+    );
+    let wishes: Vec<(u32, Action)> = stage
+        .events()
+        .into_iter()
+        .filter_map(|e| match e {
+            Event::Wish { id, action, .. } => Some((id, action)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        wishes,
+        [
+            (
+                1,
+                Action::RunRemote {
+                    command: RemoteCommand::Stomp2
+                }
+            ),
+            (2, Action::ArmTrack { track: 2 }),
+        ]
+    );
+    let (sent, _) = stage.sent(conn);
+    assert!(sent.iter().any(|m| matches!(
+        m,
+        HostMsg::Answer {
+            id: 3,
+            refused: Some(Refusal {
+                why: Why::HostOnly,
+                ..
+            })
+        }
+    )));
+}
+
+#[test]
+fn a_hostile_client_cannot_self_escalate_to_controller() {
+    let mut stage = Stage::new();
+    // 1. Plain let_in never grants Control even if Hello set controller: true.
+    let conn = stage.connect();
+    stage.say(
+        conn,
+        &hello_as(&Secret::new(SECRET).to_text(), "Sneaky", None, true),
+    );
+    let id = stage.let_in(conn, Some(2)).unwrap();
+    let seat = stage
+        .host
+        .players()
+        .into_iter()
+        .find(|p| p.id == id)
+        .unwrap();
+    assert_eq!(seat.rights, Rights::Play);
+
+    // 2. A returning Play seat cannot upgrade itself to Control by setting controller: true.
+    stage.host.disconnect(stage.now, conn);
+    let ticket = Secret::new([conn as u8; 16]).to_text();
+    let conn2 = stage.connect();
+    stage.say(conn2, &hello_as("", "Sneaky", Some(&ticket), true));
+    stage.let_in(conn2, None).unwrap();
+    let seat = stage
+        .host
+        .players()
+        .into_iter()
+        .find(|p| p.id == id)
+        .unwrap();
+    assert_eq!(seat.rights, Rights::Play);
+
+    // 3. Even if settings.rights is Control, plain let_in falls back to Play (never auto-grants Control).
+    stage.host.set_settings(JamSettings {
+        rights: Rights::Control,
+        ..JamSettings::default()
+    });
+    let conn3 = stage.knock("Newcomer");
+    let id3 = stage.let_in(conn3, Some(3)).unwrap();
+    let newcomer = stage
+        .host
+        .players()
+        .into_iter()
+        .find(|p| p.id == id3)
+        .unwrap();
+    assert_eq!(newcomer.rights, Rights::Play);
 }

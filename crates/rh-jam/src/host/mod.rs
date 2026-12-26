@@ -37,6 +37,8 @@ pub struct Knock {
     /// The sound they would like, by `Patch::id`. Not checked against the catalogue.
     pub sound: Option<String>,
     pub makes_sound: bool,
+    /// True when the device asked to pair as a companion controller.
+    pub controller: bool,
 }
 
 /// What the app has to do. Fetch with [`Host::next_event`] until there is none.
@@ -273,7 +275,11 @@ impl Host {
     pub fn set_rights(&mut self, player: PlayerId, rights: Rights) {
         self.change_seat(player, |seat| {
             seat.rights = rights;
-            rights == Rights::Listen
+            if rights == Rights::Control {
+                seat.track = None;
+                seat.makes_sound = false;
+            }
+            !rights.plays_notes()
         });
         self.ask_for_track(player);
     }
@@ -361,7 +367,7 @@ impl Host {
 
     fn ask_for_track(&mut self, player: PlayerId) {
         let needs = |s: &&Seat| {
-            s.id == player && s.conn.is_some() && s.track.is_none() && s.rights >= Rights::Play
+            s.id == player && s.conn.is_some() && s.track.is_none() && s.rights.plays_notes()
         };
         if let Some(seat) = self.seats.iter().find(needs) {
             self.events.push_back(Event::NeedsTrack {

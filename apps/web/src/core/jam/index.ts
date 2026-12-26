@@ -51,6 +51,8 @@ export type JamWhy =
 export interface JamMay {
   /** Be heard by the others. */
   readonly play: boolean;
+  /** Control the host's rig, pedalboard and transport as a companion controller. */
+  readonly control: boolean;
   /** Start, stop and move the playhead, for everybody. */
   readonly transport: boolean;
   readonly record: boolean;
@@ -90,25 +92,41 @@ export interface Jam {
   readonly mode: 'rightAway' | 'oneLoopLater';
   /** Where this guest's notes sound: in this browser too, or only at the host's computer. */
   readonly sound: 'here' | 'atTheHost';
+  /** True when pairing as a companion controller or admitted with `control` rights. */
+  readonly controller: boolean;
   /** `join` will ask the host. False while in, and without the whole link. */
   readonly canAsk: boolean;
-  /** Ask to be let in under this name. Call it from a tap: it starts the sound as well. */
-  join(name: string): void;
+  /** Ask to be let in under this name. Call it from a tap: it starts the sound unless joining as a controller. */
+  join(name: string, options?: { controller?: boolean }): void;
   /** Leave for good. While waiting it takes back the question. */
   leave(): void;
 }
 
 /** What `crates/rh-jam/src/rights.rs` will say yes to. */
 export function mayDo(state: JamState, me: JamPlayer | null, settings: JamSettings): JamMay {
-  const play = state === 'joined' && me !== null && !me.muted && me.rights !== 'listen';
+  const active = state === 'joined' && me !== null && !me.muted;
+  const control = active && me.rights === 'control';
+  const play = active && (me.rights === 'play' || me.rights === 'change');
   const song = play && me.rights === 'change';
-  const transport = play && settings.everyoneTransport;
-  return { play, transport, record: transport && song, song, track: (id) => song || (play && me.track === id) };
+  const transport = control || (play && settings.everyoneTransport);
+  const record = control || (transport && song);
+  return {
+    play,
+    control,
+    transport,
+    record,
+    song,
+    track: (id) => control || song || (play && me.track === id),
+  };
 }
 
 /** What the host has allowed, whether or not it works at this moment. */
 export const granted = (me: JamPlayer | null, settings: JamSettings): JamMay =>
   mayDo('joined', me && { ...me, muted: false }, settings);
+
+/** True when this session is running in companion controller mode (granted `control` rights). */
+export const isControllerMode = (jam: Jam | null): boolean =>
+  jam !== null && (jam.me ? jam.me.rights === 'control' : jam.rights === 'control');
 
 /** This browser makes no sound: what the guest plays is heard at the host's computer. */
 export const isSilent = (jam: Jam | null): boolean => jam?.sound === 'atTheHost';

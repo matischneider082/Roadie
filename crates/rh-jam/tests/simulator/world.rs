@@ -610,13 +610,13 @@ impl World {
         };
         let players = self.host.players();
         let who = players.iter().find(|p| p.id == player).expect("somebody");
-        assert!(!who.muted && who.rights >= Rights::Play);
+        assert!(!who.muted && who.rights != Rights::Listen);
         let (before, was_playing) = (project.clone(), self.session.playing);
         let cmds = self.session.dispatch(action.clone());
         let after = &self.session.view.project;
         let moved = self.session.seek.is_some() || self.session.playing != was_playing;
         assert!(
-            !moved || self.host.settings().everyone_transport,
+            !moved || who.rights == Rights::Control || self.host.settings().everyone_transport,
             "{action:?}"
         );
         if who.rights == Rights::Play {

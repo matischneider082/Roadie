@@ -43,6 +43,8 @@ impl Host {
                 }
             }
             GuestMsg::MakesSound { on } => {
+                // Controllers always stay silent regardless of what the client sends.
+                let on = on && self.seat(player).is_some_and(|s| s.rights != Rights::Control);
                 if let Some(seat) = self.seat_mut(player).filter(|s| s.makes_sound != on) {
                     seat.makes_sound = on;
                     self.players_changed();
@@ -82,7 +84,7 @@ impl Host {
     ) {
         let allowed = self
             .seat(player)
-            .is_some_and(|s| !s.muted && s.rights >= Rights::Play && s.track == Some(track));
+            .is_some_and(|s| !s.muted && s.rights.plays_notes() && s.track == Some(track));
         // Not an offence: they may not have heard yet that something has changed. Whatever they were
         // holding ended when it did.
         if !allowed || !project.tracks.iter().any(|t| t.id == track) {

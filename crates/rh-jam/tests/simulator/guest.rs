@@ -133,6 +133,7 @@ impl Guest {
             app: "simulator".into(),
             makes_sound: true,
             ticket: self.ticket.clone(),
+            controller: false,
         };
         serde_json::to_string(&GuestMsg::Hello(hello)).unwrap()
     }

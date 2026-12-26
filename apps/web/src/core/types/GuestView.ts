@@ -9,4 +9,12 @@ export type GuestView = { canUndo: boolean, canRedo: boolean, undoLabel: string,
 /**
  * The host's take in progress.
  */
-recording: RecordingPreview | null, };
+recording: RecordingPreview | null, 
+/**
+ * The track armed on the host's rig, mirrored by companion controllers.
+ */
+armed: number | null, 
+/**
+ * Whether the host's tuner is currently open.
+ */
+tuner: boolean, };
