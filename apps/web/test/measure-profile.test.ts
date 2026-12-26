@@ -198,7 +198,7 @@ describe('portable derivations', () => {
     ).toThrow();
     for (const bad of [
       { ...profile, model: 'missing' },
-      { ...profile, family: 'strings' },
+      { ...profile, family: 'kazoo' },
       { ...profile, matchedRig: { ...profile.matchedRig, amp: 'nope' } },
       { ...profile, finish: { ...profile.finish, grain: 'bad' } },
       { ...patch, category: 'bad' },
@@ -338,12 +338,17 @@ describe('browser capture', () => {
 });
 
 describe('showroom families', () => {
-  it('builds sixteen distinct non-guitar indexed meshes with complete finite attributes', () => {
+  it('builds twenty-three distinct non-guitar indexed meshes with complete finite attributes', () => {
     // Check the exact non-guitar set independently from the ten legacy silhouettes.
     const models = SHOWCASE_MODELS.filter((model) => !GUITARS.some((g) => g.id === model));
     expect(models).toEqual([
       'bass',
+      'violin',
+      'viola',
+      'cello',
       'uprightBass',
+      'flute',
+      'vibraphone',
       'drumKit',
       'grandPiano',
       'stagePiano',
@@ -356,6 +361,8 @@ describe('showroom families', () => {
       'cab2x12',
       'cabStack',
       'studioMic',
+      'mutedTrumpet',
+      'drumMachine',
       'signalDirect',
       'pedalFx',
     ]);
@@ -387,11 +394,13 @@ describe('showroom families', () => {
       }
       expect(error, model).toBeLessThan(0.00001);
       expect([0, 1, 2].every((i) => extrema[i + 3]! > extrema[i]!)).toBe(true);
-      if (model === 'bass' || model === 'uprightBass') expect(m.strings).toHaveLength(model === 'bass' ? 5 : 4);
+      if (model === 'bass') expect(m.strings).toHaveLength(5);
+      if (['violin', 'viola', 'cello', 'uprightBass'].includes(model)) expect(m.strings, model).toHaveLength(4);
       counts.add(n);
       bounds.add(extrema.map((n) => n.toFixed(2)).join());
     }
-    expect(counts.size).toBe(16);
-    expect(bounds.size).toBe(16);
+    // The three smaller viols are one plan in three proportions, and a mute is all that tells one trumpet from the other.
+    expect(counts.size).toBeGreaterThanOrEqual(21);
+    expect(bounds.size).toBe(23);
   });
 });

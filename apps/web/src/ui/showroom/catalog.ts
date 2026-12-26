@@ -1,9 +1,10 @@
 import catalog from '../../../../../crates/rh-dsp/presets/encyclopedia.json';
 import { plain } from '../play/findSongs';
 import type { Archetype, RGB } from './guitars';
+import type { OrchestraModel } from './orchestra';
 
 // Keep the mesh and playback references separate because several instruments share one sample set.
-export type InstrumentFamily = 'guitar' | 'bass' | 'drums' | 'keyboard' | 'trumpet' | 'saxophone';
+export type InstrumentFamily = 'guitar' | 'bass' | 'drums' | 'keyboard' | 'strings' | 'trumpet' | 'saxophone' | 'flute';
 export type FxGroup = 'dirt' | 'comp' | 'echo' | 'space' | 'motion';
 export type SourceRef = { label: string; url: string };
 
@@ -24,7 +25,9 @@ interface Entry<Stat extends string> {
 
 export interface InstrumentEntry extends Entry<'output' | 'sustain' | 'brightness' | 'attack' | 'warmth'> {
   family: InstrumentFamily;
-  model: Archetype | 'bass' | 'uprightBass' | 'drumKit' | 'grandPiano' | 'stagePiano' | 'organ' | 'synth' | 'trumpet' | 'saxophone';
+  model:
+    | Archetype | OrchestraModel
+    | 'bass' | 'drumKit' | 'drumMachine' | 'grandPiano' | 'stagePiano' | 'organ' | 'synth' | 'trumpet' | 'mutedTrumpet' | 'saxophone';
   presetId?: string;
   instrumentId?: string;
 }
