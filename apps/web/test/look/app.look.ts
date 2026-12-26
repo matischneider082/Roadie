@@ -101,6 +101,61 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate('studio.view.revision')).toBe(revision);
   }, 30_000);
 
+  it.each(SIZES)('writes a song from words, plays it and opens it in the arranger, on the %s screen', async (_, size) => {
+    await home({ size });
+    await page.tap('.second-row [data-value=create]');
+    await page.until('document.querySelector(".create-words")');
+    // The song that plays stays in sight along the bottom, under the three columns.
+    const [, top, , bottom] = await boxOf(page, '.top-bar');
+    expect([top > size[1] / 2, bottom]).toEqual([true, size[1]]);
+    for (const [a, b] of [['.create-nav', '.create-main'], ['.create-main', '.create-songs'], ['.create-songs', '.top-bar']] as const) {
+      expect(await page.evaluate(`overlap('${a}', '${b}')`), `${a} and ${b}`).toBe(false);
+    }
+    await page.tap('.create-words');
+    await page.type('Slow blues in E with harmonica and lyrics');
+    expect(await page.text('.create-heard ul')).toContain('E major');
+    expect(await page.text('.create-missing')).toContain('cannot sing');
+    await page.tap('.create-go');
+    await page.until('studio.status.state === "playing" && studio.status.tick > 0');
+    expect(await page.text('.create-news')).toContain('5 tracks');
+    expect(await page.evaluate('studio.view.project.tracks.map((t) => t.patch.id).includes("reed-harp")')).toBe(true);
+    await page.tap('.create-cover-button');
+    await page.until('studio.status.state === "stopped"');
+
+    // Another song would lose the undo steps, so it asks first, and Escape is a no.
+    await dispatch(page, { type: 'setTempo', bpm: 77 });
+    await page.tap('.create-go');
+    expect(await page.text('.create-ask')).toContain('undo steps are lost');
+    await page.key('Escape');
+    expect(await page.has('.create-ask')).toBe(false);
+    expect(await page.evaluate('studio.view.project.tempo')).toBe(77);
+
+    await page.press('Edit the tracks');
+    await page.until('document.querySelector(".arrange, .timeline, canvas")');
+    expect(await page.has('.create')).toBe(false);
+    expect((await boxOf(page, '.top-bar'))[1]).toBe(0);
+  }, 40_000);
+
+  it('Create keeps the ways to the rest of the app, and everything in it is large enough to touch', async () => {
+    await home({ size: SMALL });
+    await page.tap('.second-row [data-value=create]');
+    await page.press('Advanced');
+    const small = await page.evaluate<string[]>(`[...document.querySelectorAll('.create button, .create-nav button, .create select')]
+      .filter(isThere).filter((e) => { const { width, height } = e.getBoundingClientRect(); return width < 48 || height < 48; })
+      .map((e) => e.className + ' ' + e.textContent)`);
+    expect(small).toEqual([]);
+    await page.press('Showroom');
+    await page.until('document.querySelector(".guitar-showroom[open]")');
+    await page.key('Escape');
+    await page.press('Ask Roadie');
+    await page.until('document.querySelector(".roadie-talk")');
+    expect(await page.has('.create')).toBe(true);
+    await page.press('Ask Roadie');
+    await page.tap('.create-nav [title=Mix]');
+    await page.until('document.querySelector(".second-row")');
+    expect(await page.has('.create-nav')).toBe(false);
+  }, 40_000);
+
   it('records a looping GIF of the keys without opening an input device', async () => {
     await home({ size: SMALL });
     await page.tap('.surface [data-value=keys]');

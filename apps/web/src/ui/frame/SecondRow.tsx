@@ -16,6 +16,7 @@ import { workspace } from './workspace';
 import { ViewLinePlace } from './ViewLine';
 
 const VIEWS: readonly { value: ViewName; label: string }[] = [
+  { value: 'create', label: 'Create' },
   { value: 'play', label: 'Play' },
   { value: 'arrange', label: 'Arrange' },
   { value: 'mix', label: 'Mix' },
@@ -34,7 +35,7 @@ export function SecondRow() {
       <Chooser<ViewName | ''>
         label="View"
         size="large"
-        options={VIEWS}
+        options={jam ? VIEWS.filter(({ value }) => value !== 'create') : VIEWS}
         value={tuning ? '' : chosen}
         onChange={(next) => next && showView(studio, next)}
       />

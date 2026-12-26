@@ -1,0 +1,31 @@
+# Create a song from words
+
+Open **Create** in the browser app, say what you want to hear and tap **Create**. Roadie writes a new song with real tracks, opens it and plays it. On a phone, Create is in the sheet behind the three dots.
+
+Everything is worked out on your device. Nothing you type is sent anywhere, and there is no account, key or limit.
+
+## Describe it
+
+Name a style, a mood, an instrument, a key or a tempo: “Lo-fi for a rainy night in D minor at 78 bpm with trumpet, no drums”. Under the field stands what Roadie understood. Words it does not know change nothing.
+
+- **Styles:** lo-fi, soul, pop, rock, metal, house, 80s synth, country and folk, blues, bossa nova, reggae, trap and hip-hop, reggaeton, amapiano, jazz ballad, Latin, ambient and cinematic.
+- **Instruments:** piano, electric piano, guitars, organ, strings, synth, basses, trumpet, saxophone, flute, cello, harmonica and vibraphone.
+- **Leave somebody out:** “no drums”, “without bass or pad”, or “solo piano”.
+- **How long:** “loop” for eight bars that go round, or “full” for 52 bars. Otherwise it is 24.
+
+## Choose it yourself
+
+**Advanced** has a field for each of these: name, style, key, tempo, length, who plays and with which sound. It begins with what your words meant.
+
+## Go on with it
+
+The song is like any other. **Edit the tracks** opens it in [Arrange](arrange-and-mix.md), where every part is a row of blocks named Intro, Verse, Chorus and Ending. Change notes, swap sounds, play along or export it as MIDI or WAV.
+
+**Another take** writes other notes from the same wishes. The song before it stays under **Your songs**.
+
+## What it cannot do
+
+- It cannot sing, and it does not write lyrics.
+- It does not imitate an artist or a recording. The patterns and chord sequences are written for Roadie, and belong to a kind of music.
+- It is a set of rules, not a language model. It finds words in a list and does not understand a story.
+- The desktop app cannot create songs yet. It opens the ones made here, as files.

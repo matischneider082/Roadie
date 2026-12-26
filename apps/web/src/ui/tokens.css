@@ -90,6 +90,20 @@
     0 4px 22px color-mix(in srgb, var(--halo) 24%, transparent);
   --shadow: 0 12px 30px color-mix(in srgb, var(--chassis-well) 72%, transparent);
 
+  /* The Create view only: almost black, so that the covers of the songs and the one warm button are what is seen. */
+  --night: #0d0f0f;
+  --night-raised: #171a1a;
+  --night-line: #2b3130;
+  --spark-from: #ff9a4a;
+  --spark-to: #ff6f91;
+  --spark: linear-gradient(100deg, var(--spark-from), var(--spark-to));
+  --cover-1: linear-gradient(140deg, #ff9a4a, #8a2f52);
+  --cover-2: linear-gradient(140deg, #6bd3c8, #1f4a63);
+  --cover-3: linear-gradient(140deg, #b07cff, #35246b);
+  --cover-4: linear-gradient(140deg, #ffd36b, #9a4a24);
+  --cover-5: linear-gradient(140deg, #ff7fb0, #4b2a7a);
+  --cover-6: linear-gradient(140deg, #8fd36b, #1f5a4c);
+
   /* AskPanel dedicated elevation and quiet luminous signal indicator. */
   --ai-panel-bg:
     radial-gradient(115% 42% at 100% 0%, color-mix(in srgb, var(--ai-signal) 9%, transparent), transparent 64%),

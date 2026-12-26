@@ -40,6 +40,10 @@ Tokens live in one place per app: [`apps/native/src/theme.rs`](../../apps/native
 
 String at rest: 42% mixed into `ground`. Recorded note: 90% string colour (10% ground). Sounding or selected note: pure string colour with `low` letter label. Subtle studio undertones in the browser (`walnut`, `anodized`, `brass`, and `ai-signal` inside the `Sound design` drawer) stay subordinate to this palette.
 
+### Create only
+
+`Create` is darker than the rest, so that the covers of the songs and one warm button are what is seen. It has its own tokens in `tokens.css`: `night`, `night-raised` and `night-line` for surfaces, `spark` for the `Create` button, which is the one filled button of rule 6, and `cover-1` to `cover-6`. What is chosen there has a heavier edge as well as another colour. None of these are used in other views.
+
 ## Type
 
 | Element | Font | Desktop `>= 1400 px` / `1180–1399 px` | Phone (`<= 799 px` or `<= 559 px` tall) |

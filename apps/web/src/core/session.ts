@@ -3,6 +3,7 @@
  * Knows nothing about audio, storage or the page: `studio.ts` connects it to those.
  */
 import type { Action, Catalog, Patch, SessionView } from './model';
+import type { Brief, StyleInfo, Understood } from './compose';
 import type { Lesson, Study } from './harmony';
 import { STATUS_LEN } from './status';
 import { applyDelta, type ViewDelta } from './view';
@@ -126,6 +127,16 @@ export class SessionCore {
   chordName(keys: readonly number[]): string | null {
     const bytes = Uint8Array.from(keys, (key) => Math.min(127, Math.max(0, key)));
     return this.core.text((fn) => fn.rh_chord_name(this.core.input(bytes))) || null;
+  }
+  styles(): StyleInfo[] {
+    return this.core.json<StyleInfo[]>((fn) => fn.rh_styles());
+  }
+  understand(description: string): Understood {
+    return this.core.json<Understood>((fn) => fn.rh_understand(this.core.inputText(description)));
+  }
+  /** A whole song as text, for `loadProject`. The same brief always gives the same one. */
+  compose(brief: Brief): string {
+    return this.core.text((fn) => fn.rh_compose(this.core.inputJson(brief)));
   }
   lesson(study: Study, tuning: readonly number[], transpose: number): Lesson {
     return this.core.json<Lesson>((fn) => fn.rh_lesson(this.core.inputJson([study, tuning, transpose])));

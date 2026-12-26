@@ -574,6 +574,17 @@ export class GuestStudio implements StudioShape {
   dropHeldBack(): void {}
   broke(): void {}
 
+  styles(): never[] {
+    return [];
+  }
+  understand(): null {
+    return null;
+  }
+  create(): boolean {
+    this.#notify(words.HOSTS_SONG);
+    return false;
+  }
+
   captureMix(): never {
     throw new Error(words.HOSTS_SONG);
   }

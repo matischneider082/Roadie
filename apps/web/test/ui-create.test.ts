@@ -1,0 +1,112 @@
+/** Writing a song from the Create view: what is opened, what is kept, and what is asked first. */
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { Brief } from '../src/core/compose';
+import { Studio } from '../src/core/studio';
+import { COVERS, coverOf, describe as say, description, fields, IDEAS, losesWork, nextTake, trackToPlay, withStyle } from '../src/ui/create/state';
+import { FakeContext, fakeBrowser, FakeMidi, settle } from './support/browser';
+
+let studio: Studio | undefined;
+async function open(): Promise<Studio> {
+  fakeBrowser(new FakeMidi());
+  studio = await Studio.create();
+  await settle();
+  return studio;
+}
+afterEach(async () => {
+  await studio?.dispose();
+  studio = undefined;
+  vi.unstubAllGlobals();
+});
+const wish = (words: string): Brief => studio!.understand(words)!.brief;
+
+describe('a song that was asked for', () => {
+  test('opens as real tracks, plays, and is kept with the others', async () => {
+    const studio = await open();
+    studio.dispatch({ type: 'renameProject', name: 'My own idea' });
+    const before = studio.currentSong;
+    expect(studio.create(wish('Lo-fi for a rainy night at 78 bpm with trumpet'))).toBe(true);
+    const { project } = studio.view;
+    expect([project.name, project.tempo]).toEqual(['Lo-fi for a rainy night at 78 bpm with trumpet', 78]);
+    expect(project.tracks.map(({ patch }) => patch.category).sort()).toEqual(['bass', 'drums', 'keys', 'leads', 'pads']);
+    expect(project.tracks.flatMap(({ regions }) => regions.map(({ name }) => name))).toContain('Chorus');
+
+    studio.dispatch({ type: 'playStop' });
+    await vi.waitFor(() => expect(studio.audio.state).toBe('running'));
+    await settle();
+    expect(await FakeContext.last.render(2)).toBeGreaterThan(0.01);
+
+    await vi.waitFor(async () => {
+      const saved = await studio.listSaved();
+      expect(saved.map(({ id }) => id)).toEqual(expect.arrayContaining([before, studio.currentSong]));
+    }, 3000);
+  });
+
+  test('never replaces a song while it is being recorded', async () => {
+    const studio = await open();
+    await studio.start();
+    await settle();
+    studio.dispatch({ type: 'toggleRecord' });
+    await settle(2);
+    await FakeContext.last.render(4);
+    await vi.waitFor(() => expect(studio.view.recording).not.toBeNull());
+    const { name } = studio.view.project;
+    expect(studio.create(wish('house'))).toBe(false);
+    expect(studio.view.project.name).toBe(name);
+  });
+
+  test('is only asked about when there is something to lose', async () => {
+    const studio = await open();
+    expect(losesWork(studio.view)).toBe(false);
+    studio.create(wish('house'));
+    expect(losesWork(studio.view)).toBe(false);
+    studio.dispatch({ type: 'setTempo', bpm: 99 });
+    expect(losesWork(studio.view)).toBe(true);
+  });
+
+  test('has another take, with a name that tells them apart', async () => {
+    const studio = await open();
+    const first = wish('house');
+    const second = nextTake(first);
+    expect([second.name, nextTake(second).name]).toEqual(['House, take 2', 'House, take 3']);
+    studio.create(first);
+    const notes = JSON.stringify(studio.view.project.tracks.map(({ regions }) => regions.map((r) => r.notes)));
+    studio.create(second);
+    expect(JSON.stringify(studio.view.project.tracks.map(({ regions }) => regions.map((r) => r.notes)))).not.toBe(notes);
+  });
+});
+
+describe('the form', () => {
+  test('forgets the fields when the words change, or they would say two different things', async () => {
+    const studio = await open();
+    say('house');
+    fields.set(wish('house'));
+    say('jazz');
+    expect([description.get(), fields.get()]).toEqual(['jazz', null]);
+    studio.create(wish('house'));
+    const { project } = studio.view;
+    expect(['drums', 'bass']).not.toContain(project.tracks.find(({ id }) => id === trackToPlay(project))!.patch.category);
+  });
+
+  test('a style brings its own tempo, mode and players, and drops sounds chosen for another', async () => {
+    const studio = await open();
+    const ambient = studio.styles().find(({ id }) => id === 'ambient')!;
+    const brief = withStyle({ ...wish('fast metal'), name: 'Mine', root: 4, sounds: { bass: 'grinder-bass' } }, ambient);
+    expect(brief).toMatchObject({ name: 'Mine', root: 4, style: 'ambient', minor: false, tempo: 65, sounds: {} });
+    expect(brief.parts).not.toContain('drums');
+  });
+
+  test('every idea it suggests is understood', async () => {
+    const studio = await open();
+    for (const idea of IDEAS) {
+      const { heard, missing } = studio.understand(idea)!;
+      expect(heard.length, idea).toBeGreaterThan(1);
+      expect(missing, idea).toEqual([]);
+    }
+  });
+});
+
+test('a song always has the same cover', () => {
+  expect(coverOf('a-song')).toBe(coverOf('a-song'));
+  const covers = new Set(Array.from({ length: 60 }, (_, i) => coverOf(`song ${i}`)));
+  expect(covers.size).toBe(COVERS);
+});

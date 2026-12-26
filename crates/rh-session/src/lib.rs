@@ -21,7 +21,9 @@
 //!
 //! Sounds from outside pass through [`sanitize`] before anything else sees them.
 
+mod brief;
 mod compile;
+mod compose;
 mod curve;
 mod edit;
 mod files;
@@ -49,8 +51,10 @@ mod transport;
 mod tuner;
 mod wav;
 
+pub use brief::{understand, Brief, Length, Part, Understood};
 pub use compile::nearest_line;
 use compile::LeftOut;
+pub use compose::{compose, styles, StyleInfo};
 pub use files::MAX_FILE_BYTES;
 use history::{History, MergeKey, Pass, Snapshot};
 pub use notes::{heard, HeardNote};

@@ -278,6 +278,32 @@ pub extern "C" fn rh_practice(len: usize) -> i32 {
     })
 }
 
+/// Output: JSON list of `StyleInfo`, for the Create view.
+#[no_mangle]
+pub extern "C" fn rh_styles() -> i32 {
+    reply(|out| serde_json::to_writer(out, &rh_session::styles()).map_err(text))
+}
+
+/// Input: a description in UTF-8. Output: JSON `Understood`.
+#[no_mangle]
+pub extern "C" fn rh_understand(len: usize) -> i32 {
+    reply(|out| {
+        let told = with_input(len, |bytes| {
+            rh_session::understand(&String::from_utf8_lossy(bytes))
+        });
+        serde_json::to_writer(out, &told).map_err(text)
+    })
+}
+
+/// Input: JSON `Brief`. Output: a whole song as JSON `Project`, which `loadProject` opens.
+#[no_mangle]
+pub extern "C" fn rh_compose(len: usize) -> i32 {
+    reply(|out| {
+        let brief = json_input(len)?;
+        serde_json::to_writer(out, &rh_session::compose(&brief)).map_err(text)
+    })
+}
+
 /// Reference material is computed on the page, never on the render thread.
 #[no_mangle]
 pub extern "C" fn rh_lesson(len: usize) -> i32 {
