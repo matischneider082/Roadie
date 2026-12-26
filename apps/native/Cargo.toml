@@ -60,7 +60,7 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 flate2 = "1"
-tokio-tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 getrandom = "0.4"
 qrcode = { version = "0.15", default-features = false }
 
