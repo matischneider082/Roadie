@@ -59,6 +59,8 @@ npm run dev
 
 The recorded instruments are too large for the repository. Without them, modelled ones play in their place. [Build from source](docs/develop/build-from-source.md) says how to get them, and has the details.
 
+To run the browser player and FastMCP tools in one private container, follow the [self-hosting guide](services/tones/README.md).
+
 ## Take part
 
 A good description of a problem helps as much as code. [CONTRIBUTING.md](CONTRIBUTING.md) says how to send something in, and [the developer pages](docs/develop/README.md) explain how it fits together. [A new sound](docs/develop/add-a-sound.md) is a few lines of text. For a security problem, please [write in private](SECURITY.md).

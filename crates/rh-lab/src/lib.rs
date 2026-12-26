@@ -201,6 +201,11 @@ fn k_weighted(x: &[f32], sr: f32) -> Vec<f64> {
 
 /// 16-bit stereo WAV.
 pub fn write_wav(path: impl AsRef<Path>, l: &[f32], r: &[f32], sr: u32) -> std::io::Result<()> {
+    std::fs::File::create(path)?.write_all(&wav(l, r, sr))
+}
+
+/// Encode the same 16-bit stereo preview in memory for clients without a shared filesystem.
+pub fn wav(l: &[f32], r: &[f32], sr: u32) -> Vec<u8> {
     let n = l.len().min(r.len());
     let mut out = Vec::with_capacity(44 + n * 4);
     let bytes = (n * 4) as u32;
@@ -219,7 +224,7 @@ pub fn write_wav(path: impl AsRef<Path>, l: &[f32], r: &[f32], sr: u32) -> std::
             out.extend(((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
         }
     }
-    std::fs::File::create(path)?.write_all(&out)
+    out
 }
 
 /// Spectrogram picture: time left to right, 40 Hz to 16 kHz bottom to top (log scale), 90 dB range,
