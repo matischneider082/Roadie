@@ -303,9 +303,13 @@
   margin-right: calc(-1 * var(--pad));
   margin-left: auto;
 }
-/* Notices and the people have the room that is left. */
+/* Reserve space past the view chooser's negative overhang so Showroom never clips Mix. */
+.second-row > .showroom-trigger {
+  margin-left: 8px;
+}
+/* Notices and the people have the room left between Showroom and the view controls. */
 .second-row > .notice-place {
-  flex: 0 1 calc(var(--column) - var(--edge) - 250px);
+  flex: 0 1 calc(var(--column) - var(--edge) - 436px);
   min-width: 0;
 }
 .notice-place > * {
@@ -710,9 +714,20 @@
     left: calc(100vw - 578px);
     gap: 4px;
   }
-  /* From the last view to the first word of the line that a view has here. */
+  /* Collapse Showroom to an icon below 1400 px so inline notices stay two lines tall and clear Capture. */
+  .second-row > .showroom-trigger {
+    width: var(--tap);
+    min-width: var(--tap);
+    padding: 0;
+    margin-left: 8px;
+    justify-content: center;
+  }
+  .second-row > .showroom-trigger .button-label {
+    display: none;
+  }
+  /* From Showroom to the first word of the line that a view has here. */
   .second-row > .notice-place {
-    flex-basis: calc(100vw - 578px - 252px);
+    flex-basis: calc(100vw - 578px - 328px);
     margin-left: 4px;
   }
   .line-end {

@@ -704,13 +704,22 @@ function readFinish(raw: unknown): Finish {
   };
 }
 
-// Only absolute web links are portable and safe for a catalog attribution.
+// Only absolute web links without control characters or credentials are safe for catalog attribution.
 function readSource(raw: unknown): SourceRef {
-  // Reject non-web schemes and ambiguous relative forms even when URL would repair them.
-  const s = fields(raw, ['label', 'url']),
-    url = label(s.url, 2048);
-  if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) throw new Error('Use an http:// or https:// source URL.');
-  return { label: label(s.label), url };
+  // Reject non-web schemes, control chars, userinfo, and ambiguous relative forms.
+  const s = fields(raw, ['label', 'url']);
+  if (typeof s.label !== 'string' || typeof s.url !== 'string') throw new Error('Source label and URL must be text.');
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(s.label) || /[\u0000-\u001f\u007f-\u009f]/.test(s.url))
+    throw new Error('Source fields must not contain control characters.');
+  const text = label(s.label.trim());
+  const url = label(s.url.trim(), 2048);
+  if (!text) throw new Error('Source label must not be empty.');
+  if (!/^https?:\/\//i.test(url) || /\s/.test(url) || !URL.canParse(url))
+    throw new Error('Use an http:// or https:// source URL.');
+  const parsed = new URL(url);
+  if (parsed.username || parsed.password || url.slice(url.indexOf('://') + 3).split(/[/?#]/)[0]?.includes('@'))
+    throw new Error('Source URL must not include credentials.');
+  return { label: text, url };
 }
 
 // A raw patch contains no audio evidence, so use a zero-duration measurement and preserve its actual controls.
@@ -768,7 +777,22 @@ export function buildDerivation(patch: Patch, m: SoundMeasurement, meta: Partial
 
 // Rebuild derived fields rather than trusting uploaded stats, rig labels or identifiers.
 function readProfile(raw: unknown): SoundProfile {
-  if (!('schema' in record(raw))) return buildDerivation(readPatch(raw), unmeasured);
+  const obj = record(raw);
+  // Accept Rust/MCP/lockfile `roadie-derivation/v1` envelopes alongside Web ProfileStudio exports.
+  if ('format' in obj) {
+    if (obj.format !== 'roadie-derivation/v1') throw new Error('Unsupported profile format.');
+    if (!('config' in obj)) throw new Error('Derivation profile is missing its config object.');
+    if (obj.configHash !== undefined && obj.configHash !== hashConfig(obj.config))
+      throw new Error('Profile configHash mismatch.');
+    if (obj.metricsHash !== undefined && ('metrics' in obj) && obj.metricsHash !== hashConfig(obj.metrics))
+      throw new Error('Profile metricsHash mismatch.');
+    const patch = readPatch(obj.config);
+    return buildDerivation(patch, unmeasured, {
+      ...(typeof obj.name === 'string' && obj.name.trim() ? { name: label(obj.name.trim()) } : {}),
+      ...(obj.source !== undefined && obj.source !== null ? { source: readSource(obj.source) } : {}),
+    });
+  }
+  if (!('schema' in obj)) return buildDerivation(readPatch(raw), unmeasured);
   // Verify the exact supplied JSON before any clamping can conceal a change.
   const p = fields(raw, [
     'schema',
@@ -844,12 +868,19 @@ export function loadSavedProfiles(): SoundProfile[] {
   }
 }
 
-// Validate before the atomic setItem, keeping the previous library intact on quota or access failures.
+// Validate before the atomic setItem, backing up unreadable prior storage once instead of deadlocking.
 export function saveProfiles(profiles: SoundProfile[]): boolean {
   try {
-    // Refuse to overwrite an unreadable library when the startup fallback returned an empty list.
     const old = localStorage.getItem(storageKey);
-    if (old !== null) parseUploadedProfile(old);
+    if (old !== null) {
+      try {
+        parseUploadedProfile(old);
+      } catch {
+        // Preserve corrupt data once under a backup key so future saves can recover cleanly.
+        const backupKey = storageKey + ':damaged';
+        if (localStorage.getItem(backupKey) === null) localStorage.setItem(backupKey, old);
+      }
+    }
     localStorage.setItem(storageKey, bounded('[' + profiles.map(serializeProfile).join(',') + ']'));
     return true;
   } catch {

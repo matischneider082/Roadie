@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import presets from '../../../crates/rh-dsp/presets/guitar.json';
+import lockFile from '../../../crates/rh-dsp/presets/lock.json';
 import samples from '../../../crates/rh-dsp/presets/instruments.json';
 import {
   AMPS_HISTORY, CABS_HISTORY, ENCYCLOPEDIA, FX_HISTORY, INSTRUMENTS, MICS_HISTORY,
@@ -62,7 +62,7 @@ describe('gear encyclopedia', () => {
     for (const entry of INSTRUMENTS) {
       expect(models).toContain(entry.model);
       expect(instrumentHistoryOf(entry.id)).toBe(entry);
-      if (entry.presetId !== undefined) expect(ids(presets)).toContain(entry.presetId);
+      if (entry.presetId !== undefined) expect(ids(lockFile.derivations)).toContain(entry.presetId);
       if (entry.instrumentId !== undefined) expect(ids(samples)).toContain(entry.instrumentId);
     }
     for (const guitar of GUITARS) {

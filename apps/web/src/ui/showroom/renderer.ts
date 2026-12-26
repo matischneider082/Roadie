@@ -243,7 +243,7 @@ function paint(ctx: CanvasRenderingContext2D, f: Frame): void {
 // Compile and own the complete GL resource set, including partial allocations on a failed link.
 function webgl(gl: WebGL2RenderingContext) {
   // The VAO tracks both the attribute bindings and the triangle element buffer.
-  const program = gl.createProgram()!,
+  const program = gl.createProgram(),
     vao = gl.createVertexArray();
   const buffers = Array.from({ length: 5 }, () => gl.createBuffer());
   const shaders: WebGLShader[] = [];
@@ -253,9 +253,13 @@ function webgl(gl: WebGL2RenderingContext) {
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     gl.useProgram(null);
     for (const shader of shaders) gl.deleteShader(shader);
-    for (const buffer of buffers) gl.deleteBuffer(buffer);
-    gl.deleteVertexArray(vao);
-    gl.deleteProgram(program);
+    for (const buffer of buffers) if (buffer) gl.deleteBuffer(buffer);
+    if (vao) gl.deleteVertexArray(vao);
+    if (program) gl.deleteProgram(program);
+  }
+  if (!program || !vao || buffers.some((buffer) => !buffer)) {
+    dispose();
+    throw new Error('WebGL resource allocation failed');
   }
   try {
     for (const [type, source] of [
@@ -615,7 +619,7 @@ function stagePose(model: ShowcaseModel, preset: Camera): Pose {
   // These spans are magnification factors relative to the fitted projection.
   const upright = model === 'uprightBass',
     keys = ['grandPiano', 'stagePiano', 'synth', 'organ'].includes(model);
-  const pitch = keys ? 0.47 : model === 'drumKit' ? 0.34 : model === 'trumpet' ? 0.14 : 0.19;
+  const pitch = keys ? 0.47 : model === 'drumKit' ? 0.34 : model === 'trumpet' ? 0.14 : model === 'studioMic' ? 0.12 : 0.19;
   return {
     y: upright ? (preset === 'headstock' ? 5.92 : preset === 'pickups' ? 0 : 1.65) : 0,
     span: preset === 'full' ? 1 : 0.66,

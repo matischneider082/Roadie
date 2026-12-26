@@ -815,6 +815,14 @@ export class GuestStudio implements StudioShape {
       this.#player.tell([{ type: 'setArmed', id: track }]);
       this.#askForInstruments();
     }
+    if (this.#isController && (this.#audio || this.#midi)) {
+      // Tear down local audio and MIDI immediately if rights switch to Control mid-session.
+      this.#goSilent();
+      this.#midi?.dispose();
+      this.#midi = null;
+      this.#audio?.dispose();
+      this.#audio = null;
+    }
     if (this.#visit.state === 'ended' || this.#visit.state === 'refused') this.#goSilent();
     if (this.#visit.state === 'joined') this.#tellAboutSound();
     else this.#soundTold = null;

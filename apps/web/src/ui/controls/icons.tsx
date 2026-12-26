@@ -229,8 +229,24 @@ const drawings = {
       <path d="M4 14v4.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V14" />
     </>
   ),
-  /** Put with your own things. */
+  /** Keep with your own things. */
   keep: <path d="M7 4h10v16l-5-4.2L7 20z" />,
+  /** Stacked speaker cabinet symbol for the showroom picker. */
+  layers: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <circle cx="9.5" cy="9.5" r="2" />
+      <circle cx="14.5" cy="9.5" r="2" />
+      <circle cx="9.5" cy="14.5" r="2" />
+      <circle cx="14.5" cy="14.5" r="2" />
+    </>
+  ),
+  /** Effects pedal sparkle symbol for the showroom picker. */
+  sparkle: (
+    <>
+      <path d="M12 3.5 14.3 9.7 20.5 12l-6.2 2.3L12 20.5l-2.3-6.2L3.5 12l6.2-2.3z" />
+    </>
+  ),
   warning: (
     <>
       <path d="M12 4 2.8 19.5h18.4z" />

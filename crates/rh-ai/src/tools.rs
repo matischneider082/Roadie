@@ -193,8 +193,11 @@ After a change of sound the answer says what changed to the ear; if it says abou
 Knobs run from 0 to 100, with tone and sustain neutral at 50. Values are absolute. Loudness is matched \
 automatically. A sound has one or two layers, each with a voice: recordings (sampled) for real instruments, or \
 the modelled electric, grand, organ, plucked, synth and drums. They run \
-through a pedalboard: squash, dirt (overdrive, distortion, fuzz), amp and tone, width, a motion effect, echo and \
-room; space adds a hall. bypass lists parts the player has switched off.
+through a pedalboard: leveler (optical, fet, stomp) with input gate, dirt (overdrive, distortion, fuzz, boost, \
+transparent, rodent, octaveFuzz), 19 amp heads with ampMod (stock, preampBoost, hotRod), 16 cabs and 6 mics, \
+width, 9 motion effects (tremolo, autoPan, chorus, rotary, phaser, flanger, wah, vibrato, microPitch), 4 echoes \
+(tape, analog, digital, reverse) with preEcho routing, and room; space picks studio, spring, plate, hall or \
+shimmer. bypass lists parts the player has switched off.
 
 Darker: tone, felt, softness, shape.high, cutoff. Warmer: shape.low, mid at 300 Hz, drive, amp tape or suitcase. \
 Softer attack: felt, softness, attackMs. More distant: space and room up, high down. Older: amp tape, shimmer.
@@ -246,8 +249,8 @@ pub fn tools(grooves: &[GrooveInfo]) -> Vec<Tool> {
             "get_studio",
             "Look at the studio",
             "See what the player has in front of them: the tracks and how many notes are on each, the one they are \
-             playing, its sound with every setting, the tempo, whether the song is running, and the guitar that \
-             is connected. Call this before changing anything.",
+             playing, its sound with every setting, the tempo, whether the song is running, and the MIDI controller \
+             that is connected. Call this before changing anything.",
             nothing(),
             Does::Reads,
         ),

@@ -165,44 +165,48 @@ export function Pedalboard({ track }: { track: Track }) {
               </button>
               {rigOpen && (
                 <Popover anchor={rigButton} label="About rig" onClose={() => setRigOpen(false)}>
-                  <div style={{ display: 'grid', gap: 10, maxWidth: 320, padding: 12, font: 'var(--type-dense)' }}>
-                    {headInfo && (
-                      <div style={{ display: 'grid', gap: 3 }}>
-                        <strong>{headInfo.name} ({headInfo.era})</strong>
-                        <span>{headInfo.history}</span>
-                        {modeled && <span><b>{kindOf(AMP_MODS, shape.ampMod).name}:</b> {headInfo.mods[shape.ampMod]}</span>}
-                        <a href={headInfo.source.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--lamp)' }}>
-                          Source: {headInfo.source.label}
-                        </a>
-                      </div>
-                    )}
-                    {cabInfo && (
-                      <div style={{ display: 'grid', gap: 3, borderTop: '1px solid var(--hair)', paddingTop: 8 }}>
-                        <strong>{cabInfo.name}</strong>
-                        <span>{cabInfo.history}</span>
-                        <a href={cabInfo.source.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--lamp)' }}>
-                          Source: {cabInfo.source.label}
-                        </a>
-                      </div>
-                    )}
-                    {micInfo && !micInactive && (
-                      <div style={{ display: 'grid', gap: 3, borderTop: '1px solid var(--hair)', paddingTop: 8 }}>
-                        <strong>{micInfo.name}</strong>
-                        <span>{micInfo.history}</span>
-                        <a href={micInfo.source.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--lamp)' }}>
-                          Source: {micInfo.source.label}
-                        </a>
-                      </div>
-                    )}
-                    <Button
-                      icon="guitar"
-                      onClick={() => {
-                        setRigOpen(false);
-                        openShowroom('amp');
-                      }}
-                    >
-                      Open in Showroom
-                    </Button>
+                  <div className="rig-popover">
+                    <div className="rig-popover-body">
+                      {headInfo && (
+                        <div className="rig-popover-section">
+                          <strong>{headInfo.name} ({headInfo.era})</strong>
+                          <span>{headInfo.history}</span>
+                          {modeled && <span><b>{kindOf(AMP_MODS, shape.ampMod).name}:</b> {headInfo.mods[shape.ampMod]}</span>}
+                          <a href={headInfo.source.url} target="_blank" rel="noopener noreferrer">
+                            Source: {headInfo.source.label}
+                          </a>
+                        </div>
+                      )}
+                      {cabInfo && (
+                        <div className="rig-popover-section">
+                          <strong>{cabInfo.name}</strong>
+                          <span>{cabInfo.history}</span>
+                          <a href={cabInfo.source.url} target="_blank" rel="noopener noreferrer">
+                            Source: {cabInfo.source.label}
+                          </a>
+                        </div>
+                      )}
+                      {micInfo && !micInactive && (
+                        <div className="rig-popover-section">
+                          <strong>{micInfo.name}</strong>
+                          <span>{micInfo.history}</span>
+                          <a href={micInfo.source.url} target="_blank" rel="noopener noreferrer">
+                            Source: {micInfo.source.label}
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                    <div className="rig-popover-footer">
+                      <Button
+                        icon="guitar"
+                        onClick={() => {
+                          setRigOpen(false);
+                          openShowroom('amp', shape.amp);
+                        }}
+                      >
+                        Open in Showroom
+                      </Button>
+                    </div>
                   </div>
                 </Popover>
               )}

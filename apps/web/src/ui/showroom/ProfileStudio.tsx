@@ -25,6 +25,7 @@ export interface ProfileStudioProps {
   basePatch: Patch;
   onSave?: (profile: SoundProfile) => void;
   onEquip?: (profile: SoundProfile) => void;
+  onPreviewChange?: (model: SoundProfile['model'], finish: SoundProfile['finish']) => void;
   onClose?: () => void;
 }
 
@@ -133,8 +134,15 @@ function Readout({ profile }: { profile: SoundProfile }) {
   );
 }
 
+// Format camelCase identifiers into readable Title Case labels for Profile Studio selectors.
+const titleLabel = (raw: string) =>
+  raw
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/([a-z])([0-9])/g, '$1 $2')
+    .replace(/^./, (ch) => ch.toUpperCase());
+
 // Keep takes local and let the host decide which track to equip after a successful save.
-export function ProfileStudio({ basePatch, onSave, onEquip, onClose }: ProfileStudioProps) {
+export function ProfileStudio({ basePatch, onSave, onEquip, onPreviewChange, onClose }: ProfileStudioProps) {
   // Preserve exact imported engine settings until a new take is explicitly measured.
   const [library, setLibrary] = useState(loadSavedProfiles);
   const [imported, setImported] = useState<SoundProfile>();
@@ -161,6 +169,11 @@ export function ProfileStudio({ basePatch, onSave, onEquip, onClose }: ProfileSt
     ? measurementToPatch(take, { basePatch, family, name, matchedRig: matched })
     : imported && { ...imported.patch, name: name.trim() === imported.name ? imported.patch.name : name.trim() };
   const measurements = take ?? imported?.measurements;
+  const activeFinish = imported?.finish ?? (GUITARS.find((guitar) => guitar.id === model) ?? GUITARS[0]!).finishes[0];
+  useEffect(() => {
+    // Keep the 3D stage synchronized with the model selected in Profile Studio.
+    onPreviewChange?.(model, activeFinish);
+  }, [model, activeFinish, onPreviewChange]);
   const profile =
     patch && measurements
       ? buildDerivation(patch, measurements, {
@@ -169,7 +182,7 @@ export function ProfileStudio({ basePatch, onSave, onEquip, onClose }: ProfileSt
           era,
           family,
           model,
-          finish: imported?.finish ?? (GUITARS.find((guitar) => guitar.id === model) ?? GUITARS[0]!).finishes[0],
+          finish: activeFinish,
         })
       : undefined;
 
@@ -353,7 +366,9 @@ export function ProfileStudio({ basePatch, onSave, onEquip, onClose }: ProfileSt
           Family
           <select value={family} onChange={(e) => setFamily(e.target.value as SoundProfile['family'])}>
             {PROFILE_FAMILIES.map((value) => (
-              <option key={value}>{value}</option>
+              <option key={value} value={value}>
+                {titleLabel(value)}
+              </option>
             ))}
           </select>
         </label>
@@ -362,7 +377,7 @@ export function ProfileStudio({ basePatch, onSave, onEquip, onClose }: ProfileSt
           <select value={model} onChange={(e) => setModel(e.target.value as SoundProfile['model'])}>
             {SHOWCASE_MODELS.map((value) => (
               <option key={value} value={value}>
-                {value.replace(/[A-Z]/g, ' $&')}
+                {titleLabel(value)}
               </option>
             ))}
           </select>

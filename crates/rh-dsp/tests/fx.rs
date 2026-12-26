@@ -2048,3 +2048,35 @@ fn routing_and_model_changes_fade_without_heap_calls() {
     assert_eq!(before, HEAP_CALLS.get());
     assert!(jump < 0.05, "switching step {jump}");
 }
+
+/// Confirm Shimmer's 2x octave reader band-limits ultrasonic input so 20 kHz does not fold to 8 kHz.
+#[test]
+fn shimmer_bandlimits_high_frequency_foldback() {
+    let mut room = Room::with_kind(SR, 0.0, SpaceKind::Shimmer, false).unwrap();
+    room.space(0.85, 0.0, true);
+    room.settle();
+    let frames = (SR * 2.0) as usize;
+    let hi = sine(20_000.0, 0.1, frames);
+    let mut out_l = hi.clone();
+    let mut out_r = hi;
+    for at in (0..frames).step_by(MAX_BLOCK) {
+        let end = (at + MAX_BLOCK).min(frames);
+        room.process(&mut out_l[at..end], &mut out_r[at..end]);
+    }
+    let tail = &out_l[frames / 2..];
+    // Measure folded 8 kHz tone and carrier with DFT correlation over the steady second.
+    let tone_db = |hz: f64| {
+        let w = std::f64::consts::TAU * hz / SR as f64;
+        let (mut re, mut im) = (0.0_f64, 0.0_f64);
+        for (i, &s) in tail.iter().enumerate() {
+            re += s as f64 * (w * i as f64).cos();
+            im -= s as f64 * (w * i as f64).sin();
+        }
+        lab::db(((re * re + im * im).sqrt() * 2.0 / tail.len() as f64) as f32)
+    };
+    let fold_dbc = tone_db(8_000.0) - tone_db(20_000.0);
+    assert!(
+        fold_dbc < -70.0,
+        "20 kHz -> 8 kHz shimmer foldback too loud: {fold_dbc:.2} dBc"
+    );
+}

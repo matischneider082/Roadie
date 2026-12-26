@@ -198,18 +198,15 @@ describe('pedal subtitles and Wave-2 amp cab/mic readiness', () => {
     expect(pedalSubtitle(bare, 'motion')).toBe('Empty');
   });
 
-  it('appends optional cab and mic names dynamically when present on shape', () => {
-    const plain = { ...basePatch.shape, amp: 'tweed' as const };
-    expect(formatAmpRig(plain)).toBe('Tweed · Dynamic 57');
+  it('formats canonical cab and mic names and hides inactive mics on direct cabs', () => {
+    const plain = { ...basePatch.shape, amp: 'tweed' as const, cab: 'matched' as const, mic: 'dynamic57' as const };
+    expect(formatAmpRig(plain)).toBe('Tweed · Close dynamic');
 
-    const future = { ...plain, cab: 'open1x12', mic: 'ribbon-121' } as unknown as Patch['shape'];
-    expect(formatAmpRig(future)).toBe('Tweed · Open 1x12 · Ribbon 121');
+    const custom = { ...plain, cab: 'combo1x12Tweed' as const, mic: 'ribbon121' as const };
+    expect(formatAmpRig(custom)).toBe('Tweed · 1x12 open tweed · Soft ribbon');
 
-    const noneCab = { ...plain, cab: 'none', mic: 'auto' } as unknown as Patch['shape'];
-    expect(formatAmpRig(noneCab)).toBe('Tweed');
-
-    const matchedCab = { ...plain, cab: 'matched', mic: 'none' } as unknown as Patch['shape'];
-    expect(formatAmpRig(matchedCab)).toBe('Tweed');
+    const directCab = { ...plain, cab: 'direct' as const, mic: 'ribbon121' as const };
+    expect(formatAmpRig(directCab)).toBe('Tweed · Direct');
   });
 });
 

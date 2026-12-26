@@ -501,11 +501,14 @@ pub fn derive_with_source(patch: &Patch, source: Option<SourceRef>) -> SoundDeri
 
 /// Validate that a source attribution URL uses strictly `http://` or `https://` with a valid host.
 pub fn validate_http_url(url: &str) -> Result<(), String> {
+    if url.chars().any(char::is_control) {
+        return Err("source.url must not contain spaces or control characters.".into());
+    }
     let trimmed = url.trim();
     if trimmed.is_empty() || trimmed.len() > MAX_SOURCE_URL {
         return Err("source.url must be a non-empty http:// or https:// URL.".into());
     }
-    if trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
+    if trimmed.chars().any(char::is_whitespace) {
         return Err("source.url must not contain spaces or control characters.".into());
     }
     let rest = trimmed
@@ -519,18 +522,22 @@ pub fn validate_http_url(url: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Validate an optional [`SourceRef`] label and URL at the trust boundary.
-fn validate_source(source: &SourceRef) -> Result<(), String> {
+/// Validate an optional [`SourceRef`] label and URL at the trust boundary and return trimmed values.
+fn validate_source(source: &SourceRef) -> Result<SourceRef, String> {
+    if source.label.chars().any(char::is_control) {
+        return Err("source.label must not contain control characters.".into());
+    }
     let label = source.label.trim();
     if label.is_empty() || label.chars().count() > MAX_SOURCE_LABEL {
         return Err(format!(
             "source.label must be 1 to {MAX_SOURCE_LABEL} characters."
         ));
     }
-    if label.chars().any(char::is_control) {
-        return Err("source.label must not contain control characters.".into());
-    }
-    validate_http_url(&source.url)
+    validate_http_url(&source.url)?;
+    Ok(SourceRef {
+        label: label.to_owned(),
+        url: source.url.trim().to_owned(),
+    })
 }
 
 /// Check that every field of [`Heard`] is finite and within physical bounds.
@@ -718,13 +725,13 @@ pub fn parse_import_profile(value: &Value) -> Result<ImportedProfile, String> {
         Some(raw) => {
             let src: SourceRef = serde_json::from_value(raw.clone())
                 .map_err(|e| format!("source must be {{label, url}}: {e}"))?;
-            validate_source(&src)?;
-            Some(src)
+            Some(validate_source(&src)?)
         }
     };
 
-    // Distinguish `roadie-derivation/v1` wrappers from plain Patch / `.rhsound.json` objects.
-    let is_derivation = obj.contains_key("format") || obj.contains_key("config");
+    // Distinguish `roadie-derivation/v1` wrappers (Rust `format`/`config` or Web `schema`/`patch`) from plain sounds.
+    let is_derivation =
+        obj.contains_key("format") || obj.contains_key("config") || obj.contains_key("schema");
     if is_derivation {
         parse_derivation_import(obj, source)
     } else {
@@ -732,24 +739,43 @@ pub fn parse_import_profile(value: &Value) -> Result<ImportedProfile, String> {
     }
 }
 
-/// Validate a `roadie-derivation/v1` import, verifying hashes before sanitizing the patch.
+/// Validate a `roadie-derivation/v1` import (both Rust `format`/`config` and Web `schema`/`patch` envelopes).
 fn parse_derivation_import(
     obj: &serde_json::Map<String, Value>,
     source: Option<SourceRef>,
 ) -> Result<ImportedProfile, String> {
-    if let Some(fmt) = obj.get("format").and_then(Value::as_str) {
-        if fmt != DERIVATION_FORMAT {
-            return Err(format!(
-                "Unsupported profile format {fmt:?}; expected {DERIVATION_FORMAT:?}."
-            ));
+    // Require an explicit matching version tag on both wire envelopes so untagged objects cannot skip checks.
+    let web_envelope = obj.contains_key("schema") && !obj.contains_key("format");
+    if web_envelope {
+        match obj.get("schema").and_then(Value::as_str) {
+            Some(DERIVATION_FORMAT) => {}
+            Some(other) => {
+                return Err(format!(
+                    "Unsupported profile schema {other:?}; expected {DERIVATION_FORMAT:?}."
+                ));
+            }
+            None => return Err(format!("schema must be {DERIVATION_FORMAT:?}.")),
         }
-    } else if obj.contains_key("format") {
-        return Err(format!("format must be {DERIVATION_FORMAT:?}."));
+    } else {
+        match obj.get("format").and_then(Value::as_str) {
+            Some(DERIVATION_FORMAT) => {}
+            Some(other) => {
+                return Err(format!(
+                    "Unsupported profile format {other:?}; expected {DERIVATION_FORMAT:?}."
+                ));
+            }
+            None => return Err(format!("format must be {DERIVATION_FORMAT:?}.")),
+        }
     }
 
-    let raw_config = obj
-        .get("config")
-        .ok_or_else(|| "Derivation profile is missing its config object.".to_string())?;
+    let raw_config = if web_envelope {
+        obj.get("patch")
+            .or_else(|| obj.get("config"))
+            .ok_or_else(|| "Derivation profile is missing its patch object.".to_string())?
+    } else {
+        obj.get("config")
+            .ok_or_else(|| "Derivation profile is missing its config object.".to_string())?
+    };
     let mut patch = decode_patch_value(raw_config)?;
 
     // Verify `configHash` against the pre-sanitized patch so tampering is never hidden.
@@ -1210,6 +1236,37 @@ mod tests {
             );
             let drift = check_drift(&locked.metrics, &actual);
             assert!(drift.passed, "{id}: {}", drift.summary);
+        }
+    }
+
+    // Verify Web ProfileStudio envelopes round-trip, untagged configs fail, and control chars are rejected.
+    #[test]
+    fn parse_import_accepts_web_schema_and_hardens_source() {
+        let patch = rh_dsp::find_patch("copper-attic").unwrap().clone();
+        let hash = hash_patch(&patch);
+        let web_envelope = json!({
+            "schema": DERIVATION_FORMAT,
+            "name": "Web Measured Rig",
+            "patch": patch,
+            "configHash": hash,
+            "source": { "label": "  Studio Note  ", "url": " https://example.com/rig " },
+        });
+        let imported = parse_import_profile(&web_envelope).expect("web schema accepted");
+        assert!(imported.was_derivation);
+        assert_eq!(imported.claimed_config_hash.as_deref(), Some(hash.as_str()));
+        let src = imported.source.expect("trimmed source kept");
+        assert_eq!(src.label, "Studio Note");
+        assert_eq!(src.url, "https://example.com/rig");
+
+        let untagged = json!({ "config": patch });
+        assert!(parse_import_profile(&untagged).is_err());
+
+        for bad_source in [
+            json!({ "label": "\nSpoofed\r\n", "url": "https://example.com" }),
+            json!({ "label": "Ok", "url": "\nhttps://example.com\r\n" }),
+        ] {
+            let bad = json!({ "format": DERIVATION_FORMAT, "config": patch, "source": bad_source });
+            assert!(parse_import_profile(&bad).is_err(), "reject {bad_source}");
         }
     }
 }

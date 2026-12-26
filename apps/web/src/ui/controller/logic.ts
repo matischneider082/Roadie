@@ -5,8 +5,8 @@
 import type { Jam } from '../../core/jam';
 import type { Patch, Track } from '../../core/model';
 import { MACRO_NAMES } from '../../core/music';
-import { AMPS, DIRTS, kindOf, MOTIONS } from '../board/kinds';
-import { isEmptyPlace, MACRO, type Pedal } from '../board/pedals';
+import { AMPS, CABS, DIRTS, kindOf, MICS, MOTIONS } from '../board/kinds';
+import { isEmptyPlace, MACRO, resolvedCab, type Pedal } from '../board/pedals';
 
 /** The three large-target surfaces of the companion controller. */
 export type ControllerSurface = 'pedals' | 'shortcuts' | 'xy';
@@ -85,40 +85,14 @@ export class TapTempo {
   }
 }
 
-/** Optional future Wave-2 amp cabinet/mic metadata read dynamically without breaking current TS types. */
-interface AmpShapeWithRig {
-  readonly amp: Patch['shape']['amp'];
-  readonly cab?: string | null;
-  readonly mic?: string | null;
-}
-
-/** Turn a slug or camelCase rig identifier like `"open1x12"` or `"ribbon-121"` into a readable label. */
-function formatRigToken(raw: string): string {
-  const spaced = raw
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/([a-z]{2,})([0-9])/g, '$1 $2')
-    .replace(/[_-]+/g, ' ')
-    .trim();
-  if (!spaced) return '';
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
-
-/** Live amp subtitle including optional cab and mic names when present on `patch.shape`. */
+/** Live amp subtitle using canonical cab and mic names, hiding inactive mics on direct cabs. */
 export function formatAmpRig(shape: Patch['shape']): string {
-  const ampName = kindOf(AMPS, shape.amp).name;
-  const extended = shape as unknown as AmpShapeWithRig;
-  const parts: string[] = [ampName];
-  for (const field of [extended.cab, extended.mic]) {
-    if (
-      typeof field === 'string' &&
-      field.trim() &&
-      field !== 'none' &&
-      field !== 'auto' &&
-      field !== 'matched'
-    ) {
-      const label = formatRigToken(field);
-      if (label) parts.push(label);
-    }
+  const parts: string[] = [kindOf(AMPS, shape.amp).name];
+  if (shape.cab !== 'matched') {
+    parts.push(kindOf(CABS, shape.cab).name);
+  }
+  if (resolvedCab(shape) !== 'direct') {
+    parts.push(kindOf(MICS, shape.mic).name);
   }
   return parts.join(' · ');
 }
@@ -231,7 +205,7 @@ export function buildRecallSlots(
     slot: i + 1,
     id: patch.id,
     title: patch.name,
-    detail: formatRigToken(patch.category),
+    detail: patch.category.charAt(0).toUpperCase() + patch.category.slice(1),
     active: patch.id === armedPatchId,
     kind: 'sounds',
   }));

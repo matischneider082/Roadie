@@ -622,8 +622,9 @@
   grid-template-columns: auto minmax(0, 1fr) calc(100cqw - var(--column) - var(--margin));
   gap: 32px;
   align-items: center;
-  height: var(--tap);
-  padding: 0 var(--margin) 0 var(--edge);
+  /* Allow multi-line MIDI permission messages to grow cleanly without overlapping the Pedalboard signal path. */
+  min-height: var(--tap);
+  padding: 2px var(--margin) 2px var(--edge);
   pointer-events: none;
 }
 .surface-bar > * {

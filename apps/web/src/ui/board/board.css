@@ -290,6 +290,35 @@
   gap: 8px;
   min-width: 0;
 }
+/* Opaque scrollable history container with sticky footer so Open in Showroom is never obscured by fade. */
+.rig-popover {
+  display: grid;
+  max-width: 320px;
+  font: var(--type-dense);
+}
+.rig-popover-body {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+.rig-popover-section {
+  display: grid;
+  gap: 3px;
+}
+.rig-popover-section + .rig-popover-section {
+  border-top: 1px solid var(--hair);
+  padding-top: 8px;
+}
+.rig-popover-section a {
+  color: var(--lamp);
+}
+.rig-popover-footer {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--hair);
+  background: var(--low);
+}
 /* Touch-sized trigger opening the sourced amp, cab, and mic history popover. */
 .board-amp-info {
   min-width: var(--tap);
@@ -658,6 +687,11 @@
   .board-valves {
     height: 46px;
     max-width: 44px;
+  }
+  /* Reserve clear corner space for the valves in compact landscape so Info stays uncovered. */
+  .board-unit[data-unit='amp'] .board-amp-header {
+    padding-right: 4px;
+    max-width: calc(100% - 58px);
   }
   .board-empty-place .button {
     min-height: 128px;

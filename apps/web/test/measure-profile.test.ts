@@ -180,8 +180,22 @@ describe('portable derivations', () => {
       '[{}]',
     ])
       expect(() => parseUploadedProfile(raw)).toThrow();
-    for (const url of ['javascript:alert(1)', 'data:text/html,test', 'file:///private', '//example.org', 'https://'])
+    for (const url of [
+      'javascript:alert(1)',
+      'data:text/html,test',
+      'file:///private',
+      '//example.org',
+      'https://',
+      'https://user:pass@example.com',
+      '\nhttps://example.com\r\n',
+    ])
       expect(() => parseUploadedProfile(JSON.stringify({ ...profile, source: { label: 'Bad', url } }))).toThrow();
+    expect(() =>
+      parseUploadedProfile(JSON.stringify({ ...profile, source: { label: '   ', url: 'https://example.com' } })),
+    ).toThrow();
+    expect(() =>
+      parseUploadedProfile(JSON.stringify({ ...profile, source: { label: 'Bad\nTitle', url: 'https://example.com' } })),
+    ).toThrow();
     for (const bad of [
       { ...profile, model: 'missing' },
       { ...profile, family: 'strings' },
@@ -199,14 +213,31 @@ describe('portable derivations', () => {
       expect(() => parseUploadedProfile(JSON.stringify(bad))).toThrow();
   });
 
-  it('keeps the old library intact on quota failure or corrupt storage', () => {
+  it('accepts Rust/MCP format roadie-derivation/v1 envelopes and rejects bad format or hash', () => {
+    const rustEnvelope = {
+      format: 'roadie-derivation/v1',
+      id: patch.id,
+      name: patch.name,
+      category: patch.category,
+      configHash: hashConfig(patch),
+      config: patch,
+      source: { label: 'Studio Reference', url: 'https://example.com/ref' },
+    };
+    const [parsed] = parseUploadedProfile(JSON.stringify(rustEnvelope));
+    expect(parsed!.patch).toEqual(patch);
+    expect(parsed!.configHash).toBe(rustEnvelope.configHash);
+    expect(parsed!.source).toEqual(rustEnvelope.source);
+    expect(() => parseUploadedProfile(JSON.stringify({ ...rustEnvelope, format: 'bad/v9' }))).toThrow();
+    expect(() => parseUploadedProfile(JSON.stringify({ ...rustEnvelope, configHash: 'sha256:bad' }))).toThrow();
+  });
+
+  it('keeps the old library intact on quota failure and backs up corrupt storage before recovering', () => {
     // A simulated quota error must leave a valid export recoverable.
-    let raw: string | null = null;
+    const store = new Map<string, string>();
     const setItem = vi.fn((key: string, value: string) => {
-      expect(key).toBe('roadie:profiles:v1');
-      raw = value;
+      store.set(key, value);
     });
-    vi.stubGlobal('localStorage', { getItem: () => raw, setItem });
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem });
     expect(saveProfiles([profile])).toBe(true);
     expect(loadSavedProfiles()).toEqual([profile]);
     setItem.mockImplementationOnce(() => {
@@ -214,10 +245,11 @@ describe('portable derivations', () => {
     });
     expect(saveProfiles([])).toBe(false);
     expect(loadSavedProfiles()).toEqual([profile]);
-    raw = '{';
+    store.set('roadie:profiles:v1', '{');
     expect(loadSavedProfiles()).toEqual([]);
-    expect(saveProfiles([profile])).toBe(false);
-    expect(raw).toBe('{');
+    expect(saveProfiles([profile])).toBe(true);
+    expect(store.get('roadie:profiles:v1:damaged')).toBe('{');
+    expect(loadSavedProfiles()).toEqual([profile]);
   });
 });
 
@@ -306,8 +338,8 @@ describe('browser capture', () => {
 });
 
 describe('showroom families', () => {
-  it('builds twelve distinct indexed meshes with complete finite attributes', () => {
-    // Check the exact new set independently from the ten legacy silhouettes.
+  it('builds sixteen distinct non-guitar indexed meshes with complete finite attributes', () => {
+    // Check the exact non-guitar set independently from the ten legacy silhouettes.
     const models = SHOWCASE_MODELS.filter((model) => !GUITARS.some((g) => g.id === model));
     expect(models).toEqual([
       'bass',
@@ -320,7 +352,11 @@ describe('showroom families', () => {
       'trumpet',
       'saxophone',
       'ampHead',
+      'cabCombo',
+      'cab2x12',
       'cabStack',
+      'studioMic',
+      'signalDirect',
       'pedalFx',
     ]);
     // Compare full extents and topology to catch duplicate placeholder meshes.
@@ -355,7 +391,7 @@ describe('showroom families', () => {
       counts.add(n);
       bounds.add(extrema.map((n) => n.toFixed(2)).join());
     }
-    expect(counts.size).toBe(12);
-    expect(bounds.size).toBe(12);
+    expect(counts.size).toBe(16);
+    expect(bounds.size).toBe(16);
   });
 });

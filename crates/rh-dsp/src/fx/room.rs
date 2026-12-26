@@ -8,7 +8,7 @@
 //! depth and width. After some 15 ms the echoes are too many to draw, and a short, dense network
 //! carries on and dies within a third of a second.
 
-use super::parts::{add_echo, flush, sin_turn, soft, Line, OnePole, Phase};
+use super::parts::{add_echo, flush, sin_turn, soft, Line, OnePole, Phase, Svf};
 use super::smooth::Smooth;
 use rh_model::SpaceKind;
 use std::f32::consts::FRAC_1_SQRT_2;
@@ -347,6 +347,8 @@ struct Late {
     phase: Phase,
     rate: f32,
     shift: Option<Line>,
+    /// 12th-order Butterworth anti-aliasing filter run only on Shimmer's 2x octave reader input.
+    shift_aa: Option<[Svf; 6]>,
 }
 
 impl Late {
@@ -374,6 +376,14 @@ impl Late {
             dull_coef: OnePole::coef(rate, hz),
             diffusion: Default::default(),
             shift: (kind == SpaceKind::Shimmer).then(|| Line::new((rate * 0.04) as usize + 3)),
+            shift_aa: (kind == SpaceKind::Shimmer).then(|| {
+                // Cutoff at 0.172*fs keeps 7 kHz flat while attenuating >=0.25*fs past 50 dB.
+                let fc = rate * 0.172;
+                std::array::from_fn(|k| {
+                    let theta = ((2 * k + 1) as f32 * std::f32::consts::PI) / 24.0;
+                    Svf::new(rate, fc, 0.5 / theta.cos())
+                })
+            }),
         }
     }
 
@@ -420,10 +430,14 @@ impl Late {
             };
             *value = self.dull[i].low(old, self.dull_coef) * self.gain[i];
         }
-        if let Some(line) = &mut self.shift {
+        if let (Some(line), Some(aa)) = (&mut self.shift, &mut self.shift_aa) {
+            // Band-limit before the 2x reader so upper partials cannot fold back into the audible band.
+            let filtered = aa
+                .iter_mut()
+                .fold(v[0], |sample, stage| stage.split(sample).0);
             // Decreasing delay at one sample per sample gives a doubled playback rate.
             let span = self.rate * 0.04;
-            line.push(v[0]);
+            line.push(filtered);
             let up = super::grains(self.phase.step(span.recip()), span + 2.0, -span, |d| {
                 line.read(d)
             });
@@ -452,6 +466,9 @@ impl Late {
         self.lines.iter_mut().for_each(Line::clear);
         if let Some(shift) = &mut self.shift {
             shift.clear();
+        }
+        if let Some(aa) = &mut self.shift_aa {
+            aa.iter_mut().for_each(Svf::reset);
         }
         self.diffusion = Default::default();
         self.dull = Default::default();

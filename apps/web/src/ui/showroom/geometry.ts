@@ -329,7 +329,11 @@ const stageModels = [
   'trumpet',
   'saxophone',
   'ampHead',
+  'cabCombo',
+  'cab2x12',
   'cabStack',
+  'studioMic',
+  'signalDirect',
   'pedalFx',
 ] as const;
 export type ShowcaseModel = Archetype | 'bass' | 'uprightBass' | (typeof stageModels)[number];
@@ -1479,13 +1483,14 @@ function stageMesh(model: ShowcaseModel): GuitarMesh {
     for (const y of [-1.56, -1.19, -0.84]) disk(0.63, y, 0.164, 0.303, MAT.brass, 0.097);
   }
 
-  // Frame the recessed baffle and front panel with the same bound cabinet shell.
+  // Frame a single speaker cone, a pair, or a 4x12 baffle inside the same bound cabinet shell.
   function cabinet(): void {
-    // The head is wider and shallower than the four-speaker cabinet.
     const head = model === 'ampHead',
-      w = head ? 5.48 : 4.71,
-      h = head ? 2.14 : 4.63;
-    plate(0, 0, w, h, 0.5, MAT.lacquer, head ? 1.73 : 2.38);
+      combo = model === 'cabCombo',
+      pair = model === 'cab2x12',
+      w = head ? 5.48 : combo ? 3.2 : pair ? 4.95 : 4.71,
+      h = head ? 2.14 : combo ? 3.15 : pair ? 3.05 : 4.63;
+    plate(0, 0, w, h, 0.5, MAT.lacquer, head ? 1.73 : combo ? 1.65 : pair ? 1.85 : 2.38);
     plate(0, 0, w - 0.21, h - 0.21, 0.525, MAT.binding, 0.045);
     plate(0, 0, w - 0.27, h - 0.27, 0.55, MAT.recess, 0.055);
     for (const side of [-1, 1]) {
@@ -1511,53 +1516,141 @@ function stageMesh(model: ShowcaseModel): GuitarMesh {
         MAT.dark,
       );
     } else {
-      for (const x of [-1.053, 1.053])
-        for (const y of [-1.03, 1.03]) {
-          // Roll the surround forward, then taper the paper cone back toward a domed center.
-          disk(x, y, 1, 0.586, MAT.board, 0.042);
-          tube(
-            [
-              [x, y, 0.597, 0.33],
-              [x, y, 0.691, 0.8],
-            ],
-            MAT.board,
-            64,
-            false,
+      const speakers: readonly [number, number][] = combo
+        ? [[0, 0]]
+        : pair
+          ? [
+              [-1.08, 0],
+              [1.08, 0],
+            ]
+          : [
+              [-1.053, -1.03],
+              [1.053, -1.03],
+              [-1.053, 1.03],
+              [1.053, 1.03],
+            ];
+      for (const [x, y] of speakers) {
+        // Roll the surround forward, then taper the paper cone back toward a domed center.
+        disk(x, y, 1, 0.586, MAT.board, 0.042);
+        tube(
+          [
+            [x, y, 0.597, 0.33],
+            [x, y, 0.691, 0.8],
+          ],
+          MAT.board,
+          64,
+          false,
+        );
+        tube(
+          [
+            [x, y, 0.59, 0.96],
+            [x, y, 0.697, 0.91],
+            [x, y, 0.745, 0.856],
+            [x, y, 0.69, 0.8],
+            [x, y, 0.588, 0.79],
+          ],
+          MAT.dark,
+          64,
+          false,
+        );
+        tube(
+          [
+            [x, y, 0.596, 0.339],
+            [x, y, 0.706, 0.244],
+            [x, y, 0.744, 0.109],
+            [x, y, 0.75, 0.024],
+          ],
+          MAT.dark,
+          64,
+          false,
+        );
+        disk(x, y, 0.029, 0.752, MAT.dark);
+        for (let i = 0; i < 8; i++)
+          disk(
+            x + 0.97 * Math.cos((i * Math.PI) / 4),
+            y + 0.97 * Math.sin((i * Math.PI) / 4),
+            0.024,
+            0.61,
+            MAT.metal,
           );
-          tube(
-            [
-              [x, y, 0.59, 0.96],
-              [x, y, 0.697, 0.91],
-              [x, y, 0.745, 0.856],
-              [x, y, 0.69, 0.8],
-              [x, y, 0.588, 0.79],
-            ],
-            MAT.dark,
-            64,
-            false,
-          );
-          tube(
-            [
-              [x, y, 0.596, 0.339],
-              [x, y, 0.706, 0.244],
-              [x, y, 0.744, 0.109],
-              [x, y, 0.75, 0.024],
-            ],
-            MAT.dark,
-            64,
-            false,
-          );
-          disk(x, y, 0.029, 0.752, MAT.dark);
-          for (let i = 0; i < 8; i++)
-            disk(
-              x + 0.97 * Math.cos((i * Math.PI) / 4),
-              y + 0.97 * Math.sin((i * Math.PI) / 4),
-              0.024,
-              0.61,
-              MAT.metal,
-            );
-        }
+      }
     }
+  }
+
+  // Build a cylindrical studio microphone with swivel yoke, body rings, and protective grille capsule.
+  function microphone(): void {
+    tube(
+      [
+        [0, -2.15, 0, 0.85],
+        [0, -2.02, 0, 0.85],
+        [0, -1.96, 0, 0.22],
+        [0, -1.45, 0, 0.18],
+      ],
+      MAT.dark,
+      28,
+    );
+    // U-shaped yoke cradling the capsule barrel.
+    for (const side of [-1, 1]) {
+      shaft([0, -1.45, 0], [side * 0.72, -1.18, 0], 0.075, MAT.metal);
+      shaft([side * 0.72, -1.18, 0], [side * 0.72, 0.25, 0], 0.068, MAT.metal);
+      shaft([side * 0.55, 0.25, 0], [side * 0.79, 0.25, 0], 0.11, MAT.dark);
+    }
+    tube(
+      [
+        [0, -1.02, 0, 0.44],
+        [0, 0.75, 0, 0.46],
+        [0, 0.86, 0, 0.5],
+        [0, 1.04, 0, 0.52],
+      ],
+      MAT.lacquer,
+      32,
+    );
+    // Protective mesh headbasket and trim ring separating body and capsule.
+    tube(
+      [
+        [0, 0.98, 0, 0.54],
+        [0, 1.1, 0, 0.56],
+        [0, 1.95, 0, 0.56],
+        [0, 2.28, 0, 0.46],
+        [0, 2.48, 0, 0.22],
+      ],
+      MAT.metal,
+      32,
+    );
+    for (let i = 0; i < 6; i++) {
+      tube(
+        [
+          [0, 1.15 + i * 0.16, 0, 0.568],
+          [0, 1.19 + i * 0.16, 0, 0.568],
+        ],
+        MAT.dark,
+        32,
+        false,
+      );
+    }
+    shaft([0, -0.35, 0.46], [0, -0.1, 0.48], 0.055, MAT.brass);
+    disk(0, -0.62, 0.11, 0.47, MAT.dial, 0.04);
+  }
+
+  // Build a minimalist anodized DI / direct-bypass box with XLR sockets and active status LED.
+  function directBox(): void {
+    plate(0, 0, 3.2, 2.1, 0.24, MAT.lacquer, 1.18);
+    plate(0, 0, 2.96, 1.86, 0.27, MAT.metal, 0.05);
+    for (const x of [-1.28, 1.28]) for (const y of [-0.74, 0.74]) disk(x, y, 0.065, 0.3, MAT.dark, 0.06);
+    // Dual recessed balanced connectors and a center ground-lift switch.
+    for (const x of [-0.88, 0.88]) {
+      disk(x, 0.1, 0.36, 0.31, MAT.dark, 0.08);
+      for (const [dx, dy] of [
+        [-0.12, 0.08],
+        [0.12, 0.08],
+        [0, -0.12],
+      ] as const) {
+        disk(x + dx, 0.1 + dy, 0.055, 0.39, MAT.brass, 0.04);
+      }
+    }
+    plate(0, -0.45, 0.46, 0.22, 0.31, MAT.dark, 0.09);
+    disk(0, 0.52, 0.095, 0.31, MAT.dial, 0.05);
+    for (const x of [-1.3, 1.3]) plate(x, -1.09, 0.36, 0.14, -0.22, MAT.dark, 0.8);
   }
 
   // Angle the stompbox face toward the player and mount the footswitch square to the casting.
@@ -1593,8 +1686,16 @@ function stageMesh(model: ShowcaseModel): GuitarMesh {
       sax();
       break;
     case 'ampHead':
+    case 'cabCombo':
+    case 'cab2x12':
     case 'cabStack':
       cabinet();
+      break;
+    case 'studioMic':
+      microphone();
+      break;
+    case 'signalDirect':
+      directBox();
       break;
     case 'pedalFx':
       pedal();

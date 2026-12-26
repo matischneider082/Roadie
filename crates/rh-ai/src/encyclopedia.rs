@@ -183,6 +183,7 @@ pub struct GearQuery {
 }
 
 /// Indexed searchable record used internally to rank catalog and profile matches deterministically.
+#[derive(Clone)]
 struct Candidate {
     kind: GearKind,
     id: String,
@@ -214,8 +215,8 @@ pub fn search_gear(query: &GearQuery, my_sounds: &[Patch]) -> Value {
         .unwrap_or(DEFAULT_SEARCH_LIMIT)
         .clamp(1, MAX_SEARCH_LIMIT);
 
-    // Gather static catalog hits plus dynamic `my_sounds` profiles in deterministic order.
-    let mut all = static_candidates();
+    // Gather cached static catalog hits plus dynamic `my_sounds` profiles in deterministic order.
+    let mut all = static_candidates().to_vec();
     for patch in my_sounds.iter().rev() {
         all.push(profile_candidate_from_patch(patch));
     }
@@ -325,148 +326,151 @@ fn family_matches(actual: Option<&str>, wanted: &str) -> bool {
     a == wanted || (a == "keyboard" && wanted == "keys") || (a == "keys" && wanted == "keyboard")
 }
 
-/// Build the full list of static catalog candidates (encyclopedia + locked factory presets).
-fn static_candidates() -> Vec<Candidate> {
-    let cat = encyclopedia();
-    let lock = lock_file();
-    let mut out = Vec::with_capacity(
-        cat.instruments.len()
-            + cat.amps.len()
-            + cat.cabs.len()
-            + cat.mics.len()
-            + cat.fx.len()
-            + lock.derivations.len(),
-    );
+/// Build and cache the full list of static catalog candidates (encyclopedia + locked factory presets).
+fn static_candidates() -> &'static [Candidate] {
+    static CANDIDATES: OnceLock<Vec<Candidate>> = OnceLock::new();
+    CANDIDATES.get_or_init(|| {
+        let cat = encyclopedia();
+        let lock = lock_file();
+        let mut out = Vec::with_capacity(
+            cat.instruments.len()
+                + cat.amps.len()
+                + cat.cabs.len()
+                + cat.mics.len()
+                + cat.fx.len()
+                + lock.derivations.len(),
+        );
 
-    for inst in &cat.instruments {
-        let linked = linked_derivation_for_instrument(inst);
-        let mut payload = json!({
-            "kind": GearKind::Instrument.as_str(),
-            "id": inst.base.id,
-            "name": inst.base.name,
-            "family": inst.family,
-            "model": inst.model,
-            "era": inst.base.era,
-            "maker": inst.base.maker,
-            "priceLabel": inst.base.price_label,
-            "tags": inst.base.tags,
-            "stats": inst.base.stats,
-            "specs": inst.base.specs,
-            "history": inst.base.history,
-            "source": inst.base.source,
-        });
-        if let Some(pid) = &inst.preset_id {
-            payload["presetId"] = json!(pid);
+        for inst in &cat.instruments {
+            let linked = linked_derivation_for_instrument(inst);
+            let mut payload = json!({
+                "kind": GearKind::Instrument.as_str(),
+                "id": inst.base.id,
+                "name": inst.base.name,
+                "family": inst.family,
+                "model": inst.model,
+                "era": inst.base.era,
+                "maker": inst.base.maker,
+                "priceLabel": inst.base.price_label,
+                "tags": inst.base.tags,
+                "stats": inst.base.stats,
+                "specs": inst.base.specs,
+                "history": inst.base.history,
+                "source": inst.base.source,
+            });
+            if let Some(pid) = &inst.preset_id {
+                payload["presetId"] = json!(pid);
+            }
+            if let Some(iid) = &inst.instrument_id {
+                payload["instrumentId"] = json!(iid);
+            }
+            if let Some(d) = linked {
+                payload["linkedPresetId"] = json!(d.id);
+                payload["configHash"] = json!(d.config_hash);
+                payload["metrics"] = json!(d.metrics);
+                payload["measuredStats"] = json!(d.stats);
+            }
+            out.push(make_base_candidate(
+                GearKind::Instrument,
+                &inst.base,
+                Some(inst.family.clone()),
+                &[&inst.family, &inst.model],
+                linked.map(|d| f32::from(d.stats.warmth)),
+                linked.map(|d| d.metrics.brightness_hz),
+                linked.map(|d| f32::from(d.stats.sustain)),
+                payload,
+            ));
         }
-        if let Some(iid) = &inst.instrument_id {
-            payload["instrumentId"] = json!(iid);
-        }
-        if let Some(d) = linked {
-            payload["linkedPresetId"] = json!(d.id);
-            payload["configHash"] = json!(d.config_hash);
-            payload["metrics"] = json!(d.metrics);
-            payload["measuredStats"] = json!(d.stats);
-        }
-        out.push(make_base_candidate(
-            GearKind::Instrument,
-            &inst.base,
-            Some(inst.family.clone()),
-            &[&inst.family, &inst.model],
-            linked.map(|d| f32::from(d.stats.warmth)),
-            linked.map(|d| d.metrics.brightness_hz),
-            linked.map(|d| f32::from(d.stats.sustain)),
-            payload,
-        ));
-    }
 
-    for amp in &cat.amps {
-        let payload = json!({
-            "kind": GearKind::Amp.as_str(),
-            "id": amp.base.id,
-            "name": amp.base.name,
-            "era": amp.base.era,
-            "maker": amp.base.maker,
-            "priceLabel": amp.base.price_label,
-            "matchedCab": amp.matched_cab,
-            "powerClass": amp.power_class,
-            "mods": amp.mods,
-            "tags": amp.base.tags,
-            "stats": amp.base.stats,
-            "specs": amp.base.specs,
-            "history": amp.base.history,
-            "source": amp.base.source,
-        });
-        out.push(make_base_candidate(
-            GearKind::Amp,
-            &amp.base,
-            None,
-            &[&amp.matched_cab, &amp.power_class],
-            None,
-            None,
-            None,
-            payload,
-        ));
-    }
-
-    for (kind, list) in [(GearKind::Cab, &cat.cabs), (GearKind::Mic, &cat.mics)] {
-        for entry in list {
+        for amp in &cat.amps {
             let payload = json!({
-                "kind": kind.as_str(),
-                "id": entry.base.id,
-                "name": entry.base.name,
-                "era": entry.base.era,
-                "maker": entry.base.maker,
-                "priceLabel": entry.base.price_label,
-                "tags": entry.base.tags,
-                "stats": entry.base.stats,
-                "specs": entry.base.specs,
-                "history": entry.base.history,
-                "source": entry.base.source,
+                "kind": GearKind::Amp.as_str(),
+                "id": amp.base.id,
+                "name": amp.base.name,
+                "era": amp.base.era,
+                "maker": amp.base.maker,
+                "priceLabel": amp.base.price_label,
+                "matchedCab": amp.matched_cab,
+                "powerClass": amp.power_class,
+                "mods": amp.mods,
+                "tags": amp.base.tags,
+                "stats": amp.base.stats,
+                "specs": amp.base.specs,
+                "history": amp.base.history,
+                "source": amp.base.source,
             });
             out.push(make_base_candidate(
-                kind,
-                &entry.base,
+                GearKind::Amp,
+                &amp.base,
                 None,
-                &[],
+                &[&amp.matched_cab, &amp.power_class],
                 None,
                 None,
                 None,
                 payload,
             ));
         }
-    }
 
-    for fx in &cat.fx {
-        let payload = json!({
-            "kind": GearKind::Fx.as_str(),
-            "id": fx.base.id,
-            "name": fx.base.name,
-            "group": fx.group,
-            "era": fx.base.era,
-            "maker": fx.base.maker,
-            "priceLabel": fx.base.price_label,
-            "tags": fx.base.tags,
-            "stats": fx.base.stats,
-            "specs": fx.base.specs,
-            "history": fx.base.history,
-            "source": fx.base.source,
-        });
-        out.push(make_base_candidate(
-            GearKind::Fx,
-            &fx.base,
-            Some(fx.group.clone()),
-            &[&fx.group],
-            None,
-            None,
-            None,
-            payload,
-        ));
-    }
+        for (kind, list) in [(GearKind::Cab, &cat.cabs), (GearKind::Mic, &cat.mics)] {
+            for entry in list {
+                let payload = json!({
+                    "kind": kind.as_str(),
+                    "id": entry.base.id,
+                    "name": entry.base.name,
+                    "era": entry.base.era,
+                    "maker": entry.base.maker,
+                    "priceLabel": entry.base.price_label,
+                    "tags": entry.base.tags,
+                    "stats": entry.base.stats,
+                    "specs": entry.base.specs,
+                    "history": entry.base.history,
+                    "source": entry.base.source,
+                });
+                out.push(make_base_candidate(
+                    kind,
+                    &entry.base,
+                    None,
+                    &[],
+                    None,
+                    None,
+                    None,
+                    payload,
+                ));
+            }
+        }
 
-    for d in &lock.derivations {
-        out.push(profile_candidate_from_derivation(d));
-    }
-    out
+        for fx in &cat.fx {
+            let payload = json!({
+                "kind": GearKind::Fx.as_str(),
+                "id": fx.base.id,
+                "name": fx.base.name,
+                "group": fx.group,
+                "era": fx.base.era,
+                "maker": fx.base.maker,
+                "priceLabel": fx.base.price_label,
+                "tags": fx.base.tags,
+                "stats": fx.base.stats,
+                "specs": fx.base.specs,
+                "history": fx.base.history,
+                "source": fx.base.source,
+            });
+            out.push(make_base_candidate(
+                GearKind::Fx,
+                &fx.base,
+                Some(fx.group.clone()),
+                &[&fx.group],
+                None,
+                None,
+                None,
+                payload,
+            ));
+        }
+
+        for d in &lock.derivations {
+            out.push(profile_candidate_from_derivation(d));
+        }
+        out
+    })
 }
 
 /// Resolve the closest locked factory derivation referenced by an instrument entry.
@@ -592,10 +596,11 @@ fn profile_candidate_from_patch(patch: &Patch) -> Candidate {
         payload["stats"] = json!(d.stats);
     }
     let text = format!(
-        "{} {} {} {}",
+        "{} {} {} {} {}",
         patch.id,
         cat_str,
         patch.blurb,
+        rig,
         tags.join(" ")
     );
     Candidate {
@@ -1053,23 +1058,9 @@ fn recommend_rig(
     }
 }
 
-/// Map each [`AmpKind`] to its concrete matched [`CabKind`] matching `encyclopedia.json`.
+/// Delegate to `rh-dsp`'s canonical matched cabinet mapping so search and DSP never diverge.
 fn matched_cab_for_amp(amp: AmpKind) -> CabKind {
-    match amp {
-        AmpKind::None | AmpKind::Tape | AmpKind::Acoustic => CabKind::Direct,
-        AmpKind::Suitcase => CabKind::Suitcase4x12,
-        AmpKind::Tweed => CabKind::Combo1x12Tweed,
-        AmpKind::Clean | AmpKind::JazzSolid => CabKind::Combo2x12Open,
-        AmpKind::Chime => CabKind::Combo2x12Alnico,
-        AmpKind::Stack | AmpKind::Plexi | AmpKind::Stoner => CabKind::Cab4x12Green,
-        AmpKind::Modern => CabKind::Cab4x12Scooped,
-        AmpKind::Bass => CabKind::Cab4x10Bass,
-        AmpKind::Radio => CabKind::PocketRadio,
-        AmpKind::SmallStudio => CabKind::Combo1x8,
-        AmpKind::Boutique => CabKind::Cab2x12Closed,
-        AmpKind::California => CabKind::Combo1x12American,
-        AmpKind::BritishHigh | AmpKind::Rectifier => CabKind::Cab4x12Vintage,
-    }
+    rh_dsp::fx::matched_cab(amp)
 }
 
 // ---------------------------------------------------------------- Helpers

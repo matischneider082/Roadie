@@ -281,7 +281,8 @@
       "history": "The TR-808 used analog circuits to suggest the sounds of a drum kit. Its long, pitched kick became a bass voice in its own right on hip-hop and dance records.",
       "source": { "label": "Wikipedia · Roland TR-808", "url": "https://en.wikipedia.org/wiki/Roland_TR-808" },
       "family": "drums",
-      "model": "drumKit"
+      "model": "drumKit",
+      "presetId": "machine-kit"
     },
     {
       "id": "concertGrand",
@@ -360,7 +361,8 @@
       "history": "Hammond introduced its electric organ in 1935 as an alternative to a pipe organ. Jazz organists such as Jimmy Smith used drawbars and a bass line under the left hand to fill out a trio on record.",
       "source": { "label": "Wikipedia · Hammond organ", "url": "https://en.wikipedia.org/wiki/Hammond_organ" },
       "family": "keyboard",
-      "model": "organ"
+      "model": "organ",
+      "presetId": "sunday-organ"
     },
     {
       "id": "analogPolySynth",
@@ -375,7 +377,8 @@
       "history": "The Prophet-5 combined analog voices with a microprocessor that could remember panel settings. Session players could return to an earlier pad or brass sound for overdubs without rebuilding it knob by knob.",
       "source": { "label": "Wikipedia · Prophet-5", "url": "https://en.wikipedia.org/wiki/Prophet-5" },
       "family": "keyboard",
-      "model": "synth"
+      "model": "synth",
+      "presetId": "warm-analog-pad"
     },
     {
       "id": "harmonMutedTrumpet",
