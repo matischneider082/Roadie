@@ -36,7 +36,7 @@ export function SoundPicker({ track }: { track: Track }) {
       <div key={shelf} className={`sound-shelf ${shelf === 'along' ? 'along' : 'scrolls'}`}>
         {shelf === 'mine' ? (
           <>
-            {!jam && import.meta.env.VITE_STUDIO_SYNC === '1' && location.origin === 'https://getroadie.studio' && <CloudStudio />}
+            {!jam && <CloudStudio />}
             <MySounds track={track} onChoose={choose} />
           </>
         ) : shelf === 'along' ? (

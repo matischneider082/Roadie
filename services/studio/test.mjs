@@ -1,3 +1,4 @@
+import {readCopy} from '../../apps/web/src/core/studioCopy.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {studio} from './server.mjs';
@@ -9,7 +10,7 @@ test('private studios, cross-device conflict, restart, invalid writes and deleti
   const dir = mkdtempSync(tmpdir()+'/roadie-');
   let server;
   async function start(){
-    server=studio(dir+'/test.sqlite','test');
+    server=studio(dir+'/test.sqlite','test','https://studio.example');
 
   }
   await start();
@@ -18,7 +19,14 @@ test('private studios, cross-device conflict, restart, invalid writes and deleti
     stringOrder:'auto',cleanup:'light',feel:'auto',bendRange:48,transpose:0,
     envelope:true,sustainPedal:true,fretRemote:false},
     sounds:[{id:'pad',name:'Velvet',layers:[{}],macros:[0,0,0,0,0,0]}]};
-  const request=(user,method='GET',revision='',body,origin='https://getroadie.studio')=>
+  assert.throws(()=>studio(':memory:','test','http://studio.example'));
+  assert.throws(()=>studio(':memory:','test','https://studio.example/path'));
+  assert.deepEqual(readCopy(JSON.stringify({...data,profile:'excluded'})),data);
+  assert.throws(()=>readCopy(JSON.stringify({...data,version:2})));
+  assert.throws(()=>readCopy(JSON.stringify({...data,input:{...data.input,tuning:[1]}})));
+  assert.throws(()=>readCopy(JSON.stringify({...data,input:{...data.input,secret:'excluded'}})));
+  assert.throws(()=>readCopy(JSON.stringify({...data,sounds:[null]})));
+  const request=(user,method='GET',revision='',body,origin='https://studio.example')=>
     new Promise((resolve,reject)=>{
       const req=Readable.from(body===undefined?[]:[Buffer.from(JSON.stringify(body))]);
       Object.assign(req,{method,url:'/api/studio',headers:{origin,'x-auth-request-user':user,
@@ -33,6 +41,7 @@ test('private studios, cross-device conflict, restart, invalid writes and deleti
   const {revision:r}=await read('a');
   assert.equal((await request('b','PUT',r,data)).status,409);
   assert.equal((await request('a','PUT',r,data,'https://other.example')).status,403);
+  assert.equal((await request('a','PUT',r,data,'https://getroadie.studio')).status,403);
   assert.equal((await request('a','PUT',r,{})).status,422);
   assert.equal((await request('a','PUT',r,'x'.repeat(2097152))).status,413);
   const pair=await Promise.all([1,2].map(()=>request('a','PUT',r,{...data,apiKey:'excluded'})));
@@ -41,6 +50,17 @@ test('private studios, cross-device conflict, restart, invalid writes and deleti
   server.emit('close');await start();
   const saved=await read('a');
   assert.deepEqual(saved.snapshot,data);
+  // Same subject, independent host. Only a deliberate copy moves between databases.
+  const original = server;
+  server = studio(':memory:', 'other-issuer', 'https://second.example');
+  const empty = await read('a');
+  assert.equal(empty.snapshot,null);
+  const moved = readCopy(JSON.stringify(saved.snapshot));
+  assert.equal((await request('a','PUT',saved.revision,moved,'https://second.example')).status,409);
+  assert.equal((await request('a','PUT',empty.revision,moved,'https://second.example')).status,200);
+  assert.deepEqual((await read('a')).snapshot,data);
+  server.emit('close');
+  server = original;
   assert.equal((await request('a','DELETE',r)).status,409);
   assert.equal((await request('a','DELETE',saved.revision)).status,200);
   assert.equal((await read('a')).snapshot,null);

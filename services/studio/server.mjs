@@ -2,28 +2,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 
-const origin = 'https://getroadie.studio';
-const limit = 2 * 1024 * 1024;
-const oneOf = (value, list) => list.includes(value);
-const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
-
-function valid({ input: i, sounds, version }) {
-  return version === 1 && i && oneOf(i.mode, ['auto','mpe','single','multi']) &&
-    oneOf(i.stringOrder, ['auto','lowFirst','highFirst']) &&
-    oneOf(i.cleanup, ['off','light','medium','strong']) &&
-    oneOf(i.feel, ['auto','soft','natural','firm','even']) &&
-    integer(i.firstChannel,1,16) && (i.bendRange === null || integer(i.bendRange,0,127)) &&
-    integer(i.transpose,-127,127) && Array.isArray(i.tuning) && i.tuning.length === 6 &&
-    i.tuning.every(n => integer(n,0,127)) &&
-    [i.sustainPedal,i.envelope,i.fretRemote].every(b => typeof b === 'boolean') &&
-    Object.keys(i).length === 11 && Array.isArray(sounds) && sounds.length <= 512 &&
-    sounds.every(p => p && typeof p.name === 'string' && typeof p.id === 'string' &&
-      Array.isArray(p.layers) && integer(p.layers.length,1,2) &&
-      Array.isArray(p.macros) && p.macros.length === 6 && p.macros.every(Number.isFinite));
-}
+import { limit, readCopy } from '../../apps/web/src/core/studioCopy.ts';
 
 // Private upstream only. Caddy replaces the identity header after authentication.
-export function studio(path, issuer) {
+export function studio(path, issuer, origin) {
+  const url = new URL(origin);
+  if (url.protocol !== 'https:' || url.origin !== origin) throw Error('Set STUDIO_ORIGIN to an HTTPS origin without a trailing slash');
   if (!issuer) throw Error('Configure one fixed identity issuer');
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA journal_mode=WAL;
@@ -61,10 +45,9 @@ export function studio(path, issuer) {
           if (bytes > limit) return reply(413);
           chunks.push(chunk);
         }
-        let body;
-        try { body = JSON.parse(Buffer.concat(chunks).toString()); } catch { return reply(400); }
-        if (!body || !valid(body)) return reply(422);
-        snapshot = JSON.stringify({version:1,input:body.input,sounds:body.sounds});
+        try {
+          snapshot = JSON.stringify(readCopy(Buffer.concat(chunks).toString()));
+        } catch { return reply(422); }
       }
       const revision = randomUUID();
       const result = save.run(revision,snapshot,issuer,subject,req.headers['if-match']);
@@ -75,4 +58,4 @@ export function studio(path, issuer) {
   return server;
 }
 
-if (import.meta.main) studio('/data/studio.sqlite',process.env.ISSUER).listen(8080,'0.0.0.0');
+if (import.meta.main) studio('/data/studio.sqlite',process.env.ISSUER,process.env.STUDIO_ORIGIN).listen(8080,'0.0.0.0');

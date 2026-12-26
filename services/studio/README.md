@@ -1,4 +1,44 @@
-# Private studio pilot
+# Run an independent Roadie studio
+
+Roadie uses the repository's PolyForm Noncommercial license. Read the root
+LICENSE and instrument credits before distributing or hosting a build.
+The free pilot uses the same code as a self-hosted instance. No billing,
+central account directory or connection to a Roadie cloud API is required.
+
+## Choose the deployment
+
+- Local only. Build apps/web without VITE_STUDIO_SYNC. Serve the static
+  build on HTTPS with the isolation headers in Caddyfile. No database,
+  provider or account is required for file transfers.
+- Independent host. Build with VITE_STUDIO_SYNC=1. Serve at the root of
+  a dedicated HTTPS origin. Set STUDIO_ORIGIN to the exact browser origin
+  (for example https://music.example.org without a trailing slash).
+  Register STUDIO_ORIGIN plus /oauth2/callback at your own OIDC provider.
+  Use unique client credentials, cookie secrets, data directory, project
+  name and ingress port per deployment. Keep the issuer stable. No bearer
+  credentials or cookies are transferred between hosts. A host operator
+  can read their database, so choose a trusted host.
+- Each instance is autonomous. There is no automatic federation, public
+  discovery or cross-host replication. External model providers and links
+  to the project website are separate from studio storage.
+
+## Move between hosts
+
+In My sounds, restore your old host's copy first if needed, then choose
+Export studio. Move the unencrypted JSON file privately. At the new host,
+use Import studio in My sounds. Review the result before using Save to
+cloud. Import merges presets and replaces local MIDI input settings only.
+The destination login is independent. Save songs separately and reinstall
+any required instrument packs. File import and export never contact the API.
+
+The version 1 file is the same JSON as the snapshot in GET /api/studio.
+It contains version, input and sounds. The response also includes a local
+profile label and revision. PUT the snapshot itself or DELETE the copy
+with the current revision in If-Match. A 409 requires reopening the copy.
+The API is same-origin and uses a trusted identity proxy. No remote URL
+can be supplied through an imported file.
+
+## Storage model
 
 Keep live audio, MIDI, the local library and recording on the player's device.
 The optional cloud copy contains My sounds and MIDI input configuration.
@@ -45,7 +85,7 @@ update. Never mount one live SQLite file across servers.
    MIDI, WASM, pack range requests, offline reopening and audio while saving.
    Complete the web typecheck, build and tests. Update the local-only privacy
    language before inviting users.
-5. Keep Pages at its original address during the export window. Save songs and
+5. For the project-operated instance only, keep Pages at its original address during the export window. Save songs and
    My sounds as files from the old browser origin and test reimport. Verify
    ownership of getroadie.cloud, configure the repository Pages custom domain,
    then set its DNS per GitHub's instructions. Check valid HTTPS and links on
