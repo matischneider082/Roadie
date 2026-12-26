@@ -137,7 +137,12 @@ impl Stage {
     }
 
     fn knock(&mut self, name: &str) -> ConnId {
-        let conn = self.connect();
+        self.knock_from(THEIRS, name)
+    }
+
+    /// Connect from a specific IP address and send a valid guest hello.
+    fn knock_from(&mut self, address: IpAddr, name: &str) -> ConnId {
+        let conn = self.connect_from(address);
         self.say(conn, &hello(&Secret::new(SECRET).to_text(), name, None));
         conn
     }
@@ -500,7 +505,9 @@ fn whoever_opens_the_link_again_gets_their_old_place() {
 #[test]
 fn a_crowd_at_the_door_is_kept_small() {
     let mut stage = Stage::new();
-    let conns: Vec<ConnId> = (0..12).map(|_| stage.knock("Ana")).collect();
+    let conns: Vec<ConnId> = (0..12u8)
+        .map(|i| stage.knock_from(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 30 + i)), "Ana"))
+        .collect();
     assert_eq!(stage.host.knocks().len(), 8);
     assert_eq!(closed(&stage.sent(conns[11]).0), Some(ClosedWhy::Full));
 }
@@ -556,9 +563,13 @@ fn a_ticket_from_another_address_is_only_a_knock() {
     let ana = stage.join("Ana", 2);
     let ticket = stage.ticket(ana);
     let secret = Secret::new(SECRET).to_text();
+    let eavesdroppers = [
+        IpAddr::V4(Ipv4Addr::new(192, 168, 1, 31)),
+        IpAddr::V4(Ipv4Addr::new(192, 168, 1, 32)),
+    ];
     // While she plays, and while she is away.
-    for secret in ["", &secret] {
-        let conn = stage.connect_from(ANOTHER);
+    for (secret, stranger) in ["", &secret].into_iter().zip(eavesdroppers) {
+        let conn = stage.connect_from(stranger);
         stage.say(conn, &hello(secret, "Ana", Some(&ticket)));
         assert!(matches!(stage.events()[..], [Event::Knock(_)]));
         let (messages, is_closed) = stage.sent(conn);
@@ -573,7 +584,8 @@ fn a_ticket_from_another_address_is_only_a_knock() {
 
     // When it is her own address that has changed, a yes gives her place back.
     stage.host.disconnect(stage.now, ana.conn);
-    let conn = stage.connect_from(ANOTHER);
+    let moved = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 33));
+    let conn = stage.connect_from(moved);
     stage.say(conn, &hello("", "Ana", Some(&ticket)));
     assert_eq!(stage.let_in(conn, None), Ok(ana.id));
     assert_eq!(stage.host.players()[1].track, Some(ana.track));
@@ -587,10 +599,18 @@ fn a_removed_player_cannot_come_back_unasked() {
     assert_eq!(closed(&stage.sent(ana.conn).0), Some(ClosedWhy::Removed));
     assert_eq!(stage.host.players().len(), 1);
     let ticket = stage.ticket(ana);
-    let conn = stage.connect();
     let secret = Secret::new(SECRET).to_text();
     stage.events();
-    stage.say(conn, &hello(&secret, "Ana", Some(&ticket)));
+
+    // Immediately from the same address, the ten-minute block refuses the knock outright.
+    let immediate = stage.connect();
+    stage.say(immediate, &hello(&secret, "Ana", Some(&ticket)));
+    assert_eq!(closed(&stage.sent(immediate).0), Some(ClosedWhy::NotNow));
+    assert_eq!(stage.events(), []);
+
+    // Even from another address (or after ten minutes), the old ticket only produces a knock.
+    let other = stage.connect_from(ANOTHER);
+    stage.say(other, &hello(&secret, "Ana", Some(&ticket)));
     assert!(matches!(stage.events()[..], [Event::Knock(_)]), "ask again");
 }
 
@@ -1248,7 +1268,10 @@ fn a_controller_requires_host_approval_takes_no_track_and_stays_silent() {
         .into_iter()
         .find(|p| p.id == id)
         .unwrap();
-    assert_eq!((pad.rights, pad.track, pad.makes_sound), (Rights::Control, None, false));
+    assert_eq!(
+        (pad.rights, pad.track, pad.makes_sound),
+        (Rights::Control, None, false)
+    );
 
     // Hostile MakesSound and Notes from a controller are ignored.
     let fake_player = Player { conn, id, track: 1 };
@@ -1360,4 +1383,116 @@ fn a_hostile_client_cannot_self_escalate_to_controller() {
         .find(|p| p.id == id3)
         .unwrap();
     assert_eq!(newcomer.rights, Rights::Play);
+}
+
+/// One non-loopback address cannot hold two knocks at once, while loopback (tunnel) still can.
+#[test]
+fn one_non_loopback_address_cannot_fill_the_door() {
+    let mut stage = Stage::new();
+    let first = stage.knock_from(THEIRS, "Eve");
+    assert_eq!(stage.host.knocks().len(), 1);
+    stage.events();
+
+    // A second simultaneous knock from the same LAN IP is refused without draining the global bucket.
+    for _ in 0..20 {
+        let dup = stage.knock_from(THEIRS, "Eve");
+        assert_eq!(closed(&stage.sent(dup).0), Some(ClosedWhy::Full));
+        stage.host.disconnect(stage.now, dup);
+    }
+    assert_eq!(stage.host.knocks().len(), 1);
+    assert_eq!(stage.events(), []);
+
+    // A newcomer from another LAN IP still gets straight to the door.
+    let legit = stage.knock_from(ANOTHER, "Ben");
+    assert_eq!(stage.host.knocks().len(), 2);
+    assert!(matches!(stage.events()[..], [Event::Knock(_)]));
+    stage.host.disconnect(stage.now, first);
+    stage.host.disconnect(stage.now, legit);
+
+    // Loopback connections (such as Cloudflare tunnel guests) are exempt from per-IP dedup.
+    let loopback = IpAddr::V4(Ipv4Addr::LOCALHOST);
+    let a = stage.knock_from(loopback, "Tunnel 1");
+    let b = stage.knock_from(loopback, "Tunnel 2");
+    assert_eq!(stage.host.knocks().len(), 2);
+    assert_eq!(closed(&stage.sent(a).0), None);
+    assert_eq!(closed(&stage.sent(b).0), None);
+}
+
+/// Turned-away and removed non-loopback addresses are blocked for ten minutes and allowed after.
+#[test]
+fn turned_away_and_removed_addresses_cool_down_for_ten_minutes() {
+    let mut stage = Stage::new();
+    let first = stage.knock_from(THEIRS, "Eve");
+    stage.events();
+    stage.host.turn_away(stage.now, first);
+
+    // Re-knocking during the ten-minute block is refused immediately with NotNow.
+    stage.wait(9.0 * 60_000.0);
+    let retry = stage.knock_from(THEIRS, "Eve");
+    assert_eq!(closed(&stage.sent(retry).0), Some(ClosedWhy::NotNow));
+    assert_eq!(stage.events(), []);
+
+    // Once ten minutes pass, the address may knock again.
+    stage.wait(60_000.0 + 1.0);
+    let back = stage.knock_from(THEIRS, "Eve");
+    assert!(matches!(stage.events()[..], [Event::Knock(_)]));
+    let id = stage.let_in(back, Some(2)).unwrap();
+    stage.events();
+
+    // Removing the player also blocks their address for ten minutes.
+    stage.host.remove(stage.now, id);
+    stage.events();
+    let again = stage.knock_from(THEIRS, "Eve");
+    assert_eq!(closed(&stage.sent(again).0), Some(ClosedWhy::NotNow));
+    assert_eq!(stage.events(), []);
+
+    // After ten minutes, they may knock once more.
+    stage.wait(10.0 * 60_000.0 + 1.0);
+    let later = stage.knock_from(THEIRS, "Eve");
+    assert!(matches!(stage.events()[..], [Event::Knock(_)]));
+    assert_eq!(closed(&stage.sent(later).0), None);
+
+    // Turning away a loopback (tunnel) knock does not block other tunnel guests.
+    let loopback = IpAddr::V4(Ipv4Addr::LOCALHOST);
+    let t1 = stage.knock_from(loopback, "T1");
+    stage.events();
+    stage.host.turn_away(stage.now, t1);
+    let t2 = stage.knock_from(loopback, "T2");
+    assert!(matches!(stage.events()[..], [Event::Knock(_)]));
+    assert_eq!(closed(&stage.sent(t2).0), None);
+}
+
+/// Rapid MakesSound toggling spends the wish budget so it cannot spam PlayersChanged broadcasts.
+#[test]
+fn toggling_makes_sound_is_rate_limited() {
+    let mut stage = Stage::new();
+    let ana = stage.join("Ana", 2);
+    let ben = stage.join("Ben", 3);
+    stage.events();
+    stage.sent(ben.conn);
+
+    // Flip 120 times in the same millisecond; only the 80-token wish burst succeeds.
+    let mut changes = 0usize;
+    let mut prev = true;
+    for i in 0..120 {
+        let on = i % 2 == 0;
+        stage.send(ana, &GuestMsg::MakesSound { on });
+        let cur = stage.host.players()[1].makes_sound;
+        if cur != prev {
+            changes += 1;
+            prev = cur;
+        }
+    }
+    assert_eq!(changes, 80);
+
+    // Further toggles stay dropped until the bucket refills, emitting no extra PlayersChanged.
+    stage.events();
+    stage.send(ana, &GuestMsg::MakesSound { on: !prev });
+    assert_eq!(stage.host.players()[1].makes_sound, prev);
+    assert_eq!(stage.events(), []);
+
+    // After time passes, the bucket refills and toggling works again.
+    stage.wait(1000.0);
+    stage.send(ana, &GuestMsg::MakesSound { on: !prev });
+    assert_eq!(stage.host.players()[1].makes_sound, !prev);
 }

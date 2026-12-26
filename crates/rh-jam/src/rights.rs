@@ -233,24 +233,79 @@ fn grant_control(action: Action, who: Standing, p: &Project) -> Result<Action, W
 /// Guests cannot make a song grow without end.
 const MAX_NOTES: usize = 60_000;
 const MAX_REGIONS: usize = 2_000;
+/// Maximum bend + expression points on one note, matching `rh-session`.
+const MAX_POINTS: usize = 10_000;
+/// Maximum total bend + expression points across an entire song.
+const MAX_SONG_POINTS: usize = 200_000;
+
+/// Count bend and expression automation points on a single note.
+fn note_points(note: &Note) -> usize {
+    note.bends.len().saturating_add(note.expr.len())
+}
 
 /// Would the song still have a sensible size?
 fn p_has_room(action: &Action, p: &Project) -> bool {
     let regions = || p.tracks.iter().flat_map(|t| &t.regions);
-    let size = |id| regions().find(|r| r.id == id).map_or(0, |r| r.notes.len());
-    let more = match action {
-        Action::AddNote { .. } => 1,
-        Action::AddRegion { .. } | Action::SplitRegion { .. } => 0,
-        Action::DuplicateRegion { region } => size(*region),
+    let region_notes = |id| regions().find(|r| r.id == id).map_or(0, |r| r.notes.len());
+    let region_points = |id| {
+        regions().find(|r| r.id == id).map_or(0usize, |r| {
+            r.notes
+                .iter()
+                .map(note_points)
+                .fold(0usize, usize::saturating_add)
+        })
+    };
+    let all_points = || -> usize {
+        regions()
+            .flat_map(|r| &r.notes)
+            .map(note_points)
+            .fold(0usize, usize::saturating_add)
+    };
+    if let Action::UpdateNotes { region, notes } = action {
+        let mut total = all_points();
+        if let Some(target) = regions().find(|r| r.id == *region) {
+            // Subtract replaced notes once each so editing an existing expressive note stays fair.
+            let mut seen = std::collections::BTreeSet::new();
+            for incoming in notes {
+                if !seen.insert(incoming.id) {
+                    continue;
+                }
+                if let Some(existing) = target.notes.iter().find(|n| n.id == incoming.id) {
+                    total = total.saturating_sub(note_points(existing));
+                }
+            }
+        }
+        let added = notes
+            .iter()
+            .map(note_points)
+            .fold(0usize, usize::saturating_add);
+        return total.saturating_add(added) <= MAX_SONG_POINTS;
+    }
+    let (more_notes, more_points) = match action {
+        Action::AddNote { .. } => (1, 0),
+        Action::AddRegion { .. } | Action::SplitRegion { .. } => (0, 0),
+        Action::DuplicateRegion { region } => (region_notes(*region), region_points(*region)),
         Action::DuplicateTrack { track } => {
             let copied = p.tracks.iter().filter(|t| t.id == *track);
-            copied.flat_map(|t| &t.regions).map(|r| r.notes.len()).sum()
+            let notes: usize = copied
+                .clone()
+                .flat_map(|t| &t.regions)
+                .map(|r| r.notes.len())
+                .sum();
+            let points: usize = copied
+                .flat_map(|t| &t.regions)
+                .flat_map(|r| &r.notes)
+                .map(note_points)
+                .fold(0usize, usize::saturating_add);
+            (notes, points)
         }
-        Action::AddGroove { bars, .. } => *bars as usize * 32,
+        Action::AddGroove { bars, .. } => (*bars as usize * 32, 0),
         _ => return true,
     };
     let notes: usize = regions().map(|r| r.notes.len()).sum();
-    notes + more <= MAX_NOTES && regions().count() < MAX_REGIONS
+    notes.saturating_add(more_notes) <= MAX_NOTES
+        && regions().count() < MAX_REGIONS
+        && all_points().saturating_add(more_points) <= MAX_SONG_POINTS
 }
 
 const MAX_NAME: usize = 80;
@@ -328,7 +383,10 @@ fn tidy(mut action: Action, who: Standing, p: &Project) -> Option<Action> {
             note.vel = note.vel.clamp(1, 127);
         }
         Action::UpdateNotes { notes, .. } => {
-            let sane = |n: &Note| n.bends.iter().chain(&n.expr).all(|p| p.value.is_finite());
+            let sane = |n: &Note| {
+                note_points(n) <= MAX_POINTS
+                    && n.bends.iter().chain(&n.expr).all(|p| p.value.is_finite())
+            };
             (notes.len() <= MAX_BATCH && notes.iter().all(sane)).then_some(())?;
             for note in notes {
                 tick(&mut note.start);
@@ -1078,6 +1136,88 @@ mod tests {
         assert_eq!(
             grant(Action::ArmNeighbour { offset: 500 }, ctrl, &project()),
             Ok(Action::ArmNeighbour { offset: 100 })
+        );
+    }
+
+    /// UpdateNotes enforces both the per-note bend/expr point cap and the song-wide point cap.
+    #[test]
+    fn update_notes_caps_bend_and_expression_points() {
+        let mut p = project();
+        let make_points = |count: usize| -> Vec<Point> {
+            (0..count)
+                .map(|i| Point {
+                    at: i as Tick,
+                    value: 0.25,
+                })
+                .collect()
+        };
+
+        // Exactly 10,000 combined points on one note is permitted.
+        let mut at_limit = note(200, 0);
+        at_limit.bends = make_points(6_000);
+        at_limit.expr = make_points(4_000);
+        assert!(grant(
+            Action::UpdateNotes {
+                region: 21,
+                notes: vec![at_limit],
+            },
+            standing(Rights::Play),
+            &p
+        )
+        .is_ok());
+
+        // 10,001 points on a single note is refused cleanly.
+        let mut over_note_limit = note(200, 0);
+        over_note_limit.bends = make_points(6_000);
+        over_note_limit.expr = make_points(4_001);
+        assert_eq!(
+            grant(
+                Action::UpdateNotes {
+                    region: 21,
+                    notes: vec![over_note_limit],
+                },
+                standing(Rights::Play),
+                &p
+            ),
+            Err(Why::Pointless)
+        );
+
+        // Existing notes totalling 195,000 points allow replacing a note in place,
+        // while adding 10,000 new points beyond the 200,000 song-wide cap is refused.
+        let region21 = &mut p.tracks[1].regions[0];
+        region21.notes.clear();
+        for i in 0..20usize {
+            let mut heavy = note(1000 + i as NoteId, (i * 10) as Tick);
+            heavy.bends = make_points(if i == 19 { 5_000 } else { 10_000 });
+            region21.notes.push(heavy);
+        }
+
+        // Replacing note 1019 (5,000 -> 10,000) hits exactly 200,000 and succeeds.
+        let mut exact_replace = note(1019, 190);
+        exact_replace.bends = make_points(10_000);
+        assert!(grant(
+            Action::UpdateNotes {
+                region: 21,
+                notes: vec![exact_replace],
+            },
+            standing(Rights::Play),
+            &p
+        )
+        .is_ok());
+
+        // Adding 6,000 points on a fresh note ID pushes total to 201,000 and is refused.
+        let mut over_song = note(2000, 200);
+        over_song.bends = make_points(6_000);
+        assert_eq!(
+            grant(
+                Action::UpdateNotes {
+                    region: 21,
+                    notes: vec![over_song],
+                },
+                standing(Rights::Play),
+                &p
+            ),
+            Err(Why::Pointless)
         );
     }
 }

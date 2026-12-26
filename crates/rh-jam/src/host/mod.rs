@@ -177,6 +177,8 @@ pub struct Host {
     links_told: Ms,
     wrong_secrets: Bucket,
     knocks: Bucket,
+    /// Non-loopback addresses turned away or removed recently, mapped to when they were blocked.
+    blocked: BTreeMap<IpAddr, Ms>,
     ended: bool,
 }
 
@@ -206,6 +208,7 @@ impl Host {
             links_told: 0.0,
             wrong_secrets: Bucket::new(5.0, 0.1),
             knocks: Bucket::new(12.0, 0.5),
+            blocked: BTreeMap::new(),
             ended: false,
         }
     }
@@ -240,6 +243,7 @@ impl Host {
         };
         self.silence(player);
         let seat = self.seats.remove(place);
+        self.block_address(seat.from);
         let text = "The host has removed you from the session.";
         let coming_back = self.returning(player);
         for conn in [seat.conn, coming_back] {

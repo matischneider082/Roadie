@@ -531,6 +531,9 @@ impl World {
         for (_, conn) in yes {
             // Gone in the meantime, or no place free: both can happen.
             if self.let_in(conn, None) == Err(Problem::Full) {
+                if let Some(wire) = self.wires.get(&conn) {
+                    self.guests[wire.guest].blocked_until = Some(now + 10.0 * 60_000.0);
+                }
                 self.host.turn_away(now, conn);
             }
         }
@@ -593,7 +596,21 @@ impl World {
                 let cmds = self.session.load(self.songs * 5_000);
                 self.follow(HOST, &cmds);
             }
-            10 if self.dice.one_in(4) => self.host.remove(self.now, player),
+            10 if self.dice.one_in(4) => {
+                // Record the ten-minute address cool-down when the host removes a seated guest.
+                let removed = self
+                    .host
+                    .players()
+                    .into_iter()
+                    .find(|p| p.id == player)
+                    .map(|p| p.name);
+                if let Some(name) = removed {
+                    if let Some(guest) = self.guests.iter_mut().find(|g| g.name == name) {
+                        guest.blocked_until = Some(self.now + 10.0 * 60_000.0);
+                    }
+                }
+                self.host.remove(self.now, player);
+            }
             _ => self.session.playing = true,
         }
     }
@@ -652,6 +669,14 @@ impl World {
         for guest in &self.guests {
             assert!(guest.engine.silent(), "{} hears a hanging note", guest.name);
             if guest.nature != Nature::Honest {
+                continue;
+            }
+            if guest.blocked_until.is_some_and(|until| self.now < until) {
+                assert!(
+                    !guest.is_in(),
+                    "removed {} came back before cool-down",
+                    guest.name
+                );
                 continue;
             }
             assert!(guest.is_in(), "{} is not back", guest.name);

@@ -61,8 +61,12 @@ impl Budget {
 const MOST_LINES: usize = 256;
 const MOST_SILENT: usize = 16;
 const MOST_KNOCKING: usize = 8;
+/// Maximum number of turned-away/removed addresses remembered at once.
+const MOST_BLOCKED: usize = 256;
 const HELLO_MS: Ms = 10_000.0;
 const KNOCK_MS: Ms = 5.0 * 60_000.0;
+/// How long a turned-away or removed non-loopback address is kept from knocking again.
+const BLOCK_MS: Ms = 10.0 * 60_000.0;
 /// The app lets returning people in at once. If it does not, something is wrong.
 const RETURN_MS: Ms = 10_000.0;
 /// A wrong secret is answered after this time, so that trying many is no use.
@@ -219,6 +223,26 @@ impl Host {
     }
 
     fn knock(&mut self, conn: ConnId, hello: Hello) {
+        let Some(from) = self.lines.get(&conn).map(|line| line.from) else {
+            return;
+        };
+        if !from.is_loopback() {
+            if self
+                .blocked
+                .get(&from)
+                .is_some_and(|at| self.now - *at < BLOCK_MS)
+            {
+                let text = "The host says not now.";
+                return self.close(Some(conn), 0.0, ClosedWhy::NotNow, text);
+            }
+            let already_knocking = self
+                .lines
+                .values()
+                .any(|line| line.from == from && matches!(line.stage, Stage::Knocking(_)));
+            if already_knocking {
+                return self.close(Some(conn), 0.0, ClosedWhy::Full, CROWD);
+            }
+        }
         if self.free_place().is_none() {
             return self.close(Some(conn), 0.0, ClosedWhy::Full, FULL);
         }
@@ -426,11 +450,41 @@ impl Host {
     /// Answer a knock with not now.
     pub fn turn_away(&mut self, now: Ms, conn: ConnId) {
         self.at(now);
-        let line = self.lines.get(&conn);
-        if line.is_some_and(|line| matches!(line.stage, Stage::Knocking(_))) {
+        let from = self
+            .lines
+            .get(&conn)
+            .filter(|line| matches!(line.stage, Stage::Knocking(_)))
+            .map(|line| line.from);
+        if let Some(from) = from {
+            self.block_address(from);
             let text = "The host says not now.";
             self.close(Some(conn), 0.0, ClosedWhy::NotNow, text);
         }
+    }
+
+    /// Remember a turned-away or removed non-loopback address for ten minutes so it cannot jam the door.
+    pub(super) fn block_address(&mut self, from: IpAddr) {
+        if from.is_loopback() {
+            return;
+        }
+        self.prune_blocked();
+        if !self.blocked.contains_key(&from) && self.blocked.len() >= MOST_BLOCKED {
+            if let Some(oldest) = self
+                .blocked
+                .iter()
+                .min_by(|a, b| a.1.total_cmp(b.1))
+                .map(|(ip, _)| *ip)
+            {
+                self.blocked.remove(&oldest);
+            }
+        }
+        self.blocked.insert(from, self.now);
+    }
+
+    /// Drop expired address blocks once their ten-minute cool-down has elapsed.
+    pub(super) fn prune_blocked(&mut self) {
+        let now = self.now;
+        self.blocked.retain(|_, at| now - *at < BLOCK_MS);
     }
 
     /// The connection is gone.
@@ -504,6 +558,7 @@ impl Host {
     // -------------------------------------------------------- now and then
 
     pub(super) fn watch_the_door(&mut self) {
+        self.prune_blocked();
         let now = self.now;
         let late = |line: &Line, limit: Ms| now - line.heard > limit;
         let mut tired = vec![];

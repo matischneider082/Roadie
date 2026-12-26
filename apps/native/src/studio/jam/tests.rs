@@ -1044,8 +1044,12 @@ fn hostile_guests_achieve_nothing() {
     let own = band.track("Eve").unwrap().id;
     let tracks = band.studio().view().project.tracks.len();
     for text in [
-        format!("{{\"type\":\"notes\",\"track\":{own},\"notes\":[{{\"tick\":1e999,\"ev\":{{\"type\":\"off\",\"note\":1}}}}]}}"),
-        format!("{{\"type\":\"notes\",\"track\":{own},\"notes\":[{{\"tick\":-1e14,\"ev\":{{\"type\":\"bend\",\"note\":1,\"semis\":1e14}}}}]}}"),
+        format!(
+            "{{\"type\":\"notes\",\"track\":{own},\"notes\":[{{\"tick\":1e999,\"ev\":{{\"type\":\"off\",\"note\":1}}}}]}}"
+        ),
+        format!(
+            "{{\"type\":\"notes\",\"track\":{own},\"notes\":[{{\"tick\":-1e14,\"ev\":{{\"type\":\"bend\",\"note\":1,\"semis\":1e14}}}}]}}"
+        ),
         "{\"type\":\"wish\",\"id\":1,\"action\":{\"type\":\"deleteEverything\"}}".into(),
         "{\"type\":\"wish\",\"id\":-1}".into(),
         "null".into(),
@@ -1344,7 +1348,10 @@ fn a_companion_controller_controls_the_hosts_rig_without_a_track() {
     // No player track created; seat has Rights::Control and track: None.
     assert_eq!(band.studio().view().project.tracks.len(), tracks_before);
     let seat = band.studio().jam().player(welcome.you).unwrap();
-    assert_eq!((seat.rights, seat.track, seat.makes_sound), (Rights::Control, None, false));
+    assert_eq!(
+        (seat.rights, seat.track, seat.makes_sound),
+        (Rights::Control, None, false)
+    );
 
     // Controller arms the second track, stomps Echo, and opens the tuner on the host.
     pad.say(&GuestMsg::Wish {
@@ -1421,4 +1428,49 @@ fn a_companion_controller_controls_the_hosts_rig_without_a_track() {
     }
     assert_eq!(copy["view"]["armed"], json!(second_track));
     assert_eq!(copy["view"]["tuner"], json!(true));
+}
+
+/// Guest wishes do not clone the full project on every wish; `hear_from_jam` publishes once per frame.
+#[test]
+fn guest_wishes_defer_project_snapshot_until_end_of_frame() {
+    let mut band = Band::new("defer-project");
+    let (mut ana, welcome) = band.join("Ana");
+    band.studio().set_player_rights(welcome.you, Rights::Change);
+    band.studio().hear_from_jam();
+    let initial = band.studio().view().revision;
+    assert_eq!(band.studio().jam.told, Some(initial));
+
+    // Multiple guest wishes in one frame advance the session revision without updating `jam.told`.
+    assert_eq!(
+        band.studio()
+            .grant_wish(welcome.you, Action::SetTempo { bpm: 101.0 }),
+        Ok(())
+    );
+    assert_eq!(
+        band.studio()
+            .grant_wish(welcome.you, Action::SetTempo { bpm: 102.0 }),
+        Ok(())
+    );
+    let after_wishes = band.studio().view().revision;
+    assert!(after_wishes > initial);
+    assert_eq!(
+        band.studio().jam.told,
+        Some(initial),
+        "guest wishes must not trigger per-wish set_project clones"
+    );
+
+    // End-of-frame `hear_from_jam` calls `tell_guests(HOST, &[])` and publishes once.
+    band.studio().hear_from_jam();
+    assert_eq!(band.studio().jam.told, Some(after_wishes));
+
+    // Subsequent wishes over the socket still check against the updated snapshot cleanly.
+    ana.say(&GuestMsg::Wish {
+        id: 7,
+        action: Action::SetTempo { bpm: 108.0 },
+    });
+    band.until("tempo answered", &mut [&mut ana], |_, g| {
+        g[0].answer(7).is_some()
+    });
+    assert_eq!(ana.answer(7), Some(None));
+    assert_eq!(band.studio().view().project.tempo, 108.0);
 }

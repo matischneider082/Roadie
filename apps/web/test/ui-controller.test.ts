@@ -207,6 +207,9 @@ describe('pedal subtitles and Wave-2 amp cab/mic readiness', () => {
 
     const noneCab = { ...plain, cab: 'none', mic: 'auto' } as unknown as Patch['shape'];
     expect(formatAmpRig(noneCab)).toBe('Tweed');
+
+    const matchedCab = { ...plain, cab: 'matched', mic: 'none' } as unknown as Patch['shape'];
+    expect(formatAmpRig(matchedCab)).toBe('Tweed');
   });
 });
 

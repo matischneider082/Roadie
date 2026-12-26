@@ -109,7 +109,13 @@ export function formatAmpRig(shape: Patch['shape']): string {
   const extended = shape as unknown as AmpShapeWithRig;
   const parts: string[] = [ampName];
   for (const field of [extended.cab, extended.mic]) {
-    if (typeof field === 'string' && field.trim() && field !== 'none' && field !== 'auto') {
+    if (
+      typeof field === 'string' &&
+      field.trim() &&
+      field !== 'none' &&
+      field !== 'auto' &&
+      field !== 'matched'
+    ) {
       const label = formatRigToken(field);
       if (label) parts.push(label);
     }

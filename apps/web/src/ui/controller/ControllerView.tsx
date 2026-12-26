@@ -10,6 +10,7 @@ import { Notice } from '../frame/Notice';
 import { useStatus } from '../frame/useStatus';
 import { LeaveButton } from '../jam/LeaveButton';
 import '../tokens.css';
+import '../jam/jam.css';
 import './controller.css';
 import { connectionSummary, haptic, type ControllerSurface } from './logic';
 import { PedalsDeck } from './PedalsDeck';

@@ -776,10 +776,11 @@ impl Studio {
     }
 
     /// Pass on what changed in the song. Cheap when nothing did, or when there is no session.
+    /// Guest wishes skip deep-cloning the project; `hear_from_jam` publishes it once per frame.
     pub(super) fn tell_guests(&mut self, by: PlayerId, cmds: &[EngineCmd]) {
         let Some(host) = &self.jam.host else { return };
         let view = self.session.view();
-        if self.jam.told.replace(view.revision) != Some(view.revision) {
+        if by == HOST && self.jam.told.replace(view.revision) != Some(view.revision) {
             host.set_project(Arc::new(view.project.clone()));
         }
         host.with(|host, now| host.follow_song(now, by, cmds, view));
