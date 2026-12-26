@@ -1,11 +1,16 @@
 # TLS terminates at the existing trusted ingress. No public ports here.
 :8080 {
-  @isolated not path /room/*
+  # Exclude /room and /room/* from studio COOP/COEP so reference embed frames can load.
+  @isolated not path /room /room/*
   header @isolated {
     Cross-Origin-Opener-Policy same-origin
     Cross-Origin-Embedder-Policy require-corp
     X-Content-Type-Options nosniff
     Referrer-Policy no-referrer
+  }
+  # Redirect bare /room to /room/ so relative room assets resolve instead of hitting studio 404.
+  handle /room {
+    redir * /room/ 308
   }
   @private path /room/options /room/ai/* /room/connect/*
   handle @private {

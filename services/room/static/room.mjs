@@ -1,4 +1,4 @@
-import { reference } from './reference.mjs';
+import { reference, roomCode } from './reference.mjs';
 const el = (id) => document.getElementById(id);
 const status = (text) => (el('status').textContent = text);
 const notice = (text) => (el('notice').textContent = text);
@@ -9,11 +9,12 @@ function line(area, name, text) {
   while (el(area).childElementCount > 60) el(area).firstChild.remove();
   el(area).scrollTop = el(area).scrollHeight;
 }
+// Render an allowlisted reference embed and canonical platform link from user input.
 el('reference').onsubmit = (e) => {
   e.preventDefault();
   el('player').replaceChildren();
   try {
-    const [src, height] = reference(el('url').value);
+    const [src, height, link] = reference(el('url').value);
     const frame = document.createElement('iframe');
     frame.src = src;
     frame.height = height;
@@ -21,7 +22,7 @@ el('reference').onsubmit = (e) => {
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
     frame.allow = 'encrypted-media; fullscreen; picture-in-picture';
     const a = document.createElement('a');
-    a.href = el('url').value;
+    a.href = link;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.textContent = 'Open on original platform ↗';
@@ -42,8 +43,8 @@ let options,
   generation = 0;
 const local = new MediaStream();
 el('local').srcObject = local;
-let code = location.hash.slice(1);
-if (!/^[a-f0-9]{32}$/.test(code)) code = crypto.randomUUID().replaceAll('-', '');
+// Reconstruct the 32-char hex room code from a static alphabet so tainted hash text never propagates.
+const code = roomCode(location.hash.slice(1), () => crypto.randomUUID().replaceAll('-', ''));
 function fill(id, items) {
   el(id).replaceChildren(...items.map((x) => new Option(x, x)));
 }
@@ -119,7 +120,10 @@ el('join').onclick = () => {
       status('Connected. Start your microphone or camera when ready.');
     if (conn.connectionState === 'failed') status('Media failed. Check the relay. Text chat still works.');
   };
-  const socket = (ws = new WebSocket('wss://' + location.host + '/room/connect/' + code));
+  // Anchor the signaling WebSocket URL to location.origin with wss: and a sanitized room code.
+  const wsUrl = new URL('/room/connect/' + encodeURIComponent(code), location.origin);
+  wsUrl.protocol = 'wss:';
+  const socket = (ws = new WebSocket(wsUrl.href));
   socket.onopen = () => {
     if (id === generation) {
       el('invite').disabled = false;

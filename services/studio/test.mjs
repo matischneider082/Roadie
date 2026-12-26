@@ -67,6 +67,7 @@ test('private studios, cross-device conflict, restart, invalid writes and deleti
 });
 
 import { slots } from './capacity.mjs';
+import { readFileSync } from 'node:fs';
 test('bounded offline work, no demand, stale measurements and handback',()=>{
   const host={cores:8,busy:1,availableMiB:12000,queued:10,active:0,cap:2,paused:true,ageSeconds:8};
   assert.equal(slots(host),2);
@@ -75,4 +76,10 @@ test('bounded offline work, no demand, stale measurements and handback',()=>{
   assert.equal(slots({...host,ageSeconds:61}),0);
   assert.equal(slots({...host,availableMiB:4300}),0);
   assert.equal(slots({...host,cap:0}),0);
+});
+// Verify Caddyfile redirects bare /room to /room/ and excludes /room from studio COOP/COEP.
+test('caddyfile routes bare /room to /room/ without studio isolation headers',()=>{
+  const caddyfile = readFileSync(new URL('./Caddyfile', import.meta.url), 'utf8');
+  assert.match(caddyfile, /@isolated\s+not\s+path\s+\/room\s+\/room\/\*/);
+  assert.match(caddyfile, /handle\s+\/room\s*\{\s*redir\s+\*\s+\/room\/\s+308\s*\}/);
 });

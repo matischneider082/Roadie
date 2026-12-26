@@ -84,22 +84,26 @@ def coach(q):
         )
 
 
+# Transcribe short voice questions via OpenAI using the current gpt-transcribe default.
 def transcribe(data, ext):
     from openai import OpenAI
 
+    stt_model = os.getenv("STT_MODEL", "gpt-transcribe").strip() or "gpt-transcribe"
     with OpenAI(api_key=key("openai"), timeout=35, max_retries=0) as client:
         return client.audio.transcriptions.create(
-            model=os.getenv("STT_MODEL", "gpt-transcribe"),
+            model=stt_model,
             file=("question." + ext, data),
         ).text
 
 
+# Synthesize coaching reply audio via OpenAI TTS with bounded text input.
 def speak(text):
     from openai import OpenAI
 
+    tts_model = os.getenv("TTS_MODEL", "gpt-4o-mini-tts").strip() or "gpt-4o-mini-tts"
     with OpenAI(api_key=key("openai"), timeout=35, max_retries=0) as client:
         return client.audio.speech.create(
-            model=os.getenv("TTS_MODEL", "gpt-4o-mini-tts"),
+            model=tts_model,
             voice="coral",
             input=text,
             response_format="mp3",

@@ -207,3 +207,30 @@ class Coaching(unittest.TestCase):
                         ai.Question(provider=p, role="Producer", text="Vocals?")
                     )
                     self.assertEqual(result.model_dump(), advice)
+
+    # Verify default and overridden STT_MODEL/TTS_MODEL payloads with a fake httpx transport.
+    def test_speech_models_with_fake_transport(self):
+        import httpx
+
+        seen = []
+
+        def fake(_client, request, **kwargs):
+            seen.append((request.url.path, request.read()))
+            if request.url.path.endswith("/audio/transcriptions"):
+                return httpx.Response(200, json={"text": "hello"}, request=request)
+            return httpx.Response(200, content=b"mp3-bytes", request=request)
+
+        with (
+            patch.object(ai, "key", return_value="fake"),
+            patch.object(httpx.Client, "send", fake),
+        ):
+            with patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("STT_MODEL", None)
+                os.environ.pop("TTS_MODEL", None)
+                self.assertEqual(ai.transcribe(b"audio", "webm"), "hello")
+                self.assertEqual(ai.speak("Play softer"), b"mp3-bytes")
+            self.assertIn(b"gpt-transcribe", seen[0][1])
+            self.assertIn(b"gpt-4o-mini-tts", seen[1][1])
+            with patch.dict(os.environ, {"STT_MODEL": "custom-stt"}):
+                self.assertEqual(ai.transcribe(b"audio", "webm"), "hello")
+            self.assertIn(b"custom-stt", seen[2][1])
