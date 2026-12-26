@@ -66,6 +66,8 @@ This is decided for each pair of players, unless the host has chosen one way for
 | the run that ended up to 5 seconds ago | Recorded where it was played. What was played after the stop is heard and not recorded |
 | any other run, or a page that sends no `run` while the song has moved on | Heard, but never part of a take |
 
+When the host's computer is too busy for a moment and its sound stumbles, the song is suddenly somewhere else by up to a quarter of a second. That is announced like a jump but does not begin a new run, so notes on their way are still recorded.
+
 Without this, a note that was on its way when the host pressed Stop would land at the start of the take, because that is where the song has gone back to. The first beat has its own rule: a guest in the room who plays it before their page knows that the song has started is still recorded, for a quarter of a second.
 
 ## The way through the host
