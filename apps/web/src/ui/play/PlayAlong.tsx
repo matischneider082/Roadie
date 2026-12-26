@@ -40,6 +40,9 @@ export function PlayAlong({ stations, current, onChoose }: PlayAlongProps) {
             Which song?
           </button>
         )}
+        {import.meta.env.VITE_SESSION_ROOM === '1' && (
+          <a href="/room/" target="_blank" rel="noopener noreferrer">Reference player and calls ↗</a>
+        )}
         <Stations stations={stations} shown={shown.id} />
       </div>
       <div key={shown.id} className="along-sounds scrolls" role="group" aria-label={shown.name}>

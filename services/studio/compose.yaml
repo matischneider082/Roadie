@@ -4,11 +4,39 @@ services:
     image: ${CADDY_IMAGE:?pin a tested Caddy 2 image}
     ports: ["127.0.0.1:${STUDIO_PORT:-18340}:8080"]
     volumes:
+      - ../room/static:/reference-room:ro
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${STUDIO_DIST:?absolute path to the built play directory}:/studio:ro
-    networks: [backend, public]
+    networks: [backend, public, room_net]
     mem_limit: 256m
     cpus: 0.50
+    restart: unless-stopped
+  room:
+    profiles: [room]
+    build: ../room
+    user: "10001:10001"
+    environment:
+      STUDIO_ORIGIN: ${STUDIO_ORIGIN:?required}
+      MONTHLY_ACTIONS: ${MONTHLY_ACTIONS:-0}
+      DAILY_ACTIONS: ${DAILY_ACTIONS:-0}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      GOOGLE_MODEL: ${GOOGLE_MODEL:-}
+      XAI_MODEL: ${XAI_MODEL:-}
+      STT_MODEL: ${STT_MODEL:-gpt-transcribe}
+      TTS_MODEL: ${TTS_MODEL:-gpt-4o-mini-tts}
+      TURN_URL: ${TURN_URL:-}
+    volumes:
+      - ${ROOM_SECRETS:-/etc/roadie/room}:/run/roadie:ro
+      - ${ROOM_DATA:-/var/lib/roadie/room}:/data
+    networks: [room_net]
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 96
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
   api:
     image: ${NODE_IMAGE:?pin a tested Node 26 image}
@@ -52,6 +80,7 @@ services:
     cpus: 0.25
     restart: unless-stopped
 networks:
+  room_net: {}
   public: {}
   backend:
     internal: true

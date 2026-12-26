@@ -96,6 +96,9 @@ export function CloudStudio() {
 
   return (
     <section aria-label="Studio copies">
+      {import.meta.env.VITE_SESSION_ROOM === '1' && (
+        <a href="/room/" target="_blank" rel="noopener noreferrer">Session room ↗</a>
+      )}
       <Button disabled={busy} onClick={exportCopy}>Export studio</Button>
       <label>Import studio
         <input type="file" accept=".json,application/json" disabled={busy} onChange={(event) => {
