@@ -1,12 +1,9 @@
 /** Unit tests for mobile workstation viewports, state transitions, touch geometry, and CSS invariants. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Studio } from '../src/core/studio';
 import { controllerOpen, goAsk, goBack, openController, sheet, showView, toggleController, toggleTuner } from '../src/ui/frame/state';
-import { ControllerSlot } from '../src/ui/mobile/ControllerSlot';
 import { arrangeSideCollapsed, closeMobileOverlays, mobileMoreOpen, mobilePlayTab, surfaceExpanded } from '../src/ui/mobile/state';
 import { isPhoneViewport, isTabletViewport } from '../src/ui/mobile/viewport';
 import { pianoKeys } from '../src/ui/play/keyShape';
@@ -95,15 +92,6 @@ describe('controller slot and mobile UI stores', () => {
     ]);
     closeMobileOverlays();
     expect(mobileMoreOpen.get()).toBe(false);
-  });
-
-  it('renders ControllerSlot cleanly with and without an exit callback', () => {
-    const withExit = renderToStaticMarkup(createElement(ControllerSlot, { onExit: () => {} }));
-    expect(withExit).toContain('Controller');
-    expect(withExit).toContain('Back to Play');
-    const standalone = renderToStaticMarkup(createElement(ControllerSlot));
-    expect(standalone).toContain('Controller');
-    expect(standalone).not.toContain('Back to Play');
   });
 });
 

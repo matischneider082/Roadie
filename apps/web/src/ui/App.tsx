@@ -16,6 +16,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import './tokens.css';
 import './App.css';
+import { isControllerMode } from '../core/jam';
 import { useJam, useStudio, useView } from '../core/react';
 import { PedalNotice } from './board/PedalNotice';
 import { playShows } from './board/pedals';
@@ -32,7 +33,6 @@ import { TopBar } from './frame/TopBar';
 import { GuitarSheet } from './guitar/GuitarSheet';
 import { Listening } from './jam/Listening';
 import { Pocket } from './jam/Pocket';
-import { ControllerSlot } from './mobile/ControllerSlot';
 import './mobile/mobile.css';
 import { MobileMoreSheet } from './mobile/MobileMoreSheet';
 import { MobileNav } from './mobile/MobileNav';
@@ -48,6 +48,7 @@ const ArrangeView = lazy(async () => ({ default: (await import('./arrange/Arrang
 const MixView = lazy(async () => ({ default: (await import('./mix/MixView')).MixView }));
 const TunerView = lazy(async () => ({ default: (await import('./tuner/TunerView')).TunerView }));
 const AskPanel = lazy(async () => ({ default: (await import('./ai/AskPanel')).AskPanel }));
+const ControllerView = lazy(async () => ({ default: (await import('./controller')).ControllerView }));
 
 /** Top-level application frame switching cleanly between desktop, tablet, and phone workstation shells. */
 export function App() {
@@ -73,11 +74,34 @@ export function App() {
   useNoBrowserGestures();
   useFreshSelection();
 
-  /* ControllerView / isControllerMode(jam) wired at integration */
+  if (isControllerMode(jam)) {
+    return (
+      <>
+        <Boundary fallback={null}>
+          <Suspense fallback={null}>
+            <ControllerView />
+          </Suspense>
+        </Boundary>
+        {!started && <StartScreen onDone={() => setStarted(true)} />}
+      </>
+    );
+  }
   if (jam && isPhone) {
     return (
       <>
         <Pocket jam={jam} />
+        {!started && <StartScreen onDone={() => setStarted(true)} />}
+      </>
+    );
+  }
+  if (view === 'controller') {
+    return (
+      <>
+        <Boundary fallback={null}>
+          <Suspense fallback={null}>
+            <ControllerView onExit={() => controllerOpen.set(false)} />
+          </Suspense>
+        </Boundary>
         {!started && <StartScreen onDone={() => setStarted(true)} />}
       </>
     );
@@ -95,8 +119,6 @@ export function App() {
                 {view === 'arrange' && <ArrangeView />}
                 {view === 'mix' && <MixView />}
                 {view === 'tuner' && <TunerView />}
-                {/* ControllerView wired at integration */}
-                {view === 'controller' && <ControllerSlot onExit={() => controllerOpen.set(false)} />}
               </Suspense>
             </Boundary>
           </div>
