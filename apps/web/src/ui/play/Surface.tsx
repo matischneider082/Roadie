@@ -17,14 +17,17 @@ const SURFACES = [
   { value: 'keys', label: 'Keys' },
   { value: 'learn', label: 'Learn' },
 ] as const;
+/** Where there is no room for lessons. */
+const TO_TOUCH = SURFACES.filter(({ value }) => value !== 'learn');
 
 /**
  * The instrument along the bottom: neck or keys. On desktop it shows guitar status and the chord; on phones
  * it adds an Expand/Compact toggle so players can browse sounds or maximize the touch fretboard/keyboard.
  */
-export function Surface({ children }: { children?: ReactNode }) {
+export function Surface({ children, hasLessons = true }: { children?: ReactNode; hasLessons?: boolean }) {
   useIsNeck();
-  const shown = surface.use();
+  const chosen = surface.use();
+  const shown = chosen === 'learn' && !hasLessons ? 'neck' : chosen;
   const typed = typing.use();
   const octave = keysOctave.use();
   const isPhone = useIsPhone();
@@ -35,7 +38,7 @@ export function Surface({ children }: { children?: ReactNode }) {
     <section className="surface" data-folded={closed || undefined} aria-label="Play here">
       <div className="surface-bar" data-options={(!isPhone && hasOptions) || undefined}>
         <div className="surface-tools">
-          <Chooser label="Instrument to touch" size={isPhone ? 'dense' : 'normal'} options={SURFACES} value={shown} onChange={(next) => {
+          <Chooser label="Instrument to touch" size={isPhone ? 'dense' : 'normal'} options={hasLessons ? SURFACES : TO_TOUCH} value={shown} onChange={(next) => {
             if (closed) folded.set('none');
             surface.set(next);
           }} />
