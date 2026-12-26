@@ -1,4 +1,4 @@
-//! Connected or not, what every string does, the mode switch and the input port.
+//! MIDI controller connection, live string meters, MIDI channel mode, and input port selection.
 
 use super::{drawings, set, GuitarSheet};
 use crate::{
@@ -13,6 +13,7 @@ use eframe::egui::{pos2, vec2, Align2, Pos2, Rect, Ui};
 use rh_model::ModeSetting;
 
 impl GuitarSheet {
+    /// Render MIDI controller connection status, string meters, tuner shortcut, and MIDI mode.
     pub(super) fn setup(&mut self, ui: &mut Ui, studio: &mut Studio, pretend: &Pretend) {
         let link = pretend.link(studio);
         self.connection(ui, studio, &link);
@@ -24,7 +25,7 @@ impl GuitarSheet {
             self.to_tuner = true;
         }
 
-        form::heading(ui, "The switch on your guitar", false);
+        form::heading(ui, "MIDI mode", false);
         let mode = studio.view().input.mode;
         let status = studio.status();
         let found = status.mode_known.then_some(status.mode);
@@ -34,6 +35,7 @@ impl GuitarSheet {
         form::note(ui, &about_mode(studio));
     }
 
+    /// Show the active MIDI controller status lamp, port chooser button, and connection hint.
     fn connection(&mut self, ui: &mut Ui, studio: &mut Studio, link: &GuitarLink) {
         let row = form::row(ui, 76.0);
         let button = Button::new("Choose input").opens();
@@ -48,21 +50,21 @@ impl GuitarSheet {
         let (on, title, detail) = match link {
             GuitarLink::None => (
                 false,
-                "No guitar yet".to_string(),
-                "Plug in the USB-C cable. It is found by itself.".to_string(),
+                "No MIDI controller yet".to_string(),
+                "Connect a MIDI keyboard or guitar. It is found automatically.".to_string(),
             ),
             GuitarLink::Connected { name, is_jamstik } => (
                 true,
                 if *is_jamstik {
-                    "Your Jamstik is connected".into()
+                    "Jamstik is connected".into()
                 } else {
                     format!("{name} is connected")
                 },
-                "Play a string to see it move below.".into(),
+                "Play a note to see it move below.".into(),
             ),
             GuitarLink::Busy { name, message } => {
                 let title = if name.to_lowercase().contains("jamstik") {
-                    "Your Jamstik is busy".into()
+                    "Jamstik is busy".into()
                 } else {
                     format!("{name} is busy")
                 };
@@ -91,11 +93,12 @@ impl GuitarSheet {
         }
     }
 
+    /// Show the dropdown menu for choosing a specific MIDI input port or automatic detection.
     fn port_menu(&mut self, ui: &Ui, studio: &mut Studio, anchor: Rect) {
         let ports = studio.ports().to_vec();
         let chosen = studio.chosen_port();
         let mut items = vec![Item::new("Automatic")
-            .detail("Finds your Jamstik by itself")
+            .detail("Finds a MIDI keyboard or guitar automatically")
             .checked(chosen.is_none())];
         items.extend(
             ports
@@ -133,20 +136,27 @@ pub(super) fn tuner_button(ui: &Ui, at: Pos2, side: Align2) -> bool {
     button.at(ui, place).clicked()
 }
 
+/// Explain the selected MIDI channel mode for keyboards, multi-channel guitars, and MPE.
 fn about_mode(studio: &Studio) -> String {
     let status = studio.status();
     match studio.view().input.mode {
         ModeSetting::Auto if status.mode_known => {
             let mode = mode_name(status.mode);
-            format!("Follows the switch on your guitar. It is at {mode}.")
+            format!("Detected mode {mode} automatically from your controller.")
         }
-        ModeSetting::Auto => "Follows the switch on your guitar as soon as you play.".into(),
+        ModeSetting::Auto => {
+            "Detects your MIDI keyboard or guitar mode automatically as soon as you play.".into()
+        }
         ModeSetting::Single => {
-            "All strings together: a bend moves every note at once. Also right for keyboards.".into()
+            "Single channel: right for MIDI keyboards and simple guitar parts. Bends move every note at once."
+                .into()
         }
-        ModeSetting::Multi => "Each string by itself, with bends of up to two frets.".into(),
+        ModeSetting::Multi => {
+            "Multi-channel: one channel per string, with bends of up to two frets.".into()
+        }
         ModeSetting::Mpe => {
-            "Each string by itself, with wide bends and slides. Notes fade the way your strings do. The best one for Roadie.".into()
+            "MPE: per-note expression with wide bends, slides and string decay. Best for MIDI guitars and MPE controllers."
+                .into()
         }
     }
 }

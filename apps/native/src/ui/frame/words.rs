@@ -1,4 +1,4 @@
-//! The state of the guitar in plain words.
+//! MIDI controller and hardware status in plain words.
 
 use super::guitar::Surface;
 use crate::{
@@ -25,10 +25,12 @@ pub struct Pretend {
 }
 
 impl Pretend {
+    /// Simulated AI app name waiting for permission in staged screenshots.
     pub fn knocking(&self) -> Option<&str> {
         self.knock.then_some("Claude")
     }
 
+    /// Simulated or live audio output state.
     pub fn audio(&self, studio: &Studio) -> AudioState {
         if self.no_sound {
             AudioState::Failed {
@@ -45,6 +47,7 @@ impl Pretend {
         }
     }
 
+    /// Simulated or live MIDI controller connection state.
     pub fn link(&self, studio: &Studio) -> GuitarLink {
         let name = || "Jamstik MIDI OUT".to_string();
         if self.guitar {
@@ -63,7 +66,7 @@ impl Pretend {
     }
 }
 
-/// The position of the guitar's switch.
+/// Roman numeral label for single-channel (I), multi-channel (II), or MPE (III) MIDI mode.
 pub fn mode_name(mode: GuitarMode) -> &'static str {
     match mode {
         GuitarMode::Single => "I",
@@ -72,7 +75,7 @@ pub fn mode_name(mode: GuitarMode) -> &'static str {
     }
 }
 
-/// Whether the lamp is lit, a few words, and the sentence that helps if something is missing.
+/// Lamp state, short status label, and optional idle hint for the connected MIDI controller.
 pub fn guitar_words(
     link: &GuitarLink,
     status: &EngineStatus,
@@ -82,11 +85,15 @@ pub fn guitar_words(
     match link {
         GuitarLink::None => {
             let help = match surface {
-                Surface::Neck => "No guitar yet. Plug in the USB-C cable, or tap the neck to play.",
-                Surface::Keys => "No guitar yet. Plug in the USB-C cable, or tap the keys to play.",
-                Surface::None => return (false, "Plug in your guitar".into(), None),
+                Surface::Neck => {
+                    "No MIDI controller yet. Connect one over USB, or tap the neck to play."
+                }
+                Surface::Keys => {
+                    "No MIDI controller yet. Connect one over USB, or tap the keys to play."
+                }
+                Surface::None => return (false, "Connect controller".into(), None),
             };
-            (false, "No guitar".into(), Some(help.into()))
+            (false, "No controller".into(), Some(help.into()))
         }
         GuitarLink::Connected { name, is_jamstik } => {
             let words = match (is_jamstik, status.mode_known) {

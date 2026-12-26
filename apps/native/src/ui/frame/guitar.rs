@@ -1,5 +1,5 @@
-//! The guitar where a guitarist looks: its state above the neck, and the strings on a strip at the foot of the views
-//! that have none.
+//! MIDI controller status above the playing surface, and the live string strip at the foot of Arrange
+//! and Mix.
 
 use super::{note_names, words::guitar_words, Shell};
 use crate::{
@@ -18,9 +18,8 @@ use rh_model::{Track, TransportState, STRINGS};
 pub const STRIP: f32 = 72.0;
 
 impl Shell {
-    /// The state of the guitar: a lamp, and "Jamstik, mode III" or the plain sentence that helps. A tap opens the guitar
-    /// sheet. The lamp hangs left of `at`, which is the left end of the words and the middle of their height. Returns
-    /// where they end.
+    /// MIDI controller state: a lamp and the connected device name (with mode when applicable), or a
+    /// plain prompt to connect or play on screen. Tapping opens the controller sheet. Returns right x.
     pub fn guitar_state(
         &self,
         ui: &Ui,

@@ -16,6 +16,7 @@ const MAX_BAD_ANSWER: usize = 12_000;
 /// Longest wish that is passed on, in characters.
 const MAX_WISH: usize = 2_000;
 
+/// Speaker role for a sound-design conversation turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Role {
@@ -23,6 +24,7 @@ pub enum Role {
     Assistant,
 }
 
+/// Single user or assistant message sent to a language-model provider.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Message {
@@ -30,12 +32,14 @@ pub struct Message {
     pub text: String,
 }
 impl Message {
+    /// Build a user message.
     fn user(text: String) -> Self {
         Self {
             role: Role::User,
             text,
         }
     }
+    /// Build an assistant message.
     fn assistant(text: String) -> Self {
         Self {
             role: Role::Assistant,
@@ -64,26 +68,31 @@ pub fn system(detail: Detail) -> &'static str {
     }
 }
 
+/// Opening role instructions giving MIDI keyboards and MIDI guitars equal standing.
 const ROLE: &str = "\
-You design sounds for Roadie, an instrument that a guitarist plays live through a MIDI guitar. The player \
+You design sounds for Roadie, an instrument played live on a MIDI keyboard or MIDI guitar. The player \
 describes a sound in words; you answer with complete settings, and the app plays them at once. Think like a \
 record producer with good taste: decide which instrument it is, how it was played and recorded and in what \
 room, then set the controls to match. Believable and playable beats spectacular.
 ";
 
+/// Controller-agnostic playing guidance covering MIDI keyboards, MIDI guitars, and MPE.
 const PLAYING: &str = "\
 # How it is played
-- Notes come from guitar strings: keys 40 (low E) to about 88. Full chords have six notes, the lowest at 40 to \
-47. Chord sounds need clear lows, so do not transpose them down and keep shape.low at 0 or below when they get \
-heavy.
-- Bends, slides and finger vibrato arrive on every string separately, so leave wide built-in vibrato to leads.
-- Picking is gentle. velocityCurve 0.6 to 0.85 lets soft notes speak and still leaves room for loud ones.
-- There is no sustain pedal. A note ends when the string is stopped, so ringing sounds need long decay and \
-macros.sustain at 50 or more.
+- Players use MIDI keyboards and MIDI guitars alike (guitar strings span keys 40, low E, to about 88). Full \
+chords can stack five or six notes down to keys 40 to 47. Chord sounds need clear lows, so do not transpose \
+them down and keep shape.low at 0 or below when they get heavy.
+- MIDI guitars and MPE controllers send per-note bends, slides, pressure and finger vibrato, while keyboards \
+use pitch bend and aftertouch; leave wide built-in vibrato to leads.
+- Touch and picking vary widely. velocityCurve 0.6 to 0.85 lets soft playing speak while leaving room for \
+loud accents.
+- Not every setup has a sustain pedal (MIDI guitars stop when a string is muted), so ringing sounds need \
+natural decay and macros.sustain at 50 or more.
 - The six macros are knobs the player turns afterwards. Start them where both directions are useful: tone 40 to \
 65, sustain 45 to 65. Use drive, space and echo as much as the sound needs and no more; 0 is a fine value.
 ";
 
+/// Signal-chain order and tonal guidance for amps, cabinets, mics, dirt, and motion.
 const PATH: &str = "\
 # Signal path
 Signal order is layers, gate, squash, dirt, amp and EQ, width, motion, echo and space. Use preEcho true \
@@ -111,6 +120,7 @@ softens; rotary is the organ's turning speaker, slow below 50 and fast above; ph
 sweep; wah opens like a mouth on every pluck, for funk, 50 to 80. With motion none, set macros.motion to 0.
 ";
 
+/// Reference voice and pedalboard recipes used as starting points.
 const RECIPES: &str = "\
 # Starting points
 - Felt piano: grand felt 75, noise 45, shimmer 30, width 50, decaySecs 11; room 30, squash 25, high -20; tone \
@@ -157,11 +167,13 @@ vibrato 30; mono, glideMs 50, expression 60; echo 22, space 35.
 - Flute-like lead: synth shape 15, spread 0, noise 60, cutoff 52, attackMs 45, vibrato 40; mono, glideMs 60.
 ";
 
+/// Guidance preferring sampled instruments for acoustic requests.
 const RECORDED: &str = "\
 Prefer a recording when the wish names a real instrument; use modelled voices for everything else, or as the \
 second layer. Softness, swell and size turn one recording into many instruments.
 ";
 
+/// Layering and automatic loudness-matching rules.
 const LAYERS: &str = "\
 # Layers and level
 One good layer is often enough. Add a second only when it does another job: air above, body below, a bloom \
@@ -169,6 +181,7 @@ behind the attack. The main layer has level 100, the second 20 to 55. Loudness i
 automatically, so never try to make a sound louder. Drums are a category of their own and cannot be layered.
 ";
 
+/// Rules for incremental edits versus fresh sound designs.
 const REFINING: &str = "\
 # Changing a sound
 The request holds the sound the player hears now. If the wish builds on it (darker, more of this, keep the \
@@ -184,6 +197,7 @@ When several sounds are asked for, make them clearly different answers to the wi
 era, another room.
 ";
 
+/// Naming, blurb, and plain-spoken reply rules without brand or artist names.
 const STYLE: &str = "\
 # Words
 - name: 2 or 3 evocative words in title case, such as Smoky Cellar or Paper Lanterns. Give a changed sound a new \
@@ -196,12 +210,14 @@ names.
 - If the wish is not about sound, turn its mood into a sound.
 ";
 
+/// Required top-level JSON response envelope.
 const ANSWER: &str = "\
 # Answer
 One JSON object {\"say\": ..., \"sounds\": [...]} with as many sounds as asked for and every field filled in. Whole \
 numbers unless a field says otherwise. Nothing before or after it.
 ";
 
+/// Assemble the full system prompt with field guide, instruments, recipes, and examples.
 fn full() -> String {
     let mut out = String::with_capacity(20_000);
     for part in [ROLE, PLAYING, PATH] {
@@ -230,10 +246,11 @@ fn full() -> String {
     out.trim_end().to_string()
 }
 
+/// Assemble the compact system prompt for smaller local models.
 fn short() -> String {
     let mut out = String::with_capacity(6_000);
-    out += "You design sounds for an instrument that a guitarist plays live. The player describes a sound; you \
-        answer with settings as JSON.\n\nKnobs run from 0 to 100. Fields:\n";
+    out += "You design sounds for Roadie, played live on a MIDI keyboard or MIDI guitar. The player describes a \
+        sound; you answer with settings as JSON.\n\nKnobs run from 0 to 100. Fields:\n";
     out += &format::guide(false);
     if !format::instruments().is_empty() {
         out +=
@@ -264,6 +281,7 @@ fn short() -> String {
     out
 }
 
+/// Format available sampled instruments for the full or compact system prompt.
 fn recordings(all: &[InstrumentInfo], blurbs: bool) -> String {
     let one = |i: &InstrumentInfo| match blurbs {
         true => format!(
@@ -277,6 +295,7 @@ fn recordings(all: &[InstrumentInfo], blurbs: bool) -> String {
 
 // ---------------------------------------------------------------- examples
 
+/// Paired request and JSON answer example embedded in the system prompt.
 struct Example {
     request: String,
     answer: String,
@@ -328,6 +347,7 @@ fn examples(instruments: &[InstrumentInfo]) -> [Example; 2] {
     ]
 }
 
+/// Canonical JSON example answer for a new upright piano sound.
 const DUSTY_UPRIGHT: &str = r#"{
   "say": "Here is a tired old upright with worn hammers, a little out of tune, in a small wooden room. Dig in on the low strings and it gets honky.",
   "sounds": [{
@@ -401,11 +421,13 @@ The player's own guitar is plugged into this track and stays there. Design every
 space. As the only layer give a plain plucked steel guitar; it stands in for the real one.
 ";
 
+/// Serialize a past assistant turn back into the prompt's JSON answer format.
 fn answer(turn: &Turn) -> String {
     let sounds: Vec<Value> = turn.reply.sounds.iter().map(reply::write_sound).collect();
     json!({"say": turn.reply.say, "sounds": sounds}).to_string()
 }
 
+/// Format the user turn with chosen prior sound, current patch JSON, and wish.
 fn request(wish: &str, current: Option<&Value>, ideas: usize, picked: Option<&str>) -> String {
     let mut out = String::new();
     if let Some(name) = picked {
