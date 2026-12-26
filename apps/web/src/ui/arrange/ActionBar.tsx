@@ -1,18 +1,27 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { barBeat } from '../../core/music';
 import type { Quantize, Region, TimeSig } from '../../core/model';
 import { useFrame, useStudio } from '../../core/react';
 import { Button, Caret, Chooser, Fader, Icon, IconButton, type IconName } from '../controls';
 import { deleteRegion, duplicateRegion, endOf, holds, splitAt, type Place } from './commands';
+import {
+  buildMidiRhythmApply,
+  clampGrid,
+  clampUnit,
+  MIDI_RHYTHM_GRIDS,
+  midiRhythmState,
+  quantizeEquals,
+  type MidiRhythmState,
+} from './rhythm';
 
-/** What can be done to the selected region. "Tidy timing" and "Transpose" open in its place. */
+/** What can be done to the selected region. "MIDI rhythm" and "Transpose" open in its place. */
 export function ActionBar({ place, onEdit }: { place: Place; onEdit: () => void }) {
   const studio = useStudio();
   const [panel, setPanel] = useState<'tidy' | 'transpose' | null>(null);
   const { track, region } = place;
   useEffect(() => setPanel(null), [region.id]);
 
-  if (panel === 'tidy') return <TidyPanel region={region} onDone={() => setPanel(null)} />;
+  if (panel === 'tidy') return <TidyPanel trackId={track.id} region={region} onDone={() => setPanel(null)} />;
   if (panel === 'transpose') return <TransposePanel region={region} onDone={() => setPanel(null)} />;
 
   return (
@@ -28,8 +37,8 @@ export function ActionBar({ place, onEdit }: { place: Place; onEdit: () => void 
         Duplicate
       </Action>
       <SplitAction region={region} />
-      <Action icon="clock" opens on={region.quantize.grid > 0} onClick={() => setPanel('tidy')}>
-        Tidy timing
+      <Action icon="clock" opens on={region.quantize.grid > 0} label="MIDI rhythm fix" onClick={() => setPanel('tidy')}>
+        MIDI rhythm
       </Action>
       {track.patch.category !== 'drums' && (
         <Action icon="transpose" opens on={region.transpose !== 0} onClick={() => setPanel('transpose')}>
@@ -105,15 +114,6 @@ function SplitAction({ region }: { region: Region }) {
 
 // ---------------------------------------------------------------- panels
 
-const GRIDS = [
-  { value: 0, label: 'As played' },
-  { value: 960, label: '1/4' },
-  { value: 480, label: '1/8' },
-  { value: 320, label: '1/8 triplet' },
-  { value: 240, label: '1/16' },
-  { value: 160, label: '1/16 triplet' },
-] as const;
-
 /** Everything done while it is open is one undo step. */
 function useOneStep(): void {
   const studio = useStudio();
@@ -123,22 +123,132 @@ function useOneStep(): void {
   }, [studio]);
 }
 
-export function TidyPanel({ region, onDone }: { region: Region; onDone: () => void }) {
+/** Selected-region MIDI rhythm panel: live non-destructive preview plus one-step Apply or Cancel. */
+export function TidyPanel({
+  trackId,
+  region,
+  onDone,
+}: {
+  trackId?: number;
+  region: Region;
+  onDone: () => void;
+}) {
   const studio = useStudio();
-  useOneStep();
+  const initialRef = useRef<Quantize>({ ...region.quantize });
+  const latestRef = useRef<Quantize>({ ...region.quantize });
+  const committedRef = useRef(false);
+  latestRef.current = region.quantize;
+
+  // Start a clean gesture on open, and revert any uncommitted live preview on unmount so preview stays non-destructive.
+  useEffect(() => {
+    const regionId = region.id;
+    const initial = { ...initialRef.current };
+    committedRef.current = false;
+    studio.dispatch({ type: 'endGesture' });
+    return () => {
+      if (!committedRef.current && !quantizeEquals(latestRef.current, initial)) {
+        studio.dispatch({ type: 'quantizeRegion', region: regionId, quantize: initial });
+      }
+      studio.dispatch({ type: 'endGesture' });
+    };
+  }, [studio, region.id]);
+
   const { quantize } = region;
-  const set = (change: Partial<Quantize>) =>
-    studio.dispatch({ type: 'quantizeRegion', region: region.id, quantize: { ...quantize, ...change } });
-  const off = quantize.grid === 0;
+  const state = midiRhythmState(region, initialRef.current);
+
+  // Preview bounded MIDI quantize changes non-destructively so playback updates immediately.
+  const preview = (change: Partial<Quantize>) => {
+    if (!state.canEdit) return;
+    const next: Quantize = {
+      grid: change.grid === undefined ? quantize.grid : clampGrid(change.grid),
+      strength: change.strength === undefined ? quantize.strength : clampUnit(change.strength, quantize.strength),
+      swing: change.swing === undefined ? quantize.swing : clampUnit(change.swing, quantize.swing),
+    };
+    studio.dispatch({ type: 'quantizeRegion', region: region.id, quantize: next });
+  };
+
+  // Revert live preview back to the starting quantize state and close without creating an undo step.
+  const cancel = () => {
+    if (!quantizeEquals(latestRef.current, initialRef.current)) {
+      studio.dispatch({ type: 'quantizeRegion', region: region.id, quantize: initialRef.current });
+    }
+    committedRef.current = true;
+    onDone();
+  };
+
+  // Commit the previewed MIDI timing into the selected region as one undoable edit.
+  const apply = () => {
+    if (!state.canApply) return;
+    if (state.clearingLegacy) {
+      committedRef.current = true;
+      onDone();
+      return;
+    }
+    const owner =
+      trackId ?? studio.view.project.tracks.find((track) => track.regions.some((item) => item.id === region.id))?.id;
+    if (owner === undefined) return;
+    const action = buildMidiRhythmApply(owner, region, quantize);
+    if (!action) return;
+    committedRef.current = true;
+    studio.dispatch(action);
+    onDone();
+  };
+
+  // Escape cancels live preview cleanly for keyboard accessibility.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    cancel();
+  };
+
   return (
-    <div className="action-bar panel-bar" role="group" aria-label="Tidy timing">
-      <IconButton icon="left" label="Back" edge="start" onClick={onDone} />
-      <Chooser label="Snap notes to" size="dense" options={GRIDS} value={quantize.grid} onChange={(grid) => set({ grid })} />
-      <Slider label="Strength" value={quantize.strength} disabled={off} onChange={(strength) => set({ strength })} />
-      <Slider label="Swing" value={quantize.swing} disabled={off} onChange={(swing) => set({ swing })} />
-      <Button className="panel-done" variant="answer" onClick={onDone}>
-        Done
-      </Button>
+    <MidiRhythmBar
+      quantize={quantize}
+      state={state}
+      onPreview={preview}
+      onCancel={cancel}
+      onApply={apply}
+      onKeyDown={onKeyDown}
+    />
+  );
+}
+
+/** Props for the presentational MIDI rhythm toolbar so it can be SSR-tested independently. */
+export interface MidiRhythmBarProps {
+  quantize: Quantize;
+  state: MidiRhythmState;
+  onPreview: (change: Partial<Quantize>) => void;
+  onCancel: () => void;
+  onApply: () => void;
+  onKeyDown?: (event: KeyboardEvent) => void;
+}
+
+/** Accessible MIDI rhythm toolbar: grid chooser, strength/swing sliders, MIDI status, Cancel and Apply. */
+export function MidiRhythmBar({ quantize, state, onPreview, onCancel, onApply, onKeyDown }: MidiRhythmBarProps) {
+  // Per-option disabled flags match ChooserProps and prevent changes on empty or muted regions.
+  const gridOptions = MIDI_RHYTHM_GRIDS.map((option) => ({ ...option, disabled: !state.canEdit }));
+
+  return (
+    <div className="action-bar panel-bar" role="group" aria-label="MIDI rhythm fix" onKeyDown={onKeyDown}>
+      <IconButton icon="left" label="Cancel MIDI rhythm fix" edge="start" onClick={onCancel} />
+      <Chooser
+        label="MIDI grid"
+        size="dense"
+        options={gridOptions}
+        value={quantize.grid}
+        onChange={(grid) => onPreview({ grid })}
+      />
+      <Slider label="Strength" value={quantize.strength} disabled={!state.canAdjust} onChange={(strength) => onPreview({ strength })} />
+      <Slider label="Swing" value={quantize.swing} disabled={!state.canAdjust} onChange={(swing) => onPreview({ swing })} />
+      <output className="panel-note" aria-live="polite">
+        {state.statusText}
+      </output>
+      <div className="panel-actions">
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button variant="answer" aria-label={state.applyAriaLabel} disabled={!state.canApply} onClick={onApply}>
+          {state.applyLabel}
+        </Button>
+      </div>
     </div>
   );
 }

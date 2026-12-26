@@ -233,7 +233,7 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
           </Button>
         </div>
         {tidying ? (
-          <TidyPanel region={region} onDone={() => setTidying(false)} />
+          <TidyPanel trackId={place.track.id} region={region} onDone={() => setTidying(false)} />
         ) : (
           <div className="action-bar" role="toolbar" aria-label="Notes">
             <Action icon="selectAll" onClick={() => editor.selectAll()}>
@@ -249,8 +249,8 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
                 </Action>
               </>
             )}
-            <Action icon="clock" opens on={region.quantize.grid > 0} onClick={() => setTidying(true)}>
-              Tidy timing
+            <Action icon="clock" opens on={region.quantize.grid > 0} label="MIDI rhythm fix" onClick={() => setTidying(true)}>
+              MIDI rhythm
             </Action>
             <Action icon="trash" className="danger" dim={none} onClick={() => editor.delete()}>
               Delete
