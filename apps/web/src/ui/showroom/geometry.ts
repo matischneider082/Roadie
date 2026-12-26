@@ -311,15 +311,42 @@ function smooth(points: Point[], samples = 4): Point[] {
       const t = j / samples;
       // Evaluate one coordinate at a time with identical Catmull–Rom weights.
       const at = (k: 0 | 1) =>
-        b[k] + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + t * (3 * (b[k] - c[k]) + d[k] - a[k])));
+        b[k] +
+        0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + t * (3 * (b[k] - c[k]) + d[k] - a[k])));
       result.push([at(0), at(1)]);
     }
   }
   return result;
 }
 
-// Index closed sections into a single draw call, retaining outlines for software painting.
+// Derive the picker and runtime allowlist from the same silhouettes as the renderer.
+const stageModels = [
+  'drumKit',
+  'grandPiano',
+  'stagePiano',
+  'organ',
+  'synth',
+  'trumpet',
+  'saxophone',
+  'ampHead',
+  'cabStack',
+  'pedalFx',
+] as const;
+export type ShowcaseModel = Archetype | 'bass' | 'uprightBass' | (typeof stageModels)[number];
+export const SHOWCASE_MODELS: readonly ShowcaseModel[] = [
+  ...(Object.keys(outlines) as Archetype[]),
+  'bass',
+  'uprightBass',
+  ...stageModels,
+];
+
+// Keep the original catalog entry point for miniature and audition callers.
 export function buildGuitar(id: Archetype): GuitarMesh {
+  return buildShowcaseModel(id);
+}
+
+// Share the indexed buffers, bevels and material slots across every instrument family.
+function meshBuilder() {
   // Separate attributes let small material indices stay byte-sized on the GPU.
   const positions: number[] = [],
     normals: number[] = [],
@@ -328,22 +355,6 @@ export function buildGuitar(id: Archetype): GuitarMesh {
     indices: number[] = [];
   const parts: Part[] = [],
     strings: StringPath[] = [];
-  // Work in decimetres with the strings along +Y and the lacquer facing +Z.
-  const bass = id === 'studioBass',
-    nylon = id === 'classical',
-    acoustic = nylon || id === 'dreadnought';
-  const hollow = id === 'archtop' || id === 'semiHollow',
-    slab = id === 'slabSingleCut',
-    modern = id === 'superCut';
-  const inline = slab || id === 'doubleCut' || modern || bass,
-    bound = hollow || acoustic || id === 'singleCut';
-  const nut = bass ? 7.72 : slab || modern || id === 'doubleCut' ? 5.76 : nylon ? 5.83 : 5.62;
-  const bridge = -0.78,
-    count = bass ? 4 : 6,
-    frets = modern ? 24 : bass ? 20 : 22;
-  const depth = acoustic ? 0.78 : id === 'archtop' ? 0.56 : hollow ? 0.36 : 0.24;
-  const outline = bodyOutline(id);
-
   // Normalise here so even the curved bevels and tapered wire ends have unit normals.
   function vertex(x: number, y: number, z: number, normal: Vector, mat: number, u = x, v = y): number {
     // Store the length once for all three components.
@@ -362,6 +373,184 @@ export function buildGuitar(id: Archetype): GuitarMesh {
       indices.push(a[i]!, a[j]!, b[j]!, a[i]!, b[j]!, b[i]!);
     }
   }
+
+  // Extrude star-shaped hardware profiles with a chamfer to catch the softboxes.
+  function solid(path: Point[], bottom: number, top: number, mat: number, bevel = 0.08): void {
+    // Use signed area so reflected shapes still have outward side normals.
+    const n = path.length,
+      cx = path.reduce((s, p) => s + p[0], 0) / n,
+      cy = path.reduce((s, p) => s + p[1], 0) / n;
+    const sign = Math.sign(path.reduce((sum, [x, y], i) => sum + path.at(i - 1)![0] * y - path.at(i - 1)![1] * x, 0));
+    const cap = vertex(cx, cy, top, [0, 0, 1], mat),
+      base = vertex(cx, cy, bottom, [0, 0, -1], mat);
+    const low: number[] = [],
+      high: number[] = [],
+      lip: number[] = [];
+    for (const [i, [x, y]] of path.entries()) {
+      // Small annular highlights give round switches and pole screws a readable edge.
+      const a = path.at(i - 1)!,
+        b = path[(i + 1) % n]!;
+      const nx = sign * (b[1] - a[1]),
+        ny = sign * (a[0] - b[0]);
+      low.push(vertex(x, y, bottom, [nx, ny, 0], mat));
+      high.push(vertex(x, y, top - Math.min((top - bottom) * 0.3, 0.018), [nx, ny, Math.hypot(nx, ny) * 0.32], mat));
+      // Crown the polished hardware so it reflects a band of the room across its face.
+      const gloss = mat === MAT.metal || mat === MAT.brass || mat === MAT.dial ? 0.19 : 0;
+      lip.push(
+        vertex(x + (cx - x) * bevel, y + (cy - y) * bevel, top, [nx * gloss, ny * gloss, Math.hypot(nx, ny)], mat),
+      );
+    }
+    connect(low, high);
+    connect(high, lip);
+    for (let i = 0; i < n; i++) {
+      // Close both faces for views from behind.
+      const j = (i + 1) % n;
+      indices.push(cap, lip[i]!, lip[j]!, base, low[j]!, low[i]!);
+    }
+    parts.push({ outline: path, bottom, top, material: mat });
+  }
+
+  // Rounded rectangles also serve as fret wires, blade slots and slanted saddles.
+  function plate(x: number, y: number, w: number, h: number, z: number, mat: number, thick = 0.025, slope = 0): void {
+    // Clip the corners to leave a slim polished edge.
+    const a = w / 2,
+      b = h / 2,
+      r = Math.min(a, b, 0.11) * 0.32;
+    const path: Point[] = [
+      [-a + r, -b],
+      [a - r, -b],
+      [a, -b + r],
+      [a, b - r],
+      [a - r, b],
+      [-a + r, b],
+      [-a, b - r],
+      [-a, -b + r],
+    ];
+    solid(
+      path.map(([u, v]) => [x + u, y + v + slope * u]),
+      z - thick,
+      z,
+      mat,
+      0.035,
+    );
+  }
+
+  // Lathed caps share one profile for buttons, jack sockets, rosettes and tuning posts.
+  function disk(x: number, y: number, r: number, z: number, mat: number, thick = 0.022, aspect = 1): void {
+    // Large circles get extra segments for close-ups.
+    const segments = r > 0.2 ? 72 : r > 0.055 ? 24 : 12;
+    solid(
+      Array.from({ length: segments }, (_, i) => {
+        // Convert each angular sample into an ellipse.
+        const t = (i * 2 * Math.PI) / segments;
+        return [x + r * Math.cos(t), y + r * aspect * Math.sin(t)];
+      }),
+      z - thick,
+      z,
+      mat,
+      r > 0.2 ? 0.012 : 0.13,
+    );
+  }
+
+  // Run a narrow rod between arbitrary points for the strings behind the nut and tailpiece.
+  function rod(a: Point, b: Point, width: number, z: number, mat: number = MAT.metal): void {
+    // Offset both ends perpendicular to the centre line.
+    const scale = width / (2 * Math.hypot(b[0] - a[0], b[1] - a[1])),
+      dx = (b[1] - a[1]) * scale,
+      dy = (a[0] - b[0]) * scale;
+    solid(
+      [
+        [a[0] + dx, a[1] + dy],
+        [b[0] + dx, b[1] + dy],
+        [b[0] - dx, b[1] - dy],
+        [a[0] - dx, a[1] - dy],
+      ],
+      z - 0.009,
+      z,
+      mat,
+      0.01,
+    );
+  }
+
+  // Freeze the work buffers once for the GPU and software projection paths.
+  function finish(nut = 0, frets = 0): GuitarMesh {
+    return {
+      positions: new Float32Array(positions),
+      normals: new Float32Array(normals),
+      uvs: new Float32Array(uvs),
+      materials: new Uint8Array(materials),
+      indices: new Uint32Array(indices),
+      parts,
+      strings,
+      nut,
+      frets,
+    };
+  }
+  return { positions, normals, materials, indices, parts, strings, vertex, connect, solid, plate, disk, rod, finish };
+}
+
+// Retain the ten guitar drafts and use their scale construction for the two longer basses.
+export function buildShowcaseModel(model: ShowcaseModel): GuitarMesh {
+  if (stageModels.some((entry) => entry === model)) return stageMesh(model);
+  // The upright uses the carved archtop construction with a symmetrical viol outline.
+  const upright = model === 'uprightBass',
+    five = model === 'bass';
+  const id = upright ? 'archtop' : five ? 'studioBass' : (model as Archetype);
+  const { materials, indices, parts, strings, vertex, connect, solid, plate, disk, rod, finish } = meshBuilder();
+  // Work in decimetres with the strings along +Y and the lacquer facing +Z.
+  const bass = id === 'studioBass',
+    nylon = id === 'classical',
+    acoustic = nylon || id === 'dreadnought';
+  const hollow = id === 'archtop' || id === 'semiHollow',
+    slab = id === 'slabSingleCut',
+    modern = id === 'superCut';
+  const inline = slab || id === 'doubleCut' || modern || bass,
+    bound = hollow || acoustic || id === 'singleCut';
+  const nut = upright
+    ? 5.72
+    : five
+      ? 8.08
+      : bass
+        ? 7.72
+        : slab || modern || id === 'doubleCut'
+          ? 5.76
+          : nylon
+            ? 5.83
+            : 5.62;
+  const bridge = upright ? -0.42 : -0.78,
+    count = five ? 5 : bass || upright ? 4 : 6,
+    frets = upright ? 0 : five ? 22 : modern ? 24 : bass ? 20 : 22;
+  const depth = upright ? 0.97 : acoustic ? 0.78 : id === 'archtop' ? 0.56 : hollow ? 0.36 : 0.24;
+  // The two pointed waist corners separate a double bass from a guitar cutaway.
+  const bout: Point[] = [
+    [0, -2.4],
+    [0.89, -2.25],
+    [1.54, -1.74],
+    [1.65, -1.1],
+    [1.31, -0.53],
+    [1.46, -0.43],
+    [1.15, -0.29],
+    [1.06, 0.12],
+    [1.17, 0.49],
+    [1.35, 0.59],
+    [1.21, 0.64],
+    [1.22, 1.12],
+    [0.96, 1.61],
+    [0.28, 2.14],
+    [0, 2.18],
+  ];
+  const outline = upright
+    ? smooth(
+        [
+          ...bout,
+          ...bout
+            .slice(1, -1)
+            .reverse()
+            .map(([x, y]): Point => [-x, y]),
+        ],
+        7,
+      )
+    : bodyOutline(id);
 
   // The central crown meets a lower forearm rest on the upper bass-side edge.
   function crown(x: number, y: number): number {
@@ -456,102 +645,6 @@ export function buildGuitar(id: Archetype): GuitarMesh {
       }
     }
     parts.push({ outline, bottom: -depth, top: 0.32, material: MAT.lacquer });
-  }
-
-  // Extrude star-shaped hardware profiles with a chamfer to catch the softboxes.
-  function solid(path: Point[], bottom: number, top: number, mat: number, bevel = 0.08): void {
-    // Use signed area so reflected shapes still have outward side normals.
-    const n = path.length,
-      cx = path.reduce((s, p) => s + p[0], 0) / n,
-      cy = path.reduce((s, p) => s + p[1], 0) / n;
-    const sign = Math.sign(path.reduce((sum, [x, y], i) => sum + path.at(i - 1)![0] * y - path.at(i - 1)![1] * x, 0));
-    const cap = vertex(cx, cy, top, [0, 0, 1], mat),
-      base = vertex(cx, cy, bottom, [0, 0, -1], mat);
-    const low: number[] = [],
-      high: number[] = [],
-      lip: number[] = [];
-    for (const [i, [x, y]] of path.entries()) {
-      // Small annular highlights give round switches and pole screws a readable edge.
-      const a = path.at(i - 1)!,
-        b = path[(i + 1) % n]!;
-      const nx = sign * (b[1] - a[1]),
-        ny = sign * (a[0] - b[0]);
-      low.push(vertex(x, y, bottom, [nx, ny, 0], mat));
-      high.push(vertex(x, y, top - Math.min((top - bottom) * 0.3, 0.018), [nx, ny, Math.hypot(nx, ny) * 0.32], mat));
-      // Crown the polished hardware so it reflects a band of the room across its face.
-      const gloss = mat === MAT.metal || mat === MAT.brass || mat === MAT.dial ? 0.19 : 0;
-      lip.push(vertex(x + (cx - x) * bevel, y + (cy - y) * bevel, top, [nx * gloss, ny * gloss, Math.hypot(nx, ny)], mat));
-    }
-    connect(low, high);
-    connect(high, lip);
-    for (let i = 0; i < n; i++) {
-      // Close both faces for views from behind.
-      const j = (i + 1) % n;
-      indices.push(cap, lip[i]!, lip[j]!, base, low[j]!, low[i]!);
-    }
-    parts.push({ outline: path, bottom, top, material: mat });
-  }
-
-  // Rounded rectangles also serve as fret wires, blade slots and slanted saddles.
-  function plate(x: number, y: number, w: number, h: number, z: number, mat: number, thick = 0.025, slope = 0): void {
-    // Clip the corners to leave a slim polished edge.
-    const a = w / 2,
-      b = h / 2,
-      r = Math.min(a, b, 0.11) * 0.32;
-    const path: Point[] = [
-      [-a + r, -b],
-      [a - r, -b],
-      [a, -b + r],
-      [a, b - r],
-      [a - r, b],
-      [-a + r, b],
-      [-a, b - r],
-      [-a, -b + r],
-    ];
-    solid(
-      path.map(([u, v]) => [x + u, y + v + slope * u]),
-      z - thick,
-      z,
-      mat,
-      0.035,
-    );
-  }
-
-  // Lathed caps share one profile for buttons, jack sockets, rosettes and tuning posts.
-  function disk(x: number, y: number, r: number, z: number, mat: number, thick = 0.022, aspect = 1): void {
-    // Large circles get extra segments for close-ups.
-    const segments = r > 0.2 ? 72 : r > 0.055 ? 24 : 12;
-    solid(
-      Array.from({ length: segments }, (_, i) => {
-        // Convert each angular sample into an ellipse.
-        const t = (i * 2 * Math.PI) / segments;
-        return [x + r * Math.cos(t), y + r * aspect * Math.sin(t)];
-      }),
-      z - thick,
-      z,
-      mat,
-      r > 0.2 ? 0.012 : 0.13,
-    );
-  }
-
-  // Run a narrow rod between arbitrary points for the strings behind the nut and tailpiece.
-  function rod(a: Point, b: Point, width: number, z: number, mat: number = MAT.metal): void {
-    // Offset both ends perpendicular to the centre line.
-    const scale = width / (2 * Math.hypot(b[0] - a[0], b[1] - a[1])),
-      dx = (b[1] - a[1]) * scale,
-      dy = (a[0] - b[0]) * scale;
-    solid(
-      [
-        [a[0] + dx, a[1] + dy],
-        [b[0] + dx, b[1] + dy],
-        [b[0] - dx, b[1] - dy],
-        [a[0] - dx, a[1] - dy],
-      ],
-      z - 0.009,
-      z,
-      mat,
-      0.01,
-    );
   }
 
   // Use a tempered scale for fret spacing, with a wider nut on the nylon model.
@@ -871,7 +964,7 @@ export function buildGuitar(id: Archetype): GuitarMesh {
     for (let i = 0; i < count; i++) {
       // Bass strings are heavier, with the largest gauge always on the left.
       const offset = i / (count - 1) - 0.5,
-        radius = (bass ? 0.017 : 0.0108) * (1 - (0.57 * i) / (count - 1));
+        radius = (bass || upright ? 0.017 : 0.0108) * (1 - (0.57 * i) / (count - 1));
       const from: Point = [offset * 0.56, bridge],
         to: Point = [offset * (nylon ? 0.42 : 0.35), nut];
       strings.push({ from, to, radius });
@@ -904,22 +997,621 @@ export function buildGuitar(id: Archetype): GuitarMesh {
     }
   }
 
+  // Shape the fingerboard, floating bridge, ebony tailpiece, endpin and scrolled peg box of the viol.
+  function doubleBass(): void {
+    solid(
+      [
+        [-0.31, 1.7],
+        [0.31, 1.7],
+        [0.19, nut],
+        [-0.19, nut],
+      ],
+      -0.14,
+      0.364,
+      MAT.neck,
+    );
+    solid(
+      [
+        [-0.36, 0.46],
+        [0.36, 0.46],
+        [0.185, nut],
+        [-0.185, nut],
+      ],
+      0.32,
+      0.44,
+      MAT.board,
+    );
+    plate(0, nut, 0.39, 0.055, 0.47, MAT.binding, 0.05);
+    solid(
+      [
+        [-0.08, -2.28],
+        [0.08, -2.28],
+        [0.33, -1.28],
+        [0, -1.21],
+        [-0.33, -1.28],
+      ],
+      0.18,
+      0.425,
+      MAT.board,
+    );
+    plate(0, bridge, 0.94, 0.082, 0.455, MAT.neck, 0.19);
+    plate(0, -2.85, 0.048, 1.2, -0.22, MAT.metal, 0.048);
+    plate(0, -3.42, 0.12, 0.15, -0.18, MAT.dark, 0.12);
+    plate(0, nut + 0.41, 0.4, 0.84, 0.34, MAT.neck, 0.47);
+    plate(0, nut + 0.42, 0.21, 0.62, 0.35, MAT.recess);
+    for (const side of [-1, 1]) {
+      plate(side * 0.33, bridge - 0.09, 0.102, 0.21, 0.43, MAT.neck, 0.2);
+      for (const y of [nut + 0.2, nut + 0.55]) {
+        plate(side * 0.21, y, 0.39, 0.044, 0.36, MAT.brass, 0.05);
+        disk(side * 0.36, y, 0.088, 0.375, MAT.brass, 0.12, 1.28);
+      }
+    }
+    for (let i = 0; i < 5; i++)
+      disk(0, nut + 0.98, 0.27 - i * 0.048, 0.34 + i * 0.038, i % 2 ? MAT.side : MAT.neck, i ? 0.04 : 0.54);
+    for (let i = 0; i < count; i++) rod([(i - 1.5) * 0.138, -1.31], [((i - 1.5) * 0.56) / 3, bridge], 0.018, 0.46);
+  }
+
   body();
   ports();
-  guard();
-  neck();
-  head();
-  hardware();
+  if (upright) doubleBass();
+  else {
+    guard();
+    neck();
+    head();
+    hardware();
+  }
   wires();
-  return {
-    positions: new Float32Array(positions),
-    normals: new Float32Array(normals),
-    uvs: new Float32Array(uvs),
-    materials: new Uint8Array(materials),
-    indices: new Uint32Array(indices),
-    parts,
-    strings,
-    nut,
-    frets,
-  };
+  return finish(nut, frets);
+}
+
+// Build the remaining instruments in stage coordinates, with Y up and Z toward the player.
+function stageMesh(model: ShowcaseModel): GuitarMesh {
+  // Flat hardware uses the existing chamfers, while tubing and cones need arbitrary axes.
+  const { positions, normals, indices, vertex, connect, solid, plate, disk, rod, finish } = meshBuilder();
+  type Section = readonly [number, number, number, number];
+
+  // Sweep circular cross sections along a centerline, tilting normals to follow a changing radius.
+  function tube(path: Section[], mat: number, sides = 16, capped = true): void {
+    // Average the incident segment directions so bends have continuous highlights.
+    let previous: number[] = [];
+    for (const [i, [x, y, z, radius]] of path.entries()) {
+      // Use the perpendicular in the XY plane and its cross product with the tangent as a moving basis.
+      const a = path[Math.max(0, i - 1)]!,
+        b = path[Math.min(i + 1, path.length - 1)]!;
+      // Keep a fixed axis for open lathed profiles so returning along a bell or cone never twists its rings.
+      const start = capped ? a : path[0]!,
+        end = capped ? b : path[1]!;
+      const dx = end[0] - start[0],
+        dy = end[1] - start[1],
+        dz = end[2] - start[2],
+        length = Math.hypot(dx, dy, dz);
+      const u = dx / length,
+        v = dy / length,
+        w = dz / length,
+        flat = Math.hypot(u, v);
+      const px = flat ? -v / flat : 1,
+        py = flat ? u / flat : 0;
+      const axial = (b[0] - a[0]) * u + (b[1] - a[1]) * v + (b[2] - a[2]) * w,
+        radial = b[3] - a[3];
+      const sign = i === 0 ? -1 : 1,
+        cap = capped && (!i || i === path.length - 1);
+      const ring: number[] = [],
+        rim: number[] = [];
+      for (let k = 0; k < sides; k++) {
+        // Give flat end caps their own normals so a drum skin never looks spherical.
+        const angle = (k * 2 * Math.PI) / sides,
+          c = Math.cos(angle),
+          s = Math.sin(angle);
+        const nx = c * px - s * w * py,
+          ny = c * py + s * w * px,
+          nz = s * (u * py - v * px);
+        const p: Vector = [x + radius * nx, y + radius * ny, z + radius * nz];
+        ring.push(vertex(...p, [nx * axial - u * radial, ny * axial - v * radial, nz * axial - w * radial], mat));
+        if (cap) rim.push(vertex(...p, [sign * u, sign * v, sign * w], mat));
+      }
+      if (previous.length) connect(previous, ring);
+      if (cap) {
+        // Reverse the first cap so both face outward.
+        const center = vertex(x, y, z, [sign * u, sign * v, sign * w], mat);
+        for (let k = 0; k < sides; k++) {
+          // Close the last triangle back to the first rim vertex.
+          const next = (k + 1) % sides;
+          indices.push(center, rim[sign > 0 ? k : next]!, rim[sign > 0 ? next : k]!);
+        }
+      }
+      previous = ring;
+    }
+  }
+
+  // Use tapered cylinders for stands, valve pistons, legs and mounting posts.
+  function shaft(a: Vector, b: Vector, r: number, mat: number = MAT.metal, end = r): void {
+    tube(
+      [
+        [...a, r],
+        [...b, end],
+      ],
+      mat,
+      r > 0.17 ? 48 : 12,
+    );
+  }
+
+  // Rotate a group of local parts together so each control stays perpendicular to its panel.
+  function tilt(angle: number, y: number, z: number, draw: () => void, roll = 0): void {
+    // Rotate around the local Y axis first for the grand piano's side hinge.
+    const start = positions.length,
+      c = Math.cos(angle),
+      s = Math.sin(angle),
+      a = Math.cos(roll),
+      b = Math.sin(roll);
+    draw();
+    for (const data of [positions, normals]) {
+      for (let i = start; i < data.length; i += 3) {
+        // Translation applies only to points, while normals use the same orthogonal rotation.
+        const x = data[i]!,
+          v = data[i + 1]!,
+          w = data[i + 2]!,
+          depth = a * w - b * x;
+        data[i] = a * x + b * w;
+        data[i + 1] = c * v - s * depth + (data === positions ? y : 0);
+        data[i + 2] = s * v + c * depth + (data === positions ? z : 0);
+      }
+    }
+  }
+
+  // A skirt, contrasting cap and white index make each dial readable from a distance.
+  function knob(x: number, y: number, z: number, r: number): void {
+    disk(x, y, r * 1.15, z + 0.036, MAT.recess, 0.042);
+    disk(x, y, r, z + r, MAT.dark, r);
+    disk(x, y, r * 0.73, z + r + 0.016, MAT.metal, 0.021);
+    rod([x, y + r * 0.38], [x + r * 0.22, y + r * 0.92], r * 0.15, z + r + 0.025, MAT.pearl);
+  }
+
+  // Build separated natural keys and shorter raised accidentals, skipping the E–F and B–C gaps.
+  function keys(count: number, width: number, y: number, z: number, pitch = 0): void {
+    tilt(-Math.PI / 2 + pitch, y, z, () => {
+      // Let a thin dark bedding show between individual key fronts.
+      const step = width / count;
+      plate(0, 0, width + 0.13, 0.93, 0, MAT.recess, 0.11);
+      for (let i = 0; i < count; i++) {
+        // Start an 88-key manual at A and smaller keyboards at C.
+        const x = (i - (count - 1) / 2) * step;
+        plate(x, 0, step * 0.963, 0.88, 0.1, MAT.pearl, 0.125);
+        if (i + 1 < count && [0, 1, 3, 4, 5].includes((i + (count === 52 ? 5 : 0)) % 7))
+          plate(x + step / 2, 0.157, step * 0.59, 0.552, 0.19, MAT.dark, 0.12);
+      }
+    });
+  }
+
+  // Give each keyboard its own cabinet, action, controls and support geometry.
+  function keyboard(): void {
+    if (model === 'grandPiano') {
+      // A bowed bass rim and narrower treble tail follow the changing string lengths.
+      const rim = smooth(
+        [
+          [-3, -1.56],
+          [3, -1.56],
+          [3, -0.48],
+          [2.86, 0.69],
+          [1.78, 1.45],
+          [0.74, 2.68],
+          [-0.16, 3.7],
+          [-1.86, 3.96],
+          [-2.87, 3.43],
+          [-3, 1.87],
+        ],
+        7,
+      );
+      tilt(-Math.PI / 2, 0, -0.78, () => {
+        solid(rim, -0.48, 0.26, MAT.lacquer, 0.015);
+        solid(
+          rim.map(([x, y]) => [x * 0.963, y * 0.963]),
+          0.25,
+          0.29,
+          MAT.brass,
+          0.008,
+        );
+        for (let i = 0; i < 39; i++) {
+          // Fan strings across the exposed soundboard underneath the open lid.
+          const x = -2.67 + i * 0.137;
+          rod([x, -1.28], [x, Math.min(3.2, 2.1 - x * 0.69)], 0.017, 0.31, MAT.metal);
+        }
+      });
+      tilt(-Math.PI / 2, 1.62, -0.78, () => solid(rim, 0, 0.11, MAT.lacquer, 0.012), -0.46);
+      shaft([2.29, 0.29, 0.19], [2.29, 2.76, 0.19], 0.047, MAT.board);
+      plate(0, -0.26, 6.07, 0.32, 1.82, MAT.dark, 1.23);
+      keys(52, 5.68, -0.073, 1.31);
+      for (const [x, z] of [
+        [-2.7, 1.18],
+        [2.7, 1.18],
+        [-1.27, -4],
+      ] as const) {
+        shaft([x, -0.41, z], [x, -2.57, z], 0.19, MAT.dark, 0.077);
+        shaft([x, -2.57, z], [x, -2.72, z], 0.085, MAT.brass);
+      }
+      for (const x of [-0.24, 0.24]) shaft([x, -0.36, 0.9], [x, -2.27, 0.9], 0.044, MAT.dark);
+      plate(0, -2.28, 0.72, 0.15, 1.06, MAT.dark, 0.31);
+      for (const x of [-0.19, 0, 0.19]) shaft([x, -2.31, 1], [x, -2.36, 1.53], 0.063, MAT.brass);
+      return;
+    }
+    // The console has two stepped manuals, a drawbar rail and a foot-operated swell pedal.
+    if (model === 'organ') {
+      plate(0, 0.54, 5.8, 1.72, -0.22, MAT.neck, 1.09);
+      for (const x of [-2.79, 2.79]) {
+        plate(x, -0.48, 0.25, 3.8, 0.87, MAT.neck, 2.18);
+        plate(x, -2.34, 0.34, 0.19, 1.16, MAT.board, 2.5);
+      }
+      plate(0, 0.06, 5.52, 0.22, 1.23, MAT.board, 1.5);
+      keys(36, 5.15, 0.17, 0.73);
+      keys(36, 5.15, 0.56, 0.21);
+      plate(0, 1.02, 5.36, 0.41, 0.06, MAT.dark, 0.39);
+      for (let i = 0; i < 27; i++) {
+        // Vary the drawbar extension across the three nine-stop registrations.
+        const x = (i - 13) * 0.18,
+          z = 0.22 + ((i * 7) % 5) * 0.052;
+        plate(x, 1.03, 0.052, 0.068, z, MAT.metal, z);
+        plate(x, 1.03, 0.139, 0.15, z + 0.055, i % 9 < 2 ? MAT.dial : i % 3 ? MAT.pearl : MAT.dark, 0.105);
+      }
+      plate(0, -2.24, 5.45, 0.18, 0.57, MAT.board, 1.48);
+      tilt(-0.99, -2.04, 0.62, () => plate(0.48, 0, 0.56, 0.88, 0.07, MAT.dark, 0.16));
+      return;
+    }
+    if (model === 'stagePiano') {
+      // A wraparound chrome seam separates the flat cover from the tine action.
+      plate(0, 0.52, 6.8, 0.88, 0.31, MAT.dark, 1.64);
+      plate(0, 0.27, 6.86, 0.055, 0.34, MAT.metal, 1.71);
+      plate(0, 0.46, 6.54, 0.31, 0.37, MAT.lacquer, 0.08);
+      plate(0, -0.09, 6.8, 0.32, 1.23, MAT.dark, 2.56);
+      keys(52, 6.21, 0.16, 0.79, 0.095);
+      for (const x of [-2.91, -2.54, -2.17]) knob(x, 0.468, 0.38, 0.104);
+      for (const x of [-3, 3])
+        for (const z of [-0.96, 0.93]) {
+          shaft([x, -0.23, z], [x * 1.08, -2.64, z * 1.33], 0.065, MAT.metal, 0.039);
+          shaft([x * 1.08, -2.64, z * 1.33], [x * 1.08, -2.76, z * 1.33], 0.052, MAT.dark);
+        }
+      return;
+    }
+    // An angled control bank and wooden cheeks frame a compact four-octave poly synth.
+    plate(0, -0.26, 5.58, 0.36, 1.09, MAT.dark, 2.26);
+    keys(29, 4.49, -0.06, 0.57);
+    for (const x of [-2.67, 2.67]) plate(x, 0, 0.23, 0.74, 1.1, MAT.neck, 2.29);
+    tilt(-0.99, 0.29, -0.52, () => {
+      plate(0, 0, 5.13, 1.32, 0, MAT.lacquer, 0.3);
+      for (let j = 0; j < 3; j++)
+        for (let i = 0; i < 14; i++) {
+          // Leave channels between oscillator, filter and envelope banks.
+          const x = (i - 6.5) * 0.34,
+            y = (j - 1) * 0.374;
+          if (i === 6 || i === 10) continue;
+          if (i < 9) knob(x, y, 0.01, 0.096);
+          else {
+            plate(x, y, 0.035, 0.3, 0.018, MAT.recess);
+            plate(x, y + 0.077 * Math.cos(i + j), 0.152, 0.065, 0.082, MAT.pearl, 0.07);
+          }
+        }
+    });
+    for (const x of [-2.39, 2.39]) shaft([x - 0.078, 0, 0.58], [x + 0.078, 0, 0.58], 0.236, MAT.board);
+  }
+
+  // Turn a shell, skins, hoops and eight tension rods as one assembly for both vertical and horizontal drums.
+  function drum(x: number, y: number, z: number, r: number, depth: number, kick = false): void {
+    tilt(kick ? 0 : -1.39, y, z, () => {
+      // Separate the two hoops from the tensioned skins so both edges catch light.
+      const h = depth / 2;
+      disk(x, 0, r, h, MAT.lacquer, depth);
+      for (const side of [-1, 1]) {
+        disk(x, 0, r + 0.033, side * h + 0.039, MAT.metal, 0.078);
+        disk(x, 0, r - 0.03, side * h + (side > 0 ? 0.048 : -0.04), kick ? MAT.dark : MAT.pearl, 0.008);
+      }
+      for (let i = 0; i < 8; i++) {
+        // Put a chromed lug on either end of each tie rod.
+        const a = (i * Math.PI) / 4,
+          u = x + (r + 0.026) * Math.cos(a),
+          v = (r + 0.026) * Math.sin(a);
+        disk(u, v, 0.023, h + 0.053, MAT.metal, depth + 0.106);
+        disk(u, v, 0.04, h + 0.061, MAT.metal, 0.049);
+      }
+      if (kick) disk(x + 0.38, -0.44, 0.18, h + 0.06, MAT.recess);
+    });
+  }
+
+  // Splayed feet keep each cymbal and snare anchored independently on the stage.
+  function stand(x: number, y: number, z: number): void {
+    shaft([x, -1.37, z], [x, y, z], 0.031);
+    shaft([x, -1.38, z], [x, -0.74, z], 0.051);
+    for (let i = 0; i < 3; i++) {
+      // Stagger the front foot to reveal the other two from the default view.
+      const t = (i * 2 * Math.PI) / 3 + 0.43;
+      shaft([x, -1.1, z], [x + 0.49 * Math.cos(t), -1.62, z + 0.49 * Math.sin(t)], 0.026);
+    }
+  }
+
+  // Offset the floor tom and snare to keep the kick and rack hardware visible.
+  function kit(): void {
+    drum(0, -0.58, 0, 1, 1.27, true);
+    for (const side of [-1, 1]) {
+      shaft([side * 0.77, -0.94, 0.47], [side * 1.12, -1.62, 0.72], 0.034);
+      shaft([0, 0.32, 0], [side * 0.56, 0.68, 0], 0.055);
+      drum(side * 0.59, 0.81, -0.08, side < 0 ? 0.47 : 0.54, 0.62);
+    }
+    drum(-1.29, -0.04, 0.81, 0.56, 0.34);
+    stand(-1.29, -0.19, 0.81);
+    drum(1.48, -0.49, 0.22, 0.67, 1.02);
+    for (const x of [0.93, 2.03]) shaft([x, -0.83, 0.22], [x * 1.08, -1.62, 0.33], 0.035);
+    for (const [x, y, z, r] of [
+      [-2.13, 0.77, 0.32, 0.52],
+      [-1.68, 1.75, -0.66, 0.79],
+      [1.62, 1.48, -0.73, 0.99],
+    ] as const) {
+      // Shape a shallow cymbal bow, raised central bell, felt washer and spindle.
+      stand(x, y + 0.21, z);
+      for (const h of r < 0.6 ? [y, y - 0.085] : [y]) {
+        tube(
+          [
+            [x, h, z, r],
+            [x, h + 0.018, z, r],
+            [x, h + 0.084, z, r * 0.29],
+            [x, h + 0.16, z, 0.102],
+            [x, h + 0.168, z, 0.056],
+          ],
+          MAT.brass,
+          64,
+        );
+      }
+      shaft([x, y + 0.16, z], [x, y + 0.196, z], 0.064, MAT.dark);
+    }
+  }
+
+  // Return down the inside of the flare so the bell has a rolled lip and an open, shaded throat.
+  function bell(x: number, y: number, r: number, horizontal: boolean): void {
+    // Reflect the return profile across the rim and reverse normals along the inner wall.
+    const path: Section[] = [];
+    for (const [length, width] of [
+      [0, 0.27],
+      [0.52, 0.32],
+      [0.98, 0.44],
+      [1.29, 0.64],
+      [1.43, 0.89],
+      [1.46, 1],
+      [1.51, 1.01],
+      [1.53, 0.96],
+      [1.46, 0.86],
+      [1.35, 0.64],
+      [1.03, 0.42],
+      [0.55, 0.29],
+      [0.11, 0.24],
+    ] as const) {
+      path.push([x + (horizontal ? length * r : 0), y + (horizontal ? 0 : length * r), 0, width * r]);
+    }
+    tube(path, MAT.brass, 64, false);
+  }
+
+  // Round brass bends with two corner cuts, preserving the end rings where each pipe meets its bell.
+  function pipe(path: Section[]): void {
+    for (let pass = 0; pass < 2; pass++) {
+      // Interpolate the bore diameter with the centerline to avoid steps between bends.
+      const rounded = [path[0]!];
+      for (let i = 1; i < path.length; i++) {
+        // Place the new rings one quarter and three quarters along each segment.
+        const a = path[i - 1]!,
+          b = path[i]!;
+        for (const t of [0.25, 0.75])
+          rounded.push([
+            a[0] + t * (b[0] - a[0]),
+            a[1] + t * (b[1] - a[1]),
+            a[2] + t * (b[2] - a[2]),
+            a[3] + t * (b[3] - a[3]),
+          ]);
+      }
+      path = [...rounded, path[path.length - 1]!];
+    }
+    tube(path, MAT.brass, 32);
+  }
+
+  // Form a continuous leadpipe and tuning loop around three piston casings.
+  function trumpet(): void {
+    pipe([
+      [-2.52, 0.18, 0.26, 0.076],
+      [0.94, 0.18, 0.26, 0.084],
+      [1.17, 0.13, 0.26, 0.085],
+      [1.27, -0.08, 0.26, 0.085],
+      [1.17, -0.31, 0.26, 0.085],
+      [0.96, -0.37, 0.26, 0.085],
+      [-1.24, -0.37, 0, 0.11],
+      [-1.52, -0.24, 0, 0.11],
+      [-1.6, 0.03, 0, 0.11],
+      [-1.51, 0.33, 0, 0.11],
+      [-1.25, 0.49, 0, 0.12],
+      [0.74, 0.49, 0, 0.13],
+      [1.51, 0.49, 0, 0.194],
+    ]);
+    bell(1.49, 0.49, 0.72, true);
+    tube(
+      [
+        [-2.87, 0.18, 0.26, 0.156],
+        [-2.77, 0.18, 0.26, 0.143],
+        [-2.64, 0.18, 0.26, 0.06],
+        [-2.49, 0.18, 0.26, 0.066],
+      ],
+      MAT.metal,
+      32,
+    );
+    for (const x of [-0.45, -0.12, 0.21]) {
+      shaft([x, -0.64, 0.14], [x, 0.64, 0.14], 0.126, MAT.brass);
+      shaft([x, 0.64, 0.14], [x, 0.89, 0.14], 0.046);
+      for (const y of [-0.64, 0.63, 0.88]) shaft([x, y, 0.14], [x, y + 0.057, 0.14], 0.139);
+      shaft([x, 0.936, 0.14], [x, 0.96, 0.14], 0.096, MAT.pearl);
+    }
+    for (const x of [-0.86, 0.67]) shaft([x, -0.35, 0.2], [x, 0.49, 0], 0.035, MAT.brass);
+  }
+
+  // Sweep the crook, conical bore and U-bow continuously before adding the bell and coupled keywork.
+  function sax(): void {
+    pipe([
+      [-1.05, 2.52, 0, 0.075],
+      [-0.66, 2.72, 0, 0.086],
+      [-0.3, 2.62, 0, 0.094],
+      [-0.14, 2.29, 0, 0.106],
+      [-0.24, 1.91, 0, 0.116],
+      [-0.57, -1.41, 0, 0.24],
+      [-0.53, -1.83, 0, 0.265],
+      [-0.35, -2.08, 0, 0.27],
+      [-0.03, -2.19, 0, 0.27],
+      [0.32, -2.08, 0, 0.275],
+      [0.56, -1.77, 0, 0.28],
+      [0.63, -1.39, 0, 0.284],
+    ]);
+    // Continue the last section into a wider throat.
+    shaft([0.63, -1.4, 0], [0.63, -0.65, 0], 0.284, MAT.brass, 0.21);
+    bell(0.63, -0.68, 0.77, false);
+    shaft([-1.03, 2.53, 0], [-1.58, 2.29, 0], 0.124, MAT.dark, 0.05);
+    shaft([-1.14, 2.48, 0], [-1.23, 2.44, 0], 0.127, MAT.brass);
+    shaft([-0.02, 1.84, 0.17], [-0.35, -1.46, 0.26], 0.026, MAT.brass);
+    for (let i = 0; i < 13; i++) {
+      // Graduated cups grow toward the bow, with pearl touchpieces on the main six keys.
+      const y = 1.73 - i * 0.25,
+        x = -0.265 - i * 0.025,
+        r = 0.078 + i * 0.0045,
+        z = 0.138 + i * 0.01;
+      rod([x, y], [x + 0.24, y + 0.05], 0.039, z, MAT.brass);
+      disk(x, y, r, z + 0.046, MAT.brass, 0.089);
+      disk(x, y, r * 0.76, z + 0.059, i % 4 < 2 ? MAT.pearl : MAT.dial);
+    }
+    for (const y of [-1.56, -1.19, -0.84]) disk(0.63, y, 0.164, 0.303, MAT.brass, 0.097);
+  }
+
+  // Frame the recessed baffle and front panel with the same bound cabinet shell.
+  function cabinet(): void {
+    // The head is wider and shallower than the four-speaker cabinet.
+    const head = model === 'ampHead',
+      w = head ? 5.48 : 4.71,
+      h = head ? 2.14 : 4.63;
+    plate(0, 0, w, h, 0.5, MAT.lacquer, head ? 1.73 : 2.38);
+    plate(0, 0, w - 0.21, h - 0.21, 0.525, MAT.binding, 0.045);
+    plate(0, 0, w - 0.27, h - 0.27, 0.55, MAT.recess, 0.055);
+    for (const side of [-1, 1]) {
+      plate(side * (w / 2 - 0.31), -h / 2 - 0.052, 0.34, 0.15, 0.29, MAT.dark, 1.13);
+      plate(side * (w / 2 - 0.074), 0, 0.148, h, 0.83, MAT.side, 0.37);
+      plate(0, side * (h / 2 - 0.071), w, 0.142, 0.83, MAT.side, 0.37);
+    }
+    if (head) {
+      for (let i = 0; i < 18; i++) plate(0, 0.023 + i * 0.047, w - 0.43, 0.015, 0.58, MAT.board);
+      plate(0, -0.47, w - 0.46, 0.7, 0.604, MAT.metal, 0.06);
+      for (let i = 0; i < 8; i++) knob(-1.68 + i * 0.48, -0.47, 0.61, 0.159);
+      for (const x of [-2.29, -2.05]) disk(x, -0.47, 0.091, 0.62, MAT.recess);
+      disk(2.14, -0.47, 0.149, 0.657, MAT.dark, 0.064);
+      disk(2.14, -0.47, 0.11, 0.703, MAT.dial, 0.051);
+      for (const x of [-0.88, 0.88]) plate(x, h / 2 + 0.048, 0.289, 0.126, -0.19, MAT.metal, 0.34);
+      tube(
+        [
+          [-0.88, h / 2, -0.36, 0.08],
+          [-0.74, h / 2 + 0.27, -0.36, 0.086],
+          [0.74, h / 2 + 0.27, -0.36, 0.086],
+          [0.88, h / 2, -0.36, 0.08],
+        ],
+        MAT.dark,
+      );
+    } else {
+      for (const x of [-1.053, 1.053])
+        for (const y of [-1.03, 1.03]) {
+          // Roll the surround forward, then taper the paper cone back toward a domed center.
+          disk(x, y, 1, 0.586, MAT.board, 0.042);
+          tube(
+            [
+              [x, y, 0.597, 0.33],
+              [x, y, 0.691, 0.8],
+            ],
+            MAT.board,
+            64,
+            false,
+          );
+          tube(
+            [
+              [x, y, 0.59, 0.96],
+              [x, y, 0.697, 0.91],
+              [x, y, 0.745, 0.856],
+              [x, y, 0.69, 0.8],
+              [x, y, 0.588, 0.79],
+            ],
+            MAT.dark,
+            64,
+            false,
+          );
+          tube(
+            [
+              [x, y, 0.596, 0.339],
+              [x, y, 0.706, 0.244],
+              [x, y, 0.744, 0.109],
+              [x, y, 0.75, 0.024],
+            ],
+            MAT.dark,
+            64,
+            false,
+          );
+          disk(x, y, 0.029, 0.752, MAT.dark);
+          for (let i = 0; i < 8; i++)
+            disk(
+              x + 0.97 * Math.cos((i * Math.PI) / 4),
+              y + 0.97 * Math.sin((i * Math.PI) / 4),
+              0.024,
+              0.61,
+              MAT.metal,
+            );
+        }
+    }
+  }
+
+  // Angle the stompbox face toward the player and mount the footswitch square to the casting.
+  function pedal(): void {
+    plate(0, 0, 2.37, 4.03, 0.16, MAT.side, 0.85);
+    tilt(0.105, 0, 0.22, () => {
+      plate(0, 0, 2.34, 3.99, 0.22, MAT.lacquer, 0.49);
+      plate(0, 0.98, 2.12, 1.55, 0.26, MAT.board, 0.06);
+      for (const x of [-0.642, 0, 0.642]) knob(x, 1.14, 0.27, 0.251);
+      for (const x of [-0.91, 0.91]) for (const y of [-1.74, 1.74]) disk(x, y, 0.044, 0.27, MAT.metal, 0.053);
+      for (const [r, z, mat] of [
+        [0.39, 0.27, MAT.dark],
+        [0.32, 0.32, MAT.brass],
+        [0.28, 0.44, MAT.metal],
+        [0.165, 0.62, MAT.dark],
+        [0.21, 0.73, MAT.metal],
+      ] as const)
+        disk(0, -1.06, r, z, mat, 0.19);
+      disk(0, -0.154, 0.14, 0.276, MAT.metal, 0.071);
+      disk(0, -0.154, 0.092, 0.318, MAT.dial, 0.047);
+    });
+    for (const x of [-1, 1]) shaft([x * 1.17, 0.36, -0.21], [x * 1.37, 0.36, -0.21], 0.17);
+  }
+
+  switch (model) {
+    case 'drumKit':
+      kit();
+      break;
+    case 'trumpet':
+      trumpet();
+      break;
+    case 'saxophone':
+      sax();
+      break;
+    case 'ampHead':
+    case 'cabStack':
+      cabinet();
+      break;
+    case 'pedalFx':
+      pedal();
+      break;
+    default:
+      keyboard();
+  }
+  // Center the orbit on the actual case, including asymmetric bells and the grand piano tail.
+  for (const axis of [0, 1, 2]) {
+    // Use extrema instead of an average so dense hardware cannot pull the pivot to one side.
+    let min = Infinity,
+      max = -Infinity;
+    for (let i = axis; i < positions.length; i += 3) {
+      min = Math.min(min, positions[i]!);
+      max = Math.max(max, positions[i]!);
+    }
+    for (let i = axis; i < positions.length; i += 3) positions[i] = positions[i]! - (min + max) / 2;
+  }
+  return finish();
 }

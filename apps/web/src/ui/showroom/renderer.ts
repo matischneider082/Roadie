@@ -1,5 +1,5 @@
-import { buildGuitar, MAT, type GuitarMesh, type Point } from './geometry';
-import type { Archetype, Finish, RGB } from './guitars';
+import { buildShowcaseModel, MAT, type GuitarMesh, type Point, type ShowcaseModel } from './geometry';
+import type { Finish, RGB } from './guitars';
 import { fragmentShader, vertexShader } from './shaders';
 
 // Keep labels and camera identifiers together for the control and the renderer.
@@ -35,7 +35,8 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 export function cameraPose(preset: Camera, nut: number, aspect: number): Pose {
   if (preset === 'headstock')
     return { y: nut + 0.69, span: Math.max(2.58, 1.95 / aspect), roll: 0.29, yaw: 0.24, pitch: -0.14 };
-  if (preset === 'pickups') return { y: -0.085, span: Math.max(3.05, 2.94 / aspect), roll: 0.33, yaw: -0.23, pitch: 0.21 };
+  if (preset === 'pickups')
+    return { y: -0.085, span: Math.max(3.05, 2.94 / aspect), roll: 0.33, yaw: -0.23, pitch: 0.21 };
   // Leave space below the tail for the brushed platform.
   const roll = clamp(Math.atan(aspect) - 0.26, 0.16, 1.03),
     length = nut + 3.72;
@@ -131,6 +132,9 @@ function paint(ctx: CanvasRenderingContext2D, f: Frame): void {
     [0.56, 0.33, 0.12],
     finish.edge,
   ];
+
+  // A single depth cannot describe the curved pipes, angled lids or crossed stands.
+  if (!mesh.nut) return paintTriangles(ctx, f, colors);
 
   // Build closed projected paths so edges, lacquer and grain share one exact clipping mask.
   function path(outline: Point[], z: number): Path2D {
@@ -263,11 +267,13 @@ function webgl(gl: WebGL2RenderingContext) {
       shaders.push(shader);
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'Shader error');
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+        throw new Error(gl.getShaderInfoLog(shader) ?? 'Shader error');
       gl.attachShader(program, shader);
     }
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'Link error');
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+      throw new Error(gl.getProgramInfoLog(program) ?? 'Link error');
   } catch (error) {
     dispose();
     throw error;
@@ -338,7 +344,7 @@ function webgl(gl: WebGL2RenderingContext) {
 }
 
 // Animate independently of React so drags and string motion never trigger a studio re-render.
-export function createRenderer(host: HTMLElement, id: Archetype, finish: Finish, reduced: boolean) {
+export function createRenderer(host: HTMLElement, id: ShowcaseModel, finish: Finish, reduced: boolean) {
   // A second canvas is necessary after WebGL allocation because a canvas cannot change context type.
   const canvas = document.createElement('canvas'),
     fallback = document.createElement('canvas');
@@ -347,7 +353,7 @@ export function createRenderer(host: HTMLElement, id: Archetype, finish: Finish,
   const ctx = fallback.getContext('2d');
   let gpu: ReturnType<typeof webgl> | undefined;
   // Camera targets are independent of the interpolated pose so a second transition starts in place.
-  let mesh = buildGuitar(id),
+  let mesh = buildShowcaseModel(id),
     preset: Camera = 'full',
     zoom = 1,
     yaw = 0,
@@ -379,7 +385,7 @@ export function createRenderer(host: HTMLElement, id: Archetype, finish: Finish,
       const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: false });
       gpu = gl ? webgl(gl) : undefined;
     } catch (error) {
-      console.warn('Using the vector guitar renderer.', error);
+      console.warn('Using the Canvas showroom renderer.', error);
     }
     canvas.hidden = !gpu;
     fallback.hidden = !!gpu;
@@ -405,7 +411,7 @@ export function createRenderer(host: HTMLElement, id: Archetype, finish: Finish,
     request = 0;
     // Cap the backing store while still following display and viewport changes.
     const dt = Math.min(0.05, (now - previous) / 1000),
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, !gpu && !mesh.nut ? 1 : 2);
     const width = Math.round(host.clientWidth * dpr),
       height = Math.round(host.clientHeight * dpr);
     if (!width || !height) return;
@@ -423,7 +429,8 @@ export function createRenderer(host: HTMLElement, id: Archetype, finish: Finish,
       velocity *= Math.exp(-5.2 * dt);
     }
     // Cubic easing damps the camera to rest at each inspection stop.
-    const target = cameraPose(preset, mesh.nut, width / height);
+    const target =
+      mesh.nut && id !== 'uprightBass' ? cameraPose(preset, mesh.nut, width / height) : stagePose(id, preset);
     target.span /= zoom;
     target.yaw += yaw;
     target.pitch += pitch;
@@ -449,23 +456,27 @@ export function createRenderer(host: HTMLElement, id: Archetype, finish: Finish,
       unit: height / current.span,
       platter: [0, 0, 0, 0],
     };
-    // Project the lowest edge so the guitar remains planted when it turns.
-    let contact: Point = [width / 2, -Infinity];
-    for (const [x, y] of mesh.parts[0]!.outline) {
-      for (const z of [mesh.parts[0]!.bottom, 0.26]) {
-        // Compare the front and back rims to find the lowest visible point.
-        const p = project(frame, x, y, z);
-        if (p[1] > contact[1]) contact = p;
+    // Fit the actual mesh under rotation, including the lower endpin and elevated cymbals.
+    if (!mesh.nut || id === 'uprightBass') fitStage(frame);
+    else {
+      // Project the lowest edge so the guitar remains planted when it turns.
+      let contact: Point = [width / 2, -Infinity];
+      for (const [x, y] of mesh.parts[0]!.outline) {
+        for (const z of [mesh.parts[0]!.bottom, 0.26]) {
+          // Compare the front and back rims to find the lowest visible point.
+          const p = project(frame, x, y, z);
+          if (p[1] > contact[1]) contact = p;
+        }
       }
+      // The axis stays under the lower bout, avoiding lateral jumps between neighbouring contact vertices.
+      const [axis] = project(frame, 0, -1.31, 0);
+      frame.platter = [
+        axis * 0.86 + width * 0.07,
+        height - contact[1] - 0.032 * frame.unit,
+        frame.unit * 2.95,
+        frame.unit * 0.47,
+      ];
     }
-    // The axis stays under the lower bout, avoiding lateral jumps between neighbouring contact vertices.
-    const [axis] = project(frame, 0, -1.31, 0);
-    frame.platter = [
-      axis * 0.86 + width * 0.07,
-      height - contact[1] - 0.032 * frame.unit,
-      frame.unit * 2.95,
-      frame.unit * 0.47,
-    ];
     if (gpu) gpu.draw(frame);
     else if (ctx) paint(ctx, frame);
   }
@@ -555,6 +566,18 @@ export function createRenderer(host: HTMLElement, id: Archetype, finish: Finish,
   const observer = new ResizeObserver(wake);
   observer.observe(host);
   window.addEventListener('resize', wake, options);
+  // Reuse GPU buffers for a finish change and reset incompatible camera scales on a family change.
+  function setModel(next: ShowcaseModel, color: Finish): void {
+    if (next !== id) {
+      id = next;
+      mesh = buildShowcaseModel(id);
+      strum = -Infinity;
+      current = undefined;
+      camera(preset);
+    }
+    finish = color;
+    wake();
+  }
   restore();
   return {
     camera,
@@ -568,17 +591,8 @@ export function createRenderer(host: HTMLElement, id: Archetype, finish: Finish,
       yaw += Math.PI / 4;
       wake();
     },
-    // Keep the uploaded mesh when only the material has changed.
-    select(next: Archetype, color: Finish) {
-      if (next !== id) {
-        id = next;
-        mesh = buildGuitar(id);
-        strum = -Infinity;
-        camera(preset);
-      }
-      finish = color;
-      wake();
-    },
+    select: setModel,
+    setModel,
     // Expose an exact start instant for audio synchronisation.
     pluck(active = true) {
       strum = active ? performance.now() : -Infinity;
@@ -594,4 +608,119 @@ export function createRenderer(host: HTMLElement, id: Archetype, finish: Finish,
       fallback.remove();
     },
   };
+}
+
+// Present keys from above, bells from the open end and enclosures just off axis.
+function stagePose(model: ShowcaseModel, preset: Camera): Pose {
+  // These spans are magnification factors relative to the fitted projection.
+  const upright = model === 'uprightBass',
+    keys = ['grandPiano', 'stagePiano', 'synth', 'organ'].includes(model);
+  const pitch = keys ? 0.47 : model === 'drumKit' ? 0.34 : model === 'trumpet' ? 0.14 : 0.19;
+  return {
+    y: upright ? (preset === 'headstock' ? 5.92 : preset === 'pickups' ? 0 : 1.65) : 0,
+    span: preset === 'full' ? 1 : 0.66,
+    roll: 0,
+    yaw: preset === 'headstock' ? 0.61 : model === 'trumpet' ? -0.54 : -0.29,
+    pitch: preset === 'pickups' ? pitch + 0.28 : pitch,
+  };
+}
+
+// Measure projected vertices instead of a rectangular box so a raised lid cannot shrink the whole piano.
+function fitStage(frame: Frame): void {
+  // The bounds use the same long lens as the shader and the canvas projection.
+  const { mesh, width, height, rotation: m } = frame,
+    points = mesh.positions;
+  let horizontal = 0,
+    vertical = 0,
+    bottom = Infinity;
+  for (let i = 0; i < points.length; i += 3) {
+    // Always fit around the full instrument's pivot so detail stops can move the focus.
+    const x = points[i]!,
+      y = points[i + 1]! - (mesh.nut ? 1.65 : 0),
+      z = points[i + 2]!;
+    const lens = 1 - (x * m[2]! + y * m[5]! + z * m[8]!) / 24;
+    const u = (x * m[0]! + y * m[3]! + z * m[6]!) / lens,
+      v = (x * m[1]! + y * m[4]! + z * m[7]!) / lens;
+    horizontal = Math.max(horizontal, Math.abs(u));
+    vertical = Math.max(vertical, Math.abs(v));
+    bottom = Math.min(bottom, v);
+  }
+  frame.unit *= Math.min((0.436 * width) / (height * horizontal), 0.427 / vertical);
+  frame.platter = [
+    width / 2,
+    height / 2 + (bottom - 0.025) * frame.unit,
+    horizontal * frame.unit * 1.04,
+    vertical * frame.unit * 0.12,
+  ];
+}
+
+// Rasterize the same indexed geometry with a software depth buffer when WebGL is unavailable.
+function paintTriangles(ctx: CanvasRenderingContext2D, frame: Frame, colors: RGB[]): void {
+  // Preserve the brushed deck already painted beneath the model.
+  const { mesh, width, height, rotation: m, unit } = frame,
+    { positions, normals, indices, materials } = mesh;
+  const pixels = ctx.getImageData(0, 0, width, height),
+    rgba = pixels.data,
+    depth = new Float32Array(width * height);
+  const screen = new Float32Array(positions.length),
+    light = new Float32Array(materials.length);
+  for (let i = 0; i < positions.length; i += 3) {
+    // Reciprocal depth is linear in screen space, even across the large lid and baffle triangles.
+    const x = positions[i]!,
+      y = positions[i + 1]!,
+      z = positions[i + 2]!;
+    const inv = 1 / (1 - (x * m[2]! + y * m[5]! + z * m[8]!) / 24);
+    screen[i] = width / 2 + (x * m[0]! + y * m[3]! + z * m[6]!) * unit * inv;
+    screen[i + 1] = height / 2 - (x * m[1]! + y * m[4]! + z * m[7]!) * unit * inv;
+    screen[i + 2] = inv;
+    // A warm overhead key and a narrow specular strip make the curved metal readable.
+    const a = normals[i]!,
+      b = normals[i + 1]!,
+      c = normals[i + 2]!;
+    const nx = a * m[0]! + b * m[3]! + c * m[6]!,
+      ny = a * m[1]! + b * m[4]! + c * m[7]!,
+      nz = a * m[2]! + b * m[5]! + c * m[8]!;
+    const metal = materials[i / 3] === MAT.brass || materials[i / 3] === MAT.metal;
+    light[i / 3] =
+      0.45 +
+      0.61 * Math.max(0, -0.45 * nx + 0.62 * ny + 0.64 * nz) +
+      (metal ? 0.77 : 0.21) * Math.max(0, nz - 0.2 * nx) ** 24;
+  }
+  for (let i = 0; i < indices.length; i += 3) {
+    // Clip each triangle to the viewport before walking pixel centers.
+    const a = 3 * indices[i]!,
+      b = 3 * indices[i + 1]!,
+      c = 3 * indices[i + 2]!;
+    const x = screen[a]!,
+      y = screen[a + 1]!,
+      bx = screen[b]!,
+      by = screen[b + 1]!,
+      cx = screen[c]!,
+      cy = screen[c + 1]!;
+    const area = (by - cy) * (x - cx) + (cx - bx) * (y - cy);
+    if (Math.abs(area) < 0.00001) continue;
+    const left = Math.max(0, Math.ceil(Math.min(x, bx, cx))),
+      right = Math.min(width - 1, Math.floor(Math.max(x, bx, cx)));
+    const top = Math.max(0, Math.ceil(Math.min(y, by, cy))),
+      bottom = Math.min(height - 1, Math.floor(Math.max(y, by, cy)));
+    const rgb = colors[materials[c / 3]!]!;
+    for (let py = top; py <= bottom; py++)
+      for (let px = left; px <= right; px++) {
+        // Interpolate illumination only at visible fragments inside all three edges.
+        const u = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / area,
+          v = ((cy - y) * (px - cx) + (x - cx) * (py - cy)) / area,
+          w = 1 - u - v;
+        if (u < 0 || v < 0 || w < 0) continue;
+        const at = py * width + px,
+          z = u * screen[a + 2]! + v * screen[b + 2]! + w * screen[c + 2]!;
+        if (z <= depth[at]!) continue;
+        depth[at] = z;
+        const intensity = 255 * (u * light[a / 3]! + v * light[b / 3]! + w * light[c / 3]!);
+        rgba[4 * at] = intensity * rgb[0];
+        rgba[4 * at + 1] = intensity * rgb[1];
+        rgba[4 * at + 2] = intensity * rgb[2];
+        rgba[4 * at + 3] = 255;
+      }
+  }
+  ctx.putImageData(pixels, 0, 0);
 }
