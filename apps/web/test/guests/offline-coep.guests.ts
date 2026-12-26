@@ -102,7 +102,12 @@ for (const kind of browsers) {
       const context = await browser.newContext({ acceptDownloads: true });
       const page = await context.newPage();
       page.setDefaultTimeout(20_000);
-      page.on('requestfailed', (req) => failedRequests.push(`${req.url()} ${req.failure()?.errorText ?? ''}`.trim()));
+      // Ignore only aborted fetches of unbundled .rhpack packs; keep COEP/CORP blocks and all other failures failing.
+      page.on('requestfailed', (req) => {
+        const reason = req.failure()?.errorText ?? '';
+        if (RECORDING.test(req.url()) && reason === 'net::ERR_ABORTED') return;
+        failedRequests.push(`${req.url()} ${reason}`.trim());
+      });
       page.on('response', (res) => {
         if (res.status() >= 400 && !RECORDING.test(res.url())) httpErrors.push(`${res.status()} ${res.url()}`);
       });
