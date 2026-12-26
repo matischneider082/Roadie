@@ -1,5 +1,7 @@
 import { useStudio } from '../../core/react';
 import type { Patch } from '../../core/model';
+import { download, fileName } from '../../core/download';
+import { presetJson } from '../../core/presetShare';
 import { Button, Icon, IconButton } from '../controls';
 import { useStatus } from '../frame/useStatus';
 import { DrummerButton } from './DrummerButton';
@@ -20,7 +22,7 @@ export function PinnedSong({ pinned, sound }: { pinned: Pinned; sound: Patch }) 
     <section className="pinned" aria-label="Song you are playing along with">
       <button type="button" className="pinned-song" title="Choose another song" onClick={() => isSearching.set(true)}>
         <b>{song.title}</b>
-        <span>{song.artist}</span>
+        <span>{song.artist} · Unofficial tone</span>
         <Icon name="search" size={18} />
       </button>
       <div className="pinned-parts chooser normal" role="group" aria-label="Parts">
@@ -63,6 +65,7 @@ export function PinnedSong({ pinned, sound }: { pinned: Pinned; sound: Patch }) 
         <Icon name="share" />
         <span>YouTube Music</span>
       </a>
+      {!studio.jam && part !== null && !drums && <IconButton icon="share" label="Share tone settings only" onClick={() => download(fileName(sound.name, 'rhsound.json'), presetJson(sound), 'application/json')} />}
       <IconButton icon="close" edge="end" label="Let go of this song" onClick={() => {
         stopPreview(studio);
         letGo(studio);
