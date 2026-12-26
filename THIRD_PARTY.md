@@ -10,7 +10,9 @@ The licence in [`LICENSE`](LICENSE) covers the code in this repository. These pa
 | Ubuntu Light typeface, by Canonical | the same | Ubuntu Font Licence 1.0 |
 | Symbols of the emoji icon font, by John Slegers | the same | MIT |
 | Recordings of real instruments | not in the repository; made into packs by `crates/rh-pack` from the recipes there | Public domain or Creative Commons Attribution, one by one in `assets/instruments/CREDITS.md`. Whoever passes the packs on must pass the credits on too. |
-| Rust and JavaScript packages, and Rust's own library | fetched when building, exact versions in `Cargo.lock`, `apps/web/package-lock.json` and `site/package-lock.json` | Permissive (MIT, Apache 2.0, BSD, Boost, ISC, Zlib, Unicode, Unlicense, Python), and two under the Mozilla Public License 2.0, both used unchanged: `option-ext`, which is in the desktop app, and `lightningcss`, which only helps to build the browser app |
+| Rust and JavaScript packages, and Rust's own library | fetched when building, exact versions in `Cargo.lock`, `apps/web/package-lock.json` and `site/package-lock.json` | Permissive (MIT, Apache 2.0, BSD, Boost, ISC, Zlib, Unicode, Unlicense, Python), and MPL-2.0 components used unchanged: `option-ext`, `lightningcss`, and alphaTab |
+| [alphaTab 1.9.0](https://github.com/CoderLine/alphaTab) (unchanged; [source for this release](https://github.com/CoderLine/alphaTab/tree/v1.9.0)) | Local score import in browser | MPL-2.0; Roadie’s own code remains MIT |
+| [PDF.js](https://github.com/mozilla/pdf.js) | Local PDF page rendering in browser | Apache-2.0 |
 
 ## The full texts
 

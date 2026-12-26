@@ -5,6 +5,8 @@ import type { SavedSong } from '../../core/studio';
 import { Button, IconButton, Row, Sheet, useDraft } from '../controls';
 import { SHORTCUTS } from '../frame/shortcuts';
 import { AboutSounds } from './AboutSounds';
+import { Practice } from './Practice';
+import { SharedPreset } from './SharedPreset';
 import { savedWhen } from './savedWhen';
 import './songs.css';
 
@@ -18,8 +20,10 @@ const TEMPLATES: readonly { template: Template; name: string; detail: string }[]
 export function SongsSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Song" side="left" onClose={onClose}>
+      <SharedPreset />
       <SongName />
       <Files onOpened={onClose} />
+      <Practice onOpened={onClose} />
       <NewSong onDone={onClose} />
       <SavedSongs onOpened={onClose} />
       <Shortcuts />

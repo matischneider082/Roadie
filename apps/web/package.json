@@ -16,7 +16,9 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
+    "@coderline/alphatab": "1.9.0",
     "gifenc": "^1.0.3",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
