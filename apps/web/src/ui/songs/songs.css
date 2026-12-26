@@ -208,7 +208,7 @@
 .practice-part { display: flex; align-items: center; gap: 12px; min-height: 48px; overflow-wrap: anywhere; }
 .practice-part input { width: 20px; height: 20px; flex: none; }
 .practice-preview, .practice-controls, .practice-pdf { margin-top: 16px; padding-block: 16px; border-top: 1px solid var(--engraved); }
-.practice-paper { overflow: auto; background: #e7e5df; max-height: 65vh; }
+.practice-paper { overflow: auto; background: var(--ivory); max-height: 65vh; }
 .practice-paper canvas { display: block; max-width: none; height: auto; }
 .practice-paper canvas[hidden] { display: none; }
 .practice-label { display: flex; flex-direction: column; gap: 8px; }
