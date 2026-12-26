@@ -34,7 +34,7 @@ Tap **Not in the list. Ask for it** (or **Another song? Ask for it** below parti
 
 ## The pedalboard
 
-Above the sliders in the Play view, switch from **Sounds** to **Pedalboard** (or tap **Board** in the bottom bar on a phone). It lays out the active sound as seven units on one signal line, and prints the live routing path underneath.
+Above the sliders in the Play view, switch from **Sounds** to **Pedalboard** (on a phone, swipe to **Pedalboard**). It lays out the active sound as seven units on one signal line, and prints the live routing path underneath.
 
 ![The pedalboard: seven units from Instrument to Space on one line, with knobs, round footswitches and two glowing valves in the amp](../../site/pictures/pedalboard.webp)
 

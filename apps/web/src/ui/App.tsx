@@ -10,6 +10,8 @@
  *       SongsSheet | GuitarSheet
  *       StartScreen   until the first tap
  *
+ * On a phone the PhoneShell takes the place of the SecondRow: every view is one pedal, and a swipe brings the next.
+ *
  * For a guest in somebody else's song it is slimmer: the people stand beside the views, and what guests cannot
  * have is left out. What they see before and after is in jam/Door.tsx.
  */
@@ -35,7 +37,7 @@ import { Listening } from './jam/Listening';
 import { Pocket } from './jam/Pocket';
 import './mobile/mobile.css';
 import { MobileMoreSheet } from './mobile/MobileMoreSheet';
-import { MobileNav } from './mobile/MobileNav';
+import { PhoneShell } from './mobile/PhoneShell';
 import { mobileMoreOpen } from './mobile/state';
 import { useIsPhone } from './mobile/viewport';
 import { PlayView } from './play/PlayView';
@@ -44,9 +46,12 @@ import { SongsSheet } from './songs/SongsSheet';
 import { askPanel } from './store';
 
 /** Lazily loaded secondary views to keep initial Play load fast. */
-const ArrangeView = lazy(async () => ({ default: (await import('./arrange/ArrangeView')).ArrangeView }));
-const MixView = lazy(async () => ({ default: (await import('./mix/MixView')).MixView }));
-const TunerView = lazy(async () => ({ default: (await import('./tuner/TunerView')).TunerView }));
+const loadArrange = () => import('./arrange/ArrangeView');
+const loadMix = () => import('./mix/MixView');
+const loadTuner = () => import('./tuner/TunerView');
+const ArrangeView = lazy(async () => ({ default: (await loadArrange()).ArrangeView }));
+const MixView = lazy(async () => ({ default: (await loadMix()).MixView }));
+const TunerView = lazy(async () => ({ default: (await loadTuner()).TunerView }));
 const AskPanel = lazy(async () => ({ default: (await import('./ai/AskPanel')).AskPanel }));
 const ControllerView = lazy(async () => ({ default: (await import('./controller')).ControllerView }));
 const GuitarShowroom = lazy(async () => ({ default: (await import('./showroom')).GuitarShowroom }));
@@ -75,6 +80,10 @@ export function App() {
   useShortcuts();
   useNoBrowserGestures();
   useFreshSelection();
+  // A swipe shows the next pedal at once, so it has to be there. What fails now is asked for again when it is wanted.
+  useEffect(() => {
+    if (isPhone && started) void Promise.allSettled([loadArrange(), loadMix(), loadTuner()]);
+  }, [isPhone, started]);
 
   if (isControllerMode(jam)) {
     return (
@@ -108,33 +117,39 @@ export function App() {
       </>
     );
   }
+  const front = (
+    <main className="view" data-board={(view === 'play' && shows === 'board') || undefined}>
+      <div className="view-main">
+        <Boundary resetKey={view}>
+          <Suspense fallback={null}>
+            {view === 'play' && (jam?.rights === 'listen' ? <Listening jam={jam} /> : <PlayView />)}
+            {view === 'arrange' && <ArrangeView />}
+            {view === 'mix' && <MixView />}
+            {view === 'tuner' && <TunerView />}
+          </Suspense>
+        </Boundary>
+      </div>
+      {asking && !jam && view === 'play' && (
+        <Boundary fallback={null}>
+          <Suspense fallback={<aside className="side-panel" />}>
+            <AskPanel />
+          </Suspense>
+        </Boundary>
+      )}
+      <RecordOverlay overNeck={view === 'play'} />
+    </main>
+  );
   return (
     <div className="app" data-phone={isPhone || undefined}>
       <TopBar />
-      <div className="below" data-behind-sheets>
-        {!isPhone && <SecondRow />}
-        <main className="view" data-board={(view === 'play' && shows === 'board') || undefined}>
-          <div className="view-main">
-            <Boundary resetKey={view}>
-              <Suspense fallback={null}>
-                {view === 'play' && (jam?.rights === 'listen' ? <Listening jam={jam} /> : <PlayView />)}
-                {view === 'arrange' && <ArrangeView />}
-                {view === 'mix' && <MixView />}
-                {view === 'tuner' && <TunerView />}
-              </Suspense>
-            </Boundary>
-          </div>
-          {asking && !jam && view === 'play' && (
-            <Boundary fallback={null}>
-              <Suspense fallback={<aside className="side-panel" />}>
-                <AskPanel />
-              </Suspense>
-            </Boundary>
-          )}
-          <RecordOverlay overNeck={view === 'play'} />
-        </main>
-      </div>
-      {isPhone && <MobileNav />}
+      {isPhone ? (
+        <PhoneShell>{front}</PhoneShell>
+      ) : (
+        <div className="below" data-behind-sheets>
+          <SecondRow />
+          {front}
+        </div>
+      )}
       <Notice beside={open} />
       <PedalNotice beside={open} />
       <Boundary resetKey={`${open ?? ''}-${moreOpen ? 'more' : ''}`} fallback={null}>

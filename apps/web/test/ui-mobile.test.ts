@@ -4,7 +4,10 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Studio } from '../src/core/studio';
 import { controllerOpen, goAsk, goBack, openController, sheet, showView, toggleController, toggleTuner } from '../src/ui/frame/state';
-import { arrangeSideCollapsed, closeMobileOverlays, mobileMoreOpen, mobilePlayTab, surfaceExpanded } from '../src/ui/mobile/state';
+import { playShows } from '../src/ui/board/pedals';
+import { paneOf, panesFor, showPane } from '../src/ui/mobile/panes';
+import { arrangeSideCollapsed, closeMobileOverlays, mobileMoreOpen, phonePart } from '../src/ui/mobile/state';
+import { follow, landing, meaning } from '../src/ui/mobile/swipe';
 import { isPhoneViewport, isTabletViewport } from '../src/ui/mobile/viewport';
 import { pianoKeys } from '../src/ui/play/keyShape';
 import { getSelection, setSelection } from '../src/ui/selection';
@@ -48,8 +51,8 @@ describe('controller slot and mobile UI stores', () => {
     sheet.set(null);
     askPanel.set(false);
     setSelection({ view: 'play' });
-    mobilePlayTab.set('sounds');
-    surfaceExpanded.set(false);
+    phonePart.set('play');
+    playShows.set('sounds');
     mobileMoreOpen.set(false);
     arrangeSideCollapsed.set(false);
   });
@@ -79,19 +82,54 @@ describe('controller slot and mobile UI stores', () => {
     expect([controllerOpen.get(), askPanel.get(), getSelection().view]).toEqual([false, true, 'play']);
   });
 
-  it('tracks mobile play switcher, expandable surface, More sheet, and collapsed Arrange rail', () => {
-    mobilePlayTab.set('sliders');
-    surfaceExpanded.set(true);
+  it('closes the Controls sheet when the view changes', () => {
     mobileMoreOpen.set(true);
-    arrangeSideCollapsed.set(true);
-    expect([mobilePlayTab.get(), surfaceExpanded.get(), mobileMoreOpen.get(), arrangeSideCollapsed.get()]).toEqual([
-      'sliders',
-      true,
-      true,
-      true,
-    ]);
     closeMobileOverlays();
     expect(mobileMoreOpen.get()).toBe(false);
+  });
+
+  it('puts every pedal in front, and out of the way what lies over the one before', () => {
+    const studio = pretend();
+    const front = () => paneOf(studio.view.tuner, getSelection().view, playShows.get(), phonePart.get());
+    for (const { value } of [...panesFor(null), ...panesFor(null).toReversed()]) {
+      sheet.set('guitar');
+      askPanel.set(true);
+      mobileMoreOpen.set(true);
+      showPane(studio, value);
+      expect(front()).toBe(value);
+      expect([sheet.get(), askPanel.get(), mobileMoreOpen.get()], value).toEqual([null, false, false]);
+    }
+  });
+
+  it('leads from "Ask for a sound" back to a pedal of the sound', () => {
+    const studio = pretend();
+    showPane(studio, 'sliders');
+    showPane(studio, 'mix');
+    goAsk(studio);
+    expect(paneOf(studio.view.tuner, getSelection().view, playShows.get(), phonePart.get())).toBe('sliders');
+  });
+});
+
+describe('a finger on the pedals', () => {
+  it('waits until it is clear where the finger goes', () => {
+    expect(meaning(6, 5)).toBeNull();
+    expect(meaning(-14, 4)).toBe('swipe');
+    expect(meaning(4, 14)).toBe('other');
+    // A list that is pushed a little askew still scrolls.
+    expect(meaning(12, 11)).toBe('other');
+  });
+  it('brings the next pedal after a third of the way or a flick, and stays otherwise', () => {
+    expect(landing(-130, 0, 377, false)).toBe(1);
+    expect(landing(130, 0, 377, false)).toBe(-1);
+    expect(landing(-60, -0.1, 377, false)).toBe(0);
+    expect(landing(-40, -0.8, 377, false)).toBe(1);
+    expect(landing(-12, -0.8, 377, false)).toBe(0);
+  });
+  it('stays when the finger flicks back, and at the ends', () => {
+    expect(landing(-200, 0.6, 377, false)).toBe(0);
+    expect(landing(-300, -1, 377, true)).toBe(0);
+    expect(follow(-100, false)).toBe(-100);
+    expect(follow(-100, true)).toBe(-20);
   });
 });
 
@@ -130,7 +168,7 @@ describe('mobile touch geometry', () => {
 });
 
 describe('mobile viewport and CSS invariants', () => {
-  it('sets viewport-fit=cover, 100dvh, safe-area insets, and snap-scrolling mobile pedalboard', () => {
+  it('sets viewport-fit=cover, 100dvh, safe-area insets, and a pedalboard that leaves sideways to the swipe', () => {
     const html = readFileSync(join(root, 'index.html'), 'utf8');
     const appCss = readFileSync(join(root, 'src/ui/App.css'), 'utf8');
     const tokensCss = readFileSync(join(root, 'src/ui/tokens.css'), 'utf8');
@@ -139,6 +177,6 @@ describe('mobile viewport and CSS invariants', () => {
     expect(appCss).toContain('100dvh');
     expect(tokensCss).toContain('env(safe-area-inset-top');
     expect(tokensCss).toContain('env(safe-area-inset-bottom');
-    expect(boardCss).toContain('scroll-snap-type: x mandatory');
+    expect(boardCss).not.toContain('scroll-snap-type: x');
   });
 });

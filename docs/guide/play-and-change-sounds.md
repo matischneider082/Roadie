@@ -38,7 +38,7 @@ If a slider says **Off**, its unit is bypassed on the [pedalboard](song-tones.md
 
 ## The neck and keys
 
-Switch between **Neck** and **Keys** along the bottom bar (or tap the expand button on a phone to enlarge the playing surface).
+Switch between **Neck** and **Keys** along the bottom bar (on a phone they are on the **Play** pedal, and the sliders are one swipe further).
 
 - **Neck**: each of the six strings has its own colour, which follows its notes into recorded blocks and the note editor. Bends curve the string live, and string vibration width reflects loudness.
 - **Keys**: a touch and mouse piano keyboard with an octave stepper (`C1` to `C6`) and, in the browser app on wider screens, a **Type to play** toggle for your computer keyboard.

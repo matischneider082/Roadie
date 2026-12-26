@@ -49,8 +49,19 @@ export function useSlide(options: SlideOptions) {
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     const active = drag.current;
     if (active?.pointer !== event.pointerId) return;
-    active.moved ||= Math.hypot(event.clientX - active.x, event.clientY - active.y) > 4;
-    if (active.moved) change(active.motion.move(event.clientX, event.clientY));
+    if (!active.moved) {
+      const [dx, dy] = [Math.abs(event.clientX - active.x), Math.abs(event.clientY - active.y)];
+      if (Math.hypot(dx, dy) <= 4) return;
+      // On a phone a finger that sets off sideways wants the next pedal, not another value.
+      if (orientation === 'vertical' && dx > 1.5 * dy && event.currentTarget.closest('[data-swipes]')) {
+        drag.current = null;
+        setDragging(false);
+        event.currentTarget.releasePointerCapture(event.pointerId);
+        return;
+      }
+      active.moved = true;
+    }
+    change(active.motion.move(event.clientX, event.clientY));
   };
   const onLostPointerCapture = (event: PointerEvent<HTMLElement>) => {
     const active = drag.current;

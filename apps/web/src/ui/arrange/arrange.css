@@ -634,6 +634,7 @@
     inset: 60px 12px 0 12px;
     max-width: none;
     padding: 10px 12px 10px 0;
+    background: color-mix(in srgb, var(--top) 82%, var(--low));
     font-size: 17px;
   }
   .button.find-playhead.left {

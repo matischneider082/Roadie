@@ -60,7 +60,8 @@ export function ArrangeView() {
   const studio = useStudio();
   const jam = useJam();
   const isPhone = useIsPhone();
-  const collapsed = isPhone && arrangeSideCollapsed.use();
+  const isSideCollapsed = arrangeSideCollapsed.use();
+  const collapsed = isPhone && isSideCollapsed;
   const maySong = jam?.granted.song ?? true;
   const [timeline] = useState(() => createTimeline(studio));
   const [open, setOpen] = useState<Open>(null);

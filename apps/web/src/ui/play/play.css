@@ -840,114 +840,6 @@
   }
 }
 
-/* ---------------------------------------------------------------- phone play layout (portrait & landscape) */
-.mobile-play-switch {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: var(--tap);
-}
-.mobile-play-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0;
-  margin-right: calc(-1 * var(--pad));
-}
-.mobile-which-song {
-  font: var(--type-dense);
-}
-.surface-mobile-end {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-}
-.surface-mobile-end .stepper output {
-  min-width: 36px;
-  font-size: 16px;
-}
-
-/* Horizontal thumb-friendly macro rows on phones. */
-.mobile-macros {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: 2px;
-  margin: 0 calc(-1 * var(--margin)) 0 calc(-1 * var(--edge));
-  padding: 2px var(--margin) 12px var(--edge);
-}
-.mobile-macro {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 64px;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--tap);
-}
-.mobile-macro-name {
-  overflow: hidden;
-  color: var(--ivory);
-  font: var(--type-control);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mobile-macro[data-off] :is(.mobile-macro-name, .mobile-macro-value) {
-  color: var(--quiet);
-}
-.mobile-macro-fader {
-  height: var(--tap);
-  min-width: 0;
-}
-/* Recessed horizontal fader tracks for phone macro sliders matching the desktop console strip. */
-.mobile-macro-fader .fader.horizontal::after {
-  position: absolute;
-  z-index: 0;
-  top: calc(50% - 3px);
-  right: var(--end);
-  left: var(--end);
-  height: 6px;
-  border-radius: 3px;
-  background: var(--chassis-well);
-  box-shadow: var(--chassis-recess);
-  pointer-events: none;
-  content: '';
-}
-.mobile-macro-fader .fader > * {
-  z-index: 1;
-}
-.mobile-macro-fader .fader:not([data-off]) .fader-handle {
-  background: linear-gradient(90deg, var(--ivory) 0%, var(--choice) 100%);
-  box-shadow: 0 1px 5px color-mix(in srgb, var(--chassis-well) 74%, transparent);
-}
-.mobile-macro-value {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  min-width: var(--tap);
-  min-height: var(--tap);
-  padding: 0 4px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--ivory);
-  font: var(--type-value);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-.mobile-macro-value:disabled {
-  cursor: default;
-}
-.mobile-macro-value[data-zero] {
-  color: var(--quiet);
-}
-.mobile-macro-value .icon {
-  color: var(--quiet);
-}
-
 /* Tablet and narrow desktop (800..1179px): keep Play picker and sliders breathable without hiding shelves. */
 @media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px) {
   .sound-body {
@@ -983,17 +875,35 @@
 
 /* Phone (portrait <= 799px or short landscape <= 559px tall). */
 @media (max-width: 799px), (max-height: 559px) {
-  .play[data-expanded] .sound {
+  /* Each pedal has the name of the sound on top and one thing below it, which takes the rest. */
+  .sound {
+    overflow: hidden;
+    padding: 8px var(--margin) 0 var(--edge);
+  }
+  .play[data-pane='play'] .sound {
     flex: none;
   }
-  .play[data-expanded] .surface {
+  .play[data-pane='play'] .surface {
     flex: 1;
     height: auto;
     min-height: 0;
+    padding-bottom: 8px;
   }
-  .sound {
-    overflow: hidden;
-    padding: 4px var(--margin) 0 var(--edge);
+  /* The pedal is all of one piece. */
+  .surface {
+    background: none;
+    box-shadow: none;
+  }
+  .sound-ways {
+    display: flex;
+    flex: none;
+    gap: 4px;
+  }
+  .macros,
+  .sound[data-pinned] .macros {
+    flex: 1;
+    margin: 8px -8px 0;
+    padding-bottom: 16px;
   }
   .sound-title,
   .sound[data-pinned] .sound-title {
@@ -1040,19 +950,10 @@
     padding-top: 0;
     font: var(--type-dense);
   }
-  .sound-body,
-  .sound-body.mobile-sound-body {
+  /* Also where a narrow view hides the shelves beside the sliders. */
+  .sound-ways + .sound-picker {
     display: flex;
     flex: 1;
-    flex-direction: column;
-    gap: 0;
-    min-height: 0;
-  }
-  /* Override narrow-container rule so the Sounds tab always displays SoundPicker on phones. */
-  .sound-body.mobile-sound-body .sound-picker {
-    display: flex;
-    flex: 1;
-    min-height: 0;
   }
   .sound-picker > .chooser {
     overflow-x: auto;
@@ -1184,58 +1085,47 @@
     gap: 2px;
   }
 
-  /* Compact docked playable surface bar with one-tap Expand/Compact button. */
   .surface-bar {
     display: flex;
-    align-items: center;
-    gap: 2px;
+    gap: 8px;
     height: var(--tap);
-    padding: 0 max(4px, var(--safe-right)) 0 max(8px, var(--safe-left));
+    padding: 0 8px 0 var(--edge);
   }
   .surface-bar .chooser.dense,
   .surface-bar .chooser.dense button {
-    --pad: 8px;
+    --pad: 9px;
   }
   .surface-bar .chord {
     flex: 1;
-    justify-content: center;
     gap: 6px;
+    justify-content: flex-end;
+    padding-right: 8px;
   }
-  .surface-bar .chord b {
-    font-size: 20px;
-  }
-  .surface-bar .chord small {
-    display: none;
-  }
+  .surface-bar .chord small,
   .surface-bar:has(.stepper) .chord {
     display: none;
   }
-  .surface-mobile-end .stepper output {
-    min-width: 24px;
-    font-size: 15px;
+  .surface-bar .stepper {
+    margin-left: auto;
+  }
+  .surface-bar .stepper output {
+    min-width: 28px;
+    font-size: 16px;
   }
 }
 
-/* Ultra-narrow phones (<360px): switch sound tiles to single column so long names stay legible. */
+/* Very narrow phones: one column of sounds, so that long names can be read. */
 @media (max-width: 359px) {
   .sound-tiles {
     grid-template-columns: minmax(0, 1fr);
   }
-  .mobile-which-song .button-label {
-    display: none;
-  }
 }
 
-/* Landscape phones and wider phones: lay out the six horizontal macros in a tidy 2x3 grid. */
-@media (max-height: 559px), (min-width: 560px) and (max-width: 799px) {
-  .mobile-macros {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 18px;
+/* Low phones: name, track and arrows in one line, and what lies below it as wide as the pedal. */
+@media (max-height: 559px) and (orientation: landscape) {
+  .sound {
+    padding-top: 0;
   }
-}
-
-/* Landscape phones: auto-compact header chrome and split Play side-by-side so Neck / Keys gets generous height. */
-@media (max-height: 559px) {
   .sound-title,
   .sound[data-pinned] .sound-title {
     grid-template: 'name track steps' var(--tap) / minmax(0, 1fr) auto auto;
@@ -1253,46 +1143,12 @@
   .sound[data-pinned] .sound-title p:not(.sound-loading, .sound-unheard) {
     display: none;
   }
-  .mobile-play-switch {
-    min-height: var(--tap);
-  }
   .sound-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 38px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  /* Side-by-side Play workspace on landscape phones when browsing Sounds or Sliders. */
-  .play:not([data-expanded]):has(.sound[data-shows='sounds']) {
-    flex-direction: row;
-  }
-  .play:not([data-expanded]):has(.sound[data-shows='sounds']) .sound {
-    flex: 0 0 46%;
-    min-width: 280px;
-    padding-right: 12px;
-  }
-  .play:not([data-expanded]):has(.sound[data-shows='sounds']) .surface {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    border-left: 1px solid var(--hair);
-  }
-  .play:not([data-expanded]):has(.sound[data-shows='sounds']) .mobile-macros {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-  .play:not([data-expanded]):has(.sound[data-shows='sounds']) .sound-tiles {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .play:not([data-expanded]):has(.sound[data-shows='sounds']) .mobile-which-song .button-label {
-    display: none;
-  }
-  /* Landscape Pedalboard keeps full height for knobs and 64px footswitches above a docked Expand bar. */
-  .play:not([data-expanded]):has(.sound[data-shows='board']) .surface {
-    height: var(--tap);
-  }
-  .play:not([data-expanded]):has(.sound[data-shows='board']) .surface .neck {
-    display: none;
-  }
-  .play[data-expanded] .sound-title {
-    padding-bottom: 0;
+  .macros,
+  .sound[data-pinned] .macros {
+    margin-top: 0;
+    padding-bottom: 10px;
   }
 }
