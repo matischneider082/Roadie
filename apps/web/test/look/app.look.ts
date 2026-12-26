@@ -101,6 +101,118 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate('studio.view.revision')).toBe(revision);
   }, 30_000);
 
+  it.each(SIZES)('writes a song from words, plays it and opens it in the arranger, on the %s screen', async (_, size) => {
+    await home({ size });
+    await page.tap('.second-row [data-value=create]');
+    await page.until('document.querySelector(".create-words")');
+    // The song that plays stays in sight along the bottom, under the three columns.
+    const [, top, , bottom] = await boxOf(page, '.top-bar');
+    expect([top > size[1] / 2, bottom]).toEqual([true, size[1]]);
+    for (const [a, b] of [['.create-nav', '.create-main'], ['.create-main', '.create-songs'], ['.create-songs', '.top-bar']] as const) {
+      expect(await page.evaluate(`overlap('${a}', '${b}')`), `${a} and ${b}`).toBe(false);
+    }
+    await page.tap('.create-words');
+    await page.type('Slow blues in E with harmonica and lyrics');
+    expect(await page.text('.create-heard ul')).toContain('E major');
+    expect(await page.text('.create-missing')).toContain('cannot sing');
+    await page.tap('.create-go');
+    await page.until('studio.status.state === "playing" && studio.status.tick > 0');
+    expect(await page.text('.create-news')).toContain('5 tracks');
+    expect(await page.evaluate('studio.view.project.tracks.map((t) => t.patch.id).includes("reed-harp")')).toBe(true);
+    await page.tap('.create-cover-button');
+    await page.until('studio.status.state === "stopped"');
+
+    // Another song would lose the undo steps, so it asks first, and Escape is a no.
+    await dispatch(page, { type: 'setTempo', bpm: 77 });
+    await page.tap('.create-go');
+    expect(await page.text('.create-ask')).toContain('undo steps are lost');
+    await page.key('Escape');
+    expect(await page.has('.create-ask')).toBe(false);
+    expect(await page.evaluate('studio.view.project.tempo')).toBe(77);
+
+    await page.press('Edit the tracks');
+    await page.until('document.querySelector(".arrange, .timeline, canvas")');
+    expect(await page.has('.create')).toBe(false);
+    expect((await boxOf(page, '.top-bar'))[1]).toBe(0);
+  }, 40_000);
+
+  it('Create keeps the ways to the rest of the app, and everything in it is large enough to touch', async () => {
+    await home({ size: SMALL });
+    await page.tap('.second-row [data-value=create]');
+    await page.until('document.querySelector(".create-words")');
+    await page.press('Advanced');
+    const small = await page.evaluate<string[]>(`[...document.querySelectorAll('.create button, .create-nav button, .create select')]
+      .filter(isThere).filter((e) => { const { width, height } = e.getBoundingClientRect(); return width < 48 || height < 48; })
+      .map((e) => e.className + ' ' + e.textContent)`);
+    expect(small).toEqual([]);
+    await page.press('Showroom');
+    await page.until('document.querySelector(".guitar-showroom[open]")');
+    await page.key('Escape');
+    await page.press('Ask Roadie');
+    await page.until('document.querySelector(".roadie-talk")');
+    expect(await page.has('.create')).toBe(true);
+    await page.press('Ask Roadie');
+    await page.tap('.create-nav [title=Mix]');
+    await page.until('document.querySelector(".second-row")');
+    expect(await page.has('.create-nav')).toBe(false);
+  }, 40_000);
+
+  it.each(SIZES)('has Roadie as a pick in the corner that reacts and can be changed, on the %s screen', async (_, size) => {
+    await home({ size });
+    const face = () => page.evaluate<string>('document.querySelector(".roadie-button .pick").dataset.face');
+    const [left, top, right, bottom] = await boxOf(page, '.roadie-button .pick');
+    expect([left > size[0] - 180, right <= size[0], top > 0, bottom < 160]).toEqual([true, true, true, true]);
+    expect(await face()).toBe('rests');
+    await page.press('Roadie');
+    await page.until('document.querySelector(".roadie-look")');
+    await page.press('Change how Roadie looks');
+    await page.tap('.pick-choice input[aria-label="Violet"]');
+    await page.tap('.pick-choice input[aria-label="Teardrop"]');
+    expect(await page.evaluate('document.querySelector(".roadie-button .pick").dataset.colour')).toBe('violet');
+    await page.press('Change how Roadie looks');
+    expect(await page.has('.pick-chooser')).toBe(false);
+    await page.tap('.roadie-talk .ask-welcome button:nth-of-type(4)');
+    await page.until('document.querySelector(".roadie-button .pick").dataset.face === "glad"');
+    await page.until('document.querySelector(".roadie-button .pick").dataset.face === "rests"');
+    // The next visit finds it as it was left.
+    expect(await page.evaluate('[localStorage.getItem("roadie.pick-colour"), localStorage.getItem("roadie.pick-shape")]')).toEqual(['violet', 'drop']);
+  }, 30_000);
+
+  it.each(SIZES)('fixes the timing of a block from Arrange, and Undo brings it back, on the %s screen', async (_, size) => {
+    await home({ size });
+    await page.evaluate(`(() => {
+      const track = studio.view.project.tracks[0].id;
+      studio.dispatch({ type: 'addRegion', track, start: 0, len: 15360 });
+      const region = studio.view.project.tracks[0].regions[0].id;
+      const loose = [0, 55, -48, 20, 61, -35, 44, -52];
+      for (let i = 0; i < 24; i++) studio.dispatch({ type: 'addNote', region, note: { key: 60, vel: 90, start: Math.max(0, i * 640 + loose[i % 8]), len: 200, string: 0 } });
+      studio.dispatch({ type: 'endGesture' });
+    })()`);
+    const grid = () => page.evaluate('studio.view.project.tracks[0].regions[0].quantize.grid');
+    await showView(page, 'arrange');
+    await page.until('document.querySelector(".track")');
+    await page.evaluate(`import('/src/ui/selection.ts').then((m) => m.setSelection({ region: studio.view.project.tracks[0].regions[0].id }))`);
+    await page.until('document.querySelector(".action-bar")');
+    const undo = () => page.evaluate<string | null>('studio.view.undoLabel');
+    const before = await undo();
+    await page.press('MIDI rhythm');
+    await page.press('Fix it');
+    // Every second triplet.
+    expect(await grid()).toBe(320);
+    expect(await page.text('.panel-bar [data-value="320"]')).toBe('1/8 triplet');
+    // So far it is a preview: Cancel leaves the notes and the undo steps as they were.
+    await page.press('Cancel');
+    expect([await grid(), await undo()]).toEqual([0, before]);
+
+    await page.press('MIDI rhythm');
+    await page.press('Fix it');
+    await page.press('Apply MIDI rhythm fix');
+    expect(await page.has('.panel-bar')).toBe(false);
+    expect(await undo()).not.toBe(before);
+    await page.tap('[aria-label^="Undo"]');
+    expect([await grid(), await undo()]).toEqual([0, before]);
+  }, 30_000);
+
   it('records a looping GIF of the keys without opening an input device', async () => {
     await home({ size: SMALL });
     await page.tap('.surface [data-value=keys]');
@@ -664,6 +776,8 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await page.key('s');
       await page.until('document.querySelector(".roadie-talk")');
       expect(await faults(), 'beside Roadie').toEqual([]);
+      await page.press('Change how Roadie looks');
+      expect(await faults(), 'while choosing a pick').toEqual([]);
       await page.press('Sound design');
       await page.until('document.querySelector(".ask-panel .row")');
       expect(await faults(), 'beside Sound design').toEqual([]);
@@ -850,6 +964,118 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       const position = edges.find(([one]) => one === '.position')!;
       position[2] = position[1] + width;
       edges.slice(1).forEach(([one, left], i) => expect(left, `${edges[i]![0]} and ${one}`).toBeGreaterThanOrEqual(edges[i]![2]));
+    });
+  });
+
+  describe('extras', { timeout: 60_000 }, () => {
+    const PHONE = [390, 844] as [number, number];
+    /** Taps one of the switches in the Layout panel. */
+    const flip = async (name: string) => {
+      await page.press('Layout');
+      const at = await page.evaluate<number>(`[...document.querySelectorAll('.extra-switches [role=switch]')].findIndex((one) => one.innerText.startsWith('${name}'))`);
+      await page.tap(`.extra-switches [role=switch]:nth-child(${at + 1})`);
+      await page.press('Done');
+    };
+    const ground = () => page.evaluate<string>(`getComputedStyle(document.documentElement).getPropertyValue('--ground')`);
+
+    it('are not there until somebody turns them on, and gone without a trace afterwards', async () => {
+      await home({ size: LARGE });
+      await showView(page, 'arrange');
+      await page.until('document.querySelector(".neck-strip")');
+      const room = await boxOf(page, '.arrange-main');
+      expect([await page.has('.band'), await ground()]).toEqual([false, '#1b201f']);
+      expect(await page.evaluate('performance.getEntriesByType("resource").some(({ name }) => name.includes("/pictures/"))')).toBe(false);
+      const revision = await page.evaluate('studio.view.revision');
+
+      await flip('The band');
+      await page.until('document.querySelector(".band-member")');
+      expect((await boxOf(page, '.arrange-main'))[3]).toBeLessThan(room[3]);
+      await flip('Graphite');
+      expect(await ground()).toBe('#14171c');
+      await page.until('document.querySelector(".band-member")');
+
+      await flip('Graphite');
+      await flip('The band');
+      expect([await page.has('.band'), await ground()]).toEqual([false, '#1b201f']);
+      expect(await boxOf(page, '.arrange-main')).toEqual(room);
+      expect(await page.evaluate('studio.view.revision')).toBe(revision);
+    });
+
+    it.each(SIZES)('has a roadie for each track, who takes you there, on the %s screen', async (_, size) => {
+      await home({ size });
+      await page.evaluate(`['bass', 'drums', 'guitar'].forEach((kind) =>
+        studio.dispatch({ type: 'addTrack', preset: studio.catalog.patches.find(({ category }) => category === kind).id }))`);
+      await flip('The band');
+      for (const view of ['arrange', 'mix']) {
+        await showView(page, view);
+        await page.until(`isThere(document.querySelector('.${view} .band-member:nth-child(4)'))`);
+        await page.tap('.band-member:nth-child(3)');
+        expect(await page.evaluate('trackNow().patch.category')).toBe('drums');
+        expect(await page.evaluate('document.querySelector(".band-member[aria-pressed=true]").ariaLabel')).toMatch(/, (snare|pads)$/);
+        await page.tap('.band-member:nth-child(1)');
+        expect(await page.has('.band-member:nth-child(1)[aria-pressed=true]')).toBe(true);
+        // Nothing of the view lies under the stage.
+        expect(await page.evaluate(`overlap('.band', '${view === 'mix' ? '.desk' : '.arrange-main'}')`)).toBe(false);
+      }
+    });
+
+    it('plays along, but only whoever is heard', async () => {
+      await home({ size: LARGE });
+      await flip('The band');
+      await page.tap('.second-row [data-value=create]');
+      await page.until('document.querySelector(".create-words")');
+      await page.tap('.create-words');
+      // Its drummer and bassist come in after the intro.
+      await page.type('Slow blues in E with harmonica');
+      await page.tap('.create-go');
+      await page.until('studio.status.state === "playing" && studio.status.tick > 0');
+      await page.press('Edit the tracks');
+      const heard = `[...document.querySelectorAll('.band-member')].map((one) => Number(one.style.getPropertyValue('--loud')) > 0)`;
+      await page.until(`${heard}.includes(true)`);
+      expect(await page.evaluate(heard)).toContain(false);
+      expect(await page.has('.band[data-playing]')).toBe(true);
+      await page.press('Stop');
+      await page.until('studio.status.state === "stopped"');
+      await page.rest();
+      expect(await page.has('.band[data-playing]')).toBe(false);
+    }, 40_000);
+
+    it('lets you change how you look, and keeps it', async () => {
+      await home({ size: SMALL });
+      await flip('The band');
+      await showView(page, 'mix');
+      await page.until('document.querySelector(".band-you")');
+      await page.tap('.band-you');
+      await page.press('Punk');
+      expect(await page.evaluate('localStorage.getItem("roadie.band-hair")')).toBe('mohawk');
+      for (const small of await page.evaluate<number[]>(`[...document.querySelectorAll('.band-maker :is(button, input)')].map((one) => {
+        const { width, height } = one.getBoundingClientRect();
+        return Math.min(width, height);
+      })`)) expect(small).toBeGreaterThanOrEqual(48);
+      await page.key('Escape');
+      expect(await page.has('.band-maker')).toBe(false);
+    });
+
+    it('fits a phone, and scrolls to where you are', async () => {
+      await home({ size: PHONE });
+      await page.evaluate(`['bass', 'drums', 'guitar', 'organ', 'keys'].forEach((kind) =>
+        studio.dispatch({ type: 'addTrack', preset: studio.catalog.patches.find(({ category }) => category === kind).id }))`);
+      await page.press('Arrange');
+      await page.tap('.mobile-more-button');
+      await page.until('document.querySelector(".extra-switches")');
+      await page.evaluate('document.querySelectorAll(".extra-switches [role=switch]")[1].click()');
+      await page.key('Escape');
+      await page.until('document.querySelector(".band-member[aria-pressed=true]")');
+      await page.rest();
+      const [left, , right] = await boxOf(page, '.band-member[aria-pressed=true]');
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(390);
+      expect(await page.evaluate('document.documentElement.scrollWidth')).toBe(390);
+      // A mouse wheel goes along the stage as well.
+      const at = await page.evaluate<number>('document.querySelector(".band-stage").scrollLeft');
+      expect(at).toBeGreaterThan(0);
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 150, y: (await middleOf(page, '.band-stage'))[1], deltaX: 0, deltaY: -900 });
+      await page.until('document.querySelector(".band-stage").scrollLeft === 0');
     });
   });
 

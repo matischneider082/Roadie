@@ -10,7 +10,7 @@ use crate::{
     regions::{self, *},
     repair,
     sanitize::sanitize,
-    sounds,
+    sounds, timing,
 };
 use rh_model::*;
 use std::{collections::HashMap, ops::Range};
@@ -227,6 +227,11 @@ pub fn apply(p: &mut Project, action: Action, armed: Option<TrackId>, mine: &[Pa
             tidy,
             copy,
         } => tidy_track(p, track, from..to, repair::tidy(tidy), copy, armed),
+        Action::FixTiming {
+            track,
+            region,
+            strength,
+        } => fix_timing(p, track, region, repair::within(strength, 0.0, 1.0, 1.0)),
         Action::EditNotes { track, edits } => {
             let i = track_index(p, track)?;
             // One wrong edit takes back all of them.
@@ -566,6 +571,33 @@ fn tidy_track(
         merge: None,
         arm,
     })
+}
+
+fn fix_timing(p: &mut Project, track: TrackId, region: Option<RegionId>, strength: f32) -> Outcome {
+    let i = track_index(p, track)?;
+    let found = timing::find_timing(&p.tracks[i], region, p.tempo, strength);
+    let Some(found) = found else {
+        return Err(Refusal::Because(
+            match strength > 0.0 {
+                true => {
+                    "There is no steady rhythm to find here. You can choose one in Tidy timing."
+                }
+                false => "This already plays the way you played it.",
+            }
+            .into(),
+        ));
+    };
+    for region in &mut p.tracks[i].regions {
+        let change = found.changes.iter().find(|(id, _)| *id == region.id);
+        if let Some((_, quantize)) = change {
+            region.quantize = *quantize;
+        }
+    }
+    match region {
+        // One block is tidied like by hand, so this is a part of trying values out until one is kept.
+        Some(id) => merging("Tidy timing", MergeKey::Quantize(id)),
+        None => done("Fix timing"),
+    }
 }
 
 /// Far more than anybody writes at once, and few enough to play.

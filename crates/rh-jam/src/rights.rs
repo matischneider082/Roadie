@@ -127,6 +127,7 @@ fn touches(action: &Action, p: &Project) -> Touches {
         // Whole parts at once, for the host's own AI app. Guests edit region by region, where every size is
         // checked.
         Action::TidyTrack { .. }
+        | Action::FixTiming { .. }
         | Action::EditNotes { .. }
         | Action::AddPart { .. }
         | Action::SetTrack { .. } => Touches::Host,

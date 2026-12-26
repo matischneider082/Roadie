@@ -293,7 +293,12 @@ impl Chaos {
                 track,
                 preset: self.own_id(view),
             },
-            36 | 37 => Action::TidyTrack {
+            37 => Action::FixTiming {
+                track,
+                region: self.rng.chance(2).then(|| self.rng.below(60) as RegionId),
+                strength: self.number(),
+            },
+            36 => Action::TidyTrack {
                 track,
                 from: self.tick(),
                 to: self.tick(),

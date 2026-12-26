@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { isSilent, isWithoutInputs } from '../../core/jam';
 import { useJam, useLink, useStudio, useView } from '../../core/react';
 import { Button, Chooser, Fader, IconButton, Row, Sheet, Switch, useDraft, useRepeat } from '../controls';
+import { ExtraSwitches } from '../extras/ExtraSwitches';
 import { guitarStatus } from '../frame/guitarStatus';
 import { Master } from '../frame/Master';
-import { controllerOpen, goAsk, openShowroom, recordMode, sheet, toggleController, toggleTuner } from '../frame/state';
+import { controllerOpen, goAsk, openShowroom, recordMode, sheet, showView, toggleController, toggleTuner } from '../frame/state';
 import { formatTempo, parseTempo, TapTempo } from '../frame/tapTempo';
 import { useStatus } from '../frame/useStatus';
 import { GET_APP } from '../jam/links';
@@ -171,6 +172,11 @@ export function MobileMoreSheet({ onClose }: { onClose: () => void }) {
         )}
 
         <section className="mobile-more-section">
+          <h3>Extras</h3>
+          <ExtraSwitches />
+        </section>
+
+        <section className="mobile-more-section">
           <h3>Tools</h3>
           <div className="mobile-more-list">
             {!isWithoutInputs(jam) && (
@@ -184,6 +190,18 @@ export function MobileMoreSheet({ onClose }: { onClose: () => void }) {
                 }}
               >
                 Guitar and MIDI
+              </Row>
+            )}
+            {!jam && (
+              <Row
+                icon="sparkle"
+                detail="Describe a song and get its tracks"
+                onClick={() => {
+                  onClose();
+                  showView(studio, 'create');
+                }}
+              >
+                Create
               </Row>
             )}
             {!jam && (

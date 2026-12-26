@@ -4,9 +4,10 @@
  *     App
  *       TopBar        song, transport, bar and beat, tempo, cycle, click, undo, volume
  *       SecondRow     the views, what the open one puts there (see frame/ViewLine.tsx), tuner, session, notices
+ *       CreateView, with CreateNav in the place of SecondRow and the TopBar at the bottom
  *       PlayView | ArrangeView | MixView | TunerView, under the RecordOverlay
  *         the neck with the chord and the guitar's state over it; elsewhere a NeckStrip has them, or the two lines
- *       AskPanel      Roadie, beside any view
+ *       AskPanel      Roadie the pick, beside any view; its button is in the corner
  *       SongsSheet | GuitarSheet
  *       StartScreen   until the first tap
  *
@@ -21,6 +22,8 @@ import { useJam, useStudio, useView } from '../core/react';
 import { PRESET_FRAGMENT } from '../core/presetShare';
 import { PedalNotice } from './board/PedalNotice';
 import { playShows } from './board/pedals';
+import { CreateNav } from './create/CreateNav';
+import { useExtra } from './extras/extras';
 import { workspace } from './frame/workspace';
 import { Boundary } from './frame/Boundary';
 import './frame/devGuitar';
@@ -47,6 +50,7 @@ import { askPanel } from './store';
 
 /** Lazily loaded secondary views to keep initial Play load fast. */
 const ArrangeView = lazy(async () => ({ default: (await import('./arrange/ArrangeView')).ArrangeView }));
+const CreateView = lazy(async () => ({ default: (await import('./create/CreateView')).CreateView }));
 const MixView = lazy(async () => ({ default: (await import('./mix/MixView')).MixView }));
 const TunerView = lazy(async () => ({ default: (await import('./tuner/TunerView')).TunerView }));
 const AskPanel = lazy(async () => ({ default: (await import('./ai/AskPanel')).AskPanel }));
@@ -64,16 +68,21 @@ export function App() {
     // The tap on Join was the first one. After a reload there was none yet.
     return studio.audio.state !== 'off';
   });
-  const chosen = useSelection((selection) => selection.view);
+  const wanted = useSelection((selection) => selection.view);
+  // A guest has nothing to write in somebody else's song.
+  const chosen = jam && wanted === 'create' ? 'play' : wanted;
   const tuning = useView((view) => view.tuner);
   const controlling = controllerOpen.use();
   const showroom = showroomOpen.use();
   const asking = askPanel.use();
+  const graphite = useExtra('graphite');
   const view = tuning ? 'tuner' : controlling ? 'controller' : chosen;
   const open = sheet.use();
   const moreOpen = mobileMoreOpen.use();
   const shows = playShows.use();
   const isPhone = useIsPhone();
+  /** Create has a frame of its own: ways to go at the left, the song along the bottom. Phones keep theirs. */
+  const hasOwnFrame = view === 'create' && !isPhone;
   const close = () => sheet.set(null);
   useShortcuts();
   useNoBrowserGestures();
@@ -116,7 +125,8 @@ export function App() {
   }
   return (
     <div className="app" data-phone={isPhone || undefined}
-      data-transport-bottom={layout.transportBottom || undefined}
+      data-create={hasOwnFrame || undefined}
+      data-transport-bottom={layout.transportBottom || hasOwnFrame || undefined}
       data-views-bottom={layout.viewsBottom || undefined}
       data-instrument-top={layout.instrumentTop || undefined}
       data-panel-left={layout.panelLeft || undefined}
@@ -124,12 +134,14 @@ export function App() {
       data-patch-bottom={layout.patchBottom || undefined}>
       <TopBar />
       <div className="below" data-behind-sheets>
-        {!isPhone && <SecondRow />}
+        {!isPhone && (hasOwnFrame ? <CreateNav /> : <SecondRow />)}
         <main className="view" data-board={(view === 'play' && shows === 'board') || undefined}>
           <div className="view-main">
-            <Boundary resetKey={view}>
+            {/* Everything drawn on a canvas is drawn anew in another look. */}
+            <Boundary key={graphite ? 'graphite' : 'slate'} resetKey={view}>
               <Suspense fallback={null}>
                 {view === 'play' && (jam?.rights === 'listen' ? <Listening jam={jam} /> : <PlayView />)}
+                {view === 'create' && <CreateView />}
                 {view === 'arrange' && <ArrangeView />}
                 {view === 'mix' && <MixView />}
                 {view === 'tuner' && <TunerView />}

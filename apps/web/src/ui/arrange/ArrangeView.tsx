@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MAX_TRACKS } from '../../core/music';
 import { useJam, useStudio, useView } from '../../core/react';
 import type { Studio } from '../../core/studio';
+import { BandPlace } from '../band/BandPlace';
 import { Button, IconButton } from '../controls';
 import { EditorPanel } from '../editor/EditorPanel';
 import { NeckStrip } from '../frame/NeckStrip';
@@ -319,6 +320,7 @@ export function ArrangeView() {
           )}
         </div>
       )}
+      {!edited && <BandPlace />}
       {!edited && <NeckStrip />}
       {edited && <EditorPanel key={edited.region.id} place={edited} tracks={trackCount} keys={editorKeys} />}
       {open?.sheet === 'sound' && <SoundSheet track={open.track} onClose={() => setOpen(null)} />}

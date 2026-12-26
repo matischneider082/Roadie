@@ -61,7 +61,7 @@ export { Knob, type KnobProps } from './Knob';
 export { Lamp } from './Lamp';
 export { Menu, MenuButton, type MenuItem, type MenuProps } from './Menu';
 export { Meter } from './Meter';
-export { AT_REST, GAUGES, HAND, mix, palette, READ, RECORDED, STRING_COLORS, stringColor } from './palette';
+export { AT_REST, fromPalette, GAUGES, HAND, mix, palette, READ, RECORDED, STRING_COLORS, stringColor } from './palette';
 export { useReducedMotion } from './motion';
 export { Popover, type Anchor, type PopoverProps } from './Popover';
 export { Row, type RowProps } from './Row';

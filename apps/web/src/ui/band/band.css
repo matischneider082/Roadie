@@ -1,0 +1,325 @@
+/* ---------------------------------------------------------------- one roadie */
+.band-figure {
+  --skin: var(--band-orange);
+  --dye: var(--dye-brown);
+  display: block;
+  overflow: visible;
+}
+.band-figure :is(.band-body, .band-nod, .band-eyes, .band-hand-one, .band-hand-two) {
+  transform-box: fill-box;
+}
+.band-skin,
+.band-palm {
+  fill: var(--skin);
+}
+.band-palm {
+  stroke: var(--band-ink);
+  stroke-opacity: 0.42;
+  stroke-width: 0.9;
+}
+.band-dark {
+  stop-color: var(--band-ink);
+}
+.band-window {
+  fill: var(--band-window);
+}
+.band-eyes {
+  fill: var(--band-eyes);
+  transform-origin: 50% 50%;
+  animation: band-blink 5.2s infinite;
+}
+.band-lid {
+  fill: none;
+  stroke: var(--band-eyes);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.band-hair {
+  fill: var(--dye);
+}
+.band-hair-shade {
+  fill: var(--band-ink);
+  opacity: 0.24;
+}
+.band-hair-ribbon {
+  fill: var(--band-eyes);
+  opacity: 0.85;
+}
+.band-hair-line {
+  fill: none;
+  stroke: var(--dye);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.band-figure :is(.band-ink, .band-finger, .band-gleam, .band-stick) {
+  fill: none;
+  stroke-linecap: round;
+}
+.band-ink {
+  stroke: var(--band-ink);
+  stroke-opacity: 0.5;
+}
+.band-finger {
+  stroke: var(--skin);
+}
+.band-gleam {
+  stroke: white;
+  opacity: 0.28;
+}
+.band-glint {
+  fill: white;
+  opacity: 0.22;
+}
+.band-stick {
+  stroke: var(--band-stick);
+}
+.band-stick-tip,
+.band-plectrum {
+  fill: var(--band-stick);
+  stroke: var(--band-ink);
+  stroke-width: 0.7;
+}
+.band-plectrum {
+  fill: var(--band-plectrum);
+}
+/* Nobody stands: a thin ring of light is what they hang over. */
+.band-shade {
+  fill: var(--band-ink);
+  opacity: 0.5;
+}
+.band-ring {
+  fill: none;
+  stroke: var(--skin);
+  stroke-width: 1.3;
+  opacity: 0.8;
+}
+
+/* ---------------------------------------------------------------- the stage */
+.band {
+  --beat: 0.6s;
+  --stage: 172px;
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--stage);
+  background: radial-gradient(60% 120% at 50% 112%, color-mix(in srgb, var(--ivory) 9%, transparent), transparent 70%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--walnut-edge) 45%, var(--hair));
+}
+.band-stage {
+  display: flex;
+  flex: 1;
+  /* `safe`: when there are too many for the width, the first ones can still be reached. */
+  justify-content: safe center;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 var(--edge);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.band-member {
+  --loud: 0;
+  display: flex;
+  flex: 0 1 176px;
+  flex-direction: column;
+  align-items: center;
+  min-width: 104px;
+  height: 100%;
+  padding: 12px 0 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--quiet);
+  font: var(--type-second);
+  cursor: pointer;
+  touch-action: pan-x;
+  transition: background-color var(--fade);
+}
+.band-member:active {
+  background: var(--touch);
+}
+.band-member .band-figure {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.band-member span {
+  flex: none;
+  max-width: calc(100% - 8px);
+  padding-bottom: 2px;
+  overflow: hidden;
+  border-bottom: 2px solid transparent;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Where you are is ivory with a line under it, here as everywhere. */
+.band-member[aria-pressed='true'] span {
+  border-color: var(--ivory);
+  color: var(--ivory);
+}
+.band-you {
+  flex: none;
+  margin-right: calc(var(--margin) - var(--pad));
+}
+@media (max-width: 1399px), (max-height: 839px) {
+  .band {
+    --stage: 140px;
+  }
+  .band-member {
+    flex-basis: 144px;
+    min-width: 92px;
+    padding-top: 8px;
+  }
+}
+/* The tracks need a low window for themselves. */
+@media (max-height: 639px) {
+  .band {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- how they move */
+.band[data-playing] .band-body {
+  transform-origin: 50% 100%;
+  animation: band-groove calc(var(--beat) * 2) ease-in-out infinite;
+}
+.band[data-playing] .band-nod {
+  transform-origin: 50% 100%;
+  animation: band-nod calc(var(--beat) * 2) ease-in-out infinite;
+}
+.band[data-playing] :is(.band-hand-one, .band-hand-two) {
+  animation: band-play calc(var(--beat) / 2) ease-in-out infinite alternate;
+}
+.band[data-playing] .band-hand-two {
+  animation-delay: calc(var(--beat) / -2);
+}
+@keyframes band-blink {
+  0%,
+  95%,
+  100% {
+    transform: none;
+  }
+  97.5% {
+    transform: scaleY(0.1);
+  }
+}
+/* Whoever is silent keeps still. */
+@keyframes band-groove {
+  0%,
+  50%,
+  100% {
+    transform: translateY(calc(2px * var(--loud, 0)));
+  }
+  25% {
+    transform: translateY(calc(-7px * var(--loud, 0))) rotate(calc(-3deg * var(--loud, 0)));
+  }
+  75% {
+    transform: translateY(calc(-7px * var(--loud, 0))) rotate(calc(3deg * var(--loud, 0)));
+  }
+}
+@keyframes band-nod {
+  0%,
+  100% {
+    transform: rotate(calc(-3deg * var(--loud, 0)));
+  }
+  50% {
+    transform: rotate(calc(3deg * var(--loud, 0)));
+  }
+}
+@keyframes band-play {
+  from {
+    transform: translateY(calc(-3px * var(--loud, 0)));
+  }
+  to {
+    transform: translateY(calc(3px * var(--loud, 0)));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .band-figure * {
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------- your roadie */
+.band-maker {
+  padding: 0 var(--margin) 16px 0;
+}
+.band-preview {
+  /* Stays in sight while the choices below it scroll, on the same sheet of enamel. */
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  height: 236px;
+  padding: 10px 0;
+  background: var(--enamel);
+}
+.band-preview .band-figure {
+  width: 100%;
+  height: 100%;
+}
+.band-maker .pick-choice {
+  width: 60px;
+  height: 60px;
+}
+.band-maker .pick-choice:has(.band-thing) {
+  width: 104px;
+  height: 72px;
+}
+.band-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+.band-thing {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+.band-thing img {
+  width: 92px;
+  height: 32px;
+}
+/* A line through a ring, as nothing. */
+.band-nothing {
+  width: 28px;
+  height: 28px;
+  margin: 2px;
+  border: 1.5px solid var(--engraved);
+  border-radius: 50%;
+  background: linear-gradient(to top right, transparent 47%, var(--engraved) 47% 53%, transparent 53%);
+}
+.band-thing small {
+  color: var(--choice);
+  font: var(--type-second);
+}
+.band-starts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 8px -7px;
+}
+.band-starts h3 {
+  width: 100%;
+  margin: 0;
+  padding: 0 0 2px 7px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.band-starts button {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  min-width: 68px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--choice);
+  font: var(--type-second);
+  cursor: pointer;
+}
+.band-starts button:active {
+  background: var(--touch);
+}

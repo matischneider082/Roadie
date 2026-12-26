@@ -5,6 +5,7 @@ import { isSilent } from '../../core/jam';
 import { useJam, useStudio, useView } from '../../core/react';
 import { CATEGORY_NAMES } from '../arrange/CategoryIcon';
 import { volumeText } from '../arrange/TrackHeaders';
+import { BandPlace } from '../band/BandPlace';
 import { Button, Fader, Knob, Meter } from '../controls';
 import { dbPosition, SCALE } from '../controls/level';
 import { NeckStrip } from '../frame/NeckStrip';
@@ -89,6 +90,7 @@ export function MixView() {
         </div>
         {!isSilent(jam) && <MainStrip />}
       </div>
+      <BandPlace />
       <NeckStrip />
     </div>
   );

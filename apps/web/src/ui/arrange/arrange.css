@@ -504,6 +504,23 @@
   margin-right: var(--pad);
   margin-left: auto;
 }
+/*
+ * All of it, up to Apply, has to be in reach. The arrow does what Cancel does, so it goes first; the note stays for a
+ * screen reader.
+ */
+@media (min-width: 1180px) and (max-width: 1399px) {
+  .panel-bar:has(.tidy-fix) {
+    gap: 12px;
+  }
+  .panel-bar:has(.tidy-fix) > .icon-button:first-child {
+    display: none;
+  }
+  .panel-bar:has(.tidy-fix) > .panel-note {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
 .panel-done {
   margin-right: var(--pad);
   margin-left: auto;

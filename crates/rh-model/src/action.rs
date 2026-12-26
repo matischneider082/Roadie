@@ -217,6 +217,13 @@ pub enum Action {
         /// Leave the track as it is, muted, and tidy a copy of it on a new one.
         copy: bool,
     },
+    /// Find the rhythm that a track, or one region of it, was played in, and pull the notes toward it by
+    /// `strength`, 0..=1. Only [`Region::quantize`] changes: the playing is kept, and 0 brings it back.
+    FixTiming {
+        track: TrackId,
+        region: Option<RegionId>,
+        strength: f32,
+    },
     /// Change or delete notes anywhere on a track. In a loop that changes every repeat.
     EditNotes {
         track: TrackId,

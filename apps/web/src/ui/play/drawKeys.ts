@@ -1,5 +1,5 @@
 import { keyName } from '../../core/music';
-import { HAND, mix, palette } from '../controls';
+import { fromPalette, HAND, mix, palette } from '../controls';
 import type { PianoKey } from './keyShape';
 
 export interface KeysPicture {
@@ -12,8 +12,7 @@ export interface KeysPicture {
   touched: ReadonlySet<number>;
 }
 
-const WHITE = mix(palette.ground, palette.ivory, 0.13);
-const BLACK = palette.low;
+const shade = fromPalette(() => ({ white: mix(palette.ground, palette.ivory, 0.13), black: palette.low }));
 
 /** Cut into the enamel like everything else: the white keys a shade lighter, the black ones a shade darker. */
 export function drawKeys(g: CanvasRenderingContext2D, { keys, width, height, lit, touched }: KeysPicture): void {
@@ -22,7 +21,7 @@ export function drawKeys(g: CanvasRenderingContext2D, { keys, width, height, lit
   g.textBaseline = 'alphabetic';
   for (const k of keys) {
     const light = lit.get(k.key);
-    g.fillStyle = light ?? (k.black ? BLACK : WHITE);
+    g.fillStyle = light ?? (k.black ? shade.black : shade.white);
     g.beginPath();
     g.roundRect(k.x + (k.black ? 0 : 1), k.y, k.width - (k.black ? 0 : 2), k.height, [0, 0, 3, 3]);
     g.fill();

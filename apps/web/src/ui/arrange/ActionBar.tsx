@@ -114,6 +114,9 @@ function SplitAction({ region }: { region: Region }) {
 
 // ---------------------------------------------------------------- panels
 
+/** Close to the beat, and still played by somebody. */
+const FOUND_STRENGTH = 0.8;
+
 /** Everything done while it is open is one undo step. */
 function useOneStep(): void {
   const studio = useStudio();
@@ -179,6 +182,13 @@ export function TidyPanel({
     studio.dispatch({ type: 'quantizeRegion', region: region.id, quantize: next });
   };
 
+  // Roadie finds the grid and the swing this was played in. It is a preview like any other: Apply keeps it, Cancel does not.
+  const find = () => {
+    if (!state.canEdit) return;
+    const owner = trackId ?? studio.view.project.tracks.find((track) => track.regions.some((item) => item.id === region.id))?.id;
+    if (owner !== undefined) studio.dispatch({ type: 'fixTiming', track: owner, region: region.id, strength: FOUND_STRENGTH });
+  };
+
   // Revert live preview back to the starting quantize state and close without creating an undo step.
   const cancel = () => {
     if (committedRef.current) return;
@@ -239,6 +249,7 @@ export function TidyPanel({
       quantize={quantize}
       state={state}
       onPreview={preview}
+      onFind={find}
       onCancel={cancel}
       onApply={apply}
       onKeyDown={onKeyDown}
@@ -251,19 +262,26 @@ export interface MidiRhythmBarProps {
   quantize: Quantize;
   state: MidiRhythmState;
   onPreview: (change: Partial<Quantize>) => void;
+  /** Lets Roadie find the rhythm, as a preview. */
+  onFind?: () => void;
   onCancel: () => void;
   onApply: () => void;
   onKeyDown?: (event: KeyboardEvent) => void;
 }
 
 /** Accessible MIDI rhythm toolbar: grid chooser, strength/swing sliders, MIDI status, Cancel and Apply. */
-export function MidiRhythmBar({ quantize, state, onPreview, onCancel, onApply, onKeyDown }: MidiRhythmBarProps) {
+export function MidiRhythmBar({ quantize, state, onPreview, onFind, onCancel, onApply, onKeyDown }: MidiRhythmBarProps) {
   // Per-option disabled flags match ChooserProps and prevent changes on empty or muted regions.
   const gridOptions = MIDI_RHYTHM_GRIDS.map((option) => ({ ...option, disabled: !state.canEdit }));
 
   return (
     <div className="action-bar panel-bar" role="group" aria-label="MIDI rhythm fix" onKeyDown={onKeyDown}>
       <IconButton icon="left" label="Cancel MIDI rhythm fix" edge="start" onClick={onCancel} />
+      {onFind && (
+        <Button className="tidy-fix" title="Find the rhythm this was played in" disabled={!state.canEdit} onClick={onFind}>
+          Fix it
+        </Button>
+      )}
       <Chooser
         label="MIDI grid"
         size="dense"

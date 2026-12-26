@@ -25,7 +25,7 @@ export type Action = { "type": "newProject", template: Template, } | { "type": "
 /**
  * Leave the track as it is, muted, and tidy a copy of it on a new one.
  */
-copy: boolean, } | { "type": "editNotes", track: number, edits: Array<NoteEdit>, } | { "type": "addPart", name: string, 
+copy: boolean, } | { "type": "fixTiming", track: number, region: number | null, strength: number, } | { "type": "editNotes", track: number, edits: Array<NoteEdit>, } | { "type": "addPart", name: string, 
 /**
  * Boxed, or every action would be as large as this one.
  */

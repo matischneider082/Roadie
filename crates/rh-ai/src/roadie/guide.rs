@@ -22,6 +22,7 @@ const GUIDE: &[&str] = chapters![
     "privacy",
     "ask-for-a-sound",
     "let-an-ai-app-do-it",
+    "create-a-song",
     "get-roadie",
     "what-roadie-is",
     "credits",

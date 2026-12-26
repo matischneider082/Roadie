@@ -316,6 +316,25 @@
   width: 100%;
 }
 
+/* Four views stand closer together than three did, so that a notice keeps the room it had. */
+@media (min-width: 800px) and (max-width: 1599px) {
+  .second-row > .chooser.large,
+  .second-row > .chooser.large button {
+    --pad: 9px;
+  }
+}
+@media (min-width: 1400px) and (max-width: 1599px) {
+  .second-row > .showroom-trigger {
+    width: var(--tap);
+    min-width: var(--tap);
+    padding: 0;
+    justify-content: center;
+  }
+  .second-row > .showroom-trigger .button-label {
+    display: none;
+  }
+}
+
 /* ---------------------------------------------------------------- the guitar */
 .guitar-state {
   position: relative;
@@ -728,7 +747,11 @@
   /* From Showroom to the first word of the line that a view has here. */
   .second-row > .notice-place {
     flex-basis: calc(100vw - 578px - 328px);
-    margin-left: 4px;
+    margin-left: 0;
+  }
+  .second-row > .layout-button {
+    margin: 0 -8px;
+    padding: 0 8px;
   }
   .line-end {
     gap: 4px;

@@ -1,5 +1,5 @@
 /** The colours of tokens.css for canvas code, which cannot read custom properties cheaply. */
-export const palette = {
+const slate = {
   top: '#212726',
   ground: '#1b201f',
   low: '#161a1a',
@@ -13,10 +13,49 @@ export const palette = {
   lamp: '#ffc774',
   halo: '#ff9a3c',
   record: '#ff4b40',
-} as const;
+};
+export type Palette = typeof slate;
+
+/** Every look, by name. `slate` is the usual one; `graphite` can be switched on in ui/extras. */
+export const PALETTES = {
+  slate,
+  graphite: {
+    top: '#23282f',
+    ground: '#14171c',
+    low: '#0e1014',
+    ivory: '#eceef0',
+    choice: '#c6cdd6',
+    quiet: '#9aa4b1',
+    engraved: '#717c8b',
+    hair: '#3d4652',
+    body: '#22272f',
+    touch: '#2e353f',
+    lamp: '#f6bf45',
+    halo: '#e0a12e',
+    record: '#ff4b40',
+  },
+} satisfies Record<string, Palette>;
+
+/** The colours of now. Read them while drawing, or mix them with `fromPalette`, and they follow the look. */
+export const palette: Palette = { ...slate };
+
+const mixed: (() => void)[] = [];
+
+/** Colours made from the palette: the same object for good, made anew inside whenever the look changes. */
+export function fromPalette<T extends object>(make: () => T): Readonly<T> {
+  const made = make();
+  mixed.push(() => Object.assign(made, make()));
+  return made;
+}
+
+/** Change the colours of everything drawn on a canvas. What is on the screen already has to be drawn again. */
+export function paintWith(look: keyof typeof PALETTES): void {
+  Object.assign(palette, PALETTES[look]);
+  for (const mixAgain of mixed) mixAgain();
+}
 
 /** By string number, 1 (high e) to 6 (low E). Index 0 is for notes that came from no string. */
-export const STRING_COLORS = [palette.quiet, '#b68bf5', '#54a8ee', '#62c684', '#e9d251', '#f39b43', '#f0685b'] as const;
+export const STRING_COLORS = fromPalette((): [string, string, string, string, string, string, string] => [palette.quiet, '#b68bf5', '#54a8ee', '#62c684', '#e9d251', '#f39b43', '#f0685b']);
 
 export const stringColor = (string: number): string => STRING_COLORS[string] ?? STRING_COLORS[0];
 
@@ -33,9 +72,9 @@ export function mix(from: string, to: string, share: number): string {
 }
 
 /** Nobody plays it. */
-export const AT_REST = STRING_COLORS.map((color) => mix(color, palette.ground, 0.42));
+export const AT_REST = fromPalette(() => STRING_COLORS.map((color) => mix(color, palette.ground, 0.42)));
 /** It has been played and written down. Pure while it sounds or is selected. */
-export const RECORDED = STRING_COLORS.map((color) => mix(color, palette.ground, 0.1));
+export const RECORDED = fromPalette(() => STRING_COLORS.map((color) => mix(color, palette.ground, 0.1)));
 
 /** The two families, for `ctx.font`: what is read, and what is touched. */
 export const READ = "Barlow, 'Segoe UI', sans-serif";
