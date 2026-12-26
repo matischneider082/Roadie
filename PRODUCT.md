@@ -47,8 +47,8 @@ sliders or the full mix-and-match pedalboard, record layers and loops, then arra
 
 ## Capabilities and Constraints
 
-- The desktop app hosts live sessions, exposes the local `roadie-mcp` Model Context Protocol server (26 tools and 8
-  `roadie://` resources), and routes an electric guitar through an audio input. Roadie records notes, not a vocal or
+- The desktop app hosts live sessions, exposes the local `roadie-mcp` Model Context Protocol server (27 tools and 11
+  resources), and routes an electric guitar through an audio input. Roadie records notes, not a vocal or
   recorded audio track.
 - Browser links support both guest players and companion controllers (`&mode=controller`, granted `Control rig`).
   With Same Wi-Fi, sound comes from the host's speakers. With Anywhere, guests hear their own device and can connect

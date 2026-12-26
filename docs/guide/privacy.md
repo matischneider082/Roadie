@@ -9,7 +9,7 @@ What you play stays on your device. Roadie has no user accounts, no advertising,
 | Songs (`.roadie.json`) | The `Roadie` folder inside your Documents | Browser storage (exportable as `.roadie.json` files) |
 | Preferences and **My sounds** | Your local user configuration folder | Browser storage (exportable as `.rhsound.json` files) |
 | Measured sound profiles (`.rhprofile.json`) | Imported into **My sounds** via `roadie-mcp` or file import | Browser storage in **Showroom -> My Profiles** (exportable as `.rhprofile.json` files; stores numeric measurements and patch settings only, never raw audio) |
-| Language-model API keys | Your OS credential store (Credential Manager, Keychain, Secret Service) | In tab memory until closed (never persisted on `github.io`) |
+| Language-model API keys | Your OS credential store (Credential Manager, Keychain, Secret Service) | In tab memory until closed, unless you choose the [key vault](ask-for-a-sound.md#your-key), which keeps them encrypted with your passphrase (on `github.io` only until the tab closes) |
 | Rolling five-minute buffer for **Capture** | In RAM only; cleared on quit | In RAM only; cleared when the tab closes |
 
 Roadie searches the built-in guide and runs local commands on your device. The last twelve turns stay in memory while the app is open. Sound design has a separate conversation. Only requests there go to the service you choose.
@@ -28,6 +28,7 @@ Clearing site data in your browser removes all songs, custom sounds and profiles
 | You host or join an **Anywhere** session | The same session messages over HTTPS/WSS | Connected devices you admitted, routed through Cloudflare |
 | You start an **Anywhere** tunnel | Reachability check for the newly generated tunnel hostname | Cloudflare |
 | You approve `cloudflared` download on Windows (first use, then roughly monthly) | HTTPS download of the signed `cloudflared` binary | GitHub Releases (official Cloudflare repository) |
+| You tap **YouTube Music** beside a [pinned song](song-tones.md#the-pinned-song) | The artist and title, as a search that opens in your browser | YouTube Music, which belongs to Google |
 | You open the browser app or load a recorded instrument pack for the first time | Standard HTTPS asset requests | GitHub Pages (or whichever host serves your build) |
 
 Nothing else leaves your device. Specifically:

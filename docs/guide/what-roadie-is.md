@@ -6,9 +6,10 @@ Roadie turns a MIDI keyboard, MIDI guitar or MPE controller into a grand piano, 
 
 ## What you can do with it
 
-- **Play 130 factory sounds** built from 19 recorded instrument packs and physical/circuit models — including **36 calibrated studio rigs** — all locked with reproducible SHA-256 hashes and measured acoustic metrics.
+- **Play 130 factory sounds** built from 18 recorded instrument packs and physical/circuit models — including **36 calibrated studio rigs** — all locked with reproducible SHA-256 hashes and measured acoustic metrics.
 - **Find or match a sound** by song title (398 songs), by radio station (23 stations), in the **3D Showroom** (33 procedural WebGL2 models and a sourced 102-entry gear encyclopedia), by measuring a three-second audio clip locally in **Profile Studio**, or by describing it in your own words.
 - **Shape it** with six sliders, or on a mix-and-match [pedalboard](song-tones.md#the-pedalboard): 19 amp choices with 3 circuit mods, 16 cabinets with dynamic speaker breakup, 6 microphones, 7 dirt pedals, 3 compressors with an input noise gate, 4 echoes (with pre/post-amp routing), 5 reverbs, 9 motion effects, and 9 guitar pickup models with palm mute.
+- **Learn** [chords, scales and modes](play-and-change-sounds.md#learn-a-chord-or-scale) on the neck, with hints while you play.
 - **Tune** with a microphone, an audio input, or a MIDI guitar's per-string pitch readings.
 - **Record** in layers, loop, and press **Capture** to recover the last five minutes you played when nothing was recording.
 - **Arrange and mix** a full song, with 18 drummers and a note editor.
@@ -29,7 +30,7 @@ Roadie comes as a native desktop app for Windows, macOS and Linux, and as a resp
 | Companion controller mode | Hosts paired phone/tablet controllers (`Control rig`) | Connects to a desktop host (`&mode=controller`) or runs locally as a stage deck |
 | Live sessions | Hosts and invites guests | Joins from a link or QR code |
 | Your real guitar on an audio input | Yes | No |
-| Let an AI app change sounds and notes (`roadie-mcp`) | Yes (26 tools, 8 resources) | No |
+| Let an AI app change sounds and notes (`roadie-mcp`) | Yes (27 tools, 11 resources) | No |
 
 ## What has been tried
 

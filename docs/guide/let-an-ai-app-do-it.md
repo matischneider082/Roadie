@@ -17,7 +17,7 @@ The connection page shows which client is active and its latest action, and Road
 
 ## What an AI app can do
 
-`roadie-mcp` publishes **26 local tools** and **8 read-only `roadie://` resources**:
+`roadie-mcp` publishes **27 local tools** and **11 resources**, 8 of them read-only `roadie://` data and 3 interactive cards:
 
 - **Search the gear encyclopedia and match tones**: `search_gear` filters Roadie's sourced 102-entry gear catalogue (instruments, amp heads, cabinets, microphones and effects), locked factory presets and **My sounds** by category, tag, text query or acoustic bounds (warmth, brightness in Hz, sustain). `match_tone` ranks the top three locked factory presets and recommends a complete pickup, head, cabinet, microphone and pedal rig from target acoustic metrics or descriptive tags.
 - **Inspect and exchange reproducible sound profiles**: `get_sound_profile` returns the content-addressed `roadie-derivation/v1` profile (patch config, SHA-256 hashes, measured loudness, brightness, attack, decay and 0–100 stats) for any track or preset. `import_sound_profile` verifies, sanitises, levels and imports a `.rhprofile.json` or `.rhsound.json` object into **My sounds**, reporting any metric drift and optionally equipping it on a track.
