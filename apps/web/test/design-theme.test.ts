@@ -1,8 +1,8 @@
 /** The theme of the design system: made from the app's colours, built, and readable by day and on stage. */
-import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { themeStyles } from '../build/theme-styles';
 import { roadieTheme } from '../src/design/theme/roadieTheme';
 import { palette, STRING_COLORS } from '../src/ui/controls/palette';
 
@@ -31,10 +31,8 @@ function contrast(a: string, b: string): number {
 
 describe('the theme', () => {
   it('has been built since it was last changed', () => {
-    const cli = join(web, 'node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs');
-    const { status, stdout, stderr } = spawnSync(process.execPath, [cli, 'theme', 'build', 'src/design/theme/roadieTheme.ts', '--check'], { cwd: web, encoding: 'utf8' });
-    expect(status, `Run "npm run theme" in apps/web.\n${stdout}${stderr}`).toBe(0);
-  }, 30_000);
+    expect(built, 'Run "npm run theme" in apps/web.').toBe(themeStyles());
+  });
 
   it('means the same colours as the app', () => {
     const tokens = read('src/ui/tokens.css');

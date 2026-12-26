@@ -9,7 +9,7 @@ The website and the instruments and amps in the browser app are made of the same
 | What | Where |
 |---|---|
 | The theme: colours, type, sizes and motion | `apps/web/src/design/theme/roadieTheme.ts` |
-| What is made from it: do not edit | `roadie.css` and `roadie.js` beside it |
+| What is made from it: do not edit | `roadie.css` beside it |
 | The gear kit | `apps/web/src/design/gear` |
 | The pages `gear/` and `design/`, and the part about gear on the front page | `apps/web/src/design/pages` |
 | Pictures of the instruments | `site/pictures/guitars` and `site/pictures/gear` |
@@ -44,7 +44,7 @@ Use `Room` and not the `Theme` of Astryx. A `Theme` also marks the whole page, a
 | finishes to choose from | `FinishPicker`, or `FinishNames` where nothing can be chosen |
 | something to turn or to step on | `Knob` and `Footswitch` from `ui/controls` |
 
-`npx astryx component Button` in `apps/web` prints what a component of Astryx takes, and `npx astryx component --list` which there are.
+`npx @astryxdesign/cli component Button` in `apps/web` prints what a component of Astryx takes, and `npx @astryxdesign/cli component --list` which there are. The tool is not one of our packages, because it brings some with licences that are not on our list. So npm asks before it fetches it.
 
 ## Colours
 
@@ -81,4 +81,4 @@ The outlines of the headstocks are ours, on purpose. Those of the well-known mak
 
 ## When Astryx has a new version
 
-`@astryxdesign/core` and `@astryxdesign/cli` belong together, so `package.json` names one exact version for both. Change both, run `npx astryx upgrade --from <old version>`, then `npm run theme`, and look at the page `design/` before and after.
+`package.json` names one exact version of `@astryxdesign/core`. Change it, run `npx @astryxdesign/cli@<new version> upgrade --from <old version>`, then `npm run theme`, and look at the page `design/` before and after.

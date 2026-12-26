@@ -2,8 +2,8 @@
  * The look of Roadie (docs/develop/look.md) as an Astryx theme: `[by day, on stage]` for every colour.
  *
  * The stage is the app's own palette, read from the same file its canvases use. By day it is ivory paper with slate
- * ink, which only the website shows. After a change here, run `npm run theme` in apps/web: it writes roadie.css
- * and what lies beside it, which the app and the website load. A test stops when that was forgotten.
+ * ink, which only the website shows. After a change here, run `npm run theme` in apps/web: it writes roadie.css,
+ * which the app and the website load. A test stops when that was forgotten.
  */
 import { defineTheme } from '@astryxdesign/core/theme';
 import { palette, STRING_COLORS } from '../../ui/controls/palette';
