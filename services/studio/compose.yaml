@@ -1,0 +1,55 @@
+name: roadie-studio
+services:
+  edge:
+    image: ${CADDY_IMAGE:?pin a tested Caddy 2 image}
+    ports: ["127.0.0.1:18340:8080"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${STUDIO_DIST:?absolute path to the built play directory}:/studio:ro
+    networks: [backend, public]
+    mem_limit: 256m
+    cpus: 0.50
+    restart: unless-stopped
+  api:
+    image: ${NODE_IMAGE:?pin a tested Node 26 image}
+    command: ["node", "/app/server.mjs"]
+    user: "1000:1000"
+    environment:
+      ISSUER: ${OIDC_ISSUER:?required}
+    volumes:
+      - ./server.mjs:/app/server.mjs:ro
+      - ${STUDIO_DATA:?private data directory owned by UID 1000}:/data
+    networks: [backend]
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 512m
+    cpus: 0.50
+    restart: unless-stopped
+  identity:
+    image: ${PROXY_IMAGE:?pin a tested oauth2-proxy image}
+    networks: [public]
+    environment:
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${OIDC_ISSUER:?required}
+      OAUTH2_PROXY_CLIENT_ID: ${OIDC_CLIENT_ID:?required}
+      OAUTH2_PROXY_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?required}
+      OAUTH2_PROXY_COOKIE_SECRET: ${COOKIE_SECRET:?required}
+      OAUTH2_PROXY_COOKIE_NAME: __Host-roadie
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+      OAUTH2_PROXY_COOKIE_HTTPONLY: "true"
+      OAUTH2_PROXY_COOKIE_SAMESITE: lax
+      OAUTH2_PROXY_COOKIE_EXPIRE: 8h
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      OAUTH2_PROXY_REDIRECT_URL: https://getroadie.studio/oauth2/callback
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      OAUTH2_PROXY_UPSTREAMS: static://202
+    mem_limit: 256m
+    cpus: 0.25
+    restart: unless-stopped
+networks:
+  public: {}
+  backend:
+    internal: true
