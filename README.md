@@ -8,10 +8,11 @@ An open-source music workstation for MIDI keyboards, MIDI guitars and MPE contro
 
 A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, a string section or a wall of historic amps. Roadie records what you play as expressive notes — velocity, bends, polyphonic aftertouch, MPE slide and per-string dynamics — so you can change the instrument or rig after a take. Most of it works hands-free with a MIDI pedal, a phone or tablet in companion controller mode, or high frets on a guitar.
 
-- **130 factory sounds & calibrated rigs:** 46 built with recordings from 19 real instruments and 36 calibrated studio rigs, all pinned in `lock.json` as reproducible `roadie-derivation/v1` derivations with SHA-256 hashes and measured acoustic metrics.
+- **130 factory sounds & calibrated rigs:** 45 built with recordings from 18 real instruments and 36 calibrated studio rigs, all pinned in `lock.json` as reproducible `roadie-derivation/v1` derivations with SHA-256 hashes and measured acoustic metrics.
 - **Historic pedalboard:** 19 amp choices (18 modelled heads plus direct desk) with 3 circuit mods (`Stock`, `Boost`, `Hot rod`), 16 cabinets with dynamic speaker breakup and 6 microphones, 7 dirt pedals, 3 compressors with input noise gate, 4 echoes (including Reverse) with pre/post-amp routing, 5 reverbs, 9 motion effects, and 9 guitar pickup models with palm mute. Shape any sound with six sliders or on the [pedalboard](docs/guide/song-tones.md#the-pedalboard).
 - **3D Showroom & Profile Studio:** Browse 22 procedural WebGL2 3D models and a sourced 97-entry gear encyclopedia in the browser app, or measure a 3-second mic clip or audio file locally to match a studio rig and save a `.rhprofile.json` profile.
 - **Which song?** Pick from 398 songs to get [a sound that suits it](docs/guide/song-tones.md), or jam with the 23 stations of [Roadie Radio](docs/guide/play-along.md).
+- **Learn** [chords, scales and modes](docs/guide/play-and-change-sounds.md#learn-a-chord-or-scale) on the neck, with hints while you play.
 - **Record, loop, arrange and mix**, with 18 drummers, alternate guitar tunings, and a [Capture](docs/guide/record-and-loop.md#capture) button for the last five minutes you played when nothing was recording.
 - **Tune** with a MIDI guitar's own pitch sensors or any microphone and audio input.
 - **[Roadie](docs/guide/ask-for-a-sound.md)** answers guide questions, plays backing and adjusts the mix locally. Sound design can use a model you choose.
