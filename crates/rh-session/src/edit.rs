@@ -60,6 +60,25 @@ pub fn drag_key(action: &Action) -> Option<MergeKey> {
     }
 }
 
+/// Return the quantize merge key when a non-copy `TidyTrack` targets one region's exact span.
+pub fn tidy_region_key(project: &Project, action: &Action) -> Option<MergeKey> {
+    let Action::TidyTrack {
+        track,
+        from,
+        to,
+        copy: false,
+        ..
+    } = *action
+    else {
+        return None;
+    };
+    let track = project.tracks.iter().find(|t| t.id == track)?;
+    let mut hits = track.regions.iter().filter(|r| overlaps(r, from, to));
+    let region = hits.next()?;
+    (hits.next().is_none() && region.start == from && end(region) == to)
+        .then_some(MergeKey::Quantize(region.id))
+}
+
 /// `armed` is the track the player is on; drummer patterns prefer it when it is a drum track.
 /// `mine` are the player's own sounds.
 pub fn apply(p: &mut Project, action: Action, armed: Option<TrackId>, mine: &[Patch]) -> Outcome {
@@ -574,7 +593,11 @@ fn fix_timing(p: &mut Project, track: TrackId, region: Option<RegionId>, strengt
             region.quantize = *quantize;
         }
     }
-    done("Fix timing")
+    match region {
+        // One block is tidied like by hand, so this is a part of trying values out until one is kept.
+        Some(id) => merging("Tidy timing", MergeKey::Quantize(id)),
+        None => done("Fix timing"),
+    }
 }
 
 /// Far more than anybody writes at once, and few enough to play.

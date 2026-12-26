@@ -100,6 +100,28 @@ fn connections_that_break_and_come_back() {
     }
 }
 
+/// Everybody there is room for, with everything that can happen in one evening.
+#[test]
+fn a_full_band_plays_and_is_cut_off_and_comes_back() {
+    for seed in seeds() {
+        let trouble = Trouble {
+            cuts_per_minute: 4.0,
+            stops_per_minute: 8.0,
+            ..Trouble::none()
+        };
+        let mut guests = honest(7);
+        guests[6].jitter = 400.0;
+        let world = evening(600 + seed, guests, trouble);
+        assert!(world.told.returns > 10, "{:?}", world.told);
+        assert!(
+            world.told.knocks <= 7 + 1,
+            "nobody had to ask twice: {:?}",
+            world.told
+        );
+        assert!(world.kept.now > 100, "{:?}", world.kept);
+    }
+}
+
 #[test]
 fn a_host_who_changes_their_mind_all_the_time() {
     for seed in seeds() {

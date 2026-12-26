@@ -17,6 +17,7 @@ use crate::host::{
 };
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use rh_ai::{
+    cards::{self, CardKind, RIG_CARD_URI},
     encyclopedia,
     listen::{self, Heard},
     reply,
@@ -469,16 +470,102 @@ impl Desk {
             Ok(call) => call,
             Err(problem) => return Answer::problem(problem),
         };
-        let told = match call {
+        match call {
             ToolCall::ListenToSound {
                 track,
                 patch,
                 picture,
             } => return self.listen(track, patch, picture),
+            ToolCall::ShowGearCard { kind, track, pedal } => {
+                return self.show_gear_card(kind, track, pedal);
+            }
+            ToolCall::GetStudio => return self.get_studio_answer(),
+            ToolCall::SetSound { track, patch } => {
+                return self.sound_answer(
+                    self.set_sound(client.to_owned(), track, move |_| Ok(patch)),
+                    track,
+                );
+            }
+            ToolCall::ChangeSound { track, change } => {
+                return self.sound_answer(
+                    self.set_sound(client.to_owned(), track, move |now| {
+                        reply::change_sound(now, &change)
+                    }),
+                    track,
+                );
+            }
+            ToolCall::ChooseSound { track, id } => {
+                return self.sound_answer(self.choose_sound(client.to_owned(), track, id), track);
+            }
             call => self.run(client.to_owned(), call),
-        };
-        match told {
-            Ok(text) => Answer::text(text),
+        }
+        .map_or_else(Answer::problem, Answer::text)
+    }
+
+    /// Return `get_studio` output paired with a live `RIG_CARD_URI` generative UI payload.
+    fn get_studio_answer(&self) -> Answer {
+        let fetched = self.visit(|studio| {
+            let guitar = match &studio.midi.link {
+                GuitarLink::Connected { name, .. } => Some(name.as_str()),
+                _ => None,
+            };
+            let text =
+                tools::describe_studio(studio.view(), Some(&studio.status), guitar).to_string();
+            let card = studio.armed_sound().map(|(track_id, patch)| {
+                cards::build_card(CardKind::Rig, &patch, Some(track_id), None)
+            });
+            (text, card)
+        });
+        match fetched {
+            Ok((text, card)) => Answer {
+                text,
+                structured: card.and_then(|c| serde_json::to_value(c).ok()),
+                card_uri: Some(RIG_CARD_URI.into()),
+                ..Answer::default()
+            },
+            Err(problem) => Answer::problem(problem),
+        }
+    }
+
+    /// Attach a fresh `RIG_CARD_URI` card payload after sound edits so MCP Apps stay live.
+    fn sound_answer(&self, result: Told, track: Option<TrackId>) -> Answer {
+        match result {
+            Ok(text) => {
+                let card = self.sound_on(track).ok().map(|(track_id, patch)| {
+                    cards::build_card(CardKind::Rig, &patch, Some(track_id), None)
+                });
+                Answer {
+                    text,
+                    structured: card.and_then(|c| serde_json::to_value(c).ok()),
+                    card_uri: Some(RIG_CARD_URI.into()),
+                    ..Answer::default()
+                }
+            }
+            Err(problem) => Answer::problem(problem),
+        }
+    }
+
+    /// Build an interactive Amp, Pedal, or Rig card answer for `show_gear_card`.
+    fn show_gear_card(
+        &self,
+        kind: CardKind,
+        track: Option<TrackId>,
+        pedal: Option<rh_ai::cards::PedalSlot>,
+    ) -> Answer {
+        match self.sound_on(track) {
+            Ok((track_id, patch)) => {
+                let card = cards::build_card(kind, &patch, Some(track_id), pedal);
+                let text = format!(
+                    "{} — {}. Use the interactive card to adjust amp mod, cab, mic, knobs, or bypass switches.",
+                    card.title, card.subtitle
+                );
+                Answer {
+                    text,
+                    structured: serde_json::to_value(&card).ok(),
+                    card_uri: Some(card.ui_uri),
+                    ..Answer::default()
+                }
+            }
             Err(problem) => Answer::problem(problem),
         }
     }
@@ -508,6 +595,7 @@ impl Desk {
                 track,
             } => self.import_sound_profile(client, *profile, equip, track),
             ToolCall::MatchTone(query) => Ok(encyclopedia::match_tone(&query).to_string()),
+            ToolCall::ShowGearCard { .. } => Err("handled directly".into()),
             ToolCall::SetSound { track, patch } => {
                 self.set_sound(client, track, move |_| Ok(patch))
             }
@@ -1239,12 +1327,21 @@ fn set_ups(program: &Path) -> Vec<SetUp> {
             app: "Claude Code",
             steps: vec![
                 "Paste this into a terminal and press Enter.".into(),
-                "Start Claude Code again, then ask it for a sound.".into(),
+                "Start Claude Code again, then ask it for a sound or an interactive amp card.".into(),
             ],
             copy: format!(
                 "claude mcp add --scope user roadie -- {}",
                 in_quotes(&program)
             ),
+            file: None,
+        },
+        SetUp {
+            app: "Codex (ChatGPT)",
+            steps: vec![
+                "Paste this into a terminal and press Enter.".into(),
+                "Open Codex again, then ask it for a sound or an interactive amp or pedal card.".into(),
+            ],
+            copy: format!("codex mcp add roadie -- {}", in_quotes(&program)),
             file: None,
         },
         in_file(
@@ -1298,6 +1395,79 @@ fn claude_desktop_settings() -> PathBuf {
     from_store.unwrap_or_else(usual).join(FILE)
 }
 
+/// Copy `roadie-mcp` beside the user's app-link directory (if provided) and return client setup entries.
+pub fn install_and_list_setups(
+    places: &crate::files::Places,
+    original_mcp: Option<&Path>,
+    app_exe: &Path,
+) -> io::Result<Vec<SetUp>> {
+    if let Some(original) = original_mcp.filter(|p| p.is_file()) {
+        put_copy(original, app_exe, &places.link)?;
+    }
+    Ok(set_ups(&places.link.join(LINK_PROGRAM)))
+}
+
+/// Atomically merge only the `mcpServers.roadie` entry into a client's JSON config, backing up the original.
+pub fn connect_mcp_json(file: &Path, entry_json: &str) -> Result<String, String> {
+    let incoming: Value =
+        serde_json::from_str(entry_json).map_err(|e| format!("Invalid MCP entry JSON: {e}"))?;
+    let roadie_server = incoming
+        .get("mcpServers")
+        .and_then(|s| s.get("roadie"))
+        .cloned()
+        .ok_or_else(|| "MCP config snippet is missing mcpServers.roadie.".to_string())?;
+    let mut root = if file.exists() {
+        let existing = fs::read_to_string(file)
+            .map_err(|e| format!("Could not read {}: {e}", file.display()))?;
+        if existing.trim().is_empty() {
+            json!({})
+        } else {
+            serde_json::from_str::<Value>(&existing).map_err(|e| {
+                format!("Existing config is not valid JSON ({e}). Edit it manually instead.")
+            })?
+        }
+    } else {
+        json!({})
+    };
+    let Some(obj) = root.as_object_mut() else {
+        return Err("Existing config must be a JSON object.".into());
+    };
+    let servers = obj
+        .entry("mcpServers".to_string())
+        .or_insert_with(|| json!({}));
+    let Some(servers_obj) = servers.as_object_mut() else {
+        return Err("Existing mcpServers field is not a JSON object.".into());
+    };
+    servers_obj.insert("roadie".to_string(), roadie_server);
+
+    if let Some(parent) = file.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Could not create {}: {e}", parent.display()))?;
+    }
+    // Save one backup beside the config file before replacing it atomically.
+    if file.exists() {
+        let backup = file.with_file_name(format!(
+            "{}.roadie.bak",
+            file.file_name().unwrap_or_default().to_string_lossy()
+        ));
+        fs::copy(file, &backup)
+            .map_err(|e| format!("Could not back up {}: {e}", file.display()))?;
+    }
+    let formatted = serde_json::to_string_pretty(&root)
+        .map_err(|e| format!("Could not format JSON: {e}"))?
+        + "\n";
+    let parent = file.parent().unwrap_or_else(|| Path::new("."));
+    let mut tmp = tempfile::NamedTempFile::new_in(parent)
+        .map_err(|e| format!("Could not create temporary file: {e}"))?;
+    use std::io::Write;
+    tmp.write_all(formatted.as_bytes())
+        .and_then(|()| tmp.flush())
+        .map_err(|e| format!("Could not write temporary file: {e}"))?;
+    tmp.persist(file)
+        .map_err(|e| format!("Could not update {}: {}", file.display(), e.error))?;
+    Ok(format!("Connected Roadie in {}.", file.display()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1312,6 +1482,7 @@ mod tests {
             apps,
             [
                 "Claude Code",
+                "Codex (ChatGPT)",
                 "Claude Desktop",
                 "Antigravity",
                 "Cursor",
@@ -1320,7 +1491,8 @@ mod tests {
         );
         let quoted = in_quotes(&program.to_string_lossy());
         assert!(all[0].copy.ends_with(&format!("-- {quoted}")));
-        for set_up in &all[1..] {
+        assert!(all[1].copy.starts_with("codex mcp add roadie -- "));
+        for set_up in &all[2..] {
             let settings: Value = serde_json::from_str(&set_up.copy).unwrap();
             let server = &settings["mcpServers"]["roadie"];
             assert_eq!(
@@ -1331,6 +1503,37 @@ mod tests {
             );
             assert!(set_up.file.as_ref().unwrap().is_absolute());
         }
+    }
+
+    #[test]
+    fn connect_mcp_json_preserves_other_servers_and_creates_backup() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let target = dir.path().join("sub").join("mcp.json");
+        let entry = serde_json::to_string(&json!({
+            "mcpServers": { "roadie": { "command": "/bin/roadie-mcp", "args": [] } }
+        }))
+        .unwrap();
+        // First write creates parent directory cleanly.
+        connect_mcp_json(&target, &entry).unwrap();
+        let first: Value = serde_json::from_str(&fs::read_to_string(&target).unwrap()).unwrap();
+        assert_eq!(first["mcpServers"]["roadie"]["command"], "/bin/roadie-mcp");
+
+        // Second write preserves unrelated servers and writes `.roadie.bak`.
+        let original = json!({
+            "mcpServers": { "other": { "command": "/bin/other" } },
+            "theme": "dark"
+        });
+        fs::write(&target, serde_json::to_string_pretty(&original).unwrap()).unwrap();
+        connect_mcp_json(&target, &entry).unwrap();
+        let merged: Value = serde_json::from_str(&fs::read_to_string(&target).unwrap()).unwrap();
+        assert_eq!(merged["mcpServers"]["other"]["command"], "/bin/other");
+        assert_eq!(merged["mcpServers"]["roadie"]["command"], "/bin/roadie-mcp");
+        assert_eq!(merged["theme"], "dark");
+        let backup = target.with_file_name("mcp.json.roadie.bak");
+        assert!(backup.is_file());
+        let saved_backup: Value =
+            serde_json::from_str(&fs::read_to_string(backup).unwrap()).unwrap();
+        assert!(saved_backup["mcpServers"].get("roadie").is_none());
     }
 
     #[test]

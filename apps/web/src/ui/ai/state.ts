@@ -3,10 +3,10 @@ import type { DesignerState, ProviderId } from '../../core/ai';
 import { createSavedStore, createStore } from '../store';
 
 /**
- * `ask` is the conversation. The others are about who answers: all services, the chosen one, its models, and
- * how AI apps get in.
+ * `ask` is the conversation. The others are about who answers: all services, subscription sign-in, the chosen
+ * service, its models, and how AI apps get in.
  */
-export type AskPage = 'roadie' | 'ask' | 'services' | 'service' | 'models' | 'apps';
+export type AskPage = 'roadie' | 'ask' | 'services' | 'signin' | 'service' | 'models' | 'apps';
 export const askPage = createStore<AskPage>('roadie');
 
 /** The wish being typed. */
@@ -36,6 +36,7 @@ export function pageBehind(page: AskPage, { ready }: Pick<DesignerState, 'ready'
       return 'roadie';
     case 'services':
       return ready ? 'ask' : 'roadie';
+    case 'signin':
     case 'service':
     case 'apps':
       return 'services';

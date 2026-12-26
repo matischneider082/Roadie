@@ -165,6 +165,15 @@ fn first_time(region: &Region) -> Vec<(NoteId, Tick)> {
     out
 }
 
+/// Raw note start times for the first repeat without any non-destructive quantize preview.
+fn raw_first_time(region: &Region) -> Vec<(NoteId, Tick)> {
+    let raw = Region {
+        quantize: Quantize::default(),
+        ..region.clone()
+    };
+    first_time(&raw)
+}
+
 /// Write starts into a region, and stop tidying it while it plays. What `starts` does not mention stays: it is
 /// hidden behind the right edge.
 fn settle(region: &mut Region, starts: &HashMap<NoteId, Tick>) {
@@ -183,7 +192,12 @@ fn settle(region: &mut Region, starts: &HashMap<NoteId, Tick>) {
 pub fn tidy(track: &mut Track, tempo: f32, place: Range<Tick>, how: &Tidy) -> Result<(), Refusal> {
     let touches = Touches::of(track, tempo);
     let mut found = false;
-    for region in track.regions.iter_mut().filter(|r| !r.muted) {
+    // Skip regions completely outside the requested range so off-grid boundaries never leak into neighbours.
+    for region in track
+        .regions
+        .iter_mut()
+        .filter(|r| !r.muted && overlaps(r, place.start, place.end))
+    {
         found |= tidy_region(region, tempo, &place, how, &touches);
     }
     match found {
@@ -214,7 +228,13 @@ fn tidy_region(
         line < place.end.min(end(region))
     };
     let written: Written = region.notes.iter().map(|n| (n.id, n)).collect();
-    let mut played = first_time(region);
+    // When tidying an entire region with a grid, start from raw notes so a live quantize preview is not applied twice.
+    let whole_region = place.start <= region.start && place.end >= end(region);
+    let mut played = if whole_region && grid.grid > 0 && region.quantize.grid > 0 {
+        raw_first_time(region)
+    } else {
+        first_time(region)
+    };
     let mut gone = HashSet::new();
     if how.drop_touches {
         let touched = region.notes.iter().filter(|n| touches.has(n));

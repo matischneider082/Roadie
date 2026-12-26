@@ -19,6 +19,7 @@ fn example(name: &str) -> Value {
             json!({"profile": serde_json::to_value(&rh_dsp::factory_patches()[0]).unwrap()})
         }
         "match_tone" => json!({"query": "warm blues"}),
+        "show_gear_card" => json!({"kind": "amp"}),
         "choose_sound" | "delete_sound" => json!({"id": "velvet-room"}),
         "change_sound" => json!({"change": {"macros": {"tone": 5}}}),
         "set_macro" => json!({"macro": "tone", "value": 30}),
@@ -38,7 +39,7 @@ fn example(name: &str) -> Value {
 #[test]
 fn every_published_tool_can_be_called() {
     let list = tools(&grooves());
-    assert_eq!(list.len(), 26);
+    assert_eq!(list.len(), 27);
     for t in &list {
         parse(t.name, &example(t.name)).unwrap_or_else(|e| panic!("{}: {e}", t.name));
         assert!(t.name.chars().all(|c| c.is_ascii_lowercase() || c == '_') && t.name.len() <= 64);
@@ -77,8 +78,16 @@ fn every_published_tool_can_be_called() {
     keys.sort();
     assert_eq!(
         keys,
-        ["annotations", "description", "inputSchema", "name", "title"]
+        [
+            "_meta",
+            "annotations",
+            "description",
+            "inputSchema",
+            "name",
+            "title"
+        ]
     );
+    assert_eq!(shown["_meta"]["ui"]["resourceUri"], "ui://roadie/rig-card");
     assert_eq!(shown["annotations"]["readOnlyHint"], true);
     let size = serde_json::to_string(&list).unwrap().len() / 4;
     println!("about {size} tokens for all tools");
@@ -102,6 +111,7 @@ fn hints_are_honest() {
                 | "search_gear"
                 | "get_sound_profile"
                 | "match_tone"
+                | "show_gear_card"
                 | "listen_to_sound"
                 | "read_notes"
         );

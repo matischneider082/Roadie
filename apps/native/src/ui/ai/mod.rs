@@ -15,6 +15,7 @@ pub(super) mod parts;
 mod roadie;
 mod seen;
 mod service;
+mod signin;
 mod staged;
 #[cfg(test)]
 mod tests;
@@ -45,6 +46,85 @@ use seen::{look, Deed, Seen};
 /// How much of a screen this wide the panel takes.
 pub fn width(screen: f32) -> f32 {
     (screen * 0.3).clamp(400.0, 440.0)
+}
+
+/// Keep a floating agent panel fully inside `window` with safe minimum/maximum dimensions.
+pub fn clamp_agent_rect(rect: Rect, window: Rect) -> Rect {
+    let margin = 8.0;
+    let max_w = (window.width() - 2.0 * margin).clamp(360.0, 640.0);
+    let max_h = (window.height() - 2.0 * margin).clamp(440.0, 900.0);
+    let w = rect.width().clamp(360.0, max_w);
+    let h = rect.height().clamp(440.0, max_h);
+    let x = rect.left().clamp(
+        window.left() + margin,
+        (window.right() - margin - w).max(window.left() + margin),
+    );
+    let y = rect.top().clamp(
+        window.top() + margin,
+        (window.bottom() - margin - h).max(window.top() + margin),
+    );
+    Rect::from_min_size(pos2(x, y), vec2(w, h))
+}
+
+/// Return `Some(panel_left)` when a floating agent panel is dropped near the left or right edge.
+pub fn detect_dock_snap(rect: Rect, window: Rect) -> Option<bool> {
+    const SNAP_PX: f32 = 24.0;
+    if rect.left() - window.left() <= SNAP_PX {
+        Some(true)
+    } else if window.right() - rect.right() <= SNAP_PX {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// Draw compact placement controls (`Float` / `Pop out` / `Dock`) left of `right_edge` and return the new right edge.
+pub(super) fn placement_buttons(ui: &Ui, y: f32, mut right: f32, studio: &mut Studio) -> f32 {
+    use crate::files::{AgentMode, AgentPlacement};
+    let mut ws = studio.workspace();
+    match ws.agent.mode {
+        AgentMode::Docked => {
+            let btn = icon_button(Icon::Grip, "Float Roadie panel");
+            let rect = Rect::from_center_size(pos2(right - 24.0, y), vec2(48.0, 48.0));
+            if btn.at(ui, rect).clicked() {
+                ws.agent = AgentPlacement {
+                    mode: AgentMode::Floating,
+                    pos: None,
+                    size: Some([420, 620]),
+                };
+                studio.place_workspace(ws);
+            }
+            rect.left()
+        }
+        AgentMode::Floating => {
+            let dock = Button::new("Dock").ink(theme::QUIET);
+            let dw = dock.size(ui).x;
+            let dock_rect = Rect::from_center_size(pos2(right - dw / 2.0, y), vec2(dw, 48.0));
+            if dock.at(ui, dock_rect).clicked() {
+                ws.agent = AgentPlacement::default();
+                studio.place_workspace(ws);
+            }
+            right = dock_rect.left() - 2.0;
+            let pop = Button::new("Window").ink(theme::QUIET);
+            let pw = pop.size(ui).x;
+            let pop_rect = Rect::from_center_size(pos2(right - pw / 2.0, y), vec2(pw, 48.0));
+            if pop.at(ui, pop_rect).clicked() {
+                ws.agent.mode = AgentMode::Window;
+                studio.place_workspace(ws);
+            }
+            pop_rect.left()
+        }
+        AgentMode::Window => {
+            let dock = Button::new("Dock").ink(theme::QUIET);
+            let dw = dock.size(ui).x;
+            let dock_rect = Rect::from_center_size(pos2(right - dw / 2.0, y), vec2(dw, 48.0));
+            if dock.at(ui, dock_rect).clicked() {
+                ws.agent = AgentPlacement::default();
+                studio.place_workspace(ws);
+            }
+            dock_rect.left()
+        }
+    }
 }
 
 const HEADER: f32 = 72.0;
@@ -83,6 +163,8 @@ pub struct AskPanel {
     /// Give the typed key to Windows after this frame.
     save_key: bool,
     guide: apps::Guide,
+    /// Next UI clock timestamp when the running browser bridge should be polled.
+    bridge_poll_at: f64,
     /// In the last frame.
     page: Option<AskPage>,
     /// The page from which the player went to the AI apps.
@@ -109,6 +191,7 @@ impl Default for AskPanel {
             forms: Default::default(),
             save_key: false,
             guide: Default::default(),
+            bridge_poll_at: 0.0,
             page: None,
             before_apps: AskPage::Services,
             in_use: None,
@@ -166,6 +249,11 @@ impl AskPanel {
             self.draw(ui, page, covered, seen, studio, &mut deeds);
             page
         });
+        if staged.is_none() {
+            let head = Rect::from_min_size(ui.max_rect().min, vec2(ui.max_rect().width(), HEADER));
+            let close = side_cross(ui, head);
+            placement_buttons(ui, head.center().y, close.left() - 4.0, studio);
+        }
         self.renamed = renamed;
         // Where the player really is, so that the arrow leads on from there.
         if state.ask == Some(wanted) {
@@ -205,6 +293,10 @@ impl AskPanel {
             AskPage::Service if seen.who.id == Provider::Claude && seen.signed_in.is_none() => {
                 deeds.push(Deed::LookForSignIn)
             }
+            AskPage::SignIn => {
+                deeds.push(Deed::RefreshAccounts);
+                deeds.push(Deed::BridgeRefresh);
+            }
             AskPage::Models if *seen.models == Lookup::NotYet => deeds.push(Deed::LookForModels),
             _ => {}
         }
@@ -223,7 +315,7 @@ impl AskPanel {
         let painter = ui.painter();
         side_panel(painter, panel);
         let head = Rect::from_min_size(panel.min, vec2(panel.width(), HEADER));
-        self.header(ui, head, page, seen, deeds);
+        self.header(ui, head, page, seen, studio.workspace().agent.mode, deeds);
         let area = Rect::from_min_max(
             pos2(panel.left(), head.bottom()),
             pos2(panel.right(), panel.bottom() - covered),
@@ -257,6 +349,7 @@ impl AskPanel {
                         match page {
                             AskPage::Ask | AskPage::Roadie => {}
                             AskPage::Services => self.services_page(ui, seen, deeds),
+                            AskPage::SignIn => self.signin_page(ui, seen, deeds),
                             AskPage::Service => self.service_page(ui, seen, deeds),
                             AskPage::Models => self.models_page(ui, seen, deeds),
                             AskPage::Apps => self.apps_page(ui, seen, studio, deeds),
@@ -267,7 +360,15 @@ impl AskPanel {
     }
 
     /// The way back, a title, and Close. On the conversation also who answers.
-    fn header(&self, ui: &Ui, rect: Rect, page: AskPage, seen: &Seen, deeds: &mut Vec<Deed>) {
+    fn header(
+        &self,
+        ui: &Ui,
+        rect: Rect,
+        page: AskPage,
+        seen: &Seen,
+        mode: crate::files::AgentMode,
+        deeds: &mut Vec<Deed>,
+    ) {
         let y = rect.center().y;
         let square = |x: f32| Rect::from_center_size(pos2(x, y), vec2(48.0, 48.0));
         let mut left = rect.left() + side_margin(ui);
@@ -283,15 +384,25 @@ impl AskPanel {
         if button.at(ui, close).clicked() {
             deeds.push(Deed::Close);
         }
-        let mut right = close.left() - 8.0;
+        // Leave room for the placement buttons (`Float` / `Window` / `Dock`) painted after the immutable `look` borrow.
+        let reserve = match mode {
+            crate::files::AgentMode::Docked => 52.0,
+            crate::files::AgentMode::Floating => 144.0,
+            crate::files::AgentMode::Window => 72.0,
+        };
+        let mut right = close.left() - 8.0 - reserve;
         if page == AskPage::Ask {
-            let name = words::short_name(seen.who);
+            let (name, target) = if let Some(sub) = seen.subscription {
+                (sub.provider.name(), AskPage::SignIn)
+            } else {
+                (words::short_name(seen.who), AskPage::Service)
+            };
             let says = format!("{name} answers. Change that");
             let button = Button::new(name).says(&says);
             let wide = button.size(ui).x;
             let place = Rect::from_center_size(pos2(right - wide / 2.0, y), vec2(wide, 48.0));
             if button.at(ui, place).clicked() {
-                deeds.push(Deed::Go(AskPage::Service));
+                deeds.push(Deed::Go(target));
             }
             right = place.left();
         }
@@ -299,6 +410,7 @@ impl AskPanel {
             AskPage::Roadie => "Roadie",
             AskPage::Ask => "Sound design",
             AskPage::Services => "Who should answer?",
+            AskPage::SignIn => "Sign in",
             AskPage::Service => seen.who.name,
             AskPage::Models => "Choose a model",
             AskPage::Apps => PAGE,
@@ -381,6 +493,30 @@ impl AskPanel {
             Deed::Test => studio.ai_test(),
             Deed::LookForModels => studio.ai_load_models(),
             Deed::Allow(on) => studio.allow_agents(on),
+            Deed::RefreshAccounts => studio.ai_refresh_accounts(),
+            Deed::StartSubSignIn(provider) => studio.ai_start_subscription_signin(provider),
+            Deed::CancelSubSignIn(provider) => studio.ai_cancel_subscription_signin(provider),
+            Deed::SubSignOut(provider) => studio.ai_signout_subscription(provider),
+            Deed::UseSubscription(choice) => {
+                studio.ai_use_subscription(choice.map(|(provider, model)| {
+                    crate::host::signin::SubscriptionChoice { provider, model }
+                }));
+            }
+            Deed::SubModel(model) => studio.ai_set_subscription_model(&model),
+            Deed::BridgeToggle(on) => studio.ai_set_signin_bridge(on),
+            Deed::BridgeRefresh => studio.ai_bridge_refresh(),
+            Deed::BridgeDecide {
+                pair_id,
+                approve,
+                remember,
+            } => studio.ai_bridge_decide(pair_id, approve, remember),
+            Deed::BridgeRevoke(origin) => studio.ai_bridge_revoke(origin),
+            Deed::ConnectMcp(file, entry) => {
+                match crate::studio::agents::connect_mcp_json(&file, &entry) {
+                    Ok(msg) => self.guide.connected = Some(Ok(msg)),
+                    Err(err) => self.guide.connected = Some(Err(err)),
+                }
+            }
             Deed::Page(address) => ui.ctx().open_url(OpenUrl::new_tab(address)),
             Deed::ShowFile(file) => studio.show_in_folder(&file),
         }
@@ -442,7 +578,7 @@ impl AskPanel {
             } else {
                 AskPage::Roadie
             }),
-            AskPage::Service => Some(AskPage::Services),
+            AskPage::Service | AskPage::SignIn => Some(AskPage::Services),
             AskPage::Models => Some(AskPage::Service),
             AskPage::Apps => Some(self.before_apps),
         }

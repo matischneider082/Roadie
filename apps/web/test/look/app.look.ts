@@ -193,13 +193,24 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.until('document.querySelector(".track")');
     await page.evaluate(`import('/src/ui/selection.ts').then((m) => m.setSelection({ region: studio.view.project.tracks[0].regions[0].id }))`);
     await page.until('document.querySelector(".action-bar")');
-    await page.press('Tidy timing');
+    const undo = () => page.evaluate<string | null>('studio.view.undoLabel');
+    const before = await undo();
+    await page.press('MIDI rhythm');
     await page.press('Fix it');
     // Every second triplet.
     expect(await grid()).toBe(320);
     expect(await page.text('.panel-bar [data-value="320"]')).toBe('1/8 triplet');
+    // So far it is a preview: Cancel leaves the notes and the undo steps as they were.
+    await page.press('Cancel');
+    expect([await grid(), await undo()]).toEqual([0, before]);
+
+    await page.press('MIDI rhythm');
+    await page.press('Fix it');
+    await page.press('Apply MIDI rhythm fix');
+    expect(await page.has('.panel-bar')).toBe(false);
+    expect(await undo()).not.toBe(before);
     await page.tap('[aria-label^="Undo"]');
-    expect(await grid()).toBe(0);
+    expect([await grid(), await undo()]).toEqual([0, before]);
   }, 30_000);
 
   it('records a looping GIF of the keys without opening an input device', async () => {
@@ -815,7 +826,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await faults(), 'the note editor').toEqual([]);
       await page.press('Full height');
       expect(await faults(), 'the note editor over all of the view').toEqual([]);
-      await page.press('Tidy timing');
+      await page.press('MIDI rhythm');
       expect(await faults(), 'tidying in the note editor').toEqual([]);
       await showView(page, 'mix');
       await page.until('document.querySelector(".strip")');

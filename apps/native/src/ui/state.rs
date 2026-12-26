@@ -30,6 +30,8 @@ pub enum AskPage {
     Ask,
     /// Which service answers.
     Services,
+    /// Sign in with Antigravity, Claude, or ChatGPT subscriptions and browser bridge.
+    SignIn,
     /// The key, model and address of the one that was chosen.
     Service,
     /// All its models.

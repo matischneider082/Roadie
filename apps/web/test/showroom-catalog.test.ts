@@ -14,9 +14,11 @@ const families = {
   guitar: GUITARS.map(({ id }) => id),
   bass: ['splitCoilBass', 'offsetDualBass', 'uprightDoubleBass', 'activeFiveBass'],
   drums: ['mapleStudioKit', 'brushedJazzKit', 'tightFunkKit', 'analogDrumMachine'],
-  keyboard: ['concertGrand', 'feltSoftGrand', 'tineStageEp', 'reedEp', 'tonewheelOrgan', 'analogPolySynth'],
+  keyboard: ['concertGrand', 'feltSoftGrand', 'tineStageEp', 'reedEp', 'tonewheelOrgan', 'analogPolySynth', 'midnightVibes'],
+  strings: ['parlourViolin', 'duskViola', 'hearthCello'],
   trumpet: ['harmonMutedTrumpet', 'classicBrassTrumpet'],
   saxophone: ['vintageTenorSax', 'brightAltoSax'],
+  flute: ['morningFlute'],
 };
 
 // Preserve the DSP head-to-speaker defaults even when two rigs use the same cabinet.
@@ -43,9 +45,9 @@ const ids = (entries: readonly { id: string }[]) => entries.map(({ id }) => id);
 // Validate the shared JSON contract at build time, including fields TypeScript widens on import.
 describe('gear encyclopedia', () => {
   // Check models and playback references against the actual showroom and factory libraries.
-  it('covers all 28 instruments across the six families', () => {
+  it('covers all 33 instruments across the eight families', () => {
     expect(ENCYCLOPEDIA.version).toBe(1);
-    expect(INSTRUMENTS).toHaveLength(28);
+    expect(INSTRUMENTS).toHaveLength(33);
     expect(families.guitar).toHaveLength(10);
     for (const [family, expected] of Object.entries(families)) {
       expect(ids(INSTRUMENTS.filter((entry) => entry.family === family))).toEqual(expected);
@@ -54,11 +56,12 @@ describe('gear encyclopedia', () => {
     expect(INSTRUMENTS.filter((entry) => entry.family !== 'guitar').map((entry) => entry.instrumentId)).toEqual([
       'flatwound-bass', 'flatwound-bass', 'upright-bass', 'flatwound-bass',
       'studio-kit', 'brushed-kit', 'studio-kit', undefined,
-      'grand-piano', 'soft-piano', 'stage-piano', 'reed-piano', undefined, undefined,
-      'muted-trumpet', 'muted-trumpet', 'tenor-sax', 'tenor-sax',
+      'grand-piano', 'soft-piano', 'stage-piano', 'reed-piano', undefined, undefined, 'vibraphone',
+      'string-section', 'string-section', 'solo-cello',
+      'muted-trumpet', 'muted-trumpet', 'tenor-sax', 'tenor-sax', 'flute',
     ]);
     // Only meshes supported by the renderer belong in a profile.
-    const models = [...families.guitar, 'bass', 'uprightBass', 'drumKit', 'grandPiano', 'stagePiano', 'organ', 'synth', 'trumpet', 'saxophone'];
+    const models = [...families.guitar, 'bass', 'uprightBass', 'violin', 'viola', 'cello', 'drumKit', 'drumMachine', 'grandPiano', 'stagePiano', 'organ', 'synth', 'vibraphone', 'trumpet', 'mutedTrumpet', 'saxophone', 'flute'];
     for (const entry of INSTRUMENTS) {
       expect(models).toContain(entry.model);
       expect(instrumentHistoryOf(entry.id)).toBe(entry);
@@ -148,7 +151,7 @@ describe('gear encyclopedia', () => {
 describe('smart search', () => {
   // An empty request browses the whole library, and overlapping IDs remain disambiguated by kind.
   it('combines exact filters without conflating amps and effects', () => {
-    expect(searchCatalog({})).toHaveLength(97);
+    expect(searchCatalog({})).toHaveLength(102);
     expect(searchCatalog({ id: 'tape' }).map(({ kind }) => kind)).toEqual(['amp', 'fx']);
     expect(ids(searchCatalog({ kind: 'fx', id: 'tape' }))).toEqual(['tape']);
     expect(ids(searchCatalog({ family: 'bass' }))).toEqual(families.bass);

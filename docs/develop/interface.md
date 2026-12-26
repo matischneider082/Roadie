@@ -76,8 +76,8 @@ Song matching rules must stay identical in [`apps/web/src/ui/play/findSongs.ts`]
 
 **`Showroom`** in the browser's second line (or **`Open in Showroom`** from the Pedalboard's `Info` popover) opens `GuitarShowroom.tsx`:
 
-- **11 tabs**: `Guitars`, `Basses`, `Drums`, `Keys`, `Trumpets`, `Sax`, `Amps`, `Cabs`, `Mics`, `FX`, and `My Profiles`.
-- **22 procedural WebGL2 models** (`SHOWCASE_MODELS` in `apps/web/src/ui/showroom/geometry.ts`) rendered with interactive orbit/camera presets, paired with Smart Search across the 97-entry sourced gear encyclopedia (`crates/rh-dsp/presets/encyclopedia.json`) and locked `roadie-derivation/v1` hashes, metrics and `0..=100` comparison bars. Any item can be auditioned or equipped straight onto the armed track.
+- **13 tabs**: `Guitars`, `Basses`, `Drums`, `Keys`, `Strings`, `Trumpets`, `Sax`, `Flute`, `Amps`, `Cabs`, `Mics`, `FX`, and `My Profiles`.
+- **33 procedural WebGL2 models** (`SHOWCASE_MODELS` in `apps/web/src/ui/showroom/geometry.ts`) rendered with interactive orbit/camera presets, paired with Smart Search across the 102-entry sourced gear encyclopedia (`crates/rh-dsp/presets/encyclopedia.json`) and locked `roadie-derivation/v1` hashes, metrics and `0..=100` comparison bars. Any item can be auditioned or equipped straight onto the armed track.
 - **`ProfileStudio`** (`apps/web/src/ui/showroom/ProfileStudio.tsx`, under `My Profiles`) measures an uploaded audio clip or live microphone recording with the browser's deterministic acoustic profiler (`apps/web/src/core/measureProfile.ts`), recommends and builds a matched studio rig (`Pickup`, `Head` + `Mod`, `Cab` + `Mic`, `Drive` + `Comp`, `Echo` + `Space`), and imports or downloads reproducible `.rhprofile.json` (`roadie-derivation/v1`) and `.rhsound.json` files.
 
 ## Arrange and Mix

@@ -124,6 +124,7 @@ impl Staged {
             AskPage::Roadie => {}
             AskPage::Ask => s.conversation(name),
             AskPage::Services => (s.ready, s.has_key) = (name == "inUse", name == "inUse"),
+            AskPage::SignIn => {}
             AskPage::Service => s.one_service(name),
             AskPage::Models => s.list(name),
             AskPage::Apps => s.apps(name),

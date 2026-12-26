@@ -86,7 +86,7 @@ Defined in [`crates/rh-ai/src/tools.rs`](../../crates/rh-ai/src/tools.rs) (21 st
 
 | Resource URI | Contents |
 |---|---|
-| `roadie://encyclopedia` | Full 97-entry gear encyclopedia JSON (`instruments`, `amps`, `cabs`, `mics`, `fx`) |
+| `roadie://encyclopedia` | Full 102-entry gear encyclopedia JSON (`instruments`, `amps`, `cabs`, `mics`, `fx`) |
 | `roadie://encyclopedia/instruments` | Sourced instrument entries across guitars, basses, drums, keyboards and horns |
 | `roadie://encyclopedia/amps` | Sourced amplifier head entries with matched cabs, power classes and circuit mods |
 | `roadie://encyclopedia/cabs` | Sourced loudspeaker cabinet entries and voicing stats |

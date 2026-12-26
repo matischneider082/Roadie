@@ -67,8 +67,21 @@ impl AskPanel {
              on this computer.",
         );
         ui.add_space(18.0);
+        let sub_state = seen.subscription.map(|s| s.provider.name()).unwrap_or("");
+        if entry(
+            ui,
+            "subscription",
+            "Sign in with your subscription",
+            "Antigravity, Claude, or ChatGPT — no API key",
+            End::Leads(sub_state),
+        )
+        .clicked()
+        {
+            deeds.push(Deed::Go(AskPage::SignIn));
+        }
+        ui.add_space(12.0);
         for info in catalogue() {
-            let in_use = seen.ready && info.id == seen.who.id;
+            let in_use = seen.ready && seen.subscription.is_none() && info.id == seen.who.id;
             let state = if in_use { "In use" } else { "" };
             if entry(ui, info.name, info.name, info.note, End::Leads(state)).clicked() {
                 deeds.push(Deed::Choose(info.id));

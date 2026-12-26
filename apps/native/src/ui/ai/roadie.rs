@@ -52,9 +52,11 @@ impl Panel {
         if state.leave_page || icon_button(Icon::Close, "Close").at(ui, close).clicked() {
             return close_ask(studio, state);
         }
+        let before_place =
+            super::placement_buttons(ui, head.center().y, close.left() - 4.0, studio);
         let design = Button::new("Sound design").ink(theme::QUIET).opens();
         let at = Rect::from_center_size(
-            pos2(close.left() - design.size(ui).x / 2.0, head.center().y),
+            pos2(before_place - design.size(ui).x / 2.0, head.center().y),
             design.size(ui),
         );
         if design.at(ui, at).clicked() {

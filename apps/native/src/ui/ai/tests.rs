@@ -471,7 +471,8 @@ fn an_ai_app_is_let_in_with_a_switch_and_set_up_with_copy() {
     assert!(s.has("Copied"));
     s.tap(Role::Button, "Claude Desktop");
     s.tap(Role::Button, "Copy");
-    assert_eq!(desk::copied(), set_ups[1].copy);
+    let claude = set_ups.iter().find(|s| s.app == "Claude Desktop").unwrap();
+    assert_eq!(desk::copied(), claude.copy);
     s.tap(Role::Switch, crate::host::agent::SWITCH);
     assert!(s.studio().agents_allowed());
     s.tap(Role::Switch, crate::host::agent::SWITCH);
@@ -576,4 +577,59 @@ fn roadie_operates_the_studio_without_a_service_and_stays_beside_the_view() {
     s.key(Modifiers::NONE, Key::Enter);
     assert_eq!(s.studio().view().project.tracks[0].mix.volume, 0.64);
     assert!(s.studio().ai().turns().is_empty());
+}
+
+#[test]
+fn floating_agent_placement_clamps_snaps_and_skips_default_json() {
+    use crate::files::{AgentMode, AgentPlacement, Workspace};
+    let ws = Workspace::default();
+    let json = serde_json::to_value(ws).unwrap();
+    assert!(
+        json.get("agent").is_none(),
+        "default agent placement stays omitted"
+    );
+
+    let window = Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 800.0));
+    let clamped = super::clamp_agent_rect(
+        Rect::from_min_size(pos2(-120.0, 900.0), vec2(900.0, 1200.0)),
+        window,
+    );
+    assert_eq!(clamped.width(), 640.0);
+    assert_eq!(clamped.height(), 784.0);
+    assert_eq!(clamped.left(), 8.0);
+    assert_eq!(clamped.top(), 8.0);
+
+    assert_eq!(
+        super::detect_dock_snap(
+            Rect::from_min_size(pos2(10.0, 80.0), vec2(400.0, 500.0)),
+            window
+        ),
+        Some(true)
+    );
+    assert_eq!(
+        super::detect_dock_snap(
+            Rect::from_min_size(pos2(870.0, 80.0), vec2(400.0, 500.0)),
+            window
+        ),
+        Some(false)
+    );
+    assert_eq!(
+        super::detect_dock_snap(
+            Rect::from_min_size(pos2(300.0, 80.0), vec2(400.0, 500.0)),
+            window
+        ),
+        None
+    );
+
+    let moved = Workspace {
+        agent: AgentPlacement {
+            mode: AgentMode::Window,
+            pos: Some([120, 90]),
+            size: Some([440, 660]),
+        },
+        ..Workspace::default()
+    };
+    let round_trip: Workspace =
+        serde_json::from_str(&serde_json::to_string(&moved).unwrap()).unwrap();
+    assert_eq!(round_trip.agent, moved.agent);
 }

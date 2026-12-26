@@ -32,6 +32,35 @@ If you arm the drummer's track, part switching pauses until you select a melodic
 
 Tap **Not in the list. Ask for it**. If other songs were found, it says **Another song? Ask for it** below them. Roadie opens [Sound design](ask-for-a-sound.md#sound-design) with the words already filled in, and a language model works out a sound. If you have not chosen a service yet, it asks for that first. A sound you keep gets the name of the song, and is then under **My sounds**.
 
+## Import a score and practise privately
+
+In the browser app, open **Song → Import and practise**. Choose a locally obtained Guitar Pro
+(`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`), MusicXML (`.musicxml`, `.xml`, `.mxl`) or MIDI
+(`.mid`, `.midi`) file. Choose which parts to open. Roadie creates a new editable song with
+factory sounds matched by instrument family. Save as a Roadie file to use it in the desktop app.
+
+The import is a note conversion, not full score engraving: notation layout, original string
+fingerings, backing audio, continuous effects, and tempo/meter changes are not preserved.
+Review the import warnings before opening. Files are limited to 8 MB, 16 parts, 60,000 notes and
+Roadie's timeline limit. Use smaller exports if necessary.
+
+PDFs (up to 25 MB) are local, read-only page images with page and zoom controls. Text tabs can
+be opened or pasted as a reference. Export Apple Pages documents as PDF. For online tabs, use
+a file the service permits you to download, or paste text you are entitled to use. Roadie does
+not download, scrape or redistribute tabs.
+
+Reopen Song to practise the current arrangement: change speed, loop the current bar, toggle
+the metronome, mute or solo a part, and seek to a note. These controls change the local project.
+Use Arrange for its full piano roll and Mix for all channels. The original document is not saved
+with the song; the converted notes are saved locally as part of your project. Do not export or
+share an imported arrangement, invite live-session guests to it, or submit it to an AI provider
+unless you have the rights and permission to do so.
+
+**Share tone settings only** on a pinned song exports a sound file, not the song. Under
+**My sounds**, Copy sound link creates a small, self-contained link; opening it asks before
+importing. Song titles and artists are references, not endorsements; presets are unofficial
+approximations. Share only what you have rights to share. Public community hosting is not enabled.
+
 ## The pedalboard
 
 Above the sliders in the Play view, switch from **Sounds** to **Pedalboard** (or tap **Board** in the bottom bar on a phone). It lays out the active sound as seven units on one signal line, and prints the live routing path underneath.
@@ -107,8 +136,8 @@ Tap the **Instrument** header on the first unit to swap the sound source while k
 
 In the browser app, tap **Showroom** in the second row (or **Controls -> Showroom** on a phone, or **Info -> Open in Showroom** on the pedalboard) to open Roadie's interactive 3D gear explorer and retrieval catalogue.
 
-- **22 procedural WebGL2 3D models** span **Guitars**, **Basses**, **Drums**, **Keys**, **Trumpets**, **Sax**, **Amps**, **Cabs**, **Mics**, **FX** and **My Profiles**. Rotate, zoom, switch camera angles, try finish swatches, tap **Audition** on guitars, and apply gear to your armed track with **Play this guitar**, **Equip with matched amp** or **Equip**.
-- **Smart Search & 97-entry gear encyclopedia**: search across 28 instruments, 19 amps, 16 cabinets, 6 microphones and 28 effects by name, maker, era, tag or acoustic spec. Every entry includes tone comparison bars, technical specs, historical notes and an external source citation.
+- **33 procedural WebGL2 3D models** span **Guitars**, **Basses**, **Drums**, **Keys**, **Strings**, **Trumpets**, **Sax**, **Flute**, **Amps**, **Cabs**, **Mics**, **FX** and **My Profiles**. Rotate, zoom, switch camera angles, try finish swatches, tap **Audition** on guitars, and apply gear to your armed track with **Play this guitar**, **Equip with matched amp** or **Equip**.
+- **Smart Search & 102-entry gear encyclopedia**: search across 33 instruments, 19 amps, 16 cabinets, 6 microphones and 28 effects by name, maker, era, tag or acoustic spec. Every entry includes tone comparison bars, technical specs, historical notes and an external source citation.
 - **Reproducible derivations (`lock.json`)**: every factory preset is locked in `roadie-derivation/v1` format with a canonical SHA-256 config hash and measured offline metrics (LUFS loudness, spectral centroid in Hz, attack in ms, decay in seconds). Tap **Copy Derivation JSON** on any showroom card to share or inspect its exact specification.
 - **Profile Studio & Audio-to-Rig Smart Tone Matcher**: tap **Measure & Upload** inside the Showroom to open **Profile Studio**.
   - **Choose audio** (`.wav`, `.mp3`, `.flac`, `.m4a`, `.ogg`) or tap **Record mic · 3 s** and let one note ring. Roadie measures spectral centroid, T60 sustain, attack, peak/RMS loudness, low/mid/high energy and fundamental pitch locally in your browser — raw audio is never stored or uploaded — and recommends a **Matched Studio Rig** (pickup, amp head + mod, cabinet, microphone, drive/compressor and echo/reverb).

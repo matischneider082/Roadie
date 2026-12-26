@@ -38,6 +38,8 @@
 //! };
 //! ```
 
+pub mod agui;
+pub mod cards;
 pub mod encyclopedia;
 mod format;
 pub mod job;

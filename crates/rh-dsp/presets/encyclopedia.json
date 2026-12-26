@@ -169,7 +169,7 @@
       "history": "The 1957 Precision redesign split the pickup into two halves wound to cancel hum. On a quiet studio floor that meant less buzz between the short, damped notes of a soul bass line.",
       "source": { "label": "Wikipedia · Fender Precision Bass", "url": "https://en.wikipedia.org/wiki/Fender_Precision_Bass" },
       "family": "bass",
-      "model": "bass",
+      "model": "studioBass",
       "instrumentId": "flatwound-bass"
     },
     {
@@ -185,7 +185,7 @@
       "history": "The Jazz Bass arrived in 1960 with a narrow neck and two pickups spaced along the string. Favoring the bridge pickup gave players the nasal definition heard in melodic fusion bass parts.",
       "source": { "label": "Wikipedia · Fender Jazz Bass", "url": "https://en.wikipedia.org/wiki/Fender_Jazz_Bass" },
       "family": "bass",
-      "model": "bass",
+      "model": "studioBass",
       "instrumentId": "flatwound-bass"
     },
     {
@@ -281,7 +281,7 @@
       "history": "The TR-808 used analog circuits to suggest the sounds of a drum kit. Its long, pitched kick became a bass voice in its own right on hip-hop and dance records.",
       "source": { "label": "Wikipedia · Roland TR-808", "url": "https://en.wikipedia.org/wiki/Roland_TR-808" },
       "family": "drums",
-      "model": "drumKit",
+      "model": "drumMachine",
       "presetId": "machine-kit"
     },
     {
@@ -381,6 +381,70 @@
       "presetId": "warm-analog-pad"
     },
     {
+      "id": "midnightVibes",
+      "name": "Copper Moon Vibraphone",
+      "era": "1920s–present",
+      "maker": "American metal-bar percussion lineage",
+      "priceLabel": "$2,500 – $9,000 (est.)",
+      "color": [0.82, 0.82, 0.79],
+      "tags": ["jazz", "mallets", "bells", "lounge", "shimmer"],
+      "stats": { "output": 58, "sustain": 90, "brightness": 70, "attack": 74, "warmth": 72 },
+      "specs": { "Range": "F3 to F6", "Bars": "Tuned aluminium", "Resonators": "Pipes with turning discs", "Pedal": "Lets the bars ring" },
+      "history": "Herman Winterhoff put a motor on a metal-bar marimba around 1916, and discs turning in its pipes gave the sound a pulse. Lionel Hampton and Milt Jackson later made it a solo voice in jazz.",
+      "source": { "label": "Wikipedia · Vibraphone", "url": "https://en.wikipedia.org/wiki/Vibraphone" },
+      "family": "keyboard",
+      "model": "vibraphone",
+      "instrumentId": "vibraphone"
+    },
+    {
+      "id": "parlourViolin",
+      "name": "Amber Parlour Violin",
+      "era": "1500s–present",
+      "maker": "Italian violin family lineage",
+      "priceLabel": "$600 – $6,000 (est.)",
+      "color": [0.72, 0.33, 0.11],
+      "tags": ["orchestral", "bowed", "lead", "folk", "bright"],
+      "stats": { "output": 60, "sustain": 92, "brightness": 84, "attack": 52, "warmth": 62 },
+      "specs": { "Tuning": "G–D–A–E", "Body": "356 mm, spruce and maple", "Strings": "Four", "Technique": "Bowed or plucked" },
+      "history": "The violin took shape in sixteenth-century Italy, where families such as the Amati, Guarneri and Stradivari set the pattern that makers still follow. Changes in the eighteenth and nineteenth centuries gave it a stronger voice for larger halls.",
+      "source": { "label": "Wikipedia · Violin", "url": "https://en.wikipedia.org/wiki/Violin" },
+      "family": "strings",
+      "model": "violin",
+      "instrumentId": "string-section"
+    },
+    {
+      "id": "duskViola",
+      "name": "Dusk Viola",
+      "era": "1500s–present",
+      "maker": "Alto of the violin family",
+      "priceLabel": "$700 – $7,000 (est.)",
+      "color": [0.6, 0.27, 0.1],
+      "tags": ["orchestral", "bowed", "inner", "mellow", "warm"],
+      "stats": { "output": 56, "sustain": 92, "brightness": 60, "attack": 46, "warmth": 82 },
+      "specs": { "Tuning": "C–G–D–A", "Body": "About 410 mm", "Clef": "Alto", "Technique": "Bowed or plucked" },
+      "history": "Tuned a fifth below the violin, the viola long filled the middle of the harmony. In the twentieth century, with players such as Lionel Tertis and William Primrose, composers wrote more of it for the soloist.",
+      "source": { "label": "Wikipedia · Viola", "url": "https://en.wikipedia.org/wiki/Viola" },
+      "family": "strings",
+      "model": "viola",
+      "instrumentId": "string-section"
+    },
+    {
+      "id": "hearthCello",
+      "name": "Hearthside Cello",
+      "era": "1660s–present",
+      "maker": "Bass violin lineage",
+      "priceLabel": "$1,200 – $9,000 (est.)",
+      "color": [0.6, 0.24, 0.08],
+      "tags": ["orchestral", "bowed", "solo", "warm", "cinematic"],
+      "stats": { "output": 66, "sustain": 94, "brightness": 48, "attack": 44, "warmth": 95 },
+      "specs": { "Tuning": "C–G–D–A", "Body": "755 mm", "Stands on": "A metal pin", "Technique": "Bowed or plucked" },
+      "history": "The cello grew out of the bass violin around 1660 and first carried the bass line. As a soloist it uses its whole range, from bass to soprano, as in the suites that Bach wrote for cello alone.",
+      "source": { "label": "Wikipedia · Cello", "url": "https://en.wikipedia.org/wiki/Cello" },
+      "family": "strings",
+      "model": "cello",
+      "instrumentId": "solo-cello"
+    },
+    {
       "id": "harmonMutedTrumpet",
       "name": "Blue Hour Muted Trumpet",
       "era": "1950s",
@@ -393,7 +457,7 @@
       "history": "Miles Davis made the stemless Harmon mute a signature color on his 1950s recordings. Placing the bell close to a microphone brought out the quiet buzz and breath between phrases.",
       "source": { "label": "Wikipedia · Mute (music)", "url": "https://en.wikipedia.org/wiki/Mute_(music)" },
       "family": "trumpet",
-      "model": "trumpet",
+      "model": "mutedTrumpet",
       "instrumentId": "muted-trumpet"
     },
     {
@@ -443,6 +507,22 @@
       "family": "saxophone",
       "model": "saxophone",
       "instrumentId": "tenor-sax"
+    },
+    {
+      "id": "morningFlute",
+      "name": "Morning Silver Flute",
+      "era": "1847–present",
+      "maker": "Boehm key system lineage",
+      "priceLabel": "$700 – $5,000 (est.)",
+      "color": [0.83, 0.85, 0.87],
+      "tags": ["orchestral", "airy", "breath", "pastoral", "lead"],
+      "stats": { "output": 46, "sustain": 84, "brightness": 78, "attack": 40, "warmth": 58 },
+      "specs": { "Key": "C", "Length": "67 cm", "Keys": "Boehm system", "Sound": "Air across an open hole" },
+      "history": "In the nineteenth century Theobald Boehm rebuilt the flute with large tone holes and a system of keys to close them. Most concert flutes still follow his design, from the orchestra to jazz.",
+      "source": { "label": "Wikipedia · Western concert flute", "url": "https://en.wikipedia.org/wiki/Western_concert_flute" },
+      "family": "flute",
+      "model": "flute",
+      "instrumentId": "flute"
     }
   ],
   "amps": [

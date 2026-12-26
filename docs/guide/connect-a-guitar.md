@@ -1,6 +1,6 @@
 # Connect a controller or guitar
 
-Plug in a MIDI keyboard, pad controller or MIDI guitar over USB (or pair it via Bluetooth MIDI in your system) and start playing. Roadie detects it automatically, and opens on **Velvet Room**, a recorded stage electric piano.
+Plug in a MIDI keyboard, pad controller or MIDI guitar over USB (or pair it via Bluetooth MIDI in your system) and start playing. Roadie detects it automatically, and opens on **Velvet Room**, a stage electric piano.
 
 Above the neck or piano keys in the Play view, a small connection light shows your active controller and detected MIDI mode. Tap that status line to open the controller settings (**MIDI controller** in the browser app, **Guitar and sound** in the desktop app, or **Controls -> Guitar and MIDI** on a phone). If more than one MIDI device is connected, pick yours on the first page (behind **Choose input** in the desktop app).
 

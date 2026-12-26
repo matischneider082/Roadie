@@ -35,7 +35,7 @@ describe('pages', () => {
     expect(pageFor('ask', notReady, true)).toBe('service');
   });
   it('leave alone what the player opened', () => {
-    for (const page of ['services', 'service', 'models', 'apps'] as const) {
+    for (const page of ['services', 'signin', 'service', 'models', 'apps'] as const) {
       expect(pageFor(page, notReady, true)).toBe(page);
       expect(pageFor(page, ready, true)).toBe(page);
     }
@@ -47,6 +47,7 @@ describe('pages', () => {
       return way;
     };
     expect(wayFrom('models', ready)).toEqual(['service', 'services', 'ask', 'roadie']);
+    expect(wayFrom('signin', ready)).toEqual(['services', 'ask', 'roadie']);
     expect(wayFrom('apps', ready)).toEqual(['services', 'ask', 'roadie']);
     expect(wayFrom('models', notReady)).toEqual(['service', 'services', 'roadie']);
   });

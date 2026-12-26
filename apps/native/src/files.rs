@@ -366,6 +366,32 @@ pub struct Settings {
     kept_ai: Option<serde_json::Value>,
 }
 
+/// Placement mode for the Roadie agent panel in the desktop app.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AgentMode {
+    #[default]
+    Docked,
+    Floating,
+    Window,
+}
+
+/// Saved placement and size for the floating or popped-out Roadie agent panel (rounded points keep `Workspace: Eq`).
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AgentPlacement {
+    pub mode: AgentMode,
+    pub pos: Option<[i32; 2]>,
+    pub size: Option<[i32; 2]>,
+}
+
+impl AgentPlacement {
+    /// Return true when at the default docked placement so old saved workspaces stay byte-identical.
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// Physical placement only. The order of the controls never changes their MIDI destinations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -379,6 +405,8 @@ pub struct Workspace {
     pub controls: [usize; rh_model::MACRO_COUNT],
     pub midi: [usize; 25],
     pub folded: Folded,
+    #[serde(default, skip_serializing_if = "AgentPlacement::is_default")]
+    pub agent: AgentPlacement,
 }
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -402,6 +430,7 @@ impl Default for Workspace {
             controls: std::array::from_fn(|i| i),
             midi: std::array::from_fn(|i| i),
             folded: Folded::None,
+            agent: AgentPlacement::default(),
         }
     }
 }
@@ -446,6 +475,15 @@ pub struct AiSettings {
     pub services: Vec<Service>,
     /// Ask Claude with the sign-in of Anthropic's own tools instead of a key.
     pub sign_in: bool,
+    /// Optional subscription-backed CLI selection (Antigravity, Claude, ChatGPT).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subscription: Option<crate::host::signin::SubscriptionChoice>,
+    /// Expose the origin-bound PKCE/SAS sign-in & AG-UI bridge on `127.0.0.1:47621`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub signin_bridge: bool,
+    /// Web origins the player chose to remember for the localhost sign-in bridge.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub trusted_origins: Vec<String>,
     /// How each service was last asked for its answer, because some do not understand the usual way.
     pub formats: Vec<(Service, SchemaMode)>,
     /// Let AI apps on this computer change sounds.

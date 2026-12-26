@@ -11,7 +11,7 @@ The **Arrange** view shows the whole song: one row per track, and blocks of note
 - **Tap a block** to show its actions along the bottom: **Edit**, **Duplicate**, **Split at playhead**, **Tidy timing**, **Transpose** and **Mute**, with **Delete** at the far right.
 - **Zoom** with a two-finger pinch or the plus and minus buttons. **Show all** fits the entire song on screen.
 
-**Tidy timing** pulls notes toward the beat grid by the strength you set, while keeping your original performance so you can loosen or undo it later. In the browser app, **Fix it** finds the grid and the swing you played in and sets them for you. When there is no steady rhythm to find, it says so and changes nothing.
+**Tidy timing** pulls notes toward the beat grid by the strength you set, while keeping your original performance so you can loosen or undo it later. In the browser app it is called **MIDI rhythm**: listen to a change while the song plays, then keep it with **Apply** or drop it with **Cancel**. **Fix it** finds the grid and the swing you played in and shows you those. When there is no steady rhythm to find, it says so and changes nothing.
 
 ## Add tracks and a drummer
 

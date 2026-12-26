@@ -7,6 +7,7 @@
 
 use super::wire::Answer;
 use rh_ai::{
+    cards::{self, CARD_URIS, MCP_APP_MIME},
     encyclopedia, repro,
     tools::{instructions, tools, Tool},
 };
@@ -55,6 +56,15 @@ impl Call {
             content.push(json!({"type": "image", "data": data, "mimeType": "image/png"}));
         }
         let mut result = json!({"content": content, "isError": answer.error});
+        if let Some(structured) = &answer.structured {
+            result["structuredContent"] = structured.clone();
+        }
+        if let Some(uri) = &answer.card_uri {
+            result["_meta"] = json!({
+                "ui": { "resourceUri": uri },
+                "openai/outputTemplate": uri,
+            });
+        }
         if self.modern {
             result["resultType"] = "complete".into();
         }
@@ -133,7 +143,7 @@ impl Rpc {
         let result = match method {
             "server/discover" => json!({
                 "supportedVersions": [MODERN],
-                "capabilities": {"tools": {}, "resources": {}},
+                "capabilities": server_capabilities(),
                 "instructions": instructions(),
                 "_meta": {SERVER_KEY: server_info()},
             }),
@@ -144,7 +154,7 @@ impl Rpc {
                     &id,
                     json!({
                         "protocolVersion": version,
-                        "capabilities": {"tools": {}, "resources": {}},
+                        "capabilities": server_capabilities(),
                         "serverInfo": server_info(),
                         "instructions": instructions(),
                     }),
@@ -201,6 +211,19 @@ fn server_info() -> Value {
     json!({"name": "roadie", "title": "Roadie", "version": env!("CARGO_PKG_VERSION")})
 }
 
+/// Capabilities advertised to MCP clients, including the MCP Apps interactive UI extension.
+fn server_capabilities() -> Value {
+    json!({
+        "tools": {},
+        "resources": {},
+        "extensions": {
+            "io.modelcontextprotocol/ui": {
+                "mimeTypes": [MCP_APP_MIME]
+            }
+        }
+    })
+}
+
 /// Static MCP resource descriptors served directly from embedded assets without a pipe round-trip.
 fn resource_list() -> Value {
     const ENTRIES: [(&str, &str, &str); 8] = [
@@ -245,7 +268,7 @@ fn resource_list() -> Value {
             "Schema, canonical JSON hash rules, metric definitions, and stats formulas for roadie-derivation/v1.",
         ),
     ];
-    let items: Vec<Value> = ENTRIES
+    let mut items: Vec<Value> = ENTRIES
         .iter()
         .map(|(uri, name, description)| {
             json!({
@@ -256,10 +279,18 @@ fn resource_list() -> Value {
             })
         })
         .collect();
+    for (uri, name, description) in CARD_URIS {
+        items.push(json!({
+            "uri": uri,
+            "name": name,
+            "description": description,
+            "mimeType": MCP_APP_MIME,
+        }));
+    }
     Value::Array(items)
 }
 
-/// Resolve a static `roadie://` resource URI directly in-process, returning `-32002` when unknown.
+/// Resolve a static `roadie://` or `ui://roadie/*` resource URI directly in-process, returning `-32002` when unknown.
 fn read_resource(params: &Value) -> Result<Value, (i32, String)> {
     let Some(uri) = params.get("uri").and_then(Value::as_str).map(str::trim) else {
         return Err((
@@ -267,6 +298,15 @@ fn read_resource(params: &Value) -> Result<Value, (i32, String)> {
             "resources/read requires a string uri parameter.".into(),
         ));
     };
+    if let Some(html) = cards::render_card_html(uri) {
+        return Ok(json!({
+            "contents": [{
+                "uri": uri,
+                "mimeType": MCP_APP_MIME,
+                "text": html,
+            }]
+        }));
+    }
     let text = match uri {
         "roadie://encyclopedia" => rh_dsp::presets::encyclopedia_json().to_owned(),
         "roadie://encyclopedia/instruments" => {
@@ -320,10 +360,12 @@ fn lasting(mut result: Value) -> Value {
 fn known_as(info: &Value) -> String {
     let text = |key| info[key].as_str().unwrap_or("").trim();
     let name = text("name").to_lowercase();
-    const KNOWN: [(&str, &str); 7] = [
+    const KNOWN: [(&str, &str); 9] = [
         ("claude-code", "Claude Code"),
         ("claude", "Claude"),
         ("antigravity", "Antigravity"),
+        ("chatgpt", "ChatGPT"),
+        ("openai", "ChatGPT"),
         ("cursor", "Cursor"),
         ("visual studio code", "VS Code"),
         ("vscode", "VS Code"),
@@ -453,12 +495,16 @@ mod tests {
         let answer = Answer {
             text: "Darker.".into(),
             picture: Some("AAAA".into()),
+            structured: Some(json!({"kind": "amp"})),
+            card_uri: Some("ui://roadie/amp-card".into()),
             error: false,
         };
         let message = call(true).answered(&answer);
         let result = &message["result"];
         assert_eq!(result["content"][0]["text"], "Darker.");
         assert_eq!(result["content"][1]["mimeType"], "image/png");
+        assert_eq!(result["structuredContent"]["kind"], "amp");
+        assert_eq!(result["_meta"]["ui"]["resourceUri"], "ui://roadie/amp-card");
         assert_eq!(
             (&result["isError"], &result["resultType"]),
             (&json!(false), &json!("complete"))
@@ -480,7 +526,7 @@ mod tests {
         assert!(known(&"x".repeat(500), "").chars().count() <= 40);
     }
 
-    // Verify resources capability, resources/list, resources/read for all 8 URIs, and -32002 on unknown URIs.
+    // Verify resources capability, MCP Apps UI extension, resources/list, resources/read for all 11 URIs, and -32002.
     #[test]
     fn resources_are_advertised_listed_and_read_directly() {
         let mut rpc = Rpc::new();
@@ -492,6 +538,11 @@ mod tests {
             }}),
         );
         assert_eq!(hello["result"]["capabilities"]["resources"], json!({}));
+        assert_eq!(
+            hello["result"]["capabilities"]["extensions"]["io.modelcontextprotocol/ui"]
+                ["mimeTypes"],
+            json!([MCP_APP_MIME])
+        );
 
         let discover = said(
             &mut rpc,
@@ -505,7 +556,7 @@ mod tests {
             json!({"jsonrpc": "2.0", "id": 3, "method": "resources/list"}),
         );
         let resources = list["result"]["resources"].as_array().unwrap();
-        assert_eq!(resources.len(), 8);
+        assert_eq!(resources.len(), 11);
 
         for res in resources {
             let uri = res["uri"].as_str().unwrap();
@@ -515,10 +566,16 @@ mod tests {
             );
             let content = &got["result"]["contents"][0];
             assert_eq!(content["uri"], uri);
-            assert_eq!(content["mimeType"], "application/json");
-            let parsed: Value = serde_json::from_str(content["text"].as_str().unwrap())
-                .unwrap_or_else(|e| panic!("{uri} is not valid JSON: {e}"));
-            assert!(parsed.is_object() || parsed.is_array(), "{uri}");
+            if uri.starts_with("ui://") {
+                assert_eq!(content["mimeType"], MCP_APP_MIME);
+                let html = content["text"].as_str().unwrap();
+                assert!(html.contains("ui/initialize"), "{uri}");
+            } else {
+                assert_eq!(content["mimeType"], "application/json");
+                let parsed: Value = serde_json::from_str(content["text"].as_str().unwrap())
+                    .unwrap_or_else(|e| panic!("{uri} is not valid JSON: {e}"));
+                assert!(parsed.is_object() || parsed.is_array(), "{uri}");
+            }
         }
 
         // Unknown URI returns MCP standard -32002 Resource Not Found.

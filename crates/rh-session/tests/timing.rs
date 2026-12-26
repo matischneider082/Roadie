@@ -223,3 +223,50 @@ fn the_sound_that_comes_out_is_on_time() {
     assert!(before.len() >= 28 && after.len() >= 28);
     assert!(off(&before) > 12.0 && off(&after) < 3.0);
 }
+
+/// Tidy timing in Arrange shows a found rhythm before anybody decides, among others they try.
+#[test]
+fn finding_the_rhythm_of_one_block_is_a_part_of_trying_things_out() {
+    let (mut s, track, region) = played("velvet-room", &eighths(40, 0));
+    s.dispatch(Action::EndGesture);
+    let (before, label) = (s.view().project.clone(), s.view().undo_label.clone());
+    let initial = grid_of(&s);
+    let find = Action::FixTiming {
+        track,
+        region: Some(region),
+        strength: 0.8,
+    };
+    let coarse = Quantize {
+        grid: PPQ,
+        ..initial
+    };
+
+    // Cancelled: as if nothing had happened.
+    s.dispatch(Action::QuantizeRegion {
+        region,
+        quantize: coarse,
+    });
+    s.dispatch(find.clone());
+    assert_eq!(grid_of(&s).grid, EIGHTH);
+    s.dispatch(Action::QuantizeRegion {
+        region,
+        quantize: initial,
+    });
+    s.dispatch(Action::EndGesture);
+    assert_eq!(s.view().project, before);
+    assert_eq!(s.view().undo_label, label);
+
+    // Kept: one step, also when the song was played in between to hear it.
+    s.dispatch(find);
+    s.dispatch(Action::PlayStop);
+    s.dispatch(Action::PlayStop);
+    let quantize = Quantize {
+        strength: 1.0,
+        ..grid_of(&s)
+    };
+    s.dispatch(Action::QuantizeRegion { region, quantize });
+    s.dispatch(Action::EndGesture);
+    assert_ne!(s.view().project, before);
+    s.dispatch(Action::Undo);
+    assert_eq!(s.view().project, before);
+}

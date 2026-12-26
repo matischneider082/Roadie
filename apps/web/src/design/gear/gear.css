@@ -1,0 +1,166 @@
+/*
+ * The gear kit: what Astryx has no component for. Everything here reads the tokens of theme/roadieTheme.ts, so it is
+ * right on paper and on stage. Astryx's own rules lie in cascade layers and these do not, so they win where both speak.
+ */
+.room[data-theme='dark'] {
+  color-scheme: dark;
+}
+.room[data-theme='light'] {
+  color-scheme: light;
+}
+.room {
+  color: var(--color-text-primary);
+  font: 400 var(--text-body-size) / var(--text-body-leading) var(--font-family-body);
+}
+
+/* ---------------------------------------------------------------- drawings: thin lines, and the colour of the thing under them */
+.gear-drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gear-amp * {
+  vector-effect: non-scaling-stroke;
+}
+.gear-amp :is(.gear-shell, .gear-line, .gear-cone, .gear-lamp) {
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.5px;
+}
+.gear-amp .gear-shell {
+  fill: color-mix(in srgb, var(--tint) 42%, var(--color-background-body));
+}
+.gear-amp .gear-panel {
+  fill: var(--color-background-body);
+}
+.gear-amp .gear-cloth {
+  fill: color-mix(in srgb, var(--tint) 16%, var(--color-background-body));
+}
+.gear-amp .gear-cone {
+  fill: color-mix(in srgb, var(--tint) 10%, var(--color-background-body));
+  stroke: var(--color-border-emphasized);
+}
+.gear-amp .gear-value {
+  stroke: var(--color-text-primary);
+  stroke-width: 2px;
+}
+/* On, and nothing else. Dark it is a ring. */
+.gear-amp .gear-lamp[data-lit] {
+  fill: var(--roadie-lamp);
+  stroke: var(--roadie-halo);
+}
+/* A photograph of a model, with nothing behind it. */
+.gear-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ---------------------------------------------------------------- facts */
+/* Name, line and number on one row, as in a list to compare. Astryx puts the first and the last over the line. */
+.gear-tone {
+  display: grid;
+  gap: 10px;
+}
+.gear-tone .astryx-progress-bar {
+  display: grid;
+  grid-template-columns: 5.75rem minmax(0, 1fr) 2rem;
+  align-items: center;
+  gap: 10px;
+}
+.gear-tone .astryx-progress-bar > :first-child {
+  display: contents;
+}
+.gear-tone .astryx-progress-bar > :first-child > * {
+  font: 500 1rem/1.2 var(--roadie-hand);
+}
+.gear-tone .astryx-progress-bar > :first-child > :first-child {
+  color: var(--color-text-secondary);
+}
+.gear-tone .astryx-progress-bar > :first-child > :last-child {
+  order: 3;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.gear-finishes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-secondary);
+}
+.gear-finishes > div {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  font: 400 var(--text-supporting-size) / var(--text-supporting-leading) var(--font-family-body);
+}
+.gear-finishes strong {
+  color: var(--color-text-primary);
+  font: 500 1.125rem/1.25 var(--font-family-body);
+}
+.gear-finishes button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-element-md);
+  height: var(--size-element-md);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.gear-drop {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--color-text-primary) 24%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 38% 34%, var(--lit), var(--lacquer) 32%, var(--edge-tone) 88%);
+}
+.gear-drop .icon {
+  color: var(--color-on-dark);
+  filter: drop-shadow(0 1px 2px rgb(11 13 13));
+}
+.gear-finishes [aria-pressed='true'] > .gear-drop {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 3px;
+}
+.gear-finish-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-secondary);
+  font: 400 var(--text-supporting-size) / var(--text-supporting-leading) var(--font-family-body);
+  list-style: none;
+}
+.gear-finish-names li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gear-finish-names .gear-drop {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------------------------------------------------------------- one among others */
+.gear-card {
+  padding-top: 20px;
+}
+.gear-card .gear-amp {
+  max-width: 260px;
+}
+
+@media (forced-colors: active) {
+  .gear-drop {
+    forced-color-adjust: none;
+  }
+}

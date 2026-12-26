@@ -1,6 +1,6 @@
 # Roadie and Sound design
 
-Tap **Roadie** in the corner of Play, Arrange or Mix, or press `S`. Ask a question such as “How do I loop?” to search this guide on your device. This works without a model, account or key. Close the panel with Escape or tap Roadie again.
+Tap **Roadie** in the corner of Play, Arrange or Mix, or press `S`. Ask a question such as “How do I loop?” to search this guide on your device. This works without a model, account or key. On desktop screens, tap **Float** (or double-click the header) to drag Roadie freely, resize it from the bottom-right grip, or snap it near the left or right edge to dock; the desktop app also offers a pop-out OS window. Close the panel with Escape or tap Roadie again.
 
 Roadie is the guitar pick beside that word. It looks glad when it has changed something, and nods while your song plays. In the browser app, tap the large pick in the panel to choose its shape and colour. Your choice stays on this device.
 
@@ -37,7 +37,19 @@ To request a tone for a song missing from [Which song?](song-tones.md#a-song-tha
 
 ## Choose who answers
 
-On first use, pick which language-model service should answer. You bring your own API key or run a local model on your computer.
+On first use, either **sign in with your own subscription** or pick an API-key / local model service.
+
+### Sign in with your subscription (no API key, no terminal)
+
+Open **Sound design → Sign in with your subscription** to use your existing **Antigravity**, **Claude**, or **ChatGPT** account via its official local CLI — Roadie never sees, copies, or stores your OAuth tokens.
+
+- **Desktop app:** Click **Sign in** beside a provider to open browser OAuth or show a copyable one-time device code, then pick a model and click **Use for Sound design**. Switch on **Allow browser sign-in bridge** to let Roadie Web (GitHub Pages, localhost, or any self-hosted deployment) pair securely over `127.0.0.1:47621` with PKCE + a matching code.
+- **Browser app:** Click **Pair with this computer**, confirm the matching code in the approval card, and design sounds over live **AG-UI** streams with interactive **Amp** and **Pedal** cards.
+- **Phone or no Desktop app:** Copy a ready-made prompt into the Antigravity, Claude, or ChatGPT app, then paste the JSON reply back to build, loudness-level, and tune the sound with interactive **Amp** and **Pedal** cards.
+
+See [Subscription bridge, AG-UI, and MCP Apps cards](../develop/subscription-bridge.md) for the open protocol and self-hosting guide.
+
+### API keys and local models
 
 | Service | What you need |
 |---|---|
@@ -56,8 +68,8 @@ Paid APIs bill per request; set a monthly spend cap in your provider dashboard.
 
 ## Your key
 
-- **Desktop app**: stores keys in your operating system's credential store — Windows Credential Manager, macOS Keychain, or Linux Secret Service (on Linux systems without a keyring, keys stay in memory only until Roadie closes).
-- **Browser app**: holds keys in memory only until you close the tab. On the public `github.io` site persistent storage is intentionally disabled because sibling pages on the same origin domain share browser storage. When self-hosted on your own origin, an optional **Remember on this computer** switch stores the key in browser storage without encryption — use the desktop app for routine API-key use.
+- **Desktop app & paired browser (`API Key Vault`):** stores keys directly in your operating system's credential store — Windows Credential Manager, macOS Keychain, or Linux Secret Service (on Linux systems without a keyring, keys stay in memory only until Roadie closes). Raw keys are never sent back to the browser page. You can also store keys from stdin with `roadie --set-key <claude|openai|gemini|openrouter> --verify`, check status with `roadie --check-setup`, and wire up local MCP apps with `roadie --connect-mcp all`.
+- **Standalone browser app:** when the desktop bridge is not running, **Sign in & API Key Vault** lets you encrypt Claude and OpenAI keys locally in your browser using `PBKDF2-SHA256` (310,000 iterations) and `AES-256-GCM` with a passphrase you choose. Keys are never written in plain text and load into memory only while the tab stays open. On public shared domains such as `github.io`, vault ciphertext and pairing tokens are kept in `sessionStorage` rather than `localStorage`.
 - Keys are sent exclusively to the provider you selected and are never written into `.roadie.json` songs, `.rhsound.json` sounds, `.rhprofile.json` profiles or preferences.
 
 ## What has not been tried
