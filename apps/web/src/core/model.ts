@@ -4,15 +4,18 @@
  */
 export type { Action } from './types/Action';
 export type { AmpKind } from './types/AmpKind';
+export type { AmpMod } from './types/AmpMod';
 export type { Bypass } from './types/Bypass';
 export type { CabKind } from './types/CabKind';
 export type { Catalog } from './types/Catalog';
 export type { Category } from './types/Category';
 export type { Cleanup } from './types/Cleanup';
+export type { CompKind } from './types/CompKind';
 export type { Cycle } from './types/Cycle';
 export type { Dirt } from './types/Dirt';
 export type { DirtKind } from './types/DirtKind';
 export type { DrumParams } from './types/DrumParams';
+export type { EchoKind } from './types/EchoKind';
 export type { ElectricParams } from './types/ElectricParams';
 export type { EngineCmd } from './types/EngineCmd';
 export type { EngineEvent } from './types/EngineEvent';
@@ -53,6 +56,7 @@ export type { SeqEvent } from './types/SeqEvent';
 export type { SessionView } from './types/SessionView';
 export type { Shape } from './types/Shape';
 export type { SongTone } from './types/SongTone';
+export type { SpaceKind } from './types/SpaceKind';
 export type { Station } from './types/Station';
 export type { StationRole } from './types/StationRole';
 export type { StationSound } from './types/StationSound';

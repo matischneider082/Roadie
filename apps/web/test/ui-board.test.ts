@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AmpKind, CabKind, MicKind, Patch, PickupKind, SessionView } from '../src/core/model';
 import { SessionCore } from '../src/core/session';
 import type { Bypass } from '../src/core/types/Bypass';
-import { AMPS, CABS, DIRTS, kindOf, MICS, MOTIONS, PICKUPS } from '../src/ui/board/kinds';
-import { heat, MACRO, PEDALS, pressed, resolvedCab, switchedOff, withAmp, withCab, withDirt, withMic, withMotion } from '../src/ui/board/pedals';
+import { AMPS, AMP_MODS, CABS, COMPS, DIRTS, ECHOES, kindOf, MICS, MOTIONS, PICKUPS, SPACES } from '../src/ui/board/kinds';
+import { heat, MACRO, PEDALS, pressed, resolvedCab, switchedOff, withAmp, withCab, withDirt, withMic, withMode, withMotion, withRoute, signalPath } from '../src/ui/board/pedals';
 import { SoundEdit } from '../src/ui/board/soundEdit';
 import { identify, isPlaying, voiceChoices, withVoice } from '../src/ui/board/voices';
 import { arc, onDial } from '../src/ui/controls/dial';
@@ -96,7 +96,23 @@ describe('what can stand in a place', () => {
       at.dispatch({ type: 'setSound', track, patch: withMotion(at.sound, value) });
       expect(at.sound.motion).toBe(value);
     }
-    for (const kind of [...DIRTS, ...AMPS, ...CABS, ...MICS, ...PICKUPS, ...MOTIONS]) {
+    // Exercise each new picker through session sanitation and the WASM model boundary.
+    for (const [key, choices] of [
+      ['ampMod', AMP_MODS], ['comp', COMPS], ['echoKind', ECHOES], ['spaceKind', SPACES],
+    ] as const) {
+      for (const { value } of choices) {
+        at.dispatch({ type: 'setSound', track, patch: withMode(at.sound, key, value) });
+        expect(at.sound.shape[key]).toBe(value);
+      }
+    }
+    // Moving the time effects must leave all footswitches untouched.
+    const before = at.sound;
+    at.dispatch({ type: 'setSound', track, patch: withRoute(before) });
+    expect(at.sound.shape.preEcho).toBe(!before.shape.preEcho);
+    expect(at.sound.bypass).toEqual(before.bypass);
+    expect(signalPath(true)).toContain('Echo → Space → Amp');
+    expect(signalPath(false)).toContain('Amp → Motion → Echo → Space');
+    for (const kind of [...DIRTS, ...AMPS, ...CABS, ...MICS, ...PICKUPS, ...MOTIONS, ...COMPS, ...AMP_MODS, ...ECHOES, ...SPACES]) {
       expect(kind.name).toBeTruthy();
       expect(kind.about).toMatch(/\.$/);
     }

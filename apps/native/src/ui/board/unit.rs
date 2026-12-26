@@ -17,8 +17,6 @@ use eframe::egui::{
 
 /// The head of a unit.
 pub enum Look<'a> {
-    /// Always the same thing.
-    Plain(&'a str),
     /// Custom header drawn by the caller (e.g. Amp head, cab, and mic pickers).
     Custom,
     /// The name of the unit, and what stands there now, which can be exchanged.
@@ -57,28 +55,14 @@ pub fn ring(unit: Rect) -> Pos2 {
     pos2(unit.left() + 24.0, unit.bottom() - FOOT / 2.0)
 }
 
+/// Keep the model picker separate from the footswitch so either can be used independently.
 pub fn show(ui: &Ui, rect: Rect, look: Look, foot: Foot) -> Taps {
+    // Reserve the switch area before placing the model name above it.
     let on = !matches!(foot, Foot::Switch { on: false, .. });
     let low = rect.with_min_y(rect.bottom() - FOOT);
     let (foot, starts) = footer(ui, low, ring(rect), foot);
     let head = rect.with_max_y(rect.top() + HEAD);
     let head = match look {
-        Look::Plain(name) => {
-            let ink = if on { theme::IVORY } else { theme::QUIET };
-            let at = pos2(head.left(), head.top() + NAME);
-            let room = head.width() + 10.0;
-            let font = fitting(ui, name, room);
-            line(
-                ui.painter(),
-                at,
-                Align2::LEFT_CENTER,
-                name,
-                &font,
-                ink,
-                room,
-            );
-            false
-        }
         Look::Custom => false,
         Look::Kind(name, kind) => kind_button(ui, head, name, name, kind, on),
         Look::Both(name, kind, second) => {
@@ -111,8 +95,8 @@ fn fitting(ui: &Ui, text: &str, room: f32) -> FontId {
 /// What stands there, under the quiet name of the unit. Opens the menu with everything else that could.
 fn kind_button(ui: &Ui, rect: Rect, name: &str, says: &str, kind: &str, on: bool) -> bool {
     let id = ui.unique_id().with(("kind of", rect.left() as i32));
-    // A narrow unit reaches into the space beside it.
-    let room = rect.width().max(96.0) + 12.0;
+    // Reserve both hit margins inside the 26 px gap between neighbouring pickers.
+    let room = rect.width() + 5.0;
     let painter = ui.painter();
     let font = fitting(ui, kind, room - 20.0);
     let wide = line_width(painter, kind, &font).min(room - 20.0) + 20.0;

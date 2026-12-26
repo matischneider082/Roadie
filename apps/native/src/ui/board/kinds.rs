@@ -1,6 +1,9 @@
 //! What can stand in each place of the pedalboard, in plain words. The web app uses the same ones.
 
-use rh_model::{AmpKind, CabKind, DirtKind, MicKind, MotionKind, PickupKind};
+use rh_model::{
+    AmpKind, AmpMod, CabKind, CompKind, DirtKind, EchoKind, MicKind, MotionKind, PickupKind,
+    SpaceKind,
+};
 
 pub struct Kind<T: 'static> {
     pub value: T,
@@ -14,7 +17,7 @@ const fn kind<T>(value: T, name: &'static str, about: &'static str) -> Kind<T> {
 }
 
 /// The first of each list is the empty place.
-pub const DIRTS: [Kind<DirtKind>; 4] = [
+pub const DIRTS: [Kind<DirtKind>; 8] = [
     kind(
         DirtKind::None,
         "No dirt",
@@ -31,6 +34,109 @@ pub const DIRTS: [Kind<DirtKind>; 4] = [
         "Tight and even, for riffs and long lead notes.",
     ),
     kind(DirtKind::Fuzz, "Fuzz", "Thick, woolly and wild."),
+    kind(
+        DirtKind::Boost,
+        "Boost",
+        "Nudge the front of the amp with a bright, clean lift.",
+    ),
+    kind(
+        DirtKind::Transparent,
+        "Clear drive",
+        "Blend clean strings with a focused midrange push.",
+    ),
+    kind(
+        DirtKind::Rodent,
+        "Ratchet",
+        "Hard clipping with a reverse tone control. Turn up to darken.",
+    ),
+    kind(
+        DirtKind::OctaveFuzz,
+        "Octave fuzz",
+        "Fuzz with an octave above each note.",
+    ),
+];
+
+/// Choose how the head is driven without changing its cabinet.
+pub const AMP_MODS: [Kind<AmpMod>; 3] = [
+    kind(AmpMod::Stock, "Stock", "Use the original head circuit."),
+    kind(
+        AmpMod::PreampBoost,
+        "Boost",
+        "Push the input for extra bite.",
+    ),
+    kind(
+        AmpMod::HotRod,
+        "Hot rod",
+        "Cascade the gain stages for a thicker sustain.",
+    ),
+];
+
+/// Choose the response of the leveler to each attack.
+pub const COMPS: [Kind<CompKind>; 3] = [
+    kind(
+        CompKind::Optical,
+        "Optical",
+        "Let the attack through and ride the tail slowly.",
+    ),
+    kind(
+        CompKind::Fet,
+        "FET",
+        "Catch sharp peaks and add a trace of grit.",
+    ),
+    kind(
+        CompKind::Stomp,
+        "Stomp",
+        "Even the pick attack and draw out the sustain.",
+    ),
+];
+
+/// Choose the colour and direction of the repeats.
+pub const ECHOES: [Kind<EchoKind>; 4] = [
+    kind(
+        EchoKind::Tape,
+        "Tape",
+        "Warm repeats bounce across the stereo field.",
+    ),
+    kind(
+        EchoKind::Analog,
+        "Analog",
+        "Dark repeats with a drifting clock.",
+    ),
+    kind(
+        EchoKind::Digital,
+        "Digital",
+        "Clear repeats locked to the beat.",
+    ),
+    kind(
+        EchoKind::Reverse,
+        "Reverse",
+        "Overlapping backwards swells.",
+    ),
+];
+
+/// Choose the tank behind the room reflections.
+pub const SPACES: [Kind<SpaceKind>; 5] = [
+    kind(
+        SpaceKind::Studio,
+        "Studio",
+        "Wooden reflections with a chamber behind them.",
+    ),
+    kind(
+        SpaceKind::Spring,
+        "Spring",
+        "Metallic ripples on the attack.",
+    ),
+    kind(SpaceKind::Plate, "Plate", "A bright, dense studio tail."),
+    kind(
+        SpaceKind::Hall,
+        "Hall",
+        "A long, slowly moving concert space.",
+    ),
+    kind(
+        SpaceKind::Shimmer,
+        "Shimmer",
+        "An octave rises through the reverb.",
+    ),
 ];
 
 /// All nineteen amplifier heads in canonical contract order with trademark-safe player labels.
@@ -276,7 +382,7 @@ pub const PICKUPS: [Kind<PickupKind>; 9] = [
     ),
 ];
 
-pub const MOTIONS: [Kind<MotionKind>; 8] = [
+pub const MOTIONS: [Kind<MotionKind>; 10] = [
     kind(MotionKind::None, "No motion", "The sound stands still."),
     kind(MotionKind::Tremolo, "Tremolo", "The volume pulses."),
     kind(MotionKind::AutoPan, "Auto-pan", "Swings from side to side."),
@@ -301,6 +407,16 @@ pub const MOTIONS: [Kind<MotionKind>; 8] = [
         "Wah",
         "Opens like a vowel with every pluck. Funky.",
     ),
+    kind(
+        MotionKind::Vibrato,
+        "Vibrato",
+        "Bend the pitch gently without adding a dry copy.",
+    ),
+    kind(
+        MotionKind::MicroPitch,
+        "Detune",
+        "Double the part with opposite fine pitch shifts.",
+    ),
 ];
 
 /// The name of what stands there.
@@ -324,9 +440,10 @@ mod tests {
             PICKUPS.len(),
             MOTIONS.len(),
         ];
-        assert_eq!(all, [4, 19, 16, 6, 9, 8]);
+        assert_eq!(all, [8, 19, 16, 6, 9, 10]);
         match DirtKind::None {
             DirtKind::None | DirtKind::Overdrive | DirtKind::Distortion | DirtKind::Fuzz => {}
+            DirtKind::Boost | DirtKind::Transparent | DirtKind::Rodent | DirtKind::OctaveFuzz => {}
         }
         match AmpKind::None {
             AmpKind::None | AmpKind::Suitcase | AmpKind::Tweed | AmpKind::Clean => {}
@@ -355,7 +472,10 @@ mod tests {
         match MotionKind::None {
             MotionKind::None | MotionKind::Tremolo | MotionKind::AutoPan => {}
             MotionKind::Chorus | MotionKind::Rotary | MotionKind::Phaser => {}
-            MotionKind::Flanger | MotionKind::Wah => {}
+            MotionKind::Flanger
+            | MotionKind::Wah
+            | MotionKind::Vibrato
+            | MotionKind::MicroPitch => {}
         }
         assert_eq!(name_of(&AMPS, &AmpKind::Tweed), "Tweed");
         assert_eq!(name_of(&AMPS, &AmpKind::Plexi), "Amber hall");

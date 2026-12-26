@@ -8,8 +8,9 @@
 //! depth and width. After some 15 ms the echoes are too many to draw, and a short, dense network
 //! carries on and dies within a third of a second.
 
-use super::parts::{add_echo, flush, OnePole};
+use super::parts::{add_echo, flush, sin_turn, soft, Line, OnePole, Phase};
 use super::smooth::Smooth;
+use rh_model::SpaceKind;
 use std::f32::consts::FRAC_1_SQRT_2;
 
 type Place = [f32; 3];
@@ -46,6 +47,9 @@ struct Echo {
 }
 
 pub struct Room {
+    // Keep room reflections and the Space return independently adjustable.
+    depth: Smooth,
+    local: bool,
     wet: Smooth,
     dry: Smooth,
     /// Whether new sound comes in, and how much of it just now. What is in the room rings out.
@@ -72,10 +76,18 @@ pub struct Room {
 impl Room {
     /// `amount` is 0..=1. At 0 there is nothing to build.
     pub fn new(sample_rate: f32, amount: f32) -> Option<Self> {
+        Self::with_kind(sample_rate, amount, SpaceKind::Studio, false)
+    }
+
+    /// A pre-amp send must return locally so the amplifier can colour its tail.
+    pub fn with_kind(sample_rate: f32, amount: f32, kind: SpaceKind, pre: bool) -> Option<Self> {
+        // Only the stock post-amp studio shares the mixer's chamber.
+        let local = pre || kind != SpaceKind::Studio;
         let amount = amount.clamp(0.0, 1.0);
-        if amount == 0.0 {
+        if amount == 0.0 && !local {
             return None;
         }
+        // Draw early paths off-thread so processing only follows prepared taps.
         let mut drawn = Vec::new();
         let mut ranges = [[[(0, 0); BOUNCES]; 2]; 2];
         for (ear, by_source) in ranges.iter_mut().enumerate() {
@@ -94,8 +106,10 @@ impl Room {
         drawn.iter_mut().for_each(|e| e.gain *= scale);
         let longest = drawn.iter().map(|e| e.delay).max().unwrap_or(0);
         let slots = (longest + PART + 1).next_power_of_two();
-        let tail = (Self::TAIL_SECS * sample_rate) as usize;
+        let tail = (Self::tail_secs(kind, pre) * sample_rate) as usize;
         let mut room = Self {
+            local,
+            depth: Smooth::new(sample_rate, 0.04, 0.0),
             wet: Smooth::new(sample_rate, 0.012, 0.0),
             dry: Smooth::new(sample_rate, 0.006, 1.0),
             fed: true,
@@ -112,7 +126,7 @@ impl Room {
             dull_coef: DULL_HZ.map(|hz| OnePole::coef(sample_rate, hz)),
             floor: Default::default(),
             floor_coef: OnePole::coef(sample_rate, 95.0),
-            late: Late::new(sample_rate),
+            late: Late::new(sample_rate, kind, local),
         };
         room.set(amount, true);
         room.settle();
@@ -122,17 +136,36 @@ impl Room {
     /// Change the amount, or switch it `on` or off. Switched off, the direct sound is untouched and
     /// what is still in the room rings out.
     pub fn set(&mut self, amount: f32, on: bool) {
+        // Power-match the direct path to both independent returns.
+        let depth = self.depth.target();
         let wet = 0.72 * amount.clamp(0.0, 1.0).powf(0.85);
-        self.fed = on && wet > 0.0;
+        self.fed = on && (wet > 0.0 || depth > 0.0);
         if on {
             self.wet.set(wet);
         }
         let dry = if self.fed {
-            1.0 / (1.0 + wet * wet).sqrt()
+            1.0 / (1.0 + wet * wet + depth * depth).sqrt()
         } else {
             1.0
         };
         self.dry.set(dry);
+    }
+
+    /// Set the local tank return without affecting Studio's shared post-amp chamber.
+    pub fn space(&mut self, depth: f32, amount: f32, on: bool) {
+        if self.local {
+            self.depth.set(0.6 * depth.clamp(0.0, 1.0));
+        }
+        self.set(amount, on);
+    }
+
+    /// Bound silent processing by the selected tank's longest audible decay.
+    pub fn tail_secs(kind: SpaceKind, pre: bool) -> f32 {
+        match kind {
+            SpaceKind::Studio if !pre => Self::TAIL_SECS,
+            SpaceKind::Spring | SpaceKind::Plate | SpaceKind::Studio => 3.6,
+            SpaceKind::Hall | SpaceKind::Shimmer => 7.0,
+        }
     }
 
     /// Come in while something sounds: begin with the direct sound alone.
@@ -143,6 +176,7 @@ impl Room {
 
     /// Finish pending changes at once. Only for use in silence.
     pub fn settle(&mut self) {
+        self.depth.snap();
         self.wet.snap();
         self.dry.snap();
         self.feed = self.fed as u8 as f32;
@@ -175,6 +209,7 @@ impl Room {
         }
     }
 
+    /// Return each reflection and late field with its own smoothed gain.
     fn process_part(&mut self, l: &mut [f32], r: &mut [f32]) {
         let n = l.len();
         let step = if self.fed {
@@ -194,14 +229,20 @@ impl Room {
         }
         self.at = (self.at + n) & self.mask;
         for (i, (a, b)) in l.iter_mut().zip(r).enumerate() {
+            // Share the late field between near reflections and the longer Space return.
+            let depth = self.depth.tick();
             let early = [early[0][i], early[1][i]];
             let late = self.late.tick(early);
             let (wet, dry) = (self.wet.tick(), self.dry.tick());
             for (c, x) in [a, b].into_iter().enumerate() {
                 // The room does not boom: what the walls add below the voice only muddies.
-                let echo = self.floor[c].high(early[c] + LATE_SHARE * late[c], self.floor_coef);
-                // Switched off, the direct sound is back at full level while the echoes still ring.
-                *x = (*x + echo * wet) * dry;
+                let echo = early[c] + LATE_SHARE * late[c];
+                let return_level = if self.local {
+                    self.floor[c].high(echo * wet + late[c] * depth, self.floor_coef)
+                } else {
+                    self.floor[c].high(echo, self.floor_coef) * wet
+                };
+                *x = (*x + return_level) * dry;
             }
         }
     }
@@ -229,6 +270,25 @@ impl Room {
         self.dull = Default::default();
         self.floor = Default::default();
         self.late.clear();
+    }
+}
+
+impl super::swap::Part for Box<Room> {
+    /// Render the prepared room while another tank may be fading out.
+    fn play(&mut self, l: &mut [f32], r: &mut [f32], _: &[f32]) {
+        self.process(l, r);
+    }
+    /// Amount and bypass can change without throwing away the current tail.
+    fn follow(&mut self, other: &Self) -> bool {
+        self.late.kind == other.late.kind
+    }
+    /// Finish silent changes before a new note.
+    fn settle(&mut self) {
+        self.as_mut().settle();
+    }
+    /// Remove all tank energy after a kill.
+    fn clear(&mut self) {
+        self.as_mut().clear();
     }
 }
 
@@ -277,50 +337,123 @@ fn draw(sample_rate: f32, source: Place, mic: Place) -> Vec<(usize, Echo)> {
 
 /// Four short lines that feed each other: the blur after the drawn echoes.
 struct Late {
-    lines: [Box<[f32]>; LINES],
-    at: [usize; LINES],
+    kind: SpaceKind,
+    lines: [Line; LINES],
+    delay: [usize; LINES],
     gain: [f32; LINES],
     dull: [OnePole; LINES],
     dull_coef: f32,
+    diffusion: [[f32; 12]; 2],
+    phase: Phase,
+    rate: f32,
+    shift: Option<Line>,
 }
 
 impl Late {
-    fn new(sample_rate: f32) -> Self {
-        let lengths = LINE_MS.map(|ms| ((ms * 0.001 * sample_rate) as usize).max(1) | 1);
+    /// Tune independent tank lengths, decay time and damping before audio starts.
+    fn new(rate: f32, kind: SpaceKind, local: bool) -> Self {
+        // Incommensurate lengths spread resonances while the short spring stays metallic.
+        let (ms, secs, hz) = match kind {
+            SpaceKind::Studio if !local => (LINE_MS, LATE_SECS, LATE_HZ),
+            SpaceKind::Studio => ([19.3, 22.1, 27.7, 32.3], 1.6, 4100.0),
+            SpaceKind::Spring => ([17.3, 19.7, 31.1, 37.7], 1.8, 4700.0),
+            SpaceKind::Plate => ([6.7, 8.9, 11.3, 14.9], 1.85, 9500.0),
+            SpaceKind::Hall => ([31.7, 39.3, 49.1, 57.7], 3.8, 3900.0),
+            SpaceKind::Shimmer => ([27.1, 35.9, 43.7, 51.1], 4.0, 6500.0),
+        };
+        // Read before writing, so the newest tap already accounts for one frame.
+        let lengths = ms.map(|ms| ((ms * 0.001 * rate) as usize).max(1) | 1);
         Self {
-            lines: lengths.map(|n| vec![0.0; n].into_boxed_slice()),
-            at: [0; LINES],
-            gain: lengths.map(|n| 10f32.powf(-3.0 * n as f32 / (LATE_SECS * sample_rate))),
+            kind,
+            rate,
+            phase: Phase::default(),
+            lines: lengths.map(|n| Line::new(n + (rate * 0.001) as usize)),
+            delay: lengths.map(|n| n - 1),
+            gain: lengths.map(|n| 10f32.powf(-3.0 * n as f32 / (secs * rate))),
             dull: Default::default(),
-            dull_coef: OnePole::coef(sample_rate, LATE_HZ),
+            dull_coef: OnePole::coef(rate, hz),
+            diffusion: Default::default(),
+            shift: (kind == SpaceKind::Shimmer).then(|| Line::new((rate * 0.04) as usize + 3)),
         }
     }
 
-    #[inline]
-    fn tick(&mut self, x: [f32; 2]) -> [f32; 2] {
-        let mut v = [0.0; LINES];
-        for i in 0..LINES {
-            let old = self.lines[i][self.at[i]];
-            v[i] = self.dull[i].low(old, self.dull_coef) * self.gain[i];
+    /// Disperse each attack with all-pass sections, bending spring delay very slightly.
+    fn diffuse(&mut self, x: &mut [f32; 2]) {
+        // Alternating polarity spreads plate energy across the band.
+        let spring = self.kind == SpaceKind::Spring;
+        let k = if spring {
+            0.83 + 0.012 * sin_turn(self.phase.step(2.1 / self.rate))
+        } else {
+            0.61
+        };
+        for (sample, stages) in x.iter_mut().zip(&mut self.diffusion) {
+            for (i, z) in stages.iter_mut().enumerate() {
+                // A lossless first-order section changes phase without boosting a resonance.
+                let a = if spring || i % 2 == 0 { k } else { -k };
+                let y = *z - a * *sample;
+                *z = flush(*sample + a * y);
+                *sample = y;
+            }
         }
+    }
+
+    /// Mix the four lines with an orthogonal reflection so each pass loses energy.
+    #[inline]
+    fn tick(&mut self, mut x: [f32; 2]) -> [f32; 2] {
+        if matches!(self.kind, SpaceKind::Spring | SpaceKind::Plate) {
+            self.diffuse(&mut x);
+        }
+        // Offset the hall taps in quadrature to avoid a common periodic pitch change.
+        let mut v = [0.0; LINES];
+        if self.kind == SpaceKind::Hall {
+            self.phase.step(0.43 / self.rate);
+        }
+        for (i, value) in v.iter_mut().enumerate() {
+            // Integer reads keep the original studio response exactly aligned.
+            let old = if self.kind == SpaceKind::Hall {
+                self.lines[i].read(
+                    self.delay[i] as f32
+                        + 0.00065 * self.rate * sin_turn(self.phase.0 + i as f32 * 0.25),
+                )
+            } else {
+                self.lines[i].tap(self.delay[i])
+            };
+            *value = self.dull[i].low(old, self.dull_coef) * self.gain[i];
+        }
+        if let Some(line) = &mut self.shift {
+            // Decreasing delay at one sample per sample gives a doubled playback rate.
+            let span = self.rate * 0.04;
+            line.push(v[0]);
+            let up = super::grains(self.phase.step(span.recip()), span + 2.0, -span, |d| {
+                line.read(d)
+            });
+            v[0] = 0.68 * v[0] + 0.32 * up;
+        }
+        // Decorrelate the return before feeding the tank back through the reflection.
         let out = [
             (v[0] + v[1] - v[2] + v[3]) * FRAC_1_SQRT_2,
             (v[0] - v[1] + v[2] + v[3]) * FRAC_1_SQRT_2,
         ];
         let half = 0.5 * (v[0] + v[1] + v[2] + v[3]);
-        for i in 0..LINES {
-            let input = if i % 2 == 0 { x[0] } else { x[1] };
-            self.lines[i][self.at[i]] = flush(input * 0.5 + v[i] - half);
-            self.at[i] += 1;
-            if self.at[i] == self.lines[i].len() {
-                self.at[i] = 0;
-            }
+        for (i, line) in self.lines.iter_mut().enumerate() {
+            // Bound the pitch-shifted loop even for sustained full-scale input.
+            let next = x[i % 2] * 0.5 + v[i] - half;
+            line.push(flush(if self.shift.is_some() {
+                soft(next)
+            } else {
+                next
+            }));
         }
         out
     }
 
+    /// Empty every delayed path together to prevent an old octave from resurfacing.
     fn clear(&mut self) {
-        self.lines.iter_mut().for_each(|l| l.fill(0.0));
+        self.lines.iter_mut().for_each(Line::clear);
+        if let Some(shift) = &mut self.shift {
+            shift.clear();
+        }
+        self.diffusion = Default::default();
         self.dull = Default::default();
     }
 }

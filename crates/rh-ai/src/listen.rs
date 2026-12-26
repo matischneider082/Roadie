@@ -627,9 +627,13 @@ fn level_to(patch: &mut Patch, target: f32) -> Result<(), String> {
 
 /// Whether a dB of gain is a dB of loudness, so there is no need to listen again.
 fn linear(patch: &Patch) -> bool {
+    // Gate, clipping and the octave feedback limiter can change dynamics even with no amp.
     let [_, drive, _, _, echo, _] = patch.macros;
     drive == 0.0
         && echo == 0.0
+        && patch.shape.gate == 0.0
+        && (patch.dirt.kind == rh_model::DirtKind::None || patch.bypass.dirt)
+        && patch.shape.space_kind != rh_model::SpaceKind::Shimmer
         && patch.shape.amp == AmpKind::None
         && matches!(patch.shape.cab, CabKind::Matched | CabKind::Direct)
         && patch.shape.squash == 0.0

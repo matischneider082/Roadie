@@ -20,7 +20,7 @@ interface Footswitch {
   macro?: number;
 }
 
-/** In the order of the signal, which is also that of the keys 1 to 6 and of the learned footswitches. */
+/** Fixed positions for keys 1 to 6 and learned switches, even when the signal order changes. */
 export const PEDALS: readonly Footswitch[] = [
   { pedal: 'leveler', name: 'Leveler', command: 'stomp1' },
   { pedal: 'dirt', name: 'Dirt', command: 'stomp2' },
@@ -62,6 +62,7 @@ export const withDirt = (sound: Patch, kind: Patch['dirt']['kind']): Patch => ({
   dirt: { ...sound.dirt, kind },
   bypass: { ...sound.bypass, dirt: false },
 });
+/** Swap the head without disturbing the cabinet or chosen circuit. */
 export const withAmp = (sound: Patch, amp: Patch['shape']['amp']): Patch => ({
   ...sound,
   shape: { ...sound.shape, amp },
@@ -106,6 +107,26 @@ const MATCHED_CAB: Record<AmpKind, CabKind> = {
 /** Resolve `matched` to the head's default cabinet so the UI knows when `direct` mutes the mic. */
 export const resolvedCab = (shape: Pick<Patch['shape'], 'amp' | 'cab'>): CabKind =>
   shape.cab === 'matched' ? MATCHED_CAB[shape.amp] : shape.cab;
+/** Select a circuit and make quiet effects audible without resetting a working mix. */
+export function withMode<K extends 'comp' | 'ampMod' | 'echoKind' | 'spaceKind'>(sound: Patch, key: K, value: Patch['shape'][K]): Patch {
+  // Each mode belongs to an existing switch, so learned footswitches keep their numbering.
+  const pedal = ({ comp: 'leveler', ampMod: 'amp', echoKind: 'echo', spaceKind: 'space' } as const)[key];
+  const shape = { ...sound.shape, [key]: value };
+  const macros = sound.macros.slice() as Patch['macros'];
+  if (pedal === 'leveler' && shape.squash < BARELY) shape.squash = HEARD;
+  if (pedal === 'echo' && macros[MACRO.echo]! < BARELY) macros[MACRO.echo] = HEARD;
+  if (pedal === 'space' && macros[MACRO.space]! < BARELY) macros[MACRO.space] = HEARD;
+  return { ...sound, shape, macros, bypass: { ...sound.bypass, [pedal]: false } };
+}
+
+/** Move both returns together without changing either effect's bypass state. */
+export const withRoute = (sound: Patch): Patch => ({ ...sound, shape: { ...sound.shape, preEcho: !sound.shape.preEcho } });
+
+/** Keep the six footswitch positions fixed while showing the actual audio path. */
+export const signalPath = (pre: boolean): string =>
+  pre ? 'Input → Gate → Leveler → Dirt → Echo → Space → Amp → Motion' : 'Input → Gate → Leveler → Dirt → Amp → Motion → Echo → Space';
+
+/** Start a newly chosen modulator audibly, preserving a nonzero depth. */
 export const withMotion = (sound: Patch, motion: Patch['motion']): Patch => ({
   ...sound,
   motion,

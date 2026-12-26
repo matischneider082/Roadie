@@ -49,10 +49,29 @@ use Kind::*;
 
 pub(crate) const CATEGORIES: &[&str] =
     &["keys", "organ", "guitar", "bass", "pads", "leads", "drums"];
+// Keep picker names aligned with the model so generated patches round-trip through serde.
 pub(crate) const MOTIONS: &[&str] = &[
-    "none", "tremolo", "autoPan", "chorus", "rotary", "phaser", "flanger", "wah",
+    "none",
+    "tremolo",
+    "autoPan",
+    "chorus",
+    "rotary",
+    "phaser",
+    "flanger",
+    "wah",
+    "vibrato",
+    "microPitch",
 ];
-pub(crate) const DIRTS: &[&str] = &["none", "overdrive", "distortion", "fuzz"];
+pub(crate) const DIRTS: &[&str] = &[
+    "none",
+    "overdrive",
+    "distortion",
+    "fuzz",
+    "boost",
+    "transparent",
+    "rodent",
+    "octaveFuzz",
+];
 pub(crate) const AMPS: &[&str] = &[
     "none",
     "suitcase",
@@ -155,18 +174,49 @@ pub(crate) const DIRT: &[Field] = &[
     field(
         "kind",
         Choice(DIRTS),
-        "overdrive warm, cleans up when picked softly; distortion tight and even; fuzz thick and wild",
+        "warm overdrive, tight distortion, thick fuzz, clean boost, transparent mid push, rodent hard clipping or octaveFuzz octave up",
     ),
     field(
         "amount",
         Knob,
         "15 a little hair, 45 crunch, 80 saturated and singing",
     ),
-    field("tone", Knob, "0 dark, 50 neutral, 100 biting"),
+    field("tone", Knob, "0 dark to 100 bright, reversed on rodent"),
 ];
 
+// Describe the same controls for full sounds and partial edits so either can select a rig.
 pub(crate) const SHAPE: &[Field] = &[
     field("amp", Choice(AMPS), "amplifier head the sound goes through"),
+    field(
+        "ampMod",
+        Choice(&["stock", "preampBoost", "hotRod"]),
+        "extra input push or cascaded gain on a modeled head",
+    ),
+    field(
+        "comp",
+        Choice(&["optical", "fet", "stomp"]),
+        "smooth, fast or snappy compression controlled by squash",
+    ),
+    field(
+        "echoKind",
+        Choice(&["tape", "analog", "digital", "reverse"]),
+        "warm, dark drifting, clear or backwards repeats",
+    ),
+    field(
+        "spaceKind",
+        Choice(&["studio", "spring", "plate", "hall", "shimmer"]),
+        "room and reverb character",
+    ),
+    field(
+        "gate",
+        Knob,
+        "input noise threshold before compression, 0 off, 25 gentle, 70 tight",
+    ),
+    field(
+        "preEcho",
+        Switch,
+        "true sends echo and space through the amp, false puts them after motion",
+    ),
     field(
         "cab",
         Choice(CABS),

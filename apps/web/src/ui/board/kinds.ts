@@ -1,5 +1,5 @@
 /** What can stand in each place of the pedalboard, in plain words. */
-import type { AmpKind, CabKind, MicKind, Patch, PickupKind } from '../../core/model';
+import type { AmpKind, AmpMod, CompKind, EchoKind, SpaceKind, CabKind, MicKind, Patch, PickupKind } from '../../core/model';
 
 export interface Kind<T> {
   value: T;
@@ -13,6 +13,41 @@ export const DIRTS: readonly Kind<Patch['dirt']['kind']>[] = [
   { value: 'overdrive', name: 'Overdrive', about: 'Warm. Cleans up when you pick softly.' },
   { value: 'distortion', name: 'Distortion', about: 'Tight and even, for riffs and long lead notes.' },
   { value: 'fuzz', name: 'Fuzz', about: 'Thick, woolly and wild.' },
+  { value: 'boost', name: 'Boost', about: 'Nudge the front of the amp with a bright, clean lift.' },
+  { value: 'transparent', name: 'Clear drive', about: 'Blend clean strings with a focused midrange push.' },
+  { value: 'rodent', name: 'Ratchet', about: 'Hard clipping with a reverse tone control. Turn up to darken.' },
+  { value: 'octaveFuzz', name: 'Octave fuzz', about: 'Fuzz with an octave above each note.' },
+];
+
+/** Choose how the head is driven without changing its cabinet. */
+export const AMP_MODS: readonly Kind<AmpMod>[] = [
+  { value: 'stock', name: 'Stock', about: 'Use the original head circuit.' },
+  { value: 'preampBoost', name: 'Boost', about: 'Push the input for extra bite.' },
+  { value: 'hotRod', name: 'Hot rod', about: 'Cascade the gain stages for a thicker sustain.' },
+];
+
+/** Choose the response of the leveler to each attack. */
+export const COMPS: readonly Kind<CompKind>[] = [
+  { value: 'optical', name: 'Optical', about: 'Let the attack through and ride the tail slowly.' },
+  { value: 'fet', name: 'FET', about: 'Catch sharp peaks and add a trace of grit.' },
+  { value: 'stomp', name: 'Stomp', about: 'Even the pick attack and draw out the sustain.' },
+];
+
+/** Choose the colour and direction of the repeats. */
+export const ECHOES: readonly Kind<EchoKind>[] = [
+  { value: 'tape', name: 'Tape', about: 'Warm repeats bounce across the stereo field.' },
+  { value: 'analog', name: 'Analog', about: 'Dark repeats with a drifting clock.' },
+  { value: 'digital', name: 'Digital', about: 'Clear repeats locked to the beat.' },
+  { value: 'reverse', name: 'Reverse', about: 'Overlapping backwards swells.' },
+];
+
+/** Choose the tank behind the room reflections. */
+export const SPACES: readonly Kind<SpaceKind>[] = [
+  { value: 'studio', name: 'Studio', about: 'Wooden reflections with a chamber behind them.' },
+  { value: 'spring', name: 'Spring', about: 'Metallic ripples on the attack.' },
+  { value: 'plate', name: 'Plate', about: 'A bright, dense studio tail.' },
+  { value: 'hall', name: 'Hall', about: 'A long, slowly moving concert space.' },
+  { value: 'shimmer', name: 'Shimmer', about: 'An octave rises through the reverb.' },
 ];
 
 /** All nineteen amplifier heads in canonical contract order with trademark-safe player labels. */
@@ -90,6 +125,8 @@ export const MOTIONS: readonly Kind<Patch['motion']>[] = [
   { value: 'phaser', name: 'Phaser', about: 'A slow, watery swirl.' },
   { value: 'flanger', name: 'Flanger', about: 'Sweeps like a jet passing over.' },
   { value: 'wah', name: 'Wah', about: 'Opens like a vowel with every pluck. Funky.' },
+  { value: 'vibrato', name: 'Vibrato', about: 'Bend the pitch gently without adding a dry copy.' },
+  { value: 'microPitch', name: 'Detune', about: 'Double the part with opposite fine pitch shifts.' },
 ];
 
 export const kindOf = <T>(kinds: readonly Kind<T>[], value: T): Kind<T> => kinds.find((kind) => kind.value === value) ?? kinds[0]!;

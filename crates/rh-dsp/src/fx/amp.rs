@@ -22,10 +22,52 @@ use super::smooth::Smooth;
 use super::swap::Part;
 use super::tape::Tape;
 use crate::MAX_BLOCK;
-use rh_model::{AmpKind, CabKind};
+use rh_model::{AmpKind, AmpMod, CabKind};
 
 /// Number of evenly spaced Drive calibration knots (`p = i / (STEPS - 1)`).
 pub(crate) const STEPS: usize = 9;
+// Per-head makeup for the two modified circuits at the same Drive knots as Stock.
+#[rustfmt::skip]
+const MOD_LEVELS: [[[f32; STEPS]; 2]; 19] = [
+    // None
+    [[0.0; STEPS]; 2],
+    // Suitcase
+    [[2.1, -1.6, -5.2, -8.5, -11.5, -14.1, -16.2, -17.8, -18.9], [-0.6, -4.0, -7.2, -10.1, -12.6, -14.6, -16.2, -17.4, -18.4]],
+    // Tweed
+    [[-1.4, -5.6, -9.3, -12.3, -14.6, -16.1, -17.2, -17.8, -18.1], [-3.7, -7.4, -10.6, -12.9, -14.6, -15.9, -16.7, -17.2, -17.5]],
+    // Clean
+    [[8.9, 4.4, -0.0, -4.2, -8.1, -11.6, -14.5, -16.7, -18.1], [5.9, 1.5, -2.6, -6.4, -9.8, -12.7, -15.0, -16.7, -17.8]],
+    // Chime
+    [[3.5, -2.5, -7.7, -11.9, -14.6, -16.3, -17.1, -17.5, -17.7], [0.4, -5.0, -9.5, -12.8, -14.8, -16.1, -16.8, -17.1, -17.2]],
+    // Stack
+    [[0.2, -6.3, -11.6, -15.2, -17.3, -18.4, -19.0, -19.2, -19.4], [-2.7, -8.3, -12.5, -15.2, -16.7, -17.7, -18.2, -18.4, -18.5]],
+    // Modern
+    [[4.7, -3.3, -10.2, -14.9, -17.6, -19.1, -19.9, -20.3, -20.5], [1.5, -5.7, -11.1, -14.4, -16.3, -17.6, -18.4, -19.0, -19.3]],
+    // Bass
+    [[5.0, 0.3, -4.2, -8.4, -11.9, -14.8, -16.7, -17.9, -18.7], [2.1, -2.3, -6.5, -10.1, -13.0, -15.1, -16.6, -17.6, -18.2]],
+    // Tape
+    [[0.0; STEPS]; 2],
+    // Radio
+    [[-6.0, -9.0, -11.6, -13.7, -15.2, -16.3, -17.0, -17.5, -17.9], [-8.0, -10.6, -12.7, -14.2, -15.3, -16.1, -16.6, -17.0, -17.3]],
+    // SmallStudio
+    [[0.9, -3.8, -8.1, -11.6, -14.2, -15.8, -16.7, -17.2, -17.6], [-1.7, -6.1, -10.0, -12.8, -14.6, -15.5, -16.1, -16.5, -16.7]],
+    // Plexi
+    [[1.2, -4.0, -8.6, -12.5, -15.2, -17.0, -18.1, -18.7, -19.1], [-1.6, -6.5, -10.7, -13.8, -15.8, -17.0, -17.7, -18.1, -18.4]],
+    // Boutique
+    [[6.6, -0.2, -6.4, -11.6, -15.3, -17.5, -18.7, -19.2, -19.4], [3.2, -3.1, -8.5, -12.7, -15.4, -17.0, -17.9, -18.4, -18.6]],
+    // JazzSolid
+    [[8.4, 5.2, 1.9, -1.3, -4.5, -7.7, -10.9, -14.1, -17.1], [4.4, 1.1, -2.1, -5.2, -8.4, -11.4, -14.4, -17.4, -20.1]],
+    // California
+    [[6.4, -1.5, -8.4, -13.4, -16.5, -18.2, -19.0, -19.4, -19.4], [3.3, -3.9, -9.6, -13.4, -15.7, -17.2, -18.0, -18.4, -18.5]],
+    // BritishHigh
+    [[4.1, -3.2, -9.5, -14.5, -17.8, -19.3, -19.9, -20.1, -20.2], [1.3, -5.2, -10.7, -14.9, -17.5, -18.7, -19.1, -19.3, -19.3]],
+    // Rectifier
+    [[4.9, -3.2, -9.8, -14.2, -16.5, -17.7, -18.2, -18.4, -18.4], [1.8, -5.3, -10.6, -13.8, -15.7, -16.8, -17.3, -17.5, -17.6]],
+    // Stoner
+    [[5.3, -2.5, -9.1, -13.7, -16.3, -17.5, -17.9, -18.0, -18.1], [2.0, -5.1, -10.6, -14.0, -16.0, -16.9, -17.2, -17.3, -17.3]],
+    // Acoustic
+    [[9.2, 6.9, 4.5, 2.1, -0.3, -2.6, -5.0, -7.4, -9.7], [6.0, 3.6, 1.3, -1.1, -3.4, -5.7, -8.1, -10.4, -12.7]],
+];
 /// Transformer core flux low-pass corner at fast rate, in hertz.
 const XFMR_HZ: f32 = 118.0;
 
@@ -181,6 +223,7 @@ impl PowerClass {
 }
 
 /// Optional extra stage ahead of the main clipping stage.
+#[derive(Clone, Copy)]
 struct Boost {
     kind: BoostKind,
     /// Gain at Drive 0 and 1, in decibels.
@@ -192,6 +235,7 @@ struct Boost {
 }
 
 /// Everything that defines one modelled amplifier head.
+#[derive(Clone, Copy)]
 struct Voicing {
     /// Fixed tone shaping ahead of any clipping.
     front: &'static [Eq],
@@ -890,7 +934,7 @@ fn unit(x: f32) -> f32 {
 
 /// Head-only modelled amplifier stage (no speaker load, cone, cabinet curve, or mic).
 pub struct Amp {
-    v: &'static Voicing,
+    v: Voicing,
     push: Smooth,
     front: Curve,
     post: Curve,
@@ -948,7 +992,43 @@ impl Side {
 impl Amp {
     /// Construct a head-only amplifier. Returns `None` for `AmpKind::None` and `AmpKind::Tape`.
     pub fn new(sample_rate: f32, kind: AmpKind, push: f32) -> Option<Self> {
-        let v = voicing(kind)?;
+        Self::with_mod(sample_rate, kind, push, AmpMod::Stock)
+    }
+
+    /// Modify a private copy of the circuit before computing filters and drive curves off-thread.
+    pub fn with_mod(sample_rate: f32, kind: AmpKind, push: f32, circuit: AmpMod) -> Option<Self> {
+        // Preserve every stock coefficient and use 4x oversampling for additional gain stages.
+        let mut v = *voicing(kind)?;
+        if circuit != AmpMod::Stock {
+            // Push the existing input stage or fit a bright preamp ahead of a single-stage head.
+            let hot = circuit == AmpMod::HotRod;
+            v.os = Os::X4;
+            let stage = v.boost.get_or_insert(Boost {
+                kind: if hot {
+                    BoostKind::Valve
+                } else {
+                    BoostKind::Jfet
+                },
+                gain: [0.0; 2],
+                lean: if hot { 0.18 } else { 0.07 },
+                keeps: if hot {
+                    (60.0, 7200.0)
+                } else {
+                    (105.0, 12500.0)
+                },
+            });
+            stage.gain = stage.gain.map(|db| db + if hot { 9.0 } else { 5.0 });
+            if hot {
+                // Lower supply headroom and shift grid bias for an asymmetric, sagging cascade.
+                v.main_rail *= 0.79;
+                v.lean += 0.11;
+                v.sag = (v.sag + 0.13).min(0.55);
+            } else {
+                stage.keeps.0 = stage.keeps.0.max(105.0);
+            }
+            v.level = MOD_LEVELS[head_index(kind)][hot as usize];
+        }
+        // Derive the detector and interstage filters from the modified circuit.
         let sr = valid_rate(sample_rate);
         let fast_rate = sr * v.os.factor();
         let keeps = v.boost.as_ref().map_or((0.0, 1.0), |b| b.keeps);
@@ -961,7 +1041,7 @@ impl Amp {
             now: Setting::default(),
             twice: Twice::default(),
             quad: Quad::default(),
-            edges_hit: hits(v),
+            edges_hit: hits(&v),
             gate: Gate::new(sr),
             has_gate,
             sides: [Side::default(); 2],
@@ -1011,7 +1091,7 @@ impl Amp {
         self.post.clear();
         self.twice = Twice::default();
         self.quad = Quad::default();
-        self.edges_hit = hits(self.v);
+        self.edges_hit = hits(&self.v);
         self.gate.clear();
         self.sides.iter_mut().for_each(Side::clear);
         (self.load, self.lean_env) = (0.0, 0.0);
@@ -1083,7 +1163,7 @@ impl Amp {
     /// Run boost, main gain, coupling, power stage, transformer, DC cut, and gate for one PART chunk.
     #[inline]
     fn valves(&mut self, before: &Setting, l: &mut [f32], r: &mut [f32]) {
-        let (v, n) = (self.v, l.len());
+        let (v, n) = (&self.v, l.len());
         let peak = loudest(l).max(loudest(r));
         let grid = if v.boost.is_some() {
             soft(soft(peak * self.now.boost) * self.now.gain)
@@ -1335,6 +1415,7 @@ impl AdapterTrim {
 /// Complete front-end head: plain `Drive`, `Tape`, or any of the 17 modelled `Amp` heads.
 pub(crate) struct Front {
     kind: AmpKind,
+    circuit: AmpMod,
     body: Body,
 }
 
@@ -1346,10 +1427,22 @@ enum Body {
 
 impl Front {
     /// Construct the front-end head off the audio thread.
+    #[cfg(test)]
     pub(crate) fn new(sample_rate: f32, kind: AmpKind, push: f32) -> Self {
+        Self::with_mod(sample_rate, kind, push, AmpMod::Stock)
+    }
+
+    /// Leave adapters untouched so choosing a circuit cannot reset a running tape or desk.
+    pub(crate) fn with_mod(sample_rate: f32, kind: AmpKind, push: f32, circuit: AmpMod) -> Self {
+        // Normalize the adapter selection before comparing live heads.
+        let circuit = if matches!(kind, AmpKind::None | AmpKind::Tape) {
+            AmpMod::Stock
+        } else {
+            circuit
+        };
         let sr = valid_rate(sample_rate);
         let push = unit(push);
-        let body = match Amp::new(sr, kind, push) {
+        let body = match Amp::with_mod(sr, kind, push, circuit) {
             Some(amp) => Body::Amp(Box::new(amp)),
             None if kind == AmpKind::Tape => Body::Tape(
                 Box::new(Tape::new(sr, push)),
@@ -1360,7 +1453,11 @@ impl Front {
                 AdapterTrim::new(sr, &NONE_LEVEL, push),
             ),
         };
-        Self { kind, body }
+        Self {
+            kind,
+            circuit,
+            body,
+        }
     }
 
     /// Update Drive target for both head and any adapter extra trim.
@@ -1421,9 +1518,9 @@ impl Part for Front {
         self.process(l, r);
     }
 
-    /// Keep head state whenever the head kind is unchanged; Drive is controlled separately.
+    /// Keep the state of the same head and circuit so ordinary Drive edits never reset it.
     fn follow(&mut self, other: &Self) -> bool {
-        self.kind == other.kind
+        self.kind == other.kind && self.circuit == other.circuit
     }
 
     fn settle(&mut self) {
@@ -1638,6 +1735,26 @@ mod tests {
             AmpKind::None => &NONE_LEVEL,
             AmpKind::Tape => &TAPE_LEVEL,
             _ => &voicing(kind).unwrap().level,
+        }
+    }
+
+    // Measure the modified heads against the same four dry guitar parts as Stock.
+    #[test]
+    fn modified_heads_match_dry_guitar() {
+        for kind in MODELLED {
+            for mode in [AmpMod::PreampBoost, AmpMod::HotRod] {
+                // Include a corrected row in failures so circuit changes can be recalibrated.
+                let mut row = MOD_LEVELS[head_index(kind)][(mode == AmpMod::HotRod) as usize];
+                let mut worst = 0.0_f32;
+                for (i, db) in row.iter_mut().enumerate() {
+                    // Sweep the full drive taper including clean and fully saturated settings.
+                    let mut amp = Amp::with_mod(SR, kind, i as f32 / 8.0, mode).unwrap();
+                    let delta = level::played(|l, r| amp.process(l, r));
+                    worst = worst.max(delta.abs());
+                    *db -= delta;
+                }
+                assert!(worst < 0.30, "{kind:?} {mode:?} {row:.1?} {worst:.2}");
+            }
         }
     }
 

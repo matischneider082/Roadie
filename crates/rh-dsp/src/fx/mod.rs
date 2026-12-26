@@ -33,6 +33,21 @@ pub use click::Click;
 pub use limiter::Limiter;
 pub use reverb::Reverb;
 
+/// Crossfade half-overlapping Hann windows so a moving read head can reset inaudibly.
+#[inline]
+fn grains(phase: f32, start: f32, span: f32, read: impl Fn(f32) -> f32) -> f32 {
+    // Complementary weights sum to one even for a stationary input.
+    let other = if phase < 0.5 {
+        phase + 0.5
+    } else {
+        phase - 0.5
+    };
+    let mix = 0.5 - 0.5 * parts::sin_turn(phase + 0.25);
+    let a = read(start + span * phase);
+    let b = read(start + span * other);
+    b + mix * (a - b)
+}
+
 /// How loudness and cleanliness are judged in the tests of amplifiers and pedals.
 #[cfg(test)]
 pub(crate) mod level {

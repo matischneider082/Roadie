@@ -84,7 +84,9 @@ fn layer(layer: &mut Layer) {
     voice(&mut layer.voice);
 }
 
+/// Confine imported board controls to their playable ranges without changing the selected models.
 fn shape(s: &mut Shape) {
+    // Recover each invalid value independently so a bad control leaves the rest intact.
     let usual = Shape::default();
     for (value, usual) in [
         (&mut s.low, usual.low),
@@ -94,6 +96,8 @@ fn shape(s: &mut Shape) {
         fit(value, -1.0, 1.0, usual);
     }
     fit(&mut s.mid_hz, 200.0, 5000.0, usual.mid_hz);
+    // Keep the input threshold finite even for externally supplied projects.
+    unit(&mut s.gate, usual.gate);
     unit(&mut s.squash, usual.squash);
     unit(&mut s.room, usual.room);
     unit(&mut s.width, usual.width);
@@ -218,6 +222,7 @@ mod tests {
                 mid: f32::NEG_INFINITY,
                 mid_hz: 1.0,
                 high: -7.0,
+                gate: 2.0,
                 squash: 2.0,
                 room: -1.0,
                 width: f32::NAN,
@@ -270,6 +275,7 @@ mod tests {
             mid: 0.0,
             mid_hz: 200.0,
             high: -1.0,
+            gate: 1.0,
             squash: 1.0,
             room: 0.0,
             width: 0.5,

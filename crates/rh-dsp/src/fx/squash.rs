@@ -8,6 +8,7 @@
 
 use super::parts::{ease, flush, gain_of, OnePole};
 use super::smooth::Smooth;
+use rh_model::CompKind;
 
 /// Frames between two looks at the level; the gain glides in between.
 const STEP: usize = 16;
@@ -17,6 +18,10 @@ const NOMINAL_DB: f32 = -21.0;
 const KNEE_DB: f32 = 14.0;
 
 pub struct Squash {
+    kind: CompKind,
+    step: usize,
+    dc: [OnePole; 2],
+    dc_coef: f32,
     amount: Smooth,
     /// It has done nothing lately and does not know how loud the sound is.
     lost: bool,
@@ -60,14 +65,32 @@ impl Cell {
 impl Squash {
     /// `amount` is 0..=1. At 0 the sound passes untouched, for free.
     pub fn new(sample_rate: f32, amount: f32) -> Self {
-        let slow_rate = sample_rate / STEP as f32;
+        Self::with_kind(sample_rate, amount, CompKind::Optical)
+    }
+
+    /// Build the detector off-thread, sampling gain more frequently for fast FET attacks.
+    pub fn with_kind(sample_rate: f32, amount: f32, kind: CompKind) -> Self {
+        // Separate attack and release constants model each gain element's memory.
+        let (step, rise, fall) = match kind {
+            CompKind::Optical => (STEP, 0.004, 0.045),
+            CompKind::Fet => (4, 0.00015, 0.026),
+            CompKind::Stomp => (8, 0.0015, 0.065),
+        };
+        let slow_rate = sample_rate / step as f32;
+        // Configure each part of the envelope at the control rate.
+
         let cell = |share, grab, let_go| Cell {
             share,
             held: 0.0,
             grab: ease(slow_rate, grab),
             let_go: ease(slow_rate, let_go),
         };
+        // Start from silence, with no detector history from the previous circuit.
         let mut squash = Self {
+            kind,
+            step,
+            dc: Default::default(),
+            dc_coef: OnePole::coef(sample_rate, 18.0),
             amount: Smooth::new(slow_rate, 0.012, amount.clamp(0.0, 1.0)),
             lost: false,
             threshold: 0.0,
@@ -76,9 +99,13 @@ impl Squash {
             bass: Default::default(),
             bass_coef: OnePole::coef(sample_rate, 140.0),
             power: 0.0,
-            rise: ease(sample_rate, 0.004),
-            fall: ease(sample_rate, 0.045),
-            cells: [cell(0.55, 0.009, 0.09), cell(0.45, 0.07, 1.1)],
+            rise: ease(sample_rate, rise),
+            fall: ease(sample_rate, fall),
+            cells: match kind {
+                CompKind::Optical => [cell(0.55, 0.009, 0.09), cell(0.45, 0.07, 1.1)],
+                CompKind::Fet => [cell(0.8, 0.00015, 0.055), cell(0.2, 0.0005, 0.15)],
+                CompKind::Stomp => [cell(0.85, 0.002, 0.12), cell(0.15, 0.009, 0.28)],
+            },
             gain: 1.0,
             slide: 0.0,
             left: 0,
@@ -117,11 +144,16 @@ impl Squash {
         self.lost = true;
     }
 
+    /// Balance the ratio against nominal playing so turning up sustain adds no level jump.
     fn set_up(&mut self) {
+        // Stomp approaches limiting to hold a plucked string longer.
         let amount = self.amount.now();
         self.threshold = NOMINAL_DB - 15.0 * amount;
         // From 1.2 : 1 for a touch to 4 : 1.
         self.slope = 0.75 * amount * 1.3 / (amount + 0.3);
+        if self.kind == CompKind::Stomp {
+            self.slope *= 1.2;
+        }
         self.makeup = self.slope * self.too_loud(NOMINAL_DB);
     }
 
@@ -148,6 +180,7 @@ impl Squash {
         self.lost = false;
     }
 
+    /// Keep the stereo detector linked so compression never pulls the image sideways.
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
         if self.idle() {
             return;
@@ -168,13 +201,20 @@ impl Squash {
             };
             self.power = flush(self.power + (power - self.power) * k);
             if self.left == 0 {
-                self.left = STEP;
+                self.left = self.step;
                 self.look();
             }
             self.left -= 1;
             self.gain += self.slide;
             *a *= self.gain;
             *b *= self.gain;
+            if self.kind == CompKind::Fet {
+                // AC-couple only the added even harmonic so bypass stays exactly dry.
+                for (x, dc) in [a, b].into_iter().zip(&mut self.dc) {
+                    let grit = *x * super::parts::soft(2.0 * *x);
+                    *x += 0.055 * self.amount.now() * dc.high(grit, self.dc_coef);
+                }
+            }
         }
     }
 
@@ -186,23 +226,54 @@ impl Squash {
         }
         let wanted = self.too_loud(self.level());
         let held: f32 = self.cells.iter_mut().map(|c| c.follow(wanted)).sum();
-        self.slide = (gain_of(self.makeup - self.slope * held) - self.gain) / STEP as f32;
+        self.slide = (gain_of(self.makeup - self.slope * held) - self.gain) / self.step as f32;
         if self.amount.off() && self.slide.abs() < 1e-7 {
             (self.gain, self.slide, self.left) = (1.0, 0.0, 1);
         }
     }
 
+    /// Compensate peak detector bias so the same nominal sine holds unity gain.
     fn level(&self) -> f32 {
         // It rises faster than it falls, so it stays about 2 dB above the average.
-        10.0 * self.power.max(1e-9).log10() - 2.0
+        10.0 * self.power.max(1e-9).log10()
+            - match self.kind {
+                CompKind::Optical => 2.0,
+                CompKind::Fet => 2.3,
+                CompKind::Stomp => 2.0,
+            }
     }
 
+    /// Clear detector and grit history so a stopped note cannot affect the next attack.
     pub fn clear(&mut self) {
+        self.dc = Default::default();
         self.bass = Default::default();
         self.power = 0.0;
         self.cells.iter_mut().for_each(|c| c.held = 0.0);
         self.gain = gain_of(self.makeup);
         (self.slide, self.left) = (0.0, 0);
+    }
+}
+
+impl super::swap::Part for Squash {
+    /// Process the linked pair during a compressor swap.
+    fn play(&mut self, l: &mut [f32], r: &mut [f32], _: &[f32]) {
+        self.process(l, r);
+    }
+    /// Preserve detector history when only the knob changes.
+    fn follow(&mut self, other: &Self) -> bool {
+        if self.kind != other.kind {
+            return false;
+        }
+        self.set(other.amount());
+        true
+    }
+    /// Finish a silent change before resuming playback.
+    fn settle(&mut self) {
+        self.settle();
+    }
+    /// Drop envelope history after a kill.
+    fn clear(&mut self) {
+        self.clear();
     }
 }
 

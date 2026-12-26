@@ -25,7 +25,7 @@ const soundWith = (instrument: string): Patch => {
         level: 1, transpose: 0, pan: 0,
       },
     ],
-    shape: { amp: 'none', cab: 'matched', mic: 'dynamic57', low: 0, mid: 0, midHz: 900, high: 0, squash: 0, room: 0, width: 0.5 },
+    shape: { amp: 'none', ampMod: 'stock', comp: 'optical', echoKind: 'tape', spaceKind: 'studio', gate: 0, preEcho: false, cab: 'matched', mic: 'dynamic57', low: 0, mid: 0, midHz: 900, high: 0, squash: 0, room: 0, width: 0.5 },
     motion: 'none',
     macros: [0.5, 0, 0, 0, 0, 0.5],
   };

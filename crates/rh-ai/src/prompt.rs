@@ -86,8 +86,11 @@ macros.sustain at 50 or more.
 
 const PATH: &str = "\
 # Signal path
-It is a pedalboard: layers, squash, dirt, amp with low, mid and high, width, motion, echo, room; space sends the \
-result to a hall.
+Signal order is layers, gate, squash, dirt, amp and EQ, width, motion, echo and space. Use preEcho true \
+to drive echo and space into the amp. Keep gate at 0 unless noise needs taming. Choose comp fet for fast \
+attacks or stomp for guitar sustain. Use ampMod preampBoost for bite and hotRod for cascaded gain. \
+Try spring for surf, plate for bright rhythm, hall for ballads or shimmer for rising octaves. \
+Use vibrato for pitch wobble and microPitch for wide doubling.
 Amps: none for acoustic and studio sounds; suitcase round and warm, for electric piano; tweed warm mids with soft \
 break-up; clean glassy and scooped, for clean guitar; chime bright, jangling when pushed; stack thick mids, \
 classic rock, sings when driven; modern tight and scooped, for heavy riffs, closes at once on damped notes; bass \
@@ -238,7 +241,7 @@ fn short() -> String {
         out += &recordings(format::instruments(), false);
     }
     out += "\n\
-        tone 50 and sustain 50 are neutral. space is a hall, echo a rhythmic delay, drive pushes the amp. dirt is a \
+        tone 50 and sustain 50 are neutral. spaceKind colours space, echoKind colours echo. preEcho puts both before the amp. drive pushes the amp. dirt is a \
         pedal before it, kind none for most sounds. cutoff 30 is dark, 60 open. Basses: transpose -12. Leads and \
         synth basses: mono true. Pads: attackMs 300, sustain 85, releaseMs 1500. Old and lo-fi: amp tape. Electric piano: amp suitcase, motion autoPan. Organ: motion \
         rotary. Loudness is matched automatically. A little room and squash, 20 to 30, suit nearly every sound.\n\
@@ -336,7 +339,7 @@ const DUSTY_UPRIGHT: &str = r#"{
       "level": 100, "transpose": 0, "pan": 0
     }],
     "dirt": {"kind": "none", "amount": 50, "tone": 50},
-    "shape": {"amp": "tape", "cab": "matched", "mic": "dynamic57", "low": -15, "mid": 20, "midHz": 900, "high": -25, "squash": 25, "room": 50, "width": 40},
+    "shape": {"amp": "tape", "ampMod": "stock", "comp": "optical", "echoKind": "tape", "spaceKind": "studio", "gate": 0, "preEcho": false, "cab": "matched", "mic": "dynamic57", "low": -15, "mid": 20, "midHz": 900, "high": -25, "squash": 25, "room": 50, "width": 40},
     "motion": "none",
     "macros": {"tone": 48, "drive": 14, "motion": 0, "space": 12, "echo": 0, "sustain": 50},
     "bypass": [],
@@ -824,7 +827,18 @@ mod tests {
         let read = reply::read_sound(&written).unwrap();
         assert_eq!((read.dirt, read.bypass), (patch.dirt, patch.bypass));
 
+        // Exercise the same partial-edit and round-trip paths used for existing sounds.
         let change = |change: Value| reply::change_sound(&patch, &change);
+        let rig = change(json!({"shape":{"ampMod":"hotRod","comp":"fet","echoKind":"reverse",
+            "spaceKind":"shimmer","preEcho":true,"gate":35}, "motion":"microPitch","dirt":"octaveFuzz"})).unwrap();
+        let copy = reply::read_sound(&reply::write_sound(&rig)).unwrap();
+        assert_eq!(copy.shape.amp_mod, AmpMod::HotRod);
+        assert_eq!(copy.shape.comp, CompKind::Fet);
+        assert_eq!(copy.shape.echo_kind, EchoKind::Reverse);
+        assert_eq!(copy.shape.space_kind, SpaceKind::Shimmer);
+        assert!(copy.shape.pre_echo && (copy.shape.gate - 0.35).abs() < 1e-5);
+        assert_eq!(copy.motion, MotionKind::MicroPitch);
+        assert_eq!(copy.dirt.kind, DirtKind::OctaveFuzz);
         assert!(!change(json!({"bypass": ["space"]})).unwrap().bypass.dirt);
         let echo_too = change(json!({"bypass": {"echo": true}})).unwrap().bypass;
         assert!(echo_too.echo && echo_too.dirt && echo_too.space);

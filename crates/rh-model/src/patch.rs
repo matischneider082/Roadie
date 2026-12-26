@@ -44,8 +44,7 @@ pub struct Patch {
     /// The pedal in front of the amplifier.
     #[serde(default)]
     pub dirt: Dirt,
-    /// Leveler, amplifier, tone bands, width and room. The order on the way to the ear is: layers, leveler,
-    /// dirt, amplifier with its bands, width, motion, echo, room, and the hall of the Space macro.
+    /// The pedalboard after the layers. Pre-echo moves echo and room between dirt and the head.
     #[serde(default)]
     pub shape: Shape,
     pub motion: MotionKind,
@@ -104,6 +103,57 @@ pub enum DirtKind {
     Distortion,
     /// Thick, woolly and wild, close to a square wave.
     Fuzz,
+    Boost,
+    Transparent,
+    Rodent,
+    OctaveFuzz,
+}
+
+/// Circuit options for modelled heads. Desk and tape ignore this setting.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum AmpMod {
+    #[default]
+    Stock,
+    PreampBoost,
+    HotRod,
+}
+
+/// Detector and release character of the leveler.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum CompKind {
+    #[default]
+    Optical,
+    Fet,
+    Stomp,
+}
+
+/// The repeat path behind the Echo macro.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum EchoKind {
+    #[default]
+    Tape,
+    Analog,
+    Digital,
+    Reverse,
+}
+
+/// Acoustic character of the local Room control and Space tail.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum SpaceKind {
+    #[default]
+    Studio,
+    Spring,
+    Plate,
+    Hall,
+    Shimmer,
 }
 
 /// True means switched off. The order is that of the footswitches on the pedalboard.
@@ -128,6 +178,21 @@ pub struct Bypass {
 #[serde(rename_all = "camelCase", default)]
 pub struct Shape {
     pub amp: AmpKind,
+    // Preserve the original signal path when a project predates these controls.
+    #[serde(default)]
+    pub amp_mod: AmpMod,
+    #[serde(default)]
+    pub comp: CompKind,
+    #[serde(default)]
+    pub echo_kind: EchoKind,
+    #[serde(default)]
+    pub space_kind: SpaceKind,
+    /// Stereo input threshold, 0 off to 1 for hard picking only.
+    #[serde(default)]
+    pub gate: f32,
+    /// Move delay and room before the head so their tails drive the amp.
+    #[serde(default)]
+    pub pre_echo: bool,
     // In Shape, choose the recorded signal path without changing the head.
     /// The loudspeaker the amplifier plays into. `Matched` follows the head; `Direct` skips speaker and mic.
     #[serde(default)]
@@ -151,9 +216,16 @@ pub struct Shape {
     pub width: f32,
 }
 impl Default for Shape {
+    // Keep new controls neutral so loading an old patch preserves its sound.
     fn default() -> Self {
         Self {
             amp: AmpKind::None,
+            amp_mod: AmpMod::Stock,
+            comp: CompKind::Optical,
+            echo_kind: EchoKind::Tape,
+            space_kind: SpaceKind::Studio,
+            gate: 0.0,
+            pre_echo: false,
             cab: CabKind::Matched,
             mic: MicKind::Dynamic57,
             low: 0.0,
@@ -320,6 +392,8 @@ pub enum MotionKind {
     Flanger,
     /// Vowel-like filter that opens with every pluck: funk.
     Wah,
+    Vibrato,
+    MicroPitch,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

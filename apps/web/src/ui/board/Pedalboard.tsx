@@ -6,19 +6,28 @@
  * Every unit reads and writes one part of the sound; see `pedals.ts`. The four that are also sliders in the
  * other view (Drive, Motion, Echo, Space) are the same values here.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useJam, useStudio } from '../../core/react';
 import type { Patch, RemoteCommand, Track } from '../../core/model';
 import { Footswitch, Icon, Knob, MenuButton, type MenuItem } from '../controls';
 import { isCovered, isField, sheet } from '../frame/state';
 import { useUsual } from '../play/useUsual';
 import './board.css';
-import { AMPS, CABS, DIRTS, kindOf, MICS, MOTIONS, type Kind } from './kinds';
-import { heat, isEmptyPlace, MACRO, PEDALS, resolvedCab, withAmp, withCab, withDirt, withMic, withMotion, type Pedal } from './pedals';
+import { AMPS, AMP_MODS, CABS, COMPS, DIRTS, ECHOES, kindOf, MICS, MOTIONS, SPACES, type Kind } from './kinds';
+import { heat, isEmptyPlace, MACRO, PEDALS, resolvedCab, withAmp, withCab, withDirt, withMic, withMode, withMotion, withRoute, signalPath, type Pedal } from './pedals';
 import { SoundEdit, type Edit } from './soundEdit';
 import { Valves } from './Valves';
 import { identify, isPlaying, voiceChoices, withVoice } from './voices';
 
+// Give Gate and the routing switch their own knob columns, retaining the phone rail.
+const layout = {
+  '--share': 'max(60px, calc((100cqw - var(--edge) - var(--margin) - 6 * var(--between)) / 16.75))',
+  gridTemplateColumns: 'repeat(3, calc(2 * var(--share))) calc(5.5 * var(--share)) calc(1.25 * var(--share)) repeat(2, calc(2 * var(--share)))',
+  overflowX: 'auto',
+  scrollbarWidth: 'none',
+} as CSSProperties;
+
+/** Keep the stomp order stable and show the live route separately for pre-amp effects. */
 export function Pedalboard({ track }: { track: Track }) {
   const sound = track.patch;
   const usual = useUsual(sound);
@@ -27,6 +36,7 @@ export function Pedalboard({ track }: { track: Track }) {
   const press = (command: RemoteCommand) => studio.dispatch({ type: 'runRemote', command });
   useSwitchKeys((pedal, command) => !isEmptyPlace(sound, pedal) && press(command));
 
+  // Share the same edit gesture for pedal knobs and model changes.
   const { bypass, dirt, shape, macros } = sound;
   const unit = (pedal: Pedal) => ({
     pedal,
@@ -50,87 +60,117 @@ export function Pedalboard({ track }: { track: Track }) {
   const ampCab = kindOf(CABS, shape.cab);
   const ampMic = kindOf(MICS, shape.mic);
   const micInactive = resolvedCab(shape) === 'direct';
+  const modeled = shape.amp !== 'none' && shape.amp !== 'tape';
   return (
-    <div
-      className="board"
-      role="group"
-      aria-label="Pedalboard"
-      onWheel={({ currentTarget, deltaX, deltaY }) => currentTarget.scrollBy(deltaX + deltaY, 0)}
-    >
-      <Instrument sound={sound} usual={usual} turn={turn} tone={macro('tone')} sustain={macro('sustain')} />
-      <Unit name="Leveler" {...unit('leveler')}>
-        <Knob name="Amount" label="Leveler amount" {...part('shape', 'squash')} off={bypass.leveler} />
-      </Unit>
-      {dirt.kind === 'none' ? (
-        <EmptyPlace name="dirt" kinds={DIRTS} onChoose={(kind) => turn.step((now) => withDirt(now, kind))} />
-      ) : (
-        <Unit name="Dirt" kinds={DIRTS} kind={dirt.kind} onChoose={(kind) => turn.step((now) => withDirt(now, kind))} {...unit('dirt')}>
-          <Knob name="Amount" label="Dirt amount" {...part('dirt', 'amount')} off={bypass.dirt} />
-          <Knob name="Tone" label="Dirt tone" {...part('dirt', 'tone')} off={bypass.dirt} />
-        </Unit>
-      )}
-      <Unit
-        name="Amp"
-        header={
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', minWidth: 0, gridRow: 1, gridColumn: 1 }}>
-            <MenuButton
-              className="board-unit-kind"
-              label="Kind of amp"
-              columns={2}
-              items={asItems(AMPS, (kind) => turn.step((now) => withAmp(now, kind)), shape.amp)}
-              style={{ flex: '1.15 1 0', minWidth: 0, maxWidth: 'none' }}
-            >
-              <small>Amp</small>
-              <b>{ampHead.value === 'none' ? 'Add an amp' : ampHead.name}</b>
-            </MenuButton>
-            <MenuButton
-              className="board-unit-kind"
-              label="Cabinet"
-              columns={2}
-              items={asItems(CABS, (kind) => turn.step((now) => withCab(now, kind)), shape.cab)}
-              style={{ marginLeft: 0, flex: '1 1 0', minWidth: 0, maxWidth: 'none' }}
-            >
-              <small>Cab</small>
-              <b>{ampCab.name}</b>
-            </MenuButton>
-            <MenuButton
-              className="board-unit-kind"
-              label="Microphone"
-              columns={1}
-              items={asItems(MICS, (kind) => turn.step((now) => withMic(now, kind)), shape.mic)}
-              style={{ marginLeft: 0, flex: '0.95 1 0', minWidth: 0, maxWidth: 'none', opacity: micInactive ? 0.55 : undefined }}
-            >
-              <small>Mic</small>
-              <b>{ampMic.name}</b>
-            </MenuButton>
-          </div>
-        }
-        picture={<Valves heat={heat(macros[MACRO.drive]!, !bypass.amp)} isEmpty={shape.amp === 'none'} />}
-        {...unit('amp')}
+    <>
+      <div role="status" aria-label="Signal chain" style={{ font: 'var(--type-second)', color: 'var(--quiet)', overflowX: 'auto', whiteSpace: 'nowrap', flexShrink: 0, scrollbarWidth: 'none' }}>
+        {signalPath(shape.preEcho)}
+      </div>
+      <div
+        className="board"
+        style={layout}
+        role="group"
+        aria-label="Pedalboard"
+        onWheel={({ currentTarget, deltaX, deltaY }) => currentTarget.scrollBy(deltaX + deltaY, 0)}
       >
-        <Knob name="Gain" {...macro('drive')} off={bypass.amp} />
-        <Knob name="Bass" {...band('low')} />
-        <Knob name="Middle" {...band('mid')} />
-        <Knob name="Treble" {...band('high')} />
-      </Unit>
-      {sound.motion === 'none' ? (
-        <EmptyPlace name="motion" kinds={MOTIONS} onChoose={(kind) => turn.step((now) => withMotion(now, kind))} />
-      ) : (
-        <Unit name="Motion" kinds={MOTIONS} kind={sound.motion} onChoose={(kind) => turn.step((now) => withMotion(now, kind))} {...unit('motion')}>
-          <Knob name="Amount" label="Motion amount" {...macro('motion')} off={bypass.motion} />
+        <Instrument sound={sound} usual={usual} turn={turn} tone={macro('tone')} sustain={macro('sustain')} />
+        <Unit name="Leveler" kinds={COMPS} kind={shape.comp} onChoose={(kind) => turn.step((now) => withMode(now, 'comp', kind))} {...unit('leveler')}>
+          <Knob name="Gate" label="Input gate" {...part('shape', 'gate')} format={(value) => value === 0 ? 'Off' : asGain(-80 + 60 * value)} />
+          <Knob name="Amount" label="Leveler amount" {...part('shape', 'squash')} off={bypass.leveler} />
         </Unit>
-      )}
-      <Unit name="Echo" {...unit('echo')}>
-        <Knob name="Amount" label="Echo amount" {...macro('echo')} off={bypass.echo} />
-      </Unit>
-      <Unit name="Space" {...unit('space')}>
-        <Knob name="Reverb" {...macro('space')} off={bypass.space} />
-        <Knob name="Room" {...part('shape', 'room')} off={bypass.space} />
-      </Unit>
-    </div>
+        {dirt.kind === 'none' ? (
+          <EmptyPlace name="dirt" kinds={DIRTS} onChoose={(kind) => turn.step((now) => withDirt(now, kind))} />
+        ) : (
+          <Unit name="Dirt" kinds={DIRTS} kind={dirt.kind} onChoose={(kind) => turn.step((now) => withDirt(now, kind))} {...unit('dirt')}>
+            <Knob name="Amount" label="Dirt amount" {...part('dirt', 'amount')} off={bypass.dirt} />
+            <Knob name="Tone" label="Dirt tone" {...part('dirt', 'tone')} off={bypass.dirt} />
+          </Unit>
+        )}
+        <Unit
+          name="Amp"
+          header={
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', minWidth: 0, gridRow: 1, gridColumn: 1 }}>
+              <MenuButton
+                className="board-unit-kind"
+                label="Kind of amp"
+                columns={2}
+                items={asItems(AMPS, (kind) => turn.step((now) => withAmp(now, kind)), shape.amp)}
+                style={{ flex: '1.15 1 0', minWidth: 0, maxWidth: 'none' }}
+              >
+                <small>Amp</small>
+                <b>{ampHead.value === 'none' ? 'Add an amp' : ampHead.name}</b>
+              </MenuButton>
+              <MenuButton
+                className="board-unit-kind"
+                label="Cabinet"
+                columns={2}
+                items={asItems(CABS, (kind) => turn.step((now) => withCab(now, kind)), shape.cab)}
+                style={{ marginLeft: 0, flex: '1 1 0', minWidth: 0, maxWidth: 'none' }}
+              >
+                <small>Cab</small>
+                <b>{ampCab.name}</b>
+              </MenuButton>
+              <MenuButton
+                className="board-unit-kind"
+                label="Microphone"
+                columns={1}
+                items={asItems(MICS, (kind) => turn.step((now) => withMic(now, kind)), shape.mic)}
+                style={{ marginLeft: 0, flex: '0.95 1 0', minWidth: 0, maxWidth: 'none', opacity: micInactive ? 0.55 : undefined }}
+              >
+                <small>Mic</small>
+                <b>{ampMic.name}</b>
+              </MenuButton>
+              {modeled && (
+                <MenuButton
+                  className="board-unit-kind"
+                  label="Amp modification"
+                  items={asItems(AMP_MODS, (kind) => turn.step((now) => withMode(now, 'ampMod', kind)), shape.ampMod)}
+                  style={{ marginLeft: 0, flex: '0.85 1 0', minWidth: 0, maxWidth: 'none' }}
+                >
+                  <small>Mod</small>
+                  <b>{kindOf(AMP_MODS, shape.ampMod).name}</b>
+                </MenuButton>
+              )}
+            </div>
+          }
+          picture={<Valves heat={heat(macros[MACRO.drive]!, !bypass.amp)} isEmpty={shape.amp === 'none'} />}
+          {...unit('amp')}
+        >
+          <Knob name="Gain" {...macro('drive')} off={bypass.amp} />
+          <Knob name="Bass" {...band('low')} />
+          <Knob name="Middle" {...band('mid')} />
+          <Knob name="Treble" {...band('high')} />
+        </Unit>
+        {sound.motion === 'none' ? (
+          <EmptyPlace name="motion" kinds={MOTIONS} onChoose={(kind) => turn.step((now) => withMotion(now, kind))} />
+        ) : (
+          <Unit name="Motion" kinds={MOTIONS} kind={sound.motion} onChoose={(kind) => turn.step((now) => withMotion(now, kind))} {...unit('motion')}>
+            <Knob name="Amount" label="Motion amount" {...macro('motion')} off={bypass.motion} />
+          </Unit>
+        )}
+        <Unit name="Echo" kinds={ECHOES} kind={shape.echoKind} onChoose={(kind) => turn.step((now) => withMode(now, 'echoKind', kind))} {...unit('echo')}>
+          <Knob name="Amount" label="Echo amount" {...macro('echo')} off={bypass.echo} />
+          <button
+            type="button"
+            aria-label="Echo and Space before amp"
+            aria-pressed={shape.preEcho}
+            title="Move Echo and Space before or after the amp"
+            style={{ alignSelf: 'center', minHeight: 44, paddingInline: 6, color: 'inherit', font: 'var(--type-second)', border: '1px solid var(--quiet)', borderRadius: 6 }}
+            onClick={() => turn.step(withRoute)}
+          >
+            {shape.preEcho ? 'Pre' : 'Post'}
+          </button>
+        </Unit>
+        <Unit name="Space" kinds={SPACES} kind={shape.spaceKind} onChoose={(kind) => turn.step((now) => withMode(now, 'spaceKind', kind))} {...unit('space')}>
+          <Knob name="Reverb" {...macro('space')} off={bypass.space} />
+          <Knob name="Room" {...part('shape', 'room')} off={bypass.space} />
+        </Unit>
+      </div>
+    </>
   );
 }
 
+/** Format the gate threshold and tone controls in the same decibel scale. */
 const asGain = (db: number) => {
   const whole = Math.round(db);
   return `${whole > 0 ? '+' : whole < 0 ? '−' : ''}${Math.abs(whole)} dB`;

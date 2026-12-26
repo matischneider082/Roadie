@@ -1,18 +1,21 @@
 //! The effects and the track chain, heard from outside: levels, tails, clicks and real-time safety.
 
-use rh_dsp::fx::{amp::Amp, cab::Cab, swap::Swap};
+use rh_dsp::fx::{
+    amp::Amp, cab::Cab, echo::Echo, motion::Motion, room::Room, squash::Squash, swap::Swap,
+};
 use rh_dsp::{find_patch, Click, Limiter, Reverb, TrackSound, MAX_BLOCK};
 use rh_lab as lab;
 use rh_model::{
-    AmpKind, Bypass, CabKind, Dirt, DirtKind, LiveParams, MicKind, MotionKind, Patch, Shape,
-    VoiceParams, MACRO_NAMES,
+    AmpKind, AmpMod, Bypass, CabKind, CompKind, Dirt, DirtKind, EchoKind, LiveParams, MicKind,
+    MotionKind, Patch, Shape, SpaceKind, VoiceParams, MACRO_NAMES,
 };
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
 const SR: f32 = 48_000.0;
 const CEILING: f32 = 0.966_1; // -0.3 dBFS
-const MOTIONS: [MotionKind; 8] = [
+/// Every modulation path must survive live changes and silent blocks.
+const MOTIONS: [MotionKind; 10] = [
     MotionKind::None,
     MotionKind::Tremolo,
     MotionKind::AutoPan,
@@ -21,6 +24,8 @@ const MOTIONS: [MotionKind; 8] = [
     MotionKind::Phaser,
     MotionKind::Flanger,
     MotionKind::Wah,
+    MotionKind::Vibrato,
+    MotionKind::MicroPitch,
 ];
 
 // ---------------------------------------------------------------- helpers
@@ -171,11 +176,16 @@ fn shaped(amp: AmpKind, macros: [f32; 6]) -> Patch {
     }
 }
 
-const DIRTS: [DirtKind; 4] = [
+/// Exercise all seven dirt circuits as well as the empty slot.
+const DIRTS: [DirtKind; 8] = [
     DirtKind::None,
     DirtKind::Overdrive,
     DirtKind::Distortion,
     DirtKind::Fuzz,
+    DirtKind::Boost,
+    DirtKind::Transparent,
+    DirtKind::Rodent,
+    DirtKind::OctaveFuzz,
 ];
 
 /// Every part of the pedalboard in use, on a smooth sound.
@@ -1666,4 +1676,375 @@ fn ten_thousand_mixed_blocks_allocate_nothing_and_handle_edge_boundaries() {
     assert_eq!(HEAP_CALLS.get(), before, "RT path touched the heap");
     drop(variants);
     drop(sound);
+}
+
+/// Measure off-grid power in a bin-centred chord with no cabinet hiding folded harmonics.
+#[test]
+fn direct_amp_mods_are_distinct_and_alias_safe() {
+    // Only multiples of the common frequency can belong to the chord and its intermodulation.
+    let mut dry = vec![0.0; 65_536];
+    for harmonic in 2..=4 {
+        for (i, x) in dry.iter_mut().enumerate() {
+            *x +=
+                0.12 * (std::f64::consts::TAU * (i * 224 * harmonic) as f64 / 32768.0).sin() as f32;
+        }
+    }
+    // Check both channels after the attack, with a three-bin margin for the FFT window.
+    let residue = |x: &[f32]| {
+        let mut power = [0.0f64; 2];
+        for (bin, amplitude) in lab::spectrum(&x[32768..])
+            .iter()
+            .enumerate()
+            .take(11600)
+            .skip(30)
+        {
+            let away = (bin % 224).min(224 - bin % 224);
+            power[usize::from(away > 3)] += (*amplitude as f64).powi(2);
+        }
+        assert!(power[0] > 1e-12 && power[1].is_finite());
+        10.0 * (power[1].max(1e-30) / power[0]).log10()
+    };
+    // Keep the worst reading so a regression identifies the exact head and setting.
+    let mut worst = (-200.0, AmpKind::None, AmpMod::Stock, 0.0);
+    for head in AMPS {
+        if matches!(head, AmpKind::None | AmpKind::Tape) {
+            continue;
+        }
+        for drive in [0.0, 0.5, 1.0] {
+            let takes = [AmpMod::Stock, AmpMod::PreampBoost, AmpMod::HotRod].map(|mode| {
+                // Drive the head directly, with identical left and right input.
+                let mut amp = Amp::with_mod(SR, head, drive, mode).unwrap();
+                let (mut l, mut r) = (dry.clone(), dry.clone());
+                for (a, b) in l.chunks_mut(MAX_BLOCK).zip(r.chunks_mut(MAX_BLOCK)) {
+                    amp.process(a, b);
+                }
+                let db = residue(&l).max(residue(&r));
+                if db > worst.0 {
+                    worst = (db, head, mode, drive);
+                }
+                l
+            });
+            assert!(
+                takes[0] != takes[1] && takes[0] != takes[2] && takes[1] != takes[2],
+                "{head:?} {drive}"
+            );
+        }
+    }
+    println!("Worst direct residue {worst:?}");
+    assert!(worst.0 < -52.0, "{worst:?}");
+}
+
+/// Keep every library rig at the factory reference with headroom for later mixing.
+#[test]
+fn all_studio_rigs_match_the_reference_and_leave_headroom() {
+    // Match the factory chord, bass key, velocity, duration and note IDs.
+    let rigs: Vec<Patch> = serde_json::from_str(include_str!("../presets/amps.json")).unwrap();
+    assert_eq!(rigs.len(), 36);
+    let mut levels = Vec::new();
+    let mut highest = -100.0f32;
+    for rig in rigs {
+        let keys: &[u8] = if rig.category == rh_model::Category::Bass {
+            &[43]
+        } else {
+            &[45, 52, 60, 64, 67]
+        };
+        let audio = take(&rig, 2.0, MAX_BLOCK, |s, at| {
+            if at == 0 {
+                for (i, key) in keys.iter().enumerate() {
+                    s.note_on(i as u32 + 1, *key, 72);
+                }
+            }
+        });
+        // Test the complete stereo output before the master limiter.
+        let level = lab::loudness(&audio.l, &audio.r, SR);
+        let peak = lab::db(lab::peak(&audio.l).max(lab::peak(&audio.r)));
+        println!("{} {level:.3} LUFS {peak:.3} dBFS", rig.id);
+        levels.push(level);
+        highest = highest.max(peak);
+        assert!(lab::finite(&audio.l) && lab::finite(&audio.r));
+    }
+    levels.sort_by(f32::total_cmp);
+    println!(
+        "Studio range {:.3} .. {:.3} LUFS, peak {highest:.3} dBFS",
+        levels[0], levels[35]
+    );
+    assert!(levels.iter().all(|db| (db + 20.6).abs() <= 1.5) && highest <= -1.0);
+}
+
+/// The cone should compress a hard pick more than a quiet one without colouring Direct.
+#[test]
+fn physical_speakers_respond_to_attack_but_direct_has_no_cone() {
+    // A midrange burst avoids exciting the existing low-frequency stiffening detector.
+    let burst = |level| {
+        let mut cab = Cab::new(
+            SR,
+            AmpKind::Clean,
+            CabKind::Combo2x12Open,
+            MicKind::Dynamic57,
+            0.5,
+        )
+        .unwrap();
+        let mut l = sine(1850.0, level, 9_600);
+        let mut r = l.clone();
+        cab.process(&mut l, &mut r);
+        for x in &mut l {
+            *x /= level;
+        }
+        l
+    };
+    let [soft, medium, hard] = [0.025, 0.1, 0.95].map(burst);
+    let difference =
+        |a: &[f32], b: &[f32]| lab::rms(&a.iter().zip(b).map(|(x, y)| x - y).collect::<Vec<_>>());
+    assert!(
+        difference(&hard[..960], &soft[..960]) > 5.0 * difference(&medium[..960], &soft[..960])
+    );
+    assert!(lab::rms(&hard[4800..]) < 0.99 * lab::rms(&soft[4800..]));
+    assert!(Cab::new(SR, AmpKind::Clean, CabKind::Direct, MicKind::RoomMic, 1.0).is_none());
+}
+
+/// A folded sine must sound an octave up without leaving a DC bias in the output.
+#[test]
+fn octave_fuzz_rectifies_and_blocks_dc() {
+    // Use a whole number of periods after the blocker settles.
+    let mut dirt = rh_dsp::fx::dirt::Dirt::new(SR, DirtKind::OctaveFuzz, 0.6, 0.5).unwrap();
+    let mut l = sine(250.0, 0.15, 96_000);
+    let mut r = l.clone();
+    for (a, b) in l.chunks_mut(MAX_BLOCK).zip(r.chunks_mut(MAX_BLOCK)) {
+        dirt.process(a, b);
+    }
+    let tail = &l[48_000..];
+    assert!(lab::level_at(tail, SR, 500.0) > lab::level_at(tail, SR, 250.0) + 6.0);
+    assert!((tail.iter().sum::<f32>() / tail.len() as f32).abs() < 1e-4);
+}
+
+/// The detector timing should change the attack without moving the nominal held level.
+#[test]
+fn all_compressors_match_nominal_and_shape_the_pick_differently() {
+    // Alternate ordinary playing and a louder pick to expose attack speed.
+    let mut dry = sine(440.0, 10f32.powf(-21.0 / 20.0) * 2f32.sqrt(), 100_800);
+    dry[96000..].iter_mut().for_each(|x| *x *= 4.0);
+    let [optical, fet, stomp] = [CompKind::Optical, CompKind::Fet, CompKind::Stomp].map(|kind| {
+        let mut l = dry.clone();
+        let mut r = l.clone();
+        Squash::with_kind(SR, 0.8, kind).process(&mut l, &mut r);
+        let change = lab::db(lab::rms(&l[72000..96000]) / lab::rms(&dry[72000..96000]));
+        assert!(change.abs() < 1.5, "{kind:?}: {change:.2} dB");
+        lab::rms(&l[96000..96240])
+    });
+    assert!(fet < stomp && stomp < optical, "{fet} {stomp} {optical}");
+}
+
+/// A rising ramp returns backwards only in reverse, and every clock eventually sleeps.
+#[test]
+fn four_echo_clocks_colour_and_reverse_the_repeats() {
+    // Start after the anti-click ramp and keep the input shorter than a reverse window.
+    let answers = [
+        EchoKind::Tape,
+        EchoKind::Analog,
+        EchoKind::Digital,
+        EchoKind::Reverse,
+    ]
+    .map(|kind| {
+        let mut echo = Echo::with_kind(SR, 0.8, 120.0, kind);
+        let mut l = vec![0.0; 48000];
+        l[0] = 0.0001;
+        for (i, x) in l[600..760].iter_mut().enumerate() {
+            *x = 0.002 * i as f32;
+        }
+        // Opposite polarity would disappear in a mono digital input.
+        let mut r = l.clone();
+        if kind == EchoKind::Digital {
+            r.iter_mut().for_each(|x| *x = -*x);
+        }
+        echo.process(&mut l, &mut r);
+        assert!(
+            lab::peak(&l[15000..20000]) > 0.01 && lab::peak(&r[21000..26000]) > 0.01,
+            "{kind:?}"
+        );
+        // The dominant direction excludes the single edge at the end of the ramp.
+        let slopes = l[15000..20000]
+            .windows(2)
+            .map(|w| w[1] - w[0])
+            .filter(|d| d.abs() > 0.0001);
+        if matches!(kind, EchoKind::Reverse | EchoKind::Digital) {
+            let signed = slopes.map(f32::signum).sum::<f32>();
+            assert!(
+                if kind == EchoKind::Reverse {
+                    signed < -40.0
+                } else {
+                    signed > 40.0
+                },
+                "{kind:?} {signed}"
+            );
+        }
+        let mut silence = [0.0; MAX_BLOCK];
+        let mut right = silence;
+        for _ in 0..8000 {
+            silence.fill(0.0);
+            right.fill(0.0);
+            echo.process(&mut silence, &mut right);
+        }
+        assert!(echo.silent(), "{kind:?}");
+        l
+    });
+    for pair in answers.windows(2) {
+        assert_ne!(pair[0], pair[1]);
+    }
+}
+
+/// Stress each tank at full return, then verify a distinct decaying tail and a complete reset.
+#[test]
+fn five_tanks_remain_bounded_and_drain() {
+    // A dense input exposes runaway feedback more readily than one impulse.
+    let tails = [
+        SpaceKind::Studio,
+        SpaceKind::Spring,
+        SpaceKind::Plate,
+        SpaceKind::Hall,
+        SpaceKind::Shimmer,
+    ]
+    .map(|kind| {
+        let mut room = Room::with_kind(SR, 0.6, kind, false).unwrap();
+        room.space(1.0, 0.6, true);
+        room.settle();
+        let mut l = noise(0.7, 48_000, 497);
+        l.resize(48_000 * 9, 0.0);
+        let mut r = l.clone();
+        room.process(&mut l, &mut r);
+        assert!(lab::finite(&l) && lab::finite(&r) && lab::peak(&l).max(lab::peak(&r)) < 5.0);
+        assert!(
+            lab::rms(&l[48000..50000]) > 1e-4 && lab::peak(&l[384000..]) < 1e-5,
+            "{kind:?}"
+        );
+        room.clear();
+        room.process(&mut [0.0; MAX_BLOCK], &mut [0.0; MAX_BLOCK]);
+        l[48000..56000].to_vec()
+    });
+    for (i, tail) in tails.iter().enumerate() {
+        assert!(!tails[..i].contains(tail));
+    }
+}
+
+/// Verify true pitch modulation and opposite fine detunes on a centred sine.
+#[test]
+fn vibrato_bends_in_unison_and_micro_pitch_widens() {
+    // Measure the two copies independently, excluding the unshifted fundamental.
+    let dry = sine(1000.0, 0.15, 96_000);
+    for kind in [MotionKind::Vibrato, MotionKind::MicroPitch] {
+        let mut motion = Motion::new(SR, kind, 1.0).unwrap();
+        let (mut l, mut r) = (dry.clone(), dry.clone());
+        motion.process(&mut l, &mut r, &dry);
+        // Resolve individual FFT bins since these sidebands share a single third-octave band.
+        let voice = |x: &[f32], hz: f32| {
+            let spectrum = lab::spectrum(&x[48000..]);
+            lab::db(spectrum[(hz * (2 * spectrum.len()) as f32 / SR).round() as usize])
+        };
+        if kind == MotionKind::Vibrato {
+            assert_eq!(l, r);
+            assert!(voice(&l, 1006.5) > -45.0);
+        } else {
+            assert!(voice(&l, 1008.1) > voice(&l, 991.9) + 12.0);
+            assert!(voice(&r, 991.9) > voice(&r, 1008.1) + 12.0);
+        }
+    }
+}
+
+/// Feed the same level before and after a pick to distinguish hysteresis from a simple threshold.
+#[test]
+fn input_gate_holds_a_decaying_note_then_rejects_noise() {
+    // At 0.5 the linked threshold opens near 0.00316 and closes near 0.00158.
+    let mut patch = velvet(MotionKind::None, [0.0; 6]);
+    patch.layers.truncate(1);
+    patch.layers[0].level = 1.0;
+    patch.layers[0].voice = VoiceParams::Live(LiveParams {
+        gain_db: 0.0,
+        gate: 0.0,
+    });
+    patch.gain_db = 0.0;
+    patch.shape.gate = 0.5;
+    let take = take(&patch, 1.0, 96, |s, at| {
+        let level = [0.0023, 0.02, 0.0023, 0.0003, 0.0023][at / 9600];
+        let samples: [f32; 96] =
+            std::array::from_fn(|i| level * (std::f32::consts::TAU * (at + i) as f32 / 96.0).sin());
+        s.input(&samples, &samples);
+    });
+    let end = |section: usize| lab::rms(&take.l[section * 9600 + 7000..][..2000]);
+    assert!(end(0) < 1e-6 && end(1) > 0.01 && end(2) > 0.001 && end(3) < 1e-6 && end(4) < 1e-6);
+}
+
+/// The same wet settings should drive the amp differently in front, with no new heap traffic.
+#[test]
+fn routing_and_model_changes_fade_without_heap_calls() {
+    // Use a held chord to keep the full chain alive during two overlapping swaps.
+    let mut patch = board(
+        DirtKind::Transparent,
+        AmpKind::Plexi,
+        MotionKind::MicroPitch,
+    );
+    patch.shape.space_kind = SpaceKind::Plate;
+    patch.shape.echo_kind = EchoKind::Analog;
+    let play = |patch: &Patch| {
+        take(patch, 1.2, MAX_BLOCK, |s, at| {
+            if at == 0 {
+                s.note_on(1, 52, 96);
+            }
+        })
+    };
+    let post = play(&patch);
+    let mut live = TrackSound::new(SR, &patch);
+    patch.shape.pre_echo = true;
+    let pre = play(&patch);
+    assert!(
+        lab::rms(
+            &pre.l[24000..]
+                .iter()
+                .zip(&post.l[24000..])
+                .map(|(a, b)| a - b)
+                .collect::<Vec<_>>()
+        ) > 0.001
+    );
+    // Prebuild both routes, including the reverse lines and octave tank, on the control thread.
+    let mut prepared = [true, false, true].map(|pre| {
+        patch.shape.pre_echo = pre;
+        patch.shape.comp = if pre { CompKind::Fet } else { CompKind::Stomp };
+        patch.shape.amp_mod = if pre {
+            AmpMod::HotRod
+        } else {
+            AmpMod::PreampBoost
+        };
+        patch.shape.echo_kind = if pre {
+            EchoKind::Reverse
+        } else {
+            EchoKind::Digital
+        };
+        patch.shape.space_kind = if pre {
+            SpaceKind::Shimmer
+        } else {
+            SpaceKind::Hall
+        };
+        patch.shape.gate = 0.25;
+        TrackSound::new(SR, &patch)
+    });
+    let [mut l, mut r, mut a, mut b] = [[0.0; MAX_BLOCK]; 4];
+    // Compare the first sample of each exchange to the end of the preceding live block.
+    let mut previous = [0.0_f32; 2];
+    let mut jump = 0.0_f32;
+    let before = HEAP_CALLS.get();
+    live.note_on(1, 52, 96);
+    for block in 0..1200 {
+        let change = [300, 301, 700].iter().position(|i| *i == block);
+        if let Some(index) = change {
+            live.retune(&mut prepared[index]);
+        }
+        live.render(&mut l, &mut r, &mut a, &mut b);
+        if change.is_some() {
+            jump = jump
+                .max((l[0] - previous[0]).abs())
+                .max((r[0] - previous[1]).abs());
+        }
+        previous = [l[MAX_BLOCK - 1], r[MAX_BLOCK - 1]];
+        assert!(lab::finite(&l) && lab::finite(&r));
+    }
+    assert_eq!(before, HEAP_CALLS.get());
+    assert!(jump < 0.05, "switching step {jump}");
 }

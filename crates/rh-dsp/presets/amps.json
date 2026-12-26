@@ -37,7 +37,7 @@
     "motion": "none",
     "macros": [0.53, 0.57, 0, 0.18, 0.04, 0.45],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": 0.1
+    "gainDb": 0.4
   },
   {
     "id": "lantern-shuffle",
@@ -77,7 +77,7 @@
     "motion": "tremolo",
     "macros": [0.49, 0.54, 0.24, 0.23, 0, 0.45],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": 1.8
+    "gainDb": 2.9
   },
   {
     "id": "harbor-glass",
@@ -117,7 +117,7 @@
     "motion": "tremolo",
     "macros": [0.57, 0.23, 0.17, 0.32, 0.09, 0.55],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": -0.2
+    "gainDb": 1.0
   },
   {
     "id": "clocktower-six",
@@ -157,7 +157,7 @@
     "motion": "none",
     "macros": [0.54, 0.43, 0, 0.25, 0.09, 0.55],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": -1.0
+    "gainDb": 0.0
   },
   {
     "id": "brick-hall",
@@ -197,7 +197,7 @@
     "motion": "none",
     "macros": [0.51, 0.76, 0, 0.14, 0.04, 0.5],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": -1.3
+    "gainDb": 0.7
   },
   {
     "id": "velvet-ember",
@@ -237,7 +237,7 @@
     "motion": "none",
     "macros": [0.57, 0.58, 0, 0.25, 0.19, 0.68],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": -2.7
+    "gainDb": -3.9
   },
   {
     "id": "coal-orchard",
@@ -277,7 +277,7 @@
     "motion": "phaser",
     "macros": [0.47, 0.66, 0.13, 0.11, 0, 0.51],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": -3.1
+    "gainDb": -2.2
   },
   {
     "id": "ice-pavilion",
@@ -317,7 +317,7 @@
     "motion": "chorus",
     "macros": [0.5, 0.21, 0.31, 0.23, 0.05, 0.54],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": -1.1
+    "gainDb": -0.3
   },
   {
     "id": "neon-incline",
@@ -357,7 +357,7 @@
     "motion": "none",
     "macros": [0.53, 0.67, 0, 0.22, 0.16, 0.65],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": -2.8
+    "gainDb": -1.7
   },
   {
     "id": "night-viaduct",
@@ -397,7 +397,7 @@
     "motion": "none",
     "macros": [0.56, 0.63, 0, 0.09, 0.02, 0.45],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": 4.2
+    "gainDb": 5.3
   },
   {
     "id": "quarry-floor",
@@ -414,7 +414,7 @@
           "decaySecs": 7.5,
           "attack": 0.83,
           "pickup": "active",
-          "palmMute": 0.74
+          "palmMute": 0.8
         },
         "level": 1,
         "transpose": 0,
@@ -437,7 +437,7 @@
     "motion": "none",
     "macros": [0.55, 0.7, 0, 0.08, 0, 0.43],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": 3.7
+    "gainDb": 5.7
   },
   {
     "id": "slate-circuit",
@@ -477,7 +477,7 @@
     "motion": "none",
     "macros": [0.52, 0.68, 0, 0.06, 0, 0.42],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": 4.2
+    "gainDb": 5.8
   },
   {
     "id": "cinder-relay",
@@ -517,7 +517,7 @@
     "motion": "none",
     "macros": [0.53, 0.51, 0, 0.18, 0.11, 0.59],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": -3.6
+    "gainDb": -2.5
   },
   {
     "id": "paper-booth",
@@ -557,7 +557,7 @@
     "motion": "none",
     "macros": [0.54, 0.34, 0, 0.13, 0.06, 0.49],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": 0.7
+    "gainDb": 0.6
   },
   {
     "id": "cedar-skylight",
@@ -597,6 +597,888 @@
     "motion": "none",
     "macros": [0.51, 0.18, 0, 0.24, 0.04, 0.53],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
-    "gainDb": 2.4
+    "gainDb": 1.6
+  },
+  {
+    "id": "breakwater-65",
+    "name": "Breakwater 65",
+    "category": "guitar",
+    "blurb": "A clear neck pickup lets the spring splash between chords.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.37,
+          "body": 0.06,
+          "decaySecs": 8,
+          "attack": 0.51,
+          "pickup": "singleCoilNeck",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "clean",
+      "cab": "combo2x12Open",
+      "mic": "condenser87",
+      "low": -0.05,
+      "mid": -0.04,
+      "midHz": 790,
+      "high": 0.05,
+      "squash": 0.16,
+      "room": 0.09,
+      "width": 0.58,
+      "spaceKind": "spring",
+      "comp": "optical"
+    },
+    "motion": "none",
+    "macros": [0.57, 0.23, 0, 0.52, 0.04, 0.55],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": 0.1
+  },
+  {
+    "id": "hickory-55",
+    "name": "Hickory 55",
+    "category": "guitar",
+    "blurb": "A loose low end and a bridge pickup that growls when you dig in.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.21,
+          "body": 0.06,
+          "decaySecs": 6.8,
+          "attack": 0.71,
+          "pickup": "singleCoilBridge",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "boost", "amount": 0.28, "tone": 0.55 },
+    "shape": {
+      "amp": "tweed",
+      "cab": "combo1x12Tweed",
+      "mic": "ribbon121",
+      "low": 0.06,
+      "mid": 0.04,
+      "midHz": 750,
+      "high": -0.03,
+      "squash": 0.05,
+      "room": 0.17,
+      "width": 0.51,
+      "ampMod": "preampBoost"
+    },
+    "motion": "none",
+    "macros": [0.49, 0.58, 0, 0.15, 0, 0.45],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": -0.2
+  },
+  {
+    "id": "bell-lane-63",
+    "name": "Bell Lane 63",
+    "category": "guitar",
+    "blurb": "Play broken chords and let the darker repeats fill the gaps.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.28,
+          "body": 0.045,
+          "decaySecs": 7.5,
+          "attack": 0.59,
+          "pickup": "singleCoilQuack",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "chime",
+      "cab": "combo2x12Alnico",
+      "mic": "blend57121",
+      "low": -0.04,
+      "mid": 0.04,
+      "midHz": 1550,
+      "high": -0.05,
+      "squash": 0.24,
+      "room": 0.21,
+      "width": 0.56,
+      "echoKind": "analog",
+      "comp": "stomp",
+      "spaceKind": "plate"
+    },
+    "motion": "none",
+    "macros": [0.54, 0.42, 0, 0.22, 0.32, 0.55],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": 0.4
+  },
+  {
+    "id": "fire-escape-68",
+    "name": "Fire Escape 68",
+    "category": "guitar",
+    "blurb": "An extra push into a green stack keeps open-string riffs ringing.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.24,
+          "body": 0.035,
+          "decaySecs": 8,
+          "attack": 0.66,
+          "pickup": "humbuckerBridge",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "plexi",
+      "cab": "cab4x12Green",
+      "mic": "blend57121",
+      "low": 0.01,
+      "mid": 0.06,
+      "midHz": 940,
+      "high": -0.04,
+      "squash": 0.04,
+      "room": 0.14,
+      "width": 0.5,
+      "ampMod": "preampBoost"
+    },
+    "motion": "none",
+    "macros": [0.51, 0.57, 0, 0.13, 0.05, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": -1.6
+  },
+  {
+    "id": "maroon-82",
+    "name": "Maroon 82",
+    "category": "guitar",
+    "blurb": "A smooth, mid-forward lead that hangs on through slow bends.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.34,
+          "body": 0.05,
+          "decaySecs": 9,
+          "attack": 0.54,
+          "pickup": "humbuckerNeck",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "boutique",
+      "cab": "cab2x12Closed",
+      "mic": "ribbon121",
+      "low": -0.07,
+      "mid": 0.16,
+      "midHz": 1150,
+      "high": 0.04,
+      "squash": 0.13,
+      "room": 0.21,
+      "width": 0.54,
+      "ampMod": "hotRod",
+      "spaceKind": "plate",
+      "echoKind": "digital"
+    },
+    "motion": "none",
+    "macros": [0.57, 0.62, 0, 0.32, 0.25, 0.68],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": -4.7
+  },
+  {
+    "id": "milk-glass",
+    "name": "Milk Glass",
+    "category": "guitar",
+    "blurb": "Fingerstyle chords spread into two softly detuned reflections.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.44,
+          "body": 0.06,
+          "decaySecs": 8,
+          "attack": 0.41,
+          "pickup": "humbuckerNeck",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "jazzSolid",
+      "cab": "combo2x12Open",
+      "mic": "condenser87",
+      "low": -0.02,
+      "mid": 0.04,
+      "midHz": 620,
+      "high": -0.03,
+      "squash": 0.36,
+      "room": 0.18,
+      "width": 0.61,
+      "comp": "optical"
+    },
+    "motion": "microPitch",
+    "macros": [0.5, 0.15, 0.46, 0.21, 0.06, 0.54],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": 0.7
+  },
+  {
+    "id": "county-line",
+    "name": "County Line",
+    "category": "guitar",
+    "blurb": "Snap muted strings between notes for a bright country rhythm.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.37,
+          "body": 0.06,
+          "decaySecs": 8,
+          "attack": 0.51,
+          "pickup": "singleCoilBridge",
+          "palmMute": 0.14
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "clean",
+      "cab": "combo2x12Open",
+      "mic": "dynamicOffAxis",
+      "low": -0.05,
+      "mid": -0.04,
+      "midHz": 790,
+      "high": 0.05,
+      "squash": 0.58,
+      "room": 0.31,
+      "width": 0.58,
+      "comp": "fet",
+      "spaceKind": "spring"
+    },
+    "motion": "none",
+    "macros": [0.57, 0.72, 0, 0.14, 0.09, 0.55],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": 5.4
+  },
+  {
+    "id": "honey-edge",
+    "name": "Honey Edge",
+    "category": "guitar",
+    "blurb": "Pick lightly for clarity or dig in for a warm midrange edge.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.34,
+          "body": 0.05,
+          "decaySecs": 9,
+          "attack": 0.54,
+          "pickup": "singleCoilNeck",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "transparent", "amount": 0.35, "tone": 0.53 },
+    "shape": {
+      "amp": "boutique",
+      "cab": "cab2x12Closed",
+      "mic": "ribbon121",
+      "low": -0.07,
+      "mid": 0.07,
+      "midHz": 1050,
+      "high": 0.04,
+      "squash": 0.13,
+      "room": 0.21,
+      "width": 0.54
+    },
+    "motion": "none",
+    "macros": [0.57, 0.27, 0, 0.18, 0.08, 0.68],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": -2.3
+  },
+  {
+    "id": "loading-dock",
+    "name": "Loading Dock",
+    "category": "guitar",
+    "blurb": "Short, wiry downstrokes with a blunt edge and a rolled-off top.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.2,
+          "body": 0.035,
+          "decaySecs": 7.5,
+          "attack": 0.8,
+          "pickup": "p90",
+          "palmMute": 0.15
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "rodent", "amount": 0.64, "tone": 0.64 },
+    "shape": {
+      "amp": "britishHigh",
+      "cab": "cab2x12Closed",
+      "mic": "dynamicOffAxis",
+      "low": -0.06,
+      "mid": 0.03,
+      "midHz": 1300,
+      "high": 0.02,
+      "squash": 0.05,
+      "room": 0.1,
+      "width": 0.5,
+      "gate": 0.34
+    },
+    "motion": "none",
+    "macros": [0.56, 0.32, 0, 0.1, 0, 0.45],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": 0.3
+  },
+  {
+    "id": "prism-orchard",
+    "name": "Prism Orchard",
+    "category": "guitar",
+    "blurb": "Play single notes high on the neck to bring out the octave above.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.21,
+          "body": 0.06,
+          "decaySecs": 6.8,
+          "attack": 0.71,
+          "pickup": "humbuckerNeck",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "octaveFuzz", "amount": 0.71, "tone": 0.54 },
+    "shape": {
+      "amp": "tweed",
+      "cab": "combo1x12Tweed",
+      "mic": "dynamicOffAxis",
+      "low": 0.06,
+      "mid": 0.04,
+      "midHz": 750,
+      "high": -0.03,
+      "squash": 0.12,
+      "room": 0.17,
+      "width": 0.51,
+      "spaceKind": "spring"
+    },
+    "motion": "phaser",
+    "macros": [0.49, 0.32, 0.4, 0.27, 0.13, 0.45],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": -2.3
+  },
+  {
+    "id": "tape-alley",
+    "name": "Tape Alley",
+    "category": "guitar",
+    "blurb": "A warm first bounce shadows short, percussive bridge notes.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.33,
+          "body": 0.09,
+          "decaySecs": 6.4,
+          "attack": 0.63,
+          "pickup": "singleCoilBridge",
+          "palmMute": 0.03
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "smallStudio",
+      "cab": "matched",
+      "mic": "ribbon121",
+      "low": 0.02,
+      "mid": 0.08,
+      "midHz": 860,
+      "high": -0.04,
+      "squash": 0.36,
+      "room": 0.19,
+      "width": 0.5,
+      "echoKind": "tape",
+      "preEcho": true,
+      "comp": "stomp"
+    },
+    "motion": "none",
+    "macros": [0.53, 0.56, 0, 0.08, 0.18, 0.45],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": 2.0
+  },
+  {
+    "id": "fading-lamps",
+    "name": "Fading Lamps",
+    "category": "guitar",
+    "blurb": "Dark, drifting repeats break up against a bright, pushed combo.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.28,
+          "body": 0.045,
+          "decaySecs": 7.5,
+          "attack": 0.59,
+          "pickup": "singleCoilQuack",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "chime",
+      "cab": "combo2x12Alnico",
+      "mic": "blend57121",
+      "low": -0.04,
+      "mid": 0.04,
+      "midHz": 1550,
+      "high": -0.05,
+      "squash": 0.15,
+      "room": 0.21,
+      "width": 0.56,
+      "echoKind": "analog",
+      "preEcho": true,
+      "spaceKind": "spring"
+    },
+    "motion": "none",
+    "macros": [0.54, 0.48, 0, 0.24, 0.55, 0.55],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": -1.2
+  },
+  {
+    "id": "backwards-snow",
+    "name": "Backwards Snow",
+    "category": "guitar",
+    "blurb": "Swelling reversed chords run into a driven wall of sound.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.23,
+          "body": 0.04,
+          "decaySecs": 8.2,
+          "attack": 0.73,
+          "pickup": "singleCoilBridge",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "stack",
+      "cab": "cab4x12Green",
+      "mic": "ribbon121",
+      "low": -0.04,
+      "mid": 0.03,
+      "midHz": 1050,
+      "high": -0.03,
+      "squash": 0.08,
+      "room": 0.25,
+      "width": 0.52,
+      "echoKind": "reverse",
+      "preEcho": true,
+      "spaceKind": "hall"
+    },
+    "motion": "chorus",
+    "macros": [0.53, 0.47, 0.45, 0.52, 0.68, 0.59],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": -3.1
+  },
+  {
+    "id": "vault-of-stars",
+    "name": "Vault of Stars",
+    "category": "guitar",
+    "blurb": "Leave space between harmonics for the rising octave in the long tail.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.37,
+          "body": 0.06,
+          "decaySecs": 8,
+          "attack": 0.51,
+          "pickup": "singleCoilNeck",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "clean",
+      "cab": "combo2x12Open",
+      "mic": "condenser87",
+      "low": -0.05,
+      "mid": -0.04,
+      "midHz": 790,
+      "high": 0.05,
+      "squash": 0.4,
+      "room": 0.12,
+      "width": 0.58,
+      "spaceKind": "shimmer",
+      "echoKind": "digital"
+    },
+    "motion": "autoPan",
+    "macros": [0.57, 0.14, 0.22, 0.8, 0.43, 0.55],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": 0.0
+  },
+  {
+    "id": "chrome-skyline",
+    "name": "Chrome Skyline",
+    "category": "guitar",
+    "blurb": "Wide double-tracked lead with clear repeats tucked behind each bend.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.29,
+          "body": 0.04,
+          "decaySecs": 9,
+          "attack": 0.6,
+          "pickup": "humbuckerBridge",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "california",
+      "cab": "combo1x12American",
+      "mic": "blend57121",
+      "low": -0.06,
+      "mid": 0.08,
+      "midHz": 1150,
+      "high": 0.01,
+      "squash": 0.11,
+      "room": 0.17,
+      "width": 0.54,
+      "echoKind": "digital",
+      "spaceKind": "plate",
+      "gate": 0.27
+    },
+    "motion": "microPitch",
+    "macros": [0.53, 0.64, 0.74, 0.28, 0.24, 0.65],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": -3.7
+  },
+  {
+    "id": "silver-sheet",
+    "name": "Silver Sheet",
+    "category": "guitar",
+    "blurb": "A bright plate trails syncopated chords and keeps the pick clear.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.28,
+          "body": 0.045,
+          "decaySecs": 7.5,
+          "attack": 0.59,
+          "pickup": "p90",
+          "palmMute": 0.1
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "chime",
+      "cab": "combo2x12Alnico",
+      "mic": "blend57121",
+      "low": -0.04,
+      "mid": 0.04,
+      "midHz": 1550,
+      "high": -0.05,
+      "squash": 0.33,
+      "room": 0.21,
+      "width": 0.56,
+      "spaceKind": "plate",
+      "comp": "fet"
+    },
+    "motion": "none",
+    "macros": [0.54, 0.22, 0, 0.44, 0.02, 0.55],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": 4.2
+  },
+  {
+    "id": "velour-balcony",
+    "name": "Velour Balcony",
+    "category": "guitar",
+    "blurb": "Wide, slow ballad chords trail off into a dark concert hall.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.44,
+          "body": 0.06,
+          "decaySecs": 8,
+          "attack": 0.41,
+          "pickup": "humbuckerNeck",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "jazzSolid",
+      "cab": "combo2x12Open",
+      "mic": "condenser87",
+      "low": -0.02,
+      "mid": 0.04,
+      "midHz": 620,
+      "high": -0.03,
+      "squash": 0.21,
+      "room": 0.18,
+      "width": 0.61,
+      "spaceKind": "hall",
+      "echoKind": "digital"
+    },
+    "motion": "chorus",
+    "macros": [0.5, 0.19, 0.24, 0.57, 0.21, 0.54],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": -1.0
+  },
+  {
+    "id": "freight-elevator",
+    "name": "Freight Elevator",
+    "category": "bass",
+    "blurb": "A roundwound bass through eight tens, held steady for the pocket.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "bassRound",
+          "pickPosition": 0.42,
+          "body": 0.2,
+          "decaySecs": 6.4,
+          "attack": 0.5,
+          "pickup": "auto",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": -12,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "bass",
+      "cab": "cab8x10Fridge",
+      "mic": "dynamicOffAxis",
+      "low": 0.12,
+      "mid": 0.08,
+      "midHz": 860,
+      "high": 0.02,
+      "squash": 0.54,
+      "room": 0.05,
+      "width": 0.5,
+      "comp": "fet"
+    },
+    "motion": "none",
+    "macros": [0.53, 0.36, 0, 0.04, 0, 0.45],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": -2.8
+  },
+  {
+    "id": "salt-carousel",
+    "name": "Salt Carousel",
+    "category": "guitar",
+    "blurb": "Pitch sways over a splash of spring for winding surf melodies.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.37,
+          "body": 0.06,
+          "decaySecs": 8,
+          "attack": 0.51,
+          "pickup": "singleCoilQuack",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "clean",
+      "cab": "combo2x12Open",
+      "mic": "condenser87",
+      "low": -0.05,
+      "mid": -0.04,
+      "midHz": 790,
+      "high": 0.05,
+      "squash": 0.28,
+      "room": 0.31,
+      "width": 0.58,
+      "spaceKind": "spring",
+      "comp": "stomp"
+    },
+    "motion": "vibrato",
+    "macros": [0.57, 0.27, 0.54, 0.49, 0.09, 0.55],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": 1.6
+  },
+  {
+    "id": "molten-wire",
+    "name": "Molten Wire",
+    "category": "guitar",
+    "blurb": "A tight gate clears the gaps between saturated lead phrases.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.18,
+          "body": 0.025,
+          "decaySecs": 7.5,
+          "attack": 0.83,
+          "pickup": "active",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": {
+      "amp": "rectifier",
+      "cab": "cab4x12Vintage",
+      "mic": "blend57121",
+      "low": 0.02,
+      "mid": -0.09,
+      "midHz": 690,
+      "high": 0.01,
+      "squash": 0.035,
+      "room": 0.08,
+      "width": 0.5,
+      "ampMod": "hotRod",
+      "gate": 0.49,
+      "echoKind": "digital",
+      "spaceKind": "plate"
+    },
+    "motion": "none",
+    "macros": [0.55, 0.72, 0, 0.18, 0.19, 0.43],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": -1.8
+  },
+  {
+    "id": "black-kiln",
+    "name": "Black Kiln",
+    "category": "guitar",
+    "blurb": "Low chords bloom into a dark cabinet with a wide ribbon sound.",
+    "layers": [
+      {
+        "voice": {
+          "type": "plucked",
+          "material": "steel",
+          "pickPosition": 0.32,
+          "body": 0.05,
+          "decaySecs": 7.8,
+          "attack": 0.69,
+          "pickup": "p90",
+          "palmMute": 0
+        },
+        "level": 1,
+        "transpose": 0,
+        "pan": 0
+      }
+    ],
+    "dirt": { "kind": "fuzz", "amount": 0.58, "tone": 0.33 },
+    "shape": {
+      "amp": "stoner",
+      "cab": "cab1x15Warm",
+      "mic": "ribbon121",
+      "low": 0.04,
+      "mid": 0.05,
+      "midHz": 390,
+      "high": -0.08,
+      "squash": 0.04,
+      "room": 0.08,
+      "width": 0.55,
+      "ampMod": "hotRod",
+      "gate": 0.23
+    },
+    "motion": "none",
+    "macros": [0.47, 0.66, 0, 0.16, 0.04, 0.51],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.2 },
+    "gainDb": -3.0
   }
 ]

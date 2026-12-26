@@ -420,12 +420,21 @@ fn sane_patch(mut patch: Patch) -> Patch {
     patch
 }
 
+/// Validate a complete pedalboard before it reaches the audio thread.
 fn sane_shape(shape: Shape) -> Shape {
+    // Use the neutral patch when a host sends a non-finite control.
     let flat = Shape::default();
     let tilt = |x: f32| finite_or(x, 0.0).clamp(-1.0, 1.0);
     let share = |x: f32, otherwise: f32| finite_or(x, otherwise).clamp(0.0, 1.0);
     Shape {
         amp: shape.amp,
+        // Preserve circuit choices and bound the only new continuous control at the engine boundary.
+        amp_mod: shape.amp_mod,
+        comp: shape.comp,
+        echo_kind: shape.echo_kind,
+        space_kind: shape.space_kind,
+        pre_echo: shape.pre_echo,
+        gate: share(shape.gate, flat.gate),
         // Forward cabinet and microphone selections unchanged into the engine.
         cab: shape.cab,
         mic: shape.mic,

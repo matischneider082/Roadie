@@ -1,8 +1,8 @@
 //! One track: layered voices, then the pedalboard between an instrument and the listener.
 //!
 //! ```text
-//! voices, audio input -> leveler -> dirt -> amplifier, tape or drive, and tone bands -> width
-//!                     -> motion -> echo -> room
+//! voices, audio input -> gate -> leveler -> dirt -> [pre echo + room] -> amp + cab + EQ -> width
+//!                     -> motion -> [post echo + room]
 //!                                         \-> reverb send
 //! ```
 //!
@@ -25,7 +25,7 @@ use crate::{
         echo::Echo,
         eq::Bands,
         motion::Motion,
-        parts::{loudest, sane},
+        parts::{ease, flush, gain_of, loudest, sane},
         room::Room,
         smooth::Smooth,
         squash::Squash,
@@ -57,7 +57,8 @@ pub struct TrackSound {
     velocity_curve: f32,
     macros: Macros,
     bypass: Bypass,
-    leveler: (Switch, Squash),
+    input_gate: InputGate,
+    leveler: (Switch, Swap<Squash>),
     dirt: (Switch, Swap<Dirt>),
     amp: (Switch, Swap<Front>, Bands),
     /// Cabinet and microphone stage running inside the amplifier switch after the head.
@@ -66,8 +67,11 @@ pub struct TrackSound {
     trim: Smooth,
     width: Option<Width>,
     motion: (Switch, Swap<Motion>),
-    echo: Echo,
-    room: Option<Room>,
+    /// Pre and post slots let each side fade independently when the routing changes.
+    echo: [Swap<Echo>; 2],
+    room: [Swap<Box<Room>>; 2],
+    bpm: f32,
+    shared: bool,
     room_amount: f32,
     /// The reverb send.
     space: (Switch, Smooth),
@@ -81,6 +85,65 @@ pub struct TrackSound {
     room_tail: usize,
     /// Nothing sounds, and no knob is on its way.
     resting: bool,
+}
+
+/// Linked detector with a 6 dB dead band, separate from the track kill envelope.
+struct InputGate {
+    threshold: f32,
+    peak: f32,
+    gain: f32,
+    open: bool,
+    decay: f32,
+    attack: f32,
+    release: f32,
+}
+
+impl InputGate {
+    /// Prepare the logarithmic threshold and time constants outside playback.
+    fn new(rate: f32, amount: f32) -> Self {
+        // Zero is a true bypass, including quiet pickup noise.
+        let amount = unit(amount);
+        Self {
+            threshold: if amount == 0.0 {
+                0.0
+            } else {
+                gain_of(-80.0 + 60.0 * amount)
+            },
+            peak: 0.0,
+            gain: (amount == 0.0) as u8 as f32,
+            open: amount == 0.0,
+            decay: 1.0 - ease(rate, 0.020),
+            attack: ease(rate, 0.0003),
+            release: ease(rate, 0.008),
+        }
+    }
+
+    /// Reset the latch in silence so the next attack must cross the opening threshold.
+    fn clear(&mut self) {
+        self.open = self.threshold == 0.0;
+        self.gain = self.open as u8 as f32;
+        self.peak = 0.0;
+    }
+
+    /// Smooth both edges while allowing notes to sustain below the opening threshold.
+    fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
+        if self.threshold == 0.0 && self.gain == 1.0 {
+            return;
+        }
+        for (a, b) in l.iter_mut().zip(r) {
+            self.peak = flush((self.peak * self.decay).max(a.abs()).max(b.abs()));
+            self.open = self.peak >= self.threshold * if self.open { 0.5 } else { 1.0 };
+            // Snap the last inaudible fraction so disabling the gate restores exact unity.
+            let target = self.open as u8 as f32;
+            let step = if self.open { self.attack } else { self.release };
+            self.gain += (target - self.gain) * step;
+            if (target - self.gain).abs() < 1e-5 {
+                self.gain = target;
+            }
+            *a *= self.gain;
+            *b *= self.gain;
+        }
+    }
 }
 
 struct Layer {
@@ -136,18 +199,28 @@ impl TrackSound {
                 }
             })
             .collect();
+        // Reserve only the selected route, leaving the opposite slot free for seamless swaps.
         let macros = patch.macros.map(unit);
         let (shape, dirt, bypass) = (&patch.shape, &patch.dirt, patch.bypass);
         let trim = 10f32.powf(or(patch.gain_db, 0.0).clamp(-60.0, 24.0) / 20.0);
         let switch = |off: bool| Switch::new(sample_rate, !off);
+        let room_amount = unit(shape.room);
         let mut sound = Self {
             layers,
             velocity_curve: patch.play.velocity_curve.clamp(0.2, 3.0),
             macros,
             bypass,
+            input_gate: InputGate::new(sample_rate, shape.gate),
             leveler: (
                 switch(bypass.leveler),
-                Squash::new(sample_rate, or(shape.squash, 0.0)),
+                Swap::new(
+                    sample_rate,
+                    Some(Squash::with_kind(
+                        sample_rate,
+                        unit(shape.squash),
+                        shape.comp,
+                    )),
+                ),
             ),
             dirt: (
                 switch(bypass.dirt),
@@ -165,7 +238,12 @@ impl TrackSound {
                 switch(bypass.amp),
                 Swap::new(
                     sample_rate,
-                    Some(Front::new(sample_rate, shape.amp, macros[DRIVE])),
+                    Some(Front::with_mod(
+                        sample_rate,
+                        shape.amp,
+                        macros[DRIVE],
+                        shape.amp_mod,
+                    )),
                 ),
                 Bands::new(sample_rate, shape),
             ),
@@ -182,16 +260,35 @@ impl TrackSound {
                     Motion::new(sample_rate, patch.motion, macros[MOTION]),
                 ),
             ),
-            echo: Echo::new(sample_rate, macros[ECHO], DEFAULT_BPM),
-            room: Room::new(sample_rate, or(shape.room, 0.0)),
-            room_amount: or(shape.room, 0.0).clamp(0.0, 1.0),
+            echo: [true, false].map(|pre| {
+                Swap::new(
+                    sample_rate,
+                    (shape.pre_echo == pre).then(|| {
+                        Echo::with_kind(sample_rate, macros[ECHO], DEFAULT_BPM, shape.echo_kind)
+                    }),
+                )
+            }),
+            room: [true, false].map(|pre| {
+                Swap::new(
+                    sample_rate,
+                    if shape.pre_echo == pre {
+                        Room::with_kind(sample_rate, room_amount, shape.space_kind, pre)
+                            .map(Box::new)
+                    } else {
+                        None
+                    },
+                )
+            }),
+            room_amount,
+            bpm: DEFAULT_BPM,
+            shared: !shape.pre_echo && shape.space_kind == rh_model::SpaceKind::Studio,
             space: (switch(bypass.space), Smooth::new(sample_rate, 0.04, 0.0)),
             gate: 1.0,
             gate_step: 1.0 / (KILL_SECS * sample_rate),
             closing: false,
             quiet: usize::MAX,
             insert_tail: (INSERT_TAIL_SECS * sample_rate) as usize,
-            room_tail: (Room::TAIL_SECS * sample_rate) as usize,
+            room_tail: (Room::tail_secs(shape.space_kind, shape.pre_echo) * sample_rate) as usize,
             resting: false,
         };
         sound.press_switches(bypass);
@@ -235,7 +332,15 @@ impl TrackSound {
                 input.set(new.params());
             }
         }
-        self.leveler.1.set(new.leveler.1.amount());
+        // Start detection at the opening threshold after bypass, preserving the live gain ramp.
+        if self.input_gate.threshold == 0.0 {
+            self.input_gate.open = false;
+            self.input_gate.peak = 0.0;
+        }
+        self.input_gate.threshold = new.input_gate.threshold;
+        self.leveler
+            .1
+            .take(&mut new.leveler.1, self.leveler.0.heard());
         self.dirt.1.take(&mut new.dirt.1, self.dirt.0.heard());
         let amp_heard = self.amp.0.heard();
         // Capture current front drive before swapping so a newly selected cab starts on the same ramp.
@@ -263,15 +368,20 @@ impl TrackSound {
             }
             (None, None) => {}
         }
-        if self.room.is_none() {
-            std::mem::swap(&mut self.room, &mut new.room);
-            self.room.iter_mut().for_each(Room::enter);
+        // Exchange prepared storage so neither route allocates or frees on the audio thread.
+        new.set_tempo(self.bpm);
+        for i in 0..2 {
+            self.echo[i].take(&mut new.echo[i], true);
+            self.room[i].take(&mut new.room[i], true);
         }
+        self.shared = new.shared;
+        self.room_tail = new.room_tail;
         self.room_amount = new.room_amount;
         self.press_switches(new.bypass);
         self.set_macros(new.macros);
     }
 
+    /// Update the switch targets together so delayed returns retain their tails.
     fn press_switches(&mut self, bypass: Bypass) {
         self.resting = false;
         self.bypass = bypass;
@@ -279,11 +389,10 @@ impl TrackSound {
         self.dirt.0.set(!bypass.dirt);
         self.amp.0.set(!bypass.amp);
         self.motion.0.set(!bypass.motion);
-        self.echo.switch(!bypass.echo);
-        self.space.0.set(!bypass.space);
-        if let Some(room) = &mut self.room {
-            room.set(self.room_amount, !bypass.space);
+        for echo in &mut self.echo {
+            echo.each(|e| e.switch(!bypass.echo));
         }
+        self.space.0.set(!bypass.space);
     }
 
     /// True if this sound listens to the audio input ([`VoiceParams::Live`]).
@@ -316,8 +425,17 @@ impl TrackSound {
         self.amp.1.each(|x| x.set(m[DRIVE]));
         self.cab.each(|x| x.set(m[DRIVE]));
         self.motion.1.each(|x| x.set(m[MOTION]));
-        self.echo.set(m[ECHO]);
-        self.space.1.set(send_level(m[SPACE]));
+        for echo in &mut self.echo {
+            echo.each(|e| e.set(m[ECHO]));
+        }
+        for room in &mut self.room {
+            room.each(|r| r.space(m[SPACE], self.room_amount, !self.bypass.space));
+        }
+        self.space.1.set(if self.shared {
+            send_level(m[SPACE])
+        } else {
+            0.0
+        });
     }
 
     pub fn set_macro(&mut self, index: usize, value: f32) {
@@ -330,7 +448,12 @@ impl TrackSound {
 
     /// Keeps the echo in time.
     pub fn set_tempo(&mut self, bpm: f32) {
-        self.echo.set_tempo(bpm);
+        if bpm.is_finite() && bpm > 0.0 {
+            self.bpm = bpm;
+            for echo in &mut self.echo {
+                echo.each(|e| e.set_tempo(bpm));
+            }
+        }
     }
 
     pub fn note_on(&mut self, note: NoteId, key: u8, vel: u8) {
@@ -372,7 +495,9 @@ impl TrackSound {
     /// Stop all sound quickly, echo tails included.
     pub fn kill(&mut self) {
         self.layers.iter_mut().for_each(|l| l.bank.kill());
-        self.echo.kill();
+        for echo in &mut self.echo {
+            echo.each(Echo::kill);
+        }
         self.closing = true;
     }
 
@@ -424,7 +549,10 @@ impl TrackSound {
         });
     }
 
+    /// Run the selected route and any fading predecessor without interrupting the voices.
     fn pedalboard(&mut self, l: &mut [f32], r: &mut [f32]) {
+        self.input_gate.process(l, r);
+        // Save the hand envelope before gain changes for the wah detector.
         let mut pluck = [0.0; MAX_BLOCK];
         let pluck = &mut pluck[..l.len()];
         if self.motion.1.any(Motion::listens) {
@@ -435,16 +563,12 @@ impl TrackSound {
         }
 
         let (switch, squash) = &mut self.leveler;
-        if squash.idle() {
-            switch.snap();
-        } else {
-            switch.through(l, r, |l, r, fresh| {
-                if fresh {
-                    squash.wake();
-                }
-                squash.process(l, r);
-            });
-        }
+        switch.through(l, r, |l, r, fresh| {
+            if fresh {
+                squash.each(Squash::wake);
+            }
+            squash.play(l, r, pluck);
+        });
 
         let (switch, dirt) = &mut self.dirt;
         if dirt.is_empty() {
@@ -458,6 +582,10 @@ impl TrackSound {
             });
         }
 
+        self.echo[0].play(l, r, pluck);
+        self.room[0].play(l, r, pluck);
+
+        // Keep the chosen cabinet and tone bands inside the amp footswitch.
         let (switch, front, bands) = &mut self.amp;
         let cab = &mut self.cab;
         switch.through(l, r, |l, r, fresh| {
@@ -497,10 +625,8 @@ impl TrackSound {
             });
         }
 
-        self.echo.process(l, r);
-        if let Some(room) = &mut self.room {
-            room.process(l, r);
-        }
+        self.echo[1].play(l, r, pluck);
+        self.room[1].play(l, r, pluck);
     }
 
     /// Shut the chain after a kill, and open it again as soon as a new note arrives.
@@ -526,9 +652,9 @@ impl TrackSound {
             if let Some(width) = &mut self.width {
                 width.clear();
             }
-            if let Some(room) = &mut self.room {
-                room.clear();
-            }
+            self.input_gate.clear();
+            self.room.iter_mut().for_each(Swap::clear);
+            self.echo.iter_mut().for_each(Swap::clear);
         }
     }
 
@@ -536,13 +662,15 @@ impl TrackSound {
     fn idle(&mut self, l: &mut [f32], r: &mut [f32]) -> bool {
         // A misbehaving voice must not poison the echo or the shared reverb.
         l.iter_mut().chain(r.iter_mut()).for_each(|x| *x = sane(*x));
-        let sounding = loudest(l).max(loudest(r)) > 1e-7 || !self.echo.silent();
+        let sounding = loudest(l).max(loudest(r)) > 1e-7
+            || self.echo.iter().any(|slot| slot.any(|e| !e.silent()));
         self.quiet = if sounding {
             0
         } else {
             self.quiet.saturating_add(l.len())
         };
-        let room = self.room.as_ref().is_some_and(Room::sounds);
+        // Allow local tanks to drain even after both delays have gone quiet.
+        let room = self.room.iter().any(|slot| slot.any(|r| r.sounds()));
         self.quiet > self.insert_tail + if room { self.room_tail } else { 0 }
     }
 
@@ -574,10 +702,9 @@ impl TrackSound {
             width.settle();
         }
         self.motion.1.settle();
-        self.echo.settle();
-        if let Some(room) = &mut self.room {
-            room.settle();
-        }
+        self.input_gate.clear();
+        self.echo.iter_mut().for_each(Swap::settle);
+        self.room.iter_mut().for_each(Swap::settle);
         self.space.0.snap();
         self.space.1.snap();
     }

@@ -13,8 +13,8 @@ use super::amp::{head_impedance, head_index, matched_cab, Impedance};
 use super::cab_levels;
 use super::eq::{Curve, Eq};
 use super::parts::{
-    between_steps, eases, flush, gain_of, loudest, sane, valid_rate, Eases, Glide, Line, OnePole,
-    PART,
+    between_steps, eases, flush, gain_of, loudest, sane, smoothstep, soft, valid_rate, Eases,
+    Glide, Line, OnePole, Svf, PART,
 };
 use super::smooth::Smooth;
 use super::swap::Part;
@@ -704,16 +704,20 @@ impl MicStage {
 /// Per-channel cone and cabinet-edge state inside [`Cab`].
 struct CabSide {
     cone: OnePole,
+    // A lightly damped cone mode rings only when the pick excites it.
+    cry: Svf,
     edge_lp: OnePole,
     edge_line: Line,
 }
 
 impl CabSide {
     /// Allocate the 4 ms cabinet-edge reflection delay line off-thread.
-    fn new(sr: f32) -> Self {
+    fn new(sr: f32, cry_hz: f32) -> Self {
+        // Leave room for interpolation on the latest edge reflection.
         let len = (0.004 * sr).ceil() as usize + 4;
         Self {
             cone: OnePole::default(),
+            cry: Svf::new(sr, cry_hz, 4.2),
             edge_lp: OnePole::default(),
             edge_line: Line::new(len),
         }
@@ -722,6 +726,7 @@ impl CabSide {
     /// Reset filter states and clear the reflection line.
     fn clear(&mut self) {
         self.cone = OnePole::default();
+        self.cry.reset();
         self.edge_lp = OnePole::default();
         self.edge_line.clear();
     }
@@ -736,6 +741,10 @@ pub struct Cab {
     cone: f32,
     cone_coef: f32,
     low_env: f32,
+    // Separate fast excursion from sustained pressure to catch attacks without a static presence boost.
+    excursion: OnePole,
+    pressure: OnePole,
+    attack: Eases,
     low_up: Eases,
     low_down: Eases,
     speaker: Curve,
@@ -792,6 +801,8 @@ impl Cab {
         drive: f32,
         trim_row: &'static [f32; cab_levels::KNOTS],
     ) -> Self {
+        // Smaller drivers break up higher, following the cabinet resonance.
+        let cry_hz = (spec.res_hz * 19.0).clamp(1400.0, 2600.0);
         let actual_imp = head_impedance(head);
         let load = if actual_imp.is_flat() {
             Curve::new(sr, &[])
@@ -836,10 +847,13 @@ impl Cab {
             cone: spec.cone,
             cone_coef: OnePole::coef(sr, CONE_HZ),
             low_env: 0.0,
+            excursion: OnePole::default(),
+            pressure: OnePole::default(),
+            attack: eases(sr, 0.0012),
             low_up: eases(sr, 0.012),
             low_down: eases(sr, 0.14),
             speaker,
-            sides: [CabSide::new(sr), CabSide::new(sr)],
+            sides: [(); 2].map(|_| CabSide::new(sr, cry_hz)),
             edges,
             edge_count: spec.edges.len().min(MAX_TAPS),
             edge_coef: OnePole::coef(sr, EDGE_LP_HZ),
@@ -874,6 +888,8 @@ impl Cab {
         self.speaker.clear();
         self.sides.iter_mut().for_each(CabSide::clear);
         self.low_env = 0.0;
+        self.excursion = OnePole::default();
+        self.pressure = OnePole::default();
         self.mic.clear();
     }
 
@@ -924,9 +940,28 @@ impl Cab {
             let held_before = held(self.low_env);
             self.low_env = flush(self.low_env + (travel - self.low_env) * ease);
             let held = Glide::new(held_before, held(self.low_env), n);
-            for (low, x) in low.iter().zip([cl, cr]) {
+            // Blend compression above strong playing and excite the resonance only on rising peaks.
+            let peak = loudest(cl).max(loudest(cr));
+            let speed = if peak > self.excursion.z {
+                self.attack[n]
+            } else {
+                self.low_up[n]
+            };
+            let fast = self.excursion.low(peak, speed);
+            let slow = self.pressure.low(fast, self.low_down[n]);
+            let stress = smoothstep((fast - 0.25) * 2.5);
+            let attack = smoothstep((fast - slow - 0.12) * 3.0);
+            for ((side, low), x) in self.sides.iter_mut().zip(&low).zip([cl, cr]) {
                 for (i, (x, low)) in x.iter_mut().zip(&low[..n]).enumerate() {
                     *x -= low * held.at(i);
+                    if stress > 0.0 {
+                        // The residual of the crossover is the normalized resonant band.
+                        let (bass, treble) = side.cry.split(*x);
+                        let cry = *x - bass - treble;
+                        *x += stress * (0.11 * (soft(2.0 * *x) * 0.5 - *x) + 0.09 * attack * cry);
+                    } else {
+                        side.cry.reset();
+                    }
                 }
             }
         }
