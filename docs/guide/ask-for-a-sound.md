@@ -33,7 +33,7 @@ Paid services usually charge a little for each question. Set a limit in your acc
 ## Your key
 
 - The app keeps it in the password store of your system: Credential Manager on Windows, the keychain on macOS, and the Secret Service on Linux. A Linux computer without one keeps the key only until you close Roadie.
-- The browser version forgets it when you close the page. On the public website it cannot do otherwise, because other pages may live under the same `github.io` name and could read what it keeps. If you run the browser version from an address of your own, there is a switch **Remember on this computer**. The key is then kept in this browser without a password, and anybody who uses the browser can find it. For regular use, the app is the better place.
+- The browser version forgets it when you close the page. At an address that no other pages share, such as [getroadie.studio](https://getroadie.studio/), there is a switch **Remember on this computer**. The key is then kept in this browser without a password, and anybody who uses the browser can find it. For regular use, the app is the better place.
 - It is sent to the service you chose and to nobody else. It is never written into songs, sounds or settings.
 
 ## What has not been tried

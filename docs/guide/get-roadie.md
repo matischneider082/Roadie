@@ -4,7 +4,7 @@ There are three ways to start. The browser is the fastest, the app has the short
 
 ## In the browser
 
-1. Open [matischneider082.github.io/Roadie/play](https://matischneider082.github.io/Roadie/play/) in **Chrome** or **Edge**.
+1. Open [getroadie.studio](https://getroadie.studio/) in **Chrome** or **Edge**.
 2. **Tap to start.** Browsers make no sound before you tap something.
 3. Say yes when the browser asks about MIDI devices. Without that it cannot hear your guitar.
 

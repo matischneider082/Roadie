@@ -1,10 +1,10 @@
 # The website
 
-This folder makes [matischneider082.github.io/Roadie](https://matischneider082.github.io/Roadie/): the front page, the user guide from `docs/guide`, the developer pages from `docs/develop`, and the browser app under `play/`. The result is plain HTML and CSS with two small scripts. It loads nothing from anywhere else, and works without the scripts too.
+This folder makes [getroadie.cloud](https://getroadie.cloud/): the front page, the user guide from `docs/guide`, the developer pages from `docs/develop`, and the browser app under `play/`. Players open the app at [getroadie.studio](https://getroadie.studio/), a server that passes on what is under `play/`, so that the app shares its storage in the browser with no other page. The result is plain HTML and CSS with two small scripts. It loads nothing from anywhere else, and works without the scripts too.
 
 ```
 npm ci
-npm run preview      builds it and shows it at http://127.0.0.1:5198/Roadie/
+npm run preview      builds it and shows it at http://127.0.0.1:5198/
 npm run look -- some-folder      pictures of every page, on phone, laptop and wide screen, light and dark
 ```
 

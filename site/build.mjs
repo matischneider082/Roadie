@@ -17,7 +17,9 @@ import { basename, dirname, join, posix, relative, resolve, sep } from 'node:pat
 import { fileURLToPath } from 'node:url';
 
 const REPOSITORY = 'https://github.com/matischneider082/Roadie';
-const HOME = 'https://matischneider082.github.io/Roadie/';
+const HOME = 'https://getroadie.cloud/';
+/** The browser app has an address of its own, which passes on what is published under play/. */
+const APP = 'https://getroadie.studio/';
 const BOOKS = [
   { folder: 'docs/guide', to: 'guide', name: 'Guide', edit: true },
   { folder: 'docs/develop', to: 'develop', name: 'Developers', edit: true },
@@ -269,7 +271,7 @@ ${scripts.map((s) => `<script type="module" src="${versioned(to, `assets/${s}`)}
 <nav aria-label="Website">
 ${BOOKS.map((b) => `<a href="${link(to, `${b.to}/index.html`)}"${inBook(b)}>${b.name}</a>`).join('\n')}
 <a class="code" href="${REPOSITORY}">GitHub</a>
-<a class="play" href="${link(to, 'play/index.html')}">Play</a>
+<a class="play" href="${APP}">Play</a>
 </nav>
 </header>
 ${body}

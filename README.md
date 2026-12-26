@@ -4,7 +4,7 @@
 
 An open-source music workstation for MIDI guitars / controllers.
 
-[![The Play screen: the name of the sound in large letters, sounds to choose from, six sliders and a neck that shows a chord in the colours of the strings](site/pictures/play.webp)](https://matischneider082.github.io/Roadie/)
+[![The Play screen: the name of the sound in large letters, sounds to choose from, six sliders and a neck that shows a chord in the colours of the strings](site/pictures/play.webp)](https://getroadie.cloud/)
 
 Your guitar becomes a grand piano, an upright bass, a string section or a wall of amps. Roadie records what you play as notes, so you can change the sound of a take afterwards. Most of it works with both hands on the strings.
 
@@ -19,10 +19,10 @@ Your guitar becomes a grand piano, an upright bass, a string section or a wall o
 
 | | |
 |---|---|
-| **[In the browser](https://matischneider082.github.io/Roadie/play/)** | Nothing to install. Use Chrome or Edge, because they can hear a MIDI guitar |
+| **[In the browser](https://getroadie.studio/)** | Nothing to install. Use Chrome or Edge, because they can hear a MIDI guitar |
 | **[The app](https://github.com/matischneider082/Roadie/releases/latest)** | The shortest delay, and live sessions start here. It is not signed, so [read this first](docs/guide/get-roadie.md#the-app) |
 
-No guitar at hand? Tap the neck on the screen or use the virtual piano. [The guide](docs/guide/README.md) explains the rest, also on [the website](https://matischneider082.github.io/Roadie/guide/), where you can search it.
+No guitar at hand? Tap the neck on the screen or use the virtual piano. [The guide](docs/guide/README.md) explains the rest, also on [the website](https://getroadie.cloud/guide/), where you can search it.
 
 ## Where it stands
 
