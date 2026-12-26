@@ -151,7 +151,7 @@
 }
 .showroom-tabs {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
@@ -165,7 +165,7 @@
 .showroom-tabs button {
   flex-shrink: 0;
   min-height: 32px;
-  padding: 4px 10px;
+  padding: 4px 9px;
   border: 0;
   border-radius: 16px;
   background: transparent;

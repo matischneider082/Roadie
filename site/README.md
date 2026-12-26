@@ -33,7 +33,7 @@ Most are taken from the browser version, with a pretend guitar and a pretend lan
 
 ## The neck on the front page
 
-Neck, amp and colours follow [the look of the apps](../docs/develop/look.md). By day the pages below are ivory paper with slate ink. The colours come from [the design system](../docs/develop/design-system.md), so a change to the look changes them here too. The pages `gear/` and `design/` are drawn by `npm run site` in `apps/web`, and pictures of the guitars by `node site/tools/guitars.mjs`.
+Neck, amp and colours follow [the look of the apps](../docs/develop/look.md). By day the pages below are ivory paper with slate ink. The colours come from [the design system](../docs/develop/design-system.md), so a change to the look changes them here too. The pages `gear/` and `design/` are drawn by `npm run site` in `apps/web`, and pictures of the instruments by `node site/tools/gear.mjs`.
 
 The neck plays six open strings that the app rendered. After a change to those sounds: `node site/tools/sounds.mjs`.
 

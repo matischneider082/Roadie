@@ -1,13 +1,22 @@
 /* Only on the pages gear/ and design/ and in their part of the front page. The rest is in site/assets/style.css. */
 
 /* ---------------------------------------------------------------- gear */
+/* As on a stage: three stand behind, and the guitar lies in front of them. */
 .gear-row {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: end;
+  gap: 1.4rem clamp(1rem, 2vw, 2rem);
   padding-bottom: clamp(1.6rem, 4vh, 4rem);
 }
-.gear-row .gear-amp {
-  width: min(100%, 22rem);
+/* The picture of a saxophone is as wide as that of a piano, and mostly empty at its sides. */
+.gear-row > :nth-child(2) {
+  width: 160%;
+  max-width: none;
+  margin-inline: -30%;
+}
+.gear-row > :last-child {
+  grid-column: 1 / -1;
 }
 .opening > .gear-amp {
   align-self: end;
@@ -23,6 +32,12 @@
 }
 .gear-shelf figure {
   margin: 0;
+}
+/* A violin is no larger here than a piano. */
+.gear-shelf figure:not(.long) .gear-picture {
+  max-height: clamp(9rem, 20vw, 16rem);
+  object-fit: contain;
+  object-position: left bottom;
 }
 .gear-shelf .long {
   grid-column: span 2;

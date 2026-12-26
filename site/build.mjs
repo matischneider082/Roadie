@@ -249,7 +249,7 @@ const drawn = (name, to) =>
   readFileSync(join(design, `${name}.html`), 'utf8')
     .replace(/\ssrc="(pictures\/[^"]+)"/g, (_, path) => {
       if (existsSync(join(site, path))) return ` src="${link(to, copy(`site/${path}`, path))}"`;
-      wrong.push(`${name}: the picture site/${path} does not exist. Run node site/tools/guitars.mjs.`);
+      wrong.push(`${name}: the picture site/${path} does not exist. Run node site/tools/gear.mjs.`);
       return ' src=""';
     })
     .replace(/\shref="(?!https?:|#)([^"#]*)(#[^"]*)?"/g, (_, path, hash = '') => ` href="${link(to, `${path}index.html`)}${hash}"`);
@@ -376,12 +376,12 @@ handmade('front.html', 'index.html', ['neck.js']);
 handmade('404.html', '404.html', []);
 if (hasDesign) {
   // One of them can be shown in every finish, so all go along.
-  for (const file of readdirSync(join(site, 'pictures/guitars'))) copy(`site/pictures/guitars/${file}`, `pictures/guitars/${file}`);
+  for (const folder of ['guitars', 'gear']) for (const file of readdirSync(join(site, 'pictures', folder))) copy(`site/pictures/${folder}/${file}`, `pictures/${folder}/${file}`);
   const page = (name, title, description, scripts) => {
     const to = `${name}/index.html`;
     write(to, shell({ to, title, description, body: drawn(name, to), kind: name, scripts, styles: [`${name}.css`] }));
   };
-  page('gear', 'Amps and guitars: Roadie', 'Every guitar, amplifier and cabinet in Roadie: what each is good at, how it compares, and where it comes from.', []);
+  page('gear', 'Instruments and amps: Roadie', 'Every instrument, amplifier and cabinet in Roadie: what each is good at, how it compares, and where it comes from.', []);
   page('design', 'The parts Roadie is made of', 'Colours, type, controls and gear drawings that the Roadie app and website share.', ['design.js']);
 }
 // GitHub shows 404.html at whatever address was asked for, so its links must not be relative.

@@ -1,19 +1,26 @@
 import { Button } from '@astryxdesign/core/Button';
-import { ampHistoryOf } from '../../ui/showroom/catalog';
+import { ampHistoryOf, instrumentHistoryOf } from '../../ui/showroom/catalog';
 import { GUITARS } from '../../ui/showroom/guitars';
-import { AmpDrawing, GuitarPicture, Room } from '../gear';
+import { AmpDrawing, GuitarPicture, InstrumentPicture, Room } from '../gear';
 
-const SHOWN = ['smallStudio', 'chime', 'stack', 'bass'];
+const AMPS = ['smallStudio', 'chime', 'stack', 'bass'];
+const PLAYED = ['parlourViolin', 'vintageTenorSax', 'concertGrand', 'midnightVibes'];
 
 /** A part of the front page: a few of them, and the way to all. */
 export function FrontGear() {
   return (
     <section className="part">
       <Room>
-        <h2>Amps and guitars</h2>
-        <p className="lead">From a five watt practice amp to a wall of speakers, and ten guitars to play through them. See what each is good at, and where it comes from.</p>
+        <h2>Instruments and amps</h2>
+        <p className="lead">Guitars, strings, horns, keys and drums, and the amplifiers to play them through, from a five watt practice amp to a wall of speakers. See what each is good at, and where it comes from.</p>
         <div className="gear-shelf">
-          {SHOWN.map((id) => (
+          {PLAYED.map((id) => (
+            <figure key={id}>
+              <InstrumentPicture entry={instrumentHistoryOf(id)!} />
+              <figcaption>{instrumentHistoryOf(id)!.name}</figcaption>
+            </figure>
+          ))}
+          {AMPS.map((id) => (
             <figure key={id}>
               <AmpDrawing amp={ampHistoryOf(id)!} />
               <figcaption>{ampHistoryOf(id)!.name}</figcaption>

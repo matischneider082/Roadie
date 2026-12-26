@@ -1,6 +1,6 @@
 # The design system
 
-The website and the amps and guitars in the browser app are made of the same parts: one theme, a small kit for gear, and [Astryx](https://github.com/meta/astryx), Meta's open-source library of React components, for what every app needs. [See all of it on one page](https://matischneider082.github.io/Roadie/design/), by day and on stage.
+The website and the instruments and amps in the browser app are made of the same parts: one theme, a small kit for gear, and [Astryx](https://github.com/meta/astryx), Meta's open-source library of React components, for what every app needs. [See all of it on one page](https://matischneider082.github.io/Roadie/design/), by day and on stage.
 
 [The look](look.md) says what things should look like and why. This page says how to build with it.
 
@@ -12,7 +12,7 @@ The website and the amps and guitars in the browser app are made of the same par
 | What is made from it: do not edit | `roadie.css` and `roadie.js` beside it |
 | The gear kit | `apps/web/src/design/gear` |
 | The pages `gear/` and `design/`, and the part about gear on the front page | `apps/web/src/design/pages` |
-| Pictures of the guitars | `site/pictures/guitars` |
+| Pictures of the instruments | `site/pictures/guitars` and `site/pictures/gear` |
 | Knobs, footswitches, valves and lamps | `apps/web/src/ui/controls` and `board`, as in the app |
 
 ## Use it
@@ -37,7 +37,8 @@ Use `Room` and not the `Theme` of Astryx. A `Theme` also marks the whole page, a
 | a button, link, table, heading or text | the component of Astryx |
 | an amplifier with its cabinet | `AmpDrawing`, or `AmpCard` with all its facts |
 | a guitar, on the website | `GuitarPicture` or `GuitarCard` |
-| a guitar, in the app | the model in the Showroom |
+| any other instrument, on the website | `InstrumentPicture` or `InstrumentCard` |
+| an instrument, in the app | the model in the Showroom |
 | numbers to compare | `ToneBars` |
 | names and what they are | `SpecList`, and `CircuitMods` for the three ways to wire a head |
 | finishes to choose from | `FinishPicker`, or `FinishNames` where nothing can be chosen |
@@ -67,13 +68,13 @@ A part of a page for the front page goes into `apps/web/src/design/pages/render.
 
 `site/assets/style.css` says in its first line which styles win: Astryx over the website, and the website over the plain text of the theme. Styles of the gear kit are in no layer and win over both.
 
-## Guitars
+## Instruments
 
-The ten guitars are models in `apps/web/src/ui/showroom`, in decimetres. The website shows pictures of them, so after a change to a model or a finish:
+The instruments are models in `apps/web/src/ui/showroom`: guitars, horns, keys and drums in `geometry.ts`, the violin family, flute and vibraphone in `orchestra.ts`. All are built with the tools in `mesh.ts`, and `finishes.ts` says which colours each wears. The website shows pictures of them, so after a change to a model or a colour:
 
 ```
-node site/tools/guitars.mjs              all of them
-node site/tools/guitars.mjs archtop      only this one
+node site/tools/gear.mjs                      all of them
+node site/tools/gear.mjs archtop hearthCello  only these, by their id in encyclopedia.json
 ```
 
 The outlines of the headstocks are ours, on purpose. Those of the well-known makers are their trademarks. Do not trace one, and do not add a logo or a name to it.

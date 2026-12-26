@@ -4,11 +4,11 @@ import { Link } from '@astryxdesign/core/Link';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import type { ReactNode } from 'react';
-import type { AmpEntry, SourceRef } from '../../ui/showroom/catalog';
+import type { AmpEntry, InstrumentEntry, SourceRef } from '../../ui/showroom/catalog';
 import type { Guitar } from '../../ui/showroom/guitars';
 import { AmpDrawing } from './AmpDrawing';
 import { FinishNames, inWords, SpecList, ToneBars } from './facts';
-import { GuitarPicture } from './GuitarPicture';
+import { GuitarPicture, InstrumentPicture } from './pictures';
 
 interface GearCardProps {
   name: string;
@@ -66,6 +66,16 @@ export function GuitarCard({ guitar, source }: { guitar: Guitar; source?: Source
       <ToneBars stats={Object.entries(guitar.stats)} />
       <SpecList rows={Object.entries(guitar.specs)} />
       <FinishNames finishes={guitar.finishes} />
+    </GearCard>
+  );
+}
+
+/** Any other instrument. `sound` is the name of the factory sound that comes closest to it. */
+export function InstrumentCard({ entry, sound }: { entry: InstrumentEntry; sound?: string }) {
+  return (
+    <GearCard name={entry.name} origin={`${entry.era} · ${entry.maker}`} picture={<InstrumentPicture entry={entry} />} source={entry.source}>
+      <ToneBars stats={Object.entries(entry.stats).map(([key, value]) => [inWords(key), value])} />
+      <SpecList rows={[...Object.entries(entry.specs), ...(sound ? [['Closest sound', sound] as const] : [])]} />
     </GearCard>
   );
 }

@@ -300,6 +300,8 @@ function webgl(gl: WebGL2RenderingContext) {
     hardware: uniform('hardware'),
     finish: uniform('finish'),
     grain: uniform('grain'),
+    moved: uniform('moved'),
+    usual: uniform('usual'),
   };
   // Remember which mesh the active vertex array refers to.
   let uploaded: GuitarMesh | undefined;
@@ -336,6 +338,8 @@ function webgl(gl: WebGL2RenderingContext) {
     gl.uniform3f(u.hardware, ...finish.hardware);
     gl.uniform3f(u.finish, finish.metalness, finish.roughness, finish.clearcoat);
     gl.uniform1i(u.grain, ['flame', 'spruce', 'mahogany', 'ash', 'metallic', 'solid'].indexOf(finish.grain));
+    gl.uniform3f(u.moved, ...mesh.moved);
+    gl.uniform1f(u.usual, mesh.nut ? 1 : 0);
     gl.uniform4f(u.platter, ...f.platter);
     // A still stands on nothing.
     if (f.platter[2] > 0) {
@@ -360,10 +364,12 @@ export interface Still {
   focus: number;
   yaw?: number;
   pitch?: number;
+  /** A quarter turn if not said, which puts the neck of a guitar to the right. */
+  roll?: number;
 }
 
-/** Draws one guitar into a canvas of its own, for the pictures of site/tools/gear.mjs. Nothing is behind it. */
-export function drawStill(id: ShowcaseModel, finish: Finish, { width, height, unit, focus, yaw = 0, pitch = 0 }: Still): HTMLCanvasElement {
+/** Draws one model into a canvas of its own, for the pictures of site/tools/gear.mjs. Nothing is behind it. */
+export function drawStill(id: ShowcaseModel, finish: Finish, { width, height, unit, focus, yaw = 0, pitch = 0, roll = Math.PI / 2 }: Still): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -375,12 +381,30 @@ export function drawStill(id: ShowcaseModel, finish: Finish, { width, height, un
     elapsed: 8,
     width,
     height,
-    rotation: orientation(yaw, pitch, Math.PI / 2),
+    rotation: orientation(yaw, pitch, roll),
     focus,
     unit,
     platter: [0, 0, 0, 0],
   });
   return canvas;
+}
+
+/** The same for whatever is no guitar, as it stands in the Showroom and as large as the canvas takes. */
+export function drawPortrait(id: ShowcaseModel, finish: Finish, width: number, height: number): HTMLCanvasElement {
+  const { span, yaw, pitch, roll } = stagePose(id, 'full');
+  const frame: Frame = {
+    mesh: buildShowcaseModel(id),
+    finish,
+    elapsed: 8,
+    width,
+    height,
+    rotation: orientation(yaw, pitch, roll),
+    focus: 0,
+    unit: height / span,
+    platter: [0, 0, 0, 0],
+  };
+  fitStage(frame);
+  return drawStill(id, finish, { width, height, unit: frame.unit, focus: frame.focus, yaw, pitch, roll });
 }
 
 // Animate independently of React so drags and string motion never trigger a studio re-render.
@@ -470,7 +494,7 @@ export function createRenderer(host: HTMLElement, id: ShowcaseModel, finish: Fin
     }
     // Cubic easing damps the camera to rest at each inspection stop.
     const target =
-      mesh.nut && id !== 'uprightBass' ? cameraPose(preset, mesh.nut, width / height) : stagePose(id, preset);
+      mesh.nut ? cameraPose(preset, mesh.nut, width / height) : stagePose(id, preset);
     target.span /= zoom;
     target.yaw += yaw;
     target.pitch += pitch;
@@ -497,7 +521,7 @@ export function createRenderer(host: HTMLElement, id: ShowcaseModel, finish: Fin
       platter: [0, 0, 0, 0],
     };
     // Fit the actual mesh under rotation, including the lower endpin and elevated cymbals.
-    if (!mesh.nut || id === 'uprightBass') fitStage(frame);
+    if (!mesh.nut) fitStage(frame);
     else {
       // Project the lowest edge so the guitar remains planted when it turns.
       let contact: Point = [width / 2, -Infinity];
@@ -650,17 +674,35 @@ export function createRenderer(host: HTMLElement, id: ShowcaseModel, finish: Fin
   };
 }
 
+/** From how high each is seen, from which side, and how it leans. */
+const POSES: Partial<Record<ShowcaseModel, readonly [pitch: number, yaw: number, roll: number]>> = {
+  grandPiano: [0.47, -0.29, 0],
+  stagePiano: [0.47, -0.29, 0],
+  organ: [0.47, -0.29, 0],
+  synth: [0.47, -0.29, 0],
+  vibraphone: [0.4, -0.4, 0],
+  drumMachine: [0.72, -0.34, 0],
+  drumKit: [0.34, -0.29, 0],
+  trumpet: [0.14, -0.54, 0],
+  mutedTrumpet: [0.14, -0.62, 0],
+  saxophone: [0.1, -0.29, 0.1],
+  flute: [0.3, -0.2, 0.36],
+  studioMic: [0.12, -0.29, 0],
+  violin: [0.09, -0.32, 0],
+  viola: [0.09, -0.32, 0],
+  cello: [0.09, -0.32, 0],
+  uprightBass: [0.09, -0.32, 0],
+};
+
 // Present keys from above, bells from the open end and enclosures just off axis.
 function stagePose(model: ShowcaseModel, preset: Camera): Pose {
   // These spans are magnification factors relative to the fitted projection.
-  const upright = model === 'uprightBass',
-    keys = ['grandPiano', 'stagePiano', 'synth', 'organ'].includes(model);
-  const pitch = keys ? 0.47 : model === 'drumKit' ? 0.34 : model === 'trumpet' ? 0.14 : model === 'studioMic' ? 0.12 : 0.19;
+  const [pitch, yaw, roll] = POSES[model] ?? [0.19, -0.29, 0];
   return {
-    y: upright ? (preset === 'headstock' ? 5.92 : preset === 'pickups' ? 0 : 1.65) : 0,
+    y: 0,
     span: preset === 'full' ? 1 : 0.66,
-    roll: 0,
-    yaw: preset === 'headstock' ? 0.61 : model === 'trumpet' ? -0.54 : -0.29,
+    roll,
+    yaw: preset === 'headstock' ? 0.61 : yaw,
     pitch: preset === 'pickups' ? pitch + 0.28 : pitch,
   };
 }
@@ -676,7 +718,7 @@ function fitStage(frame: Frame): void {
   for (let i = 0; i < points.length; i += 3) {
     // Always fit around the full instrument's pivot so detail stops can move the focus.
     const x = points[i]!,
-      y = points[i + 1]! - (mesh.nut ? 1.65 : 0),
+      y = points[i + 1]!,
       z = points[i + 2]!;
     const lens = 1 - (x * m[2]! + y * m[5]! + z * m[8]!) / 24;
     const u = (x * m[0]! + y * m[3]! + z * m[6]!) / lens,

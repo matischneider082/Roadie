@@ -52,7 +52,7 @@
   stroke: var(--roadie-halo);
 }
 /* A photograph of a model, with nothing behind it. */
-.gear-guitar {
+.gear-picture {
   display: block;
   width: 100%;
   height: auto;

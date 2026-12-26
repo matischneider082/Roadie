@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { astryxScripts, keepUsed, wordsIn } from '../build/used-styles';
 import { render } from '../src/design/pages/render';
 import { AMPS, CABS } from '../src/ui/board/kinds';
-import { AMPS_HISTORY, CABS_HISTORY } from '../src/ui/showroom/catalog';
+import { AMPS_HISTORY, CABS_HISTORY, INSTRUMENTS } from '../src/ui/showroom/catalog';
 import { buildGuitar } from '../src/ui/showroom/geometry';
 import { GUITARS } from '../src/ui/showroom/guitars';
 import { stylesToClasses } from '../vite.site.config';
@@ -14,10 +14,14 @@ const pages = new Map(render());
 const site = join(import.meta.dirname, '../../../site');
 
 describe('the pages', () => {
-  it('show every guitar, amplifier and cabinet, each with a sentence and a source', () => {
+  it('show every instrument, amplifier and cabinet, each with a source', () => {
     const gear = pages.get('gear')!;
     const text = gear.replace(/&#x27;/g, "'");
     for (const { name } of GUITARS) expect(text).toContain(`>${name}</h3>`);
+    for (const { id, name, source } of INSTRUMENTS) {
+      if (!GUITARS.some((guitar) => guitar.id === id)) expect(text).toContain(`>${name}</h3>`);
+      expect(text).toContain(source.label);
+    }
     for (const { id, name, source } of AMPS_HISTORY.filter((amp) => amp.id !== 'none')) {
       expect(text).toContain(`>${name}</h3>`);
       expect(text).toContain(AMPS.find(({ value }) => value === id)!.about);
@@ -38,9 +42,13 @@ describe('the pages', () => {
     for (const html of pages.values()) for (const [picture] of html.matchAll(/<img[^>]*>/g)) expect(picture).toMatch(/\salt="[^"]{8,}"/);
   });
 
-  it('have a picture of every guitar in every finish', () => {
+  it('have a picture of every guitar in every finish, and of every other instrument', () => {
+    for (const { id } of INSTRUMENTS.filter((entry) => !GUITARS.some((guitar) => guitar.id === entry.id))) {
+      expect(existsSync(join(site, `pictures/gear/${id}.webp`)), `${id}: run node site/tools/gear.mjs`).toBe(true);
+      expect(pages.get('gear'), id).toContain(`pictures/gear/${id}.webp`);
+    }
     for (const { id, finishes } of GUITARS)
-      finishes.forEach((_, i) => expect(existsSync(join(site, `pictures/guitars/${id}-${i}.webp`)), `${id}-${i}: run node site/tools/guitars.mjs`).toBe(true));
+      finishes.forEach((_, i) => expect(existsSync(join(site, `pictures/guitars/${id}-${i}.webp`)), `${id}-${i}: run node site/tools/gear.mjs`).toBe(true));
   });
 });
 
