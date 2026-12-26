@@ -4,7 +4,7 @@ Both apps are drawn by these rules. What each control does and how it is worded 
 
 - **Desktop**: `1400 px` and wider (first value) vs `1180–1399 px` (second value; wide windows shorter than `840 px` also step the sound name and neck pitch down slightly so everything fits without scrolling).
 - **Tablet / narrow window** (browser app, `800–1179 px`): keeps the desktop two-row frame with tighter side margins (`24 / 20 px`), a narrower track rail (`224 px`) and a `68 px` nut.
-- **Phone** (browser app, `<= 799 px` wide in portrait or `<= 559 px` tall in landscape): switches to a compact mobile type scale, safe-area margins, full-width sheets (`100vw`), a `56 px` top bar and `56 px` bottom tab bar (`48 px` each in short landscape), while preserving the `48 px` minimum touch target.
+- **Phone** (browser app, `<= 799 px` wide in portrait or `<= 559 px` tall in landscape): switches to a compact mobile type scale, safe-area margins, full-width sheets (`100vw`) and the one-pedal layout below, while preserving the `48 px` minimum touch target.
 
 The window is one sheet of deep slate enamel, like the faceplate of a studio amplifier. Nothing sits inside decorative cards. Elements align to one shared left text edge by space and typography. Only music has a filled body: regions (called `blocks` in the player guide), notes and played strings. Controls are lines, words and glyphs.
 
@@ -14,7 +14,7 @@ Tokens live in one place per app: [`apps/native/src/theme.rs`](../../apps/native
 
 1. **No boxes.** Filled surfaces are limited to: an open menu or popover, a text field, a timeline region (`block`), a white QR code tile, and at most one primary filled action button (rule 6).
 2. **One lamp.** A small warm amber light means "on" (`Cycle`, `Click`, an active footswitch, a connected MIDI controller, the current sound, an active live session). It means nothing else.
-3. **Where you are** is `ivory` text with a 2 px `ivory` underline in every chooser: `Play | Arrange | Mix`, `Sounds | Pedalboard`, sound categories, `Neck | Keys | Learn`, pinned-song parts, session tabs, Companion Controller tabs (`Pedals | Shortcuts | XY Pad`), and phone bottom navigation tabs (`Play | Board | Control | Arrange | Mix | Tuner`). Unselected destinations use `choice`. Never a pill, never a lamp.
+3. **Where you are** is `ivory` text with a 2 px `ivory` underline in every chooser: `Play | Arrange | Mix`, `Sounds | Pedalboard`, sound categories, `Neck | Keys | Learn`, pinned-song parts, session tabs, Companion Controller tabs (`Pedals | Shortcuts | XY Pad`), and the names of the pedals on a phone (`Sounds | Play | Sliders | Pedalboard | Arrange | Mix | Tuner`). Unselected destinations use `choice`. Never a pill, never a lamp.
 4. **Deeds** (actions such as `Ask for a sound`, `Showroom`, `Tuner`, `Session`, `Add drummer`, `Edit`, `Duplicate`) are `ivory` words preceded by a small glyph. Controls that open a menu end with a chevron. Navigation tabs never carry glyphs, so a destination is distinguishable from an action at a glance.
 5. **Record red is only for recording.** String colours belong exclusively to strings and the notes played on them.
 6. **At most one filled ivory button** on screen at a time, reserved for the primary answer Roadie is waiting on (`Let in`, `Copy the link`, `Ask`). Secondary answers are outlined.
@@ -62,7 +62,8 @@ String at rest: 42% mixed into `ground`. Recorded note: 90% string colour (10% g
 |---|---|---|---|
 | Left text edge / right margin | `48 / 36` left, `40 / 28` right | `24` left, `20` right | `max(16 px, safe-area-inset-left / right)` |
 | Top chrome | Top bar `72 / 70` (centre `40 / 38`), second row `52 / 50` (centre `100 / 96`) | Same two rows | Single `56 px` top bar (`48 px` short landscape) + `safe-area-inset-top` |
-| Bottom navigation | None (views live in second row) | None | `56 px` bottom tab bar (`48 px` short landscape) + `safe-area-inset-bottom` |
+| Names of the pedals | None (views live in second row) | None | `48 px` line under the pedal; in the first line in landscape |
+| Footswitches | None (transport in top bar) | None | `80 px` + `safe-area-inset-bottom`; an `88 px` column at the right in landscape |
 | Side panel / sheet width | Panel `440 / 400`, sheet `640` | Panel `400`, sheet `640` | `100vw` full-width bottom/side sheets |
 | Arrange track rail / neck nut | Rail `328 / 270`, nut `100 / 84` | Rail `224`, nut `68` | Rail `144` (collapsible), nut `46` |
 | String pitch (play / with board) | `44 / 36` (`38 / 32` with board) | `36` (`32` with board) | `30` (`28` with board; `28 / 26` in short landscape) |
@@ -74,6 +75,7 @@ Controller status sits on the line immediately above the neck. In `Arrange` and 
 ## Parts
 
 - **Sliders**: 1.5 px `engraved` track, 2.5 px `ivory` active travel, `40 × 5 px` `ivory` handle with 6 px clearance above and below; the entire column is draggable. Modified values show a reset glyph beside the number and a 4 px ring at the preset's saved position. Bypassed units render `engraved` with `Off` in place of the number.
+- **A pedal on a phone**: the view is one chassis plate (`chassis-face`, `chassis-bevel`, corners `18 px`) on a darker board, `8 px` from the edges of the window. `4 px` of its neighbours show at both sides. While a finger moves it, the next plate shows its name in `quiet`. It settles in 160 ms; with reduced motion the pedal changes at once. Below it Play and Record are rings of `64 px` on one signal line, which is as wide as the window.
 - **Knobs**: 270-degree arc (`r = 27 / 22`, `52 px` cell on smaller screens and phones), 1.5 px ring, 2.5 px `ivory` active arc, pointer from `0.3 r` to the ring. Bipolar knobs (`Bass`, `Middle`, `Treble`, `Pan`) centre at twelve o'clock.
 - **Faders**: `48 × 7 px` handle; meters dimmer than the handle; one shared dB scale on the left. Channel strips cap at 200 px wide, narrow down to 96 px as track count grows, and scroll horizontally beyond that. `Mute` and `Solo` are words paired with a lamp.
 - **Neck**: string gauges `3.4, 2.9, 2.4, 1.9, 1.5, 1.2 px`; fret wires in `hair`, thinner than every string; open-string letters in string colours. Fretted notes draw a `0.38 × pitch` disc carrying the note letter. Only the vibrating segment from finger to bridge illuminates and oscillates up to `0.35 × pitch` with loudness, standing still when `prefers-reduced-motion` is set.

@@ -23,7 +23,13 @@ Small intentional label differences between the desktop app and browser app are 
 
 - **Top line** (desktop and tablet): song button, rewind, play/stop, record, `Capture`, bar and beat, tempo with time signature, `Cycle`, `Click`, undo and redo, `Main` volume with meter.
 - **Second line** (desktop and tablet): `Play | Arrange | Mix`, the open view's own controls (`Sounds | Pedalboard` and `Ask for a sound` in `Play`), `Showroom` (browser app), `Tuner`, `Session`. Transient notices appear in the free space of the second line without covering controls.
-- **Mobile shell** (browser app on phones, `<= 799 px` wide or `<= 559 px` tall): the two top lines collapse into a 56 px top bar (`48 px` in short landscape) with safe-area insets — song title, Play/Stop, Record (with long-press start menu), `Capture`, bar and beat, Undo, and `More controls` (opening the `Controls` bottom sheet for tempo, time signature, record-start mode, `Cycle`, `Click`, Redo, `Main` volume, MIDI/guitar setup, `Ask for a sound`, `Showroom` and `Session`) — paired with a thumb-reachable bottom tab bar: `Play`, `Board`, `Control`, `Arrange`, `Mix`, `Tuner`.
+- **Phone shell** (browser app on phones, `<= 799 px` wide or `<= 559 px` tall): **one pedal at a time**. From top to bottom:
+  - One line with the song's name, bar and beat, Undo, and `More controls`, which opens the `Controls` sheet (tempo, time signature, record-start mode, `Cycle`, `Click`, Redo, `Main` volume, MIDI and guitar, `Ask for a sound`, `Showroom`, `Controller`, `Session`).
+  - The pedal in front. In order: `Sounds`, `Play`, `Sliders`, `Pedalboard`, `Arrange`, `Mix`, `Tuner`. Each does one thing and has all the height for it. The first four share the name of the sound and its arrows, in the same place.
+  - The names of the pedals. The edge of the next pedal can always be seen at the side of the one in front.
+  - Three switches that never move: `Capture`, Play/Stop, Record (a long press chooses how recording starts).
+  - In landscape the names stand in the first line and the switches at the right.
+- **Swiping on a phone.** A swipe sideways brings the next pedal, and a tap on its name does the same. The neck, the keys, the timeline and the note editor keep every finger for themselves. Sliders and knobs let go of a finger that sets off sideways, and their value stays. So nothing on a pedal may need a sideways drag of its own: lists scroll up and down, and only a row of words that is too long scrolls sideways.
 - **Record** opens its start options on a long press **or** when tapping the chevron beside it in **both** the desktop app and the browser app. The browser menu lists four flat choices (`Count me in`, `Count me in for two bars`, `Start when I play`, `Start at once`); the desktop popover offers the two modes (`Count me in`, `Start when I play`) plus a `Count-in` row (`None`, `1 bar`, `2 bars`).
 - **Controller / guitar status** sits on the line above the playable surface: a connection lamp and device summary (for example `"Jamstik, mode III"` or the connected MIDI controller name), or one actionable sentence when nothing is connected. Tapping it opens the guitar sheet.
 - **The guitar sheet** has four tabs — desktop app: `Guitar`, `Tuning and feel`, `Hands-free`, `Sound output`; browser app: `Guitar`, `Tuning and feel`, `Hands-free`, `Other guitars` (including `First channel`, `String order`, `Pick feel`, `Bend range` and MPE / aftertouch expression).
@@ -53,9 +59,9 @@ Song matching rules must stay identical in [`apps/web/src/ui/play/findSongs.ts`]
 
 ### Pedalboard
 
-**`Sounds | Pedalboard`** (or the **`Board`** tab on phones) swaps the area between the sound name and the playable surface while keeping the rest of `Play` in place.
+**`Sounds | Pedalboard`** (on phones, a pedal of its own) swaps the area between the sound name and the playable surface while keeping the rest of `Play` in place.
 
-- Seven units stand left to right in signal order: **`Instrument`**, **`Leveler`**, **`Dirt`**, **`Amp`**, **`Motion`**, **`Echo`**, **`Space`**, with a live signal-chain readout along the foot (updating when `Pre` moves Echo and Space ahead of the amp). On phones, units snap-scroll cleanly along a horizontal rail.
+- Seven units stand left to right in signal order: **`Instrument`**, **`Leveler`**, **`Dirt`**, **`Amp`**, **`Motion`**, **`Echo`**, **`Space`**, with a live signal-chain readout along the foot (updating when `Pre` moves Echo and Space ahead of the amp). On phones the units stand one below the other in the same order.
 - Each unit shows its header picker(s), parameter knobs and a 64 px footswitch ring carrying a warm status lamp:
   - **Instrument**: voice picker grouped by family (recorded packs first), **Tone** and **Sustain** knobs (or **Gain** and **Gate** for desktop `Your guitar`), and **Hear it** in place of a bypass switch.
   - **Leveler**: compressor character (`Optical`, `FET`, `Stomp`), input noise **Gate** (which stays active even when the leveler is bypassed) and **Amount**.
@@ -116,7 +122,7 @@ Opens as a side panel on the right of `Play` (or a full-width sheet on phones) s
 
 **Companion Controller surface** (`apps/web/src/ui/controller/ControllerView.tsx`):
 
-- Opens automatically when admitted to a live session with **`Control rig`** (`Rights::Control`), and can also be opened standalone locally in the browser app (for example via the **`Control`** bottom tab on phones). A paired controller owns no separate guest track and makes no audio on the phone; it mirrors `GuestView.armed` and `GuestView.tuner` and drives the host's rig and transport in real time (keeping screen wake lock active where supported).
+- Opens automatically when admitted to a live session with **`Control rig`** (`Rights::Control`), and can also be opened standalone locally in the browser app (for example via **`Controls`** -> **`Controller`** on phones). A paired controller owns no separate guest track and makes no audio on the phone; it mirrors `GuestView.armed` and `GuestView.tuner` and drives the host's rig and transport in real time (keeping screen wake lock active where supported).
 - Header shows connection lamp and link status, previous/next armed track switcher (`1 / N`), live `Bar.Beat` and `BPM`, and `Leave` or `Exit`.
 - Three full-viewport performance decks:
   1. **`Pedals`**: giant 6-stompbox grid (`Leveler`, `Dirt`, `Amp`, `Motion`, `Echo`, `Space`) with lamps and active model names, plus an expandable **`Tone & Rig`** drawer exposing all six macro sliders and quick `Dirt`, `Amp` and `Motion` selectors.

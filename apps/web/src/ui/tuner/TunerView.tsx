@@ -9,6 +9,7 @@ import type { StringChoice, TunerReading } from '../../core/tuner';
 import { Button, Lamp, lengthOf, useCanvas, useReducedMotion } from '../controls';
 import { useStatus } from '../frame/useStatus';
 import { sameTuning, TUNINGS } from '../guitar/tunings';
+import { useIsPhone } from '../mobile/viewport';
 import { drawScale, freshness, pictureKey, scaleShape, type ScaleShape } from './drawScale';
 import './tuner.css';
 import { TunerSettings } from './TunerSettings';
@@ -66,6 +67,7 @@ export function TunerView() {
 function Bar({ listening }: { listening: boolean }) {
   const studio = useStudio();
   const { source, input, inputs, config } = useTuner();
+  const isPhone = useIsPhone();
   const button = useRef<HTMLButtonElement>(null);
   const [isOpen, setOpen] = useState(false);
   const isGuitar = source === 'guitar';
@@ -93,9 +95,12 @@ function Bar({ listening }: { listening: boolean }) {
       <Button ref={button} icon="sliders" opens aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
         Settings
       </Button>
-      <Button icon="close" edge="end" onClick={() => studio.closeTuner()}>
-        Close
-      </Button>
+      {/* On a phone it is one pedal among others, and a swipe leads away from it. */}
+      {!isPhone && (
+        <Button icon="close" edge="end" onClick={() => studio.closeTuner()}>
+          Close
+        </Button>
+      )}
       {isOpen && <TunerSettings anchor={button} onClose={() => setOpen(false)} />}
     </header>
   );

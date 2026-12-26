@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
-import { Button, Chooser, IconButton, Stepper } from '../controls';
+import { Button, Chooser, Stepper } from '../controls';
 import { Chord } from '../frame/Chord';
 import { GuitarState } from '../frame/GuitarState';
 import { TYPING_HINT } from '../frame/shortcuts';
 import { keysOctave, surface, typing, useIsNeck } from '../frame/state';
-import { surfaceExpanded } from '../mobile/state';
 import { useIsPhone } from '../mobile/viewport';
 import { Keys } from './Keys';
 import { Neck } from './Neck';
@@ -17,8 +16,8 @@ const SURFACES = [
 ] as const;
 
 /**
- * The instrument along the bottom: neck or keys. On desktop it shows guitar status and the chord; on phones
- * it adds an Expand/Compact toggle so players can browse sounds or maximize the touch fretboard/keyboard.
+ * The instrument along the bottom: neck or keys. The guitar's status and the chord stand over it. On a phone
+ * the status is in the Controls sheet, and the instrument takes all the height its pedal has.
  */
 export function Surface({ children }: { children?: ReactNode }) {
   useIsNeck();
@@ -26,7 +25,6 @@ export function Surface({ children }: { children?: ReactNode }) {
   const typed = typing.use();
   const octave = keysOctave.use();
   const isPhone = useIsPhone();
-  const expanded = surfaceExpanded.use();
   const hasOptions = shown === 'keys' || typed;
   return (
     <section className="surface" aria-label="Play here">
@@ -35,19 +33,9 @@ export function Surface({ children }: { children?: ReactNode }) {
         {!isPhone && (typed ? <p className="typing-hint">{TYPING_HINT}</p> : <GuitarState inFull={shown === 'neck'} />)}
         <Chord withNotes={!isPhone} />
         {isPhone ? (
-          <div className="surface-mobile-end">
-            {shown === 'keys' && (
-              <Stepper label="Octave" value={octave} min={1} max={6} format={(n) => `C${n}`} onChange={keysOctave.set} />
-            )}
-            <IconButton
-              className="surface-expand"
-              icon={expanded ? 'down' : 'up'}
-              label={expanded ? 'Compact instrument' : 'Expand instrument'}
-              title={expanded ? 'Show sounds and sliders' : 'Expand instrument'}
-              aria-pressed={expanded}
-              onClick={() => surfaceExpanded.set(!expanded)}
-            />
-          </div>
+          shown === 'keys' && (
+            <Stepper label="Octave" value={octave} min={1} max={6} format={(n) => `C${n}`} onChange={keysOctave.set} />
+          )
         ) : (
           hasOptions && (
             <div className="surface-options">

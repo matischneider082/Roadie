@@ -180,7 +180,7 @@ button {
     --surface: clamp(178px, 31dvh, 240px);
   }
 }
-@media (max-height: 559px) {
+@media (max-height: 559px) and (orientation: landscape) {
   .view,
   .start-screen {
     --surface: clamp(148px, 46dvh, 208px);

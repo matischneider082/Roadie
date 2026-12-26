@@ -804,6 +804,86 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     });
   });
 
+  describe('a phone', { timeout: 120_000 }, () => {
+    const PANES = ['sounds', 'play', 'sliders', 'board', 'arrange', 'mix', 'tuner'];
+    const pane = () => page.evaluate<string>('document.querySelector(".mobile-nav [aria-checked=true]").dataset.value');
+    const show = (name: string) => page.evaluate(`document.querySelector('.mobile-nav [data-value=${name}]').click()`).then(page.rest);
+    const swipe = async ([x, y]: [number, number], dx: number) => {
+      const mouse = (type: string, at: number, buttons: number) =>
+        page.send('Input.dispatchMouseEvent', { type, x: at, y, button: 'left', buttons, clickCount: 1 });
+      await mouse('mousePressed', x, 1);
+      for (let i = 1; i <= 6; i++) await mouse('mouseMoved', x + (dx * i) / 6, 1);
+      await mouse('mouseReleased', x + dx, 0);
+      // The pedal takes 160 ms to its place.
+      await page.evaluate('new Promise((done) => setTimeout(done, 220))').then(page.rest);
+    };
+
+    it.each<[string, [number, number]]>([['large', [430, 932]], ['usual', [393, 660]], ['small', [320, 568]], ['wide', [852, 340]]])(
+      'has no words over other words on any pedal, on a %s one',
+      async (_, size) => {
+        await home({ size });
+        for (const name of PANES) {
+          await show(name);
+          await page.until(`document.querySelector('.view-main > *')`);
+          const found = await page.evaluate<string[]>(`(() => {
+            const texts = [];
+            const walk = document.createTreeWalker(document.querySelector('.app'), NodeFilter.SHOW_TEXT);
+            for (let node; (node = walk.nextNode()); ) {
+              const holder = node.parentElement;
+              if (!node.data.trim() || !isThere(holder) || holder.closest('.pedal-next')) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              let { left, right, top, bottom } = range.getBoundingClientRect();
+              // Only what is not cut off by a list that scrolls, say.
+              for (let around = holder; around; around = around.parentElement) {
+                if (getComputedStyle(around).overflow === 'visible') continue;
+                const box = around.getBoundingClientRect();
+                [left, right] = [Math.max(left, box.left), Math.min(right, box.right)];
+                [top, bottom] = [Math.max(top, box.top), Math.min(bottom, box.bottom)];
+              }
+              if (right - left > 2 && bottom - top > 4) texts.push({ words: node.data.trim(), left, right, top, bottom });
+            }
+            const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
+            return texts.flatMap((a, i) => texts.slice(i + 1).filter((b) => over(a, b)).map((b) => a.words + ' / ' + b.words));
+          })()`);
+          expect(found, name).toEqual([]);
+          expect(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), name).toBe(true);
+        }
+      },
+    );
+    it('brings the next pedal with a swipe, unless the finger plays or turns something', async () => {
+      await home({ size: [393, 660] });
+      const seen = [await pane()];
+      // On their names it works from every one of them.
+      for (let i = 0; i < 6; i++) {
+        await swipe([200, 556], -180);
+        seen.push(await pane());
+      }
+      expect(seen).toEqual(['play', 'sliders', 'board', 'arrange', 'mix', 'tuner', 'tuner']);
+      await show('play');
+      await swipe([200, 75], -180);
+      expect(await pane()).toBe('sliders');
+      // The neck, and the timeline with its ruler, which is there as soon as the pedal is.
+      await show('play');
+      await swipe([300, 380], -180);
+      expect(await pane()).toBe('play');
+      await swipe([200, 556], -180);
+      await swipe([200, 556], -180);
+      await swipe([200, 556], -180);
+      await swipe([300, 75], -180);
+      expect(await pane()).toBe('arrange');
+      await show('sliders');
+      const tone = () => page.evaluate<number>('trackNow().patch.macros[0]');
+      const before = await tone();
+      await swipe(await middleOf(page, '.slider-column .fader'), 180);
+      expect([await pane(), await tone()]).toEqual(['play', before]);
+      await show('sliders');
+      await drag(page, await middleOf(page, '.slider-column .fader'), -60);
+      expect(await pane()).toBe('sliders');
+      expect(await tone()).toBeGreaterThan(before);
+    });
+  });
+
   describe('a guest on the "Same Wi-Fi" link', { timeout: 120_000 }, () => {
     it('is not told to wait for recordings that nobody fetches', async () => {
       const host = new PretendHost();

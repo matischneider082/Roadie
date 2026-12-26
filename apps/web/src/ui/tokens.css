@@ -135,9 +135,11 @@
   /* Their middles are at 40 and 100. */
   --top-bar: 72px;
   --second-row: 52px;
-  /* Mobile shell chrome heights and safe-area insets for notches and browser bars. */
-  --mobile-bar: 56px;
-  --mobile-nav: 56px;
+  /* On a phone: the song's line, the names of the pedals, the footswitches, and the corners of a pedal. */
+  --mobile-bar: 48px;
+  --mobile-nav: 48px;
+  --mobile-foot: 80px;
+  --pedal-corner: 18px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -245,11 +247,9 @@
     --side: 144px;
   }
 }
-/* Short landscape phones: shrink top and bottom bars to 48px minimum so the playable surface has room. */
-@media (max-height: 559px) {
+/* Low phones: the names stand in the first line and the footswitches at the side, so only the strings get closer. */
+@media (max-height: 559px) and (orientation: landscape) {
   :root {
-    --mobile-bar: 48px;
-    --mobile-nav: 48px;
     --pitch: 28px;
     --pitch-board: 26px;
     --numbers: 20px;

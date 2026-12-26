@@ -45,7 +45,7 @@ Hands-on MIDI hardware testing so far has used a Jamstik Core on Windows 11. If 
 
 ## Play without a MIDI controller
 
-- **Touch or mouse.** Tap **Neck** or **Keys** along the bottom of the Play view. Slide along a string to bend; on the piano keys, vertical tap position controls velocity. On a phone, tap the expand arrow beside the octave stepper to give the fretboard or keyboard more screen height.
+- **Touch or mouse.** Tap **Neck** or **Keys** along the bottom of the Play view. Slide along a string to bend; on the piano keys, vertical tap position controls velocity. On a phone, swipe to **Play**, where the fretboard or keyboard has the whole height.
 - **Computer keyboard** (browser app): press `N`, or tap **Type to play** while **Keys** is selected. `A S D F G H J K L ;` play the white keys and `W E T Y U O P` play the black keys up to E above the octave. `Z` and `X` shift the octave from `C1` to `C6`.
 - **An electric guitar on an audio input.** In the desktop app you can [route an audio interface input straight through the pedalboard](real-guitar.md).
 

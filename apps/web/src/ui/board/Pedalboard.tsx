@@ -11,6 +11,7 @@ import { useJam, useStudio } from '../../core/react';
 import type { Patch, RemoteCommand, Track } from '../../core/model';
 import { Button, Footswitch, Icon, Knob, MenuButton, Popover, type MenuItem } from '../controls';
 import { isCovered, isField, openShowroom, sheet } from '../frame/state';
+import { useIsPhone } from '../mobile/viewport';
 import { useUsual } from '../play/useUsual';
 import { ampHistoryOf, cabHistoryOf, micHistoryOf } from '../showroom/catalog';
 import './board.css';
@@ -21,6 +22,7 @@ import { Valves } from './Valves';
 import { identify, isPlaying, voiceChoices, withVoice } from './voices';
 
 // Give Gate and the routing switch their own knob columns, retaining the phone rail and full instrument labels.
+/** Side by side. On a phone the units stand one below the other, see board.css. */
 const layout = {
   '--share': 'max(60px, calc((100cqw - var(--edge) - var(--margin) - 6 * var(--between)) / 18))',
   gridTemplateColumns: 'calc(2.5 * var(--share)) repeat(2, calc(2 * var(--share))) calc(5.5 * var(--share)) repeat(3, calc(2 * var(--share)))',
@@ -30,6 +32,7 @@ const layout = {
 
 /** Keep the stomp order stable and show the live route separately for pre-amp effects. */
 export function Pedalboard({ track }: { track: Track }) {
+  const isPhone = useIsPhone();
   const sound = track.patch;
   const usual = useUsual(sound);
   const turn = useTurn(track.id);
@@ -70,7 +73,7 @@ export function Pedalboard({ track }: { track: Track }) {
   return (
     <div
       className="board"
-      style={layout}
+      style={isPhone ? undefined : layout}
       role="group"
       aria-label="Pedalboard"
       onWheel={({ currentTarget, deltaX, deltaY }) => currentTarget.scrollBy(deltaX + deltaY, 0)}
@@ -78,19 +81,7 @@ export function Pedalboard({ track }: { track: Track }) {
       <div
         role="status"
         aria-label="Signal chain"
-        style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          pointerEvents: 'none',
-          font: 'var(--type-dense)',
-          lineHeight: '14px',
-          color: 'var(--quiet)',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-        }}
+        className="board-path"
       >
         {signalPath(shape.preEcho)}
       </div>
