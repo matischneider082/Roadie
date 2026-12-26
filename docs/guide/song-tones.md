@@ -14,7 +14,7 @@ Pick a song and get a sound that suits it. You do not need to know anything abou
 
 The list has about 400 songs: about 300 from [GTA VI's radio stations](play-along.md), and 100 widely played guitar songs in rock, blues, indie, metal, funk and pop. Before you type, it shows those of one station. Type to find the others. For each song there are up to three parts, such as chords, lead or bass.
 
-The tips are general advice about a kind of sound. There are no recordings, lyrics or tabs in Roadie.
+Each part has its own settings. Two songs can use the same guitar with different brightness, attack and decay. The factory sound stays available on its usual shelf. There are no recordings, lyrics or tabs in Roadie.
 
 ## The pinned song
 

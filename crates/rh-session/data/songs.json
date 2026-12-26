@@ -2910,7 +2910,7 @@
   {
     "title": "Every Breath You Take", "artist": "The Police", "groove": "straight-pop",
     "parts": [
-      { "role": "lead", "preset": "chorus-coast", "hint": "Muted picking with wide stretches" },
+      { "role": "lead", "preset": "soft-electric", "hint": "Muted picking with wide stretches" },
       { "role": "bass", "preset": "round-bass", "hint": "Pulse softly in eighths" },
       { "role": "chords", "preset": "glass-pad", "hint": "Faint chords in the middle part" }
     ]

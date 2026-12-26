@@ -44,3 +44,54 @@ What a sound for a station has to be:
 ## Names
 
 Names of songs, artists and stations are here only to say what suits what. That is the only place for them: a sound, a drummer or a picture never carries one. No logos, artwork, recordings or melodies.
+
+## Song variations
+
+[Song tones](../../crates/rh-session/data/song-tones.json) hold absolute pedalboard settings for each
+part in [songs.json](../../crates/rh-session/data/songs.json). Match by artist and title. Keep the parts
+in the same order and check the base instrument and role. Keep the existing tone ids when reordering
+or renaming songs. Assign a fresh id to each new part. A catalog test checks coverage and uniqueness.
+The six percentages are Tone, Drive, Motion, Space, Echo and Sustain. The three signed EQ percentages
+are Bass, Middle and Treble. Gain is in dB. Optional motion type and expression override the factory choice.
+
+Both clients send the tone id when choosing a part or setting a footswitch row. The shared session
+resolves it to a complete patch. A saved project keeps its sound even if a later catalog changes.
+The factory library and station lists stay separate.
+
+### Evidence and interpretation
+
+The [reference index](../../services/tones/references.json) uses the first part id of each song.
+It records the specific preview edition, including remasters and the performers of classical works.
+During the December 2026 pass we matched artist and title through the Deezer and Apple catalogs
+and checked version differences. See the [session accounts](song-recording-notes.md) and
+[studio guitar example](../../.agents/skills/sonic-profile/references/studio-example.md) for
+first-hand evidence that informed individual patches.
+
+We measured 386 full-mix previews from the start of each available clip for the indicated number
+of seconds, up to 30. The offset within the complete track is unknown. In stereo at 22,050 Hz,
+we used 2,048-sample Hann windows on the mid signal at 512-sample hops. Discard frames more than
+30 dB below the strongest. The index gives the median power-weighted centroid, median share of
+power below 150 Hz, the 95th to 20th percentile energy range in dB and the side-to-mid energy
+ratio in dB over the whole clip. The service stores no excerpts and makes no streaming requests.
+
+Use the measurements for context. For example, a dense low end suggests making space under a
+chord part, while a wide mix can support a wide pad with the bass close to center. The instrument
+choice and playing cues guide larger changes such as shortening a muted stab, leaving gaps around
+a delayed lead or keeping a bass line even. These are design decisions. The 12 entries without
+measured seconds are provisional, including unresolved releases and mixes. A URL by itself
+documents the release only. Avoid substituting a different song or the original for a requested remix.
+
+### Audition
+
+With the release packs in place, run the following from the repository root.
+
+```sh
+cargo run --locked --release -p rh-ai --bin roadie-tones -- audit
+```
+
+Each JSON line compares a factory instrument with its tuned variant on an original test phrase.
+Add `--level` for suggested trim values. Check the full phrase after applying them. The hard pick
+can peak higher than the short leveling pass. The first audit of all 1,011 final variants found
+no silent phrases and a highest sample peak of −1.3 dBFS. This measures the test phrase only.
+The release manifest omits the stage electric piano, so the engine uses its modelled substitute.
+The [FastMCP service](../../services/tones/README.md) supplies matched previews and importable files.

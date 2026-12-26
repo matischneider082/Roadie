@@ -39,7 +39,7 @@ mod remote;
 mod repair;
 mod sanitize;
 mod smf;
-mod songs;
+pub mod songs;
 mod sounds;
 mod stations;
 mod strain;
@@ -595,6 +595,6 @@ pub fn catalog() -> Catalog {
         grooves: grooves::all().iter().map(grooves::Groove::info).collect(),
         instruments: rh_dsp::samples::library().to_vec(),
         stations: stations::all().to_vec(),
-        songs: songs::all().to_vec(),
+        songs: songs::catalog(),
     }
 }

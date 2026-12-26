@@ -119,7 +119,8 @@ fn until(s: &mut Stage, what: &str, mut done: impl FnMut(&mut Stage) -> bool) {
 }
 
 fn sound(name: &str, tone: f32) -> Patch {
-    let mut patch = rh_dsp::factory_patches()[3].clone();
+    // A named modelled voice makes the pretend answers independent of release packs.
+    let mut patch = rh_dsp::find_patch("soft-electric").unwrap().clone();
     patch.name = name.into();
     patch.macros[0] = tone;
     patch

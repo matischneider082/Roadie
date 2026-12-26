@@ -389,9 +389,11 @@ impl Studio {
     fn sound_with(&self, id: &str) -> Result<&Patch, String> {
         let own = self.session.view().my_sounds.iter();
         let mut all = own.chain(&self.catalog.patches);
-        all.find(|p| p.id == id).ok_or_else(|| {
-            format!("There is no sound with the id {id}. Call list_sounds to see them.")
-        })
+        all.find(|p| p.id == id)
+            .or_else(|| rh_session::songs::tone(id))
+            .ok_or_else(|| {
+                format!("There is no sound with the id {id}. Call list_sounds to see them.")
+            })
     }
 }
 

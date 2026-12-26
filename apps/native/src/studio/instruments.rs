@@ -19,6 +19,13 @@ pub(super) struct Shelf {
 }
 
 impl Studio {
+    /// A simulated UI clock can advance minutes before a pack finishes loading in real time.
+    /// Keep that fixture independent of which release packs the developer downloaded.
+    #[cfg(test)]
+    pub(crate) fn use_modelled_instruments(&mut self) {
+        self.shelf.host = Some(Instruments::modelled_only());
+    }
+
     /// How far an instrument is. `None` when no sound has needed it yet.
     pub fn instrument_state(&self, id: &str) -> Option<InstrumentState> {
         self.shelf.host.as_ref()?.state(id)

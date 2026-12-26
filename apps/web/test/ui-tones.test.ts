@@ -176,6 +176,17 @@ describe('songs to play along with', () => {
     const sound = (view: SessionView) => view.project.tracks.find(({ id }) => id === view.armed)!.patch;
     beforeEach(() => pinnedSong.set(null));
 
+    it('plays a tuned part without adding it to the factory shelf', () => {
+      const at = studio();
+      const [song] = playableSongs(catalog);
+      const part = catalog.songs[0]!.parts[0]!;
+      playPart(at, song!, 0);
+      expect(sound(at.view).id).toBe(part.tone);
+      const base = catalog.patches.find((p) => p.id === part.preset)!;
+      expect(sound(at.view).macros).not.toEqual(base.macros);
+      expect(catalog.patches.some((p) => p.id === part.tone)).toBe(false);
+    });
+
     it('give the track the sound of a part at once, as a step of its own', () => {
       const at = studio();
       const before = sound(at.view).id;

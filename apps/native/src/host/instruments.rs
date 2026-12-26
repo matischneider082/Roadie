@@ -73,6 +73,11 @@ impl Instruments {
         Self::from_folder(folder(), KEEP_BYTES, changed)
     }
 
+    #[cfg(test)]
+    pub(crate) fn modelled_only() -> Self {
+        Self::from_folder(None, KEEP_BYTES, || {})
+    }
+
     fn from_folder(
         folder: Option<PathBuf>,
         keep_bytes: usize,

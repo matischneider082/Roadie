@@ -117,7 +117,7 @@ pub fn playable(songs: &[SongTone], catalog: &Catalog) -> Vec<Rc<Song>> {
                 _ => format!("{name} {}", alike(&there[..=i])),
             };
             Part {
-                preset: part.preset.clone(),
+                preset: part.tone.as_ref().unwrap_or(&part.preset).clone(),
                 name,
                 hint: part.hint.clone(),
             }
@@ -868,6 +868,7 @@ mod tests {
 
     fn tone(title: &str, parts: &[(&str, StationRole)]) -> SongTone {
         let part = |(preset, role): &(&str, StationRole)| StationSound {
+            tone: None,
             preset: (*preset).into(),
             role: *role,
             hint: "Hold big chords".into(),

@@ -16,8 +16,8 @@ the stacked power chords in the chorus as a separate set of overdubs.
 
 ## One Roadie interpretation
 
-Roadie's song entry suggests `chorus-coast`. Its second layer adds a high octave. For a single guitar
-that works without sample packs, start from `soft-electric` instead. Keep its clean amp, widen the
+Roadie uses `soft-electric` for this part. It models a single guitar without a sample pack.
+The earlier choice, `chorus-coast`, added a high octave on its second layer. Keep its clean amp, widen the
 chorus and shorten the tail so the next pick stays distinct. These are proposed settings.
 
 Save the following as `change.json` and [render it](render.md) with `soft-electric`.

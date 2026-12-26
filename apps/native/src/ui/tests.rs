@@ -42,6 +42,7 @@ impl Stage {
         theme::install(&ctx);
         ctx.enable_accesskit();
         let (mut studio, end) = Studio::detached(ctx.clone(), Places::under(&folder));
+        studio.use_modelled_instruments();
         let id = EngineId {
             epoch: 1,
             sample_rate: 48_000.0,
@@ -1071,6 +1072,7 @@ fn own_sound(s: &mut Stage, name: &str) {
 fn stations(s: &mut Stage) -> Vec<Station> {
     let catalog = s.studio().catalog();
     let sound = |preset: &str, role, hint: &str| StationSound {
+        tone: None,
         preset: preset.into(),
         role,
         hint: hint.into(),
@@ -1478,6 +1480,7 @@ fn the_board_stays_open_beside_a_panel_when_there_is_room() {
 fn songs(s: &mut Stage) -> Vec<SongTone> {
     let station = s.studio().catalog().stations[0].id.clone();
     let part = |preset: &str, role, hint: &str| StationSound {
+        tone: None,
         preset: preset.into(),
         role,
         hint: hint.into(),

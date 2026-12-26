@@ -424,6 +424,10 @@ pub struct Station {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct StationSound {
+    /// A song-specific variation of the factory preset. Use this id for playback and footswitches.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub tone: Option<String>,
     /// [`Patch::id`].
     pub preset: String,
     pub role: StationRole,
