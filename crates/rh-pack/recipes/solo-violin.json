@@ -1,0 +1,44 @@
+{
+  "id": "solo-violin",
+  "name": "Solo violin",
+  "category": "leads",
+  "blurb": "A solo violin played with warm vibrato: tender and airy at a light touch, singing and focused when played harder. For melodies, folk themes and chamber lines.",
+  "author": "Sam Gossner and Simon Dalzell, Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VSCO-2-CE",
+  "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html",
+  "sources": [
+    {
+      "github": "sgossner/VSCO-2-CE",
+      "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+      "files": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_*.wav"
+    }
+  ],
+  "maps": [
+    {
+      "files": "Arco Vib/LLVln_ArcoVib_(?<note>[A-G]#?\\d)_(?<layer>p|f)\\.wav$",
+      "layers": ["p", "f"],
+      "splits": [72]
+    }
+  ],
+  "sound": {
+    "even": 0.95,
+    "rangeDb": 11,
+    "lean": 0.6,
+    "evenTone": 0.5,
+    "saveBits": true,
+    "held": {
+      "settleSecs": 0.08,
+      "riseSecs": 0.025,
+      "calm": 0.7,
+      "width": 0.55,
+      "evenPartials": 0.55,
+      "lowCut": 0.65,
+      "loopSecs": [1.4, 3.8],
+      "fadeSecs": 0.35
+    }
+  },
+  "releaseSecs": 0.5,
+  "keys": [55, 95],
+  "sizeMb": 25
+}

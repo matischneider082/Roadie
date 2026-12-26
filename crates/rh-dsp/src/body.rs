@@ -198,6 +198,8 @@ pub(crate) struct Tuned {
 /// slowly. How freely each may ring can change while it plays.
 pub(crate) struct Halo {
     strings: Box<[Along]>,
+    /// Strings held still take nothing in, so with every damper down they are silent, not an echo.
+    quiet: bool,
     /// A loop also holds on to anything that hardly moves, which no string does. Keep it out.
     floor: [OnePole; 2],
     floor_coef: f32,
@@ -220,6 +222,8 @@ struct Along {
     gain: f32,
     slide: f32,
     take: f32,
+    /// Share of the input that reaches the string: 1, unless a damper keeps it out.
+    feed: f32,
     /// Seconds to fall by 60 dB, wanted.
     secs: f32,
 }
@@ -228,6 +232,7 @@ struct Along {
 const DAMPER_STEP: usize = 64;
 
 impl Halo {
+    /// Allocate the tuned delay lines up front so playing needs no heap traffic.
     pub fn new(sample_rate: f32, dull_hz: f32, strings: impl IntoIterator<Item = Tuned>) -> Self {
         let dull_coef = 1.0 - (-TAU * dull_hz / sample_rate).exp();
         let strings = strings
@@ -250,17 +255,30 @@ impl Halo {
                     gain: 0.0,
                     slide: 0.0,
                     take: 0.0,
+                    feed: 1.0,
                     secs: 0.0,
                 }
             })
             .collect();
         Self {
             strings,
+            quiet: false,
             floor: Default::default(),
             floor_coef: OnePole::coef(sample_rate, 45.0),
             left: 0,
             slow_rate: sample_rate / DAMPER_STEP as f32,
         }
+    }
+
+    /// Start with damped strings closed so they cannot colour the first attack as they settle.
+    pub fn quiet_when_damped(mut self) -> Self {
+        self.quiet = true;
+        for s in self.strings.iter_mut() {
+            if s.secs <= 0.0 {
+                s.feed = 0.0;
+            }
+        }
+        self
     }
 
     /// Let string `i` ring for `secs`; 0 holds it still.
@@ -299,6 +317,8 @@ impl Halo {
 
     /// Dampers are felt: they take a few hundredths of a second to land or to lift.
     fn move_dampers(&mut self) {
+        // Let input and feedback follow the same felt motion without changing the modelled grand.
+        let quiet = self.quiet;
         let ease = 1.0 - (-1.0 / (0.03 * self.slow_rate)).exp();
         for s in self.strings.iter_mut() {
             let wanted = if s.secs > 0.0 {
@@ -306,15 +326,25 @@ impl Halo {
             } else {
                 0.0
             };
-            let next = s.gain + (wanted - s.gain) * ease;
-            s.slide = (next - s.gain) / DAMPER_STEP as f32;
-            // However long it rings, a tone on the string's own pitch comes out equally loud.
-            s.take = 1.0 - next;
+            // Flush damper gain before easing so closed strings never stick at subnormals.
+            s.gain = flush(s.gain);
+            let next = flush(s.gain + (wanted - s.gain) * ease);
+            s.slide = if next == 0.0 && s.gain == 0.0 {
+                0.0
+            } else {
+                (next - s.gain) / DAMPER_STEP as f32
+            };
+            // Fade the drive separately so a closed string can reject even its own pitch.
+            let open = if quiet && s.secs <= 0.0 { 0.0 } else { 1.0 };
+            s.feed = flush(s.feed + (open - s.feed) * ease);
+            s.take = (1.0 - next) * s.feed;
         }
     }
 
     pub fn rest(&mut self) -> bool {
         self.strings.iter_mut().fold(false, |rings, s| {
+            // Flush closed damper gain here as well so silent halos drop to exact zero.
+            s.gain = flush(s.gain);
             s.dull = flush(s.dull);
             // Reading one sample per block would miss what is on its way round the string.
             let loudest = s.line.iter().step_by(9).fold(0.0f32, |m, x| m.max(x.abs()));
@@ -430,6 +460,32 @@ mod tests {
         assert!(own_after > own - 20.0, "rings on: {own:.0} {own_after:.0}");
         let (_, damped, rings) = answer(220.0, 0.05);
         assert!(damped < -90.0 && !rings, "{damped:.0} dB");
+    }
+
+    /// Drive A2 at its octave to check both absolute silence and recovery after lifting the damper.
+    #[test]
+    fn damped_strings_can_keep_out_of_the_way() {
+        // A single centred string makes any damped echo easy to detect.
+        let mut halo = Halo::new(
+            SR,
+            4_000.0,
+            [Tuned {
+                key: 45.0,
+                pan: 0.0,
+            }],
+        )
+        .quiet_when_damped();
+        // Repeat the same second of input on either side of the damper change.
+        let drive = |halo: &mut Halo| -> Vec<f32> {
+            (0..48_000)
+                .map(|i| halo.tick((i as f32 / SR * 220.0 * TAU).sin())[0])
+                .collect()
+        };
+        assert_eq!(lab::peak(&drive(&mut halo)), 0.0);
+        halo.let_ring(0, 4.0);
+        // Measure after the string has had time to build up a steady response.
+        let open = lab::db(lab::rms(&drive(&mut halo)[36_000..]));
+        assert!(open > -12.0, "{open:.1} dB");
     }
 
     #[test]

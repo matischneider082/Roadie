@@ -1,0 +1,49 @@
+{
+  "id": "archtop-guitar",
+  "name": "Acoustic archtop guitar",
+  "category": "guitar",
+  "blurb": "A carved acoustic archtop guitar captured with a close microphone across four touch levels and releases: dry, woody and percussive. For swing rhythm, gypsy jazz and intimate chord melodies.",
+  "author": "Karoryfer Samples",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sfzinstruments/karoryfer.shinyguitar",
+  "credit": "Karoryfer Samples, Shinyguitar (CC0 1.0), https://github.com/sfzinstruments/karoryfer.shinyguitar",
+  "sources": [
+    {
+      "github": "sfzinstruments/karoryfer.shinyguitar",
+      "commit": "57243cca85277dbcc120ce17c6178032f93c80f3",
+      "files": [
+        "Samples/acoustic/*_vl*_rr1_1.wav",
+        "Samples/acoustic/*_vl*_rr2_1.wav",
+        "Samples/acoustic/*_release_rr1_1.wav",
+        "Samples/acoustic/*_release_rr2_1.wav"
+      ]
+    }
+  ],
+  "leaveOut": ["eb5_vl4_rr2"],
+  "maps": [
+    {
+      "files": "acoustic/(?<note>[a-g]b?\\d)_vl(?<layer>[1-4])_rr(?<round>[12])_1\\.wav$",
+      "layers": ["1", "2", "3", "4"],
+      "splits": [36, 68, 100]
+    },
+    {
+      "files": "acoustic/(?<note>[a-g]b?\\d)_release_rr(?<round>[12])_1\\.wav$",
+      "part": "release",
+      "gainDb": -14
+    }
+  ],
+  "sound": {
+    "quietBelow": true,
+    "attackDb": 18,
+    "faded": true,
+    "even": 0.95,
+    "lean": -0.5,
+    "rangeDb": 14,
+    "evenTone": 0.75,
+    "evenRing": 0.7,
+    "saveBits": true
+  },
+  "releaseSecs": 0.26,
+  "keys": [36, 86],
+  "sizeMb": 35
+}

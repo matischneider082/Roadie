@@ -4,26 +4,32 @@ Roadie builds on the generosity of musicians, sample makers and open-source auth
 
 ## Recorded instruments
 
-Forty-six of the 130 factory sounds use recordings from 19 real instrument packs shared under open licences. Thank you:
+Seventy-six of the 167 factory sounds use recordings from 45 real instrument packs shared under open licences. Thank you:
 
 | Instrument | Recorded by |
 |---|---|
 | Grand piano | Alexander Holm (Salamander Grand Piano), prepared by kinwie |
+| Headroom Piano | Bengt Nilsson, prepared by kinwie |
+| Concert grand, harpsichord, marimba, vibraphone, pipe organ, concert harp | Versilian Studios (Versilian Community Sample Library) |
 | Soft piano | Karoryfer Samples and Versilian Studios |
-| Stage electric piano | Jeff Learman |
+| Studio upright piano, nylon and steel guitar | Meta Open Sound |
+| Stage electric piano | Jeff Learman (jRhodes3d) |
 | Electric grand, reed piano, mellow reed piano | Greg Sullivan, prepared by kinwie |
-| Vibraphone, strings, flute, muted trumpet | Versilian Studios, among them Sam Gossner and Simon Dalzell |
-| Nylon and steel guitar | Meta Open Sound |
-| Electric guitar | Karoryfer Samples, recorded by Brian Wood |
-| Flatwound bass | Karoryfer Samples, recorded by spacecoyote |
-| Upright bass | Karoryfer Samples, played by D. Smolken, recorded by Ludwik Zamenhof |
-| Cello | Karoryfer and bigcat, played by Kamila Borowiak |
-| Tenor sax | MTG, prepared by kinwie |
+| Celesta | stamperadam, mirrored by Synkopa |
+| Timpani | Versilian Studios (VCSL), assembled by FreePats |
+| Button accordion | Jeff Stauffer for FreePats |
+| Acoustic archtop guitar, electric guitar, extended-range rock bass, fingerstyle electric bass, flatwound bass | Karoryfer Samples (with Brian Wood and spacecoyote) |
+| Upright bass | D. Smolken (1958 Otto Rubner double bass) |
+| String section, brass section, bassoon, concert clarinet, concert trumpet, flute, French horn, muted trumpet, oboe, solo violin | Sam Gossner and Simon Dalzell, Versilian Studios (VS Chamber Orchestra, Community Edition) |
+| Concert choir | J. Wilkins, P. Seetharaman, A. Wahl and B. Pardo (VocalSet) and epic-choir |
+| Solo cello | Karoryfer and bigcat, played by Kamila Borowiak |
+| Alto sax, tenor sax | MTG, prepared by kinwie |
 | Brushed kit, studio kit | Karoryfer Samples and Versilian Studios, played in part by Austin McMahon |
+| Hand percussion | FreePats (Xavimart, Gonzalo, Roberto) and Versilian Studios (VCSL) |
+| Live drum kit | DrumGizmo.org (Lars Muldjord, Bent Bisballe Nyeng, Jes Eiler; SFZ by kinwie), FreePats World Percussion and Versilian Studios (VCSL) |
+| Rock drum kit | DrumGizmo.org (Lars Muldjord; FreePats version), FreePats World Percussion and Versilian Studios (VCSL) |
 
-The recording of the stage electric piano is not in the downloads or in the browser app yet. A modelled piano plays in its place.
-
-All 19 sample packs were edited and packaged for Roadie under CC0, CC BY 3.0 or CC BY 4.0. [`assets/instruments/CREDITS.md`](../../assets/instruments/CREDITS.md) lists the exact licence and source URL for each pack. Both apps display the same credits in the song panel under **About the sounds** (tap **Who made them** there in the desktop app).
+All 45 sample packs were edited and packaged for Roadie under CC0, CC BY 3.0 or CC BY 4.0. [`assets/instruments/CREDITS.md`](../../assets/instruments/CREDITS.md) lists the exact licence and source URL for each pack. Both apps display the same credits in the song panel under **About the sounds** (tap **Who made them** there in the desktop app). Note that the published `instruments-1` release still holds the original 18 packs until a new pack release is published.
 
 All remaining factory sounds — including the physical string/pickup models and the 36 calibrated studio rigs — are synthesised in real time. Historical gear notes in the 97-entry **Showroom** encyclopedia and **About rig** popover carry direct links to their public reference sources.
 

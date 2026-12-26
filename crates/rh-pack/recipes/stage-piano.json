@@ -22,6 +22,7 @@
     }
   ],
   "sound": {
+    "gainDb": -2.4,
     "looping": "none",
     "longestSecs": 30,
     "rangeDb": 16,

@@ -1,0 +1,45 @@
+{
+  "id": "harpsichord",
+  "name": "Concert harpsichord",
+  "category": "keys",
+  "blurb": "Chromatic plucked strings with matching jack releases on every key: crisp, chiming and immediate. For baroque pieces, sixties pop and cutting counter-melodies.",
+  "author": "Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VCSL",
+  "credit": "Harpsichord from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited.",
+  "sources": [
+    {
+      "github": "sgossner/VCSL",
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "files": [
+        "Chordophones/Zithers/Harpsichord, Unk/Sustains/Harpsi4_Sus_Main_*.wav",
+        "Chordophones/Zithers/Harpsichord, Unk/Releases/Harpsi4_Rel_Main_*.wav"
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "Sustains/Harpsi4_Sus_Main_(?<note>[A-G]#?\\d)_rr1\\.wav$",
+      "octave": 1
+    },
+    {
+      "files": "Releases/Harpsi4_Rel_Main_(?<note>[A-G]#?\\d)_rr1\\.wav$",
+      "part": "release",
+      "octave": 1,
+      "gainDb": -14
+    }
+  ],
+  "sound": {
+    "longestSecs": 10,
+    "even": 0.95,
+    "evenReach": 10,
+    "evenTone": 0.5,
+    "evenRing": 0.6,
+    "attackDb": 28,
+    "quietBelow": true,
+    "saveBits": true,
+    "balance": 0.75
+  },
+  "releaseSecs": 0.16,
+  "sizeMb": 25
+}

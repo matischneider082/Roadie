@@ -1,0 +1,161 @@
+{
+  "id": "celesta",
+  "name": "Celesta",
+  "category": "keys",
+  "blurb": "A small keyboard with a clear, bell-like attack and a delicate shimmer. Soft and hard strikes suit music-box melodies and bright orchestral accents.",
+  "author": "stamperadam",
+  "licence": "CC0 1.0",
+  "home": "https://freesound.org/people/stamperadam/packs/6166/",
+  "credit": "Celeste Samples by stamperadam (https://freesound.org/people/stamperadam/packs/6166/), CC0 1.0. Mirrored by Synkopa (https://github.com/miskibin/synkopa/releases/tag/samples-celesta-v1), trimmed and re-encoded.",
+  "sources": [
+    {
+      "base": "https://github.com/miskibin/synkopa/releases/download/samples-celesta-v1/",
+      "files": [
+        {
+          "path": "celesta-C4-hard.wav",
+          "size": 2401372,
+          "sha256": "9c2f597e811c0adc376354d2a27cfe969daab4e1b45ec8e54d1d0a66e9ce7396"
+        },
+        {
+          "path": "celesta-C4-soft.wav",
+          "size": 1598656,
+          "sha256": "0306d10812f51fca236c735c8b711b8f7f76e1e857553c5c6578bb292634c738"
+        },
+        {
+          "path": "celesta-C5-hard.wav",
+          "size": 2286016,
+          "sha256": "669c2e6cabbc3816306ef31717a9f8bb4015165c8f7e46a021d4549cc6b33286"
+        },
+        {
+          "path": "celesta-C5-soft.wav",
+          "size": 1951870,
+          "sha256": "43a4a67aaddbc4c97eb28f12796b935b8bd26427f0491fc9a0138ed2a79c7430"
+        },
+        {
+          "path": "celesta-C6-hard.wav",
+          "size": 3148720,
+          "sha256": "d21dabbc5cb918efdcb5c6bcc39bd7cb4556fd30c5663d6730e35f2607e7836c"
+        },
+        {
+          "path": "celesta-C6-soft.wav",
+          "size": 2355286,
+          "sha256": "673b7ef8de787fd790dd9c3e0c74c71dcdf71ba52690966c5aba1c891cdd01ca"
+        },
+        {
+          "path": "celesta-C7-hard.wav",
+          "size": 1309678,
+          "sha256": "1302b292c13214c9099f8fe0ce3dc39e852c529caecb02ad8e6733b00946334b"
+        },
+        {
+          "path": "celesta-C7-soft.wav",
+          "size": 1302550,
+          "sha256": "8c8d570391cf0a35c882dd4e3de9fa728c6a427fd980ff4c9332201fc649957d"
+        },
+        {
+          "path": "celesta-E4-hard.wav",
+          "size": 1887508,
+          "sha256": "3df8fb48717309fb8cf7ccacf253b781bae7934d8d0eab763d74a549a8a6c6f1"
+        },
+        {
+          "path": "celesta-E4-soft.wav",
+          "size": 919654,
+          "sha256": "ef6a0543a6b1b054ffb2d77d6d3fd08c57697e279e3a8cf47860274b4fb6a0b7"
+        },
+        {
+          "path": "celesta-E5-hard.wav",
+          "size": 2796988,
+          "sha256": "cb7fbc88a1f29a5063a11bb6529c658a32d25ec4ac3bb0b27e3d7904b05c8d5d"
+        },
+        {
+          "path": "celesta-E5-soft.wav",
+          "size": 2465782,
+          "sha256": "ac585e99891059c6f32a49238a511c01e19b98bd08b404380cee535a8a730e8c"
+        },
+        {
+          "path": "celesta-E6-hard.wav",
+          "size": 2549836,
+          "sha256": "daa16bb99b17216c5b81e1c6eae40faffb2dec62cb537a74296d56da4f5fa30e"
+        },
+        {
+          "path": "celesta-E6-soft.wav",
+          "size": 1652716,
+          "sha256": "80dfdb567fd26a4260b2fea7a9090c79478abb738eacb01c134be1dcf183a60b"
+        },
+        {
+          "path": "celesta-E7-hard.wav",
+          "size": 1023112,
+          "sha256": "255f719beb7cf4a1729de38e212b4f4d79446e6ff13bf846565851aa6af630af"
+        },
+        {
+          "path": "celesta-E7-soft.wav",
+          "size": 1015066,
+          "sha256": "b5f3f8fb9f9332813747eaac54de53f316d62b8f5f02fbf69f2592a66d05d744"
+        },
+        {
+          "path": "celesta-Gs4-hard.wav",
+          "size": 2233366,
+          "sha256": "5774d706912f703cab549ff1fe048f45b258bccd8069a620a59bc0e573066c59"
+        },
+        {
+          "path": "celesta-Gs4-soft.wav",
+          "size": 1082908,
+          "sha256": "0541ee3888de36fd15504c8cb6e515ae47b4bc0e92bc41d976049bb2b9573d28"
+        },
+        {
+          "path": "celesta-Gs5-hard.wav",
+          "size": 4065682,
+          "sha256": "f1bb3c94880b124bb4fb5bd520fa3970fc4eefeca1895cc6d0b85ee20981593c"
+        },
+        {
+          "path": "celesta-Gs5-soft.wav",
+          "size": 2911510,
+          "sha256": "909b5406d0fb6d6cb2646dfed5a7280e370189f92a27de7fd5e158b1c1243464"
+        },
+        {
+          "path": "celesta-Gs6-hard.wav",
+          "size": 1353652,
+          "sha256": "b6322dea4661c1aeca724243fc8c89290a492866157719070580f020c242b438"
+        },
+        {
+          "path": "celesta-Gs6-soft.wav",
+          "size": 1207522,
+          "sha256": "f844a8b76edbbf616cf78c047858d8e1b3f55b27b115621810e5f02d100bb866"
+        },
+        {
+          "path": "celesta-Gs7-hard.wav",
+          "size": 1211758,
+          "sha256": "bf9152930c429533442954c3f68753f2ba2f7e4f46ead21e5603fd8f6006c814"
+        },
+        {
+          "path": "celesta-Gs7-soft.wav",
+          "size": 1311232,
+          "sha256": "779e3dc81f6acccb9dcf68212f583dfc34bb32f48560c319b7d822108bbb6833"
+        }
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "celesta-(?<note>[A-G]s?\\d)-(?<layer>soft|hard)\\.wav$",
+      "layers": ["soft", "hard"],
+      "splits": [72]
+    }
+  ],
+  "keys": [60, 108],
+  "sound": {
+    "looping": "none",
+    "longestSecs": 6,
+    "rangeDb": 15,
+    "even": 1,
+    "evenTone": 0.5,
+    "evenRing": 0.8,
+    "attackDb": 25,
+    "saveBits": true,
+    "lean": 0.1,
+    "balance": 0.8,
+    "width": 0.55,
+    "quietBelow": true
+  },
+  "releaseSecs": 0.52,
+  "sizeMb": 24
+}

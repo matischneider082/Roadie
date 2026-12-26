@@ -1707,7 +1707,10 @@ pub mod probe {
         let ring = (decay * (-(voice.key - 57.0) / 30.0).exp2()).clamp(1e-4, 60.0);
         let ring0 = ring * 0.85;
         let mute_rate = 3.6 * m * m.sqrt();
+        // Keep expression neutral to isolate the primary string.
         let mods = VoiceMods {
+            expr: 1.0,
+            expr_end: 1.0,
             key: voice.key,
             key_end: voice.key,
             tone,
@@ -1773,7 +1776,10 @@ pub mod probe {
         let enhanced = is_enhanced(p);
         let stretch = (4.0 * (unit(sustain) - 0.5)).exp2();
         let release_secs = mat.release_secs * stretch;
+        // Keep expression neutral so the probe measures only fret buzz.
         let mods = VoiceMods {
+            expr: 1.0,
+            expr_end: 1.0,
             key: voice.key,
             key_end: voice.key,
             tone,

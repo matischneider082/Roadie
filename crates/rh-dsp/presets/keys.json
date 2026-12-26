@@ -9,12 +9,12 @@
       { "voice": { "type": "sampled", "instrument": "soft-piano", "softness": 0.2, "swell": 0.16, "noise": 0.3, "size": 0.5 }, "level": 0.18, "transpose": 0, "pan": 0 }
     ],
     "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
-    "shape": { "amp": "suitcase", "ampMod": "stock", "comp": "optical", "echoKind": "tape", "spaceKind": "studio", "gate": 0, "preEcho": false, "cab": "matched", "mic": "dynamic57", "low": 0.28, "mid": 0.32, "midHz": 2700, "high": 0.2, "squash": 0.28, "room": 0.3, "width": 0.64 },
+    "shape": { "amp": "suitcase", "ampMod": "stock", "comp": "optical", "echoKind": "tape", "spaceKind": "studio", "gate": 0, "preEcho": false, "cab": "matched", "mic": "dynamic57", "low": 0.15, "mid": 0.2, "midHz": 2700, "high": 0.2, "squash": 0.28, "room": 0.3, "width": 0.74 },
     "motion": "autoPan",
     "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
-    "macros": [0.65, 0.2, 0.24, 0.42, 0, 0.6],
+    "macros": [0.65, 0.2, 0.39, 0.31, 0, 0.6],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.48, "expression": 0 },
-    "gainDb": -2.5
+    "gainDb": -0.6
   },
   {
     "id": "velvet-lounge",
@@ -177,5 +177,75 @@
     "macros": [0.62, 0.34, 0.7, 0.28, 0, 0.4],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.6, "expression": 0 },
     "gainDb": -3.5
+  },
+
+  {
+    "id": "funk-wire-keys",
+    "name": "Funk Wire Keys",
+    "category": "keys",
+    "blurb": "Short, biting steel strings for crisp sixteenth-note riffs.",
+    "layers": [
+      { "voice": { "type": "plucked", "material": "steel", "pickPosition": 0.27, "body": 0.09, "decaySecs": 6.3, "attack": 0.74, "pickup": "singleCoilBridge", "palmMute": 0.05 }, "level": 0.45, "transpose": 0, "pan": -0.09 },
+      { "voice": { "type": "electric", "bell": 0, "bark": 0.47, "offset": 0.58, "felt": 0.17, "decaySecs": 4.4, "reed": 0.35 }, "level": 0.88, "transpose": 0, "pan": 0.12 }
+    ],
+    "dirt": { "kind": "overdrive", "amount": 0.23, "tone": 0.47 },
+    "shape": { "amp": "tweed", "ampMod": "stock", "comp": "optical", "echoKind": "tape", "spaceKind": "studio", "gate": 0, "preEcho": false, "cab": "matched", "mic": "dynamic57", "low": -0.14, "mid": 0.13, "midHz": 1620, "high": 0.13, "squash": 0.24, "room": 0.08, "width": 0.52 },
+    "motion": "none",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.65, 0.15, 0, 0.07, 0, 0.63],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.5, "expression": 0 },
+    "gainDb": 0.6
+  },
+
+  {
+    "id": "swirl-wire-keys",
+    "name": "Swirl Wire Keys",
+    "category": "keys",
+    "blurb": "A warm phaser curls around bright, syncopated chords.",
+    "layers": [
+      { "voice": { "type": "plucked", "material": "steel", "pickPosition": 0.27, "body": 0.09, "decaySecs": 6.3, "attack": 0.74, "pickup": "singleCoilBridge", "palmMute": 0.05 }, "level": 0.45, "transpose": 0, "pan": -0.09 },
+      { "voice": { "type": "electric", "bell": 0, "bark": 0.47, "offset": 0.58, "felt": 0.17, "decaySecs": 4.4, "reed": 0.35 }, "level": 0.88, "transpose": 0, "pan": 0.12 }
+    ],
+    "dirt": { "kind": "overdrive", "amount": 0.23, "tone": 0.47 },
+    "shape": { "amp": "tweed", "ampMod": "stock", "comp": "optical", "echoKind": "tape", "spaceKind": "studio", "gate": 0, "preEcho": false, "cab": "matched", "mic": "dynamic57", "low": -0.11, "mid": 0.09, "midHz": 1350, "high": 0.09, "squash": 0.24, "room": 0.17, "width": 0.6 },
+    "motion": "phaser",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.61, 0.15, 0.37, 0.16, 0, 0.63],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.5, "expression": 0 },
+    "gainDb": 1.9
+  },
+
+  {
+    "id": "chapel-drawbar-swell",
+    "name": "Chapel Drawbar Swell",
+    "category": "organ",
+    "blurb": "Lean on the pedal for bright gospel chords and a fast rotor.",
+    "layers": [
+      { "voice": { "type": "organ", "drawbars": [8, 7, 8, 6, 3, 5, 2, 2, 4], "percussion": 0.18, "click": 0.18, "attackMs": 14 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tweed", "ampMod": "stock", "comp": "optical", "echoKind": "tape", "spaceKind": "hall", "gate": 0, "preEcho": false, "cab": "matched", "mic": "dynamic57", "low": 0.02, "mid": -0.08, "midHz": 360, "high": 0.14, "squash": 0.16, "room": 0.22, "width": 0.66 },
+    "motion": "rotary",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.57, 0.29, 0.66, 0.32, 0, 0.54],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.63, "expression": 0.7 },
+    "gainDb": -2.8
+  },
+
+  {
+    "id": "smoky-club-drawbar",
+    "name": "Smoky Club Drawbar",
+    "category": "organ",
+    "blurb": "Three low drawbars and a slow rotor for late-night jazz.",
+    "layers": [
+      { "voice": { "type": "organ", "drawbars": [8, 8, 8, 0, 0, 0, 0, 0, 0], "percussion": 0.31, "click": 0.16, "attackMs": 7 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tweed", "ampMod": "stock", "comp": "optical", "echoKind": "tape", "spaceKind": "studio", "gate": 0, "preEcho": false, "cab": "matched", "mic": "dynamic57", "low": 0.04, "mid": 0.09, "midHz": 850, "high": 0.04, "squash": 0.13, "room": 0.14, "width": 0.56 },
+    "motion": "rotary",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.5, 0.19, 0.28, 0.17, 0, 0.48],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.6, "expression": 0.65 },
+    "gainDb": -4
   }
 ]

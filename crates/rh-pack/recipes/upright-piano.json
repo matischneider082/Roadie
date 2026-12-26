@@ -1,0 +1,496 @@
+{
+  "id": "upright-piano",
+  "name": "Studio upright piano",
+  "category": "keys",
+  "blurb": "A studio upright piano, warm and direct across four touch levels. For songwriting, indie ballads, folk and honest chords.",
+  "author": "Meta Platforms, Creative Audio team",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/facebookincubator/Meta-open-sound/tree/main/systems/instruments/meta-piano",
+  "credit": "Upright piano samples: Meta Open Sound (CC0). https://github.com/facebookincubator/Meta-open-sound",
+  "sources": [
+    {
+      "zip": "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-piano-v1.0.1/meta-open-sound-meta-piano-wav.zip",
+      "files": [
+        {
+          "path": "INSPiano_Vel01_A1_01.wav",
+          "sha256": "d189bc504f2382083dbcb294ffabae00f6fb26d0a83b4edc448d854b275eb94a"
+        },
+        {
+          "path": "INSPiano_Vel01_A2_01.wav",
+          "sha256": "61a87dc8df295910109a1b549c32f0dc7fcfa4ea6c3d5ccb69b1c5699c1d9f51"
+        },
+        {
+          "path": "INSPiano_Vel01_A3_01.wav",
+          "sha256": "1abad0f777eaf324d1776bed20c1f84a8878c47e8c44c90d482c7df4d0aeed48"
+        },
+        {
+          "path": "INSPiano_Vel01_A4_01.wav",
+          "sha256": "4e375ef1eebaed2e11daf7c85d69d34504adeb7a3bcaf91f36754ffce1280fc0"
+        },
+        {
+          "path": "INSPiano_Vel01_A5_01.wav",
+          "sha256": "8b7b4b844d3002ccb0c63bd5493cf062c62e7cd07bf7840bf2fedd3278c7544a"
+        },
+        {
+          "path": "INSPiano_Vel01_A6_01.wav",
+          "sha256": "1ef0f6897d8d96b1ca2022ea3ef5df4f2bd1fefa60ee29f3100cc4b305b1938b"
+        },
+        {
+          "path": "INSPiano_Vel01_C1_01.wav",
+          "sha256": "9e1012f6b68ea6f1bb14b5c1468466b9cd33df84c38dc5b46dde62f8efa57c8e"
+        },
+        {
+          "path": "INSPiano_Vel01_C2_01.wav",
+          "sha256": "d3ba959fa43252a531a5855c009e7aeac2e1ff384644b800d57f84f778dd5c80"
+        },
+        {
+          "path": "INSPiano_Vel01_C3_01.wav",
+          "sha256": "333839369a4ef85cfa82e615bff3a6c60123960f247f58e38c4c7b51b738a3f5"
+        },
+        {
+          "path": "INSPiano_Vel01_C4_01.wav",
+          "sha256": "dd0e46b5fa2ed813b8bed7068ca9a23f68dc5574a8f4fbf31ee660082443ec15"
+        },
+        {
+          "path": "INSPiano_Vel01_C5_01.wav",
+          "sha256": "50df66a45042feb6161f4f855c80df805059c45d8833e0051227a68707a132db"
+        },
+        {
+          "path": "INSPiano_Vel01_C6_01.wav",
+          "sha256": "160b70b96acdab050cb169e39356e82d9b7a3c25cdce684af7697da8e86bbafa"
+        },
+        {
+          "path": "INSPiano_Vel01_C7_01.wav",
+          "sha256": "7c3dd213bdba264deefc4c7ab4e3893b49f49cb164c20d942c6b30600ca0474b"
+        },
+        {
+          "path": "INSPiano_Vel01_Ds1_01.wav",
+          "sha256": "15a1f3df83de17181249fe82f420bdaff944b7f1f3a59b507656772ee5fc47ea"
+        },
+        {
+          "path": "INSPiano_Vel01_Ds2_01.wav",
+          "sha256": "020efe3197eeed70e623c1c7fefc566d08654afd1c60b449157542d38831c83f"
+        },
+        {
+          "path": "INSPiano_Vel01_Ds3_01.wav",
+          "sha256": "7d353680aa117fa2b0e1b8eaa57bf7f3d8d303b76e5228642c3fc767f5c1c414"
+        },
+        {
+          "path": "INSPiano_Vel01_Ds4_01.wav",
+          "sha256": "a5861cdac61866dc396eb97a0053c2d6c295497e4d4a9fdb8a77e239d69a3ddd"
+        },
+        {
+          "path": "INSPiano_Vel01_Ds5_01.wav",
+          "sha256": "b34c932c32d02fd4cd8eeadefabd6755faca04d9478a361c5dd24d0a6886ddca"
+        },
+        {
+          "path": "INSPiano_Vel01_Ds6_01.wav",
+          "sha256": "5f4cc89d87f4ecf2b3d3ebe9eb05f41050a70976ff852d7658669a84e684ba83"
+        },
+        {
+          "path": "INSPiano_Vel01_Ds7_01.wav",
+          "sha256": "bf4602bcb09404a71510a0b55decfac787326be5ea8fb364e7a4a7144f488157"
+        },
+        {
+          "path": "INSPiano_Vel01_E7_01.wav",
+          "sha256": "48a934f8c2cb808bdbe7d80899be4b3df72f383caaa112a91644982822e74a7e"
+        },
+        {
+          "path": "INSPiano_Vel01_Fs1_01.wav",
+          "sha256": "07c9f375dcd7ddc60018fced23030d0bb5b4069826db089fc60ae20df40a926b"
+        },
+        {
+          "path": "INSPiano_Vel01_Fs2_01.wav",
+          "sha256": "ffd1c654098906a099d580899d822e4c583266b5bbb505729078bd39f5b062f5"
+        },
+        {
+          "path": "INSPiano_Vel01_Fs3_01.wav",
+          "sha256": "efc3511f17f229076620b695ce8987f14a3dfcd171c7ccac9ea76306bd293a2d"
+        },
+        {
+          "path": "INSPiano_Vel01_Fs4_01.wav",
+          "sha256": "2a1a952efecc5f721d54b6457aa1e89439d2a97529a0ba9415de54dbcaa1c38b"
+        },
+        {
+          "path": "INSPiano_Vel01_Fs5_01.wav",
+          "sha256": "92888da4e82c77365770451e62931d9677e54661ca3f739c955148629cbbb164"
+        },
+        {
+          "path": "INSPiano_Vel01_Fs6_01.wav",
+          "sha256": "297ef9eeccd347f36999c4824a6881fa3be7cb4d1920457e695a79b1aac6775c"
+        },
+        {
+          "path": "INSPiano_Vel02_A1_01.wav",
+          "sha256": "3465467c4130e168a318f0747b0edb04d95566c107a21a3e8fc7a7dee258fb2e"
+        },
+        {
+          "path": "INSPiano_Vel02_A2_01.wav",
+          "sha256": "ae4c9f4090108a988070f16f97921b5906f65cb9c9c7ece4e2b2acb43d9424f4"
+        },
+        {
+          "path": "INSPiano_Vel02_A3_01.wav",
+          "sha256": "404af7e81aa83a1c2cfc175a96960f9a9329089774d74592515d0924ebf818d8"
+        },
+        {
+          "path": "INSPiano_Vel02_A4_01.wav",
+          "sha256": "3d5b1ed9b7a51e2772d22a9db8bb73bc7deb526fcdea7d61dd2d2f03def1a19d"
+        },
+        {
+          "path": "INSPiano_Vel02_A5_01.wav",
+          "sha256": "06e025301129d22d3b75061163afa8ab8c657b174e4f4905967bc00ae8747edd"
+        },
+        {
+          "path": "INSPiano_Vel02_A6_01.wav",
+          "sha256": "340dbc87278ccdd54320d9b1fc9b4e9770153842b45d316a3522e1d99a6ae2c4"
+        },
+        {
+          "path": "INSPiano_Vel02_C1_01.wav",
+          "sha256": "d83bd6e22a3f9ab8c10cf4b48bdbd808ed3cb6f2a87dce27d0f42242531eb6af"
+        },
+        {
+          "path": "INSPiano_Vel02_C2_01.wav",
+          "sha256": "5c0243a6b8166ce49fafca91b2fc48fb4a7fc73e99bb0ae0ecc4145a8e15bbb1"
+        },
+        {
+          "path": "INSPiano_Vel02_C3_01.wav",
+          "sha256": "6be319eb5083f25a529e5179f9dae7c826171e13713a3b69c88dc95de469b40f"
+        },
+        {
+          "path": "INSPiano_Vel02_C4_01.wav",
+          "sha256": "67440ffb4b37628ec5ef2e6e23ba4473ba3698e543ca2c5703e16a7ff936db63"
+        },
+        {
+          "path": "INSPiano_Vel02_C5_01.wav",
+          "sha256": "2f7289d79521c739b8a1ab75288d3d8a2c26743d4f8c31ea34280820f4179b58"
+        },
+        {
+          "path": "INSPiano_Vel02_C6_01.wav",
+          "sha256": "c7433286316af1d21fc5553c8c774e4a9a81198d318f2102180d9c17bcdb36d1"
+        },
+        {
+          "path": "INSPiano_Vel02_C7_01.wav",
+          "sha256": "7acd012c52815a335071d5cd08720f35586afa5c43e055a7198b1ac6dc65c478"
+        },
+        {
+          "path": "INSPiano_Vel02_Ds1_01.wav",
+          "sha256": "e1f9bfe85b50ed30fb5d7afa6468c4b7b1495b0ad9709b293e80de51a100463e"
+        },
+        {
+          "path": "INSPiano_Vel02_Ds2_01.wav",
+          "sha256": "a792d1b1c64d619b7904bdf8bb3f4b502c2778ab561db1a448296e9555bed9b0"
+        },
+        {
+          "path": "INSPiano_Vel02_Ds3_01.wav",
+          "sha256": "eecd6ab84fe5d6fc5e463f8547089ae7bb048d43a6e975c590448715b26f147d"
+        },
+        {
+          "path": "INSPiano_Vel02_Ds4_01.wav",
+          "sha256": "8d44e3a1b16a0c4a19115e9f0c5161b596eed4e38d00c3c5d190d6291a91ecd4"
+        },
+        {
+          "path": "INSPiano_Vel02_Ds5_01.wav",
+          "sha256": "821c791ac6b0bb0600fec028ed84f959a85ea9114919ba708593329e88f93dab"
+        },
+        {
+          "path": "INSPiano_Vel02_Ds6_01.wav",
+          "sha256": "84f526f8330924e672824d1b8ece3b5077f24f97e0db6b9c47c9017093d57d7c"
+        },
+        {
+          "path": "INSPiano_Vel02_Ds7_01.wav",
+          "sha256": "f877d4c4d8ee75dc397665557d0d212f0d49d43307a605a831abd1f92a7e668e"
+        },
+        {
+          "path": "INSPiano_Vel02_E7_01.wav",
+          "sha256": "22437d523a5dec3e19ab40e019fa78a811be8e1b21d1eb4e54a92153852d2973"
+        },
+        {
+          "path": "INSPiano_Vel02_Fs1_01.wav",
+          "sha256": "922b1d605d4174bdee1dafd00369901de782c2dadb31ab8fc3907f0ba1ee53ac"
+        },
+        {
+          "path": "INSPiano_Vel02_Fs2_01.wav",
+          "sha256": "d3ffdf4a118dd8d413c36c2358da39aece87393504466480682531c0f3877b94"
+        },
+        {
+          "path": "INSPiano_Vel02_Fs3_01.wav",
+          "sha256": "e7e0d5a48d2cdac4d41d3100771d19b6b751c79236c549aadd1aa20028e75b32"
+        },
+        {
+          "path": "INSPiano_Vel02_Fs4_01.wav",
+          "sha256": "e9d378a13227a79caa32dd2d5e4d88b8be0f61f95e9d935cb34287f3b462e3d0"
+        },
+        {
+          "path": "INSPiano_Vel02_Fs5_01.wav",
+          "sha256": "2ec81ace4a81073b14b2fb311a1b68b197d0af85a4df86dff2103a434804879c"
+        },
+        {
+          "path": "INSPiano_Vel02_Fs6_01.wav",
+          "sha256": "2bdd5edb521c3537347d3dd0b5a41dc28fc1e54a97503cd19f3d1e4b79ad4a4d"
+        },
+        {
+          "path": "INSPiano_Vel03_A1_01.wav",
+          "sha256": "8f23956edbfb9f270335c17d5ae30af90507a5abd871e7ba3517c7bf9311c33f"
+        },
+        {
+          "path": "INSPiano_Vel03_A2_01.wav",
+          "sha256": "8be376f433bc902dcc3ab6e84f3b0e953180da6cb746d88a8ad5078797ad149b"
+        },
+        {
+          "path": "INSPiano_Vel03_A3_01.wav",
+          "sha256": "5f86e89e0e4b91ca936cb678e5a2fab42b0276c399a3f264c47cf11959c558ca"
+        },
+        {
+          "path": "INSPiano_Vel03_A4_01.wav",
+          "sha256": "394fa4ffd75c2c2daa5f1f3a250e9957da70841edb22ec96cc618f1900894550"
+        },
+        {
+          "path": "INSPiano_Vel03_A5_01.wav",
+          "sha256": "fd5c01307c514b2913a4f84a35b8333315b32a911a899fe1e39458222b1d4fc5"
+        },
+        {
+          "path": "INSPiano_Vel03_A6_01.wav",
+          "sha256": "d1290b072cf1fed85d3360b8665c6458eb331c3e7c0f33aa6d5e2238dc7695e2"
+        },
+        {
+          "path": "INSPiano_Vel03_C1_01.wav",
+          "sha256": "554bc0ddaf9f1f16cddf8185ce648e6491b0091b65a5c22d52ca58f1ce081262"
+        },
+        {
+          "path": "INSPiano_Vel03_C2_01.wav",
+          "sha256": "373d6214e746dba0e35029ce15816135022aa5a7b4126798dc2abe262f253054"
+        },
+        {
+          "path": "INSPiano_Vel03_C3_01.wav",
+          "sha256": "d5c09f36cef0b4a108ff9078af3dc2b203224e14ff55b358e441446da0d267e0"
+        },
+        {
+          "path": "INSPiano_Vel03_C4_01.wav",
+          "sha256": "b37311c07f3fbf6f0b02b6b3e01dab5d44176ad927273c6972893c43fd2150c9"
+        },
+        {
+          "path": "INSPiano_Vel03_C5_01.wav",
+          "sha256": "446e397d1690e623faa06c07206ddabc0273f6edd95df795aa89fea292111360"
+        },
+        {
+          "path": "INSPiano_Vel03_C6_01.wav",
+          "sha256": "6838079a03875c4b180ce3f98187373ab604c55d65f320c3c090a7f984b04a48"
+        },
+        {
+          "path": "INSPiano_Vel03_C7_01.wav",
+          "sha256": "59c32c9c3f577f714568c948c033b6fad87c6b338ea521f100f4e4cb6d759cf5"
+        },
+        {
+          "path": "INSPiano_Vel03_Ds1_01.wav",
+          "sha256": "7880f86c4867cd779acb0ab67211bba97704f1d72c45c6abf296065e353fc011"
+        },
+        {
+          "path": "INSPiano_Vel03_Ds2_01.wav",
+          "sha256": "c6b0a509f2fc9ac823ed78dc352b926b478ee88d4ca3096b6439e1189de0cdac"
+        },
+        {
+          "path": "INSPiano_Vel03_Ds3_01.wav",
+          "sha256": "bf4e74aa27105798457d1f9e37cf14fa9258d7ea660f0342eae3b647bfa90eb7"
+        },
+        {
+          "path": "INSPiano_Vel03_Ds4_01.wav",
+          "sha256": "64ec7c101aa95ba671dac428cafc276a0fc4803414cd41db36cc10232278a3ed"
+        },
+        {
+          "path": "INSPiano_Vel03_Ds5_01.wav",
+          "sha256": "1ea8adcd2c4bb0755f3993ed03bbffdfcc8afeb868bf4f6236f07364946b3e67"
+        },
+        {
+          "path": "INSPiano_Vel03_Ds6_01.wav",
+          "sha256": "bc547ca3a25a6d9b766679ea458cc5fc03dab3f9aacbc47915fd211886186da2"
+        },
+        {
+          "path": "INSPiano_Vel03_Ds7_01.wav",
+          "sha256": "24c0a320101613fc7194dff3a4355145afe3deff647399ff3f8bcd47a5068d67"
+        },
+        {
+          "path": "INSPiano_Vel03_E7_01.wav",
+          "sha256": "c7f9a8251bf8f816d6e6e7613852a6d1b8ebaafc51df692358c0003baec59706"
+        },
+        {
+          "path": "INSPiano_Vel03_Fs1_01.wav",
+          "sha256": "0decbbf22e49c4de3fb25ea5ab252ca9692ce6ab02c302a65d2491db85fed6ed"
+        },
+        {
+          "path": "INSPiano_Vel03_Fs2_01.wav",
+          "sha256": "203c5b6824aad6942ea335b5b2b3fa7f3778e6e42da47e29d14c471a353b3b77"
+        },
+        {
+          "path": "INSPiano_Vel03_Fs3_01.wav",
+          "sha256": "124f035777a02e0ba002c30beabf84fc9bc42bbaf533ca79575976f54d2d6557"
+        },
+        {
+          "path": "INSPiano_Vel03_Fs4_01.wav",
+          "sha256": "a97f1f3920541f36df30ba0392632e3ce9d02027cbe6985205c472dad02817dd"
+        },
+        {
+          "path": "INSPiano_Vel03_Fs5_01.wav",
+          "sha256": "ce1c72c15810be195e99ab2a57f146393863c388d761559077ca4a7c50ea90c0"
+        },
+        {
+          "path": "INSPiano_Vel03_Fs6_01.wav",
+          "sha256": "7812a81b9ca5d6cc335e7a48dc0f46dd260342c68db9e5fcb4ddb3b6f47dbd66"
+        },
+        {
+          "path": "INSPiano_Vel04_A1_01.wav",
+          "sha256": "c1a3ebd10021a27db6a80720cb7b40147752580477575864f28b1106bc5978e2"
+        },
+        {
+          "path": "INSPiano_Vel04_A2_01.wav",
+          "sha256": "506259a85ac0fcacf0b85b6937641b0c814694fdba1311c3c009edb151d9ddda"
+        },
+        {
+          "path": "INSPiano_Vel04_A3_01.wav",
+          "sha256": "715dddaeaf5b67d0e6e081b7765f00d142d345db0b71003a1943f0a6e7d0e065"
+        },
+        {
+          "path": "INSPiano_Vel04_A4_01.wav",
+          "sha256": "c9b86fc3deeb4008fcd1434ed3872c2455ef932837336794f4000ae972a72a7b"
+        },
+        {
+          "path": "INSPiano_Vel04_A5_01.wav",
+          "sha256": "558fe06106e46bd062d0c88a56c221d00d155bddb6487cee02d39b5ef7fdbb1c"
+        },
+        {
+          "path": "INSPiano_Vel04_A6_01.wav",
+          "sha256": "a002d1722ba679892f0d16ea74c559e0f5c91e118d8c76221c8f62a025dff1fc"
+        },
+        {
+          "path": "INSPiano_Vel04_C1_01.wav",
+          "sha256": "84f7cee2c0e5a744a251cbdab7a7f4ddb1c6de5d57b928acb90117306a1bbf88"
+        },
+        {
+          "path": "INSPiano_Vel04_C2_01.wav",
+          "sha256": "2d45614d928ef5cfdf4b3cda07ffdf166f76b550a646d028f4c9f0781acdafa2"
+        },
+        {
+          "path": "INSPiano_Vel04_C3_01.wav",
+          "sha256": "b56f68c4c494de65e7676461f7309279a4a4439cae1848497b45af95a8cd120d"
+        },
+        {
+          "path": "INSPiano_Vel04_C4_01.wav",
+          "sha256": "213d301a395b9955da56ea36ac4e48366c8c4c5cb8ebf519abb22dd8b0a7ebce"
+        },
+        {
+          "path": "INSPiano_Vel04_C5_01.wav",
+          "sha256": "fa7c02867a3ea18e610ff0cdcb5f04c992a7a0503b336c717ee8bec65b19f320"
+        },
+        {
+          "path": "INSPiano_Vel04_C6_01.wav",
+          "sha256": "b59ade4349cc7f137b0c0ca8bee182e7a1a4e6e4e4fdbf836258e9670291136d"
+        },
+        {
+          "path": "INSPiano_Vel04_C7_01.wav",
+          "sha256": "dbd4b08249ae8259ce54052b591887df1f9e795c62166d96c2539ca39de7e384"
+        },
+        {
+          "path": "INSPiano_Vel04_Ds1_01.wav",
+          "sha256": "549ed0bfdba462a4b2fdb11fdc2ec58d7aebd9707a9d3277f6f50249f1e932cc"
+        },
+        {
+          "path": "INSPiano_Vel04_Ds2_01.wav",
+          "sha256": "53b79355f12e981209a90daf34f9054ab4190b549bf85232aa26fc43bade439f"
+        },
+        {
+          "path": "INSPiano_Vel04_Ds3_01.wav",
+          "sha256": "4d551280b6a2729dd9378ffb17ca40b6c79e77bb9417fb36af8718c124265be3"
+        },
+        {
+          "path": "INSPiano_Vel04_Ds4_01.wav",
+          "sha256": "df7fbecca950fe53c48f8bc7beeed68274ab53864ad2a4f382da2cafbdfffedd"
+        },
+        {
+          "path": "INSPiano_Vel04_Ds5_01.wav",
+          "sha256": "aa6f15225093d49b0623f5e9244d368463bc80e7edeae48ec2233e7d925dd483"
+        },
+        {
+          "path": "INSPiano_Vel04_Ds6_01.wav",
+          "sha256": "6abf2d22b52271743fb5de57f2a3bc1c1dee8f8c789169ffe3664f2e0e11de52"
+        },
+        {
+          "path": "INSPiano_Vel04_Ds7_01.wav",
+          "sha256": "d53011db79914c51292409bee2b01cb08cad4ee6347a1797d60ea1358a327d40"
+        },
+        {
+          "path": "INSPiano_Vel04_E7_01.wav",
+          "sha256": "779241a3b89879c759f0b3068e7b2bf0751f55830f410c954a01d796e96beac3"
+        },
+        {
+          "path": "INSPiano_Vel04_Fs1_01.wav",
+          "sha256": "65ebfe093fe472f318896f07820d20f7e16486cdfd8e2dfbfd693f9f1081b83d"
+        },
+        {
+          "path": "INSPiano_Vel04_Fs2_01.wav",
+          "sha256": "b9035a03744259b26c21f35839170acb7e00ec049900fba46c1d11e0fb6ca96e"
+        },
+        {
+          "path": "INSPiano_Vel04_Fs3_01.wav",
+          "sha256": "4f53c2915a2bfa3648f60f1b7b46345bbb96db1e22e66886f1cbfb3058ee57bd"
+        },
+        {
+          "path": "INSPiano_Vel04_Fs4_01.wav",
+          "sha256": "558aa4fd45ddf09cc756f93d6ee834b1a0812c63ee5399868381beaba8f99db1"
+        },
+        {
+          "path": "INSPiano_Vel04_Fs5_01.wav",
+          "sha256": "f346977b420c02c43e4cae2728d81e618674127f6feb71cff5a043f37c1158cf"
+        },
+        {
+          "path": "INSPiano_Vel04_Fs6_01.wav",
+          "sha256": "d84e009c630ce515aa2b7af0423a32350314baf0b54232e710f0c78aff9f8274"
+        }
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "INSPiano_(?<layer>Vel0[1-4])_(?<note>[A-G]s?\\d)_01\\.wav$",
+      "layers": [
+        "Vel01",
+        "Vel02",
+        "Vel03",
+        "Vel04"
+      ],
+      "splits": [
+        36,
+        70,
+        102
+      ],
+      "keys": [
+        24,
+        100
+      ],
+      "every": 3
+    }
+  ],
+  "keys": [
+    24,
+    100
+  ],
+  "sound": {
+    "longestSecs": 12,
+    "rangeDb": 18,
+    "lean": 0.2,
+    "even": 1,
+    "evenTone": 0.5,
+    "evenRing": 0.8,
+    "attackDb": 22,
+    "quietBelow": true,
+    "saveBits": true,
+    "balance": 0.75,
+    "width": 0.65,
+    "tone": [
+      {
+        "kind": "lowCut",
+        "hz": 28
+      }
+    ]
+  },
+  "releaseSecs": 0.34,
+  "undampedFrom": 90,
+  "sizeMb": 35
+}

@@ -12,67 +12,50 @@
       "github": "sfzinstruments/SalamanderGrandPiano",
       "commit": "3382bf9496bba2486f5ab0de55a264d1dfc38404",
       "files": [
-        "Samples/D#2v3.flac",
-        "Samples/F#2v3.flac",
-        "Samples/A2v3.flac",
-        "Samples/*3v3.flac",
-        "Samples/*4v3.flac",
-        "Samples/*5v3.flac",
-        "Samples/C6v3.flac",
-        "Samples/D#6v3.flac",
-        "Samples/D#2v6.flac",
-        "Samples/F#2v6.flac",
-        "Samples/A2v6.flac",
-        "Samples/*3v6.flac",
-        "Samples/*4v6.flac",
-        "Samples/*5v6.flac",
-        "Samples/C6v6.flac",
-        "Samples/D#6v6.flac",
-        "Samples/D#2v9.flac",
-        "Samples/F#2v9.flac",
-        "Samples/A2v9.flac",
-        "Samples/*3v9.flac",
-        "Samples/*4v9.flac",
-        "Samples/*5v9.flac",
-        "Samples/C6v9.flac",
-        "Samples/D#6v9.flac",
-        "Samples/D#2v12.flac",
-        "Samples/F#2v12.flac",
-        "Samples/A2v12.flac",
-        "Samples/*3v12.flac",
-        "Samples/*4v12.flac",
-        "Samples/*5v12.flac",
-        "Samples/C6v12.flac",
-        "Samples/D#6v12.flac",
-        "Samples/rel18.flac",
-        "Samples/rel19.flac",
-        "Samples/rel2*.flac",
-        "Samples/rel3*.flac",
-        "Samples/rel4*.flac",
-        "Samples/rel5*.flac",
-        "Samples/rel6*.flac"
+        "Samples/*v2.flac",
+        "Samples/*v5.flac",
+        "Samples/*v8.flac",
+        "Samples/*v10.flac",
+        "Samples/*v11.flac",
+        "Samples/*v13.flac",
+        "Samples/*v16.flac",
+        "Samples/rel*.flac"
       ]
     }
   ],
   "maps": [
     {
       "files": "(?<note>[A-G]#?\\d)v(?<layer>\\d+)\\.flac$",
-      "layers": ["3", "6", "9", "12"],
-      "splits": [56, 84, 107]
+      "layers": ["2", "5", "8", "10", "11", "13", "16"],
+      "splits": [30, 50, 68, 82, 92, 111],
+      "keys": [21, 102]
+    },
+    {
+      "files": "(?<note>[A-G]#?\\d)v(?<layer>\\d+)\\.flac$",
+      "layers": ["2", "5", "8", "10", "11", "13", "16"],
+      "splits": [30, 50, 68, 82, 92, 111],
+      "keys": [105, 105],
+      "mix": { "pan": 1 }
+    },
+    {
+      "files": "(?<note>[A-G]#?\\d)v(?<layer>\\d+)\\.flac$",
+      "layers": ["2", "5", "8", "10", "11", "13", "16"],
+      "splits": [30, 50, 68, 82, 92, 111],
+      "keys": [108, 108],
+      "mix": { "pan": 0.955, "crestDb": 9 }
     },
     {
       "files": "rel(?<key>\\d+)\\.flac$",
       "part": "release",
       "shift": 20,
-      "keys": [38, 88],
-      "every": 2,
+      "keys": [21, 108],
       "gainDb": -37
     }
   ],
-  "keys": [27, 100],
+  "keys": [21, 108],
   "sound": {
-    "rate": 32000,
-    "longestSecs": 12,
+    "rate": 44100,
+    "longestSecs": 10,
     "gainDb": 1,
     "rangeDb": 17,
     "lean": 0.2,
@@ -92,5 +75,5 @@
   },
   "releaseSecs": 0.34,
   "undampedFrom": 90,
-  "sizeMb": 35
+  "sizeMb": 75
 }

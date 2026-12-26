@@ -571,6 +571,37 @@ fn the_shape_morph_is_level() {
     assert!(loudest - quietest < 3.0, "{levels:?}");
 }
 
+/// Measure a held note's spectral centre so a gain change alone cannot pass as filter movement.
+#[test]
+fn pressing_harder_opens_the_filter() {
+    // Remove envelope sweep and resonance to isolate pressure at a modest cutoff.
+    let params = SynthParams {
+        cutoff: 0.4,
+        resonance: 0.0,
+        env_amount: 0.0,
+        sustain: 1.0,
+        ..Default::default()
+    };
+    // Enable full expression depth so pressure directly drives the synth filter cutoff.
+    let style = PlayStyle {
+        expression: 1.0,
+        ..Default::default()
+    };
+    // Play the same note through the bank so the normal expression smoothing is exercised.
+    let brightness = |expr| {
+        // Allow the attack and expression ramp to settle before measuring the harmonics.
+        let mut bank = Poly::<SynthVoice>::new(SR, 1, params, style);
+        bank.note_on(1, 48.0, 0.8);
+        bank.expression(1, expr);
+        // Sum the stereo image so panning cannot shift the measured centroid.
+        let x = mono(play(&mut bank, 1.0, &[]));
+        lab::centroid(part(&x, 0.4, 0.9), SR)
+    };
+    // Require a clear shift towards the upper partials under full pressure.
+    let (full, soft) = (brightness(1.0), brightness(0.3));
+    assert!(full > 1.3 * soft, "{full:.1} vs {soft:.1} Hz");
+}
+
 #[test]
 fn tone_opens_the_filter_and_sustain_stretches_the_release() {
     let params = SynthParams {
@@ -2306,7 +2337,10 @@ fn enhanced_guitar_real_time_safety_and_edge_cases() {
     // Direct VoiceCore check with invalid sample rate verifies off-thread sr normalization.
     let mut voice = PluckedVoice::new(f32::NAN);
     voice.start(&nasty, f32::NAN, f32::NAN, 1);
+    // Exercise non-finite expression alongside invalid pitch and macros.
     let mods = rh_dsp::bank::VoiceMods {
+        expr: f32::NAN,
+        expr_end: f32::INFINITY,
         key: f32::NAN,
         key_end: f32::INFINITY,
         tone: f32::NAN,

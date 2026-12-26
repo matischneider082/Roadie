@@ -50,6 +50,7 @@ This one is complete:
 
 - **`sources`** names a repository at one exact commit, or single files with their size or SHA-256. So a pack cannot change because somebody changed the web.
 - **`maps`** are regular expressions for the file names. Their groups say which `key` or `note`, `layer` and `round` a file is. `"part": "release"` is what is heard when a key goes up, `"part": "noise"` the mechanics under the attack.
+- **`undampedFrom`** gives the first MIDI key without a damper. On a `keys` pack it also enables sympathetic strings. Held keys let matching strings ring, and the sustain pedal opens them all. Leave it out for electric keys and harpsichords.
 - **`sizeMb`**: notes are shortened, and go on in a loop, until the pack fits.
 
 [`crates/rh-pack/README.md`](../../crates/rh-pack/README.md) and [`src/recipe.rs`](../../crates/rh-pack/src/recipe.rs) have every field, and what the warnings of `check` usually mean.
