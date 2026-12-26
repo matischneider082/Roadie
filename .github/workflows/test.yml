@@ -7,6 +7,9 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+    secrets:
+      ROADIE_MACOS_HOSTNAME:
+        required: false
 
 permissions: {}
 
@@ -52,7 +55,12 @@ jobs:
           - system: Windows
             os: windows-latest
           - system: macOS
-            os: macos-latest
+            # Only the owner's main and release pushes may use the repository runner.
+            os: >-
+              ${{ github.event_name == 'push' &&
+                  (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
+                  github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+                  vars.ROADIE_MACOS_RUNNER || 'macos-latest' }}
           - system: Linux
             os: ubuntu-24.04
     runs-on: ${{ matrix.os }}
@@ -61,6 +69,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # Actions masks this value in the runner's public startup log.
+        env:
+          HOSTNAME_MASK: ${{ matrix.os == vars.ROADIE_MACOS_RUNNER && secrets.ROADIE_MACOS_HOSTNAME || '' }}
         with:
           persist-credentials: false
       - name: Get what the Linux app is built with
@@ -71,6 +82,7 @@ jobs:
             pkg-config libasound2-dev libssl-dev libwayland-dev libxkbcommon-dev
       - run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: runner.environment == 'github-hosted'
         with:
           # Caches made by pull requests would only push those of main out.
           save-if: ${{ github.ref == 'refs/heads/main' }}

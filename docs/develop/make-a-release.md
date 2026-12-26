@@ -5,9 +5,9 @@ A tag makes GitHub build the app for every system and prepare a draft. Nobody se
 ## Before
 
 1. Everything is on `main`, and all tests pass there.
-2. Play for ten minutes with a real guitar, in the app and in the browser: change sounds, record a loop, tune, export. Tests do not have ears.
+2. Play for ten minutes with a MIDI controller (guitar or keyboard), in the desktop app and in the browser app: change sounds, record a loop, tune, export. Tests do not have ears.
 3. Try each language-model service you have a key for with one wish.
-4. Host a session, and join it once from a phone in the same network and once over the Anywhere link.
+4. Host a session, and join it once from a phone on the same Wi-Fi network (including Companion Controller mode) and once over the Anywhere link.
 5. If there are new recorded instruments, check their licences and run `rh-pack list`. Then follow "Recorded instruments" below.
 6. Take the pictures of the guide again if a screen has changed: `node site/tools/pictures.mjs`.
 7. Read what has and has not been tried: in the guide ("What Roadie is", and the pages it links to), in the README and on the front page. Take out what a person has tried since, and only that.
@@ -45,4 +45,4 @@ They are too large for the repository, so they are files of a release of their o
 
 ## The website
 
-It is built and published from `main` by the workflow called Pages, together with the browser version. There is nothing else to do. After new instrument packs, start it once by hand.
+It is built and published from `main` by the workflow called Pages, together with the browser app. There is nothing else to do. After new instrument packs, start it once by hand.

@@ -4,25 +4,26 @@
 |---|---|
 | Everything in Rust | `cargo test --workspace` |
 | One crate | `cargo test -p rh-session` |
-| Style | `cargo fmt --all --check` |
-| Common mistakes | `cargo clippy --workspace --all-targets -- -D warnings` |
-| The browser version | `cd apps/web`, then `npm test` |
-| Types and build of the browser version | `cd apps/web`, then `npm run build` |
-| The browser version in a real browser | `cd apps/web`, then `npm run test:look` |
-| A live session with eight people in real browsers | `cd apps/web`, then `npm run test:guests` |
-| The website, its links and pictures | `node site/build.mjs --play apps/web/dist` |
-| Nothing private in what git would publish | `node .github/scripts/nothing-private.mjs` |
-| The licences of all packages are there | `node scripts/licences.mjs --check` |
+| Formatting | `cargo fmt --all --check` |
+| Clippy lints | `cargo clippy --workspace --all-targets -- -D warnings` |
+| Browser unit, UI, mobile and profiler parity tests | `cd apps/web && npm test` |
+| Browser WASM build and TypeScript check | `cd apps/web && npm run build` |
+| Browser layout and interaction in headless Chrome/Edge | `cd apps/web && npm run test:look` |
+| A live session with eight people in real browsers | `cd apps/web && npm run test:guests` |
+| Website build, relative links, anchors and image checks | `node site/build.mjs --play apps/web/dist` |
+| Privacy check on tracked files | `node .github/scripts/nothing-private.mjs` |
+| Third-party licence inventory | `node scripts/licences.mjs --check` |
 
-GitHub runs all but `test:look` for every change, the Rust ones on Windows, macOS and Linux, and `test:guests` on Linux.
+GitHub Actions runs every check except `test:look` on each pull request and push, compiling and testing the Rust workspace across Windows, macOS and Linux, and `test:guests` on Linux.
 
-The tests of the browser version use the core that was built last. If one says that the core is older than the crates, run `npm run wasm`.
+Browser tests load the most recently compiled WebAssembly core. If a test reports that the WASM bundle is older than the Rust crates, run `npm run wasm` inside `apps/web`.
 
-## In a real browser
+## Browser, mobile viewports and real-browser layout
 
-`npm run test:look` opens Edge or Chrome without a window, without sound and without a way to other computers. It checks what only a browser can tell: that names, song titles and hints can be read at 1536 by 864 and at 1180 by 720, that letters reach the search field and not a shortcut, what a footswitch says in each view, and what a guest sees on a page that is not encrypted. It takes about two minutes, and does nothing if neither browser is installed. `BROWSER_PATH` names another one, and `LOOK_PORT` another port than 5205.
+- **`npm test` (`vitest run --project core`)** runs fast deterministic suites covering the WASM bridge, live-session guest sync, Companion Controller decks (`ui-controller.test.ts`), the 3D Showroom and gear catalogue (`showroom-catalog.test.ts`, `ui-showroom.test.ts`), acoustic measurement parity (`measure-profile.test.ts`), and **mobile/tablet responsive rules** (`ui-mobile.test.ts`, `ui-touch.test.ts`). The mobile suites verify viewport classification, `viewport-fit=cover`, `100dvh` and safe-area CSS invariants, snap-scrolling pedalboard layout, and non-overlapping touch geometry across portrait phones (`320 × 568`, `360 × 780`, `390 × 844`), landscape phones (`667 × 375`, `844 × 390`, `932 × 430`), tablets (`800–1179 px`) and desktop sizes (`1180 × 720`, `1536 × 864`).
+- **`npm run test:look` (`vitest run --project look`)** launches headless Edge or Chrome with audio muted and network access disabled. It measures real DOM geometry at `1536 × 864` and `1180 × 720`: verifying that preset names, pinned-song titles, tips and instrument menus never clip or overlap, that typing in **Which song?** never leaks into keyboard shortcuts, that footswitch notices appear cleanly across views, and that unencrypted Wi-Fi guest pages hide capabilities requiring a secure context. Set `BROWSER_PATH` to use a specific Chromium binary or `LOOK_PORT` to override port `5205`.
 
-Run it when you change the Play view, the pedalboard, "Which song?" or a guest's page. Close other heavy work first: the tests wait for things to happen on the screen.
+Run `npm run test:look` whenever you touch `Play`, the pedalboard, **Which song?**, layout CSS or the live-session guest UI. Close heavy background workloads first so frame-timing assertions stay reliable.
 
 ## Eight people in real browsers
 
@@ -39,37 +40,48 @@ It takes about a minute once the desktop app is built. Browsers that are not ins
 
 WebKit is the engine of Safari, but this is not Safari, and nothing here is a real phone or a real network.
 
-## Check the app without ears
+## Preset lockfile and `rh-lab` / browser profiler parity
+
+- **`cargo test -p rh-dsp`** checks every factory preset for valid slugs, unique names, misspelled JSON fields, finite audio output, matched BS.1770 LUFS loudness, valid `encyclopedia.json` sections, and 100% preset coverage in `crates/rh-dsp/presets/lock.json`.
+- **`cargo test -p rh-ai`** (`repro.rs` and `encyclopedia.rs`) verifies every `roadie-derivation/v1` entry in `lock.json`: RFC 8785 / ECMAScript canonical JSON serialisation, zero-dependency FIPS 180-4 SHA-256 `configHash` and `metricsHash` parity, cross-family deterministic re-rendering within tight loudness and spectral-centroid tolerances, and untrusted profile import bounds. After editing any factory preset, refresh the lockfile with `cargo test -p rh-ai write_preset_lock -- --ignored`.
+- **`cargo test -p rh-lab`** (`profiler_parity_vectors`) and **`apps/web/test/measure-profile.test.ts`** test identical synthetic reference signals (such as a half-scale 440 Hz concert A and a multi-partial decaying pluck at 48 kHz) on both sides of the Rust/TypeScript boundary, pinning peak/RMS dBFS, pitch correlation in cents, spectral centroid in Hz, T60 decay time and canonical SHA-256 hashes so `ProfileStudio` in the browser agrees with `rh-lab` and `rh-ai`.
+
+## Check the desktop app without ears
 
 ```
 cargo run --release -p roadie -- --offline-check
 cargo run --release -p roadie -- --smoke 3
 ```
 
-The first plays a chord through everything but the sound card, and checks the result. The second opens the real window with real sound for three seconds, quietly. Both print one line of JSON, and never touch your songs or settings.
+`--offline-check` renders a chord through the session, ring buffers and engine without opening an audio device and verifies the output. `--smoke 3` opens the real desktop window with the system audio device at low volume for three seconds. Both print one line of JSON and run inside a temporary sandbox without touching your songs or settings.
 
-## Take a picture of a screen
+## Take a picture of a desktop screen
 
 ```
 cargo run --release -p roadie -- --smoke 1 --shot mix.png view=mix size=1180x720 template=busy show=play,notes
 ```
 
-This needs no sound device and makes no sound. The words are explained at the top of [`apps/native/src/checks.rs`](../../apps/native/src/checks.rs). Among them are `view=board`, `songs`, `song-pinned`, `session`, `session-live` and `knock`, with made-up people and inputs. A wrong word for `state` is answered with the right ones.
+This renders off-screen without an audio device and writes a PNG. All scene keys (`view`, `state`, `beside`, `size`, `scale`, `template`, `tracks`, `region`, `open`, `show`, `window`, `hold`) are documented at the top of [`apps/native/src/checks.rs`](../../apps/native/src/checks.rs) — including `view=board`, `songs`, `song-pinned`, `session`, `session-live` and `knock`. Passing an unknown `state` prints the valid state names for that view.
 
-## Everything at once
+**CLI flag distinction (`--smoke 1` vs `--flag`):** [`apps/native/src/main.rs`](../../apps/native/src/main.rs) accepts two forms:
+
+- **With `--smoke <seconds> --shot <file.png>`**, trailing `key=value` arguments (including Arrange-specific keys such as `beside=arrange`, `tracks=8`, `region=0` and `open=tidy`) are forwarded straight to `checks.rs`.
+- **Without `--smoke`**, `main.rs` requires `--flag value` syntax (for example `roadie --shot mix.png --view mix --size 1180x720 --template busy`) and recognises only the eight top-level picture flags (`--view`, `--state`, `--size`, `--scale`, `--template`, `--show`, `--hold`, `--window`). Passing bare `key=value` words without `--smoke`, or passing `--beside`, `--tracks`, `--region` or `--open` as `--` flags, exits with a usage error.
+
+## Stress tests under full load
 
 ```
 cargo run --release -p rh-engine --example stress -- 10
 node crates/rh-wasm/examples/stress.mjs 5
 ```
 
-Sixteen tracks with full pedalboards, seven guests, a guitar and somebody who keeps stopping and jumping, for so many minutes of music and without a sound. The first stops at a panic, a note that hangs, a sample that is too loud, or a trip to the heap on the audio thread. The second does the same with the core of the browser and watches its memory. Ten minutes of music take longer than ten minutes. Run them after a change to the engine.
+These simulate sixteen tracks with full pedalboards, seven live-session guests, continuous expressive MIDI input and rapid transport seeks/stops for `N` simulated minutes offline. The Rust runner fails on any panic, stuck note, clipping sample or heap allocation on the audio thread; the Node runner exercises the compiled WebAssembly core and checks for WASM memory growth. Run both after changing `rh-engine`, `rh-dsp` or `rh-wasm`.
 
-## What the tests are like
+## Testing philosophy
 
-- **Sound is measured.** Tests check pitch, loudness, brightness and how a note dies away, and that a change of sound does not click. They cannot say whether it is beautiful. Listen as well.
-- **What a guitar sends is in there**, in every position of the switch of a Jamstik Core, and runs through the input code. Files for new tests are made up, and called `made-<what>.csv`: how somebody plays is theirs.
-- **Editing is tested by chance.** Thousands of random actions run against the session, and undo has to bring everything back.
-- **Strangers are tried out.** Damaged songs, broken packs, odd answers from language models and hostile guests are fed to the code that reads them.
+- **Audio is measured, then listened to.** Automated tests check pitch accuracy, LUFS loudness, spectral centroid, decay and click-free preset switching, and listen with real ears before shipping.
+- **Controller captures are reproducible.** Recorded MIDI streams across all three switch positions of a Jamstik Core — alongside synthetic MPE, polyphonic-aftertouch and single-channel test vectors (`made-<what>.csv`) — run through `rh-guitar` so personal playing recordings never need to be committed.
+- **Editing is fuzz-tested.** Thousands of randomised `Action` sequences run against `rh-session` verifying that Undo restores exact prior state.
+- **Untrusted inputs are adversarial-tested.** Truncated songs, corrupted `.rhpack` archives, malformed LLM JSON, oversized `.rhprofile.json` imports and rate-abusing live-session guests are fed to every parser boundary.
 
-When you fix a mistake, add a test that fails without your fix.
+Whenever you fix a bug, add a regression test that fails without your fix.

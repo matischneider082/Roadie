@@ -92,6 +92,21 @@ export class AudioHost {
   #module: WebAssembly.Module;
   #handlers: AudioHandlers;
   #live: Live | null = null;
+
+  /** A parallel output tap. Never opens an input device or disturbs the speakers. */
+  captureMix() {
+    const live = this.#live;
+    if (!live || live.context.state !== 'running') throw new Error('Start sound before recording a video.');
+    const tap = live.context.createMediaStreamDestination();
+    live.node.connect(tap);
+    return {
+      stream: tap.stream,
+      close: () => {
+        if (this.#live === live) live.node.disconnect(tap);
+        tap.stream.getTracks().forEach((track) => track.stop());
+      },
+    };
+  }
   #opening: Promise<void> | null = null;
   #restarts: number[] = [];
   #latencyStep = Number(sessionStorage.getItem(LATENCY_KEY)) || 0;

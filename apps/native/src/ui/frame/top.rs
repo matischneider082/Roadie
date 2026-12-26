@@ -55,8 +55,11 @@ impl Bar {
     /// `name` is how wide the name of the song is. A long one moves the transport to the right, as far as there is
     /// room before Cycle.
     fn new(width: f32, name: f32) -> Self {
+        Self::at(width, name, theme::measures_at(width).first_line)
+    }
+
+    fn at(width: f32, name: f32, y: f32) -> Self {
         let look = theme::measures_at(width);
-        let y = look.first_line;
         // The tools and the volume keep to the right part of the window.
         let more = look.column(width) - look.column(if look.wide { 1536.0 } else { 1180.0 });
         let x = if look.wide {
@@ -123,7 +126,11 @@ impl Shell {
         let width = ui.ctx().content_rect().width();
         let name = &studio.view().project.name;
         let name = line_width(ui.painter(), name, &song_font(theme::measures_at(width)));
-        let bar = Bar::new(width, name);
+        let bar = if studio.workspace().transport_bottom {
+            Bar::at(width, name, ui.ctx().content_rect().bottom() - 36.0)
+        } else {
+            Bar::new(width, name)
+        };
         self.anchors.record = bar.record;
         self.anchors.tempo = bar.tempo;
         if song_button(ui, &bar, studio).clicked() {
@@ -146,7 +153,7 @@ impl Shell {
 
     fn main_volume(&mut self, ui: &Ui, bar: &Bar, studio: &mut Studio) {
         let across = bar.master.x_range();
-        let y = bar.look.first_line;
+        let y = bar.play.center().y;
         let mut volume = studio.view().project.master_volume;
         // The finger may use the meter as well.
         let middle = pos2(bar.master.center().x, y + 8.0);
@@ -189,7 +196,7 @@ fn song_button(ui: &Ui, bar: &Bar, studio: &Studio) -> Response {
         focus_ring(ui, bar.song);
     }
     let (painter, left) = (ui.painter(), Align2::LEFT_CENTER);
-    let (x, y) = (bar.look.left, bar.look.first_line);
+    let (x, y) = (bar.look.left, bar.play.center().y);
     let room = bar.song.right() - x - 4.0;
     let font = song_font(bar.look);
     line(
@@ -329,7 +336,7 @@ fn tempo_button(ui: &Ui, bar: &Bar, studio: &Studio) -> Response {
         focus_ring(ui, bar.tempo);
     }
     let (painter, left) = (ui.painter(), Align2::LEFT_CENTER);
-    let (x, y) = (bar.tempo.left() + AIR, bar.look.first_line);
+    let (x, y) = (bar.tempo.left() + AIR, bar.play.center().y);
     let at = pos2(x, y - 10.0);
     let said = line(
         painter,

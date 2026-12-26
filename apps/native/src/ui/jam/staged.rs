@@ -68,6 +68,7 @@ fn knock(id: u64, name: &str) -> Knock {
         id,
         name: name.into(),
         since: Instant::now(),
+        controller: false,
     }
 }
 

@@ -147,6 +147,7 @@ export class Timeline implements Painter, GestureHandlers {
     if (this.axis.zoom === 0) this.showAll();
     this.time.limit();
     this.#setScrollY(this.scrollY);
+    this.#showPlayhead(this.host.view.recording !== null);
     this.#stale = true;
   }
 

@@ -70,6 +70,52 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.evaluate(HELP);
   };
 
+  it('snaps controls and sections, folds either panel, and resets without changing the song', async () => {
+    await home({ size: SMALL });
+    const revision = await page.evaluate('studio.view.revision');
+    await page.press('Collapse sounds');
+    expect(await page.has('.macros')).toBe(false);
+    await page.press('Collapse instrument');
+    expect(await page.has('canvas.neck')).toBe(false);
+    expect(await page.has('.macros')).toBe(true);
+    await page.press('Show instrument');
+    await page.press('Layout');
+    for (const label of ['Neck or keys Top', 'MIDI controls Left', 'Patch display Bottom', 'Roadie and Session Left',
+      'Move Tone', 'Move Echo', 'Transport Bottom', 'Views Bottom', 'MIDI learn', 'Move MIDI Record', 'Move MIDI Undo', 'Done']) {
+      await page.press(label);
+    }
+    expect(await page.text('.macro:first-child .slider-name')).toBe('Echo');
+    expect((await boxOf(page, '.top-bar'))[1]).toBeGreaterThan(600);
+    expect((await boxOf(page, '.surface'))[1]).toBeLessThan(50);
+    expect(await page.evaluate('overlap(".sound-title", ".macros")')).toBe(false);
+    expect(await page.evaluate('JSON.parse(localStorage.getItem("roadie.workspace.v1")).midi[0]')).toBe(3);
+    await page.press('Roadie');
+    await page.until('document.querySelector(".roadie-talk")');
+    expect((await boxOf(page, '.ask-panel'))[0]).toBe(0);
+    await page.press('Roadie');
+    await page.press('Layout');
+    await page.press('Reset layout');
+    await page.press('Done');
+    expect(await page.text('.macro:first-child .slider-name')).toBe('Tone');
+    expect((await boxOf(page, '.top-bar'))[1]).toBe(0);
+    expect(await page.evaluate('studio.view.revision')).toBe(revision);
+  }, 30_000);
+
+  it('records a looping GIF of the keys without opening an input device', async () => {
+    await home({ size: SMALL });
+    await page.tap('.surface [data-value=keys]');
+    await page.press('Clip');
+    await page.press('Silent GIF');
+    await page.tap('.surface canvas');
+    await page.tap('.capturing');
+    await page.until('document.querySelector(".clip-panel img")?.naturalWidth');
+    expect(await page.evaluate('document.querySelector(".clip-panel img").naturalWidth')).toBe(480);
+    expect(await page.text('.clip-panel')).toContain('.gif');
+    await page.press('New clip');
+    await page.key('Escape');
+    await page.tap('.surface [data-value=neck]');
+  }, 15_000);
+
   it('Roadie Radio previews a result by tap or Enter without writing drums into the song', async () => {
     await home({ size: SMALL });
     await page.press('Roadie Radio');
@@ -616,8 +662,11 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await page.press('Sounds');
       expect(await faults(), 'the sliders under a pinned song').toEqual([]);
       await page.key('s');
+      await page.until('document.querySelector(".roadie-talk")');
+      expect(await faults(), 'beside Roadie').toEqual([]);
+      await page.press('Sound design');
       await page.until('document.querySelector(".ask-panel .row")');
-      expect(await faults(), 'beside the panel for asking').toEqual([]);
+      expect(await faults(), 'beside Sound design').toEqual([]);
     });
     it('is so on every shelf of sounds, with keys, and while looking for a song', async () => {
       await start();

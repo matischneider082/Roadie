@@ -43,6 +43,8 @@ pub struct OrganVoice {
     ratio: [Quad; QUADS],
     /// Loudness each tone is heading for, and has now.
     level: [Quad; QUADS],
+    /// Zero for tones above Nyquist so they mute cleanly without forgetting their drawbar level.
+    live: [Quad; QUADS],
     now: [Quad; QUADS],
     /// Frames until each contact closes.
     wait: [Quad; QUADS],
@@ -121,8 +123,11 @@ impl OrganVoice {
             let turn = TAU * f0 / self.sr;
             for q in 0..QUADS {
                 let mut angle = [0.0; LANES];
-                for (a, ratio) in angle.iter_mut().zip(self.ratio[q]) {
-                    *a = (turn * ratio).min(2.9);
+                for (i, (a, ratio)) in angle.iter_mut().zip(self.ratio[q]).enumerate() {
+                    let w = turn * ratio;
+                    // Mute tones near/above Nyquist instead of parking them at the top frequency.
+                    self.live[q][i] = if w > 2.8 { 0.0 } else { 1.0 };
+                    *a = w.min(2.8);
                 }
                 (self.turn_cos[q], self.turn_sin[q]) = rotation(&angle);
             }
@@ -147,7 +152,7 @@ impl OrganVoice {
                 } else if self.wait[q][i] > 0.0 {
                     self.wait[q][i] -= n as f32;
                 } else {
-                    *now += (self.level[q][i] - *now) * rise;
+                    *now += (self.level[q][i] * self.live[q][i] - *now) * rise;
                 }
                 let index = q * LANES + i;
                 if (PERCUSSION..LEAKS).contains(&index) {
@@ -214,6 +219,7 @@ impl VoiceCore for OrganVoice {
             turn_sin: [[0.0; LANES]; QUADS],
             ratio: [[1.0; LANES]; QUADS],
             level: [[0.0; LANES]; QUADS],
+            live: [[1.0; LANES]; QUADS],
             now: [[0.0; LANES]; QUADS],
             wait: [[0.0; LANES]; QUADS],
             rise: 100.0,
@@ -403,5 +409,23 @@ mod tests {
         assert_eq!(drawbar_gain(0), 0.0);
         assert_eq!(drawbar_gain(8), 1.0);
         assert!((drawbar_gain(6) - 0.501).abs() < 0.001);
+    }
+
+    #[test]
+    fn tones_above_nyquist_are_silenced_instead_of_clamped() {
+        let mut voice = OrganVoice::new(16_000.0);
+        let p = OrganParams {
+            drawbars: [0, 0, 8, 0, 0, 0, 0, 0, 0],
+            click: 0.0,
+            percussion: 0.0,
+            ..OrganParams::default()
+        };
+        voice.start(&p, 108.0, 1.0, 1);
+        voice.retune(key_hz(120.0));
+        // Fundamental is ~8372 Hz at 16 kHz sr (turn > 2.8), so it must be silenced.
+        assert_eq!(voice.live[2 / LANES][2 % LANES], 0.0);
+        // Lowering pitch back below Nyquist re-enables the tone.
+        voice.retune(key_hz(60.0));
+        assert_eq!(voice.live[2 / LANES][2 % LANES], 1.0);
     }
 }

@@ -1,49 +1,98 @@
 # The sound designer and AI apps
 
-There are two ways for a language model to reach a sound. In both, whatever the model sends is data: it is checked against the format, brought into range, matched in loudness, and can be undone in one step.
+There are two ways for a language model to work with Roadie: **Sound design** inside the app, and external **AI apps** connected over the Model Context Protocol (`roadie-mcp`). In both paths, everything a model sends is untrusted data: it is validated against the schema, clamped into range, matched in loudness, and committed as a single Undo step.
 
-## Ask for a sound
+## The local assistant
 
-The app sends a wish to a service the player chose, and reads a sound from the answer.
+The Roadie button opens a local command and guide panel. The shared Rust module `rh_ai::roadie` accepts a bounded request and returns an ordered subset of [AG-UI events](https://github.com/ag-ui-protocol/ag-ui/blob/main/docs/sdk/js/core/events.mdx). Both hosts call it in process. There is no AG-UI network server. Tool arguments describe typed session actions. A guide answer is display text and can never dispatch an action. The local transcript stays separate from model prompts.
 
-- [`crates/rh-ai`](../../crates/rh-ai) holds everything that is not network: what the model is told, the JSON shape it must answer in, reading and repairing the answer, levelling it, and the request format of each service.
-- `Job` takes every decision about the conversation: waiting, trying again without a feature that a server refuses, one request to repair an answer. Both apps only carry out its steps.
-- An answer has one to three sounds, as many as the player chose. A wish that comes from "Which song?" says "The sound of" and the title, and what is kept takes the title as its name.
-- One table in `format.rs` describes every field of a sound. The schema, the prompt and the reader are made from it. A test fails when a field of `Patch` is missing there.
+To add a command, match the whole request in `roadie/commands.rs`, validate all arguments before the first edit and return steps using existing session actions. Test a valid request, a question and an invalid request against the session. To improve a guide answer, edit the matching guide heading and its first paragraph, then rebuild both apps.
 
-Claude is reached through Anthropic's own library, the other services with plain web requests. Redirects are not followed, and a key is never sent over plain http outside the home network.
+## Sound design
+
+The app sends a player's prompt to the service they configured, and parses one to three playable sounds from the reply.
+
+- [`crates/rh-ai`](../../crates/rh-ai) holds everything except network I/O: system instructions, the JSON schema, parsing and repairing model replies, offline loudness matching and acoustic measurement (`listen.rs`), content-addressed `roadie-derivation/v1` profiles (`repro.rs`), gear encyclopedia search and rig matching (`encyclopedia.rs`), and each provider's wire format (`provider/`).
+- `Job` drives the conversation state machine: timeouts, retrying without optional schema features a server rejects, and at most one repair turn when a reply is malformed. Both apps only execute its steps.
+- A reply yields one to three sounds, matching the player's choice. A request launched from **Which song?** starts with `"The sound of <title>"`, and keeping a result names it after the song title.
+- One table in [`crates/rh-ai/src/format.rs`](../../crates/rh-ai/src/format.rs) describes every field of `Patch` (including `dirt`, `bypass`, `pickup`, `palmMute`, `amp`, `ampMod`, `cab`, `mic`, `comp`, `gate`, `echoKind`, `preEcho` and `spaceKind`). The JSON schema, prompt reference and parser are all generated from it, and a test fails if any `Patch` field is missing.
+
+The seven catalogue entries in `provider/catalogue.rs` are **Claude** (via Anthropic's SDK, or on desktop via local CLI authentication with **Use this computer's Claude sign-in**), **OpenAI**, **Gemini**, **OpenRouter**, **Ollama**, **LM Studio** (requires **Enable CORS** in LM Studio when used from the browser app), and **Other service** (any OpenAI-compatible endpoint, with an optional key). Redirects are never followed, and API keys are never sent over plain HTTP outside `localhost` or a local network.
 
 ### Keys
 
-The app keeps them in the system's password store. Where a Linux computer has none, they stay in memory and the player is told. The browser version keeps them in memory. It offers to remember one only at an address that no other pages share, so not on `github.io`. A key is only ever put into a request header. It never appears in songs, sounds, settings, logs or error messages. Please keep it that way, and write a test if you touch this.
+The desktop app stores API keys in the operating system's credential store; on Linux systems without one, keys stay in memory only and the player is told. The browser app keeps keys in memory by default and offers to remember one only on a dedicated origin not shared with other sites (never on `github.io`). Keys are placed solely in request headers and wiped from memory on drop — never written into songs, sounds, profiles, settings, logs or error messages. Keep it that way, and add a test whenever touching credential code.
 
-## AI apps
+## AI apps (`roadie-mcp`)
 
-`roadie-mcp` is a small program that AI apps start. It speaks the [Model Context Protocol](https://modelcontextprotocol.io) to them, and passes requests to the running app over a connection that only the same user on the same computer can open.
+`roadie-mcp` (`apps/native/src/bin/roadie-mcp.rs`) is a small companion binary spawned by local AI clients (**Claude Code**, **Claude Desktop**, **Antigravity**, **Cursor**, **VS Code**). It speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio, serves static `roadie://` resources directly in-process, and forwards live studio tool calls to the running desktop app over a local-only pipe/socket restricted to the current OS user.
 
-- The link is off until the player switches it on.
-- The tools reach sounds, tracks, notes, tempo, drummers and measurements. They do not reach files, keys or settings.
-- Every change is announced in the app with the name of the AI app.
-- An AI app can undo only its own last change, and only while the player has not changed anything since.
-- Nothing can be changed during a recording.
+- The local connection is off until the player switches it on in Roadie.
+- Tools reach sounds, gear retrieval, reproducible sound profiles, tracks, notes, tempo, drummers and offline audio measurements. They cannot read or write arbitrary files, API keys or system settings.
+- Every change is announced in the app with the connected AI client's name.
+- An AI client can undo only its own most recent change, and only if the player has made no edits since.
+- Mutating calls are refused while a recording is in progress.
 
-### The tools for notes
+### The 26 MCP tools
+
+Defined in [`crates/rh-ai/src/tools.rs`](../../crates/rh-ai/src/tools.rs) (21 studio, retrieval, profile, sound and transport tools) and [`crates/rh-ai/src/tools/notes.rs`](../../crates/rh-ai/src/tools/notes.rs) (5 note and track tools):
+
+| Tool | What it does |
+|---|---|
+| `get_studio` | Read tracks, note counts, armed track, current `Patch`, tempo, transport state and connected MIDI controller |
+| `list_sounds` | List factory presets and the player's saved sounds ("My sounds"), filtered by `category` or `search` |
+| `list_instruments` | List recorded `.rhpack` instruments available to `sampled` voices |
+| `search_gear` | Search `encyclopedia.json` (instruments, amps, cabs, mics, pedals), locked factory derivations and "My sounds" by `kind`, `family`, `tag`, `id`, free-text `query` or acoustic bounds (`minWarmth`, `maxBrightnessHz`, `minSustain`) |
+| `get_sound_profile` | Return the `roadie-derivation/v1` profile (config, SHA-256 hashes, `Heard` metrics and `0..=100` stats) for a track or `soundId` |
+| `import_sound_profile` | Verify hashes and bounds, sanitise, level, check metric drift and save a `roadie-derivation/v1` profile or `.rhsound.json` object (up to 512 KB) into "My sounds", optionally equipping it on a track |
+| `match_tone` | Rank the top 3 locked factory presets and recommend a concrete amp, mod, cab, mic, dirt, comp, echo, space and pickup rig from target acoustic metrics (`brightnessHz`, `decaySecs`, `lowDb`, `midDb`, `highDb`, `attackMs`, `warmth`, `sustain`) and/or `query` words and `tags` |
+| `choose_sound` | Load an existing factory or saved sound onto a track by `id` |
+| `set_sound` | Build a complete new `Patch`, level its loudness, put it on a track and report how it measures |
+| `change_sound` | Modify selected fields of a track's current sound in one call, level it and report audible differences |
+| `set_macro` | Set one of the six macro controls (`Tone`, `Drive`, `Motion`, `Space`, `Echo`, `Sustain`) from `0` to `100` |
+| `listen_to_sound` | Render a short phrase silently offline and return acoustic measurements (plus an optional spectrogram PNG when `picture: true`) |
+| `save_sound` | Save a track's current sound into "My sounds" with an optional new `name` and `blurb` |
+| `rename_sound` | Rename one of the player's saved sounds |
+| `delete_sound` | Remove one of the player's saved sounds (existing songs keep their embedded copy) |
+| `play_phrase` | Audition up to 64 notes (within 15 s, velocity capped at 80) or a default test phrase through the speakers |
+| `set_tempo` | Set song tempo in BPM (`40..=240`) |
+| `add_drummer` | Add an 18-groove drum pattern (`1..=64` bars, default `8`) |
+| `start_playback` | Start transport playback from the playhead |
+| `stop_playback` | Stop transport playback |
+| `undo` | Undo the AI client's own latest change |
+
+### The 5 tools for notes and tracks
 
 | Tool | What it does | The `Action` behind it |
 |---|---|---|
-| `read_notes` | Bar by bar: the beat a note is meant for, how early or late it comes, its key, length and velocity, and the chords | none |
-| `tidy_timing` | Grid, strength, swing, and so many milliseconds behind the beat, for all bars or some | `TidyTrack` |
-| `change_notes` | Place, length, key and velocity of single notes, by id, or takes them away | `EditNotes` |
-| `write_part` | A list of notes on a new track, which can take the place of another one | `AddPart` |
-| `change_track` | Mute, solo, volume and name | `SetTrack` |
+| `read_notes` | Read bars beat by beat: intended grid beat, millisecond offset, MIDI key, length, velocity and detected chords | none |
+| `tidy_timing` | Quantise grid, strength, swing, millisecond lay-back (`behind`), strum `roll` and ghost-touch cleanup across all or selected bars | `TidyTrack` |
+| `change_notes` | Move, resize, re-pitch, re-velocity or delete individual notes by `id` | `EditNotes` |
+| `write_part` | Write notes onto a new track with a chosen sound, optionally muting the original track | `AddPart` |
+| `change_track` | Set track `name`, `mute`, `solo` or `volume` | `SetTrack` |
 
-- A model thinks in bars, beats, note names and milliseconds. [`tools/notes.rs`](../../crates/rh-ai/src/tools/notes.rs) turns them into ticks and back, and uses the same words both ways, so that a line that was read can be changed and sent back.
-- What it reads is what is heard: tidied, transposed, and in every repeat of a loop. The edits in [`notes.rs`](../../crates/rh-session/src/notes.rs) of the session start from there too. Where they move notes, they write the timing that is heard into the region and switch off its **Tidy timing**.
-- Notes within 45 ms of each other are one strum, up to 150 ms in all. They share a beat and move together.
-- Each call is one step for Undo, whatever it touches. That is why these actions exist beside those for single regions.
-- Answers have a limit: 32 bars and 400 notes at a time, and a bar that repeats is named, not written out again. So have requests: 500 changes, 1000 new notes.
-- Guests in a live session cannot send these actions. [`rights.rs`](../../crates/rh-jam/src/rights.rs) refuses them, whatever the host allows.
+- Models work in bars, beats, note names and milliseconds; [`tools/notes.rs`](../../crates/rh-ai/src/tools/notes.rs) converts to and from ticks using identical field names so read lines can be edited and sent back.
+- `read_notes` reports what is actually heard — tidied, transposed and unrolled across loop repeats. Edits in [`crates/rh-session/src/notes.rs`](../../crates/rh-session/src/notes.rs) start from that heard timing and turn off region-level **Tidy timing** when moving notes explicitly.
+- Notes within 45 ms of one another (up to 150 ms total span) are grouped as one strum, sharing a beat anchor and moving together.
+- Each tool call is a single Undo step regardless of how many regions it touches.
+- Replies cap at 32 bars and 400 notes per call (repeated bars are referenced rather than duplicated); write calls cap at 500 note edits or 1,000 new notes.
+- Guests and companion controllers in a live session cannot dispatch these actions: [`crates/rh-jam/src/rights.rs`](../../crates/rh-jam/src/rights.rs) classifies them as `Touches::Host`.
+
+### The 8 MCP resources
+
+[`apps/native/src/host/agent/rpc.rs`](../../apps/native/src/host/agent/rpc.rs) publishes eight static JSON resources (`mimeType: "application/json"`) via `resources/list` and `resources/read`, served directly from embedded data without waking the UI thread:
+
+| Resource URI | Contents |
+|---|---|
+| `roadie://encyclopedia` | Full 97-entry gear encyclopedia JSON (`instruments`, `amps`, `cabs`, `mics`, `fx`) |
+| `roadie://encyclopedia/instruments` | Sourced instrument entries across guitars, basses, drums, keyboards and horns |
+| `roadie://encyclopedia/amps` | Sourced amplifier head entries with matched cabs, power classes and circuit mods |
+| `roadie://encyclopedia/cabs` | Sourced loudspeaker cabinet entries and voicing stats |
+| `roadie://encyclopedia/mics` | Sourced studio microphone and placement entries |
+| `roadie://encyclopedia/fx` | Sourced dirt, compressor, echo, space and motion pedal entries |
+| `roadie://lock` | Content-addressed `roadie-derivation/v1` preset lockfile (`crates/rh-dsp/presets/lock.json`) covering 100% of factory sounds |
+| `roadie://profiles/schema` | JSON schema, RFC 8785 canonical hash rules, `Heard` metric definitions and `0..=100` stat formulas for `roadie-derivation/v1` |
 
 ### Add a tool
 
-A new tool needs an entry in [`crates/rh-ai/src/tools.rs`](../../crates/rh-ai/src/tools.rs), with errors written for a model, and a line in the app that carries it out. Ask yourself first what a page on the web could make a model do with it.
+A new MCP tool needs a schema and parser branch in [`crates/rh-ai/src/tools.rs`](../../crates/rh-ai/src/tools.rs) (with validation errors phrased so a model can self-correct) and a handler arm in `apps/native/src/studio/agents.rs`. Consider prompt-injection safety first: song, track and preset names may come from untrusted files and must never grant access to files, network calls or shell execution.

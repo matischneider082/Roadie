@@ -61,8 +61,12 @@ impl Budget {
 const MOST_LINES: usize = 256;
 const MOST_SILENT: usize = 16;
 const MOST_KNOCKING: usize = 8;
+/// Maximum number of turned-away/removed addresses remembered at once.
+const MOST_BLOCKED: usize = 256;
 const HELLO_MS: Ms = 10_000.0;
 const KNOCK_MS: Ms = 5.0 * 60_000.0;
+/// How long a turned-away or removed non-loopback address is kept from knocking again.
+const BLOCK_MS: Ms = 10.0 * 60_000.0;
 /// The app lets returning people in at once. If it does not, something is wrong.
 const RETURN_MS: Ms = 10_000.0;
 /// A wrong secret is answered after this time, so that trying many is no use.
@@ -219,6 +223,26 @@ impl Host {
     }
 
     fn knock(&mut self, conn: ConnId, hello: Hello) {
+        let Some(from) = self.lines.get(&conn).map(|line| line.from) else {
+            return;
+        };
+        if !from.is_loopback() {
+            if self
+                .blocked
+                .get(&from)
+                .is_some_and(|at| self.now - *at < BLOCK_MS)
+            {
+                let text = "The host says not now.";
+                return self.close(Some(conn), 0.0, ClosedWhy::NotNow, text);
+            }
+            let already_knocking = self
+                .lines
+                .values()
+                .any(|line| line.from == from && matches!(line.stage, Stage::Knocking(_)));
+            if already_knocking {
+                return self.close(Some(conn), 0.0, ClosedWhy::Full, CROWD);
+            }
+        }
         if self.free_place().is_none() {
             return self.close(Some(conn), 0.0, ClosedWhy::Full, FULL);
         }
@@ -229,8 +253,12 @@ impl Host {
         let knock = Knock {
             conn,
             name: names::person(&hello.name),
-            sound: hello.sound.filter(|s| (1..=64).contains(&s.len())),
-            makes_sound: hello.makes_sound,
+            sound: (!hello.controller)
+                .then_some(hello.sound)
+                .flatten()
+                .filter(|s| (1..=64).contains(&s.len())),
+            makes_sound: !hello.controller && hello.makes_sound,
+            controller: hello.controller,
         };
         let waiting = HostMsg::Waiting {
             host: self.name.clone(),
@@ -252,7 +280,8 @@ impl Host {
         }
         let now = self.now;
         if let Some(seat) = self.seat_mut(player) {
-            seat.makes_sound = hello.makes_sound;
+            // Returning never elevates a seat to controller, and controllers stay silent.
+            seat.makes_sound = seat.rights != Rights::Control && hello.makes_sound;
             // Ten minutes from now, should they be lost again before they are in.
             seat.away_since = now;
         }
@@ -271,15 +300,37 @@ impl Host {
 
     // -------------------------------------------------------- in
 
-    /// Answer a knock with yes, or complete [`Event::Back`].
+    /// Answer a knock with yes using the session's default rights, or complete [`Event::Back`].
     pub fn let_in(&mut self, now: Ms, conn: ConnId, entry: Entry) -> Result<PlayerId, Problem> {
+        self.admit(now, conn, entry, None)
+    }
+
+    /// Answer a knock with explicit rights chosen by the host (for example [`Rights::Control`]).
+    pub fn let_in_as(
+        &mut self,
+        now: Ms,
+        conn: ConnId,
+        entry: Entry,
+        rights: Rights,
+    ) -> Result<PlayerId, Problem> {
+        self.admit(now, conn, entry, Some(rights))
+    }
+
+    /// Admit a knocking or returning connection with optional explicit rights from the host.
+    fn admit(
+        &mut self,
+        now: Ms,
+        conn: ConnId,
+        entry: Entry,
+        explicit: Option<Rights>,
+    ) -> Result<PlayerId, Problem> {
         self.at(now);
         let line = self.lines.get(&conn).ok_or(Problem::NotThere)?;
         let player = match &line.stage {
             Stage::Returning(player) => *player,
             Stage::Knocking(knock) => {
                 let (knock, from) = (knock.clone(), line.from);
-                self.new_seat(knock, from, entry.ticket)?
+                self.new_seat(knock, from, entry.ticket, explicit)?
             }
             _ => return Err(Problem::NotThere),
         };
@@ -289,7 +340,12 @@ impl Host {
         let link = Link::default();
         let seat = self.seat_mut(player).ok_or(Problem::NotThere)?;
         seat.conn = Some(conn);
-        seat.track = entry.track.or(seat.track).filter(is_there);
+        if seat.rights == Rights::Control {
+            seat.track = None;
+            seat.makes_sound = false;
+        } else {
+            seat.track = entry.track.or(seat.track).filter(is_there);
+        }
         // The way here may be another one than before.
         seat.link = link;
         self.forget_paces(player);
@@ -332,6 +388,7 @@ impl Host {
         knock: Knock,
         from: IpAddr,
         ticket: [u8; 16],
+        explicit: Option<Rights>,
     ) -> Result<PlayerId, Problem> {
         // Whoever closes the page and opens the link again has no ticket any more, but they are still one person:
         // they get their own place and track, muted if they were.
@@ -346,6 +403,12 @@ impl Host {
             .map(|s| s.id)
             .or_else(|| self.free_place())
             .ok_or(Problem::Full)?;
+        // Never auto-grant Rights::Control without explicit host approval.
+        let rights = explicit.unwrap_or(match self.settings.rights {
+            Rights::Control => Rights::Play,
+            default => default,
+        });
+        let is_controller = rights == Rights::Control;
         // If it was kept for somebody who is away, they have to knock again.
         self.seats.retain(|s| s.id != id);
         self.forget_paces(id);
@@ -359,11 +422,11 @@ impl Host {
             from,
             conn: None,
             away_since: self.now,
-            rights: self.settings.rights,
+            rights,
             muted,
-            track,
-            sound: knock.sound,
-            makes_sound: knock.makes_sound,
+            track: if is_controller { None } else { track },
+            sound: if is_controller { None } else { knock.sound },
+            makes_sound: !is_controller && knock.makes_sound,
             link: Link::default(),
             voices: Voices::default(),
         });
@@ -387,11 +450,41 @@ impl Host {
     /// Answer a knock with not now.
     pub fn turn_away(&mut self, now: Ms, conn: ConnId) {
         self.at(now);
-        let line = self.lines.get(&conn);
-        if line.is_some_and(|line| matches!(line.stage, Stage::Knocking(_))) {
+        let from = self
+            .lines
+            .get(&conn)
+            .filter(|line| matches!(line.stage, Stage::Knocking(_)))
+            .map(|line| line.from);
+        if let Some(from) = from {
+            self.block_address(from);
             let text = "The host says not now.";
             self.close(Some(conn), 0.0, ClosedWhy::NotNow, text);
         }
+    }
+
+    /// Remember a turned-away or removed non-loopback address for ten minutes so it cannot jam the door.
+    pub(super) fn block_address(&mut self, from: IpAddr) {
+        if from.is_loopback() {
+            return;
+        }
+        self.prune_blocked();
+        if !self.blocked.contains_key(&from) && self.blocked.len() >= MOST_BLOCKED {
+            if let Some(oldest) = self
+                .blocked
+                .iter()
+                .min_by(|a, b| a.1.total_cmp(b.1))
+                .map(|(ip, _)| *ip)
+            {
+                self.blocked.remove(&oldest);
+            }
+        }
+        self.blocked.insert(from, self.now);
+    }
+
+    /// Drop expired address blocks once their ten-minute cool-down has elapsed.
+    pub(super) fn prune_blocked(&mut self) {
+        let now = self.now;
+        self.blocked.retain(|_, at| now - *at < BLOCK_MS);
     }
 
     /// The connection is gone.
@@ -465,6 +558,7 @@ impl Host {
     // -------------------------------------------------------- now and then
 
     pub(super) fn watch_the_door(&mut self) {
+        self.prune_blocked();
         let now = self.now;
         let late = |line: &Line, limit: Ms| now - line.heard > limit;
         let mut tired = vec![];

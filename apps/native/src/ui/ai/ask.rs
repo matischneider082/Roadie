@@ -437,6 +437,7 @@ fn answer(ui: &mut Ui, i: usize, turn: &Turn, seen: &Seen, deeds: &mut Vec<Deed>
             ui.add_space(size::GAP);
         }
         idea(ui, (i, n), sound, seen, deeds);
+        rig_strip(ui, sound);
     }
     if seen.trying.is_none() {
         ui.add_space(10.0);
@@ -608,5 +609,42 @@ fn ways(ui: &Ui, rect: Rect, seen: &Seen, deeds: &mut Vec<Deed>) {
         if back.at(ui, place).clicked() {
             deeds.push(Deed::Back);
         }
+    }
+}
+
+/// Compact hardware summary line showing the amp head, cabinet, and active pedals under a designed sound.
+fn rig_strip(ui: &mut Ui, sound: &Patch) {
+    let mut parts = Vec::new();
+    if sound.shape.amp != rh_model::AmpKind::None && !sound.bypass.amp {
+        parts.push(format!("{:?} amp", sound.shape.amp));
+    }
+    if sound.shape.cab != rh_model::CabKind::Matched && !sound.bypass.amp {
+        parts.push(format!("{:?}", sound.shape.cab));
+    }
+    if sound.dirt.kind != rh_model::DirtKind::None && !sound.bypass.dirt {
+        parts.push(format!("{:?}", sound.dirt.kind));
+    }
+    if sound.motion != rh_model::MotionKind::None && sound.macros[2] > 0.01 && !sound.bypass.motion
+    {
+        parts.push(format!("{:?}", sound.motion));
+    }
+    if sound.macros[4] > 0.01 && !sound.bypass.echo {
+        parts.push(format!("{:?} echo", sound.shape.echo_kind));
+    }
+    if (sound.macros[3] > 0.01 || sound.shape.room > 0.01) && !sound.bypass.space {
+        parts.push(format!("{:?} space", sound.shape.space_kind));
+    }
+    if !parts.is_empty() {
+        let summary = parts.join(" · ");
+        line(
+            ui.painter(),
+            ui.cursor().min,
+            Align2::LEFT_TOP,
+            &summary,
+            &theme::text(size::SMALL),
+            theme::QUIET,
+            ui.available_width(),
+        );
+        ui.add_space(18.0);
     }
 }

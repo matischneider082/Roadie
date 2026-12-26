@@ -1,6 +1,6 @@
 # Live sessions: the protocol
 
-People join the song that is open on the host's computer. Only notes and changes travel, never sound. The guide explains [what it is like to use](../guide/live-sessions.md).
+Participants join the song open on the host's computer. Only MIDI performance events and song edits travel over the wire, never rendered audio. The user guide explains [what a session is like to use](../guide/live-sessions.md).
 
 ![The host's computer holds the song and exchanges notes with two guests](../../site/pictures/session.svg)
 
@@ -8,97 +8,112 @@ People join the song that is open on the host's computer. Only notes and changes
 
 | Part | Where | What it does |
 |---|---|---|
-| `rh-jam` | [`crates/rh-jam`](../../crates/rh-jam) | Messages, people, rights, limits, clocks. No network, no clock, no randomness of its own |
-| Host | `apps/native/src/host/jam` | A small web server: the page for guests, a WebSocket, and the tunnel |
-| Guest | `apps/web/src/core/jam` | A studio whose session lives on another computer |
+| `rh-jam` | [`crates/rh-jam`](../../crates/rh-jam) | Wire messages, roster, rights (including `Rights::Control`), rate limits and clock maths — no network, OS clock or RNG of its own |
+| Host | `apps/native/src/host/jam` | Local HTTP server for the guest/controller web bundle, WebSocket endpoint and optional `cloudflared` tunnel |
+| Guest / Controller | `apps/web/src/core/jam` | Browser studio client whose authoritative session lives on the host computer |
 
 ## One truth
 
-The host's session is the only one that counts. A guest sends wishes, which are the same `Action`s an interface sends. The host checks each, carries it out, and tells everybody what changed, in the same order for all. A guest never changes its own copy first.
+The host's session is authoritative. Guests and companion controllers send `wish` messages carrying standard `Action`s. The host validates each wish, applies it to the session, and broadcasts resulting `change` diffs in one total order to everyone connected. A client never mutates its local copy optimistically ahead of the host.
 
 ## Messages
 
-JSON text over a WebSocket, one message each. The types are in [`crates/rh-jam/src/messages.rs`](../../crates/rh-jam/src/messages.rs).
+JSON text frames over a WebSocket, one message per frame. Wire structs live in [`crates/rh-jam/src/messages.rs`](../../crates/rh-jam/src/messages.rs), and shared view state in [`crates/rh-jam/src/song.rs`](../../crates/rh-jam/src/song.rs).
 
-| From the guest | What it is |
+| From guest / controller | What it is |
 |---|---|
-| `hello` | The secret from the link, a name, and a ticket when coming back. Always first |
-| `wish` | An action, with a number. Answered by `answer` with the same number |
-| `notes` | What the guest played, where in the song they heard it, and which run of the song that was |
-| `ping` | For comparing clocks, with what was found out so far |
-| `makesSound` | Whether this browser makes sound itself |
-| `leave` | Going, on purpose |
+| `hello` | Always first: `protocol`, the link `secret` (taken from after `#`), `name`, preferred `sound`, `makesSound`, an optional reconnect `ticket`, and optional `controller: true` when connecting as a companion controller (`&mode=controller` or **Connect as a controller**) |
+| `wish` | A numbered `Action` request (`{ id, action }`), answered with `answer` carrying the same `id` |
+| `notes` | Played note/bend/expression events on the player's track, stamped with the song tick heard locally and the transport `run` counter |
+| `ping` | Clock-sync probe with the client's steady timestamp and latest measured `LinkReport` |
+| `makesSound` | Whether this browser renders local WebAudio output itself |
+| `leave` | Explicit disconnect; frees the seat immediately while keeping a player's track for reconnects |
 
 | From the host | What it is |
 |---|---|
-| `waiting` | The link is right. Now a person has to say yes |
-| `welcome` | In: the whole song, everybody who is there, the transport, and a ticket |
-| `players` | The whole list again, after any change in it |
-| `answer` | What became of a wish, with the reason in plain words if it was refused |
-| `change` | A change of the song: commands for the engine and edits for the copy. Counted, so a gap is noticed |
-| `transport` | The song started, stopped or jumped |
-| `notes`, `silence` | Somebody else played, or is gone |
-| `pong` | The answer to `ping` with the host's two times |
-| `closed` | The last message, with the reason, and whether coming back is worth trying |
+| `waiting` | Secret accepted; waiting for the host to approve the knock at the door |
+| `welcome` | Admitted: full `project`, `GuestView` (`view`), `players` roster, `settings`, `transport`, `seq` and a 10-minute reconnect `ticket` |
+| `players` | Complete roster and `JamSettings` whenever anyone joins, leaves, is muted or changes role |
+| `answer` | Outcome of a `wish`, including a plain-English `Refusal` when denied |
+| `change` | Monotonically numbered (`seq`) engine commands and structural JSON `edits` for `project` and `view` (`GuestView`) |
+| `transport` | Transport started, stopped, jumped or periodic position heartbeat |
+| `notes`, `silence` | Live notes from another player (`later: true` when scheduled one cycle ahead), or note-off cleanup when someone leaves |
+| `pong` | Reply to `ping` carrying the host's arrival (`t1`) and send (`t2`) timestamps |
+| `closed` | Final frame before closing the socket, with a plain-English explanation and `comeBack` reconnect hint |
 
-`PROTOCOL` counts up when a message changes in a way that an older page would misread. The host turns such a page away and says so.
+`GuestView` (carried in `welcome.view` and updated incrementally via `change.edits`) exposes the non-project state guests and companion controllers need immediately: `canUndo`, `canRedo`, `undoLabel`, active `recording` preview, **`armed`** (the `TrackId` currently armed on the host's rig) and **`tuner`** (whether the host's tuner overlay is open). Host-private state — saved "My sounds", audio/MIDI hardware settings, learned pedals and notices — stays on the host.
+
+`PROTOCOL` increments whenever a wire change would break older clients; the host rejects mismatched versions cleanly with `ClosedWhy::OtherVersion`.
+
+## Roles and `Rights::Control`
+
+[`Rights`](../../crates/rh-jam/src/rights.rs) defines four seat roles:
+
+| Variant | UI label | Track & audio | Permitted wishes (`grant`) |
+|---|---|---|---|
+| `Rights::Listen` | `Listen` | No track | None (`Why::Listening`) |
+| `Rights::Control` | `Control rig` | No track; silent on device | Companion controller actions (`grant_control`): transport (`PlayStop`, `ToggleRecord`, `RecordOnFirstNote`, `Rewind`, `Seek`, `Panic`), `Capture`, `SetCycle`, `SetMetronome`, `SetTempo`, `Undo`, `Redo`, `RunRemote` (footswitches and sound stepping), `SetTuner`, `SetSoundRow`, `ArmNeighbour`, `ArmTrack`, and rig edits (`SetPreset`, `StepPreset`, `SetMacro`, `SetSound`, `SetMix`) on existing tracks |
+| `Rights::Play` | `Play` | Dedicated guest track | Edits on the guest's own track (`Touches::Track(own)`), plus transport when `everyoneTransport` is on |
+| `Rights::Change` | `Play and change the song` | Dedicated guest track | Edits across tracks and song structure (`Touches::Song` and `Recording`), except deleting an occupied track or running `Touches::Host` actions |
+
+When `hello.controller` is `true`, the host displays a controller knock prompt and defaults the seat to `Rights::Control` on admission without creating an extra instrument track. The host can also switch any participant to or from **`Control rig`** in the `People` menu.
 
 ## Time
 
-Guests compare clocks by sending four timestamps back and forth, and trust the exchanges that took the shortest. From that, every computer knows where the song is at this moment, and plays it itself. The host announces where the song is being *heard*, with the delay of its own speakers taken off, so that a guest in the same room is in step with them.
+Clients estimate clock offset and one-way delay via four-timestamp `ping`/`pong` exchanges, weighting the lowest-RTT samples. Every browser advances playback locally against that shared clock. The host subtracts its own output audio latency when announcing where the song is being *heard*, keeping a guest in the same room aligned with the host's speakers.
 
-Small differences are closed by playing up to 0.8 % faster or slower for a moment. A jump would throw away the notes that wait for the next round, so only gaps over 60 ms do that.
+Sub-60 ms drift is closed smoothly by slewing playback rate within `±0.8%`; larger jumps seek cleanly so queued cycle notes are preserved whenever possible.
 
-A note carries the place in the song where its player heard it. It is recorded there, whatever the connection did. Others hear it in one of two ways:
+Each played note carries the song tick where its player heard it, so recordings always land on the beat played regardless of network jitter. Other participants hear live notes in one of two modes:
 
-- **Right away**, when both are within about 30 ms of each other.
-- **One loop later**, while the cycle runs. It then sounds at exactly the right place, one round on.
+- **Right away**, when one-way delay between the pair is within roughly 30 ms.
+- **One loop later**, while `Cycle` is active, scheduling the note on the exact beat one pass later.
 
-This is decided for each pair of players, unless the host has chosen one way for all. A note ends the way it began.
+`Timing::Auto` chooses per player pair unless the host pins `RightAway` or `OneLoopLater` for everyone. Every note-off follows the same mode as its note-on.
 
-### Notes that come late
+### Notes that arrive after a stop or seek
 
-`run` in `notes` counts the starts, stops and jumps of the song. It says which run the player was hearing, and the host compares:
+`notes.run` tracks `JamTransport::run` (incremented on every start, stop or seek) so late packets never land at the rewound playhead:
 
-| The note is from | What happens |
+| Note's `run` | What happens |
 |---|---|
-| the run that goes on now | Recorded where it was played |
-| the run that ended up to 5 seconds ago | Recorded where it was played. What was played after the stop is heard and not recorded |
-| any other run, or a page that sends no `run` while the song has moved on | Heard, but never part of a take |
+| Current active `run` | Recorded at the tick where it was played |
+| Previous `run` that ended up to 5 seconds ago | Pre-stop notes are recorded at their played tick; post-stop notes sound live without being recorded |
+| Older `run`, or omitted `run` after transport moved on | Audible live, never written into a take |
 
-When the host's computer is too busy for a moment and its sound stumbles, the song is suddenly somewhere else by up to a quarter of a second. That is announced like a jump but does not begin a new run, so notes on their way are still recorded.
+When an overloaded host's sound stumbles by up to a quarter of a second, the new position is announced at once like a seek but keeps the same `run`, so notes on their way are still recorded.
 
-Without this, a note that was on its way when the host pressed Stop would land at the start of the take, because that is where the song has gone back to. The first beat has its own rule: a guest in the room who plays it before their page knows that the song has started is still recorded, for a quarter of a second.
+A 250 ms grace window at beat 1 also captures downbeat notes played by a guest in the room slightly before the start packet reached their browser.
 
-## The way through the host
+## Fast path through the host
 
-A guest's note goes from the network thread straight to the engine and to the other guests, without waiting for the interface to draw. `EngineCmd::Guest` plays it, and `EngineEvent::Guest` reports it back, so that the session can record it on that player's track.
+Incoming guest notes move straight from the network task to the audio engine (`EngineCmd::Guest`) and out to other guests without waiting for an egui frame. `EngineEvent::Guest` reports them back so `rh-session` records them onto that guest's track.
 
-Coming in is not a step to undo. The guest's new track is put into every earlier and later version of the song, so the host can undo what was done before they came. What a guest changed can be undone too, and the label says who it was.
+Admitting a guest is not an Undo step: their track is spliced across the undo/redo history so the host can still undo earlier edits cleanly. Guest and controller edits record who made them in the undo label.
 
 ## Safety
 
-Read this before you change anything here. Everything that arrives is from a stranger until it has been checked: size, rate, shape, ranges and rights, in that order.
+Read this before changing anything in `rh-jam` or `host/jam`. Every incoming frame is untrusted until validated in strict order: byte length, rate limit, JSON schema, numeric bounds and `Rights`.
 
-- Nothing listens before the host starts a session, or after it ends.
-- The secret has 128 random bits and is new for each session. It is carried after the `#` of the link, which browsers do not send to web servers. It is compared in the same time whatever it is, and never written to a log.
-- A wrong secret is answered slowly, and after a few tries not at all.
-- Nobody comes in without the host's yes. A ticket opens the door again for ten minutes after a lost connection, but only from the network address it was given to. From another one the host is asked again. The page keeps the ticket until the tab is closed, and does not keep the secret at all.
-- `grant` in [`rights.rs`](../../crates/rh-jam/src/rights.rs) is the only way for a wish to reach the session. It refuses everything it does not know. The guest's page also hides what is not allowed, but that is a kindness, not a protection. Muting somebody refuses their wishes as well as their notes. A new `Action` is the host's alone until `touches` in the same file says otherwise.
-- A session has at most eight people, a message at most 256 KB, and a song a limited number of blocks and notes.
-- The web server lists its files once, when the session starts. An address from outside never becomes a path.
-- **Same Wi-Fi** is plain http in the home network, and the app says so. Somebody else in that network can read the secret and the tickets on their way, and with either of them only knock. What stays possible is what no ticket can prevent without encryption: whoever takes over a guest's address, or changes what travels, can do what that guest may.
-- **Anywhere** uses a quick tunnel by Cloudflare. The app asks first. On Windows it then fetches the official `cloudflared`, runs it only if Cloudflare signed it, and renews its own copy when that is a month old. On macOS and Linux it uses the one the player has installed. The server listens on `127.0.0.1` alone. A new address is shown only when it works from outside, because whoever opens it too early is refused for up to a minute more: see [`reach.rs`](../../apps/native/src/host/jam/reach.rs).
-- Every reply carries a policy that lets the page load its own files and connect to the session, and nothing else.
+- No port listens before a session starts or after it ends.
+- Each session generates a fresh 128-bit random secret placed in the URL fragment (`#join=...`), which browsers omit from HTTP requests. Secret comparison runs in constant time, and `Hidden` redacts secrets and tickets in `Debug` output.
+- Failed secret attempts are rate-limited and eventually dropped.
+- Every newcomer requires explicit host approval. Reconnect tickets last 10 minutes and bind to the client's network address; changing address triggers a fresh knock. Guests store the ticket in `sessionStorage` only and clear the URL fragment immediately.
+- `grant` in [`crates/rh-jam/src/rights.rs`](../../crates/rh-jam/src/rights.rs) is the sole gateway from a `wish` into `rh-session`, rejecting unknown or out-of-scope actions by default (`Touches::Host`). Muting a participant blocks both their `notes` and their `wish` messages.
+- Hard caps bound every session: at most 8 participants (host included), 256 KB per WebSocket frame, 60,000 notes, 2,000 regions, 10,000 automation points per note and 200,000 points across a song.
+- Static web assets are indexed in memory when the session starts; request paths never touch the filesystem dynamically.
+- **Same Wi-Fi** serves plain HTTP on the local network (and warns the player): anyone on that Wi-Fi network could observe the link or ticket and knock, or spoof an unencrypted connection on the same LAN. Note that browsers disable Web MIDI on plain HTTP origins except `localhost`, while Companion Controller mode works in full over Same Wi-Fi.
+- **Anywhere** runs an HTTPS/WSS quick tunnel via `cloudflared` after explicit user consent (verifying Cloudflare's Authenticode signature on Windows when auto-downloaded, or using the system `cloudflared` on macOS and Linux) while binding the local server strictly to `127.0.0.1`. The invite link appears only once [`reach.rs`](../../apps/native/src/host/jam/reach.rs) confirms external DNS/TLS readiness.
+- Every HTTP response sets a strict `Content-Security-Policy` allowing only same-origin assets and the session WebSocket.
 
-## What has not been tried
+All of this has run on one computer only: in a simulator with delay, jitter and hostile guests, over real WebSockets, and with real browsers. In each of these a host and seven guests play, are cut off and come back; [Tests](tests.md#eight-people-in-real-browsers) says how the browsers are run. They are Chromium, Firefox and WebKit as Playwright builds them, which is not Safari on an iPhone.
 
-All of this has run on one computer: in a simulator with delay, jitter and hostile guests, over real WebSockets, and with real browsers. In each of these a host and seven guests play, are cut off and come back; [Tests](tests.md#eight-people-in-real-browsers) says how the browsers are run. They are Chromium, Firefox and WebKit as Playwright builds them, which is not Safari on an iPhone. A home network, the real tunnel, real phones, Safari and a real guitar in a guest's browser are still to come. To look at it without a second computer:
+## Local multi-client harness
 
 ```
 ROADIE_SERVE=300 cargo test -p roadie a_session_for_a_browser -- --ignored --nocapture
 ```
 
-It prints a link on this computer and lets in everybody who opens it, for 300 seconds. Build the browser version first, because that is the page guests get.
+Starts a local host on `127.0.0.1` for 300 seconds, prints join URLs, and auto-admits local browsers (build `apps/web` with `npm run build` first so the guest bundle is present).
 
-Found a hole? Please follow the [security policy](https://github.com/matischneider082/Roadie/security/policy) rather than opening an issue.
+Found a security issue? Please report it privately via [SECURITY.md](../../SECURITY.md) rather than opening a public issue.

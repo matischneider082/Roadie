@@ -255,3 +255,73 @@ fn nothing_hangs_whatever_the_fingers_and_the_pedal_do() {
         assert!(rig.out.iter().all(|x| x.abs() < 1.0));
     }
 }
+
+/// Non-looped zone of fixed length so the recording finishes while the note is still held.
+fn oneshot(root: f32, keys: [u8; 2], secs: f32) -> Zone {
+    let hz = key_hz(root) as f64;
+    let len = (secs * SR) as usize;
+    let frames = (0..len).map(|i| {
+        let t = i as f64 / SR as f64;
+        (0.3 * (TAU * hz * t).sin() * 32_767.0) as i16
+    });
+    let mut zone = Zone {
+        keys,
+        root,
+        sample_rate: SR,
+        frames: frames.collect(),
+        looped: None,
+        ..Zone::default()
+    };
+    zone.measure();
+    zone
+}
+
+#[test]
+fn legato_after_non_looped_zone_ends_still_sounds() {
+    // A long noise zone keeps the mono voice alive after the short note recording finishes.
+    let mut noise = oneshot(60.0, [0, 127], 1.0);
+    noise.part = Part::Noise;
+    noise.frames = vec![1; noise.frames.len()].into();
+    let set = SampleSet {
+        info: InstrumentInfo {
+            id: "oneshot".into(),
+            name: "Oneshot".into(),
+            category: Category::Leads,
+            blurb: String::new(),
+            low_key: 0,
+            high_key: 127,
+            size_mb: 1.0,
+            credit: String::new(),
+        },
+        habits: Habits::default(),
+        zones: vec![
+            oneshot(60.0, [0, 61], 0.08),
+            oneshot(64.0, [62, 127], 0.08),
+            noise,
+        ],
+    };
+    for next_key in [60.0, 64.0] {
+        let mut rig = Rig {
+            sampler: Sampler::new(
+                SR,
+                Arc::new(set.clone()),
+                &SampledParams::default(),
+                PlayStyle {
+                    mono: true,
+                    ..PlayStyle::default()
+                },
+            ),
+            out: vec![],
+        };
+        rig.on(1, 60.0, 0.8).run(0.15);
+        // The first take has ended while the voice stays alive through noise.
+        assert!(rig.sampler.active_voices() > 0);
+        let mark = rig.out.len();
+        rig.on(2, next_key, 0.8).run(0.05);
+        let peak = rig.out[mark..].iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        assert!(
+            peak > 0.05,
+            "key {next_key} stayed silent after ended take: {peak}"
+        );
+    }
+}

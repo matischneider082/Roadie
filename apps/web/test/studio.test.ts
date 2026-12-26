@@ -437,3 +437,37 @@ describe('a song the page did not survive', () => {
     expect(studio.heldBack?.name).toBe('Too much');
   });
 });
+
+describe('local Roadie', () => {
+  test('runs without a designer and reports tool results from the actual engine path', async () => {
+    await started();
+    const before = studio.view;
+    const answer = studio.roadie(1, 'How do I loop?');
+    expect(answer.map((e) => e.type)).toEqual([
+      'RUN_STARTED', 'TEXT_MESSAGE_START', 'TEXT_MESSAGE_CONTENT', 'TEXT_MESSAGE_END', 'RUN_FINISHED',
+    ]);
+    expect(answer[2]).toMatchObject({ delta: expect.stringContaining('Switch Cycle on') });
+    expect(studio.view).toBe(before);
+    const events = studio.roadie(2, 'Play blues backing at 96 bpm');
+    expect(events[0]).toMatchObject({ threadId: 'roadie', runId: '2' });
+    expect(events.filter((e) => e.type === 'TOOL_CALL_START').map((e) => e.toolCallName))
+      .toEqual(['add_drummer', 'set_tempo', 'cue_backing', 'start_playback']);
+    expect(events[2]).toMatchObject({ toolCallId: '2-0', delta: expect.stringContaining('blues-shuffle') });
+    expect(events[4]).toMatchObject({ type: 'TOOL_CALL_RESULT', toolCallId: '2-0', role: 'tool' });
+    expect(studio.view.project.tempo).toBe(96);
+    expect(studio.view.project.tracks).toHaveLength(2);
+    await settle();
+    expect(await FakeContext.last.render(0.4)).toBeGreaterThan(0.01);
+    expect(studio.status.state).toBe('playing');
+    studio.roadie(3, 'Stop');
+    studio.roadie(4, 'Stop');
+    await settle();
+    await FakeContext.last.render(0.1);
+    expect(studio.status.state).toBe('stopped');
+    studio.roadie(5, 'Volume 64');
+    expect(firstTrack().mix.volume).toBeCloseTo(0.64);
+    studio.roadie(6, 'Undo');
+    expect(firstTrack().mix.volume).toBeCloseTo(before.project.tracks[0]!.mix.volume);
+    expect(studio.ai.designer).toBeNull();
+  });
+});

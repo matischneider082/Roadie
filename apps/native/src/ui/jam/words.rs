@@ -2,7 +2,7 @@
 
 use crate::studio::jam::{LinkQuality, Player, Rights, Timing};
 
-/// What people may do: the name of it, and what it means.
+/// Default rights for newcomers who join as players.
 pub const RIGHTS: [(Rights, &str, &str); 3] = [
     (Rights::Listen, "Listen", "They hear and see the song"),
     (Rights::Play, "Play", "On a track of their own"),
@@ -10,6 +10,18 @@ pub const RIGHTS: [(Rights, &str, &str); 3] = [
         Rights::Change,
         "Play and change the song",
         "They can edit and mix every track",
+    ),
+];
+
+/// Every role the host can assign to someone in the session.
+pub const PERSON_RIGHTS: [(Rights, &str, &str); 4] = [
+    RIGHTS[0],
+    RIGHTS[1],
+    RIGHTS[2],
+    (
+        Rights::Control,
+        "Control rig",
+        "Pedalboard, sounds and transport, without a track of their own",
     ),
 ];
 
@@ -52,6 +64,7 @@ pub fn doing(player: &Player) -> String {
     }
     match player.rights {
         Rights::Listen => "Only listens".into(),
+        Rights::Control => "Controlling your rig".into(),
         // In the moment before they have a track.
         _ if player.track.is_none() => "Just came in".into(),
         Rights::Play => player.sound.clone(),
@@ -61,7 +74,7 @@ pub fn doing(player: &Player) -> String {
 
 /// How somebody is heard when it is not right away, for the line under the word about their connection.
 pub fn lateness(player: &Player) -> &'static str {
-    let plays = player.rights != Rights::Listen && !player.muted;
+    let plays = player.rights.plays_notes() && !player.muted;
     if player.later && plays && player.quality != LinkQuality::Away {
         "One loop later"
     } else {

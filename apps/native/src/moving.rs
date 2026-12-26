@@ -1482,7 +1482,7 @@ mod tests {
         drop(studio);
         let mut settings = Settings::load(&c.now);
         settings.elsewhere = vec![since.clone()];
-        files::write_atomic(&c.now.settings, &settings.to_bytes()).unwrap();
+        files::write_atomic(&c.now.settings, &settings.to_bytes().unwrap()).unwrap();
         let between = fs::read(&c.now.settings).unwrap();
 
         for folder in [&before.settings, &before.recovery, &before.held_back] {

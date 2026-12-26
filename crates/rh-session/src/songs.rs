@@ -13,7 +13,7 @@ pub fn all() -> &'static [SongTone] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::stations;
+    use crate::{grooves, stations};
     use rh_dsp::find_patch;
     use rh_model::Category;
     use std::collections::HashSet;
@@ -39,19 +39,20 @@ mod tests {
     }
 
     #[test]
-    fn every_song_is_on_a_station_or_in_the_score() {
+    fn every_song_has_a_station_or_a_drummer_of_its_own() {
         let stations: HashSet<_> = stations::all().iter().map(|s| &s.id).collect();
         for song in all() {
-            assert!(
-                stations.contains(&song.station),
-                "{}: no station {}",
-                song.title,
-                song.station
-            );
+            match (&song.station, &song.groove) {
+                (Some(id), None) => assert!(stations.contains(id), "{}: no {id}", song.title),
+                (None, Some(id)) => {
+                    assert!(grooves::find(id).is_some(), "{}: no {id}", song.title);
+                }
+                _ => panic!("{} needs a station or a groove, not both", song.title),
+            }
         }
         for station in stations {
             assert!(
-                all().iter().any(|s| s.station == *station),
+                all().iter().any(|s| s.station.as_ref() == Some(station)),
                 "{station} is empty"
             );
         }

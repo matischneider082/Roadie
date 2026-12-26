@@ -4,6 +4,8 @@ import { useFrame, useStudio, useView } from '../../core/react';
 import { PREVIEW_TOUCH } from '../../core/session';
 import { heldKeys } from '../../core/status';
 import { Button, Chooser, MenuButton, Stepper } from '../controls';
+import { surfaceExpanded } from '../mobile/state';
+import { useIsPhone } from '../mobile/viewport';
 import { createStore } from '../store';
 import { Surface } from './Surface';
 import './learn.css';
@@ -79,6 +81,8 @@ function audition(hear: () => void) {
 
 export function Learn() {
   const studio = useStudio();
+  const isPhone = useIsPhone();
+  const expanded = isPhone && surfaceExpanded.use();
   const study = studying.use();
   const input = useView((view) => [view.input.transpose, ...view.input.tuning]);
   const lesson = useMemo(() => studio.lesson(study), [studio, study, input]);
@@ -129,7 +133,7 @@ export function Learn() {
     </MenuButton>
   );
   return (
-    <div className="play learning">
+    <div className="play learning" data-expanded={expanded || undefined}>
       <section className="lesson scrolls" aria-label="Chord and scale assistant">
         <div className="lesson-ways">
           <Chooser label="Learn" options={kinds} value={kind} onChange={(kind) => choose({ kind, index: 0 })} />

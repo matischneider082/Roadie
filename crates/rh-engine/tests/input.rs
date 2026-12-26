@@ -99,3 +99,85 @@ fn damaged_and_short_input_does_no_harm() {
     }
     assert!(play(&mut rig.engine, 40) > 0.05);
 }
+
+#[test]
+fn midi_at_preserves_bend_reset_window_across_blocks() {
+    let mut rig = Rig::new(project(vec![track(1, vec![])]));
+    let config = InputConfig {
+        mode: ModeSetting::Multi,
+        bend_range: Some(12.0),
+        first_channel: 1,
+        ..InputConfig::default()
+    };
+    rig.cmd(EngineCmd::SetInput { config });
+    // Advance past t = 0 so ago_secs stays strictly within the engine's elapsed time.
+    rig.run(BLOCK);
+    // NoteOn ch1 E4 vel100, then bend up +2 semitones.
+    rig.engine.midi_at(&[0x90, 64, 100], 0.005);
+    rig.engine.midi_at(&[0xE0, 0x00, 0x4A], 0.002);
+    rig.events();
+    // Bend reset to 0 arrives 0.5 ms before block boundary, NoteOff 0.5 ms after (1 ms apart).
+    rig.engine.midi_at(&[0xE0, 0x00, 0x40], 0.0005);
+    rig.run(BLOCK);
+    rig.engine.midi_at(&[0x80, 64, 0], 0.0095);
+    let events = rig.events();
+    let bends: Vec<f32> = events
+        .into_iter()
+        .filter_map(|e| match e {
+            EngineEvent::Performed {
+                ev: PerfEvent::Bend { semis, .. },
+                ..
+            } => Some(semis),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        bends.last().is_some_and(|&s| s > 1.5),
+        "expected bend restoration before NoteOff, got {bends:?}"
+    );
+}
+
+#[test]
+fn preview_groove_decays_instead_of_cutting_off() {
+    let mut rig = Rig::new(project(vec![track(1, vec![])]));
+    let preview = EngineTrack {
+        id: 99,
+        patch: organ(),
+        mix: Mix::default(),
+        events: vec![SeqEvent {
+            tick: 0,
+            ev: PerfEvent::On {
+                note: 1,
+                key: 60,
+                vel: 100,
+                string: 0,
+            },
+        }],
+    };
+    rig.cmd(EngineCmd::PreviewGroove {
+        track: preview,
+        bpm: 120.0,
+        ticks: 480,
+    });
+    let (mut l, mut r) = ([0.0; BLOCK], [0.0; BLOCK]);
+    rig.engine.process(&mut l, &mut r);
+    assert!(l.iter().any(|v| v.abs() > 0.01), "preview should sound");
+    rig.cmd(EngineCmd::Play);
+    assert!(
+        rig.engine.take_garbage().is_none(),
+        "ringing preview must not be reclaimed before it rests"
+    );
+    rig.engine.process(&mut l, &mut r);
+    assert!(
+        l.iter().any(|v| v.abs() > 1e-4),
+        "preview should keep rendering while releasing instead of cutting off"
+    );
+    // Let the organ release and mixer quiet timer expire.
+    for _ in 0..500 {
+        rig.engine.process(&mut l, &mut r);
+    }
+    assert!(
+        rig.engine.take_garbage().is_some(),
+        "stopped preview must be reclaimed once resting"
+    );
+}

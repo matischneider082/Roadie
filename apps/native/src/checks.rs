@@ -650,7 +650,7 @@ impl Stage {
         };
         match self {
             Self::Tuner => TUNING.to_vec(),
-            Self::Ask => of(&[AskPage::Ask]),
+            Self::Ask => of(&[AskPage::Ask, AskPage::Roadie]),
             Self::AskSetup => of(&[AskPage::Services, AskPage::Service, AskPage::Models]),
             Self::AiApps => of(&[AskPage::Apps]),
             Self::Session => sessions(false),

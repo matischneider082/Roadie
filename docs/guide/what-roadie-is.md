@@ -1,53 +1,54 @@
 # What Roadie is
 
-Roadie turns a MIDI guitar into a piano, a bass, a string section or a wall of amps, and records what you play. It is made for the Jamstik Core, and other MIDI guitars and keyboards should work too.
+Roadie turns a MIDI keyboard, MIDI guitar or MPE controller into a grand piano, an upright bass, a string section or a wall of historic amps, and records what you play as expressive notes. Musicians on keyboards and MIDI guitars have equal standing throughout the workstation.
 
-![The Play screen: the name of the sound in large letters, sounds to choose from, six sliders and a neck that shows what each string plays](../../site/pictures/play.webp)
+![The Play screen: the patch name in a compact display, sounds to choose from, six sliders and a neck that shows what each string plays](../../site/pictures/play.webp)
 
 ## What you can do with it
 
-- **Play** sounds made from recordings and models of real instruments.
-- **Find a sound** by the title of a song, by radio station, or by describing it in your own words.
-- **Shape it** with six sliders, or on a pedalboard with an amp.
-- **Tune** the guitar without plugging in anything else.
-- **Record** in layers, loop, and get back what you played when nothing was recording.
-- **Arrange and mix** a whole song, with a drummer.
-- **Play with friends** who join from a browser.
-
-Most of it works with both hands on the guitar. High frets on the two lowest strings can be buttons, and any MIDI footswitch or knob can learn a command.
+- **Play 130 factory sounds** built from 19 recorded instrument packs and physical/circuit models — including **36 calibrated studio rigs** — all locked with reproducible SHA-256 hashes and measured acoustic metrics.
+- **Find or match a sound** by song title (398 songs), by radio station (23 stations), in the **3D Showroom** (22 procedural WebGL2 models and a sourced 97-entry gear encyclopedia), by measuring a three-second audio clip locally in **Profile Studio**, or by describing it in your own words.
+- **Shape it** with six sliders, or on a mix-and-match [pedalboard](song-tones.md#the-pedalboard): 19 amp choices with 3 circuit mods, 16 cabinets with dynamic speaker breakup, 6 microphones, 7 dirt pedals, 3 compressors with an input noise gate, 4 echoes (with pre/post-amp routing), 5 reverbs, 9 motion effects, and 9 guitar pickup models with palm mute.
+- **Tune** with a microphone, an audio input, or a MIDI guitar's per-string pitch readings.
+- **Record** in layers, loop, and press **Capture** to recover the last five minutes you played when nothing was recording.
+- **Arrange and mix** a full song, with 18 drummers and a note editor.
+- **Play hands-free or on mobile** with any learned MIDI pedal or knob, a phone or tablet in **Companion Controller Mode** (`Pedals`, `Shortcuts`, `XY Pad`), high frets on a MIDI guitar, or the full responsive browser workstation on phones and tablets.
+- **Play with friends** who join a desktop live session from a browser link.
 
 ## Two versions
 
-There is an app for Windows, macOS and Linux, and a version that runs in the browser. Both use the same sound engine and open each other's songs.
+Roadie comes as a native desktop app for Windows, macOS and Linux, and as a responsive browser app. Both run the same Rust sound engine and open each other's songs and sound files.
 
-| | App | Browser |
+| | Desktop app | Browser app |
 |---|---|---|
-| Install | Download and open | Nothing to install |
-| Works in | Windows, macOS, Linux | Made for Chrome and Edge. In other browsers you can play by touch, but they may not hear a MIDI guitar |
-| Songs | Files in your documents folder | Kept in the browser, and saved as files when you ask |
-| Delay | The shortest your computer allows | Usually a little longer |
-| Live sessions | Invites people | Joins from a link |
+| Install | Download, unpack and open | Nothing to install |
+| Works on | Windows, macOS, Linux | Laptops, tablets and phones. Use Chrome or Edge for Web MIDI keyboards and guitars; touch neck, piano keys and typing work in any modern browser |
+| Songs and profiles | `.roadie.json` files in your Documents folder | Saved in browser storage, and exported as `.roadie.json`, `.rhsound.json` or `.rhprofile.json` files whenever you ask |
+| Latency | The shortest your audio driver allows | Usually a little longer |
+| 3D Showroom & Profile Studio | Via browser or `roadie-mcp` tools | Built-in 3D WebGL2 Showroom, 97-entry encyclopedia, and local audio-to-rig Tone Matcher |
+| Companion controller mode | Hosts paired phone/tablet controllers (`Control rig`) | Connects to a desktop host (`&mode=controller`) or runs locally as a stage deck |
+| Live sessions | Hosts and invites guests | Joins from a link or QR code |
 | Your real guitar on an audio input | Yes | No |
-| Let an AI app change sounds and notes | Yes | No |
+| Let an AI app change sounds and notes (`roadie-mcp`) | Yes (26 tools, 8 resources) | No |
 
 ## What has been tried
 
-Roadie is made and used on one Windows 11 laptop with one Jamstik Core. Everything else has seen fewer people, or none:
+Hands-on hardware testing so far has run on one Windows 11 laptop (with a Jamstik Core for MIDI guitar testing). Everything else is covered by automated test suites, with fewer or no manual hours yet:
 
-- **The app for macOS and Linux** is built automatically. No person has tried it yet.
-- **Live sessions** have been tried with host and guests on one computer, [not yet over a real network](live-sessions.md#what-has-not-been-tried).
-- **Your real guitar** has been [tried with a made-up signal](real-guitar.md#what-has-not-been-tried), not with a guitar.
-- **MIDI guitars other than the Jamstik Core**, and MIDI keyboards, have not been tried.
-- **Ask for a sound** has been [tested with a made-up language model](ask-for-a-sound.md#what-has-not-been-tried), not with each real one.
+- **The desktop app for macOS and Linux** is built automatically. No person has tested those builds yet.
+- **Live sessions and paired controllers** have been tested with host and browser clients on one computer, [not yet across separate networks](live-sessions.md#what-has-not-been-tried).
+- **Your real guitar** has been [tested with a synthetic test signal](real-guitar.md#what-has-not-been-tried), not yet with a plugged-in guitar.
+- **Other MIDI keyboards, MPE controllers and MIDI guitars** follow standard MIDI and MPE protocols, and welcome real-world hardware reports.
+- **Sound design** has been [tested against a simulated server](ask-for-a-sound.md#what-has-not-been-tried), not yet live against every provider one by one.
 
-If you do, [tell us what happened](https://github.com/matischneider082/Roadie/issues), also when it simply worked.
+If you try one, [tell us how it went](https://github.com/matischneider082/Roadie/issues) — even if it simply worked.
 
 ## What it costs
 
-Nothing. The code is open, and everybody may use, change and share Roadie, but not for commercial purposes. The music you make with Roadie is yours, and you may sell it. [The licence](credits.md#licence) has the details. There is no account, no advertising and no paid version. Two things outside Roadie can cost money: a guitar, and a language model if you [ask for sounds](ask-for-a-sound.md) through a paid service.
+Roadie is free and open source under the [MIT License](credits.md#licence). You can use it commercially and sell the music you make. There is no account, no advertising and no paid version. A guitar or a paid language model for [making sounds](ask-for-a-sound.md) can cost money.
 
 ## What it is not
 
-Roadie does not record sound. It records notes: which string, which fret, how hard, how you bent it. That is why you can change the sound of a take afterwards, and why it cannot record your voice.
+Roadie does not record audio tracks. It records expressive notes: pitch, velocity, timing, pitch bends, polyphonic or channel aftertouch, MPE slide, and string/fret position when played on a guitar. That is why you can swap instruments, pickups, amps and cabinets after a take, and why it does not record vocals.
 
-It has nothing to do with the Roadie tuners by Band Industries, which only share the name, and it is not connected with the makers of the Jamstik, with Rockstar Games, with Anthropic or with any artist. [Credits](credits.md#names) says more about the names you find here.
+It has nothing to do with the Roadie tuners by Band Industries, which only share the name, and it is not affiliated with Zivix (makers of the Jamstik), Rockstar Games, Take-Two Interactive, Anthropic or any artist. [Credits](credits.md#names) explains the names you meet in the app.

@@ -17,11 +17,15 @@
   margin: 0 0 6px;
   font: var(--type-heading);
 }
-/* In the margin, like every lamp. */
+/* In the margin, like every lamp, glowing like a warm amber hardware pilot jewel when connected. */
 .connection-state .lamp {
   position: absolute;
   top: calc(50% - 4px);
   left: -19px;
+}
+.connection-state .lamp[data-lit] {
+  background: radial-gradient(circle at 36% 32%, var(--ivory) 0%, var(--lamp) 48%, var(--halo) 100%);
+  box-shadow: var(--jewel-glow);
 }
 .connection > .button {
   margin: 4px 0 12px;
@@ -96,6 +100,11 @@
 .mode-switch button:active {
   background-color: var(--touch);
 }
+@media (hover: hover) {
+  .mode-switch button:hover {
+    background-color: color-mix(in srgb, var(--touch) 44%, transparent);
+  }
+}
 .mode-switch .mode-auto {
   margin-left: calc(-1 * var(--pad));
   padding: 0 var(--pad);
@@ -129,13 +138,16 @@
 .mode-slot button {
   padding: 48px 0 0;
 }
+/* Machined recessed 3-way hardware toggle slot and sculpted anodized lever. */
 .mode-groove {
   position: absolute;
-  top: 27px;
+  top: 26px;
   right: calc(100% / 6);
   left: calc(100% / 6);
-  height: 1.5px;
-  background: var(--engraved);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--chassis-well);
+  box-shadow: var(--chassis-recess);
 }
 .mode-lever {
   position: absolute;
@@ -144,11 +156,14 @@
   height: 32px;
   margin-left: -3.5px;
   border-radius: 3.5px;
-  background: var(--ivory);
+  background: linear-gradient(180deg, var(--ivory) 0%, var(--choice) 100%);
+  box-shadow:
+    0 2px 6px color-mix(in srgb, var(--chassis-well) 76%, transparent),
+    inset 0 1px 0 var(--ivory);
   transition: left 0.12s;
 }
 .mode-slot[data-auto] .mode-lever {
-  background: var(--quiet);
+  background: linear-gradient(180deg, var(--choice) 0%, var(--quiet) 100%);
 }
 
 /* ---------------------------------------------------------------- tuning */
@@ -251,4 +266,62 @@
 }
 .learn-buttons .button {
   justify-content: flex-start;
+}
+.guitar-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+/* Phones: horizontally scrollable page chooser, wrapping rows, and touch-safe tuning grids. */
+@media (max-width: 799px), (max-height: 559px) {
+  .chooser.guitar-pages {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+  .connection-state .lamp {
+    position: relative;
+    top: auto;
+    left: auto;
+    display: inline-block;
+    margin-right: 10px;
+    vertical-align: middle;
+  }
+  .mode-switch {
+    grid-template-columns: 72px 1fr;
+    gap: 8px;
+  }
+  .string-tunings {
+    gap: 4px;
+  }
+  .setting-row {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    min-height: var(--tap);
+    padding-block: 8px;
+  }
+  .setting-row > :is(.stepper, .chooser):last-child {
+    margin-right: 0;
+  }
+  .mappings li {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .mappings b {
+    width: auto;
+    min-width: 100px;
+  }
+  .learn-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 359px) {
+  .string-tunings {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .learn-buttons {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

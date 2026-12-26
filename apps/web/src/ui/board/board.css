@@ -7,6 +7,8 @@
   --between: 40px;
   --share: calc((100cqw - var(--edge) - var(--margin) - 6 * var(--between)) / 14.75);
   position: relative;
+  /* Keeps unit chassis plates strictly behind knobs, valves, and signal lines. */
+  isolation: isolate;
   display: grid;
   flex: 1;
   grid-template-columns:
@@ -27,6 +29,67 @@
   row-gap: 6px;
   min-width: 0;
 }
+/* Tactile UAFX brushed-aluminum pedal chassis bevels and recessed shadows without altering control geometry. */
+.board-unit::before {
+  position: absolute;
+  z-index: -1;
+  inset: -8px calc(-0.3 * var(--between)) -4px;
+  border-radius: 12px;
+  background: var(--chassis-face-on);
+  box-shadow: var(--chassis-bevel);
+  pointer-events: none;
+  content: '';
+  transition: background var(--fade), box-shadow var(--fade), opacity var(--fade);
+}
+.board-unit[data-off]::before {
+  background: color-mix(in srgb, var(--low) 90%, var(--ground));
+  box-shadow: var(--chassis-recess);
+  opacity: 0.78;
+}
+/* Amplifier unit carries warm walnut-and-anodized studio housing with subtle tube warmth behind the valves. */
+.board-unit[data-unit='amp']:not([data-off])::before {
+  background:
+    radial-gradient(64% 72% at 16% 52%, color-mix(in srgb, var(--halo) 22%, transparent), transparent 68%),
+    radial-gradient(80% 60% at 18% 92%, color-mix(in srgb, var(--lamp) 12%, transparent), transparent 62%),
+    linear-gradient(
+      168deg,
+      color-mix(in srgb, var(--walnut-edge) 55%, var(--anodized-hi)) 0%,
+      color-mix(in srgb, var(--anodized) 74%, var(--walnut)) 48%,
+      color-mix(in srgb, var(--low) 84%, var(--walnut)) 100%
+    );
+}
+/* Recessed empty slot on the signal rail awaiting a dirt or motion pedal. */
+.board-empty-place::before {
+  position: absolute;
+  z-index: -1;
+  inset: -8px calc(-0.3 * var(--between)) -4px;
+  border: 1px dashed color-mix(in srgb, var(--hair) 62%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--chassis-well) 36%, transparent);
+  pointer-events: none;
+  content: '';
+}
+/* Recessed anodized dial wells behind rotary knobs so pots read as physical hardware. */
+.board .knob-dial {
+  background: radial-gradient(
+    circle at 50% 34%,
+    color-mix(in srgb, var(--anodized-hi) 46%, var(--body)) 0%,
+    color-mix(in srgb, var(--chassis-well) 92%, var(--low)) 100%
+  );
+  box-shadow: var(--chassis-recess);
+}
+.board .knob[data-off] .knob-dial {
+  background: color-mix(in srgb, var(--chassis-well) 82%, var(--low));
+  opacity: 0.82;
+}
+/* Faceted amber jewel-lamp pilot glow and machined chrome stomp ring on active pedalboard footswitches. */
+.board .footswitch .lamp[data-lit] {
+  background: radial-gradient(circle at 36% 32%, var(--ivory) 0%, var(--lamp) 48%, var(--halo) 100%);
+  box-shadow: var(--jewel-glow);
+}
+.board .footswitch[aria-checked='true'] .footswitch-ring {
+  filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--chassis-well) 82%, transparent));
+}
 .board-unit-name {
   align-self: end;
   margin: 0;
@@ -44,7 +107,7 @@
   width: max-content;
   min-width: 0;
   /* Up to the next unit. */
-  max-width: calc(100% + 2 * var(--pad) + var(--between) - 10px);
+  max-width: calc(100% + var(--between) - 6px);
   height: 52px;
   margin-left: calc(-1 * var(--pad));
 }
@@ -130,6 +193,15 @@
   height: 39.75px;
   border: 1.75px solid var(--ivory);
   border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, color-mix(in srgb, var(--anodized-hi) 60%, var(--body)), var(--chassis-well));
+  box-shadow: var(--chassis-bevel);
+}
+@media (hover: hover) {
+  .board-hear-it:hover,
+  .board .footswitch:hover,
+  .board-unit-kind.button:hover {
+    background-color: color-mix(in srgb, var(--touch) 44%, transparent);
+  }
 }
 .board-hear-it .icon {
   width: 20px;
@@ -209,6 +281,57 @@
 }
 
 /* ---------------------------------------------------------------- the amplifier */
+/* Shared header row for the amp head, cabinet, microphone, mod pickers, and history button. */
+.board-amp-header {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: flex-end;
+  align-self: end;
+  gap: 8px;
+  min-width: 0;
+}
+/* Opaque scrollable history container with sticky footer so Open in Showroom is never obscured by fade. */
+.rig-popover {
+  display: grid;
+  max-width: 320px;
+  font: var(--type-dense);
+}
+.rig-popover-body {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+.rig-popover-section {
+  display: grid;
+  gap: 3px;
+}
+.rig-popover-section + .rig-popover-section {
+  border-top: 1px solid var(--hair);
+  padding-top: 8px;
+}
+.rig-popover-section a {
+  color: var(--lamp);
+}
+.rig-popover-footer {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--hair);
+  background: var(--low);
+}
+/* Touch-sized trigger opening the sourced amp, cab, and mic history popover. */
+.board-amp-info {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding-inline: 8px;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--quiet);
+  font: var(--type-dense);
+  cursor: pointer;
+  flex-shrink: 0;
+}
 /* Its valves stand under its name, before the knobs, and as high as there is room. */
 .board-unit[data-unit='amp'] .board-knobs {
   grid-area: 2 / 1;
@@ -233,6 +356,10 @@
 .board-valves {
   /* What light does to metal and glass. */
   --hot: color-mix(in srgb, var(--lamp), var(--halo) 25%);
+}
+/* Warm amber tube radiance cast onto the anodized amplifier faceplate proportional to drive heat. */
+.board-unit[data-unit='amp']:not([data-off]) .board-valves {
+  filter: drop-shadow(0 3px 12px color-mix(in srgb, var(--halo) calc(var(--heat) * 48%), transparent));
 }
 .board-valves stop {
   stop-color: var(--halo);
@@ -308,8 +435,12 @@
   }
   .board-unit,
   .board-empty-place {
-    grid-template-rows: 46px minmax(72px, 84px) var(--tap-large);
+    grid-template-rows: 48px minmax(72px, 78px) var(--tap-large);
     row-gap: 4px;
+  }
+  .board-unit::before,
+  .board-empty-place::before {
+    top: -2px;
   }
   .board-unit-kind.button {
     height: var(--tap);
@@ -334,6 +465,13 @@
   }
   .sound[data-pinned] .board-unit-kind.button {
     margin-top: -20px;
+  }
+  /* Shift the whole amp header row together under a pinned song instead of only its menu buttons. */
+  .sound[data-pinned] .board-amp-header {
+    margin-top: -20px;
+  }
+  .sound[data-pinned] .board-amp-header .board-unit-kind.button {
+    margin-top: 0;
   }
   .sound[data-pinned] :is(.board-unit-kind, .board-empty-place) small {
     display: none;
@@ -389,5 +527,173 @@
     overscroll-behavior: contain;
     scrollbar-width: none;
     touch-action: pan-x;
+  }
+}
+
+/* Tablet and narrow desktop (800..1179px): horizontal scrolling pedalboard with comfortable unit spacing. */
+@media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px) {
+  .board {
+    --share: 72px;
+    --between: 24px;
+    margin: 0 calc(-1 * var(--margin)) 0 calc(-1 * var(--edge));
+    padding: 0 calc(var(--margin) + 24px) 0 var(--edge);
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
+}
+
+/* Phones (portrait <= 799px or landscape <= 559px tall): snap-scrolling pedalboard rail with full-size knobs & 64px footswitches. */
+@media (max-width: 799px), (max-height: 559px) {
+  .board,
+  .sound[data-pinned] .board {
+    --between: 20px;
+    --share: 64px;
+    display: flex;
+    flex: 1;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: var(--between);
+    margin: 0 calc(-1 * var(--margin)) 0 calc(-1 * var(--edge));
+    padding: 4px calc(var(--margin) + 28px) 4px var(--edge);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--edge);
+    scrollbar-width: none;
+    touch-action: pan-x;
+    mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 28px), transparent);
+  }
+  .board-unit,
+  .board-empty-place,
+  .sound[data-pinned] :is(.board-unit, .board-empty-place) {
+    display: flex;
+    flex: 0 0 min(84vw, 310px);
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+    height: auto;
+    padding-top: 4px;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  /* Keep mobile stompbox chassis plates comfortably inset inside the horizontal snap rail. */
+  .board-unit::before,
+  .board-empty-place::before {
+    inset: 2px -4px 2px -4px;
+  }
+  /* Amp unit uses flexible vertical flow so future Cabinet + Mic selectors stack cleanly without overlapping knobs. */
+  .board-unit[data-unit='amp'] {
+    flex-basis: min(88vw, 336px);
+  }
+  .board-unit-name {
+    align-self: flex-start;
+    font-size: 20px;
+    line-height: 26px;
+  }
+  .board-unit-kind.button,
+  .sound[data-pinned] .board-unit-kind.button {
+    align-self: flex-start;
+    max-width: calc(100% + var(--pad));
+    height: auto;
+    min-height: var(--tap);
+    margin-top: 0;
+  }
+  .sound[data-pinned] :is(.board-unit-kind, .board-empty-place) small {
+    display: block;
+  }
+  .board-unit[data-unit='amp'] .board-unit-kind.button {
+    max-width: calc(100% - 56px);
+  }
+  /* Wrap amp pickers clear of the corner valves on narrow phone cards. */
+  .board-amp-header,
+  .sound[data-pinned] .board-amp-header {
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: calc(100% - 56px);
+    margin-top: 0;
+  }
+  .board-amp-header .board-unit-kind.button {
+    max-width: 100%;
+  }
+  .board-valves {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    height: 54px;
+    max-width: 50px;
+  }
+  .board-knobs,
+  .board-unit[data-unit='amp'] .board-knobs {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    justify-content: flex-start;
+    gap: 4px;
+    margin-left: -4px;
+  }
+  .board-knobs .knob {
+    flex: 0 0 auto;
+    min-width: 56px;
+  }
+  .board .knob-name {
+    height: 44px;
+    margin-top: -22px;
+  }
+  .board-hear-it,
+  .board .footswitch {
+    flex: none;
+    min-height: var(--tap-large);
+  }
+  .board-unit[data-unit='space'] .footswitch::after {
+    right: 0;
+  }
+  .board-empty-place .button,
+  .sound[data-pinned] .board-empty-place .button {
+    flex: 1;
+    width: calc(100% + 2 * var(--pad));
+    height: auto;
+    min-height: 150px;
+    margin: 0 calc(-1 * var(--pad));
+    padding: 8px 0 0 var(--pad);
+  }
+  .notice.pedal-notice {
+    font-size: 20px;
+  }
+  .app:has(.notice:not(.pedal-notice)) .notice.pedal-notice {
+    top: calc(var(--top-bar) + 64px);
+  }
+}
+
+/* Short landscape phones: full-legibility horizontal units with compact knob dials and 64px footswitches. */
+@media (max-height: 559px) {
+  .board {
+    --knob: 46px;
+    padding-block: 4px;
+  }
+  .board-unit,
+  .board-empty-place {
+    flex-basis: min(44vw, 290px);
+    gap: 4px;
+    padding-top: 2px;
+  }
+  .board-unit[data-unit='amp'] {
+    flex-basis: min(52vw, 324px);
+  }
+  .board-valves {
+    height: 46px;
+    max-width: 44px;
+  }
+  /* Reserve clear corner space for the valves in compact landscape so Info stays uncovered. */
+  .board-unit[data-unit='amp'] .board-amp-header {
+    padding-right: 4px;
+    max-width: calc(100% - 58px);
+  }
+  .board-empty-place .button {
+    min-height: 128px;
   }
 }

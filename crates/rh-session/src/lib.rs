@@ -303,6 +303,11 @@ impl Session {
         self.take.is_some() || self.transport.recording()
     }
 
+    /// Includes a play request that the engine has not yet acknowledged.
+    pub fn is_playing(&self) -> bool {
+        self.transport.rolling()
+    }
+
     /// `.roadie.json` text.
     pub fn to_json(&self) -> String {
         serde_json::to_string(&self.view.project).unwrap_or_default()
@@ -324,6 +329,11 @@ impl Session {
             (self.view.my_sounds, self.unreadable_sounds) = my_sounds::restore(&saved);
         }
         self.change_input(|view| (view.mappings, view.input) = (settings.mappings, settings.input))
+    }
+
+    /// True when `json` can be parsed as session settings; lets hosts preserve unreadable text first.
+    pub fn settings_readable(json: &str) -> bool {
+        files::read_settings(json).is_some()
     }
 
     /// Standard MIDI File, format 1, one track per track, with tempo and per-note bends.
@@ -586,6 +596,11 @@ fn lower_first(label: &str) -> String {
     let mut letters = label.chars();
     let first = letters.next().map(|c| c.to_ascii_lowercase());
     first.into_iter().chain(letters).collect()
+}
+
+/// Look up a drummer without building the full song and instrument catalogue.
+pub fn groove_info(id: &str) -> Option<GrooveInfo> {
+    grooves::find(id).map(grooves::Groove::info)
 }
 
 /// Sounds, drummer patterns, and which of them go with which radio station.

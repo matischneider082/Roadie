@@ -35,7 +35,7 @@ export interface VisitHandlers {
   /** `state`, `players` or something else to be drawn is different. */
   changed(): void;
   /** What the page would like to be called with, asked for each time it introduces itself. */
-  introduction(): { makesSound: boolean };
+  introduction(): { makesSound: boolean; controller?: boolean };
 }
 
 /** What this needs from a WebSocket. Tests bring their own. */
@@ -101,6 +101,8 @@ export class Visit {
   /** What the host is called, once known. */
   host: string | null = null;
   name = '';
+  /** True when connecting or admitted as a companion controller. */
+  controller = false;
   readonly clock = new HostClock();
 
   #handlers: VisitHandlers;
@@ -127,6 +129,7 @@ export class Visit {
       this.#ticket = entry.ticket;
       this.name = entry.name;
       this.host = entry.host ?? null;
+      this.controller = Boolean(entry.controller);
       this.state = 'reconnecting';
     } else this.#take(entry);
   }
@@ -152,9 +155,10 @@ export class Visit {
     this.#handlers.changed();
   }
 
-  #take({ secret, from = '' }: Invitation): void {
+  #take({ secret, from = '', controller = false }: Invitation): void {
     this.host = cleanName(from) || null;
     this.#secret = secret;
+    this.controller = controller;
     this.state = secret === null ? 'refused' : 'naming';
     this.message = secret === null ? NO_SECRET : null;
     this.why = secret === null ? 'noSecret' : null;
@@ -165,8 +169,9 @@ export class Visit {
     return this.#secret !== null && ['naming', 'refused', 'ended'].includes(this.state);
   }
 
-  join(name: string): void {
+  join(name: string, options?: { controller?: boolean }): void {
     if (!this.canAsk) return;
+    if (options?.controller !== undefined) this.controller = options.controller;
     this.name = cleanName(name) || 'Guest';
     this.#attempts = 0;
     this.#become('waiting', null);
@@ -240,6 +245,7 @@ export class Visit {
   }
 
   #sayHello(): void {
+    const intro = this.#handlers.introduction();
     this.send({
       type: 'hello',
       protocol: PROTOCOL,
@@ -249,7 +255,8 @@ export class Visit {
       sound: null,
       app: import.meta.env.PROD ? `web ${__CORE_VERSION__}` : 'web, development',
       ticket: this.#ticket,
-      ...this.#handlers.introduction(),
+      makesSound: intro.makesSound,
+      ...(intro.controller && { controller: true }),
     });
   }
 
@@ -345,10 +352,13 @@ export class Visit {
         return this.#become('waiting', null);
       case 'welcome':
         return this.#welcome(message);
-      case 'players':
+      case 'players': {
         this.players = message.players;
         this.settings = message.settings;
+        const me = this.players.find(({ id }) => id === this.me);
+        if (me) this.controller = me.rights === 'control';
         return handlers.changed();
+      }
       case 'answer':
         return handlers.answer(message.id, message.refused?.text ?? null);
       case 'change':
@@ -381,7 +391,9 @@ export class Visit {
     this.players = welcome.players;
     this.settings = welcome.settings;
     this.host = welcome.players.find(({ id }) => id === HOST_ID)?.name ?? this.host;
-    keepTicket(welcome.ticket, this.name, this.host);
+    const isController = welcome.players.find(({ id }) => id === welcome.you)?.rights === 'control';
+    this.controller = isController;
+    keepTicket(welcome.ticket, this.name, this.host, undefined, isController);
     this.#seq = welcome.seq;
     this.#attempts = 0;
     if (!this.#handlers.welcome(welcome)) return this.#end('ended', MISMATCH, 'mismatch');

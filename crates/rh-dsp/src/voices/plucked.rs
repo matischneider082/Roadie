@@ -25,8 +25,8 @@
 use super::synth::{flush, or, soft_limit, unit, Rng, Svf, SvfCoef};
 use crate::bank::{key_hz, Body, VoiceCore, VoiceMods};
 use crate::body::{quirk, Halo, Mode, Modes, Tuned};
-use crate::fx::parts::OnePole;
-use rh_model::{PluckedParams, StringMaterial};
+use crate::fx::parts::{gain_of, sin_turn, smoothstep, OnePole};
+use rh_model::{PickupKind, PluckedParams, StringMaterial};
 use std::f32::consts::{PI, TAU};
 
 /// Lowest pitch the delay lines can hold: an octave and a third below a bass's low E.
@@ -35,6 +35,224 @@ const LOWEST_KEY: f32 = 12.0;
 const SILENCE: f32 = 3e-5;
 /// Where the "preamp" starts to round off attack peaks, so a note can be loud without spiking.
 const WARMTH: f32 = 0.3;
+/// Maximum weighted spatial taps across all explicit pickup topologies (dual-coil / quack).
+const MAX_TAPS: usize = 12;
+
+/// Normalize invalid off-thread sample rates to 48 kHz while accepting 8..=192 kHz.
+fn sane_sr(sr: f32) -> f32 {
+    if sr.is_finite() && (8_000.0..=192_000.0).contains(&sr) {
+        sr
+    } else {
+        48_000.0
+    }
+}
+
+/// True when an explicit pickup or nonzero palm mute activates the enhanced guitar path.
+#[inline]
+fn is_enhanced(p: &PluckedParams) -> bool {
+    p.pickup != PickupKind::Auto || unit(p.palm_mute) > 0.0
+}
+
+/// Spatial tap layout for an explicit pickup along the travelling-wave delay line.
+#[derive(Clone, Copy)]
+enum PickupLayout {
+    /// Single magnetic coil: `D(p, w)`.
+    Single { p: f32, w: f32 },
+    /// Two magnetic coils summed in phase: `0.5 * (D(p - d/2, w) + D(p + d/2, w))`.
+    Dual { p: f32, w: f32, d: f32 },
+    /// Two distinct parallel coils mixed with signed weights.
+    Quack {
+        p1: f32,
+        w1: f32,
+        m1: f32,
+        p2: f32,
+        w2: f32,
+        m2: f32,
+    },
+    /// Short bridge stress difference: `Y(0) - rho * Y(p)`.
+    Bridge { p: f32 },
+}
+
+/// Spatial aperture and loaded RLC electrical response for one explicit pickup.
+#[derive(Clone, Copy)]
+struct PickupSpec {
+    layout: PickupLayout,
+    rho: f32,
+    fc: f32,
+    q: f32,
+    hp_hz: f32,
+    trim_db: f32,
+}
+
+/// Select the pickup model by exhaustive match; `Auto` returns `None` for the legacy material path.
+fn pickup_spec(kind: PickupKind) -> Option<PickupSpec> {
+    match kind {
+        PickupKind::Auto => None,
+        PickupKind::SingleCoilNeck => Some(PickupSpec {
+            layout: PickupLayout::Single { p: 0.248, w: 0.009 },
+            rho: 0.95,
+            fc: 3_450.0,
+            q: 1.42,
+            hp_hz: 38.0,
+            trim_db: -0.3,
+        }),
+        PickupKind::SingleCoilBridge => Some(PickupSpec {
+            layout: PickupLayout::Single { p: 0.104, w: 0.008 },
+            rho: 0.94,
+            fc: 4_660.0,
+            q: 1.62,
+            hp_hz: 52.0,
+            trim_db: 0.3,
+        }),
+        PickupKind::SingleCoilQuack => Some(PickupSpec {
+            layout: PickupLayout::Quack {
+                p1: 0.292,
+                w1: 0.010,
+                m1: 0.68,
+                p2: 0.136,
+                w2: 0.009,
+                m2: -0.32,
+            },
+            rho: 0.96,
+            fc: 4_050.0,
+            q: 1.48,
+            hp_hz: 55.0,
+            trim_db: -0.4,
+        }),
+        PickupKind::P90 => Some(PickupSpec {
+            layout: PickupLayout::Single { p: 0.184, w: 0.036 },
+            rho: 0.93,
+            fc: 2_920.0,
+            q: 1.32,
+            hp_hz: 41.0,
+            trim_db: 0.7,
+        }),
+        PickupKind::HumbuckerNeck => Some(PickupSpec {
+            layout: PickupLayout::Dual {
+                p: 0.238,
+                w: 0.018,
+                d: 0.041,
+            },
+            rho: 0.97,
+            fc: 2_240.0,
+            q: 1.10,
+            hp_hz: 34.0,
+            trim_db: 0.9,
+        }),
+        PickupKind::HumbuckerBridge => Some(PickupSpec {
+            layout: PickupLayout::Dual {
+                p: 0.121,
+                w: 0.017,
+                d: 0.036,
+            },
+            rho: 0.96,
+            fc: 2_860.0,
+            q: 1.22,
+            hp_hz: 44.0,
+            trim_db: 1.2,
+        }),
+        PickupKind::Active => Some(PickupSpec {
+            layout: PickupLayout::Dual {
+                p: 0.109,
+                w: 0.012,
+                d: 0.026,
+            },
+            rho: 0.92,
+            fc: 5_220.0,
+            q: 0.86,
+            hp_hz: 71.0,
+            trim_db: 1.5,
+        }),
+        PickupKind::Piezo => Some(PickupSpec {
+            layout: PickupLayout::Bridge { p: 0.018 },
+            rho: 0.62,
+            fc: 10_300.0,
+            q: 0.78,
+            hp_hz: 82.0,
+            trim_db: -0.6,
+        }),
+    }
+}
+
+impl PickupSpec {
+    /// Expand the pickup aperture and coil layout into weighted `(period_fraction, gain)` taps.
+    fn spatial_taps(&self) -> ([(f32, f32); MAX_TAPS], usize) {
+        let mut out = [(0.0f32, 0.0f32); MAX_TAPS];
+        let mut n = 0usize;
+        let mut push_aperture = |u: f32, w: f32, weight: f32| {
+            if w == 0.0 {
+                out[n] = (u, weight);
+                n += 1;
+            } else {
+                let half = 0.5 * w;
+                out[n] = (u - half, 0.25 * weight);
+                out[n + 1] = (u, 0.50 * weight);
+                out[n + 2] = (u + half, 0.25 * weight);
+                n += 3;
+            }
+        };
+        let rho = self.rho;
+        let mut push_coil = |p: f32, w: f32, weight: f32| {
+            push_aperture(0.20 - 0.5 * p, w, weight);
+            push_aperture(0.20 + 0.5 * p, w, -rho * weight);
+        };
+        match self.layout {
+            PickupLayout::Single { p, w } => push_coil(p, w, 1.0),
+            PickupLayout::Dual { p, w, d } => {
+                let half = 0.5 * d;
+                push_coil(p - half, w, 0.5);
+                push_coil(p + half, w, 0.5);
+            }
+            PickupLayout::Quack {
+                p1,
+                w1,
+                m1,
+                p2,
+                w2,
+                m2,
+            } => {
+                push_coil(p1, w1, m1);
+                push_coil(p2, w2, m2);
+            }
+            PickupLayout::Bridge { p } => {
+                out[0] = (0.0, 1.0);
+                out[1] = (p, -rho);
+                n = 2;
+            }
+        }
+        (out, n)
+    }
+
+    /// Build the loaded second-order coil SVF coefficients, clamping cutoff to `[5, 0.42 * sr]`.
+    fn coil_coef(&self, sr: f32) -> SvfCoef {
+        SvfCoef::new(self.fc.clamp(5.0, 0.42 * sr), self.q, sr)
+    }
+
+    /// Build the one-pole pickup high-pass coefficient for this sample rate.
+    fn hp_coef(&self, sr: f32) -> f32 {
+        if self.hp_hz > 0.0 {
+            OnePole::coef(sr, self.hp_hz)
+        } else {
+            0.0
+        }
+    }
+}
+
+/// Evaluate the weighted spatial taps for one waveguide plane at the instantaneous period.
+#[inline]
+fn sense_line(line: &Line, at: usize, period: f32, taps: &[(f32, f32)]) -> f32 {
+    let mut sum = 0.0;
+    for &(u, weight) in taps {
+        sum += weight * line.tap(at, period * u);
+    }
+    sum
+}
+
+/// Complex product of two real-imaginary pairs, avoiding any external complex crate.
+#[inline]
+fn cmul(a: (f64, f64), b: (f64, f64)) -> (f64, f64) {
+    (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0)
+}
 
 /// What sets one kind of string apart from another.
 struct Material {
@@ -131,8 +349,24 @@ pub struct PluckedVoice {
     now: Settings,
     pluck: Pluck,
     rng: Rng,
+    /// Separate RNG for pick-angle chirp/scrape so Auto/0 stays bit-deterministic.
+    contact_rng: Rng,
     tone: [Svf; 2],
+    /// Loaded second-order coil SVFs per stereo channel for explicit pickups.
+    coil: [Svf; 2],
+    /// Fixed per-note coil SVF coefficients prepared on `start`.
+    coil_coef: SvfCoef,
+    /// Per-channel pickup high-pass filter states for explicit pickups.
+    pickup_hp: [OnePole; 2],
+    /// Per-note pickup high-pass coefficient prepared on `start`.
+    pickup_hp_coef: f32,
+    /// Pre-expanded spatial taps `(period_fraction, weight)` for the active explicit pickup.
+    taps: [(f32, f32); MAX_TAPS],
+    /// Number of valid entries in `taps`.
+    tap_count: usize,
     hands: Hands,
+    /// Independent pick-angle chirp/scrape and low-string fret-buzz burst.
+    contact: Contact,
     vel: f32,
     /// Share of the pluck that sets the second plane moving.
     second_plane: f32,
@@ -141,6 +375,8 @@ pub struct PluckedVoice {
     off: f32,
     /// How sharp the stretched string starts, in semitones. Settles within a fifth of a second.
     stretch: f32,
+    /// Slight sharp palm-contact transient in semitones, decaying over 22 ms.
+    palm_sharp: f32,
     /// Coefficient of the stiffness filters for this note.
     stiff: f32,
     /// 0 ringing freely ..= 1 damped.
@@ -162,6 +398,7 @@ impl VoiceCore for PluckedVoice {
     }
 
     fn new(sr: f32) -> Self {
+        let sr = sane_sr(sr);
         let longest = (sr / key_hz(LOWEST_KEY)) as usize + 8;
         Self {
             sr,
@@ -170,13 +407,22 @@ impl VoiceCore for PluckedVoice {
             now: Settings::default(),
             pluck: Pluck::default(),
             rng: Rng::new(1),
+            contact_rng: Rng::new(1),
             tone: Default::default(),
+            coil: Default::default(),
+            coil_coef: SvfCoef::default(),
+            pickup_hp: Default::default(),
+            pickup_hp_coef: 0.0,
+            taps: [(0.0, 0.0); MAX_TAPS],
+            tap_count: 0,
             hands: Hands::default(),
+            contact: Contact::default(),
             vel: 0.0,
             second_plane: 0.35,
             key: 60.0,
             off: 0.0,
             stretch: 0.0,
+            palm_sharp: 0.0,
             stiff: 0.0,
             damped: 0.0,
             released: false,
@@ -188,8 +434,12 @@ impl VoiceCore for PluckedVoice {
 
     fn start(&mut self, p: &PluckedParams, key: f32, vel: f32, seed: u32) {
         self.rng = Rng::new(seed);
+        self.contact_rng = Rng::new((seed ^ 0x6d2b_79f5) | 1);
         self.lines.iter_mut().for_each(Line::clear);
         self.tone = Default::default();
+        self.coil = Default::default();
+        self.pickup_hp = Default::default();
+        self.contact = Contact::default();
         self.vel = unit(vel);
         self.second_plane = 0.35 + 0.08 * self.rng.bipolar();
         self.key = or(key, 60.0).clamp(0.0, 140.0);
@@ -200,6 +450,30 @@ impl VoiceCore for PluckedVoice {
         let period = self.sr / key_hz(self.key.max(LOWEST_KEY));
         self.stiff = -mat.stiff * unit((period - 40.0) / (400.0 * mat.stiff + 1.0));
         self.hands.pick(unit(p.attack), self.vel, self.sr);
+
+        let enhanced = is_enhanced(p);
+        let m = unit(p.palm_mute);
+        if enhanced {
+            // Make headroom for the enhanced pick chirp/scrape burst without altering Auto/0.
+            self.hands.scale_level(0.70);
+            self.palm_sharp = 0.035 * m * self.vel;
+            self.contact
+                .start(p, self.key, self.vel, self.sr, &mut self.contact_rng);
+        } else {
+            self.palm_sharp = 0.0;
+        }
+        if let Some(spec) = pickup_spec(p.pickup) {
+            let (taps, count) = spec.spatial_taps();
+            self.taps = taps;
+            self.tap_count = count;
+            self.coil_coef = spec.coil_coef(self.sr);
+            self.pickup_hp_coef = spec.hp_coef(self.sr);
+        } else {
+            self.tap_count = 0;
+            self.coil_coef = SvfCoef::default();
+            self.pickup_hp_coef = 0.0;
+        }
+
         self.damped = 0.0;
         self.released = false;
         self.fade = 1.0;
@@ -218,6 +492,7 @@ impl VoiceCore for PluckedVoice {
         if frames == 0 {
             return true;
         }
+        let enhanced = is_enhanced(p);
         let mat = material(p);
         let secs = frames as f32 / self.sr;
         let stretch = (4.0 * (unit(m.sustain) - 0.5)).exp2();
@@ -225,6 +500,9 @@ impl VoiceCore for PluckedVoice {
         self.key = or(m.key_end, self.key);
         let fall = (-secs / 0.06).exp();
         self.stretch *= fall;
+        if enhanced {
+            self.palm_sharp *= (-secs / 0.022).exp();
+        }
         if self.key < mat.wound_below {
             let slide = (self.key - or(m.key, self.key)).abs() / secs;
             self.hands.slide(slide, secs, self.sr);
@@ -233,7 +511,11 @@ impl VoiceCore for PluckedVoice {
             self.damped += (1.0 - self.damped) * (1.0 - (-secs / 0.01).exp());
         }
 
-        let target = self.settings(p, m, &mat, stretch, release_secs);
+        let target = if enhanced {
+            self.settings_enhanced(p, m, &mat, stretch, release_secs)
+        } else {
+            self.settings(p, m, &mat, stretch, release_secs)
+        };
         if self.fresh {
             self.now = target;
             self.pluck = Pluck::new(
@@ -243,47 +525,124 @@ impl VoiceCore for PluckedVoice {
                 self.vel,
                 self.key,
                 self.sr,
+                (self.lines[0].mask - 2) as f32,
                 &mut self.rng,
             );
             self.fresh = false;
         }
         let step = self.now.step_towards(&target, frames);
 
-        let tone = SvfCoef::new(
-            self.tone_hz(&mat, unit(m.tone)),
-            0.6 + 0.35 * mat.pickup.1,
-            self.sr,
-        );
         let fade = if self.released {
             (-6.91 / (2.0 * release_secs * self.sr)).exp()
         } else {
             1.0
         };
 
+        if !enhanced {
+            // Preserve the exact legacy Auto/0 execution path bit-for-bit.
+            let tone = SvfCoef::new(
+                self.tone_hz(&mat, unit(m.tone)),
+                0.6 + 0.35 * mat.pickup.1,
+                self.sr,
+            );
+            let mut peak = 0.0f32;
+            for (a, b) in l.iter_mut().zip(r.iter_mut()) {
+                self.now.advance(&step);
+                let hit = self.pluck.tick(&mut self.rng);
+                let s = &self.now;
+                let first = self.lines[0].tick(self.at, hit, s, 0, self.stiff);
+                let second = self.lines[1].tick(self.at, hit * self.second_plane, s, 1, self.stiff);
+                let picked = first - mat.pickup.1 * self.lines[0].tap(self.at, s.tap);
+                self.at = self.at.wrapping_add(1);
+
+                let string = picked + second;
+                let (left, right) = (string + mat.width * second, string - mat.width * second);
+                self.fade *= fade;
+                let noise = self.hands.tick(&mut self.rng);
+                *a = WARMTH * soft_limit(self.tone[0].tick(&tone, left).low / WARMTH) * self.fade
+                    + noise;
+                *b = WARMTH * soft_limit(self.tone[1].tick(&tone, right).low / WARMTH) * self.fade
+                    + noise;
+                peak = peak.max(a.abs()).max(b.abs());
+            }
+
+            if !peak.is_finite() || !l[frames - 1].is_finite() || !r[frames - 1].is_finite() {
+                l.fill(0.0);
+                r.fill(0.0);
+                return false;
+            }
+            self.pluck.rest();
+            self.hands.rest();
+            self.heard = peak.max(self.heard * (-secs / 0.03).exp());
+            return self.heard > SILENCE;
+        }
+
+        // Enhanced path: explicit pickups and/or palm mute with per-frame finite guards.
+        let explicit = p.pickup != PickupKind::Auto;
+        let tone = if explicit {
+            SvfCoef::new(self.explicit_tone_hz(unit(m.tone)), 0.68, self.sr)
+        } else {
+            SvfCoef::new(
+                self.tone_hz(&mat, unit(m.tone)),
+                0.6 + 0.35 * mat.pickup.1,
+                self.sr,
+            )
+        };
+        let taps = &self.taps[..self.tap_count];
         let mut peak = 0.0f32;
+        let mut nonfinite = false;
+
         for (a, b) in l.iter_mut().zip(r.iter_mut()) {
             self.now.advance(&step);
             let hit = self.pluck.tick(&mut self.rng);
             let s = &self.now;
             let first = self.lines[0].tick(self.at, hit, s, 0, self.stiff);
             let second = self.lines[1].tick(self.at, hit * self.second_plane, s, 1, self.stiff);
-            let picked = first - mat.pickup.1 * self.lines[0].tap(self.at, s.tap);
+            let contact = self.contact.tick(first, self.sr, &mut self.contact_rng);
+
+            let (left, right) = if explicit {
+                let u = sense_line(&self.lines[0], self.at, s.period, taps);
+                let v2 = sense_line(&self.lines[1], self.at, s.period, taps);
+                let l_in = u + (1.0 + mat.width) * v2 + contact;
+                let r_in = u + (1.0 - mat.width) * v2 + contact;
+                let l_hp = self.pickup_hp[0].high(l_in, self.pickup_hp_coef);
+                let r_hp = self.pickup_hp[1].high(r_in, self.pickup_hp_coef);
+                (
+                    self.coil[0].tick(&self.coil_coef, l_hp).low,
+                    self.coil[1].tick(&self.coil_coef, r_hp).low,
+                )
+            } else {
+                let picked = first - mat.pickup.1 * self.lines[0].tap(self.at, s.tap);
+                let string = picked + second;
+                (
+                    string + mat.width * second + contact,
+                    string - mat.width * second + contact,
+                )
+            };
             self.at = self.at.wrapping_add(1);
 
-            let string = picked + second;
-            let (left, right) = (string + mat.width * second, string - mat.width * second);
             self.fade *= fade;
             let noise = self.hands.tick(&mut self.rng);
-            *a = WARMTH * soft_limit(self.tone[0].tick(&tone, left).low / WARMTH) * self.fade
-                + noise;
-            *b = WARMTH * soft_limit(self.tone[1].tick(&tone, right).low / WARMTH) * self.fade
-                + noise;
-            peak = peak.max(a.abs()).max(b.abs());
+            let out_l =
+                WARMTH * soft_limit(self.tone[0].tick(&tone, left).low / WARMTH) * self.fade
+                    + noise;
+            let out_r =
+                WARMTH * soft_limit(self.tone[1].tick(&tone, right).low / WARMTH) * self.fade
+                    + noise;
+            if !out_l.is_finite() || !out_r.is_finite() {
+                nonfinite = true;
+            }
+            *a = out_l;
+            *b = out_r;
+            peak = peak.max(out_l.abs()).max(out_r.abs());
         }
+        // Snap settings to target after the last frame to prevent long-run accumulation drift.
+        self.now = target;
 
-        if !peak.is_finite() || !l[frames - 1].is_finite() || !r[frames - 1].is_finite() {
+        if nonfinite || !peak.is_finite() {
             l.fill(0.0);
             r.fill(0.0);
+            self.reset_histories();
             return false;
         }
         self.pluck.rest();
@@ -294,7 +653,21 @@ impl VoiceCore for PluckedVoice {
 }
 
 impl PluckedVoice {
-    /// Loop settings that give this pitch and these ring times.
+    /// Reset every filter and waveguide history in place when a non-finite sample is caught.
+    fn reset_histories(&mut self) {
+        self.lines.iter_mut().for_each(Line::clear);
+        self.tone = Default::default();
+        self.coil = Default::default();
+        self.pickup_hp = Default::default();
+        self.hands = Hands::default();
+        self.contact = Contact::default();
+        self.pluck = Pluck::default();
+        self.pluck.done = true;
+        self.heard = 0.0;
+        self.fade = 0.0;
+    }
+
+    /// Loop settings that give this pitch and these ring times on the legacy Auto/0 path.
     fn settings(
         &self,
         p: &PluckedParams,
@@ -331,6 +704,63 @@ impl PluckedVoice {
             gain: [gain(ring * 0.85), gain(ring * 1.5)],
             loss,
             tap: (period * mat.pickup.0).max(1.0),
+            period,
+        }
+    }
+
+    /// Loop settings for enhanced pickups and palm mute with exact phase-lag and loss accounting.
+    fn settings_enhanced(
+        &self,
+        p: &PluckedParams,
+        mods: &VoiceMods,
+        mat: &Material,
+        stretch: f32,
+        release_secs: f32,
+    ) -> Settings {
+        let m = unit(p.palm_mute);
+        let key = self.key + self.off + self.stretch * (1.0 - 0.55 * m) + self.palm_sharp;
+        let lowest_hz = key_hz(LOWEST_KEY);
+        let hz = key_hz(key.clamp(LOWEST_KEY, 160.0)).clamp(lowest_hz, self.sr / 7.0);
+        let period = self.sr / hz;
+        let decay = or(p.decay_secs, 5.0).clamp(0.05, 60.0) * stretch;
+        let ring = (decay * (-(self.key - 57.0) / 30.0).exp2()).clamp(1e-4, 60.0);
+        let bright = (decay * mat.bright_ring * (2.5 * (unit(mods.tone) - 0.5)).exp2()).max(1e-4);
+        let damping = self.damped / (2.0 * release_secs.max(1e-4));
+
+        // Palm contact increases both broad loop decay and high-frequency damping.
+        let u = m * m.sqrt();
+        let mute_rate = 3.6 * u;
+        let hf_rate = 8.0 * m + 17.0 * m * m;
+        let loss = loss_for(1.0 / bright + 8.0 * damping + hf_rate, hz, self.sr);
+
+        let w = TAU * hz / self.sr;
+        let (sin, cos) = w.sin_cos();
+        let half_sin = (0.5 * w).sin();
+        let one_minus_loss = 1.0 - loss;
+        let lag_loss = (loss * sin).atan2(1.0 - loss * cos) / w;
+        let kept = one_minus_loss
+            / (one_minus_loss * one_minus_loss + 4.0 * loss * half_sin * half_sin).sqrt();
+        let deep = unit(1.25 * mat.deep_hz / hz - 0.25);
+        // A bridge piezo strongly boosts upper partials, so stiff low strings track a slightly higher partial.
+        let piezo_bias = if p.pickup == PickupKind::Piezo {
+            3.0 * (1.0 - m)
+        } else {
+            0.0
+        };
+        let partial = 1.0 + (6.0 + piezo_bias) * deep;
+        let lag = lag_loss + STIFFENERS as f32 * hold_up(self.stiff, partial * w);
+        let gain = |r: f32| {
+            ((-6.91 * (1.0 / r + damping + mute_rate) / hz).exp() / kept.max(1e-6)).min(0.9998)
+        };
+
+        let max_delay = (self.lines[0].mask - 4) as f32;
+        let delay = |cents: f32| (period * (-cents / 1200.0f32).exp2() - lag).clamp(3.0, max_delay);
+        Settings {
+            delay: [delay(-0.2), delay(0.8)],
+            gain: [gain(ring * 0.85), gain(ring * 1.5)],
+            loss,
+            tap: (period * mat.pickup.0).max(1.0),
+            period,
         }
     }
 
@@ -338,6 +768,12 @@ impl PluckedVoice {
         // Follow the pitch a little so high notes are not muffled.
         let track = ((self.key - 52.0) / 36.0).max(0.0).exp2();
         (mat.tone_hz * (3.6 * (tone - 0.5)).exp2() * track).clamp(200.0, 0.42 * self.sr)
+    }
+
+    /// Separate gentle Tone cutoff for explicit pickups so the legacy 3.2 kHz LP is not stacked on the coil.
+    fn explicit_tone_hz(&self, tone: f32) -> f32 {
+        let track = ((self.key - 64.0) / 60.0).max(0.0).exp2();
+        (11_500.0 * (3.25 * (tone - 0.5)).exp2() * track).clamp(200.0, 0.42 * self.sr)
     }
 }
 
@@ -375,6 +811,8 @@ struct Settings {
     gain: [f32; 2],
     loss: f32,
     tap: f32,
+    /// Instantaneous round-trip period in samples for proportional pickup taps.
+    period: f32,
 }
 
 impl Settings {
@@ -386,6 +824,7 @@ impl Settings {
             gain: [d(self.gain[0], to.gain[0]), d(self.gain[1], to.gain[1])],
             loss: d(self.loss, to.loss),
             tap: d(self.tap, to.tap),
+            period: d(self.period, to.period),
         }
     }
 
@@ -397,6 +836,7 @@ impl Settings {
         }
         self.loss += s.loss;
         self.tap += s.tap;
+        self.period += s.period;
     }
 }
 
@@ -510,6 +950,7 @@ struct Pluck {
 }
 
 impl Pluck {
+    #[allow(clippy::too_many_arguments)]
     fn new(
         p: &PluckedParams,
         mat: &Material,
@@ -517,37 +958,69 @@ impl Pluck {
         vel: f32,
         key: f32,
         sr: f32,
+        max_tap: f32,
         rng: &mut Rng,
     ) -> Self {
-        let hz = key_hz(key.max(LOWEST_KEY)).min(sr / 7.0);
+        let hz = key_hz(key.clamp(LOWEST_KEY, 160.0)).min(sr / 7.0);
         let period = sr / hz;
         let attack = unit(p.attack);
-        // Harder plucks are shorter and therefore brighter.
-        let edge = unit(0.68 * attack + 0.5 * vel - 0.08) + 0.35 * (tone - 0.5);
+        let m = unit(p.palm_mute);
+        // Harder plucks and palm-muted attacks are shorter and brighter at the onset.
+        let edge0 = unit(0.68 * attack + 0.5 * vel - 0.08) + 0.35 * (tone - 0.5);
+        let edge = if m > 0.0 {
+            edge0 + m * (0.10 + 0.07 * vel)
+        } else {
+            edge0
+        };
         let ms = mat.soft_pluck_ms * 0.05f32.powf(edge) * (1.0 + 0.1 * rng.bipolar());
         let width = (ms * sr / 1000.0).min(0.7 * period).max(3.0);
         let place = (0.05 + 0.45 * unit(p.pick_position)) * (1.0 + 0.04 * rng.bipolar());
-        let corner = hz * mat.edge * (1.4 + 3.2 * unit(edge));
+        let corner = if m > 0.0 {
+            hz * mat.edge * (1.4 + 3.2 * unit(edge)) * (1.0 + 0.22 * m)
+        } else {
+            hz * mat.edge * (1.4 + 3.2 * unit(edge))
+        };
 
         // Work out how loud this pulse makes the first partials, so that every string, position and
         // touch starts at the same level and only velocity decides loudness.
-        let (width_secs, pickup) = (width / sr, mat.pickup);
-        let energy: f32 = (1..=24)
-            .map(|n| {
-                let f = n as f32 * hz;
-                let slope = 1.0 / (1.0 + (f / corner) * (f / corner)).sqrt();
-                let comb = 2.0 * (PI * n as f32 * place).sin();
-                let heard = 1.0 - pickup.1 * (TAU * n as f32 * pickup.0).cos();
-                let a = pulse_spectrum(f * width_secs) * slope * comb * heard;
-                a * a
-            })
-            .sum();
+        let width_secs = width / sr;
         // Equal power on high notes sounds louder, so ease them back.
         let balance = (-(key - 52.0) / 120.0).exp2().clamp(0.5, 1.2);
         let loudness = 0.135 * mat.level * balance * (0.03 + 0.97 * vel.powf(1.25));
-        let scale = loudness / (0.5 * energy).sqrt().max(0.05);
-        // A pulse of area A sets every partial to 2A / period.
-        let area = scale * period * 0.5;
+        let scale = if let Some(spec) = pickup_spec(p.pickup) {
+            let (taps, count) = spec.spatial_taps();
+            explicit_pickup_scale(
+                &spec,
+                &taps[..count],
+                hz,
+                period,
+                max_tap,
+                width_secs,
+                corner,
+                place,
+                sr,
+                loudness,
+            )
+        } else {
+            let pickup = mat.pickup;
+            let energy: f32 = (1..=24)
+                .map(|n| {
+                    let f = n as f32 * hz;
+                    let slope = 1.0 / (1.0 + (f / corner) * (f / corner)).sqrt();
+                    let comb = 2.0 * (PI * n as f32 * place).sin();
+                    let heard = 1.0 - pickup.1 * (TAU * n as f32 * pickup.0).cos();
+                    let a = pulse_spectrum(f * width_secs) * slope * comb * heard;
+                    a * a
+                })
+                .sum();
+            loudness / (0.5 * energy).sqrt().max(0.05)
+        };
+        // A pulse of area A sets every partial to 2A / period; palm mute adds a crisp onset lift once.
+        let area = if m > 0.0 {
+            scale * period * 0.5 * (1.0 + 0.06 * m)
+        } else {
+            scale * period * 0.5
+        };
         let fall = (0.0015 + 0.0025 * (1.0 - attack)) * sr;
         Self {
             age: 0.0,
@@ -634,6 +1107,11 @@ impl Hands {
         self.make(level, 1_400.0 + 2_600.0 * attack, 0.000_3, 0.012, sr);
     }
 
+    /// Scale the initial pick click level on enhanced paths without altering Auto/0.
+    fn scale_level(&mut self, factor: f32) {
+        self.level *= factor;
+    }
+
     /// The finger that held the note comes off.
     fn lift(&mut self, wound: bool, vel: f32, sr: f32) {
         let level = if wound { 0.008 } else { 0.004 } * (0.3 + 0.7 * vel);
@@ -680,6 +1158,227 @@ impl Hands {
             (self.level, self.now, self.top, self.floor) = (0.0, 0.0, 0.0, 0.0);
         }
     }
+}
+
+/// Velocity-sensitive pick-angle chirp/scrape and low-string fret-buzz burst for enhanced starts.
+#[derive(Clone, Copy, Default)]
+struct Contact {
+    /// Remaining samples for the 18 ms pick chirp and scrape burst.
+    chirp_left: usize,
+    chirp_gain: f32,
+    phase: f32,
+    f0: f32,
+    f1: f32,
+    h: f32,
+    h_decay: f32,
+    rise_rem: f32,
+    rise_mul: f32,
+    decay_env: f32,
+    decay_mul: f32,
+    scrape_hp: OnePole,
+    scrape_lp: OnePole,
+    scrape_hp_coef: f32,
+    scrape_lp_coef: f32,
+    /// Remaining samples for the 65 ms feed-forward fret-buzz readout.
+    buzz_left: usize,
+    b0: f32,
+    buzz_env: f32,
+    buzz_mul: f32,
+    buzz_hp: OnePole,
+    buzz_lp: OnePole,
+    buzz_hp_coef: f32,
+    buzz_lp_coef: f32,
+}
+
+impl Contact {
+    /// Prepare a fresh contact burst on a genuine enhanced note attack.
+    fn start(&mut self, p: &PluckedParams, start_key: f32, vel: f32, sr: f32, rng: &mut Rng) {
+        *self = Self::default();
+        let a = unit(p.attack);
+        let v = unit(vel);
+        let m = unit(p.palm_mute);
+
+        // Pick angle, chirp pitch glide, envelope multipliers and scrape band filters.
+        let theta = unit(0.18 + 0.55 * a + 0.20 * v + 0.07 * rng.bipolar());
+        let f0 = (1_600.0 + 3_600.0 * theta + 600.0 * v).min(0.36 * sr);
+        self.chirp_left = (0.018 * sr).round() as usize;
+        self.chirp_gain = (0.002 + 0.012 * theta) * v * v * (1.0 + 0.18 * m);
+        self.phase = 0.0;
+        self.f0 = f0;
+        self.f1 = 0.42 * f0;
+        self.h = 1.0;
+        self.h_decay = (-1.0 / (0.0024 * sr)).exp();
+        self.rise_rem = 1.0;
+        self.rise_mul = (-1.0 / (0.000_22 * sr)).exp();
+        self.decay_env = 1.0;
+        self.decay_mul = (-1.0 / ((0.001_6 + 0.001_4 * theta) * sr)).exp();
+        self.scrape_hp_coef = OnePole::coef(sr, 1_350.0);
+        self.scrape_lp_coef = OnePole::coef(sr, 7_200.0f32.min(0.39 * sr));
+
+        // Fret buzz applies only to steel and round-wound bass on hard low-string attacks.
+        let buzz_material = matches!(
+            p.material,
+            StringMaterial::Steel | StringMaterial::BassRound
+        );
+        let b0 = if buzz_material {
+            smoothstep((v - 0.72) / 0.28) * unit((57.0 - start_key) / 17.0) * (1.0 - 0.5 * m)
+        } else {
+            0.0
+        };
+        if b0 > 0.0 {
+            self.b0 = b0;
+            self.buzz_left = (0.065 * sr).round() as usize;
+            self.buzz_env = 1.0;
+            self.buzz_mul = (-1.0 / (0.021 * sr)).exp();
+            self.buzz_hp_coef = OnePole::coef(sr, 850.0);
+            self.buzz_lp_coef = OnePole::coef(sr, 5_200.0);
+        }
+    }
+
+    /// Advance pick chirp and fret buzz by one sample, returning `(chirp, buzz)`.
+    #[inline]
+    fn tick_parts(&mut self, first: f32, sr: f32, rng: &mut Rng) -> (f32, f32) {
+        let chirp = if self.chirp_left > 0 {
+            self.chirp_left = self.chirp_left.saturating_sub(1);
+            self.phase = (self.phase + (self.f1 + (self.f0 - self.f1) * self.h) / sr).fract();
+            self.h = flush(self.h * self.h_decay);
+            let env = (1.0 - self.rise_rem) * self.decay_env;
+            self.rise_rem = flush(self.rise_rem * self.rise_mul);
+            self.decay_env = flush(self.decay_env * self.decay_mul);
+            let raw = rng.bipolar();
+            let scrape = self.scrape_lp.low(
+                self.scrape_hp.high(raw, self.scrape_hp_coef),
+                self.scrape_lp_coef,
+            );
+            let out = self.chirp_gain * env * (0.42 * sin_turn(self.phase) + 0.58 * scrape);
+            if self.chirp_left == 0 {
+                self.scrape_hp = OnePole::default();
+                self.scrape_lp = OnePole::default();
+                self.h = 0.0;
+                self.rise_rem = 0.0;
+                self.decay_env = 0.0;
+            }
+            out
+        } else {
+            0.0
+        };
+
+        let buzz = if self.buzz_left > 0 {
+            self.buzz_left = self.buzz_left.saturating_sub(1);
+            let q = (first - (0.12 - 0.045 * self.b0)).max(0.0);
+            let z = q * q / (0.06 + q);
+            let hp = self.buzz_hp.high(z, self.buzz_hp_coef);
+            let lp = self.buzz_lp.low(hp, self.buzz_lp_coef);
+            let out = 0.036 * self.b0 * self.buzz_env * lp;
+            self.buzz_env = flush(self.buzz_env * self.buzz_mul);
+            if self.buzz_left == 0 {
+                self.buzz_hp = OnePole::default();
+                self.buzz_lp = OnePole::default();
+                self.buzz_env = 0.0;
+            }
+            out
+        } else {
+            0.0
+        };
+
+        (chirp, buzz)
+    }
+
+    /// Combined contact sample added ahead of pickup electrical filtering.
+    #[inline]
+    fn tick(&mut self, first: f32, sr: f32, rng: &mut Rng) -> f32 {
+        let (chirp, buzz) = self.tick_parts(first, sr, rng);
+        chirp + buzz
+    }
+}
+
+/// Normalize explicit pickup excitation energy via rotating complex phasors for partials `1..=24`.
+#[allow(clippy::too_many_arguments)]
+fn explicit_pickup_scale(
+    spec: &PickupSpec,
+    taps: &[(f32, f32)],
+    hz: f32,
+    period: f32,
+    max_tap: f32,
+    width_secs: f32,
+    corner: f32,
+    place: f32,
+    sr: f32,
+    loudness: f32,
+) -> f32 {
+    let w1 = std::f64::consts::TAU * hz as f64 / sr as f64;
+    let (s1, c1) = (-w1).sin_cos();
+    let step1 = (c1, s1);
+
+    // Precompute per-tap fractional weights and base rotation steps once per note.
+    let mut tap_q = [0.0f64; MAX_TAPS];
+    let mut step_j = [(1.0f64, 0.0f64); MAX_TAPS];
+    let mut rot_j = [(1.0f64, 0.0f64); MAX_TAPS];
+    for (k, &(u, _)) in taps.iter().enumerate() {
+        let dly = (period * u).clamp(0.0, max_tap);
+        let j = dly as usize;
+        tap_q[k] = (dly - j as f32) as f64;
+        let (sj, cj) = (-w1 * j as f64).sin_cos();
+        step_j[k] = (cj, sj);
+    }
+
+    let hp_a = spec.hp_coef(sr) as f64;
+    let hp_r = 1.0 - hp_a;
+    let fc = spec.fc.clamp(5.0, 0.42 * sr) as f64;
+    let tan_fc = (std::f64::consts::PI * fc / sr as f64).tan();
+    let inv_q = 1.0 / (spec.q.max(0.05) as f64);
+    let nyq_limit = 0.45 * sr;
+
+    let mut rot1 = (1.0f64, 0.0f64);
+    let mut e_pickup = 0.0f64;
+    let mut e_unity = 0.0f64;
+
+    for n in 1..=24usize {
+        let f = n as f32 * hz;
+        if f >= nyq_limit {
+            break;
+        }
+        rot1 = cmul(rot1, step1);
+
+        // Sum complex tap responses using exact linear-interpolation delay weights.
+        let (mut re, mut im) = (0.0f64, 0.0f64);
+        for (k, &(_, wt)) in taps.iter().enumerate() {
+            rot_j[k] = cmul(rot_j[k], step_j[k]);
+            let q = tap_q[k];
+            let interp = (1.0 - q + q * rot1.0, q * rot1.1);
+            let y = cmul(rot_j[k], interp);
+            let w = wt as f64;
+            re += w * y.0;
+            im += w * y.1;
+        }
+        let h_tap_sq = re * re + im * im;
+
+        // Exact squared magnitude of the one-pole pickup high-pass filter.
+        let h_hp_sq = if spec.hp_hz > 0.0 {
+            let s = (0.5 * n as f64 * w1).sin();
+            let s2 = 4.0 * s * s;
+            (hp_r * hp_r * s2) / (hp_a * hp_a + hp_r * s2).max(1e-30)
+        } else {
+            1.0
+        };
+
+        // Exact squared magnitude of the bilinear second-order coil low-pass filter.
+        let u = (std::f64::consts::PI * f as f64 / sr as f64).tan() / tan_fc;
+        let d1 = 1.0 - u * u;
+        let d2 = u * inv_q;
+        let h_lp_sq = 1.0 / (d1 * d1 + d2 * d2);
+
+        let slope = 1.0 / (1.0 + (f / corner) * (f / corner)).sqrt();
+        let comb = 2.0 * (PI * n as f32 * place).sin();
+        let base = (pulse_spectrum(f * width_secs) * slope * comb) as f64;
+        let base_sq = base * base;
+        e_unity += base_sq;
+        e_pickup += base_sq * h_tap_sq * h_hp_sq * h_lp_sq;
+    }
+
+    let raw = loudness * gain_of(spec.trim_db) / (0.5 * e_pickup as f32).sqrt().max(0.12);
+    let unity = loudness / (0.5 * e_unity as f32).sqrt().max(0.12);
+    raw.min(3.5 * unity)
 }
 
 const SMEARS: usize = 6;
@@ -781,6 +1480,10 @@ struct Wood {
     /// out and which would only use up headroom.
     still: [OnePole; 2],
     still_coef: f32,
+    /// Dedicated mono bridge low-shelf attenuation feeding open strings on enhanced paths.
+    bridge_pole: OnePole,
+    bridge_coef: f32,
+    enhanced: bool,
     open: Halo,
     along: f32,
     ringing: bool,
@@ -791,7 +1494,10 @@ const ALONG_SECS: f32 = 2.0;
 
 impl Wood {
     fn new(p: &PluckedParams, sr: f32) -> Self {
+        let sr = sane_sr(sr);
         let amount = unit(p.body);
+        let m = unit(p.palm_mute);
+        let enhanced = is_enhanced(p);
         let bass = matches!(
             p.material,
             StringMaterial::BassFlat | StringMaterial::BassRound
@@ -836,17 +1542,37 @@ impl Wood {
                 pan: spread * (i as f32 / 2.5 - 1.0),
             }),
         );
+        let ring_secs = if enhanced {
+            ALONG_SECS * (1.0 - 0.88 * m)
+        } else {
+            ALONG_SECS
+        };
         for i in 0..strings.len() {
-            open.let_ring(i, ALONG_SECS);
+            open.let_ring(i, ring_secs);
         }
+        // Players rest their hands on the bass strings they do not play.
+        let base = if bass { 0.03 } else { 0.06 + 0.2 * amount };
+        let along = if enhanced {
+            let couple = match p.pickup {
+                PickupKind::Auto => 1.0,
+                PickupKind::Piezo => 1.12,
+                _ => 0.82,
+            };
+            let mute_keep = 1.0 - 0.93 * m;
+            base * couple * mute_keep * mute_keep
+        } else {
+            base
+        };
         Self {
             body: build(scale),
             dry: dry * scale,
             still: Default::default(),
             still_coef: OnePole::coef(sr, 14.0),
+            bridge_pole: OnePole::default(),
+            bridge_coef: OnePole::coef(sr, 85.0),
+            enhanced,
             open,
-            // Players rest their hands on the bass strings they do not play.
-            along: if bass { 0.03 } else { 0.06 + 0.2 * amount },
+            along,
             ringing: false,
         }
     }
@@ -858,11 +1584,20 @@ impl Body for Wood {
     }
 
     fn process(&mut self, _tone: f32, _sustain: f32, l: &mut [f32], r: &mut [f32]) {
-        for (a, b) in l.iter_mut().zip(r) {
+        let n = l.len().min(r.len());
+        if n == 0 {
+            return;
+        }
+        for (a, b) in l[..n].iter_mut().zip(&mut r[..n]) {
             *a = self.still[0].high(*a, self.still_coef);
             *b = self.still[1].high(*b, self.still_coef);
             let bridge = 0.5 * (*a + *b);
-            let open = self.open.tick(bridge);
+            let drive = if self.enhanced {
+                bridge - 0.35 * self.bridge_pole.low(bridge, self.bridge_coef)
+            } else {
+                bridge
+            };
+            let open = self.open.tick(drive);
             let wood = self.body.tick(bridge + self.along * (open[0] + open[1]));
             *a = *a * self.dry + wood[0] + self.along * open[0];
             *b = *b * self.dry + wood[1] + self.along * open[1];
@@ -878,6 +1613,217 @@ impl Body for Wood {
         self.body.clear();
         self.open.clear();
         self.still = Default::default();
+        self.bridge_pole = OnePole::default();
         self.ringing = false;
+    }
+}
+
+/// Offline measurement probes exposing internal stages for integration tests without hot-path hooks.
+#[doc(hidden)]
+pub mod probe {
+    use super::*;
+
+    /// Return `(fc, q, hp_hz)` for an explicit pickup, or `None` for `Auto`.
+    pub fn pickup_electrical_params(pickup: PickupKind) -> Option<(f32, f32, f32)> {
+        pickup_spec(pickup).map(|s| (s.fc, s.q, s.hp_hz))
+    }
+
+    /// Return the exact spatial tap list `(period_fraction, weight)` for an explicit pickup.
+    pub fn pickup_spatial_taps(pickup: PickupKind) -> Vec<(f32, f32)> {
+        match pickup_spec(pickup) {
+            Some(spec) => {
+                let (taps, count) = spec.spatial_taps();
+                taps[..count].to_vec()
+            }
+            None => Vec::new(),
+        }
+    }
+
+    /// Drive a unit impulse through the exact production pickup electrical HP + coil SVF chain.
+    pub fn electrical_impulse_response(pickup: PickupKind, sr: f32, frames: usize) -> Vec<f32> {
+        let sr = sane_sr(sr);
+        let Some(spec) = pickup_spec(pickup) else {
+            return Vec::new();
+        };
+        let hp_coef = spec.hp_coef(sr);
+        let coil_coef = spec.coil_coef(sr);
+        let mut hp = OnePole::default();
+        let mut coil = Svf::default();
+        let mut out = vec![0.0f32; frames];
+        for (i, slot) in out.iter_mut().enumerate() {
+            let x = if i == 0 { 1.0 } else { 0.0 };
+            let y = hp.high(x, hp_coef);
+            *slot = coil.tick(&coil_coef, y).low;
+        }
+        out
+    }
+
+    /// Feed a raw signal directly into a production `Line` and evaluate `sense_line` at `period`.
+    pub fn spatial_read_signal(
+        pickup: PickupKind,
+        sr: f32,
+        period: f32,
+        signal: &[f32],
+    ) -> Vec<f32> {
+        let sr = sane_sr(sr);
+        let Some(spec) = pickup_spec(pickup) else {
+            return Vec::new();
+        };
+        let (taps, count) = spec.spatial_taps();
+        let longest = ((period.max(sr / key_hz(LOWEST_KEY))) as usize) + 8;
+        let mut line = Line::new(longest);
+        let mut out = vec![0.0f32; signal.len()];
+        for (at, (&x, y)) in signal.iter().zip(out.iter_mut()).enumerate() {
+            let idx = at & line.mask;
+            line.buf[idx] = x;
+            if idx < REPEAT {
+                line.buf[line.mask + 1 + idx] = x;
+            }
+            *y = sense_line(&line, at, period, &taps[..count]);
+        }
+        out
+    }
+
+    /// Render the isolated primary waveguide plane before pickup, noise and bridge return, and
+    /// return `(samples, 1/ring_0 + mute_rate)` for muted-pitch decay compensation.
+    pub fn isolated_primary_plane(
+        p: &PluckedParams,
+        tone: f32,
+        sustain: f32,
+        key: f32,
+        vel: f32,
+        sr: f32,
+        secs: f32,
+    ) -> (Vec<f32>, f32) {
+        let sr = sane_sr(sr);
+        let mut voice = PluckedVoice::new(sr);
+        voice.start(p, key, vel, 0x9E37_79B9);
+        let mat = material(p);
+        let enhanced = is_enhanced(p);
+        let stretch = (4.0 * (unit(sustain) - 0.5)).exp2();
+        let release_secs = mat.release_secs * stretch;
+        let m = unit(p.palm_mute);
+        let decay = or(p.decay_secs, 5.0).clamp(0.05, 60.0) * stretch;
+        let ring = (decay * (-(voice.key - 57.0) / 30.0).exp2()).clamp(1e-4, 60.0);
+        let ring0 = ring * 0.85;
+        let mute_rate = 3.6 * m * m.sqrt();
+        let mods = VoiceMods {
+            key: voice.key,
+            key_end: voice.key,
+            tone,
+            sustain,
+        };
+        let frames = (secs * sr).round() as usize;
+        let mut out = vec![0.0f32; frames];
+        for chunk in out.chunks_mut(crate::MAX_BLOCK) {
+            let n = chunk.len();
+            let block_secs = n as f32 / sr;
+            voice.stretch *= (-block_secs / 0.06).exp();
+            if enhanced {
+                voice.palm_sharp *= (-block_secs / 0.022).exp();
+            }
+            let target = if enhanced {
+                voice.settings_enhanced(p, &mods, &mat, stretch, release_secs)
+            } else {
+                voice.settings(p, &mods, &mat, stretch, release_secs)
+            };
+            if voice.fresh {
+                voice.now = target;
+                voice.pluck = Pluck::new(
+                    p,
+                    &mat,
+                    unit(tone),
+                    voice.vel,
+                    voice.key,
+                    sr,
+                    (voice.lines[0].mask - 2) as f32,
+                    &mut voice.rng,
+                );
+                voice.fresh = false;
+            }
+            let step = voice.now.step_towards(&target, n);
+            for slot in chunk.iter_mut() {
+                voice.now.advance(&step);
+                let hit = voice.pluck.tick(&mut voice.rng);
+                let s = &voice.now;
+                *slot = voice.lines[0].tick(voice.at, hit, s, 0, voice.stiff);
+                voice.at = voice.at.wrapping_add(1);
+            }
+            if enhanced {
+                voice.now = target;
+            }
+            voice.pluck.rest();
+        }
+        (out, 1.0 / ring0 + mute_rate)
+    }
+
+    /// Measure total fret-buzz energy produced over 100 ms by the production `Contact` readout.
+    pub fn fret_buzz_energy(
+        p: &PluckedParams,
+        tone: f32,
+        sustain: f32,
+        key: f32,
+        vel: f32,
+        sr: f32,
+    ) -> f32 {
+        let sr = sane_sr(sr);
+        let mut voice = PluckedVoice::new(sr);
+        voice.start(p, key, vel, 0x9E37_79B9);
+        let mat = material(p);
+        let enhanced = is_enhanced(p);
+        let stretch = (4.0 * (unit(sustain) - 0.5)).exp2();
+        let release_secs = mat.release_secs * stretch;
+        let mods = VoiceMods {
+            key: voice.key,
+            key_end: voice.key,
+            tone,
+            sustain,
+        };
+        let frames = (0.10 * sr).round() as usize;
+        let mut energy = 0.0f64;
+        let mut done = 0usize;
+        while done < frames {
+            let n = crate::MAX_BLOCK.min(frames - done);
+            let block_secs = n as f32 / sr;
+            voice.stretch *= (-block_secs / 0.06).exp();
+            if enhanced {
+                voice.palm_sharp *= (-block_secs / 0.022).exp();
+            }
+            let target = if enhanced {
+                voice.settings_enhanced(p, &mods, &mat, stretch, release_secs)
+            } else {
+                voice.settings(p, &mods, &mat, stretch, release_secs)
+            };
+            if voice.fresh {
+                voice.now = target;
+                voice.pluck = Pluck::new(
+                    p,
+                    &mat,
+                    unit(tone),
+                    voice.vel,
+                    voice.key,
+                    sr,
+                    (voice.lines[0].mask - 2) as f32,
+                    &mut voice.rng,
+                );
+                voice.fresh = false;
+            }
+            let step = voice.now.step_towards(&target, n);
+            for _ in 0..n {
+                voice.now.advance(&step);
+                let hit = voice.pluck.tick(&mut voice.rng);
+                let s = &voice.now;
+                let first = voice.lines[0].tick(voice.at, hit, s, 0, voice.stiff);
+                let (_, buzz) = voice.contact.tick_parts(first, sr, &mut voice.contact_rng);
+                energy += (buzz as f64) * (buzz as f64);
+                voice.at = voice.at.wrapping_add(1);
+            }
+            if enhanced {
+                voice.now = target;
+            }
+            voice.pluck.rest();
+            done += n;
+        }
+        energy as f32
     }
 }

@@ -37,6 +37,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/test.yml
+    secrets:
+      ROADIE_MACOS_HOSTNAME: ${{ secrets.ROADIE_MACOS_HOSTNAME }}
 
   # Runs code from hundreds of packages, so it may write nothing and gets no way to sign anything. No cache is
   # used either: what people install is built from what this tag names, and from nothing left behind.
@@ -49,7 +51,10 @@ jobs:
           - system: Windows
             os: windows-latest
           - system: macOS
-            os: macos-latest
+            # Keep other maintainers' tags and reruns on GitHub's machines.
+            os: >-
+              ${{ github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+                  vars.ROADIE_MACOS_RUNNER || 'macos-latest' }}
           - system: Linux
             os: ubuntu-24.04
     runs-on: ${{ matrix.os }}
@@ -58,8 +63,22 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # Actions masks this value in the runner's public startup log.
+        env:
+          HOSTNAME_MASK: ${{ matrix.os == vars.ROADIE_MACOS_RUNNER && secrets.ROADIE_MACOS_HOSTNAME || '' }}
         with:
           persist-credentials: false
+      - name: Give each release a fresh toolchain, dependency cache and build directory
+        if: runner.environment == 'self-hosted'
+        run: |
+          # Keep release inputs separate from tests and previous builds on this Mac.
+          fresh=$(mktemp -d "$RUNNER_TEMP/release.XXXXXXXX")
+          {
+            echo "CARGO_HOME=$fresh/cargo"
+            echo "RUSTUP_HOME=$fresh/rustup"
+            echo "CARGO_TARGET_DIR=$fresh/target"
+            echo "NPM_CONFIG_CACHE=$fresh/npm"
+          } >> "$GITHUB_ENV"
       - name: Get what the Linux app is built with
         if: runner.os == 'Linux'
         run: |
@@ -110,7 +129,8 @@ jobs:
         working-directory: files
         run: |
           # One for every system, or something went wrong above.
-          test "$(ls | wc -l)" = 3
+          set -- *
+          test "$#" -eq 3
           sha256sum -- * > ../SHA256SUMS
           mv ../SHA256SUMS .
           cat SHA256SUMS

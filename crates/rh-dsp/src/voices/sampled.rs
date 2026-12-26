@@ -856,7 +856,13 @@ impl SampledVoice {
         let level = self.level_of(score, &choice);
         self.tilt_goal = choice.tilt_db - score.duller();
         let old = self.notes[0];
-        if !old.reader.on || old.reader.zone == choice.zone {
+        if !old.reader.on {
+            // The previous take has ended, so start the new note from its beginning.
+            self.kinship = 1.0;
+            self.notes[0] = part(score, choice.zone, level, 0.0, self.key, self.sr);
+            return true;
+        }
+        if old.reader.zone == choice.zone {
             // The same recording simply changes its pitch.
             self.notes[0].level = level;
             return true;

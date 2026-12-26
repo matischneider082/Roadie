@@ -1,52 +1,52 @@
 # Arrange and mix
 
-The Arrange view shows the whole song: a row for each track, and a block for everything you recorded. The colours inside a block are the strings that played it.
+The **Arrange** view shows the whole song: one row per track, and blocks of notes for everything you recorded. Notes played on a MIDI guitar keep the colour of the string that played them.
 
-![The Arrange view with tracks for keys, bass, strings, drums and a lead. One block is selected, and what you can do with it stands in a row below](../../site/pictures/arrange.webp)
+![The Arrange view with tracks for keys, bass, strings, drums and a lead. One block is selected, with its editing actions along the bottom](../../site/pictures/arrange.webp)
 
 ## Move things around
 
-- **Move** a block by dragging it, also to another track.
-- **Shorten** it, or make it repeat, by dragging its right edge.
-- **Tap** it once, and what you can do with it stands in a row at the bottom: Edit, Duplicate, Split at playhead, Tidy timing, Transpose and Mute, with Delete by itself at the far right.
-- **Zoom** with two fingers, or with the plus and minus buttons. **Show all** brings the whole song into view.
+- **Move** a block by dragging it along the timeline or onto another track.
+- **Shorten or loop** it by dragging its right edge.
+- **Tap a block** to show its actions along the bottom: **Edit**, **Duplicate**, **Split at playhead**, **Tidy timing**, **Transpose** and **Mute**, with **Delete** at the far right.
+- **Zoom** with a two-finger pinch or the plus and minus buttons. **Show all** fits the entire song on screen.
 
-**Tidy timing** moves notes to the beat, by as much as you choose. Your original timing is kept, so you can go back.
+**Tidy timing** pulls notes toward the beat grid by the strength you set, while keeping your original performance so you can loosen or undo it later.
 
 ## Add tracks and a drummer
 
-**Track**, below the names of the tracks, adds an instrument. **Drummer** beside it adds a drum track with a finished pattern. There are eighteen, from brushes for a slow ballad to a blues shuffle, one drop and dembow. Drag the right edge to make the drummer play longer.
+**Track**, below the track headers, adds a new instrument track. **Drummer** beside it adds a drum track preloaded with one of **18 grooves** — from slow ballad brushes to a blues shuffle, one-drop reggae and dembow. Drag the block's right edge to extend the beat for as many bars as you need.
 
-The guitar always plays the track with the small light beside its name. Tap another name to change that.
+Your MIDI controller always plays the armed track marked with the warm light beside its name. Tap another track header to arm it instead.
 
 ## Edit notes
 
 Select a block and tap **Edit**.
 
-![The note editor in the lower half: a piano on the left, notes as bars in the colours of the strings, and their loudness below. The tracks above have become narrow](../../site/pictures/editor.webp)
+![The note editor in the lower half: a piano roll on the left, notes as coloured bars, and velocity stems below](../../site/pictures/editor.webp)
 
-- Tap an empty place to add a note, and tap a note to select it. To select many, switch on **Select** and draw around them.
-- Drag it to move it, or drag its right end to change its length.
-- The lines at the bottom are how loud each note is.
-- A bend is drawn as a curve on the note.
-- The row at the bottom is for notes now, and has **Done** for when you are.
+- Tap an empty spot to draw a note, or tap an existing note to select it. To marquee-select several notes, switch from **Draw** to **Select** in the browser app (or toggle **Select** on in the desktop app) and drag around them.
+- Drag a note to move it in time or pitch, or drag its right end to resize it against the **Grid**.
+- Velocity bars along the bottom show how hard each note was played (toggle **Loudness** in the browser app to show or hide them).
+- Pitch bends appear as a curve directly on the note bar.
+- Use **Select all**, **Octave down** / **Octave up**, **Tidy timing** and **Delete** along the bottom toolbar (**All** and **Octave** in the desktop app). The bottom bar now edits notes. Tap **Done** to close the editor.
 
 ## Mix
 
-Each track has a fader, a meter, pan, and a Space knob for reverb. **Solo** plays that track alone, and **Mute** silences it. In the Arrange view the same two are small pictures: headphones, and a crossed-out speaker. **Main**, on the right, is the volume of everything.
+In the **Mix** view, every track gets a fader, level meter, stereo pan, and a **Space** send knob for reverb. **Solo** isolates a track, and **Mute** silences it (shown as headphone and muted-speaker icons in Arrange). **Main**, on the right, sets the overall output volume.
 
-![The Mix view: a strip with a fader and a meter for each track, and Main on the right](../../site/pictures/mix.webp)
+![The Mix view: a channel strip with a fader and meter for each track, and Main on the right](../../site/pictures/mix.webp)
 
 ## Save and share
 
-Open the song panel by tapping the song's name at the top left.
+Open the song panel by tapping the song's title at the top left (or **Controls -> Songs and files** on a phone).
 
-| | App | Browser |
+| | Desktop app | Browser app |
 |---|---|---|
-| Your song | A `.roadie.json` file in the Roadie folder of your documents | Kept in the browser. Save a copy as a file to be safe |
+| Your song | A `.roadie.json` file in the `Roadie` folder inside your Documents | Saved in browser storage; export a `.roadie.json` file copy to back it up or share it |
 | Audio to share | WAV | WAV |
-| Notes for other music programs | MIDI | MIDI |
+| Notes for other music software | MIDI | MIDI |
 
-A song from one version opens in the other. Work you have not saved is still there when you open Roadie again.
+Songs saved in either app open directly in the other, and unsaved work is restored automatically the next time you open Roadie.
 
-The audio has everything the tracks play. [Your real guitar](real-guitar.md) is not in it, because only notes are recorded.
+Exported WAV files render everything on your tracks. [Your real guitar](real-guitar.md) on a live audio input is not included, because Roadie records notes rather than live audio streams.

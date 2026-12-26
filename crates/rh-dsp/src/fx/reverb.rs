@@ -59,6 +59,8 @@ const CONTROL: usize = 32;
 const GAIN: f32 = 0.5;
 /// About -120 dB: below this the room is asleep.
 const SILENCE: f32 = 1e-6;
+/// Floats zeroed per callback while finishing an explicit reset (64 KB).
+const CLEAR_CHUNK: usize = 16_384;
 
 /// Shared stereo reverb, fed by every track's Space send.
 pub struct Reverb {
@@ -74,6 +76,8 @@ pub struct Reverb {
     fade: f32,
     fade_step: f32,
     fading: bool,
+    /// Floats of delay memory already cleared since the last explicit reset.
+    clearing: Option<usize>,
 }
 
 impl Reverb {
@@ -89,6 +93,7 @@ impl Reverb {
             fade: 1.0,
             fade_step: 1.0 / (0.005 * sample_rate),
             fading: false,
+            clearing: None,
         }
     }
 
@@ -100,12 +105,18 @@ impl Reverb {
         out_l: &mut [f32],
         out_r: &mut [f32],
     ) {
+        if self.clearing.is_some() {
+            self.clear_some(CLEAR_CHUNK);
+        }
         let input = send_l.chunks(PART).zip(send_r.chunks(PART));
         let output = out_l.chunks_mut(PART).zip(out_r.chunks_mut(PART));
         for ((l, r), (out_l, out_r)) in input.zip(output) {
             let loud = l.iter().chain(r).any(|x| sane(*x).abs() > SILENCE);
             if self.asleep && !loud {
                 continue;
+            }
+            if self.asleep && self.clearing.is_some() {
+                self.clear_some(usize::MAX);
             }
             self.asleep = false;
             let heard = self.process_part(l, r, out_l, out_r);
@@ -114,9 +125,9 @@ impl Reverb {
             } else {
                 self.quiet + l.len()
             };
-            // Longer than any gap between two echoes in the network.
+            // Longer than any gap between two echoes in the network; contents are below -120 dB.
             if self.quiet > self.room.longest * 2 {
-                self.clear();
+                self.sleep();
             }
         }
     }
@@ -150,7 +161,8 @@ impl Reverb {
             out_r[i] += b;
         }
         if self.fade == 0.0 {
-            self.clear();
+            self.sleep();
+            self.clearing = Some(0);
         }
         loudest
     }
@@ -160,15 +172,51 @@ impl Reverb {
         self.fading = !self.asleep;
     }
 
-    fn clear(&mut self) {
-        self.entry.clear();
-        self.spray.clear();
-        self.room.clear();
+    /// Reset flags and filter state without touching multi-MB delay buffers.
+    fn sleep(&mut self) {
+        self.entry.cut = Default::default();
+        self.room.state = [0.0; LINES];
+        self.room.bass = [0.0; LINES];
         self.top = Default::default();
         self.quiet = 0;
         self.asleep = true;
         self.fade = 1.0;
         self.fading = false;
+    }
+
+    /// Clear up to `budget` floats of delay memory; stops once all buffers are zeroed.
+    fn clear_some(&mut self, mut budget: usize) {
+        let Some(mut skip) = self.clearing else {
+            return;
+        };
+        let mut total = skip;
+        let mut clear = |buf: &mut [f32]| {
+            if skip >= buf.len() {
+                skip -= buf.len();
+                return;
+            }
+            if budget == 0 {
+                return;
+            }
+            let n = (buf.len() - skip).min(budget);
+            buf[skip..skip + n].fill(0.0);
+            total += n;
+            budget -= n;
+            skip = 0;
+        };
+        for ring in &mut self.entry.wait {
+            clear(&mut ring.buf);
+        }
+        for d in &mut self.entry.diffusers {
+            clear(&mut d.left.buf);
+            clear(&mut d.right.buf);
+        }
+        for m in &mut self.spray.memory {
+            clear(m);
+        }
+        clear(&mut self.room.wash);
+        clear(&mut self.room.memory);
+        self.clearing = if budget > 0 { None } else { Some(total) };
     }
 }
 
@@ -217,15 +265,6 @@ impl Entry {
             }
         }
         (l, r)
-    }
-
-    fn clear(&mut self) {
-        self.cut = Default::default();
-        self.wait.iter_mut().for_each(Ring::clear);
-        for d in &mut self.diffusers {
-            d.left.clear();
-            d.right.clear();
-        }
     }
 }
 
@@ -286,10 +325,6 @@ impl Spray {
         }
         self.at = (self.at + n) & self.mask;
     }
-
-    fn clear(&mut self) {
-        self.memory.iter_mut().for_each(|m| m.fill(0.0));
-    }
 }
 
 /// A fixed whole-sample delay.
@@ -321,9 +356,6 @@ impl Ring {
         let new = flush(x - strength * old);
         self.swap(new);
         old + strength * new
-    }
-    fn clear(&mut self) {
-        self.buf.fill(0.0);
     }
 }
 
@@ -448,13 +480,6 @@ impl Room {
             x[i] = old[i] + WASH * new;
         }
     }
-
-    fn clear(&mut self) {
-        self.memory.fill(0.0);
-        self.wash.fill(0.0);
-        self.state = [0.0; LINES];
-        self.bass = [0.0; LINES];
-    }
 }
 
 /// Coefficient of a one-pole low-pass that is unity in the bass and `ratio` where `cos(w) = turn`.
@@ -538,4 +563,67 @@ fn next_prime(from: usize) -> usize {
                 .all(|d| !n.is_multiple_of(d))
     };
     (from.max(2)..).find(|n| prime(*n)).unwrap_or(from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn natural_sleep_skips_full_clear_and_reset_stripes_cleanly() {
+        let sr = 48_000.0;
+        let mut rev = Reverb::new(sr);
+        let mut send = vec![0.0f32; 128];
+        send[0] = 0.8;
+        let (mut l, mut r) = (vec![0.0f32; 128], vec![0.0f32; 128]);
+        rev.process_add(&send, &send, &mut l, &mut r);
+        assert!(!rev.asleep);
+
+        // Explicit reset fades out and clears delay buffers across callbacks.
+        rev.reset();
+        let zero = vec![0.0f32; 128];
+        for _ in 0..4 {
+            l.fill(0.0);
+            r.fill(0.0);
+            rev.process_add(&zero, &zero, &mut l, &mut r);
+        }
+        assert!(rev.asleep);
+        assert!(rev.clearing.is_some());
+        for _ in 0..64 {
+            rev.process_add(&zero, &zero, &mut l, &mut r);
+            if rev.clearing.is_none() {
+                break;
+            }
+        }
+        assert!(rev.clearing.is_none());
+        assert!(rev.room.memory.iter().all(|&x| x == 0.0));
+
+        // Immediate wake after reset fade finishes any remaining striped clear.
+        rev.process_add(&send, &send, &mut l, &mut r);
+        rev.reset();
+        for _ in 0..4 {
+            rev.process_add(&zero, &zero, &mut l, &mut r);
+        }
+        assert!(rev.clearing.is_some());
+        l.fill(0.0);
+        r.fill(0.0);
+        rev.process_add(&send, &send, &mut l, &mut r);
+        assert!(rev.clearing.is_none());
+        assert!(l.iter().all(|x| x.is_finite()));
+
+        // Natural sleep clears only flags/filter state, then wakes cleanly.
+        for _ in 0..2_500 {
+            rev.process_add(&zero, &zero, &mut l, &mut r);
+            if rev.asleep {
+                break;
+            }
+        }
+        assert!(rev.asleep);
+        assert!(rev.clearing.is_none());
+        l.fill(0.0);
+        r.fill(0.0);
+        rev.process_add(&send, &send, &mut l, &mut r);
+        assert!(!rev.asleep);
+        assert!(l.iter().all(|x| x.is_finite()));
+    }
 }

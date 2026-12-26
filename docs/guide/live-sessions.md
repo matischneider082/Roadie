@@ -1,98 +1,97 @@
 # Live sessions with friends
 
-Invite people into the song that is open on your computer. They need a browser and the link, nothing else. Up to eight people can be in a session, you included.
+Invite friends or bandmates into the song open on your computer — or pair your own phone or tablet as a silent stage pedalboard. Guests need only a browser and your link. Up to eight participants can be connected at once, host included.
 
 ![Your computer holds the song. A phone in the same room and a laptop in another city exchange notes with it](../../site/pictures/session.svg)
 
 > [!IMPORTANT]
-> This part is new. It has been tested with eight people, but by programs and on one computer, not yet by a band over a real network. [What has not been tried](#what-has-not-been-tried) says more. Try it with a patient friend before you count on it.
+> Live sessions have been tested with eight people and with companion controllers, but by programs and on one computer, not yet by a band over a real network. See [What has not been tried](#what-has-not-been-tried) and test with a friend before relying on it for a rehearsal.
 
 ## Invite people
 
-You need the Roadie app. The browser version can join, but not invite.
+Hosting requires the desktop app; the browser app joins sessions (and runs standalone controller mode).
 
-1. Tap **Session**, in the second row. Type your name, so that guests know who lets them in.
+1. Tap **Session** in the second row and enter your name so guests see who is hosting.
 2. Choose **Same Wi-Fi** or **Anywhere**.
-3. Let people scan the code, or tap **Copy the link** and send it to them.
-4. When somebody knocks, you see "Ana wants to join" in the second row. Tap **Let in** or **Not now**. It makes no sound, so look now and then.
+3. To pair a phone or tablet as a stage stomp deck instead of adding a player track, switch on **Controller** (*Phone or tablet as a pedalboard*). The QR code and copied link update automatically with `&mode=controller`.
+4. Have guests scan the QR code, or tap **Copy the link** and send it.
+5. When someone knocks, a prompt appears in the second row — `"Ana wants to join"` for a player, or `"Stage iPad wants to connect as a controller"` for a controller. Tap **Let in** or **Not now**. Knocks are silent so they never interrupt a take.
 
-| Link | For | How they hear it |
+| Link | Best for | Audio & MIDI |
 |---|---|---|
-| **Same Wi-Fi** | People in the room, with a phone, tablet or laptop | Through your speakers. Their device is a silent instrument |
-| **Anywhere** | People elsewhere, and anybody who wants to plug in their own MIDI guitar | In their own headphones. Their browser makes the sound itself |
+| **Same Wi-Fi** | Friends in the same room, or your own phone/tablet controller | Sound plays through the host's speakers; guest devices act as silent instruments or stage controllers |
+| **Anywhere** | Remote friends, or anyone connecting a USB/Bluetooth MIDI keyboard or guitar to their browser | Each guest's browser renders audio locally for headphones (controllers stay silent) |
 
-A guitar needs the Anywhere link even in the same room, because browsers let only encrypted pages talk to MIDI devices. Both links can be open at the same time.
+Connecting a Web MIDI keyboard or MIDI guitar in a guest browser requires the **Anywhere** link even in the same room, because browsers restrict Web MIDI to HTTPS pages. Both **Same Wi-Fi** and **Anywhere** can stay active simultaneously.
 
-![The session panel in the app: you, Ana, Ben and Zoë with their sounds and connections, and End session at the bottom](../../site/pictures/session.webp)
+![The session panel in the desktop app: you, Ana, Ben and Zoë with their sounds and connection states, and End session at the bottom](../../site/pictures/session.webp)
 
-While a session is on, **Session** has a small light and shows how many people are there. The panel has four pages: People, the two links, and Settings. It can stay open while you play, or be closed.
+While a session is live, **Session** lights up with the headcount. Its four tabs cover **People**, **Same Wi-Fi**, **Anywhere** and **Settings**.
 
 ### The first time you choose Anywhere
 
-Roadie asks before it does anything, because this link goes through a company called Cloudflare.
+Roadie asks confirmation first because **Anywhere** tunnels traffic through Cloudflare.
 
-- **On Windows** it then fetches Cloudflare's own program, about 60 MB, and checks that Cloudflare signed it. About once a month it fetches a newer one.
-- **On macOS and Linux** you install that program yourself. It is called `cloudflared`, and the panel says how.
+- **On Windows**, Roadie downloads `cloudflared` (around 60 MB), verifies Cloudflare's digital signature, and refreshes it roughly once a month.
+- **On macOS and Linux**, install `cloudflared` yourself following the instructions shown in the panel.
 
-Each time, it takes about 20 seconds until the link appears. Cloudflare makes a new address, and Roadie waits until it works for people elsewhere.
+Opening a tunnel takes roughly 20 seconds while Cloudflare provisions a fresh HTTPS address and Roadie verifies external reachability.
 
-## Join a session
+## Join a session — or connect as a controller
 
-1. Open the link and type a name.
-2. Tap **Join**, and wait for the host to let you in. The page opens by itself.
-3. You get a track of your own, a sound, and a neck or keys to play on. Change the sound as you like, also on the [pedalboard](song-tones.md#the-pedalboard).
+1. Open the session link or scan the QR code, and type your name (or device label).
+2. Leave **Connect as a controller** off and tap **Join** to play as a musician — or switch **Connect as a controller** on (pre-selected automatically by `&mode=controller` links) and tap **Connect** to pair as a stage pedalboard.
+3. Wait for the host to let you in.
+   - **As a player**: you receive your own track, sound, [pedalboard](song-tones.md#the-pedalboard), and on-screen neck or piano keys (using the full responsive mobile layout on phones and tablets, plus Web MIDI on **Anywhere** links).
+   - **As a controller**: your phone or tablet makes no sound and creates no separate guest track. Once granted **Control rig**, it opens the three-tab stage controller (**Pedals**, **Shortcuts**, **XY Pad**) tied directly to the host's armed track, pedalboard, tuner, **Capture** and transport (see [Companion controller mode](record-and-loop.md#companion-controller-mode)).
 
-![The page a guest sees first: a small amp with two valves, a field for a name, and Join](../../site/pictures/join.webp)
+![The join screen a guest sees first: a small two-valve amp, a name field, Connect as a controller, and Join](../../site/pictures/join.webp)
 
-On an Anywhere link use headphones, and connect a MIDI guitar as [in the browser version](connect-a-guitar.md). On a phone the page shows just your instrument, its sound and the people.
+If a connection drops, the browser reconnects automatically and your slot is held for ten minutes; refreshing the page or knocking again with the same name restores your track.
 
-If your connection breaks, the page connects again by itself. Your place is kept for ten minutes, and reloading the page is fine too. If you close the page or leave, open the link again and knock once more, with the same name. When the host has let you in, you have your old track back.
-
-Some things belong to the host and are not there for guests: opening, saving and exporting songs, Capture, asking for a sound, and teaching pedals.
+File operations (opening, saving and exporting songs), **Roadie → Sound design**, and hardware MIDI-pedal learning always belong exclusively to the host computer. **Capture**, transport, **Tap tempo**, **Tuner**, pedalboard footswitches and track/sound switching are also reserved from regular player guests unless the host assigns **Control rig** (or enables shared transport under **Settings**).
 
 ## Who may do what
 
-New guests may play. Tap somebody in the list to change that at any time:
+New player guests default to **Play** (and controller knocks request **Control rig**). Tap any participant under **People** to change their role at any time:
 
-| | |
+| Role | What they can do |
 |---|---|
-| **Listen** | They hear and see the song |
-| **Play** | On a track of their own, and with its sound |
-| **Play and change the song** | They can edit and mix every track |
-| **Mute** | Nobody hears them, and they can change nothing |
-| **Remove** | They go, and may ask to come back |
+| **Listen** | Hear and watch the song without playing or editing |
+| **Play** | Play and shape the sound on their own track |
+| **Play and change the song** | Edit blocks, notes and mix settings across all tracks |
+| **Control rig** | Drive the host's armed track, pedalboard footswitches, sliders, sounds, **Capture**, tuner and transport without taking a track of their own |
+| **Mute** | Silences their notes and blocks edits |
+| **Remove** | Disconnects them (they may knock again) |
 
-Under **Settings** you choose what people may do when they join, and whether everybody can start and stop the song. At first only you do. **End session** closes both links at once. What people played stays in your song, each on a track with their name.
+Under **Settings**, choose default permissions for new guests and whether all players can start and stop playback. **End session** closes both links immediately while keeping every recorded guest track in your project.
 
 ## Playing in time from far away
 
-Only notes travel, a few kilobytes a second, and never sound. On the Anywhere link each computer makes the sound itself, and the song runs in step everywhere. What can be late is what others play. There are two ways to deal with it:
+Only compact note and control messages travel (a few kilobytes per second), never audio streams. On **Anywhere** links each browser synthesises audio locally in lockstep with the project clock, using one of two latency modes:
 
-- **Right away.** You hear the others as soon as their notes arrive. Meant for the same house or city.
-- **One loop later.** While the cycle runs, you hear what the others played one round later, exactly in time. That does not depend on the distance.
+- **Right away**: incoming notes play immediately as they arrive — ideal within the same house or city.
+- **One loop later**: while **Cycle** is running, remote notes play on the next loop pass, locked cleanly to the beat regardless of distance.
 
-Roadie chooses for each pair of players, by how long notes take between them. Under **Settings**, **You hear each other**, you can choose one way for all.
-
-Whatever the connection does, a recorded note lands where its player heard it. What is still on its way when you press Stop is recorded too, for up to five seconds.
+Roadie picks automatically per player pair based on round-trip time, or you can force one mode for everyone under **Settings -> You hear each other**. Recorded notes always land at the beat position where their player played them, including notes still in transit for up to five seconds after pressing Stop.
 
 ## Is it safe
 
-- Nothing listens on the network until you start a session, and nothing after you end it.
-- Each session has a new secret in its link. Nobody gets in without the link and your yes.
-- Guests reach the song, and nothing else: not your files, settings, keys or microphone.
-- Your computer checks everything a guest sends, and refuses what they may not do.
+- No network port listens before you start a session, or after you click **End session**.
+- Every session generates a fresh cryptographic secret in its URL, and every visitor still requires your explicit **Let in**.
+- Guests and controllers can only dispatch validated session actions — never file paths, API keys, system settings or audio inputs.
 
 > [!WARNING]
-> The **Same Wi-Fi** link is not encrypted. Somebody else in the same network could read or change what is sent. They could read the link, too, and then knock under any name, so let in only people you expect. Use it at home, not in a café.
+> **Same Wi-Fi** traffic is plain HTTP on your local LAN. Someone else on the same Wi-Fi network could inspect or tamper with messages, or read the invite URL and knock under any name. Only admit people and devices you expect, and use **Same Wi-Fi** on trusted home or studio networks rather than public cafés.
 
-The **Anywhere** link is encrypted between each computer and Cloudflare. Cloudflare could see the notes and names that pass through, and it sees the internet addresses of everybody in the session.
+**Anywhere** links use TLS encryption between each device and Cloudflare; Cloudflare terminates the tunnel and can observe session traffic metadata and participant IP addresses.
 
 ## Limits
 
-- Eight people, the host included.
-- The computer that hosts has to stay on, with Roadie open.
-- The free connection through Cloudflare comes without a promise. If it breaks off, Roadie gets a new one and says that the link is new. Send it to your friends again.
-- Only notes travel, so [a real guitar](real-guitar.md) is heard by the host alone, and there is no voice or video. Use a call beside it, and headphones.
+- Up to eight connected participants, host included.
+- The host computer must stay awake with the desktop app open.
+- Free Cloudflare quick tunnels carry no uptime SLA; if a tunnel resets, Roadie provisions a new URL and alerts you to share the updated link.
+- Because only MIDI/control events travel, [live real-guitar audio input](real-guitar.md) is heard only on the host computer, and voice chat is separate (use a voice call alongside headphones).
 
 ## What has not been tried
 
@@ -102,9 +101,9 @@ A program that has the size of a phone is not a phone, and WebKit on a test comp
 
 - the Same Wi-Fi link between two devices, with a home router and its firewall in between
 - the Anywhere link through Cloudflare, and so any real distance
-- a real phone or tablet, and scanning the code with one
+- a real phone or tablet, and scanning the session and `&mode=controller` codes with one
 - Safari itself, on an iPhone, an iPad or a Mac
-- a real MIDI guitar in a guest's browser
+- a real MIDI guitar or keyboard in a guest's browser
 - eight real people at once, and what it is like to play and listen
 
-If you try one, [tell us how it went](https://github.com/matischneider082/Roadie/issues), but leave the link of the session out.
+If you test any of these, [tell us how it went](https://github.com/matischneider082/Roadie/issues) — omitting your session link.

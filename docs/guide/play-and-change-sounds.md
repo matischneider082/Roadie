@@ -1,64 +1,92 @@
 # Play and change sounds
 
-The Play view is where you start. It has the sound's name in large letters, sounds to choose from, six sliders, and a neck along the bottom. A small light marks what is on, such as the sound you hear.
+The **Play** view is where you start. The compact display shows the name of the current patch, with arrows beside it to step through sounds. Below it are the sound browser, six sliders and the **Neck**, **Keys** and **Learn** tabs. A warm light marks whatever is active.
 
 ![The Play view with a chord on the neck, each string in its own colour](../../site/pictures/play.webp)
 
+## Move panels and reset the layout
+
+Open **Layout** beside Mix. Drag a section to the other position in its row, or tap the position you want. Move the transport and views to either edge, put the neck or keys above the sounds, or move the patch display below them. Roadie and Session can dock on either side. **Reset layout** restores all positions and opens both panels. Your song, sounds and MIDI assignments stay as they were.
+
+You can also detach **Roadie** itself: choose **Float** (or double-click its heading on desktop screens) to drag it anywhere over the workspace, resize it from the bottom-right corner, and drop it near the left or right edge to snap it back into a dock. In the desktop app, a pop-out button also moves Roadie into its own operating system window. On phones, Roadie keeps its full-width drawer layout.
+
+![Layout with the neck above the sounds and the controls on the left](../../site/pictures/layout.webp)
+
+To move a slider, drag its name onto another in **Layout**, or tap the two names in turn. The sliders trade places. Their names and MIDI assignments travel with them. On a wide screen you can also move the whole bank to the left or right of the sound list. Roadie remembers these choices on this device.
+
+Choose **Layout → MIDI learn** to arrange the commands you see under **Guitar → Hands-free**. Drag a command onto another or tap the two names. Choose **Sections** to return. This only changes where you find each command.
+
+## Collapse sounds or the instrument
+
+Tap the chevron beside the patch display to give the neck or keys more room. Tap the one beside **Learn** to give the sounds or pedalboard more room. Tap again to reopen the panel. One panel always stays open.
+
+## Share a video or GIF
+
+Tap **Clip** beside the instrument, choose **Record video** or **Silent GIF**, and play on the neck, the keys or a MIDI instrument. Tap **Stop** when you finish. The clip stops by itself after 15 seconds. A video includes Roadie’s output, including any backing you hear. A GIF loops the notes silently.
+
+In the browser, review the take and choose **Save clip** or **Share** if available. Depending on the browser, video saves as MP4 or WebM. If the browser cannot record video, you can still make a GIF. On desktop choose where to save your MP4 or GIF. Desktop export needs FFmpeg on your path with H.264 and AAC support for video.
+
+**Clip** records the instrument view. It leaves the rest of the screen out and opens no microphone or camera. A guitar input you already hear through Roadie is in the mix. You can use Clip outside a live session. For notes you played before pressing a button, use [Capture](record-and-loop.md#capture).
+
 ## Change the sound
 
-- Tap its name in the list. The categories above the list are keys, organ, guitar, bass, pads, leads, drums, [your own sounds](#keep-a-sound), and [the songs and radio stations](song-tones.md) under **Roadie Radio**.
-- Or tap the large arrows beside the name, to go through them one by one.
-- Or, on the guitar, pluck fret 16 or 17 on the low E string twice. That is [frets as buttons](record-and-loop.md#frets-as-buttons).
+- Tap a sound in the list. Filter across the seven instrument categories (**keys**, **organ**, **guitar**, **bass**, **pads**, **leads**, **drums**), [your own sounds](#keep-a-sound) under **My sounds**, or [song tones and radio stations](song-tones.md) under **Roadie Radio**.
+- Tap the previous or next arrows beside the sound's name to step through sounds one by one.
+- In the browser app, open **Showroom** to browse and equip instruments, amps, cabinets, microphones, pedals and custom tone profiles in 3D (see [The 3D showroom and Profile Studio](song-tones.md#the-3d-showroom-and-profile-studio)).
+- Step hands-free with a [learned MIDI pedal](record-and-loop.md#pedals-and-knobs), a phone or tablet in [Companion Controller Mode](record-and-loop.md#companion-controller-mode), or [frets 16 and 17 on a MIDI guitar's low E string](record-and-loop.md#frets-as-buttons).
 
 ## Recorded and modelled instruments
 
-About half of the sounds use recordings of real instruments: pianos, guitars, basses, strings, winds, a vibraphone and two drum kits. The others are computed while you play. Many mix both. [Credits](credits.md) says who made the recordings.
+Roadie includes **130 factory sounds** — **46** built with recordings from 19 real instruments (pianos, guitars, basses, strings, winds, vibraphone and two drum kits), plus **84** modelled patches including **36 calibrated studio rigs**. Many sounds layer a recording with a physical or synth model, and modelled plucked guitars include **9 pickup voicings** (`Auto`, `Neck single`, `Bridge single`, `Two singles`, `Fat single`, `Neck double`, `Bridge double`, `Active`, `Piezo`) and bridge **palm mute** damping. [Credits](credits.md) names everyone who recorded the samples.
 
-The first time you choose a recorded sound it may take a moment to load. A thin line and a few words under the name say so. You can play meanwhile: a similar sound stands in until the recordings are there.
+The first time you pick a recorded sound in the browser app, a thin bar under the title shows that its sample pack is loading. Keep playing while it loads: a modelled stand-in plays until the samples are ready.
 
-Two sounds have nearly the same name. **Velvet Room** is the first sound you hear, a recorded stage piano through a warm amp. **Velvet Lounge** is modelled instead: rounder and simpler. If your computer is slow, use that.
+Two electric pianos have similar names. **Velvet Room** is the opening sound, a recorded stage piano through a warm suitcase amp. **Velvet Lounge** is purely modelled: rounder, lighter on CPU, and ready immediately offline.
 
 ## The six sliders
 
-They are the same for every sound and always in the same place.
+They are the same for every sound and follow the order you chose in Layout.
 
 | Slider | What it does |
 |---|---|
-| Tone | From dark to bright |
-| Drive | How hard the amp is pushed |
-| Motion | Tremolo, chorus, rotary or whatever moves in this sound |
-| Space | Reverb |
-| Echo | Repeats, in time with the song |
-| Sustain | How long notes go on |
+| Tone | From dark and felted to bright and open |
+| Drive | How hard the amp head is pushed |
+| Motion | Tremolo, chorus, rotary, vibrato, detune or whichever modulation is loaded |
+| Space | Reverb tail |
+| Echo | Tempo-synced repeats |
+| Sustain | How long notes ring and decay |
 
-Drag anywhere on a slider. When you have moved one, a small arrow appears beside its number, and a small ring on the line marks where it was. Tap the number to put it back there.
+Drag anywhere on a slider. Once moved, a small reset arrow appears beside its number and a ring marks the factory setting; tap the number to jump back.
 
-If a slider says **Off**, its part of the sound is switched off on the [pedalboard](song-tones.md#the-pedalboard), perhaps by a pedal or a fret. Tap **Off** to switch it on again. Drive belongs to the amp there. The others have the names of their units.
+If a slider says **Off**, its unit is bypassed on the [pedalboard](song-tones.md#the-pedalboard). Tap **Off** to switch that unit back on.
 
-## The neck
+## The neck and keys
 
-Every string has a colour, and a note keeps it everywhere: on the neck, in your recordings and in the editor. When you bend a string the line bends too. A string that sounds swings from your finger on, as wide as it is loud. The name of the chord you hold is shown above the neck.
+Switch between **Neck** and **Keys** along the bottom bar (or tap the expand button on a phone to enlarge the playing surface).
 
-Switch to **Keys** if you would rather see a piano.
+- **Neck**: each of the six strings has its own colour, which follows its notes into recorded blocks and the note editor. Bends curve the string live, and string vibration width reflects loudness.
+- **Keys**: a touch and mouse piano keyboard with an octave stepper (`C1` to `C6`) and, in the browser app on wider screens, a **Type to play** toggle for your computer keyboard.
+
+The chord you hold is named live above the playing surface.
 
 ## Learn a chord or scale
 
-In **Play**, choose **Learn** beside **Neck** and **Keys**. Choose a root and a pattern, then tap **Listen** to hear it with the current sound. Tap a marked fret to hear one note. These examples stay out of your recording.
+Beside **Neck** and **Keys**, choose **Learn**. Pick a root and a pattern, then tap **Listen** to hear it through your current sound (while playing, the button reads **Stop example**). Tap any marked fret or degree chip to audition a single note. Preview notes are never recorded or captured.
 
-- **Chords** shows where to put your fingers in your tuning. Read the frets from the lowest string to the highest. An x means mute the string and 0 means leave it open. The dots show fingers, from 1 for your index to 4 for your little finger. A repeated finger can mean a barre.
-- Change the inversion to put a different note in the bass. For example, choose **1st (E)** on C major to hear C/E. Step through **Shape** to try other places to play it. Play on your MIDI guitar for hints about missing notes, extra notes and the bass.
-- Try a substitute and use **Back** to compare it with the original. Each suggestion says what the chords share or how the substitution changes the sound. Try it against the melody to decide whether it fits.
-- **Scales** and **Modes** show the notes across the neck. Start and finish on a ringed root. Switch to **Degrees** to see the intervals, or choose a chord from the scale to practise it.
+- **Chords** displays fingerings adapted to your active tuning. Read frets from lowest string to highest: `x` mutes a string, `0` leaves it open, and numbered dots (`1` index to `4` little finger) show finger placement, including barres.
+- Change the **Inversion** menu to put another chord tone in the bass (for example **1st (E)** on C major for C/E), and step through **`Shape 1 of N`** to try alternate neck positions. Play the chord on your MIDI guitar or keyboard for live hints about missing notes, extra notes or the bass note.
+- Pick a suggested chord substitution to hear what the two chords share, and tap **Back** to return to the previous chord.
+- **Scales** and **Modes** map every scale tone across the fretboard with ringed roots. Toggle **Degrees** to inspect intervals, or tap a diatonic chord to practise it in key.
 
-Roadie looks for up to five shapes with every chord tone, using four fingers across four adjacent frets, up to fret 15. This leaves out some familiar shortcuts, such as omitting the fifth of a seventh chord. If an inversion has no complete shape in your tuning, **Listen** still plays the notes in that inversion.
+Roadie searches up to five complete voicings using four fingers across four adjacent frets up to fret 15. If an inversion has no full four-fret shape in your tuning, **Listen** still plays its exact notes.
 
 ## Keep a sound
 
-Changed something you like? Open **My sounds** and tap **Keep this sound**. It is then there for every song. When you change it later, the same place says **Save changes**.
+Adjusted a tone you want to reuse? Open **My sounds** and tap **Keep this sound** (or **Save changes** when updating one of your own). Kept sounds are available in every song.
 
-- Rename, copy, share or delete it with the three dots beside its name.
-- **Share as a file** writes a small file, `.rhsound.json`, to give to somebody. **Import sounds** reads one.
-- A song carries its sounds with it, so it plays the same on another computer, even if you delete the sound from your list.
+- Use the three-dot menu beside a kept sound to rename, duplicate, export or delete it.
+- **Share as a file** saves a compact `.rhsound.json` file, and **Import sounds** loads one. In the browser app's [Profile Studio](song-tones.md#the-3d-showroom-and-profile-studio) (and via desktop `roadie-mcp`), you can also export and import content-addressed `.rhprofile.json` (`roadie-derivation/v1`) profiles with pinned SHA-256 hashes and acoustic measurements.
+- Every `.roadie.json` song embeds the full patches of its tracks, so a project always sounds identical on another computer even if a custom sound was removed from **My sounds**.
 
 ## Shortcuts
 
@@ -70,13 +98,15 @@ Changed something you like? Open **My sounds** and tap **Keep this sound**. It i
 | Enter or , | Back to the start |
 | C | Cycle on or off |
 | K | Click on or off |
-| T | Tuner |
-| S | Ask for a sound |
+| T | Tuner on or off |
+| S | Open Roadie for help, commands or Sound design |
+| N | Letters play notes, on or off (browser app) |
 | 1, 2, 3 | Play, Arrange, Mix |
-| 1 to 6 | The footswitches, while the pedalboard is open |
+| 1 to 6 | Pedalboard footswitches, while the pedalboard is open |
 | Up, Down | Previous or next track |
-| Ctrl + Z, Ctrl + Shift + Z | Undo, redo |
-| Ctrl + S | Save. In the browser, save a copy as a file |
-| Esc | Close what is open |
+| Ctrl + Z | Undo |
+| Ctrl + Shift + Z or Ctrl + Y | Redo |
+| Ctrl + S | Save (in the browser app, exports a file copy) |
+| Esc | Close the open panel or menu |
 
-On a Mac, use Command instead of Ctrl.
+On macOS, use Command instead of Ctrl.

@@ -89,13 +89,19 @@ pub extern "C" fn rh_engine_hearing_delay(handle: u32, secs: f64) {
 /// One MIDI channel message. `data2` is ignored for the kinds that have only one data byte.
 #[no_mangle]
 pub extern "C" fn rh_engine_midi(handle: u32, status: u8, data1: u8, data2: u8) {
+    rh_engine_midi_at(handle, status, data1, data2, 0.0);
+}
+
+/// One MIDI channel message that arrived `ago_secs` before the next processed frame.
+#[no_mangle]
+pub extern "C" fn rh_engine_midi_at(handle: u32, status: u8, data1: u8, data2: u8, ago_secs: f64) {
     let bytes = [status, data1, data2];
     let len = if matches!(status & 0xF0, 0xC0 | 0xD0) {
         2
     } else {
         3
     };
-    with_engine(handle, |host| host.engine.midi(&bytes[..len]));
+    with_engine(handle, |host| host.engine.midi_at(&bytes[..len], ago_secs));
 }
 
 /// The MIDI device went away: end its notes.

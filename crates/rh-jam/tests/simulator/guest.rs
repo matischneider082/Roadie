@@ -52,6 +52,8 @@ pub struct Guest {
     pub old_page: bool,
     /// Every note they ever struck.
     pub strokes: HashMap<NoteId, Stroke>,
+    /// Until when the host's ten-minute address block keeps this guest from knocking again.
+    pub blocked_until: Option<Ms>,
 }
 
 /// How things were when a note was struck.
@@ -109,6 +111,7 @@ impl Guest {
             heard: vec![],
             old_page: false,
             strokes: HashMap::new(),
+            blocked_until: None,
         }
     }
 
@@ -133,6 +136,7 @@ impl Guest {
             app: "simulator".into(),
             makes_sound: true,
             ticket: self.ticket.clone(),
+            controller: false,
         };
         serde_json::to_string(&GuestMsg::Hello(hello)).unwrap()
     }

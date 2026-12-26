@@ -420,12 +420,24 @@ fn sane_patch(mut patch: Patch) -> Patch {
     patch
 }
 
+/// Validate a complete pedalboard before it reaches the audio thread.
 fn sane_shape(shape: Shape) -> Shape {
+    // Use the neutral patch when a host sends a non-finite control.
     let flat = Shape::default();
     let tilt = |x: f32| finite_or(x, 0.0).clamp(-1.0, 1.0);
     let share = |x: f32, otherwise: f32| finite_or(x, otherwise).clamp(0.0, 1.0);
     Shape {
         amp: shape.amp,
+        // Preserve circuit choices and bound the only new continuous control at the engine boundary.
+        amp_mod: shape.amp_mod,
+        comp: shape.comp,
+        echo_kind: shape.echo_kind,
+        space_kind: shape.space_kind,
+        pre_echo: shape.pre_echo,
+        gate: share(shape.gate, flat.gate),
+        // Forward cabinet and microphone selections unchanged into the engine.
+        cab: shape.cab,
+        mic: shape.mic,
         low: tilt(shape.low),
         mid: tilt(shape.mid),
         mid_hz: finite_or(shape.mid_hz, flat.mid_hz).clamp(200.0, 5000.0),
@@ -563,6 +575,9 @@ mod tests {
             Msg::SetMix(1, Mix { volume, pan, .. }) if volume == 0.8 && pan == 1.0
         ));
         let shape = sane_shape(Shape {
+            amp: AmpKind::Rectifier,
+            cab: CabKind::Direct,
+            mic: MicKind::RoomMic,
             low: f32::NAN,
             mid_hz: 1e9,
             room: -3.0,
@@ -570,9 +585,52 @@ mod tests {
             ..Shape::default()
         });
         let expected = Shape {
+            amp: AmpKind::Rectifier,
+            cab: CabKind::Direct,
+            mic: MicKind::RoomMic,
             mid_hz: 5000.0,
             ..Shape::default()
         };
         assert_eq!(shape, expected);
+    }
+
+    // Verify cab/mic changes retune without rebuilding voices, while pickup/palm_mute rebuild voices.
+    #[test]
+    fn cab_mic_retunes_and_plucked_pickup_rebuilds() {
+        let mut base = rh_dsp::factory_patches()
+            .iter()
+            .find(|p| {
+                p.layers
+                    .first()
+                    .is_some_and(|l| matches!(l.voice, VoiceParams::Plucked(_)))
+            })
+            .unwrap()
+            .clone();
+        base.shape.cab = CabKind::Cab4x12Green;
+        base.shape.mic = MicKind::Ribbon121;
+        let mut preparer = Preparer::new(48_000.0);
+        let set = |patch: &Patch| EngineCmd::SetPatch {
+            id: 1,
+            patch: patch.clone(),
+        };
+        let whole = |msg: EngineMsg| match msg.0 {
+            Msg::SetPatch(1, instrument) => instrument.whole,
+            _ => panic!("not a sound"),
+        };
+        assert!(whole(preparer.prepare(set(&base))));
+        let mut new_cab_mic = base.clone();
+        new_cab_mic.shape.cab = CabKind::Direct;
+        new_cab_mic.shape.mic = MicKind::RoomMic;
+        assert!(!whole(preparer.prepare(set(&new_cab_mic))));
+        // Hidden mic survives engine preparation even with Direct selected.
+        assert_eq!(preparer.tracks[0].1.shape.cab, CabKind::Direct);
+        assert_eq!(preparer.tracks[0].1.shape.mic, MicKind::RoomMic);
+
+        let mut new_pickup = new_cab_mic.clone();
+        if let VoiceParams::Plucked(ref mut p) = new_pickup.layers[0].voice {
+            p.pickup = PickupKind::HumbuckerBridge;
+            p.palm_mute = 0.5;
+        }
+        assert!(whole(preparer.prepare(set(&new_pickup))));
     }
 }

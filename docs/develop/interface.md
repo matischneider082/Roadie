@@ -1,123 +1,145 @@
 # Interface rules
 
-Both apps follow this page. When they disagree with it, one of the two is wrong. How things are drawn is on a page of its own: [the look](look.md).
+Both apps follow this specification. When an app disagrees with it, one of the two is wrong. Visual tokens, typography and geometry live in [the look](look.md).
 
 ## Principles
 
-- **Readable from a guitar stool**, about 1.5 metres away: transport, bar number, name of the sound, count-in.
-- **Made for fingers.** Touch targets are at least 48 px, the transport 64 px, with 8 px between them. A knob counts with its whole cell. Nothing works only by hovering, with a right click or a double click.
-- **The same six sliders on every sound**: Tone, Drive, Motion, Space, Echo, Sustain. Always in one place.
-- **One screen, three views**: Play, Arrange, Mix. The transport never moves.
-- **Plain words, sentence case.** A control says what happens: "Capture", not "Retrospective record".
-- It fits a laptop or tablet from 1180 by 720 points up. Only a guest's page also fits a phone.
+- **Readable from a stool**, about 1.5 metres away: transport, bar number, sound name, count-in.
+- **Made for fingers.** Touch targets are at least 48 px — 64 px for transport buttons, pedalboard footswitches and sound-stepping arrows — with at least 8 px between targets. A knob responds across its whole cell. Nothing relies on hover, right-click or double-click.
+- **The same six sliders on every sound**: Tone, Drive, Motion, Space, Echo, Sustain. Use the order the player chose in Layout.
+- **One screen, three views**: `Play`, `Arrange`, `Mix`. The transport keeps its chosen position across views.
+- **Plain words, sentence case.** Controls name what happens: `Capture`, not "Retrospective record".
+- **Responsive across desktop, tablet and phone.** The desktop app fits windows from `1180 × 720` points upwards. The browser app runs as a full workstation across desktop (`1180 px` and wider), tablet (`800–1179 px`), and phone viewports (`799 px` and narrower in portrait, or `559 px` and shorter in landscape, such as `390 × 844` and `844 × 390`), plus a dedicated full-screen companion **Controller** mode (`ControllerView`).
 
 ## One wording
 
-Both apps say the same. "Keep this sound", "Save changes", "Import sounds", "Show all", "Main" for the last volume, "Hands-free" for the buttons on the two lowest strings, "Which song?", "Sounds | Pedalboard", "Session", "Invite people". On a Mac, shortcuts show the Mac's own keys.
+Both apps share one vocabulary: `Keep this sound`, `Save changes`, `Import sounds`, `Show all`, `Main` for master output volume, `Hands-free` for fret-remote and learned pedal controls, `Which song?`, `Sounds | Pedalboard`, `Neck | Keys | Learn`, `Session` for the top-bar live-session button, and `Invite people` for the panel heading before a session starts. Timeline clips are called `regions` in code and browser prompts, and `blocks` in the user guide. On macOS, shortcut hints use macOS modifier symbols.
 
-Where there is a yes and a no, the button that goes on is on the right.
+Where a prompt offers a yes and a no, the affirmative action stands on the right.
 
-Small differences between the apps are in the guide, for example "Bends" and "Bend range". Rather than adding one, take the word that is there.
+Small intentional label differences between the desktop app and browser app are documented in the guide (for example `Feel` / `Automatic` vs `Pick feel` / `Auto`, `Bends` vs `Bend range`, `Song` vs `Songs`). Reuse existing terms rather than inventing new ones.
 
 ## The frame
 
-- **Top line**: song, rewind, play, record, Capture, bar and beat, tempo with time signature, Cycle, Click, undo and redo, volume with the main meter.
-- **Second line**: the three views, what belongs to the open one, Tuner, Session. Messages appear in its free room.
-- **Record** opens a menu on a long press: "Count me in" or "Start when I play". A chevron beside it says that there is more. In the browser it can be tapped as well.
-- **The guitar** stands where a guitarist looks, at the line above the neck: a lamp and "Jamstik, mode III", or the one sentence that helps, such as "No guitar yet. Plug in the USB-C cable, or tap the neck to play." A tap opens the guitar sheet.
-- **The guitar sheet** has four pages. In the app: Guitar, Tuning and feel, Hands-free, Sound output. In the browser: Guitar, Tuning and feel, Hands-free, Other guitars.
-- **What you play is always in sight**: in Arrange and Mix a thin neck with the chord and the guitar lies at the foot, when there is room.
-- **The count-in** covers the view with one very large number.
+- **Top line** (desktop and tablet): song button, rewind, play/stop, record, `Capture`, bar and beat, tempo with time signature, `Cycle`, `Click`, undo and redo, `Main` volume with meter.
+- **Second line** (desktop and tablet): `Play | Arrange | Mix`, the open view's own controls (`Sounds | Pedalboard` in `Play`), `Showroom` (browser app), `Layout`, `Tuner`, `Session`, `Roadie`. Transient notices appear in the free space of the second line without covering controls.
+- **Mobile shell** (browser app on phones, `<= 799 px` wide or `<= 559 px` tall): the two top lines collapse into a 56 px top bar (`48 px` in short landscape) with safe-area insets — song title, Play/Stop, Record (with long-press start menu), `Capture`, bar and beat, Undo, and `More controls` (opening the `Controls` bottom sheet for tempo, time signature, record-start mode, `Cycle`, `Click`, Redo, `Main` volume, MIDI/guitar setup, `Roadie`, `Showroom` and `Session`) — paired with a thumb-reachable bottom tab bar: `Play`, `Board`, `Control`, `Arrange`, `Mix`, `Tuner`.
+- **Record** opens its start options on a long press **or** when tapping the chevron beside it in **both** the desktop app and the browser app. The browser menu lists four flat choices (`Count me in`, `Count me in for two bars`, `Start when I play`, `Start at once`); the desktop popover offers the two modes (`Count me in`, `Start when I play`) plus a `Count-in` row (`None`, `1 bar`, `2 bars`).
+- **Controller / guitar status** sits on the line above the playable surface: a connection lamp and device summary (for example `"Jamstik, mode III"` or the connected MIDI controller name), or one actionable sentence when nothing is connected. Tapping it opens the guitar sheet.
+- **The guitar sheet** has four tabs — desktop app: `Guitar`, `Tuning and feel`, `Hands-free`, `Sound output`; browser app: `Guitar`, `Tuning and feel`, `Hands-free`, `Other guitars` (including `First channel`, `String order`, `Pick feel`, `Bend range` and MPE / aftertouch expression).
+- **What you play stays visible**: in `Arrange` and `Mix`, a slim live neck strip with the detected chord and controller status sits along the foot whenever vertical height permits.
+- **The count-in** overlays the view with one large beat number.
 
 ## Play
 
-The name of the sound very large, its line of description under it, two large arrows beside it. The sounds as a list by category, six sliders, and a neck or keys along the bottom that can be played with several fingers. Where a key is touched sets how loud it is. On the neck, sliding along a string bends it, and bends are drawn as a push to the side.
+The inset display shows the patch name, with a description below it and large arrows beside it. See [workspace layout and clips](workspace.md). Below sit the sound list by category, the six macro sliders, and the playable surface chooser **`Neck | Keys | Learn`** along the bottom.
 
-- A slider that was moved shows a small arrow beside its number, and a ring on its line where the sound had it. Tapping the number goes back there.
-- A slider whose part is switched off on the pedalboard is dark and says "Off" where its number is. A tap on that switches the part on again.
-- A sound whose recordings are loading shows a thin line, and says that a stand-in plays.
-- **Roadie Radio** has the field "Which song?" and the stations on the left, and on the right the sounds of the chosen station with role and hint, and "Add drummer". What is missing in this version is left out.
+- **Neck and Keys** support multi-touch. On `Keys`, vertical touch position sets velocity, and in the browser **`Type to play`** toggles computer-keyboard note entry. On `Neck`, sliding along a string bends pitch smoothly, drawn as a sideways string deflection.
+- **Learn** teaches chords and scales on the neck or keys, with root and quality pickers, a **`Shape 1 of N`** fingering stepper (`Fingering`), and **`Listen`** (which becomes **`Stop example`** while playing).
+- A moved slider displays a reset arrow beside its readout and a small ring at the preset's saved position; tapping the readout resets it.
+- A slider whose pedalboard unit is bypassed is dimmed and reads **`Off`** in place of its number; tapping `Off` re-engages the unit.
+- While a recorded instrument pack loads in the background, a thin progress line notes that a modelled stand-in is playing.
+- **Roadie Radio** pairs the **`Which song?`** search trigger and the 23 stations on the left with the station's curated chord, lead and bass sounds (with role, playing hint and **`Add drummer`**) on the right.
 
 ### Which song?
 
-- The search takes all the room above the neck, because the keyboard on the screen covers the rest. Results come with every letter, and forgive accents, capitals, a leading "the" and small slips.
-- The first result is marked. Enter takes it, the arrow keys move the mark by rows, Escape leaves. Letters always go into the field, also after a tap beside it: they must never run a shortcut.
-- Choosing a song gives the current track the sound of its first part and **pins the song** above the name of the sound: title and artist, the parts, the hint, "Add drummer", and a cross. The arrows beside the name, and "Next sound" on a pedal or fret, then go through its parts. The pin belongs to the screen, not to the song file.
-- On a drum track the parts wait, and say so. The drummer keeps the drums.
-- "Not in the list. Ask for it" opens the panel with the words filled in. What is kept takes the song's name.
+- Opening search claims the area above the neck so on-screen keyboards never hide results. Matches update on every keystroke and tolerate missing accents, case differences, a leading `"the"` and minor typos.
+- The top match is highlighted: `Enter` selects it, Up/Down move by row, `Escape` closes. Letter keys, `Space` and `Backspace` always go to the search field — even after tapping whitespace beside it — and never fire global shortcuts.
+- Picking a song loads its first part's sound onto the armed track and **pins the song** above the sound name: title and artist, part tabs (`chords`, `lead`, `bass`), playing hint, **`Preview`** (toggling to **`Stop preview`**), **`YouTube Music`**, **`Add drummer`** (reading **`Drummer added`** once placed), and a close button. While pinned, the arrows beside the sound name and `Next sound` / `Previous sound` step through the song's parts. The pin is view state, not saved into `.roadie.json`.
+- On a drum track, melodic song parts wait and explain why so the drummer keeps its kit.
+- **`Not in the list. Ask for it`** opens **Sound design** pre-filled with the song query, and keeping a generated tone names it after the song.
 
-The rules for searching are the same in `findSongs.ts` and `search.rs`. Change both, or neither.
+Song matching rules must stay identical in [`apps/web/src/ui/play/findSongs.ts`](../../apps/web/src/ui/play/findSongs.ts) and [`apps/native/src/ui/play/search.rs`](../../apps/native/src/ui/play/search.rs). Change both together, or neither.
 
 ### Pedalboard
 
-**Sounds | Pedalboard**, in the second line, changes what is between the name and the neck. Everything else stays where it is.
+**`Sounds | Pedalboard`** (or the **`Board`** tab on phones) swaps the area between the sound name and the playable surface while keeping the rest of `Play` in place.
 
-- Seven units from left to right in the order of the signal, on one line: Instrument, Leveler, Dirt, Amp, Motion, Echo, Space. They fit without scrolling at 1180 px, unless a panel is open beside them. Where there is no room for them, the six sliders show instead.
-- A unit has its name, the kind that was chosen, its knobs, and a footswitch: a ring on the line with a lamp in it, 64 px to touch. The menu of kinds has one plain line about each, opens below the unit, and never covers the transport.
-- Off: the lamp is dark, the line goes around the ring, and the knobs are dark but can still be moved. Kind "none" shows a dotted ring and "Add dirt" or "Add motion". An amp of none keeps its four knobs, because they still work.
-- Knobs are dragged up and down anywhere on them, and show their value meanwhile. They change a sound while it rings and never cut a note. One drag is one step to undo, and so is one press of a footswitch.
-- The Instrument has Tone and Sustain, so that all six sliders are on the board, and "Hear it" in place of a footswitch. Its menu goes by family: pianos, guitars, basses, others. Recordings come first in each.
-- Whoever adds an effect wants to hear it: it is switched on, and a motion near nothing starts at 40.
-- Keys 1 to 6 press the footswitches while the board can be seen. Learned pedals and frets 15 to 20 on the A string press them in every view. When the board is not in sight, a short message says "Echo off". A switch whose place is empty says "No dirt in this sound" and changes nothing.
-- The two valves are those of the icon, a small tube amp of our own. They glow with Gain and are dark when the amp is off.
-- Drawn in our own shapes. No imitation of real products, and no colours of a brand.
+- Seven units stand left to right in signal order: **`Instrument`**, **`Leveler`**, **`Dirt`**, **`Amp`**, **`Motion`**, **`Echo`**, **`Space`**, with a live signal-chain readout along the foot (updating when `Pre` moves Echo and Space ahead of the amp). On phones, units snap-scroll cleanly along a horizontal rail.
+- Each unit shows its header picker(s), parameter knobs and a 64 px footswitch ring carrying a warm status lamp:
+  - **Instrument**: voice picker grouped by family (recorded packs first), **Tone** and **Sustain** knobs (or **Gain** and **Gate** for desktop `Your guitar`), and **Hear it** in place of a bypass switch.
+  - **Leveler**: compressor character (`Optical`, `FET`, `Stomp`), input noise **Gate** (which stays active even when the leveler is bypassed) and **Amount**.
+  - **Dirt**: 7 drive circuits (`Overdrive`, `Distortion`, `Fuzz`, `Boost`, `Transparent`, `Rodent`, `Octave fuzz`), **Amount** and **Tone** (or a dotted empty slot reading `Add dirt` when set to `None`).
+  - **Amp**: independent **Amp** head (18 heads plus `None`), **Cab** (14 speaker cabinets plus `Matched` and `Direct`), **Mic** (6 placements, dimmed and bypassed when `Cab` resolves to `Direct`), and **Mod** (`Stock`, `Preamp boost`, `Hot-rod` on modelled heads), plus four knobs (**Gain**, **Bass**, **Middle**, **Treble**) that remain active even when `Amp` is `None`. In the browser app, an **`Info`** (`"About rig"`) button on the amp header opens a popover with sourced historical notes and links for the active head, cabinet and microphone, plus **`Open in Showroom`**.
+  - **Motion**: 9 modulation types and **Amount** (or `Add motion` when `None`). Adding an effect turns it on automatically, raising a near-zero Motion slider to `40`.
+  - **Echo**: 4 delay modes (`Tape`, `Analog`, `Digital`, `Reverse`), **Amount**, and a **`Pre` / `Post`** routing toggle (`shape.preEcho`) that places Echo and Space before or after the amp head.
+  - **Space**: 5 reverb characters (`Studio`, `Spring`, `Plate`, `Hall`, `Shimmer`), **Reverb** and **Room**.
+- Bypassed units dim their lamp and knobs and route the signal line around the footswitch ring; knobs remain adjustable while bypassed.
+- Dragging vertically anywhere on a knob cell adjusts it smoothly without cutting sounding notes and shows live values (`dB` on Gate and EQ bands). One drag or footswitch tap is one Undo step.
+- Number keys `1` to `6` toggle footswitches `Leveler` through `Space` while the board is visible (unless a menu or text field is open). Learned MIDI pedals, companion controllers and frets `15` to `20` on the A string toggle them from any view, raising a brief notice such as `"Echo off"` or `"No dirt in this sound"`.
+- Two custom amplifier valves glow proportionally to **Gain** when the amp is active. All hardware shapes are original — never copies of commercial trade dress or brand colours.
 
-**Your guitar** (desktop only) is an instrument too. Its unit has Gain and Gate, and at its foot the name and level of the input, or that the input is off. A tap there opens the switch, the choice of input, and the warning about loudspeakers. The switch is off at every start, so that a song from a stranger cannot make the computer listen.
+**Your guitar** (desktop app only, `VoiceParams::Live`) routes a physical audio interface input through the pedalboard. Its footer shows the input device and level, or that live input is off; tapping opens the enable switch, input selector and speaker-feedback warning. Live input always starts **off** at launch so opening a song file can never activate a microphone silently.
+
+### 3D Showroom and `ProfileStudio` (browser app)
+
+**`Showroom`** in the browser's second line (or **`Open in Showroom`** from the Pedalboard's `Info` popover) opens `GuitarShowroom.tsx`:
+
+- **11 tabs**: `Guitars`, `Basses`, `Drums`, `Keys`, `Trumpets`, `Sax`, `Amps`, `Cabs`, `Mics`, `FX`, and `My Profiles`.
+- **22 procedural WebGL2 models** (`SHOWCASE_MODELS` in `apps/web/src/ui/showroom/geometry.ts`) rendered with interactive orbit/camera presets, paired with Smart Search across the 97-entry sourced gear encyclopedia (`crates/rh-dsp/presets/encyclopedia.json`) and locked `roadie-derivation/v1` hashes, metrics and `0..=100` comparison bars. Any item can be auditioned or equipped straight onto the armed track.
+- **`ProfileStudio`** (`apps/web/src/ui/showroom/ProfileStudio.tsx`, under `My Profiles`) measures an uploaded audio clip or live microphone recording with the browser's deterministic acoustic profiler (`apps/web/src/core/measureProfile.ts`), recommends and builds a matched studio rig (`Pickup`, `Head` + `Mod`, `Cab` + `Mic`, `Drive` + `Comp`, `Echo` + `Space`), and imports or downloads reproducible `.rhprofile.json` (`roadie-derivation/v1`) and `.rhsound.json` files.
 
 ## Arrange and Mix
 
-**Arrange.** The tracks on the left, with mute, solo and volume. One tap on a track gives it to the guitar. One tap on a block selects it, and what can be done with it stands in a row at the foot: its name and bars, Edit, Duplicate, Split at playhead, Tidy timing, Transpose, Mute, and Delete alone at the far right. Dragging moves it, its right edge shortens or repeats it, two fingers zoom. Cycle is a line between two repeat signs above the bars, and its ends can be dragged.
+**Arrange.** Track headers stand on the left (collapsible on phones) with mute, solo and volume. Tapping a track arms it for live playing. Tapping a region (called a `block` in the guide) selects it and reveals its action bar along the foot: name and bar range, `Edit`, `Duplicate`, `Split at playhead`, `Tidy timing`, `Transpose`, `Mute`, and `Delete` isolated at the far right. Dragging moves a region, dragging its right edge trims or loops it, and pinch/wheel gestures zoom. `Cycle` is a lamp-coloured span between two repeat signs in the ruler with draggable 48 px handles.
 
-The editor opens in the lower half, and the row at the foot is then for notes. The tracks above become one line each. A tap on an empty place adds a note, a tap on a note selects it, dragging moves it, its right end changes its length. Loudness is below, and a bend is a curve on the note.
+Opening the note editor claims the lower half of `Arrange`, collapsing tracks above to compact lanes and switching the bottom bar to note tools (desktop: `Select`, `All`, `Octave`, `Delete`, `Done`; browser: `Draw` / `Select`, `Loudness` lane toggle, `Select all`, `Octave down`, `Octave up`, `Delete`, `Done`), with velocity stalks below and per-note pitch-bend curves overlaid on notes.
 
-**Mix.** One strip for each track with fader, meter, pan and Space, and Main. One scale at the left is for all. Mute and Solo are words here.
+**Mix.** One channel strip per track with fader, peak/level meter, pan, `Space` send, word toggles for `Mute` and `Solo` with lamps, plus `Main` output against a shared dB scale on the left.
 
-A guest's track carries their name and a thin ring with its first letter, in their colour. That colour is never one of a string.
+Guest tracks show the guest's name and a thin initial ring in their assigned session colour (chosen from a palette distinct from the six string colours).
 
 ## Tuner
 
-It takes the place of the view. The two lines at the top stay. Readable from two metres: the note very large in the colour of its string, how far off it is ("14 cents low"), and one instruction ("Tighten"). Below it the six strings are the scale, high e on top as on the neck, with a mark on each and a band in the middle for "In tune". At the end of a string stands "8 low", "3 high", "In tune" or "Not heard yet". A tap on a string stays with it. In tune, the note, the band and the word turn to the colour of the lamp. Until the position of the guitar's switch is known, it asks for a few notes instead of naming a string.
+Replaces the active view while keeping the top navigation. Readable from two metres: detected note name in its string colour, cent offset (`"14 cents low"`) and plain action (`"Tighten"`). Beneath sit the six string scales (high `e` on top, matching the neck) with a central `"In tune"` band and per-string status (`"8 low"`, `"3 high"`, `"In tune"`, `"Not heard yet"`). Tapping a string locks focus to it. When in tune, the note, band and label turn to the warm lamp colour. Before a multi-channel guitar's switch position is known, the tuner asks for a few notes rather than guessing a string.
 
-## Ask for a sound
+## Roadie
 
-A panel at the right of the Play view, so that neck and sliders stay in reach. One text field, a few starters, the answer, and up to three ideas. The way back to the old sound is always there. The guitar keeps playing while it waits.
+The corner button and S open local help beside the current view. A request can search the guide or operate the workstation. Sound design opens a separate page for a model and up to three ideas. The local conversation stays private.
+On phones, use **Controls → Roadie** to open the full-width panel. Sound design includes starter prompts, provider setup, one-tap comparison and a way to restore the previous sound.
 
-## Live session
+## Live session and Companion Controller
 
-**The host's panel** stands at the right of any view, also beside the tuner.
+**The host's panel** (desktop app) opens on the right of any view, including beside the tuner.
 
-- Before a session: "Same Wi-Fi" and "Anywhere", each with one honest sentence, and the host's name. "Anywhere" asks before it fetches anything the first time.
-- During one, four pages: People, Same Wi-Fi, Anywhere, Settings. "End session" is always at the bottom, with what it does, and asks again only if somebody is there.
-- The code is dark on white with four light squares around it, and every square is a whole number of pixels wide.
-- A person: a ring in their colour with the first letter, name, sound, the connection in a word ("Good", "Slow", "Away"), and a menu with Listen, Play, Play and change the song, Mute, Remove.
-- "Ana wants to join" appears over every view, in the free room of the second line, with "Not now" and "Let in". It covers neither transport nor neck, and makes no sound. Its buttons wait 0.6 seconds, so that a double tap does not let in the next person.
-- Session shows a lamp and the number of people.
+- Before starting: **`Same Wi-Fi`** and **`Anywhere`**, each with one plain explanation, plus the host's display name. `Anywhere` asks permission before downloading or starting `cloudflared` the first time.
+- While live, four tabs: `People`, `Same Wi-Fi`, `Anywhere`, `Settings`, with `End session` anchored at the foot (confirming only when guests are connected).
+- Both invite tabs include a **`Controller`** switch (`"Phone or tablet as a pedalboard"`) that appends `&mode=controller` to the QR code and copied link. QR codes render dark modules on white with a four-module quiet zone aligned to integer device pixels.
+- Each connected person shows their coloured initial ring, name, active sound or `"Controlling your rig"`, one-word link quality (`Good`, `Slow`, `Away`), and a role menu: **`Listen`**, **`Play`**, **`Play and change the song`**, **`Control rig`**, plus `Mute` and `Remove`.
+- Knock banners (`"Ana wants to join"` or `"Ana wants to connect as a controller"`) appear in the second line's notice slot with `Not now` and `Let in`, covering neither transport nor neck and arming buttons after 0.6 s to prevent accidental double-taps.
+- The `Session` button displays a live lamp and participant count.
 
-**The guest's page** is one calm page with the amp: a name, then Join. Its valves are cold, warm up while somebody waits, and are hot inside. Every ending is one sentence and at most one button that helps.
+**The guest's door and workstation** (`apps/web/src/ui/jam`):
 
-- Inside, the bar is slimmer, and a line of people begins with the guest and what they may do. "Leave" asks once.
-- What does not exist for guests is absent, not disabled: files, exports, Capture, asking for a sound, learning pedals. What they may not do at the moment looks and says so.
-- Somebody who only listens gets a page that says that. On a phone there is only the instrument, its sound and the people.
-- A silent instrument says once that it is heard through the host's speakers.
+- The door shows the glowing amp emblem, a name field, an optional **`Connect as a controller`** toggle (pre-selected when `&mode=controller` is in the URL), and `Join`.
+- Regular player and listener guests see a streamlined top bar with the participant strip and `Leave`. Host-only capabilities — file open/save, audio export, `Capture`, `Sound design` and MIDI pedal learning — are omitted rather than shown disabled. Listener-only guests get a calm listening view. A silent guest browser displays a one-time notice that their notes play through the host's speakers.
+- Without an invite link in the browser app, `Session` explains that live sessions are hosted from the desktop app.
 
-In the browser without an invitation, Session explains that the app does the inviting.
+**Companion Controller surface** (`apps/web/src/ui/controller/ControllerView.tsx`):
 
-## With both hands on the guitar
+- Opens automatically when admitted to a live session with **`Control rig`** (`Rights::Control`), and can also be opened standalone locally in the browser app (for example via the **`Control`** bottom tab on phones). A paired controller owns no separate guest track and makes no audio on the phone; it mirrors `GuestView.armed` and `GuestView.tuner` and drives the host's rig and transport in real time (keeping screen wake lock active where supported).
+- Header shows connection lamp and link status, previous/next armed track switcher (`1 / N`), live `Bar.Beat` and `BPM`, and `Leave` or `Exit`.
+- Three full-viewport performance decks:
+  1. **`Pedals`**: giant 6-stompbox grid (`Leveler`, `Dirt`, `Amp`, `Motion`, `Echo`, `Space`) with lamps and active model names, plus an expandable **`Tone & Rig`** drawer exposing all six macro sliders and quick `Dirt`, `Amp` and `Motion` selectors.
+  2. **`Shortcuts`**: large current-sound banner with previous/next sound arrows, oversized stage pads for `Rewind`, `Play`/`Stop`, `Record`, `Capture`, `Undo`, `Redo`, `Cycle`, `Click`, **`Tap Tempo`**, **`Tuner`** and **`Panic`**, plus 6 quick recall pads switchable between **`Tracks`** and **`Sounds`**.
+  3. **`XY Pad`**: full-screen dual-axis expression pad with pointer capture, quick axis-pair presets, arbitrary X/Y macro assignment, and **`Latch`** vs **`Spring`** (return-to-preset-neutral on release) modes.
 
-- Plug in, and it plays: the guitar is found, its switch is recognised, the first track is ready, a sound is loaded.
-- **Capture** remembers what was played, and one tap turns it into a block afterwards.
-- **Start when I play** needs no count-in. **Cycle** adds a layer with each round, and Undo takes the last one away while it goes on.
-- **Frets as buttons**: two plucks of the same high fret run a command. A pair only counts when nobody can have meant it as music: nothing between the two, no strum, no run, no overtone of a ringing string.
-- **Learn**: any footswitch or knob can run any command, or move a slider.
+## Hands-free on the instrument
+
+- **Plug and play**: connecting a MIDI keyboard or guitar makes it active immediately, arms the first track with a ready sound, and auto-detects single-channel, multi-channel or MPE layout.
+- **Capture** keeps a rolling five-minute buffer of recent playing so one tap turns an unrecorded idea into a region afterwards.
+- **Start when I play** waits for the first note instead of counting in. **Cycle** overdubs a new layer on each pass while Undo peels back the latest pass without stopping.
+- **Frets as buttons**: plucking the same high fret (`15`–`20`) twice rapidly on the low E or A string triggers transport, sound-stepping or pedalboard footswitch commands whenever surrounding context rules out musical notes, strums, scalar runs or string harmonics.
+- **MIDI learn**: any external footswitch or CC knob can be taught to fire a `RemoteCommand` or sweep a macro slider.
 
 ## When something is missing or fails
 
-- Say what happened, then what to do, with a button if one helps. No codes, no blame.
-- **No guitar**: the line above the neck says so, and invites to tap the neck.
-- **An empty song**: "Press record, or play something and tap Capture."
-- **No sound**: what failed, and a button that tries again.
-- **A song that took the app down** is not opened again by itself. The next start offers "Start empty" and "Open it anyway".
+- State plainly what happened, then what to do next, with one recovery button where helpful — no error codes, no blame.
+- **No MIDI controller**: the status line above the neck says so and invites tapping the on-screen neck or keys.
+- **Empty song**: `"Press record, or play something and tap Capture."`
+- **Audio unavailable**: explains what failed and offers a retry button.
+- **Crash during song restore**: the next launch leaves the crashing song closed and offers `Start empty` alongside `Open it anyway`.
 
-## For everybody
+## Accessibility
 
-Every control has a name for screen readers and can be reached with the keyboard. The focus is visible. Colour is never the only sign: strings also have their letter, and in tune is also written.
+Every interactive control carries an accessible name for screen readers and is reachable by keyboard with a visible 2 px ivory focus ring. Colour is never the sole indicator: strings carry their note letters, bypassed controls read `Off`, and `In tune` is written out in words.

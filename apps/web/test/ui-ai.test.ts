@@ -1,6 +1,9 @@
-/** What the "Ask for a sound" panel decides: which page, which words, and which button helps. */
+/** What the "Sound design" panel decides: which page, which words, which button helps, and MCP docs. */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Phase, ProblemKind, ProviderInfo } from '../src/core/ai';
+import { AppsPage } from '../src/ui/ai/AppsPage';
 import { listModels } from '../src/ui/ai/models';
 import { pageBehind, pageFor, type AskPage } from '../src/ui/ai/state';
 import { helpFor, phaseLine, waitedFor, whatIsSent } from '../src/ui/ai/words';
@@ -32,7 +35,7 @@ describe('pages', () => {
     expect(pageFor('ask', notReady, true)).toBe('service');
   });
   it('leave alone what the player opened', () => {
-    for (const page of ['services', 'service', 'models', 'apps'] as const) {
+    for (const page of ['services', 'signin', 'service', 'models', 'apps'] as const) {
       expect(pageFor(page, notReady, true)).toBe(page);
       expect(pageFor(page, ready, true)).toBe(page);
     }
@@ -43,9 +46,10 @@ describe('pages', () => {
       for (let at = pageBehind(page, state); at; at = pageBehind(at, state)) way.push(at);
       return way;
     };
-    expect(wayFrom('models', ready)).toEqual(['service', 'services', 'ask']);
-    expect(wayFrom('apps', ready)).toEqual(['services', 'ask']);
-    expect(wayFrom('models', notReady)).toEqual(['service', 'services']);
+    expect(wayFrom('models', ready)).toEqual(['service', 'services', 'ask', 'roadie']);
+    expect(wayFrom('signin', ready)).toEqual(['services', 'ask', 'roadie']);
+    expect(wayFrom('apps', ready)).toEqual(['services', 'ask', 'roadie']);
+    expect(wayFrom('models', notReady)).toEqual(['service', 'services', 'roadie']);
   });
 });
 
@@ -118,5 +122,27 @@ describe('models', () => {
     expect(listModels(recommended, found, ' my-own ').own).toBe('my-own');
     expect(listModels(recommended, found, 'small').own).toBe('');
     expect(listModels(recommended, found, '  ').own).toBe('');
+  });
+});
+
+describe('AppsPage MCP and derivation docs', () => {
+  it('keeps the three desktop setup steps and documents roadie-mcp tools, resources, and derivations', () => {
+    const html = renderToStaticMarkup(createElement(AppsPage));
+    expect(html).toContain('Open Roadie, then Sound design. Choose Connect an AI app');
+    expect(html).toContain('Switch on Let AI apps change my sounds and notes.');
+    expect(html).toContain('Choose your app there and follow its steps.');
+    for (const token of [
+      'roadie-mcp',
+      'search_gear',
+      'get_sound_profile',
+      'import_sound_profile',
+      'match_tone',
+      'roadie://encyclopedia/*',
+      'roadie://lock',
+      'roadie://profiles/schema',
+      'roadie-derivation/v1',
+    ]) {
+      expect(html, token).toContain(token);
+    }
   });
 });

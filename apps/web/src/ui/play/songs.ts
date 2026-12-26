@@ -19,8 +19,8 @@ export interface SongPart {
 export interface Song {
   title: string;
   artist: string;
-  /** Id of the station that plays it. */
-  station: string;
+  /** Id of the station that plays it, or null. */
+  station: string | null;
   /** Best first, at least one. */
   parts: readonly SongPart[];
   groove: GrooveInfo | null;
@@ -29,9 +29,10 @@ export interface Song {
 /** The songs of the catalogue, without parts whose sound does not exist, and without songs that have none left. */
 export function playableSongs({ songs, patches, stations, grooves }: Pick<Catalog, 'songs' | 'patches' | 'stations' | 'grooves'>): Song[] {
   const sounds = new Map(patches.map((patch) => [patch.id, patch]));
-  const drummers = new Map(stations.map(({ id, groove }) => [id, grooves.find((one) => one.id === groove) ?? null]));
+  const drummers = new Map(stations.map(({ id, groove }) => [id, groove]));
   return songs
-    .map(({ title, artist, station, parts }) => {
+    .map(({ title, artist, station = null, groove, parts }) => {
+      const drummer = groove ?? (station === null ? null : drummers.get(station));
       const there = parts.filter(({ preset }) => sounds.has(preset));
       return {
         title,
@@ -42,7 +43,7 @@ export function playableSongs({ songs, patches, stations, grooves }: Pick<Catalo
           const which = there.slice(0, i + 1).filter((part) => part.role === role).length;
           return { patch: sounds.get(preset)!, name: alike.length > 1 ? `${roleName(role)} ${which}` : roleName(role), hint };
         }),
-        groove: drummers.get(station) ?? null,
+        groove: grooves.find(({ id }) => id === drummer) ?? null,
       };
     })
     .filter(({ parts }) => parts.length > 0);

@@ -18,6 +18,7 @@ These are lists in text files. You can add to them without writing code.
 
 - The role is `chords`, `lead` or `bass`. The first part is the one a player gets when they choose the song.
 - `station` is the id of a station. Its drummer is offered with the song.
+- A song that no station plays has `"groove"` in place of `"station"`: the id of the drummer to offer, such as `"blues-shuffle"`. It is found by typing. Every song has one of the two, never both.
 - The hint is general advice in up to 60 letters, or 45 for a station, because it has to fit on the screen. It must not contain notes, tabs, chords or words of the song.
 - A part whose sound does not exist is left out, and a song without any is not shown.
 
@@ -30,7 +31,7 @@ The table in [the guide](../guide/play-along.md) has to list the same stations a
 What a sound for a station has to be:
 
 - A kind of instrument, not a copy of a recording.
-- Playable from a guitar, with soft picking and bends.
+- Playable from any MIDI controller — keyboard or MIDI guitar — including soft picking and bends.
 - Good beside music that comes from a television.
 - As loud as all other sounds.
 

@@ -182,7 +182,7 @@ impl SynthVoice {
             self.glass.jump(pitch.step);
             self.filter.jump(self.cutoff(p, m, &pitch, 0.0));
         }
-        self.looks += 1;
+        self.looks = self.looks.saturating_add(1);
 
         let pitch = self.pitch(p, age + secs);
         self.stack.aim(pitch.step, pitch.vibrato, secs, self.step);

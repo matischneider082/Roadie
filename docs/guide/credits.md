@@ -1,10 +1,10 @@
 # Credits
 
-Roadie stands on the work of many people who gave theirs away.
+Roadie builds on the generosity of musicians, sample makers and open-source authors who shared their work.
 
 ## Recorded instruments
 
-About half of the sounds use recordings of real instruments, by people who allow them to be passed on. Thank you:
+Forty-six of the 130 factory sounds use recordings from 19 real instrument packs shared under open licences. Thank you:
 
 | Instrument | Recorded by |
 |---|---|
@@ -21,9 +21,9 @@ About half of the sounds use recordings of real instruments, by people who allow
 | Tenor sax | MTG, prepared by kinwie |
 | Brushed kit, studio kit | Karoryfer Samples and Versilian Studios, played in part by Austin McMahon |
 
-All of them were edited for Roadie. The recordings are under CC0, CC BY 3.0 or CC BY 4.0. [`assets/instruments/CREDITS.md`](../../assets/instruments/CREDITS.md) has the licence and the address of each. You find the same list in the song panel under **About the sounds**; in the app tap **Who made them** there.
+All 19 sample packs were edited and packaged for Roadie under CC0, CC BY 3.0 or CC BY 4.0. [`assets/instruments/CREDITS.md`](../../assets/instruments/CREDITS.md) lists the exact licence and source URL for each pack. Both apps display the same credits in the song panel under **About the sounds** (tap **Who made them** there in the desktop app).
 
-All other sounds are modelled: they are computed while you play, and nobody recorded them.
+All remaining factory sounds — including the physical string/pickup models and the 36 calibrated studio rigs — are synthesised in real time. Historical gear notes in the 97-entry **Showroom** encyclopedia and **About rig** popover carry direct links to their public reference sources.
 
 ## Typeface
 
@@ -31,22 +31,22 @@ Barlow and Barlow Semi Condensed, by The Barlow Project Authors, under the SIL O
 
 ## Software
 
-The app and the browser version use open packages, all of them under licences that allow this. [`THIRD_PARTY.md`](../../THIRD_PARTY.md) says which, and where to find the full list. For the Anywhere link of a live session Roadie fetches `cloudflared`, a program by Cloudflare under the Apache License 2.0.
+The desktop app and the browser app use open-source Rust and JavaScript packages under compatible licences; [`THIRD_PARTY.md`](../../THIRD_PARTY.md) summarises them and explains how the full dependency licence list is generated. For **Anywhere** live-session links, the desktop app uses `cloudflared` by Cloudflare under the Apache License 2.0.
 
 ## Names
 
-Roadie is a project of its own. It is not connected with, made by or approved by any of these:
+Roadie is an independent project. It is not affiliated with, made by or endorsed by any of the following:
 
-- **Band Industries**, who make the Roadie tuners. Those and this app share a name, and that is all.
-- **Zivix**, who make the Jamstik. Roadie works with the Jamstik Core.
-- **Rockstar Games and Take-Two Interactive**, to whom Grand Theft Auto and the names of its radio stations belong.
-- **Anthropic**, to whom the name Claude belongs, and the makers of the other language models and AI apps.
-- **The artists** whose songs are in the list, and their labels.
+- **Band Industries**, makers of the Roadie automatic guitar tuners, which share only the word Roadie.
+- **Zivix**, makers of the Jamstik MIDI guitars.
+- **Rockstar Games and Take-Two Interactive**, owners of Grand Theft Auto and its radio station names.
+- **Anthropic**, owner of the Claude trademark, or the makers of any other language models and AI apps.
+- **The recording artists, songwriters and labels** whose song titles appear in **Which song?**.
 
-The names of stations, songs and games only say what a sound goes with. There is no music, recording or artwork of theirs in Roadie. All names belong to their owners.
+Station, song and game names are used solely to indicate what style of tone a preset suits. Roadie contains no music, audio recordings, lyrics or artwork from any of them, and all trademarks belong to their respective owners.
 
 ## Licence
 
-Roadie itself is under the [PolyForm Noncommercial License 1.0.0](../../LICENSE). You may use, change and pass it on for anything that is not commercial, as long as you credit Roadie: the licence text and the line "Required Notice" at its top go with it. The recordings have licences of their own, which ask you to pass the credits on too.
+Roadie is open source under the [MIT License](../../LICENSE). You may use, change, share and sell the software. Include the copyright and permission notices in all copies or substantial portions of the software. The recordings have their own licences and credits.
 
-**The music you make with Roadie is yours, and you may sell it.** That is written at the top of the licence. If you use sounds with recordings under CC BY, name the people who made them where you publish the music. The list above, and "About the sounds" in the app, say which ones those are.
+**The music you make with Roadie is yours, and you may sell it.** If you use sounds with recordings under CC BY, name the people who made them where you publish the music. The list above, and "About the sounds" in the app, say which ones those are.
