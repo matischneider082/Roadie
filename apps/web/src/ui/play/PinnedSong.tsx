@@ -18,11 +18,14 @@ export function PinnedSong({ pinned, sound }: { pinned: Pinned; sound: Patch }) 
   const preview = playing ? 'Stop preview' : song.groove ? 'Preview tone and groove' : 'Preview tone';
   const original = 'https://music.youtube.com/search?q=' + encodeURIComponent(song.artist + ' ' + song.title);
   const label = 'Find the original on YouTube Music';
+  // Keep unofficial-tone disclosure in accessible metadata so the artist line stays untruncated.
+  const songLabel = 'Song you are playing along with (unofficial tone)';
+  const songTitle = 'Choose another song · Unofficial tone';
   return (
-    <section className="pinned" aria-label="Song you are playing along with">
-      <button type="button" className="pinned-song" title="Choose another song" onClick={() => isSearching.set(true)}>
+    <section className="pinned" aria-label={songLabel}>
+      <button type="button" className="pinned-song" title={songTitle} onClick={() => isSearching.set(true)}>
         <b>{song.title}</b>
-        <span>{song.artist} · Unofficial tone</span>
+        <span>{song.artist}</span>
         <Icon name="search" size={18} />
       </button>
       <div className="pinned-parts chooser normal" role="group" aria-label="Parts">
@@ -65,7 +68,14 @@ export function PinnedSong({ pinned, sound }: { pinned: Pinned; sound: Patch }) 
         <Icon name="share" />
         <span>YouTube Music</span>
       </a>
-      {!studio.jam && part !== null && !drums && <IconButton icon="share" label="Share tone settings only" onClick={() => download(fileName(sound.name, 'rhsound.json'), presetJson(sound), 'application/json')} />}
+      {!studio.jam && part !== null && !drums && (
+        <IconButton
+          className="pinned-share"
+          icon="share"
+          label="Share tone settings only"
+          onClick={() => download(fileName(sound.name, 'rhsound.json'), presetJson(sound), 'application/json')}
+        />
+      )}
       <IconButton icon="close" edge="end" label="Let go of this song" onClick={() => {
         stopPreview(studio);
         letGo(studio);
