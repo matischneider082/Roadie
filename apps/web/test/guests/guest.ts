@@ -63,8 +63,11 @@ const EARS = `(() => {
   };
 })()`;
 
-/** What browsers say themselves when a connection breaks, and about a page that is not encrypted. */
-const EXPECTED = /WebSocket|wss?:\/\/|Cross-Origin-Opener-Policy/i;
+/**
+ * What browsers say themselves when a connection breaks, and about a page that is not encrypted. WebKit also asks for
+ * an icon of the old kind, which there is none of.
+ */
+const EXPECTED = /WebSocket|wss?:\/\/|Cross-Origin-Opener-Policy|\/favicon\.ico$/i;
 
 type Notes = Extract<HostMsg, { type: 'notes' }>;
 export interface Heard {
@@ -91,7 +94,8 @@ export class Guest {
   ) {
     page.on('pageerror', (error) => this.errors.push(`${error.name}: ${error.message}`));
     page.on('console', (message) => {
-      if (message.type() === 'error' && !EXPECTED.test(message.text())) this.errors.push(message.text());
+      const said = `${message.text()} ${message.location().url}`.trim();
+      if (message.type() === 'error' && !EXPECTED.test(said)) this.errors.push(said);
     });
     page.on('websocket', (socket) => {
       this.sockets++;
