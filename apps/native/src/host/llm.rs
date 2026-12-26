@@ -583,6 +583,30 @@ async fn converse(
     }
 }
 
+/// Verify a configured service and KeyRing entry live without exposing the secret.
+pub async fn test_line(line: &Line) -> Result<String, Problem> {
+    test(line).await
+}
+
+/// Run a one-shot sound-design request using a KeyRing-backed API service (used by the AG-UI bridge).
+pub async fn design_line(line: &Line, ask: Ask) -> Result<Reply, Problem> {
+    let access = Access::of(line);
+    let mut job = Job::new(ask, line.service.clone(), access.key_or_stand_in());
+    let mut step = job.start();
+    loop {
+        step = match step {
+            Step::Http { request } => job.answered(send(&request).await),
+            Step::Claude { call } => job.answered(ask_claude(&access, &call).await?),
+            Step::Wait { secs } => {
+                time::sleep(Duration::from_secs_f32(secs.clamp(0.0, 90.0))).await;
+                job.waited()
+            }
+            Step::Done { reply } => return Ok(reply),
+            Step::Failed { problem } => return Err(access.explain(problem)),
+        }
+    }
+}
+
 async fn test(line: &Line) -> Result<String, Problem> {
     let access = Access::of(line);
     let service = &line.service;

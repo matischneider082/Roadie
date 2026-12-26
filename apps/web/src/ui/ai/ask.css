@@ -711,6 +711,18 @@
   resize: vertical;
   font: 400 14px/1.4 var(--mono);
 }
+.signin-vault-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.signin-vault-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
 
 .gear-card {
   display: flex;
@@ -876,4 +888,61 @@
 }
 .gear-pedal b {
   font: var(--type-dense);
+}
+
+/* ---------------------------------------------------------------- floating movable agent */
+.side-panel.ask-panel.ask-panel-floating,
+.view > .side-panel.ask-panel.ask-panel-floating {
+  position: fixed;
+  z-index: 40;
+  border-radius: 16px;
+  border: 1px solid var(--ai-hair);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.ask-panel-floating::before {
+  display: none;
+}
+.ask-panel-floating .panel-header {
+  cursor: grab;
+  user-select: none;
+}
+.ask-panel-floating .panel-header:active {
+  cursor: grabbing;
+}
+.ask-snap-left {
+  box-shadow: inset 3px 0 0 var(--ai-signal), var(--shadow);
+}
+.ask-snap-right {
+  box-shadow: inset -3px 0 0 var(--ai-signal), var(--shadow);
+}
+.ask-float-toggle {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding-inline: 10px;
+  color: var(--choice);
+  font: var(--type-dense);
+}
+.ask-resize-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.ask-resize-grip::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 12px;
+  height: 12px;
+  border-right: 2px solid var(--ai-hair);
+  border-bottom: 2px solid var(--ai-hair);
+  border-bottom-right-radius: 3px;
 }

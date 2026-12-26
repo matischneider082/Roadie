@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*", "apps/native"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "MIT"
 # The parts only make sense together, so none of them goes to crates.io.

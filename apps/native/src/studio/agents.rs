@@ -1395,6 +1395,18 @@ fn claude_desktop_settings() -> PathBuf {
     from_store.unwrap_or_else(usual).join(FILE)
 }
 
+/// Copy `roadie-mcp` beside the user's app-link directory (if provided) and return client setup entries.
+pub fn install_and_list_setups(
+    places: &crate::files::Places,
+    original_mcp: Option<&Path>,
+    app_exe: &Path,
+) -> io::Result<Vec<SetUp>> {
+    if let Some(original) = original_mcp.filter(|p| p.is_file()) {
+        put_copy(original, app_exe, &places.link)?;
+    }
+    Ok(set_ups(&places.link.join(LINK_PROGRAM)))
+}
+
 /// Atomically merge only the `mcpServers.roadie` entry into a client's JSON config, backing up the original.
 pub fn connect_mcp_json(file: &Path, entry_json: &str) -> Result<String, String> {
     let incoming: Value =

@@ -3401,9 +3401,9 @@ checksum = "ea015e6c901a4b227b5ac92585b059d1720fe90df351638af4557da4823a5aca"
 
 [[package]]
 name = "qrcode"
-version = "0.14.1"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
+checksum = "ace1a365f55004297f2cf24acfd96d02966246ca423385273b58a7dc873ee14d"
 
 [[package]]
 name = "quick-error"
@@ -3631,7 +3631,7 @@ dependencies = [
 
 [[package]]
 name = "rh-ai"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "miniz_oxide 0.9.1",
  "rh-dsp",
@@ -3645,7 +3645,7 @@ dependencies = [
 
 [[package]]
 name = "rh-dsp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "claxon",
  "rh-lab",
@@ -3656,7 +3656,7 @@ dependencies = [
 
 [[package]]
 name = "rh-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rh-dsp",
  "rh-guitar",
@@ -3666,7 +3666,7 @@ dependencies = [
 
 [[package]]
 name = "rh-guitar"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rh-model",
  "serde",
@@ -3674,7 +3674,7 @@ dependencies = [
 
 [[package]]
 name = "rh-jam"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rh-model",
  "serde",
@@ -3684,11 +3684,11 @@ dependencies = [
 
 [[package]]
 name = "rh-lab"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "rh-model"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -3697,7 +3697,7 @@ dependencies = [
 
 [[package]]
 name = "rh-pack"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "claxon",
  "flacenc",
@@ -3715,7 +3715,7 @@ dependencies = [
 
 [[package]]
 name = "rh-session"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rh-dsp",
  "rh-engine",
@@ -3727,7 +3727,7 @@ dependencies = [
 
 [[package]]
 name = "rh-tuner"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rh-model",
  "serde",
@@ -3735,7 +3735,7 @@ dependencies = [
 
 [[package]]
 name = "rh-wasm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rh-ai",
  "rh-dsp",
@@ -3750,7 +3750,7 @@ dependencies = [
 
 [[package]]
 name = "roadie"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anthropic",
  "arboard",

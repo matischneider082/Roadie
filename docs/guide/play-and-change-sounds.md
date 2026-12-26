@@ -8,6 +8,8 @@ The **Play** view is where you start. The compact display shows the name of the 
 
 Open **Layout** beside Mix. Drag a section to the other position in its row, or tap the position you want. Move the transport and views to either edge, put the neck or keys above the sounds, or move the patch display below them. Roadie and Session can dock on either side. **Reset layout** restores all positions and opens both panels. Your song, sounds and MIDI assignments stay as they were.
 
+You can also detach **Roadie** itself: choose **Float** (or double-click its heading on desktop screens) to drag it anywhere over the workspace, resize it from the bottom-right corner, and drop it near the left or right edge to snap it back into a dock. In the desktop app, a pop-out button also moves Roadie into its own operating system window. On phones, Roadie keeps its full-width drawer layout.
+
 ![Layout with the neck above the sounds and the controls on the left](../../site/pictures/layout.webp)
 
 To move a slider, drag its name onto another in **Layout**, or tap the two names in turn. The sliders trade places. Their names and MIDI assignments travel with them. On a wide screen you can also move the whole bank to the left or right of the sound list. Roadie remembers these choices on this device.
@@ -35,11 +37,11 @@ In the browser, review the take and choose **Save clip** or **Share** if availab
 
 ## Recorded and modelled instruments
 
-Roadie includes **130 factory sounds** — **46** built with recordings from 19 real instruments (pianos, guitars, basses, strings, winds, vibraphone and two drum kits), plus **84** modelled patches including **36 calibrated studio rigs**. Many sounds layer a recording with a physical or synth model, and modelled plucked guitars include **9 pickup voicings** (`Auto`, `Neck single`, `Bridge single`, `Two singles`, `Fat single`, `Neck double`, `Bridge double`, `Active`, `Piezo`) and bridge **palm mute** damping. [Credits](credits.md) names everyone who recorded the samples.
+Roadie includes **130 factory sounds** — **45** built with recordings from 18 real instruments (pianos, guitars, basses, strings, winds, vibraphone and two drum kits), plus **85** modelled patches including **36 calibrated studio rigs**. Many sounds layer a recording with a physical or synth model, and modelled plucked guitars include **9 pickup voicings** (`Auto`, `Neck single`, `Bridge single`, `Two singles`, `Fat single`, `Neck double`, `Bridge double`, `Active`, `Piezo`) and bridge **palm mute** damping. [Credits](credits.md) names everyone who recorded the samples.
 
 The first time you pick a recorded sound in the browser app, a thin bar under the title shows that its sample pack is loading. Keep playing while it loads: a modelled stand-in plays until the samples are ready.
 
-Two electric pianos have similar names. **Velvet Room** is the opening sound, a recorded stage piano through a warm suitcase amp. **Velvet Lounge** is purely modelled: rounder, lighter on CPU, and ready immediately offline.
+Two electric pianos have similar names. **Velvet Room** is the opening sound, a modelled stage piano with recorded soft piano under it, through a warm suitcase amp. **Velvet Lounge** is purely modelled: rounder, lighter on CPU, and ready immediately offline.
 
 ## The six sliders
 

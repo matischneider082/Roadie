@@ -22,7 +22,7 @@ Download the archive for your operating system from the [latest release](https:/
 | macOS 13 or newer | the `.zip` with `macos` in its name, for Apple silicon and Intel Macs |
 | Linux, around Ubuntu 24.04 or newer | the `.tar.gz` with `linux` in its name |
 
-Unpack it and open Roadie. There is no installer. The download is about 240 MB because all 19 recorded instrument packs are bundled inside. To remove the desktop app, delete its folder; your songs stay in your Documents folder.
+Unpack it and open Roadie. There is no installer. The download is about 240 MB because all 18 recorded instrument packs are bundled inside. To remove the desktop app, delete its folder; your songs stay in your Documents folder.
 
 > [!NOTE]
 > The macOS and Linux desktop builds are produced automatically in CI. No person has tested them yet. If you do, [tell us how it went](https://github.com/matischneider082/Roadie/issues): whether it opens, makes sound, and detects your MIDI controller.

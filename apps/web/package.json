@@ -1,7 +1,7 @@
 {
   "name": "roadie-web",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -11,11 +11,14 @@
     "preview": "vite preview",
     "test": "vitest run --project core",
     "test:look": "vitest run --project look",
+    "test:guests": "vitest run --project guests",
     "typecheck": "node build/typecheck.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
+    "@coderline/alphatab": "1.9.0",
     "gifenc": "^1.0.3",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -25,6 +28,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "fake-indexeddb": "^6.2.9",
+    "playwright-core": "1.63.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

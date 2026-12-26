@@ -38,7 +38,10 @@ roadie --signin-bridge [--port 47621]
 | `POST /v1/pair/revoke` | Exact `Origin` + Bearer | Immediately revokes the caller origin's token. |
 | `GET /v1/accounts` | Exact `Origin` + Bearer | Returns sanitised provider statuses and active sign-in flows (URLs and copyable device codes). |
 | `POST /v1/accounts/:provider/{signin,cancel,signout,test,design}` | Exact `Origin` + Bearer | Drives official login, cancel, logout, status probe, or one-shot JSON sound design. |
-| `POST /v1/ag-ui` | Exact `Origin` + Bearer | Streams an AG-UI Server-Sent Events (`text/event-stream`) run with live deltas and generative cards. |
+| `POST /v1/ag-ui` | Exact `Origin` + Bearer | Streams an AG-UI Server-Sent Events (`text/event-stream`) run with live deltas and generative cards. Pass `forwardedProps.mode: "apiKey"` to route through the OS Keychain instead of a subscription CLI. |
+| `GET /v1/keys` | Exact `Origin` + Bearer | Returns OS Keychain store name and boolean `stored` flags for `claude`, `openAi`, `gemini`, and `openRouter`. Never returns secret material. |
+| `POST /v1/keys/:provider` | Exact `Origin` + Bearer | Validates (`Key::from_pasted`), saves a key straight to the OS Keychain, and optionally probes auth live (`verify: true`). |
+| `POST /v1/keys/:provider/{test,forget}` | Exact `Origin` + Bearer | Tests auth or deletes the stored key from the OS Keychain without exposing it. |
 
 ## 3. AG-UI event stream (`crates/rh-ai/src/agui.rs`)
 
@@ -88,4 +91,10 @@ Because the bridge runs locally on the player's own computer and binds tokens to
 3. Optionally override the bridge URL using `?bridge=http://127.0.0.1:48000` (or `https://your-tunneled-bridge.example`) or by setting `window.__ROADIE_BRIDGE__` before loading Roadie.
 4. Click **Pair with this computer**, verify the matching `XXX-XXX` code, and approve in the opened tab (or directly inside Roadie Desktop).
 
-On phones or devices without Roadie Desktop, **Sign in** also includes a zero-install **Copy sound-design prompt / Paste JSON reply** workflow backed by `rh_ai_build_prompt` and `rh_ai_read_reply` in `roadie.wasm`.
+On phones or devices without Roadie Desktop, **Sign in** also includes a zero-install **Copy sound-design prompt / Paste JSON reply** workflow backed by `rh_ai_build_prompt` and `rh_ai_read_reply` in `roadie.wasm`, plus a zero-dependency **Encrypted Browser Vault** (`apps/web/src/core/ai/vault.ts`: `PBKDF2-SHA256`, 310,000 iterations, random 16-byte salt, `AES-256-GCM`, random 12-byte IV) that never stores plaintext keys.
+
+## 7. Headless setup CLI helpers (`apps/native/src/main.rs`)
+
+- `roadie --set-key <claude|openai|gemini|openrouter> [--verify]` — reads one API key strictly from `stdin` (never argv), validates it, saves it in the OS Keychain, optionally checks auth live, and prints a secret-free JSON status object.
+- `roadie --check-setup` — prints a secret-free JSON report of OS Keychain key presence, subscription CLI status, and connected MCP apps.
+- `roadie --connect-mcp [all|claude-desktop|antigravity|cursor|vscode]` — atomically writes `roadie-mcp` entries into supported desktop app configs with a `.roadie.bak` backup.

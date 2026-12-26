@@ -132,7 +132,7 @@ export const PICTURES = {
     async show(app) {
       await app.tap('Jamstik');
       await app.tap('Hands-free');
-      await app.tap('Use the two lowest strings as a remote');
+      await app.tap('Use the two lowest guitar strings as a remote');
     },
   },
   tuner: {
