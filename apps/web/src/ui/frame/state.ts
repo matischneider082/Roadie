@@ -26,12 +26,16 @@ export function pressRecord(studio: Studio): void {
   studio.dispatch({ type: waits ? 'recordOnFirstNote' : 'toggleRecord' });
 }
 
+/** Optional initial category tab when opening the showroom from the pedalboard. */
+export const showroomTab = createStore<string | null>(null);
+
 /** The 3D studio gear showroom modal is open. */
 export const showroomOpen = createStore(false);
 
-/** Opens or closes the 3D showroom overlay and dismisses competing sheets. */
-export function openShowroom(): void {
+/** Opens the 3D showroom overlay (optionally focused on a category tab) and dismisses competing sheets. */
+export function openShowroom(tab?: string): void {
   sheet.set(null);
+  showroomTab.set(tab ?? null);
   showroomOpen.set(true);
 }
 

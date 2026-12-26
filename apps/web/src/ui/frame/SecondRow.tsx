@@ -52,7 +52,7 @@ export function SecondRow() {
             icon="guitar"
             className="showroom-trigger"
             title="Browse 3D studio gear showroom"
-            onClick={openShowroom}
+            onClick={() => openShowroom()}
           >
             Showroom
           </Button>

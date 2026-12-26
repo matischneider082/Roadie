@@ -1,4 +1,19 @@
 export { GuitarShowroom } from './GuitarShowroom';
+export { ProfileStudio, type ProfileStudioProps } from './ProfileStudio';
+export {
+  AMPS_HISTORY,
+  CABS_HISTORY,
+  ENCYCLOPEDIA,
+  FX_HISTORY,
+  INSTRUMENTS,
+  MICS_HISTORY,
+  ampHistoryOf,
+  cabHistoryOf,
+  fxHistoryOf,
+  instrumentHistoryOf,
+  micHistoryOf,
+  searchCatalog,
+} from './catalog';
 export {
   GUITARS,
   guitarPatch,

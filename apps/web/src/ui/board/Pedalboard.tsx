@@ -9,9 +9,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useJam, useStudio } from '../../core/react';
 import type { Patch, RemoteCommand, Track } from '../../core/model';
-import { Footswitch, Icon, Knob, MenuButton, type MenuItem } from '../controls';
-import { isCovered, isField, sheet } from '../frame/state';
+import { Button, Footswitch, Icon, Knob, MenuButton, Popover, type MenuItem } from '../controls';
+import { isCovered, isField, openShowroom, sheet } from '../frame/state';
 import { useUsual } from '../play/useUsual';
+import { ampHistoryOf, cabHistoryOf, micHistoryOf } from '../showroom/catalog';
 import './board.css';
 import { AMPS, AMP_MODS, CABS, COMPS, DIRTS, ECHOES, kindOf, MICS, MOTIONS, SPACES, type Kind } from './kinds';
 import { heat, isEmptyPlace, MACRO, PEDALS, resolvedCab, withAmp, withCab, withDirt, withMic, withMode, withMotion, withRoute, signalPath, type Pedal } from './pedals';
@@ -19,10 +20,10 @@ import { SoundEdit, type Edit } from './soundEdit';
 import { Valves } from './Valves';
 import { identify, isPlaying, voiceChoices, withVoice } from './voices';
 
-// Give Gate and the routing switch their own knob columns, retaining the phone rail.
+// Give Gate and the routing switch their own knob columns, retaining the phone rail and full instrument labels.
 const layout = {
-  '--share': 'max(60px, calc((100cqw - var(--edge) - var(--margin) - 6 * var(--between)) / 16.75))',
-  gridTemplateColumns: 'repeat(3, calc(2 * var(--share))) calc(5.5 * var(--share)) calc(1.25 * var(--share)) repeat(2, calc(2 * var(--share)))',
+  '--share': 'max(60px, calc((100cqw - var(--edge) - var(--margin) - 6 * var(--between)) / 18))',
+  gridTemplateColumns: 'calc(2.5 * var(--share)) repeat(2, calc(2 * var(--share))) calc(5.5 * var(--share)) repeat(3, calc(2 * var(--share)))',
   overflowX: 'auto',
   scrollbarWidth: 'none',
 } as CSSProperties;
@@ -61,18 +62,38 @@ export function Pedalboard({ track }: { track: Track }) {
   const ampMic = kindOf(MICS, shape.mic);
   const micInactive = resolvedCab(shape) === 'direct';
   const modeled = shape.amp !== 'none' && shape.amp !== 'tape';
+  const rigButton = useRef<HTMLButtonElement>(null);
+  const [rigOpen, setRigOpen] = useState(false);
+  const headInfo = ampHistoryOf(shape.amp);
+  const cabInfo = cabHistoryOf(shape.cab);
+  const micInfo = micHistoryOf(shape.mic);
   return (
-    <>
-      <div role="status" aria-label="Signal chain" style={{ font: 'var(--type-second)', color: 'var(--quiet)', overflowX: 'auto', whiteSpace: 'nowrap', flexShrink: 0, scrollbarWidth: 'none' }}>
+    <div
+      className="board"
+      style={layout}
+      role="group"
+      aria-label="Pedalboard"
+      onWheel={({ currentTarget, deltaX, deltaY }) => currentTarget.scrollBy(deltaX + deltaY, 0)}
+    >
+      <div
+        role="status"
+        aria-label="Signal chain"
+        style={{
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          pointerEvents: 'none',
+          font: 'var(--type-dense)',
+          lineHeight: '14px',
+          color: 'var(--quiet)',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
         {signalPath(shape.preEcho)}
       </div>
-      <div
-        className="board"
-        style={layout}
-        role="group"
-        aria-label="Pedalboard"
-        onWheel={({ currentTarget, deltaX, deltaY }) => currentTarget.scrollBy(deltaX + deltaY, 0)}
-      >
         <Instrument sound={sound} usual={usual} turn={turn} tone={macro('tone')} sustain={macro('sustain')} />
         <Unit name="Leveler" kinds={COMPS} kind={shape.comp} onChoose={(kind) => turn.step((now) => withMode(now, 'comp', kind))} {...unit('leveler')}>
           <Knob name="Gate" label="Input gate" {...part('shape', 'gate')} format={(value) => value === 0 ? 'Off' : asGain(-80 + 60 * value)} />
@@ -89,7 +110,7 @@ export function Pedalboard({ track }: { track: Track }) {
         <Unit
           name="Amp"
           header={
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', minWidth: 0, gridRow: 1, gridColumn: 1 }}>
+            <div className="board-amp-header">
               <MenuButton
                 className="board-unit-kind"
                 label="Kind of amp"
@@ -131,6 +152,60 @@ export function Pedalboard({ track }: { track: Track }) {
                   <b>{kindOf(AMP_MODS, shape.ampMod).name}</b>
                 </MenuButton>
               )}
+              <button
+                ref={rigButton}
+                type="button"
+                className="board-amp-info"
+                aria-label="About rig"
+                title="View sourced amp, cab, and mic history"
+                aria-expanded={rigOpen}
+                onClick={() => setRigOpen(!rigOpen)}
+              >
+                Info
+              </button>
+              {rigOpen && (
+                <Popover anchor={rigButton} label="About rig" onClose={() => setRigOpen(false)}>
+                  <div style={{ display: 'grid', gap: 10, maxWidth: 320, padding: 12, font: 'var(--type-dense)' }}>
+                    {headInfo && (
+                      <div style={{ display: 'grid', gap: 3 }}>
+                        <strong>{headInfo.name} ({headInfo.era})</strong>
+                        <span>{headInfo.history}</span>
+                        {modeled && <span><b>{kindOf(AMP_MODS, shape.ampMod).name}:</b> {headInfo.mods[shape.ampMod]}</span>}
+                        <a href={headInfo.source.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--lamp)' }}>
+                          Source: {headInfo.source.label}
+                        </a>
+                      </div>
+                    )}
+                    {cabInfo && (
+                      <div style={{ display: 'grid', gap: 3, borderTop: '1px solid var(--hair)', paddingTop: 8 }}>
+                        <strong>{cabInfo.name}</strong>
+                        <span>{cabInfo.history}</span>
+                        <a href={cabInfo.source.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--lamp)' }}>
+                          Source: {cabInfo.source.label}
+                        </a>
+                      </div>
+                    )}
+                    {micInfo && !micInactive && (
+                      <div style={{ display: 'grid', gap: 3, borderTop: '1px solid var(--hair)', paddingTop: 8 }}>
+                        <strong>{micInfo.name}</strong>
+                        <span>{micInfo.history}</span>
+                        <a href={micInfo.source.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--lamp)' }}>
+                          Source: {micInfo.source.label}
+                        </a>
+                      </div>
+                    )}
+                    <Button
+                      icon="guitar"
+                      onClick={() => {
+                        setRigOpen(false);
+                        openShowroom('amp');
+                      }}
+                    >
+                      Open in Showroom
+                    </Button>
+                  </div>
+                </Popover>
+              )}
             </div>
           }
           picture={<Valves heat={heat(macros[MACRO.drive]!, !bypass.amp)} isEmpty={shape.amp === 'none'} />}
@@ -155,7 +230,7 @@ export function Pedalboard({ track }: { track: Track }) {
             aria-label="Echo and Space before amp"
             aria-pressed={shape.preEcho}
             title="Move Echo and Space before or after the amp"
-            style={{ alignSelf: 'center', minHeight: 44, paddingInline: 6, color: 'inherit', font: 'var(--type-second)', border: '1px solid var(--quiet)', borderRadius: 6 }}
+            style={{ alignSelf: 'center', minWidth: 48, minHeight: 48, paddingInline: 8, color: 'inherit', font: 'var(--type-second)', border: '1px solid var(--quiet)', borderRadius: 6 }}
             onClick={() => turn.step(withRoute)}
           >
             {shape.preEcho ? 'Pre' : 'Post'}
@@ -165,8 +240,7 @@ export function Pedalboard({ track }: { track: Track }) {
           <Knob name="Reverb" {...macro('space')} off={bypass.space} />
           <Knob name="Room" {...part('shape', 'room')} off={bypass.space} />
         </Unit>
-      </div>
-    </>
+    </div>
   );
 }
 

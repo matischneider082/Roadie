@@ -107,7 +107,7 @@
   width: max-content;
   min-width: 0;
   /* Up to the next unit. */
-  max-width: calc(100% + 2 * var(--pad) + var(--between) - 10px);
+  max-width: calc(100% + var(--between) - 6px);
   height: 52px;
   margin-left: calc(-1 * var(--pad));
 }
@@ -281,6 +281,28 @@
 }
 
 /* ---------------------------------------------------------------- the amplifier */
+/* Shared header row for the amp head, cabinet, microphone, mod pickers, and history button. */
+.board-amp-header {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: flex-end;
+  align-self: end;
+  gap: 8px;
+  min-width: 0;
+}
+/* Touch-sized trigger opening the sourced amp, cab, and mic history popover. */
+.board-amp-info {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding-inline: 8px;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--quiet);
+  font: var(--type-dense);
+  cursor: pointer;
+  flex-shrink: 0;
+}
 /* Its valves stand under its name, before the knobs, and as high as there is room. */
 .board-unit[data-unit='amp'] .board-knobs {
   grid-area: 2 / 1;
@@ -384,7 +406,7 @@
   }
   .board-unit,
   .board-empty-place {
-    grid-template-rows: 46px minmax(72px, 84px) var(--tap-large);
+    grid-template-rows: 48px minmax(72px, 78px) var(--tap-large);
     row-gap: 4px;
   }
   .board-unit::before,
@@ -414,6 +436,13 @@
   }
   .sound[data-pinned] .board-unit-kind.button {
     margin-top: -20px;
+  }
+  /* Shift the whole amp header row together under a pinned song instead of only its menu buttons. */
+  .sound[data-pinned] .board-amp-header {
+    margin-top: -20px;
+  }
+  .sound[data-pinned] .board-amp-header .board-unit-kind.button {
+    margin-top: 0;
   }
   .sound[data-pinned] :is(.board-unit-kind, .board-empty-place) small {
     display: none;
@@ -550,6 +579,17 @@
   }
   .board-unit[data-unit='amp'] .board-unit-kind.button {
     max-width: calc(100% - 56px);
+  }
+  /* Wrap amp pickers clear of the corner valves on narrow phone cards. */
+  .board-amp-header,
+  .sound[data-pinned] .board-amp-header {
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: calc(100% - 56px);
+    margin-top: 0;
+  }
+  .board-amp-header .board-unit-kind.button {
+    max-width: 100%;
   }
   .board-valves {
     position: absolute;
