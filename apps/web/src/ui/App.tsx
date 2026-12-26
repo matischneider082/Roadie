@@ -18,6 +18,7 @@ import './tokens.css';
 import './App.css';
 import { isControllerMode } from '../core/jam';
 import { useJam, useStudio, useView } from '../core/react';
+import { PRESET_FRAGMENT } from '../core/presetShare';
 import { PedalNotice } from './board/PedalNotice';
 import { playShows } from './board/pedals';
 import { workspace } from './frame/workspace';
@@ -77,6 +78,9 @@ export function App() {
   useShortcuts();
   useNoBrowserGestures();
   useFreshSelection();
+  useEffect(() => {
+    if (!studio.jam && location.hash.startsWith(PRESET_FRAGMENT)) sheet.set('songs');
+  }, [studio]);
 
   if (isControllerMode(jam)) {
     return (

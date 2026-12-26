@@ -488,6 +488,22 @@
   font: var(--type-value);
   text-align: center;
 }
+.panel-note {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--quiet);
+  font: var(--type-dense);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  align-items: center;
+  margin-right: var(--pad);
+  margin-left: auto;
+}
 .panel-done {
   margin-right: var(--pad);
   margin-left: auto;

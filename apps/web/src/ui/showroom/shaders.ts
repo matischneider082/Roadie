@@ -62,6 +62,9 @@ uniform vec3 guard;
 uniform vec3 hardware;
 uniform vec3 finish;
 uniform int grain;
+// How far the model was moved, and whether it is a guitar with its neck and saddle in the usual places.
+uniform vec3 moved;
+uniform float usual;
 uniform bool stage;
 uniform vec4 platter;
 uniform float elapsed;
@@ -155,7 +158,8 @@ void main() {
   float metal=0., rough=.4, coat=.12;
   if (kind==${MAT.lacquer} || kind==${MAT.side} || kind==${MAT.back}) {
     // A narrow dark waist and wider lower bout give the sprayed edge a guitar-shaped falloff.
-    float radius=length(vec2(point.x/(1.52-.38*exp(-pow(abs(point.y-.25)*2.,2.))),point.y/2.13));
+    vec3 spot=point-moved;
+    float radius=length(vec2(spot.x/(1.52-.38*exp(-pow(abs(spot.y-.25)*2.,2.))),spot.y/2.13));
     float burst=smoothstep(.34,1.04,radius);
     if (kind==${MAT.side}) burst=.97;
     if (kind==${MAT.back}) burst=.76;
@@ -163,7 +167,7 @@ void main() {
     // Longer contact shadows under the neck and the bridge recess soften the join to the top.
     vec2 neckGap=max(abs(point.xy-vec2(.02,1.91))-vec2(.304,1.00),vec2(0.));
     vec2 saddleGap=max(abs(point.xy-vec2(.024,-.814))-vec2(.418,.074),vec2(0.));
-    base*=1.-.45*exp(-length(neckGap)*17.)-.42*exp(-length(saddleGap)*19.);
+    base*=1.-usual*(.45*exp(-length(neckGap)*17.)+.42*exp(-length(saddleGap)*19.));
     metal=finish.x; rough=finish.y; coat=finish.z;
     if (grain==4) base+=.075*pow(hash(floor(point*440.)),6.);
   } else if (kind==${MAT.neck}) {

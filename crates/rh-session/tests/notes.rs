@@ -534,3 +534,346 @@ fn a_written_part_has_one_finger_for_each_key() {
         .collect();
     assert_eq!(written, [(0, 960, 60), (960, 960, 60), (960, 960, 64)]);
 }
+
+#[test]
+fn selected_region_preview_then_apply_is_one_undo_step_without_double_quantizing() {
+    let mut p = Player::new(Template::JustPlay);
+    let track = p.armed();
+    let raw_notes = [(60, 360, 60), (540, 360, 64), (1020, 360, 67)];
+    let region = region_of(&mut p, BAR, &raw_notes);
+    p.act(Action::EndGesture);
+    let before = p.project().clone();
+    let before_starts: Vec<Tick> = p.regions()[0].notes.iter().map(|n| n.start).collect();
+
+    // Live non-destructive preview updates audible playback without mutating raw note starts.
+    let preview = Quantize {
+        grid: 480,
+        strength: 0.5,
+        swing: 0.5,
+    };
+    p.act(Action::QuantizeRegion {
+        region,
+        quantize: Quantize {
+            grid: 480,
+            strength: 0.85,
+            swing: 0.0,
+        },
+    });
+    p.act(Action::QuantizeRegion {
+        region,
+        quantize: preview,
+    });
+    let during_preview: Vec<Tick> = p.regions()[0].notes.iter().map(|n| n.start).collect();
+    assert_eq!(
+        during_preview, before_starts,
+        "preview stays non-destructive"
+    );
+    check_heard(&p, track);
+
+    // Explicit apply rebases onto pre-preview notes so strength=0.5 is applied once and merges into one undo step.
+    let applied = Tidy {
+        quantize: preview,
+        roll: 30,
+        behind: 0,
+        drop_touches: false,
+    };
+    p.act(Action::TidyTrack {
+        track,
+        from: 0,
+        to: BAR,
+        tidy: applied,
+        copy: false,
+    });
+    p.act(Action::EndGesture);
+    assert_eq!(
+        p.regions()[0].quantize.grid,
+        0,
+        "settled into raw MIDI notes"
+    );
+    // Expected single-pass 50% pull with 50% 1/8-note swing (lines at 0, 560, 960):
+    // 60 -> 30, 540 -> 550, 1020 -> 990.
+    let settled: Vec<Tick> = p.regions()[0].notes.iter().map(|n| n.start).collect();
+    assert_eq!(settled, [30, 550, 990]);
+    check_heard(&p, track);
+
+    // Persistence round-trip keeps the committed MIDI rhythm and audible engine output intact.
+    let saved_json = p.s.to_json();
+    let mut reloaded = Player::new(Template::Empty);
+    reloaded.act(Action::LoadProject { json: saved_json });
+    let reloaded_starts: Vec<Tick> = reloaded.project().tracks[0].regions[0]
+        .notes
+        .iter()
+        .map(|n| n.start)
+        .collect();
+    assert_eq!(reloaded_starts, [30, 550, 990]);
+    check_heard(&reloaded, reloaded.project().tracks[0].id);
+
+    // Single Undo returns directly to the exact pre-preview project; single Redo restores the fix.
+    let after_apply = p.project().clone();
+    p.act(Action::Undo);
+    assert_eq!(p.project(), &before);
+    check_heard(&p, track);
+    p.act(Action::Redo);
+    assert_eq!(p.project(), &after_apply);
+    check_heard(&p, track);
+}
+
+#[test]
+fn cancelling_preview_restores_region_and_leaves_no_undo_step() {
+    let mut p = Player::new(Template::JustPlay);
+    let track = p.armed();
+    let region = region_of(&mut p, BAR, &[(50, 300, 60), (530, 300, 64)]);
+    let initial = p.regions()[0].quantize;
+    p.act(Action::EndGesture);
+    let before = p.project().clone();
+    let before_label = p.s.view().undo_label.clone();
+
+    // Preview several values, then cancel by restoring the initial quantize within the same gesture.
+    p.act(Action::QuantizeRegion {
+        region,
+        quantize: Quantize {
+            grid: 480,
+            strength: 1.0,
+            swing: 0.25,
+        },
+    });
+    p.act(Action::QuantizeRegion {
+        region,
+        quantize: initial,
+    });
+    p.act(Action::EndGesture);
+    assert_eq!(p.project(), &before);
+    assert_eq!(p.s.view().undo_label, before_label);
+    check_heard(&p, track);
+}
+
+#[test]
+fn selected_region_midi_rhythm_fix_leaves_outside_regions_and_other_tracks_unchanged() {
+    let mut p = Player::new(Template::JustPlay);
+    let track1 = p.armed();
+    let preset = p.project().tracks[0].patch.id.clone();
+    p.act(Action::AddTrack { preset });
+    let track2 = p.project().tracks[1].id;
+
+    // Place two adjacent regions on an off-grid boundary (BAR + 10) plus a third region on track 2.
+    let boundary = BAR + 10;
+    p.act(Action::AddRegion {
+        track: track1,
+        start: 0,
+        len: boundary,
+    });
+    p.act(Action::AddRegion {
+        track: track1,
+        start: boundary,
+        len: BAR,
+    });
+    p.act(Action::AddRegion {
+        track: track2,
+        start: 0,
+        len: BAR,
+    });
+    let r_selected = p.project().tracks[0].regions[0].id;
+    let r_neighbour = p.project().tracks[0].regions[1].id;
+    let r_other_track = p.project().tracks[1].regions[0].id;
+
+    for (start, key) in [(45, 60), (525, 64)] {
+        p.act(Action::AddNote {
+            region: r_selected,
+            note: new_note(start, 300, key),
+        });
+    }
+    // Boundary note at local tick 0 (song tick BAR + 10) snaps backward to BAR (< boundary) if isolation fails.
+    for (start, key) in [(0, 67), (515, 72)] {
+        p.act(Action::AddNote {
+            region: r_neighbour,
+            note: new_note(start, 300, key),
+        });
+    }
+    p.act(Action::AddNote {
+        region: r_other_track,
+        note: new_note(55, 300, 48),
+    });
+    p.act(Action::EndGesture);
+
+    let neighbour_before = p.project().tracks[0].regions[1].clone();
+    let other_track_before = p.project().tracks[1].clone();
+
+    p.act(Action::TidyTrack {
+        track: track1,
+        from: 0,
+        to: boundary,
+        tidy: right(480),
+        copy: false,
+    });
+
+    // Selected region snapped cleanly to 1/8 notes, while adjacent and other-track regions stayed identical.
+    let fixed: Vec<Tick> = p.project().tracks[0].regions[0]
+        .notes
+        .iter()
+        .map(|n| n.start)
+        .collect();
+    assert_eq!(fixed, [0, 480]);
+    assert_eq!(p.project().tracks[0].regions[1], neighbour_before);
+    assert_eq!(p.project().tracks[1], other_track_before);
+}
+
+#[test]
+fn empty_muted_and_out_of_range_midi_rhythm_requests_fail_safely() {
+    let mut p = Player::new(Template::JustPlay);
+    let track = p.armed();
+    p.act(Action::AddRegion {
+        track,
+        start: 0,
+        len: BAR,
+    });
+    let empty_region = p.project().tracks[0].regions[0].id;
+    p.act(Action::EndGesture);
+    let rev = p.s.view().revision;
+
+    // Empty region refuses cleanly without mutating revision.
+    p.act(Action::TidyTrack {
+        track,
+        from: 0,
+        to: BAR,
+        tidy: right(480),
+        copy: false,
+    });
+    assert_eq!(p.notice(), "There are no notes to tidy there.");
+    assert_eq!(p.s.view().revision, rev);
+
+    // Muted region with notes also refuses cleanly without mutating notes.
+    p.act(Action::AddNote {
+        region: empty_region,
+        note: new_note(70, 300, 60),
+    });
+    p.act(Action::MuteRegion {
+        region: empty_region,
+        muted: true,
+    });
+    p.act(Action::EndGesture);
+    let muted_snapshot = p.project().clone();
+    p.act(Action::TidyTrack {
+        track,
+        from: 0,
+        to: BAR,
+        tidy: right(480),
+        copy: false,
+    });
+    assert_eq!(p.notice(), "There are no notes to tidy there.");
+    assert_eq!(p.project(), &muted_snapshot);
+
+    // Unmuted region with out-of-range strength/swing/grid clamps safely instead of panicking or producing NaN.
+    p.act(Action::MuteRegion {
+        region: empty_region,
+        muted: false,
+    });
+    p.act(Action::TidyTrack {
+        track,
+        from: 0,
+        to: BAR,
+        tidy: Tidy {
+            quantize: Quantize {
+                grid: 480,
+                strength: f32::NAN,
+                swing: 5.0,
+            },
+            roll: 99_999,
+            behind: -99_999,
+            drop_touches: false,
+        },
+        copy: false,
+    });
+    assert!(p.project().tracks[0].regions[0].notes[0].start >= 0);
+}
+
+#[test]
+fn transport_auditioning_during_quantize_preview_preserves_cancel_and_single_undo() {
+    let mut p = Player::new(Template::JustPlay);
+    let track = p.armed();
+    let region = region_of(&mut p, BAR, &[(60, 360, 60), (540, 360, 64)]);
+    // Reload so the undo stack starts empty before previewing.
+    let clean_json = p.s.to_json();
+    p.act(Action::LoadProject { json: clean_json });
+    let before = p.project().clone();
+    let initial = p.regions()[0].quantize;
+    assert!(!p.s.view().can_undo);
+
+    // Auditioning with PlayStop, Seek, Rewind, and Panic must not split the open quantize preview gesture.
+    let preview = Quantize {
+        grid: 480,
+        strength: 0.5,
+        swing: 0.5,
+    };
+    p.act(Action::QuantizeRegion {
+        region,
+        quantize: preview,
+    });
+    p.act(Action::PlayStop);
+    p.act(Action::Seek { tick: 480 });
+    p.act(Action::PlayStop);
+    p.act(Action::Rewind);
+    p.act(Action::Panic);
+    p.act(Action::QuantizeRegion {
+        region,
+        quantize: initial,
+    });
+    p.act(Action::EndGesture);
+    assert_eq!(p.project(), &before);
+    assert!(!p.s.view().can_undo);
+
+    // Previewing, auditioning playback, tweaking, and applying still collapses into exactly one undo step.
+    p.act(Action::QuantizeRegion {
+        region,
+        quantize: Quantize {
+            grid: 480,
+            strength: 0.85,
+            swing: 0.0,
+        },
+    });
+    p.act(Action::PlayStop);
+    p.act(Action::Seek { tick: 240 });
+    p.act(Action::PlayStop);
+    p.act(Action::QuantizeRegion {
+        region,
+        quantize: preview,
+    });
+    p.act(Action::TidyTrack {
+        track,
+        from: 0,
+        to: BAR,
+        tidy: Tidy {
+            quantize: preview,
+            roll: 30,
+            behind: 0,
+            drop_touches: false,
+        },
+        copy: false,
+    });
+    p.act(Action::EndGesture);
+    assert_eq!(p.regions()[0].quantize.grid, 0);
+    let settled: Vec<Tick> = p.regions()[0].notes.iter().map(|n| n.start).collect();
+    assert_eq!(settled, [30, 550]);
+
+    p.act(Action::Undo);
+    assert_eq!(p.project(), &before);
+    assert!(!p.s.view().can_undo);
+
+    p.act(Action::Redo);
+    let redone: Vec<Tick> = p.regions()[0].notes.iter().map(|n| n.start).collect();
+    assert_eq!(redone, [30, 550]);
+
+    // Non-quantize gestures continue ending across transport actions as before.
+    p.act(Action::Undo);
+    p.act(Action::TransposeRegion {
+        region,
+        semitones: 2,
+    });
+    p.act(Action::PlayStop);
+    p.act(Action::PlayStop);
+    p.act(Action::TransposeRegion {
+        region,
+        semitones: 0,
+    });
+    assert!(p.s.view().can_undo);
+    assert_eq!(p.s.view().undo_label, "Transpose region");
+}

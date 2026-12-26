@@ -201,3 +201,17 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.practice-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.practice-row label, .practice-controls label { display: inline-flex; align-items: center; gap: 10px; }
+.practice select { background: var(--touch); color: var(--ivory); border: 1px solid var(--engraved); padding: 10px; max-width: 100%; font: var(--type-control); }
+.practice-part { display: flex; align-items: center; gap: 12px; min-height: 48px; overflow-wrap: anywhere; }
+.practice-part input { width: 20px; height: 20px; flex: none; }
+.practice-preview, .practice-controls, .practice-pdf { margin-top: 16px; padding-block: 16px; border-top: 1px solid var(--engraved); }
+.practice-paper { overflow: auto; background: var(--ivory); max-height: 65vh; }
+.practice-paper canvas { display: block; max-width: none; height: auto; }
+.practice-paper canvas[hidden] { display: none; }
+.practice-label { display: flex; flex-direction: column; gap: 8px; }
+.practice-tab { width: 100%; background: var(--touch); color: var(--ivory); font: 15px/1.5 monospace; border: 1px solid var(--engraved); padding: 10px; white-space: pre; }
+.practice-notes { display: flex; flex-wrap: wrap; gap: 4px; }
+.practice-notes button { min-width: 48px; min-height: 48px; background: var(--touch); color: var(--ivory); border: 1px solid var(--engraved); }

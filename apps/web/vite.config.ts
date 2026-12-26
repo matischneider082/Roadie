@@ -6,6 +6,7 @@ import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { instruments } from './build/instruments.ts';
 import { isolationHeaders as headers, offline } from './build/offline.ts';
+import { astryxStyles } from './build/used-styles.ts';
 
 const repository = fileURLToPath(new URL('../..', import.meta.url));
 const packs = fileURLToPath(new URL('../../assets/instruments', import.meta.url));
@@ -28,7 +29,7 @@ const freeWhileDeveloping: Plugin = {
 export default defineConfig({
   // Relative addresses, so that the built app also works from a subfolder.
   base: './',
-  plugins: [react(), freeWhileDeveloping, instruments(packs), offline({ 'roadie.wasm': `roadie.wasm?v=${version}` })],
+  plugins: [react(), astryxStyles('src/main.tsx'), freeWhileDeveloping, instruments(packs), offline({ 'roadie.wasm': `roadie.wasm?v=${version}` })],
   define: { __CORE_VERSION__: JSON.stringify(version) },
   // The fonts live in assets/fonts, shared with the desktop app.
   server: { port: 5199, strictPort: true, headers, fs: { allow: [repository] } },

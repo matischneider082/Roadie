@@ -7,7 +7,7 @@ Roadie turns a MIDI keyboard, MIDI guitar or MPE controller into a grand piano, 
 ## What you can do with it
 
 - **Play 167 factory sounds** built from 45 recorded instrument packs and physical/circuit models — including **36 calibrated studio rigs** — all locked with reproducible SHA-256 hashes and measured acoustic metrics.
-- **Find or match a sound** by song title (398 songs), by radio station (23 stations), in the **3D Showroom** (22 procedural WebGL2 models and a sourced 97-entry gear encyclopedia), by measuring a three-second audio clip locally in **Profile Studio**, or by describing it in your own words.
+- **Find or match a sound** by song title (398 songs), by radio station (23 stations), in the **3D Showroom** (33 procedural WebGL2 models and a sourced 102-entry gear encyclopedia), by measuring a three-second audio clip locally in **Profile Studio**, or by describing it in your own words.
 - **Shape it** with six sliders, or on a mix-and-match [pedalboard](song-tones.md#the-pedalboard): 19 amp choices with 3 circuit mods, 16 cabinets with dynamic speaker breakup, 6 microphones, 7 dirt pedals, 3 compressors with an input noise gate, 4 echoes (with pre/post-amp routing), 5 reverbs, 9 motion effects, and 9 guitar pickup models with palm mute.
 - **Learn** [chords, scales and modes](play-and-change-sounds.md#learn-a-chord-or-scale) on the neck, with hints while you play.
 - **Tune** with a microphone, an audio input, or a MIDI guitar's per-string pitch readings.
@@ -26,7 +26,7 @@ Roadie comes as a native desktop app for Windows, macOS and Linux, and as a resp
 | Works on | Windows, macOS, Linux | Laptops, tablets and phones. Use Chrome or Edge for Web MIDI keyboards and guitars; touch neck, piano keys and typing work in any modern browser |
 | Songs and profiles | `.roadie.json` files in your Documents folder | Saved in browser storage, and exported as `.roadie.json`, `.rhsound.json` or `.rhprofile.json` files whenever you ask |
 | Latency | The shortest your audio driver allows | Usually a little longer |
-| 3D Showroom & Profile Studio | Via browser or `roadie-mcp` tools | Built-in 3D WebGL2 Showroom, 97-entry encyclopedia, and local audio-to-rig Tone Matcher |
+| 3D Showroom & Profile Studio | Via browser or `roadie-mcp` tools | Built-in 3D WebGL2 Showroom, 102-entry encyclopedia, and local audio-to-rig Tone Matcher |
 | Companion controller mode | Hosts paired phone/tablet controllers (`Control rig`) | Connects to a desktop host (`&mode=controller`) or runs locally as a stage deck |
 | Live sessions | Hosts and invites guests | Joins from a link or QR code |
 | Your real guitar on an audio input | Yes | No |
