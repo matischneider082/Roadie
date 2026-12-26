@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sonic Profile"
+  short_description: "Research a song or artist and recreate the tone in Roadie"
+  default_prompt: "Use $sonic-profile to research the studio guitar tone in Every Breath You Take and make a playable Roadie sound with a preview."

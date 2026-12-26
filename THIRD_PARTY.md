@@ -20,6 +20,17 @@ package with its version, licence, source code and the text of its licence, and 
 `node scripts/licences.mjs --check` makes that list from the packages themselves and says when a text is missing. It runs
 for every change. Which licences may come in at all is in [`deny.toml`](deny.toml).
 
+## Development tools
+
+The project skills in `.agents/skills` include material from three sources. These files stay in the development
+checkout. The [skills lockfile](skills-lock.json) records the source and revision of each one.
+
+| Skills | Source | Licence |
+|---|---|---|
+| `mc-harmony`, `mc-sound-design` | [Music Composition Skills](https://github.com/jtydhr88/music-composition-skills) | [MIT](.agents/licences/music-composition-skills.txt) |
+| `dsp-algorithm-guide`, `audio-dsp-review` | [Sonic Skills](https://github.com/kunitoki/sonic-skills) | [Unlicense](.agents/licences/sonic-skills.txt) |
+| `symbolic-midi-and-theory`, `midi-capture-and-assessment` | [GemJam by Google Creative Lab](https://github.com/googlecreativelab/agent-skills/tree/main/gemjam) | [Apache 2.0](.agents/licences/gemjam.txt) |
+
 ## Names
 
 Claude is a trademark of Anthropic. Jamstik is a trademark of its maker. Grand Theft Auto and the names of its

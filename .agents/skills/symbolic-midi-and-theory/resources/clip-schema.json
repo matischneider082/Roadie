@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MusicalClip",
+  "type": "object",
+  "required": ["id", "name", "bpm", "timeSignature", "notes"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique identifier for the clip"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable title of the musical clip"
+    },
+    "bpm": {
+      "type": "integer",
+      "minimum": 20,
+      "maximum": 300,
+      "description": "Tempo in quarter-note beats per minute"
+    },
+    "timeSignature": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Meter as [beatsPerBar, beatUnit], e.g. [4, 4]"
+    },
+    "key": {
+      "type": "string",
+      "description": "Optional musical key, e.g. 'C major', 'E minor', 'Eb'"
+    },
+    "notes": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "required": ["id", "pitch", "velocity", "startBeat", "durationBeats"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "pitch": { "type": "integer", "minimum": 0, "maximum": 127 },
+          "velocity": { "type": "integer", "minimum": 1, "maximum": 127 },
+          "startBeat": { "type": "number", "minimum": 0 },
+          "durationBeats": { "type": "number", "exclusiveMinimum": 0 },
+          "channel": { "type": "integer", "minimum": 0, "maximum": 15 }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

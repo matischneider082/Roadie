@@ -1,0 +1,47 @@
+{
+  "skills": {
+    "audio-dsp-review": {
+      "commit": "8b6dcfe89030d7de9ba9d6afcc2d927fb11fe7fa",
+      "computedHash": "d08cb32d1efb8ac7794ccfb655e17280da9d2c09939845aaaf367fb98ec1d36d",
+      "skillPath": "skills/audio-dsp-review/SKILL.md",
+      "source": "kunitoki/sonic-skills",
+      "sourceType": "github"
+    },
+    "dsp-algorithm-guide": {
+      "commit": "8b6dcfe89030d7de9ba9d6afcc2d927fb11fe7fa",
+      "computedHash": "8c1651e5e02a0a5e6794c665e271caf77ec8ac644e720f42f7fbd1ee2a39cbf3",
+      "skillPath": "skills/dsp-algorithm-guide/SKILL.md",
+      "source": "kunitoki/sonic-skills",
+      "sourceType": "github"
+    },
+    "mc-harmony": {
+      "commit": "e283141babb8806f2798d5fd2d9e833e75c1bd26",
+      "computedHash": "4fa86cd936af7db123a663def89638344a4786d62ea8fb4e4a88eb0c71744b30",
+      "skillPath": "plugins/music-composition/skills/mc-harmony/SKILL.md",
+      "source": "jtydhr88/music-composition-skills",
+      "sourceType": "github"
+    },
+    "mc-sound-design": {
+      "commit": "e283141babb8806f2798d5fd2d9e833e75c1bd26",
+      "computedHash": "f9f1821ccf54740e645da3fb60692da870a6365544335b3ca8408c3239f8bbdb",
+      "skillPath": "plugins/music-composition/skills/mc-sound-design/SKILL.md",
+      "source": "jtydhr88/music-composition-skills",
+      "sourceType": "github"
+    },
+    "midi-capture-and-assessment": {
+      "commit": "837d0592e5c22efb611826f5cc3ddb150f5eae91",
+      "computedHash": "b571a62e6d252cb45ce5eacc2c03cb5251501d17fbf72f985c83f31325a6c7f6",
+      "skillPath": "gemjam/skills/midi-capture-and-assessment/SKILL.md",
+      "source": "googlecreativelab/agent-skills",
+      "sourceType": "github"
+    },
+    "symbolic-midi-and-theory": {
+      "commit": "837d0592e5c22efb611826f5cc3ddb150f5eae91",
+      "computedHash": "6831aa74c5bed1628479039750ff2b74c0103d11f2e54f84535f447144681420",
+      "skillPath": "gemjam/skills/symbolic-midi-and-theory/SKILL.md",
+      "source": "googlecreativelab/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
