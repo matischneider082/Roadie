@@ -200,7 +200,7 @@ describe('pedal subtitles and Wave-2 amp cab/mic readiness', () => {
 
   it('appends optional cab and mic names dynamically when present on shape', () => {
     const plain = { ...basePatch.shape, amp: 'tweed' as const };
-    expect(formatAmpRig(plain)).toBe('Tweed');
+    expect(formatAmpRig(plain)).toBe('Tweed · Dynamic 57');
 
     const future = { ...plain, cab: 'open1x12', mic: 'ribbon-121' } as unknown as Patch['shape'];
     expect(formatAmpRig(future)).toBe('Tweed · Open 1x12 · Ribbon 121');

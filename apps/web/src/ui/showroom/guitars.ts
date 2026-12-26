@@ -1,4 +1,4 @@
-import type { AmpKind, EngineCmd, Patch, PluckedParams, StringMaterial } from '../../core/model';
+import type { AmpKind, CabKind, EngineCmd, MicKind, Patch, PickupKind, PluckedParams, StringMaterial } from '../../core/model';
 import { Core } from '../../core/wasm';
 
 export type Archetype =
@@ -29,37 +29,15 @@ export interface Finish {
   grain: Grain;
 }
 
-export type Pickup =
-  'humbuckerBridge' | 'singleCoilQuack' | 'singleCoilBridge' | 'humbuckerNeck' | 'p90' | 'active' | 'auto' | 'piezo';
+export type Pickup = PickupKind;
 
-// Keep the extended voice structurally assignable to the original generated model.
-export type GuitarVoice = PluckedParams & { pickup: Pickup; palmMute: number };
-
-// Older cores reject unknown amp enum variants even when they ignore new object fields.
-const legacy = {
-  plexi: 'stack',
-  clean: 'clean',
-  tweed: 'tweed',
-  boutique: 'chime',
-  smallStudio: 'tweed',
-  rectifier: 'modern',
-  jazzSolid: 'clean',
-  acoustic: 'none',
-  bass: 'bass',
-} as const satisfies Record<string, AmpKind>;
+// Use the generated model's extended plucked voice fields directly.
+export type GuitarVoice = PluckedParams;
 
 export interface Rig {
-  amp: keyof typeof legacy;
-  cab:
-    | 'cab4x12Green'
-    | 'combo2x12Open'
-    | 'combo1x12Tweed'
-    | 'cab2x12Closed'
-    | 'combo1x8'
-    | 'cab4x12Vintage'
-    | 'direct'
-    | 'cab4x10Bass';
-  mic: 'blend57121' | 'dynamic57' | 'condenser87' | 'ribbon121';
+  amp: AmpKind;
+  cab: CabKind;
+  mic: MicKind;
 }
 
 export interface Guitar {
@@ -361,11 +339,9 @@ export function guitarPatch(patch: Patch, guitar: Guitar, matched = false): Patc
   const layers = [{ ...first, voice: { type: 'plucked' as const, ...guitar.voice } }, ...patch.layers.slice(1)];
   if (!matched) return { ...patch, layers };
 
-  // The presence of cabinet controls distinguishes an extended shape from a legacy one on the wire.
   const { amp, cab, mic } = guitar.rig;
-  const supported = 'cab' in patch.shape && 'mic' in patch.shape;
-  const shape = { ...patch.shape, amp: supported ? amp : legacy[amp], cab, mic };
-  return { ...patch, layers, shape: shape as Patch['shape'], bypass: { ...patch.bypass, amp: false } };
+  const shape = { ...patch.shape, amp, cab, mic };
+  return { ...patch, layers, shape, bypass: { ...patch.bypass, amp: false } };
 }
 
 // Render a short audition through a private Roadie engine so the song, capture buffer and undo stack stay untouched.

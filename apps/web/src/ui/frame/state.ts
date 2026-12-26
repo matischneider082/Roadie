@@ -26,6 +26,15 @@ export function pressRecord(studio: Studio): void {
   studio.dispatch({ type: waits ? 'recordOnFirstNote' : 'toggleRecord' });
 }
 
+/** The 3D studio gear showroom modal is open. */
+export const showroomOpen = createStore(false);
+
+/** Opens or closes the 3D showroom overlay and dismisses competing sheets. */
+export function openShowroom(): void {
+  sheet.set(null);
+  showroomOpen.set(true);
+}
+
 /** The stage controller view is open over the regular views (wired to ControllerView at integration). */
 export const controllerOpen = createStore(false);
 
@@ -74,7 +83,8 @@ export function goAsk(studio: Studio): void {
 
 /** The Escape key, when nothing on top wants it. */
 export function goBack(studio: Studio): void {
-  if (studio.view.tuner) studio.closeTuner();
+  if (showroomOpen.get()) showroomOpen.set(false);
+  else if (studio.view.tuner) studio.closeTuner();
   else if (controllerOpen.get()) controllerOpen.set(false);
   else if (getSelection().view === 'play') askPanel.set(false);
 }

@@ -28,7 +28,7 @@ import { RecordOverlay } from './frame/RecordOverlay';
 import { SecondRow } from './frame/SecondRow';
 import { useShortcuts } from './frame/shortcuts';
 import { StartScreen } from './frame/StartScreen';
-import { controllerOpen, sheet } from './frame/state';
+import { controllerOpen, sheet, showroomOpen } from './frame/state';
 import { TopBar } from './frame/TopBar';
 import { GuitarSheet } from './guitar/GuitarSheet';
 import { Listening } from './jam/Listening';
@@ -49,6 +49,7 @@ const MixView = lazy(async () => ({ default: (await import('./mix/MixView')).Mix
 const TunerView = lazy(async () => ({ default: (await import('./tuner/TunerView')).TunerView }));
 const AskPanel = lazy(async () => ({ default: (await import('./ai/AskPanel')).AskPanel }));
 const ControllerView = lazy(async () => ({ default: (await import('./controller')).ControllerView }));
+const GuitarShowroom = lazy(async () => ({ default: (await import('./showroom')).GuitarShowroom }));
 
 /** Top-level application frame switching cleanly between desktop, tablet, and phone workstation shells. */
 export function App() {
@@ -63,6 +64,7 @@ export function App() {
   const chosen = useSelection((selection) => selection.view);
   const tuning = useView((view) => view.tuner);
   const controlling = controllerOpen.use();
+  const showroom = showroomOpen.use();
   const asking = askPanel.use();
   const view = tuning ? 'tuner' : controlling ? 'controller' : chosen;
   const open = sheet.use();
@@ -138,6 +140,11 @@ export function App() {
       <Boundary resetKey={`${open ?? ''}-${moreOpen ? 'more' : ''}`} fallback={null}>
         {open === 'songs' && !jam && <SongsSheet onClose={close} />}
         {open === 'guitar' && <GuitarSheet onClose={close} />}
+        {showroom && !jam && (
+          <Suspense fallback={null}>
+            <GuitarShowroom onClose={() => showroomOpen.set(false)} />
+          </Suspense>
+        )}
         {moreOpen && isPhone && <MobileMoreSheet onClose={() => mobileMoreOpen.set(false)} />}
       </Boundary>
       {!started && <StartScreen onDone={() => setStarted(true)} />}

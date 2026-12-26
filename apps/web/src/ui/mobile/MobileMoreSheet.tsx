@@ -5,7 +5,7 @@ import { useJam, useLink, useStudio, useView } from '../../core/react';
 import { Button, Chooser, Fader, IconButton, Row, Sheet, Switch, useDraft, useRepeat } from '../controls';
 import { guitarStatus } from '../frame/guitarStatus';
 import { Master } from '../frame/Master';
-import { controllerOpen, goAsk, recordMode, sheet, toggleController, toggleTuner } from '../frame/state';
+import { controllerOpen, goAsk, openShowroom, recordMode, sheet, toggleController, toggleTuner } from '../frame/state';
 import { formatTempo, parseTempo, TapTempo } from '../frame/tapTempo';
 import { useStatus } from '../frame/useStatus';
 import { GET_APP } from '../jam/links';
@@ -197,6 +197,18 @@ export function MobileMoreSheet({ onClose }: { onClose: () => void }) {
                 }}
               >
                 Ask for a sound
+              </Row>
+            )}
+            {!jam && (
+              <Row
+                icon="guitar"
+                detail="Browse 3D guitars, amps, and rigs"
+                onClick={() => {
+                  onClose();
+                  openShowroom();
+                }}
+              >
+                Showroom
               </Row>
             )}
             <Row
