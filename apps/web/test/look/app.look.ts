@@ -854,14 +854,24 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     it('brings the next pedal with a swipe, unless the finger plays or turns something', async () => {
       await home({ size: [393, 660] });
       const seen = [await pane()];
+      // On their names it works from every one of them.
       for (let i = 0; i < 6; i++) {
-        await swipe([200, 75], -180);
+        await swipe([200, 556], -180);
         seen.push(await pane());
       }
       expect(seen).toEqual(['play', 'sliders', 'board', 'arrange', 'mix', 'tuner', 'tuner']);
       await show('play');
+      await swipe([200, 75], -180);
+      expect(await pane()).toBe('sliders');
+      // The neck, and the timeline with its ruler, which is there as soon as the pedal is.
+      await show('play');
       await swipe([300, 380], -180);
       expect(await pane()).toBe('play');
+      await swipe([200, 556], -180);
+      await swipe([200, 556], -180);
+      await swipe([200, 556], -180);
+      await swipe([300, 75], -180);
+      expect(await pane()).toBe('arrange');
       await show('sliders');
       const tone = () => page.evaluate<number>('trackNow().patch.macros[0]');
       const before = await tone();
