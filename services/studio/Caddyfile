@@ -1,0 +1,32 @@
+# TLS terminates at the existing trusted ingress. No public ports here.
+:8080 {
+  header {
+    Cross-Origin-Opener-Policy same-origin
+    Cross-Origin-Embedder-Policy require-corp
+    X-Content-Type-Options nosniff
+    Referrer-Policy no-referrer
+  }
+  handle /api/* {
+    route {
+      request_header -X-Auth-Request-*
+      request_header -Authorization
+      forward_auth identity:4180 {
+        uri /oauth2/auth
+        header_up X-Forwarded-Proto https
+        copy_headers X-Auth-Request-User X-Auth-Request-Preferred-Username
+      }
+      reverse_proxy api:8080 {
+        header_up -Cookie
+      }
+    }
+  }
+  handle /oauth2/* {
+    reverse_proxy identity:4180 {
+      header_up X-Forwarded-Proto https
+    }
+  }
+  handle {
+    root * /studio
+    file_server
+  }
+}

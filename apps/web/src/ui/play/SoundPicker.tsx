@@ -3,6 +3,7 @@ import { useJam, useStudio, useView } from '../../core/react';
 import type { Patch, Track } from '../../core/model';
 import { Chooser, type Option } from '../controls';
 import { createStore } from '../store';
+import { CloudStudio } from './CloudStudio';
 import { MySounds } from './MySounds';
 import { lastStation, PlayAlong } from './PlayAlong';
 import { partOf, shelfAfter, shelfOf, stationRows, type Shelf, type Stock } from './shelves';
@@ -34,7 +35,10 @@ export function SoundPicker({ track }: { track: Track }) {
       <Chooser label="Kind of sound" options={SHELVES.filter(({ value }) => isThere(value))} value={shelf} onChange={setShelf} />
       <div key={shelf} className={`sound-shelf ${shelf === 'along' ? 'along' : 'scrolls'}`}>
         {shelf === 'mine' ? (
-          <MySounds track={track} onChoose={choose} />
+          <>
+            {!jam && <CloudStudio />}
+            <MySounds track={track} onChoose={choose} />
+          </>
         ) : shelf === 'along' ? (
           <PlayAlong stations={stations} current={track.patch.id} onChoose={choose} />
         ) : (
