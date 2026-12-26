@@ -887,7 +887,9 @@
     flex: 1;
     height: auto;
     min-height: 0;
-    padding-bottom: 8px;
+    padding-bottom: 6px;
+    /* The further apart the strings, the lower stand the numbers of the frets. */
+    --numbers: 32px;
   }
   /* The pedal is all of one piece. */
   .surface {
@@ -1125,6 +1127,9 @@
 @media (max-height: 559px) and (orientation: landscape) {
   .sound {
     padding-top: 0;
+  }
+  .play[data-pane='play'] .surface {
+    --numbers: 24px;
   }
   .sound-title,
   .sound[data-pinned] .sound-title {
