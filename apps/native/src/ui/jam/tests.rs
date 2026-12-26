@@ -61,10 +61,10 @@ fn the_neck_plays_on_beside_the_panel_and_asking_takes_its_place() {
     s.key(Modifiers::NONE, Key::S);
     assert!(!s.ui.state.session && s.ui.state.ask.is_some());
     s.tap(Role::Button, "Session, 3 people");
-    assert!(!s.has("Google Gemini"), "it is covered");
+    assert!(!s.has("Sound design"), "it is covered");
     s.tap(Role::Button, "Session, 3 people");
-    assert_eq!(s.ui.state.ask, Some(AskPage::Services));
-    assert!(s.has("Google Gemini"), "and there again");
+    assert_eq!(s.ui.state.ask, Some(AskPage::Roadie));
+    assert!(s.has("Sound design"), "and there again");
 }
 
 #[test]

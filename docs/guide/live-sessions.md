@@ -49,7 +49,7 @@ Opening a tunnel takes roughly 20 seconds while Cloudflare provisions a fresh HT
 
 If a connection drops, the browser reconnects automatically and your slot is held for ten minutes; refreshing the page or knocking again with the same name restores your track.
 
-File operations (opening, saving and exporting songs), **Ask for a sound**, and hardware MIDI-pedal learning always belong exclusively to the host computer. **Capture**, transport, **Tap tempo**, **Tuner**, pedalboard footswitches and track/sound switching are also reserved from regular player guests unless the host assigns **Control rig** (or enables shared transport under **Settings**).
+File operations (opening, saving and exporting songs), **Roadie → Sound design**, and hardware MIDI-pedal learning always belong exclusively to the host computer. **Capture**, transport, **Tap tempo**, **Tuner**, pedalboard footswitches and track/sound switching are also reserved from regular player guests unless the host assigns **Control rig** (or enables shared transport under **Settings**).
 
 ## Who may do what
 

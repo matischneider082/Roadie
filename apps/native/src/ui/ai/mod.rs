@@ -1,4 +1,4 @@
-//! "Ask for a sound", at the right of the Play view: a language model makes sounds from a wish in words.
+//! Roadie, with a local guide and studio tools plus an optional sound designer.
 //!
 //! | page | |
 //! |---|---|
@@ -12,6 +12,7 @@
 mod apps;
 mod ask;
 pub(super) mod parts;
+mod roadie;
 mod seen;
 mod service;
 mod staged;
@@ -57,6 +58,7 @@ struct AskedSong {
 
 /// What the panel remembers between frames, also while it is closed.
 pub struct AskPanel {
+    local: roadie::Panel,
     /// The wish being typed.
     wish: String,
     /// The song that a wish is about, when the list of songs did not have it.
@@ -93,6 +95,7 @@ pub struct AskPanel {
 impl Default for AskPanel {
     fn default() -> Self {
         Self {
+            local: Default::default(),
             wish: String::new(),
             song: None,
             renamed: vec![],
@@ -126,6 +129,10 @@ impl AskPanel {
         let Some(wanted) = state.ask else {
             return;
         };
+        if wanted == AskPage::Roadie {
+            self.leave(ui.ctx());
+            return self.local.show(ui, studio, state, covered);
+        }
         let staged = pretend.ai.as_deref();
         if let (Some(name), true) = (
             pretend.knocking().or(studio.agents().waiting()),
@@ -248,7 +255,7 @@ impl AskPanel {
                         ui.spacing_mut().item_spacing.y = 0.0;
                         ui.set_width(area.width() - 2.0 * side_margin(ui));
                         match page {
-                            AskPage::Ask => {}
+                            AskPage::Ask | AskPage::Roadie => {}
                             AskPage::Services => self.services_page(ui, seen, deeds),
                             AskPage::Service => self.service_page(ui, seen, deeds),
                             AskPage::Models => self.models_page(ui, seen, deeds),
@@ -289,7 +296,8 @@ impl AskPanel {
             right = place.left();
         }
         let title = match page {
-            AskPage::Ask => "Ask for a sound",
+            AskPage::Roadie => "Roadie",
+            AskPage::Ask => "Sound design",
             AskPage::Services => "Who should answer?",
             AskPage::Service => seen.who.name,
             AskPage::Models => "Choose a model",
@@ -313,6 +321,9 @@ impl AskPanel {
     fn carry_out(&mut self, ui: &Ui, studio: &mut Studio, state: &mut UiState, deed: Deed) {
         match deed {
             Deed::Go(page) => {
+                if page == AskPage::Roadie {
+                    studio.ai_cancel();
+                }
                 if page == AskPage::Apps {
                     self.before_apps = self.page.unwrap_or(AskPage::Services);
                 }
@@ -424,8 +435,13 @@ impl AskPanel {
     /// Where the arrow at the top left leads.
     fn page_behind(&self, page: AskPage, seen: &Seen) -> Option<AskPage> {
         match page {
-            AskPage::Ask => None,
-            AskPage::Services => seen.ready.then_some(AskPage::Ask),
+            AskPage::Roadie => None,
+            AskPage::Ask => Some(AskPage::Roadie),
+            AskPage::Services => Some(if seen.ready {
+                AskPage::Ask
+            } else {
+                AskPage::Roadie
+            }),
             AskPage::Service => Some(AskPage::Services),
             AskPage::Models => Some(AskPage::Service),
             AskPage::Apps => Some(self.before_apps),

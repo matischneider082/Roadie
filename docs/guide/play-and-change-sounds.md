@@ -1,8 +1,30 @@
 # Play and change sounds
 
-The **Play** view is where you start. It shows the current sound's name in large letters, the sound browser, six tone sliders, and **Neck**, **Keys** and **Learn** along the bottom. A warm light marks whatever is active.
+The **Play** view is where you start. The compact display shows the name of the current patch, with arrows beside it to step through sounds. Below it are the sound browser, six sliders and the **Neck**, **Keys** and **Learn** tabs. A warm light marks whatever is active.
 
 ![The Play view with a chord on the neck, each string in its own colour](../../site/pictures/play.webp)
+
+## Move panels and reset the layout
+
+Open **Layout** beside Mix. Drag a section to the other position in its row, or tap the position you want. Move the transport and views to either edge, put the neck or keys above the sounds, or move the patch display below them. Roadie and Session can dock on either side. **Reset layout** restores all positions and opens both panels. Your song, sounds and MIDI assignments stay as they were.
+
+![Layout with the neck above the sounds and the controls on the left](../../site/pictures/layout.webp)
+
+To move a slider, drag its name onto another in **Layout**, or tap the two names in turn. The sliders trade places. Their names and MIDI assignments travel with them. On a wide screen you can also move the whole bank to the left or right of the sound list. Roadie remembers these choices on this device.
+
+Choose **Layout → MIDI learn** to arrange the commands you see under **Guitar → Hands-free**. Drag a command onto another or tap the two names. Choose **Sections** to return. This only changes where you find each command.
+
+## Collapse sounds or the instrument
+
+Tap the chevron beside the patch display to give the neck or keys more room. Tap the one beside **Learn** to give the sounds or pedalboard more room. Tap again to reopen the panel. One panel always stays open.
+
+## Share a video or GIF
+
+Tap **Clip** beside the instrument, choose **Record video** or **Silent GIF**, and play on the neck, the keys or a MIDI instrument. Tap **Stop** when you finish. The clip stops by itself after 15 seconds. A video includes Roadie’s output, including any backing you hear. A GIF loops the notes silently.
+
+In the browser, review the take and choose **Save clip** or **Share** if available. Depending on the browser, video saves as MP4 or WebM. If the browser cannot record video, you can still make a GIF. On desktop choose where to save your MP4 or GIF. Desktop export needs FFmpeg on your path with H.264 and AAC support for video.
+
+**Clip** records the instrument view. It leaves the rest of the screen out and opens no microphone or camera. A guitar input you already hear through Roadie is in the mix. You can use Clip outside a live session. For notes you played before pressing a button, use [Capture](record-and-loop.md#capture).
 
 ## Change the sound
 
@@ -21,7 +43,7 @@ Two electric pianos have similar names. **Velvet Room** is the opening sound, a 
 
 ## The six sliders
 
-Every sound maps to the same six sliders in the same order.
+They are the same for every sound and follow the order you chose in Layout.
 
 | Slider | What it does |
 |---|---|
@@ -75,7 +97,7 @@ Adjusted a tone you want to reuse? Open **My sounds** and tap **Keep this sound*
 | C | Cycle on or off |
 | K | Click on or off |
 | T | Tuner on or off |
-| S | Ask for a sound |
+| S | Open Roadie for help, commands or Sound design |
 | N | Letters play notes, on or off (browser app) |
 | 1, 2, 3 | Play, Arrange, Mix |
 | 1 to 6 | Pedalboard footswitches, while the pedalboard is open |

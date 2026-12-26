@@ -20,7 +20,8 @@ Roadie is a music workstation for MIDI keyboards, MIDI guitars and MPE controlle
 
 - [Song tones, pedalboard and showroom](song-tones.md): 398 song tones, mix-and-match amps, cabs and mics, the 3D showroom, and Profile Studio
 - [Roadie Radio](play-along.md): sounds and a part to play for each of the 23 stations
-- [Ask for a sound](ask-for-a-sound.md): in your own words, answered by a language model
+- [Roadie and Sound design](ask-for-a-sound.md) for local help, backing, mix controls and optional sound design
+- [Rearrange the workspace](play-and-change-sounds.md#move-panels-and-reset-the-layout) or [share a clip](play-and-change-sounds.md#share-a-video-or-gif)
 - [Let an AI app do it](let-an-ai-app-do-it.md): from Claude Code, Claude Desktop, Antigravity, Cursor or VS Code
 
 ## Together

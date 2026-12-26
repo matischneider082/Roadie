@@ -6,7 +6,7 @@ This works with the desktop app only, because local desktop programs cannot atta
 
 ## Set it up
 
-1. In the desktop app's Play view tap **Ask for a sound**, open the service list, and choose **Connect an AI app**.
+1. Tap **Roadie**, then **Sound design**, then open the list of services and choose **Connect an AI app**.
 2. Switch on **Let AI apps change my sounds and notes** (off by default).
 3. Select **Claude Code**, **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code**, and follow the setup steps shown. **Copy** puts the exact configuration snippet on your clipboard.
 4. Restart your AI app and ask it to inspect or change your studio.

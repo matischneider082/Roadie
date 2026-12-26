@@ -140,11 +140,7 @@ impl AskPanel {
     /// The way on, always in sight once the service is set up.
     pub(super) fn service_footer(&mut self, ui: &Ui, rect: Rect, deeds: &mut Vec<Deed>) {
         let place = rect.shrink2(vec2(side_margin(ui), 12.0));
-        if Button::new("Ask for a sound")
-            .answer()
-            .at(ui, place)
-            .clicked()
-        {
+        if Button::new("Sound design").answer().at(ui, place).clicked() {
             self.wants_cursor = true;
             deeds.push(Deed::Go(AskPage::Ask));
         }

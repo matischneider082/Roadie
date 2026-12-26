@@ -95,7 +95,7 @@ export function ServicePage({ designer }: { designer: DesignerState }) {
               askPage.set('ask');
             }}
           >
-            Ask for a sound
+            Sound design
           </Button>
         </div>
       )}

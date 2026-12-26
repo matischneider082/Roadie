@@ -1,8 +1,14 @@
 # The sound designer and AI apps
 
-There are two ways for a language model to work with Roadie: **Ask for a sound** inside the app, and external **AI apps** connected over the Model Context Protocol (`roadie-mcp`). In both paths, everything a model sends is untrusted data: it is validated against the schema, clamped into range, matched in loudness, and committed as a single Undo step.
+There are two ways for a language model to work with Roadie: **Sound design** inside the app, and external **AI apps** connected over the Model Context Protocol (`roadie-mcp`). In both paths, everything a model sends is untrusted data: it is validated against the schema, clamped into range, matched in loudness, and committed as a single Undo step.
 
-## Ask for a sound
+## The local assistant
+
+The Roadie button opens a local command and guide panel. The shared Rust module `rh_ai::roadie` accepts a bounded request and returns an ordered subset of [AG-UI events](https://github.com/ag-ui-protocol/ag-ui/blob/main/docs/sdk/js/core/events.mdx). Both hosts call it in process. There is no AG-UI network server. Tool arguments describe typed session actions. A guide answer is display text and can never dispatch an action. The local transcript stays separate from model prompts.
+
+To add a command, match the whole request in `roadie/commands.rs`, validate all arguments before the first edit and return steps using existing session actions. Test a valid request, a question and an invalid request against the session. To improve a guide answer, edit the matching guide heading and its first paragraph, then rebuild both apps.
+
+## Sound design
 
 The app sends a player's prompt to the service they configured, and parses one to three playable sounds from the reply.
 

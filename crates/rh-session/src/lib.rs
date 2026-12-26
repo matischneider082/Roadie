@@ -303,6 +303,11 @@ impl Session {
         self.take.is_some() || self.transport.recording()
     }
 
+    /// Includes a play request that the engine has not yet acknowledged.
+    pub fn is_playing(&self) -> bool {
+        self.transport.rolling()
+    }
+
     /// `.roadie.json` text.
     pub fn to_json(&self) -> String {
         serde_json::to_string(&self.view.project).unwrap_or_default()
@@ -591,6 +596,11 @@ fn lower_first(label: &str) -> String {
     let mut letters = label.chars();
     let first = letters.next().map(|c| c.to_ascii_lowercase());
     first.into_iter().chain(letters).collect()
+}
+
+/// Look up a drummer without building the full song and instrument catalogue.
+pub fn groove_info(id: &str) -> Option<GrooveInfo> {
+    grooves::find(id).map(grooves::Groove::info)
 }
 
 /// Sounds, drummer patterns, and which of them go with which radio station.

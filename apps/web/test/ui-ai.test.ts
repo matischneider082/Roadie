@@ -1,4 +1,4 @@
-/** What the "Ask for a sound" panel decides: which page, which words, which button helps, and MCP docs. */
+/** What the "Sound design" panel decides: which page, which words, which button helps, and MCP docs. */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -46,9 +46,9 @@ describe('pages', () => {
       for (let at = pageBehind(page, state); at; at = pageBehind(at, state)) way.push(at);
       return way;
     };
-    expect(wayFrom('models', ready)).toEqual(['service', 'services', 'ask']);
-    expect(wayFrom('apps', ready)).toEqual(['services', 'ask']);
-    expect(wayFrom('models', notReady)).toEqual(['service', 'services']);
+    expect(wayFrom('models', ready)).toEqual(['service', 'services', 'ask', 'roadie']);
+    expect(wayFrom('apps', ready)).toEqual(['services', 'ask', 'roadie']);
+    expect(wayFrom('models', notReady)).toEqual(['service', 'services', 'roadie']);
   });
 });
 
@@ -127,7 +127,7 @@ describe('models', () => {
 describe('AppsPage MCP and derivation docs', () => {
   it('keeps the three desktop setup steps and documents roadie-mcp tools, resources, and derivations', () => {
     const html = renderToStaticMarkup(createElement(AppsPage));
-    expect(html).toContain('Open Ask for a sound, and choose Connect an AI app');
+    expect(html).toContain('Open Roadie, then Sound design. Choose Connect an AI app');
     expect(html).toContain('Switch on Let AI apps change my sounds and notes.');
     expect(html).toContain('Choose your app there and follow its steps.');
     for (const token of [

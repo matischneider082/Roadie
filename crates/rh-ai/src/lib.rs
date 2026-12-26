@@ -47,6 +47,7 @@ pub mod prompt;
 pub mod provider;
 pub mod reply;
 pub mod repro;
+pub mod roadie;
 pub mod tools;
 
 pub use job::{Answer, Job, Step};

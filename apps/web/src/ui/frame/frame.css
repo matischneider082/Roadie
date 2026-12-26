@@ -511,7 +511,7 @@
   }
   .notice.in-line:not(.app:has(.notice:not(.pedal-notice)) .pedal-notice) {
     /* Its middle is that of the words beside it. */
-    top: calc(var(--top-bar) + var(--second-row) - var(--tap) / 2);
+    top: var(--notice-y);
     width: var(--notice-room);
     max-width: none;
     padding: 0 8px;
@@ -877,5 +877,24 @@
   }
   .neck-strip > div {
     padding: 0 8px 0 var(--edge);
+  }
+}
+
+/* Let the notices take only the space left by Showroom, Layout and the current view's controls. */
+.second-row:has(.layout-button) > .view-line {
+  position: static;
+}
+.second-row:has(.layout-button) > .view-line > .chooser {
+  margin-inline: 0;
+}
+.second-row:has(.layout-button) > .notice-place {
+  flex: 1 1 0;
+}
+@media (max-width: 1399px) {
+  .second-row:has(.layout-button) .line-end > .button > .icon {
+    display: none;
+  }
+  .second-row:has(.layout-button) .line-end > .guitar-state {
+    max-width: 150px;
   }
 }

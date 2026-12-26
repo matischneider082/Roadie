@@ -190,13 +190,13 @@ export function MobileMoreSheet({ onClose }: { onClose: () => void }) {
               <Row
                 icon="speech"
                 end={asking ? 'Open' : undefined}
-                detail="Describe a tone or a song"
+                detail="Guide, backing, mix and sound design"
                 onClick={() => {
                   onClose();
                   goAsk(studio);
                 }}
               >
-                Ask for a sound
+                Roadie
               </Row>
             )}
             {!jam && (

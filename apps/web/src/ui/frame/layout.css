@@ -1,0 +1,96 @@
+.layout-panel {
+  width: min(550px, 94vw);
+  padding: 20px 24px;
+  color: var(--choice);
+  font: var(--type-second);
+}
+.dock-row, .layout-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dock-row + .dock-row {
+  margin-top: 4px;
+}
+.layout-panel p {
+  margin: 18px 0 10px;
+}
+.layout-actions {
+  margin-top: 12px;
+}
+.dock-row .layout-slots {
+  width: 56%;
+}
+.layout-slots {
+  display: flex;
+  gap: 5px;
+}
+.layout-slots button {
+  flex: 1;
+  min-width: 0;
+  height: var(--tap);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--low);
+  color: var(--ivory);
+  font: var(--type-dense);
+  cursor: grab;
+  touch-action: none;
+}
+.layout-slots button[aria-pressed='true'] {
+  color: var(--lamp);
+  background: var(--body);
+  box-shadow: inset 0 0 0 1px var(--engraved);
+}
+.layout-slots button[data-drop] {
+  outline: 2px solid var(--lamp);
+}
+.layout-slots button:active {
+  cursor: grabbing;
+}
+/* Move the regions themselves so hit targets, canvas measurements and keyboard controls stay together. */
+.app[data-transport-bottom] .top-bar, .app[data-views-bottom] .second-row,
+.app[data-patch-bottom] .sound-title {
+  order: 1;
+}
+.app[data-panel-left] .view {
+  flex-direction: row-reverse;
+}
+.app[data-instrument-top] :is(.play > .surface, .neck-strip) {
+  order: -1;
+}
+.app[data-instrument-top] .record-overlay[data-over-neck] {
+  top: var(--surface);
+  bottom: 0;
+}
+@container view (min-width: 1121px) {
+  .app[data-controls-left] .sound[data-shows="sounds"]:not([data-folded]) .sound-title {
+    align-self: end;
+  }
+  .app[data-controls-left] .sound-body {
+    direction: rtl;
+  }
+  .app[data-controls-left] .sound-body > * {
+    direction: ltr;
+  }
+  .app[data-patch-bottom] .sound .macros {
+    margin-block: 0 calc(-1 * var(--size-name) - 38px);
+  }
+}
+
+.layout-button {
+  margin-left: 8px;
+}
+.layout-panel:has([data-grid]) {
+  width: min(752px, 94vw);
+}
+.layout-slots[data-grid] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Sheets are portals beside the app. Keep the transport available on its chosen edge. */
+body:has(.app[data-transport-bottom]) .sheet-layer {
+  inset: 0 0 var(--top-bar);
+}

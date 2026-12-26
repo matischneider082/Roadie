@@ -3,9 +3,11 @@ import { Button, Chooser, IconButton, Stepper } from '../controls';
 import { Chord } from '../frame/Chord';
 import { GuitarState } from '../frame/GuitarState';
 import { TYPING_HINT } from '../frame/shortcuts';
-import { keysOctave, surface, typing, useIsNeck } from '../frame/state';
+import { folded, keysOctave, surface, typing, useIsNeck } from '../frame/state';
 import { surfaceExpanded } from '../mobile/state';
 import { useIsPhone } from '../mobile/viewport';
+import { Clip } from './Clip';
+import { Fold } from './Fold';
 import { Keys } from './Keys';
 import { Neck } from './Neck';
 
@@ -27,11 +29,19 @@ export function Surface({ children }: { children?: ReactNode }) {
   const octave = keysOctave.use();
   const isPhone = useIsPhone();
   const expanded = surfaceExpanded.use();
+  const closed = folded.use() === 'instrument' && !children && !isPhone;
   const hasOptions = shown === 'keys' || typed;
   return (
-    <section className="surface" aria-label="Play here">
+    <section className="surface" data-folded={closed || undefined} aria-label="Play here">
       <div className="surface-bar" data-options={(!isPhone && hasOptions) || undefined}>
-        <Chooser label="Instrument to touch" size={isPhone ? 'dense' : 'normal'} options={SURFACES} value={shown} onChange={surface.set} />
+        <div className="surface-tools">
+          <Chooser label="Instrument to touch" size={isPhone ? 'dense' : 'normal'} options={SURFACES} value={shown} onChange={(next) => {
+            if (closed) folded.set('none');
+            surface.set(next);
+          }} />
+          {!isPhone && !children && <Fold panel="instrument" />}
+          {!children && <Clip closed={closed} />}
+        </div>
         {!isPhone && (typed ? <p className="typing-hint">{TYPING_HINT}</p> : <GuitarState inFull={shown === 'neck'} />)}
         <Chord withNotes={!isPhone} />
         {isPhone ? (
@@ -59,7 +69,7 @@ export function Surface({ children }: { children?: ReactNode }) {
           )
         )}
       </div>
-      {children ?? (shown === 'keys' ? <Keys /> : shown === 'neck' ? <Neck /> : null)}
+      {closed ? null : children ?? (shown === 'keys' ? <Keys /> : shown === 'neck' ? <Neck /> : null)}
     </section>
   );
 }

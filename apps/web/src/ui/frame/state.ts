@@ -3,7 +3,8 @@ import { useLayoutEffect } from 'react';
 import { isWithoutInputs } from '../../core/jam';
 import type { Studio } from '../../core/studio';
 
-import { getSelection, setSelection, type ViewName } from '../selection';
+import { askPage } from '../ai/state';
+import { setSelection, type ViewName } from '../selection';
 import { askPanel, createSavedStore, createStore } from '../store';
 
 /** The panel over the view, if any. */
@@ -75,12 +76,13 @@ export function toggleTuner(studio: Studio): void {
 /** Someone is about to type a wish: the field of the panel takes the focus and sets this back. */
 export const askFocus = createStore(false);
 
-/** The S key: from anywhere, straight to typing a wish. Language models are not asked in somebody else's song. */
+/** The S key: from anywhere, straight to Roadie. No local tools in somebody else's song. */
 export function goAsk(studio: Studio): void {
   if (studio.jam) return;
   sheet.set(null);
-  controllerOpen.set(false);
-  showView(studio, 'play');
+  if (controllerOpen.get()) showView(studio, 'play');
+  showroomOpen.set(false);
+  askPage.set('roadie');
   askPanel.set(true);
   askFocus.set(true);
 }
@@ -90,7 +92,7 @@ export function goBack(studio: Studio): void {
   if (showroomOpen.get()) showroomOpen.set(false);
   else if (studio.view.tuner) studio.closeTuner();
   else if (controllerOpen.get()) controllerOpen.set(false);
-  else if (getSelection().view === 'play') askPanel.set(false);
+  else askPanel.set(false);
 }
 
 /**
@@ -106,6 +108,9 @@ export function useIsNeck(): void {
     return () => neckIsShown.set(neckIsShown.get() - 1);
   }, []);
 }
+
+/** Keep one panel open. Folding the other one gives its space to the one in use. */
+export const folded = createSavedStore<'sounds' | 'instrument' | 'none'>('roadie.folded', ['none', 'sounds', 'instrument'], 'none');
 
 /** Which instrument lies along the bottom of the Play view. */
 export const surface = createSavedStore('roadie.surface', ['neck', 'keys', 'learn'], 'neck');

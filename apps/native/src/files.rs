@@ -334,6 +334,11 @@ fn explain(doing: &str, path: &Path, e: &io::Error) -> String {
 pub struct Settings {
     /// `Session::settings_json`: guitar set-up, learned controls and own sounds.
     pub session: String,
+    #[serde(
+        deserialize_with = "or_default",
+        skip_serializing_if = "Workspace::is_default"
+    )]
+    pub workspace: Workspace,
     /// The MIDI port the user picked; `None` chooses automatically.
     pub midi_port: Option<String>,
     /// Size of the window when it is not maximised, in points.
@@ -359,6 +364,66 @@ pub struct Settings {
     /// Raw `ai` object when this version could not parse it, kept aside so saving does not drop it.
     #[serde(skip)]
     kept_ai: Option<serde_json::Value>,
+}
+
+/// Physical placement only. The order of the controls never changes their MIDI destinations.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Workspace {
+    pub transport_bottom: bool,
+    pub views_bottom: bool,
+    pub panel_left: bool,
+    pub instrument_top: bool,
+    pub controls_left: bool,
+    pub patch_bottom: bool,
+    pub controls: [usize; rh_model::MACRO_COUNT],
+    pub midi: [usize; 25],
+    pub folded: Folded,
+}
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Folded {
+    #[default]
+    None,
+    Sounds,
+    Instrument,
+}
+
+impl Default for Workspace {
+    fn default() -> Self {
+        Self {
+            transport_bottom: false,
+            views_bottom: false,
+            panel_left: false,
+            instrument_top: false,
+            controls_left: false,
+            patch_bottom: false,
+            controls: std::array::from_fn(|i| i),
+            midi: std::array::from_fn(|i| i),
+            folded: Folded::None,
+        }
+    }
+}
+
+impl Workspace {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    pub fn checked(mut self) -> Self {
+        let mut midi = self.midi;
+        midi.sort_unstable();
+        if midi != Self::default().midi {
+            self.midi = Self::default().midi;
+        }
+        let mut sorted = self.controls;
+        sorted.sort_unstable();
+        if sorted != Self::default().controls {
+            self.controls = Self::default().controls;
+        }
+        self
+    }
 }
 
 /// Live sessions.

@@ -580,3 +580,53 @@
     touch-action: pan-x;
   }
 }
+
+/* The player can see which track will change while asking from any view. */
+.roadie-context {
+  margin: 0 var(--margin) 16px var(--inset);
+  overflow: hidden;
+  color: var(--quiet);
+  font: var(--type-second);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.roadie-talk .ask-welcome p {
+  margin-bottom: 12px;
+  color: var(--ivory);
+  font: var(--type-blurb);
+}
+.roadie-talk .ask-welcome button {
+  color: var(--ivory);
+  font: var(--type-item);
+  padding-block: 9px;
+}
+.roadie-talk .ask-welcome .hint {
+  display: block;
+  margin-top: 2px;
+}
+.roadie-turn {
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  user-select: text;
+}
+.roadie-turn + .roadie-turn {
+  border-top: 1px solid var(--hair);
+}
+.roadie-turn .ask-say {
+  font: var(--type-text);
+}
+.roadie-controls {
+  padding-bottom: 16px;
+  border-top: 1px solid var(--hair);
+}
+.roadie-controls .starters {
+  justify-content: space-between;
+}
+.roadie-controls .wish {
+  margin-top: 6px;
+}
+.roadie-controls .text-field {
+  min-height: var(--tap);
+  font: var(--type-text);
+}

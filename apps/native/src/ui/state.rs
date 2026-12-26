@@ -20,11 +20,13 @@ pub enum OpenSheet {
     Credits,
 }
 
-/// What the panel at the right of the Play view shows.
+/// What the Roadie panel beside any view shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AskPage {
-    /// Say what you want to hear.
+    /// Local guide and workstation controls.
     #[default]
+    Roadie,
+    /// Say what you want to hear.
     Ask,
     /// Which service answers.
     Services,
@@ -39,7 +41,7 @@ pub enum AskPage {
 /// A wish about a song that the list behind "Which song?" does not have.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SongWish {
-    /// What stands in the field of "Ask for a sound" then, for the player to send or change.
+    /// What stands in the field of "Roadie" then, for the player to send or change.
     pub wish: String,
     /// The song. A sound that comes of the wish is kept under this name.
     pub name: String,
@@ -65,9 +67,7 @@ pub struct UiState {
     pub board_in_sight: bool,
     /// "Which song?" is on the screen, so everything that is typed is meant for it. As of the last frame.
     pub searching: bool,
-    /// The panel "Ask for a sound" at the right of the Play view, which then has
-    /// [`super::ai::width`] less room. Views open it with
-    /// [`Shell::ask_for_a_sound`](super::frame::Shell::ask_for_a_sound).
+    /// The panel beside the current view.
     pub ask: Option<AskPage>,
     /// The next frame puts the cursor into the panel's text field.
     pub type_wish: bool,
@@ -76,15 +76,15 @@ pub struct UiState {
     pub wish: Option<SongWish>,
     /// Escape was pressed: the panel goes back a page, or closes when there is none behind.
     pub leave_page: bool,
-    /// The panel "Session" at the right of any view. It covers "Ask for a sound", which is there again when
+    /// The panel "Session" at the right of any view. It covers "Roadie", which is there again when
     /// this one closes.
     pub session: bool,
 }
 
 impl UiState {
-    /// Show a page of the panel "Ask for a sound", from wherever the player is.
+    /// Show a page of the panel "Roadie", from wherever the player is.
     pub fn show_ask(&mut self, page: AskPage) {
-        (self.view, self.sheet, self.session) = (View::Play, None, false);
+        (self.sheet, self.session) = (None, false);
         self.ask = Some(page);
     }
 

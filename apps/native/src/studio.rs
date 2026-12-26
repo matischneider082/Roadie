@@ -15,6 +15,7 @@
 
 pub mod agents;
 pub mod ai;
+mod clip;
 pub mod guitar;
 pub mod held_back;
 mod instruments;
@@ -88,6 +89,7 @@ pub struct Studio {
     midi_host: Option<MidiHost>,
     guitar: guitar::GuitarDesk,
     bridge: UiEnd,
+    clip: clip::Recorder,
     /// Lent to live sessions: the network's own way to the engine.
     guest_line: GuestLine,
     audio: AudioState,
@@ -240,6 +242,16 @@ impl Autosave {
     }
 }
 
+impl rh_ai::roadie::Workstation for Studio {
+    fn session(&self) -> &Session {
+        &self.session
+    }
+
+    fn dispatch(&mut self, action: Action) {
+        Studio::dispatch(self, action);
+    }
+}
+
 impl Studio {
     /// Open the sound device and the guitar, and restore the last song.
     pub fn new(ctx: egui::Context) -> Self {
@@ -283,7 +295,8 @@ impl Studio {
             guests: guest_line,
             input,
         } = bridge::bridge(wake.waker());
-        let disk = Disk::new(places, wake.waker());
+        let mut disk = Disk::new(places, wake.waker());
+        disk.settings.workspace = disk.settings.workspace.checked();
         let agents = Agents::new(wake.waker());
         let mut studio = Self {
             ctx,
@@ -294,6 +307,7 @@ impl Studio {
             midi_host: None,
             guitar: guitar::GuitarDesk::new(input),
             bridge,
+            clip: Default::default(),
             guest_line,
             audio: AudioState::Starting,
             stream: None,
@@ -328,6 +342,7 @@ impl Studio {
     /// Call once per frame, before drawing.
     pub fn tick(&mut self) {
         self.hear_from_audio();
+        self.poll_clip();
         if let Some(state) = self.midi_host.as_mut().and_then(MidiHost::changed) {
             self.midi = state;
         }
@@ -868,6 +883,15 @@ impl Studio {
 
     pub fn set_record_on_first_note(&mut self, on: bool) {
         self.disk.settings.record_on_first_note = on;
+    }
+
+    pub(crate) fn workspace(&self) -> files::Workspace {
+        self.disk.settings.workspace
+    }
+
+    pub(crate) fn place_workspace(&mut self, layout: files::Workspace) {
+        self.disk.settings.workspace = layout.checked();
+        self.ctx.request_repaint();
     }
 
     /// Settings kept by the window rather than the session.

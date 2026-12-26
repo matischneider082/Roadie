@@ -2,7 +2,7 @@
 
 Both apps are drawn by these rules. What each control does and how it is worded lives in the [interface rules](interface.md). Sizes are in logical pixels:
 
-- **Desktop**: `1400 px` and wider (first value) vs `1180–1399 px` (second value; wide windows shorter than `840 px` also step the sound name and neck pitch down slightly so everything fits without scrolling).
+- **Desktop**: `1400 px` and wider (first value) vs `1180–1399 px` (second value; wide windows shorter than `840 px` also step the neck pitch down slightly so everything fits without scrolling).
 - **Tablet / narrow window** (browser app, `800–1179 px`): keeps the desktop two-row frame with tighter side margins (`24 / 20 px`), a narrower track rail (`224 px`) and a `68 px` nut.
 - **Phone** (browser app, `<= 799 px` wide in portrait or `<= 559 px` tall in landscape): switches to a compact mobile type scale, safe-area margins, full-width sheets (`100vw`), a `56 px` top bar and `56 px` bottom tab bar (`48 px` each in short landscape), while preserving the `48 px` minimum touch target.
 
@@ -12,10 +12,10 @@ Tokens live in one place per app: [`apps/native/src/theme.rs`](../../apps/native
 
 ## Rules
 
-1. **No boxes.** Filled surfaces are limited to: an open menu or popover, a text field, a timeline region (`block`), a white QR code tile, and at most one primary filled action button (rule 6).
+1. **No boxes.** Filled surfaces are limited to: an open menu or popover, a text field, the patch display, a timeline region (`block`), a white QR code tile, and at most one primary filled action button (rule 6).
 2. **One lamp.** A small warm amber light means "on" (`Cycle`, `Click`, an active footswitch, a connected MIDI controller, the current sound, an active live session). It means nothing else.
 3. **Where you are** is `ivory` text with a 2 px `ivory` underline in every chooser: `Play | Arrange | Mix`, `Sounds | Pedalboard`, sound categories, `Neck | Keys | Learn`, pinned-song parts, session tabs, Companion Controller tabs (`Pedals | Shortcuts | XY Pad`), and phone bottom navigation tabs (`Play | Board | Control | Arrange | Mix | Tuner`). Unselected destinations use `choice`. Never a pill, never a lamp.
-4. **Deeds** (actions such as `Ask for a sound`, `Showroom`, `Tuner`, `Session`, `Add drummer`, `Edit`, `Duplicate`) are `ivory` words preceded by a small glyph. Controls that open a menu end with a chevron. Navigation tabs never carry glyphs, so a destination is distinguishable from an action at a glance.
+4. **Deeds** (actions such as `Roadie`, `Layout`, `Showroom`, `Tuner`, `Session`, `Add drummer`, `Edit`, `Duplicate`) are `ivory` words preceded by a small glyph. Controls that open a menu end with a chevron. Navigation tabs never carry glyphs, so a destination is distinguishable from an action at a glance.
 5. **Record red is only for recording.** String colours belong exclusively to strings and the notes played on them.
 6. **At most one filled ivory button** on screen at a time, reserved for the primary answer Roadie is waiting on (`Let in`, `Copy the link`, `Ask`). Secondary answers are outlined.
 7. **Immediate touch feedback**: `touch` background with 8 px radius, fading out over 120 ms on release. Keyboard focus is a 2 px `ivory` outline.
@@ -38,13 +38,13 @@ Tokens live in one place per app: [`apps/native/src/theme.rs`](../../apps/native
 | `record` | `#ff4b40` | Recording state only |
 | `strings 6 to 1` | `#f0685b` `#f39b43` `#e9d251` `#62c684` `#54a8ee` `#b68bf5` | Low E (string 6) to high e (string 1) |
 
-String at rest: 42% mixed into `ground`. Recorded note: 90% string colour (10% ground). Sounding or selected note: pure string colour with `low` letter label. Subtle studio undertones in the browser (`walnut`, `anodized`, `brass`, and `ai-signal` inside the `Ask for a sound` drawer) stay subordinate to this palette.
+String at rest: 42% mixed into `ground`. Recorded note: 90% string colour (10% ground). Sounding or selected note: pure string colour with `low` letter label. Subtle studio undertones in the browser (`walnut`, `anodized`, `brass`, and `ai-signal` inside the `Sound design` drawer) stay subordinate to this palette.
 
 ## Type
 
 | Element | Font | Desktop `>= 1400 px` / `1180–1399 px` | Phone (`<= 799 px` or `<= 559 px` tall) |
 |---|---|---|---|
-| Sound name | Barlow Medium, `-0.02 em` | `104 / 80` (with pinned song `76 / 54`; fixed steps down to `56`, never wraps) | `38` |
+| Patch display | Barlow Medium | `36` down to `16`, one line | `36` down to `16` |
 | Tuner note | Barlow Regular | `300`, octave `44` | Scaled proportionally to viewport height |
 | Bar and beat | Semi Condensed Medium, tabular digits | `54 / 46` (room for `128.4`) | `20` |
 | Chord | Semi Condensed SemiBold | `44 / 38` above the neck (shown once per screen) | `22` |
@@ -66,6 +66,8 @@ String at rest: 42% mixed into `ground`. Recorded note: 90% string colour (10% g
 | Side panel / sheet width | Panel `440 / 400`, sheet `640` | Panel `400`, sheet `640` | `100vw` full-width bottom/side sheets |
 | Arrange track rail / neck nut | Rail `328 / 270`, nut `100 / 84` | Rail `224`, nut `68` | Rail `144` (collapsible), nut `46` |
 | String pitch (play / with board) | `44 / 36` (`38 / 32` with board) | `36` (`32` with board) | `30` (`28` with board; `28 / 26` in short landscape) |
+
+Use **Layout** to move the transport and view rows to the bottom. See [workspace layout and clips](workspace.md).
 
 Lamps hang in the left margin outside the shared text edge. No divider lines or background boxes separate the top rows.
 

@@ -18,6 +18,7 @@ import type { Studio } from '../src/core/studio';
 import { clearSelection, getSelection, setSelection, subscribeSelection } from '../src/ui/selection';
 import { askPanel, createSavedStore } from '../src/ui/store';
 import { savedWhen } from '../src/ui/songs/savedWhen';
+import { readWorkspace } from '../src/ui/frame/workspace';
 import { TestRig } from './support/core';
 
 describe('fader', () => {
@@ -154,8 +155,8 @@ describe('the tuner and the panel for asking', () => {
     setSelection({ view: 'arrange' });
     toggleTuner(studio);
     goAsk(studio);
-    expect(studio.view.tuner).toBe(false);
-    expect(getSelection().view).toBe('play');
+    expect(studio.view.tuner).toBe(true);
+    expect(getSelection().view).toBe('arrange');
     expect([askPanel.get(), askFocus.get()]).toEqual([true, true]);
   });
   it('Escape closes the tuner first, then the panel', () => {
@@ -281,5 +282,18 @@ describe('saved songs', () => {
     expect(ago(180)).toMatch(/^Today/);
     expect(ago(24 * 60)).toMatch(/^Yesterday/);
     expect(ago(10 * 24 * 60)).toMatch(/2026/);
+  });
+});
+
+
+describe('workspace preferences', () => {
+  it('accepts whole permutations and drops stale or duplicated control positions', () => {
+    const defaults = readWorkspace(null);
+    const swapped = [5, 1, 2, 3, 4, 0];
+    expect(readWorkspace({ controls: swapped, midi: [1, 1], panelLeft: true })).toEqual({
+      ...defaults, controls: swapped, panelLeft: true,
+    });
+    expect(readWorkspace({ controls: [0, 1, 2, 3, 4, 4], viewsBottom: 'true' })).toEqual(defaults);
+    expect(readWorkspace({ controls: [-1, 1, 2, 3, 4, 5], midi: {} })).toEqual(defaults);
   });
 });

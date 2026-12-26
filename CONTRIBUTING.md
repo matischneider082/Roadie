@@ -11,6 +11,10 @@ clearer sentence in the guide is just as welcome.
 | fix a small thing | send a pull request right away |
 | change something larger | open an issue first, so that nobody works for nothing |
 
+## Try a small change
+
+[Move a workspace section](docs/develop/workspace.md), improve a [local Roadie answer](docs/develop/sound-designer.md#the-local-assistant), or [add a sound](docs/develop/add-a-sound.md). For a layout bug, include your window size, which panels were open, where you moved them and whether **Reset layout** helped. You can reproduce most problems with the on-screen keys.
+
 ## Build it
 
 You need [Rust](https://rustup.rs). The browser app also needs [Node.js](https://nodejs.org) 22 or newer. Rust
@@ -109,7 +113,7 @@ well: for a test make something up, and call the file `made-<what>.csv`. Commits
 
 ## Licence
 
-Roadie is under the [PolyForm Noncommercial License 1.0.0](LICENSE): free for everything that is not
-commercial, with credit. By sending a pull request you agree that your work is too, and you say that you are allowed
-to give it away. There is nothing to sign. If a tool or a language model wrote part of it, you
+Roadie uses the [MIT License](LICENSE). By submitting a pull request, you agree to license your own
+contributions under MIT and confirm you have the right to do so. There is nothing to sign.
+Keep the original licences and credits for third-party material. If a tool or a language model wrote part of it, you
 are still the one who has read it, understood it and tested it.

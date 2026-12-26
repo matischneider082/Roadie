@@ -47,6 +47,6 @@ Station, song and game names are used solely to indicate what style of tone a pr
 
 ## Licence
 
-Roadie's source code and binaries are licensed under the [PolyForm Noncommercial License 1.0.0](../../LICENSE). You may read, use, modify and redistribute Roadie for any noncommercial purpose, provided you keep the licence text and the "Required Notice" line at its top. The bundled instrument sample packs carry their own open licences requiring attribution to be preserved.
+Roadie is open source under the [MIT License](../../LICENSE). You may use, change, share and sell the software. Include the copyright and permission notices in all copies or substantial portions of the software. The recordings have their own licences and credits.
 
-**The music you make with Roadie is yours, and you may sell it commercially.** That permission is stated explicitly at the top of `LICENSE`. When publishing music that uses recorded instruments licensed under CC BY, credit the sample authors named above (and listed under **About the sounds** in the app).
+**The music you make with Roadie is yours, and you may sell it.** If you use sounds with recordings under CC BY, name the people who made them where you publish the music. The list above, and "About the sounds" in the app, say which ones those are.

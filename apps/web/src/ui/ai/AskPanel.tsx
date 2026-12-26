@@ -1,5 +1,5 @@
 /**
- * "Ask for a sound", at the right of the Play view: a language model makes sounds from a wish in words.
+ * Roadie beside any view. Only open the optional sound designer on request.
  *
  *     AskPanel          the heading, and one page:
  *       AskPage           the conversation and the field for the next wish
@@ -19,12 +19,31 @@ import { AppsPage } from './AppsPage';
 import './ask.css';
 import { AskPage } from './AskPage';
 import './devService';
+import { Roadie } from './Roadie';
 import { ModelsPage } from './ModelsPage';
 import { ServicePage } from './ServicePage';
 import { ServicesPage } from './ServicesPage';
 import { askedBefore, askPage, lastInUse, pageBehind, pageFor, type AskPage as PageName } from './state';
 
 export function AskPanel() {
+  const page = askPage.use();
+  const panel = useRef<HTMLElement>(null);
+  useAboveTouchKeyboard(panel);
+  if (page !== 'roadie') return <SoundDesigner />;
+  return (
+    <SidePanel ref={panel} className="ask-panel" title="Roadie" onClose={() => askPanel.set(false)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        event.preventDefault();
+        askPanel.set(false);
+      }}
+      actions={<Button className="ask-service" opens onClick={() => askPage.set('ask')}>Sound design</Button>}>
+      <Roadie />
+    </SidePanel>
+  );
+}
+
+function SoundDesigner() {
   const studio = useStudio();
   const { designer } = useAi();
   const wanted = askPage.use();
@@ -40,7 +59,7 @@ export function AskPanel() {
     return () => {
       // Whoever closes the panel does not want an answer to change the sound later on. A look at the
       // mixer meanwhile is fine.
-      if (!askPanel.get()) studio.ai.cancel();
+      if (!askPanel.get() || askPage.get() === 'roadie') studio.ai.cancel();
     };
   }, [studio]);
   useAboveTouchKeyboard(panel);
@@ -50,7 +69,7 @@ export function AskPanel() {
   }, [inUse]);
 
   const page = designer && pageFor(wanted, designer, before === 'yes');
-  const back = designer && page && pageBehind(page, designer);
+  const back = designer && page ? pageBehind(page, designer) : 'roadie';
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();
@@ -74,8 +93,8 @@ export function AskPanel() {
     <SidePanel
       ref={panel}
       className={panelClass}
-      label="Ask for a sound"
-      title={page ? titleOf(page, designer) : 'Ask for a sound'}
+      label="Sound design"
+      title={page ? titleOf(page, designer) : 'Sound design'}
       back={back ? { to: BACK_TO[back], onClick: () => goTo(back) } : undefined}
       onClose={() => askPanel.set(false)}
       onKeyDown={onKeyDown}
@@ -104,6 +123,7 @@ export function AskPanel() {
 }
 
 const BACK_TO: Record<PageName, string> = {
+  roadie: 'Roadie',
   ask: 'your conversation',
   services: 'all services',
   service: 'the service',
@@ -113,8 +133,10 @@ const BACK_TO: Record<PageName, string> = {
 
 function titleOf(page: PageName, designer: DesignerState): string {
   switch (page) {
+    case 'roadie':
+      return 'Roadie';
     case 'ask':
-      return 'Ask for a sound';
+      return 'Sound design';
     case 'services':
       return 'Who should answer?';
     case 'service':

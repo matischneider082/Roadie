@@ -2,7 +2,7 @@
 
 Roadie turns a MIDI keyboard, MIDI guitar or MPE controller into a grand piano, an upright bass, a string section or a wall of historic amps, and records what you play as expressive notes. Musicians on keyboards and MIDI guitars have equal standing throughout the workstation.
 
-![The Play view: the name of the sound in large letters, sounds to choose from, six sliders, and Neck, Keys and Learn along the bottom](../../site/pictures/play.webp)
+![The Play screen: the patch name in a compact display, sounds to choose from, six sliders and a neck that shows what each string plays](../../site/pictures/play.webp)
 
 ## What you can do with it
 
@@ -39,13 +39,13 @@ Hands-on hardware testing so far has run on one Windows 11 laptop (with a Jamsti
 - **Live sessions and paired controllers** have been tested with host and browser clients on one computer, [not yet across separate networks](live-sessions.md#what-has-not-been-tried).
 - **Your real guitar** has been [tested with a synthetic test signal](real-guitar.md#what-has-not-been-tried), not yet with a plugged-in guitar.
 - **Other MIDI keyboards, MPE controllers and MIDI guitars** follow standard MIDI and MPE protocols, and welcome real-world hardware reports.
-- **Ask for a sound** has been [tested against a simulated server](ask-for-a-sound.md#what-has-not-been-tried), not yet live against every provider one by one.
+- **Sound design** has been [tested against a simulated server](ask-for-a-sound.md#what-has-not-been-tried), not yet live against every provider one by one.
 
 If you try one, [tell us how it went](https://github.com/matischneider082/Roadie/issues) — even if it simply worked.
 
 ## What it costs
 
-Nothing. The code is open, and everybody may use, change and share Roadie for noncommercial purposes. The music you make with Roadie is yours, and you may sell it. [The licence](credits.md#licence) has the details. There is no account, no advertising and no paid tier. Only hardware you connect or a paid language-model API you choose to [ask for sounds](ask-for-a-sound.md) can cost money outside Roadie.
+Roadie is free and open source under the [MIT License](credits.md#licence). You can use it commercially and sell the music you make. There is no account, no advertising and no paid version. A guitar or a paid language model for [making sounds](ask-for-a-sound.md) can cost money.
 
 ## What it is not
 

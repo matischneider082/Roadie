@@ -18,7 +18,7 @@ pub struct Pretend {
     pub knock: bool,
     /// The two links into a live session. The people come with `Studio::pretend_session`.
     pub links: Option<[LinkState; 2]>,
-    /// Services, answers and AI apps for the panel "Ask for a sound".
+    /// Services, answers and AI apps for the sound designer.
     pub ai: Option<Box<Staged>>,
     /// A library of recorded instruments.
     pub instruments: Option<Vec<InstrumentInfo>>,

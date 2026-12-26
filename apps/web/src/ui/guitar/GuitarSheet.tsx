@@ -6,6 +6,7 @@ import { Button, Chooser, IconButton, Lamp, Row, Sheet, Stepper, StringDot, Swit
 import { guitarStatus } from '../frame/guitarStatus';
 import { toggleController, toggleTuner } from '../frame/state';
 import { useStatus } from '../frame/useStatus';
+import { workspace } from '../frame/workspace';
 import { COMMANDS, commandName, triggerName } from './commands';
 import { FretRemote } from './FretRemote';
 import './guitar.css';
@@ -260,6 +261,7 @@ function explainTranspose(semitones: number): string {
 }
 
 function Learned() {
+  const { midi } = workspace.use();
   const studio = useStudio();
   const { mappings, learning } = useView((view) => ({ mappings: view.mappings, learning: view.learning }));
   const learn = (command: typeof learning) => studio.dispatch({ type: 'learn', command });
@@ -304,7 +306,7 @@ function Learned() {
         </p>
       )}
       <div className="learn-buttons">
-        {COMMANDS.map(({ command, name }) => (
+        {midi.map((i) => COMMANDS[i]!).map(({ command, name }) => (
           <Button
             key={command}
             variant="switch"

@@ -30,7 +30,7 @@ If you arm the drummer's track, part switching pauses until you select a melodic
 
 ## A song that is not in the list
 
-Tap **Not in the list. Ask for it** (or **Another song? Ask for it** below partial search results). Roadie opens [Ask for a sound](ask-for-a-sound.md) with the song query pre-filled so your chosen language model can design a matching rig. If you save the result, it is named after the song under **My sounds**.
+Tap **Not in the list. Ask for it**. If other songs were found, it says **Another song? Ask for it** below them. Roadie opens [Sound design](ask-for-a-sound.md#sound-design) with the words already filled in, and a language model works out a sound. If you have not chosen a service yet, it asks for that first. A sound you keep gets the name of the song, and is then under **My sounds**.
 
 ## The pedalboard
 

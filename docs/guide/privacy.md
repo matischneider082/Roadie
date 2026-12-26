@@ -12,13 +12,17 @@ What you play stays on your device. Roadie has no user accounts, no advertising,
 | Language-model API keys | Your OS credential store (Credential Manager, Keychain, Secret Service) | In tab memory until closed (never persisted on `github.io`) |
 | Rolling five-minute buffer for **Capture** | In RAM only; cleared on quit | In RAM only; cleared when the tab closes |
 
+Roadie searches the built-in guide and runs local commands on your device. The last twelve turns stay in memory while the app is open. Sound design has a separate conversation. Only requests there go to the service you choose.
+
+Clips contain the instrument view and, for video, the output mix. On desktop FFmpeg runs locally and temporary files are removed after encoding. In a browser, **Share** opens your device’s sharing options. Saving a clip by itself sends nothing.
+
 Clearing site data in your browser removes all songs, custom sounds and profiles stored in that browser profile.
 
 ## What is sent, when, and to whom
 
 | When | What | To whom |
 |---|---|---|
-| You use **Ask for a sound** | Your prompt, the active sound's patch settings, earlier turns of that tone conversation, and your API key | Your chosen model provider — or nobody at all when running Ollama or LM Studio locally |
+| You use **Sound design** | Your prompt, the active sound's patch settings, earlier turns of that tone conversation, and your API key | Your chosen model provider — or nobody at all when running Ollama or LM Studio locally |
 | You enable **Connect an AI app** (`roadie-mcp`) | Whichever studio state, gear search, sound profile or note bars your local AI client requests | That AI app on your computer, which forwards context to its own model provider |
 | You host or join a **Same Wi-Fi** session | MIDI notes, rig/controller commands, participant display names, and the active song structure | Connected devices you admitted on your local network (unencrypted HTTP/WebSocket) |
 | You host or join an **Anywhere** session | The same session messages over HTTPS/WSS | Connected devices you admitted, routed through Cloudflare |

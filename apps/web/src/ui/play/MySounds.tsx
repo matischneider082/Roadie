@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { useStudio, useView } from '../../core/react';
 import type { Patch, Track } from '../../core/model';
 import { Button, MenuButton, Popover, Row, useDraft, type IconName } from '../controls';
+import { askPage } from '../ai/state';
 import { askPanel } from '../store';
 import { isChanged } from './shelves';
 import { SoundTile } from './SoundTile';
@@ -44,8 +45,8 @@ export function MySounds({ track, onChoose }: { track: Track; onChoose: (id: str
           <Button icon="keep" onClick={() => save(patch)}>
             Keep this sound
           </Button>
-          <Button icon="speech" onClick={() => askPanel.set(true)}>
-            Ask for a sound
+          <Button icon="speech" onClick={() => { askPage.set('ask'); askPanel.set(true); }}>
+            Sound design
           </Button>
           <ImportButton />
         </div>

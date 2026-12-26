@@ -8,7 +8,7 @@
 //! neck or keys
 //! ```
 //!
-//! "Sounds | Pedalboard" and "Ask for a sound" stand in the second line of the frame. The search for a song takes the
+//! "Sounds | Pedalboard" stands in the second line of the frame. The search for a song takes the
 //! place of everything above the neck.
 
 mod keyboard;
@@ -24,9 +24,10 @@ mod tiles;
 use super::{
     board::Board,
     frame::{no_track, Shell, Surface},
-    widgets::{line, Fader, Places},
+    widgets::{icon_button, line, menu, square, Button, Choice, Fader, Icon, Item, Places},
 };
 use crate::{
+    files::{Folded, Workspace},
     studio::{GuitarLink, Studio},
     theme::{self, size, Measures},
 };
@@ -80,6 +81,7 @@ pub struct Play {
     deleted: Option<(Patch, usize)>,
     neck: neck::Neck,
     keyboard: keyboard::Keyboard,
+    clip_menu: bool,
 }
 
 /// What is really on the screen, whatever was chosen.
@@ -91,6 +93,7 @@ pub struct Shown {
     pub search: bool,
     /// The row above the neck. What is written in the middle of it is about the notes that are played.
     pub header: Option<Rect>,
+    pub instrument: Option<Rect>,
 }
 
 /// For so many seconds it says under the name what a footswitch has changed.
@@ -122,7 +125,7 @@ struct Layout {
 struct Name {
     /// From the text edge to where the arrows end.
     across: Rangef,
-    /// The baseline of the large letters.
+    /// The lower edge of the patch screen.
     base: f32,
     /// The arrows and the lines below.
     arrows: f32,
@@ -193,14 +196,7 @@ impl Layout {
         } else {
             (above.with_max_y(above.top()), spare)
         };
-        let base = pin.bottom()
-            + spare
-            + match (pinned, wide) {
-                (false, true) => 92.0,
-                (false, false) => 62.0,
-                (true, true) => 62.0,
-                (true, false) => 44.0,
-            };
+        let base = pin.bottom() + spare + if pinned { 60.0 } else { 64.0 };
         let track_beside = pinned && !wide;
         let split = area.left() + look.column(area.width());
         let right = if beside_panel {
@@ -208,17 +204,12 @@ impl Layout {
         } else {
             split - pick(60.0, 48.0)
         };
-        let largest = if pinned {
-            look.names_low[0]
-        } else {
-            look.names[0]
-        };
         let name = Name {
             across: Rangef::new(above.left(), right),
             base,
-            arrows: base - largest * 0.35 - pick(0.0, 4.0),
+            arrows: base - 28.0,
             // Clear of the longest letters above it.
-            about: base + pick(36.0, if pinned { 26.0 } else { 28.0 }),
+            about: base + if track_beside { 13.0 } else { 28.0 },
             track_beside,
         };
         let after = match (track_beside, wide) {
@@ -238,7 +229,7 @@ impl Layout {
             name,
             shelves: (!beside_panel).then(|| below.with_max_x(right)),
             macros: if beside_panel {
-                columns(above.left() - 16.0, above.right() + 16.0, after + 4.0)
+                columns(above.left() - 16.0, above.right() + 16.0, after)
             } else {
                 let top = pin.bottom() + pick(8.0, 6.0);
                 columns(split - 8.0, above.right() + 8.0, top)
@@ -247,6 +238,69 @@ impl Layout {
             header,
             surface,
         }
+    }
+}
+
+impl Layout {
+    /// Snap whole regions. Their hit testing and drawing both use the relocated rectangles.
+    fn place(&mut self, area: Rect, layout: Workspace) -> Rect {
+        let gap = self.surface.top() - self.header.bottom();
+        let numbers = area.bottom() - self.surface.bottom();
+        let mut edge = self.header.top();
+        match layout.folded {
+            Folded::Sounds => edge = self.name.about + 26.0,
+            Folded::Instrument => edge = area.bottom() - self.header.height(),
+            Folded::None => {}
+        }
+        let extra = edge - self.header.top();
+        self.header = self.header.translate(vec2(0.0, extra));
+        self.surface.min.y = self.header.bottom() + gap;
+        if layout.folded == Folded::Instrument {
+            self.macros.max.y += extra;
+            for r in self.shelves.iter_mut().chain(self.board.iter_mut()) {
+                r.max.y += extra;
+            }
+        }
+        let mut offset = vec2(0.0, 0.0);
+        if layout.controls_left
+            && self.board.is_none()
+            && self.shelves.is_some()
+            && layout.folded != Folded::Sounds
+        {
+            offset.x = self.above.right() - self.name.across.max;
+            self.macros = self
+                .macros
+                .translate(vec2(self.above.left() - 8.0 - self.macros.left(), 0.0));
+        }
+        let mut patch = 0.0;
+        if layout.patch_bottom && layout.folded != Folded::Sounds {
+            let below = self.board.or(self.shelves).unwrap_or(self.macros);
+            patch = below.height();
+            if self.shelves.is_none() && self.board.is_none() {
+                self.macros = self
+                    .macros
+                    .translate(vec2(0.0, self.pin.bottom() - below.top()));
+            }
+            for r in self.shelves.iter_mut().chain(self.board.iter_mut()) {
+                *r = r.translate(vec2(0.0, self.pin.bottom() - r.top()));
+            }
+        }
+        if layout.instrument_top {
+            let dy = area.top() - self.header.top();
+            self.header = self.header.translate(vec2(0.0, dy));
+            self.surface = self.surface.translate(vec2(0.0, dy));
+            offset.y = area.bottom() - edge;
+            self.macros = self.macros.translate(vec2(0.0, offset.y));
+            self.pin = self.pin.translate(vec2(0.0, offset.y));
+            self.board = self.board.map(|r| r.translate(vec2(0.0, offset.y)));
+        }
+        self.shelves = self.shelves.map(|r| r.translate(offset));
+        self.name.across.min += offset.x;
+        self.name.across.max += offset.x;
+        self.name.arrows += offset.y + patch;
+        self.name.about += offset.y + patch;
+        self.name.base += offset.y + patch;
+        self.surface.with_max_y(self.surface.bottom() + numbers)
     }
 }
 
@@ -264,9 +318,22 @@ impl Play {
             self.radio_preview = false;
         }
         let board = there && !search && !learning && shell.board.get();
-        let layout = Layout::new(ui.max_rect(), look, self.pinned.is_some(), board);
+        let mut layout = Layout::new(ui.max_rect(), look, self.pinned.is_some(), board);
+        let normal = there && !search && !learning;
+        let workspace = if normal {
+            studio.workspace()
+        } else {
+            Workspace::default()
+        };
+        let instrument = layout.place(ui.max_rect(), workspace);
+        let folded = workspace.folded;
+        if !normal || folded == Folded::Instrument {
+            self.clip_menu = false;
+            studio.stop_clip();
+        }
         self.shown = Shown {
-            board: layout.board.is_some(),
+            board: layout.board.is_some() && folded != Folded::Sounds,
+            instrument: (normal && folded != Folded::Instrument).then_some(instrument),
             search,
             header: Some(layout.header),
         };
@@ -278,7 +345,9 @@ impl Play {
             Some(track) => {
                 self.pinned(ui, layout.pin, studio, track);
                 self.name(ui, &layout, studio, shell, track);
-                if let Some(board) = layout.board {
+                if folded == Folded::Sounds {
+                    // The patch selector stays live above the expanded instrument.
+                } else if let Some(board) = layout.board {
                     self.board.show(ui, board, studio, track);
                 } else {
                     if let Some(shelves) = layout.shelves {
@@ -291,13 +360,13 @@ impl Play {
         }
         self.tell_pedals(studio, armed.as_ref());
         self.header(ui, &layout, studio, shell, link);
-        if learning {
+        if learning || folded == Folded::Instrument {
             self.neck.release(studio);
             self.keyboard.release(studio);
         } else if self.show_keys {
             self.neck.release(studio);
             // Like the neck, they run from one edge to the other.
-            let keys = layout.surface.with_max_y(ui.max_rect().bottom());
+            let keys = instrument;
             self.keyboard.show(ui, keys, studio);
         } else {
             self.keyboard.release(studio);
@@ -338,6 +407,8 @@ impl Play {
 
     /// End everything held on the screen, because the view is no longer shown.
     pub fn leave(&mut self, studio: &mut Studio) {
+        studio.stop_clip();
+        self.clip_menu = false;
         if self.radio_preview {
             songs::stop_preview(studio);
             self.radio_preview = false;
@@ -370,6 +441,40 @@ impl Play {
             self.learning = i == 2;
             if !self.learning {
                 self.learn.stop(studio);
+            }
+        }
+        if !self.learning && !self.search.open && armed_track(studio).is_some() {
+            let at = square(pos2(left + 40.0, rect.center().y), size::TOUCH);
+            fold(ui, studio, Folded::Instrument, at);
+            left = at.right();
+            if let Some(area) = self.shown.instrument.filter(|_| !studio.jam().is_live()) {
+                let remaining = studio.clip_remaining();
+                let label = remaining.map_or_else(|| "Clip".to_string(), |s| format!("Stop {s}s"));
+                let button = Button::new(&label).tag("clip").ink(if remaining.is_some() {
+                    theme::RECORD
+                } else {
+                    theme::IVORY
+                });
+                let at = Rect::from_min_size(pos2(left, rect.top()), button.size(ui));
+                left = at.right();
+                if button.at(ui, at).clicked() {
+                    if remaining.is_some() {
+                        studio.stop_clip();
+                    } else {
+                        self.clip_menu = !self.clip_menu;
+                    }
+                }
+                if self.clip_menu {
+                    let choices = [
+                        Item::new("Record video").detail("MP4 with the mix · up to 15 seconds"),
+                        Item::new("Silent GIF").detail("Loop the notes · up to 15 seconds"),
+                    ];
+                    let result = menu(ui.ctx(), "clip format", at, &choices);
+                    self.clip_menu = matches!(result, Choice::Open);
+                    if let Choice::Picked(i) = result {
+                        studio.start_clip(i == 0, area);
+                    }
+                }
             }
         }
         let mut right = rect.right();
@@ -414,6 +519,29 @@ impl Play {
         };
         let at = pos2(left, rect.center().y);
         shell.guitar_state(ui, at, free - left - 24.0, studio, link, surface);
+    }
+}
+
+fn fold(ui: &Ui, studio: &mut Studio, panel: Folded, rect: Rect) {
+    let mut layout = studio.workspace();
+    let closed = layout.folded == panel;
+    let icon = if closed {
+        Icon::ChevronDown
+    } else {
+        Icon::ChevronUp
+    };
+    let what = if panel == Folded::Sounds {
+        "sounds"
+    } else {
+        "instrument"
+    };
+    let action = if closed { "Show" } else { "Collapse" };
+    if icon_button(icon, &format!("{action} {what}"))
+        .at(ui, rect)
+        .clicked()
+    {
+        layout.folded = if closed { Folded::None } else { panel };
+        studio.place_workspace(layout);
     }
 }
 
@@ -464,8 +592,9 @@ fn switched_off(sound: &Patch, slider: usize) -> Option<RemoteCommand> {
 fn macros(ui: &Ui, rect: Rect, studio: &mut Studio, track: &Track) {
     let step = rect.width() / MACRO_COUNT as f32;
     let usual = original(studio, &track.patch).map(|p| p.macros);
-    for (i, name) in MACRO_NAMES.iter().enumerate() {
-        let corner = pos2(rect.left() + step * i as f32 + 1.0, rect.top());
+    for (column, i) in studio.workspace().controls.into_iter().enumerate() {
+        let name = MACRO_NAMES[i];
+        let corner = pos2(rect.left() + step * column as f32 + 1.0, rect.top());
         let slot = Rect::from_min_size(corner, vec2(step - 2.0, rect.height()));
         let mut value = track.patch.macros[i];
         let off = switched_off(&track.patch, i);

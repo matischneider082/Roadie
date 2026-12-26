@@ -60,9 +60,8 @@ sliders or the full mix-and-match pedalboard, record layers and loops, then arra
   saved profiles live in browser storage and can be exported as files. Profile Studio measures audio locally and
   stores only numeric metrics and sound settings, never raw audio. Explain clearly whenever a feature sends data
   elsewhere.
-- Roadie is free, open source for noncommercial use, and has no ads or accounts. Distinguish the software's
-  noncommercial licence from the player's right to sell their music, and preserve instrument and encyclopedia
-  credits.
+- Roadie is free and open source under the MIT License, with no ads or account requirement.
+  Players may sell their music. Preserve instrument and encyclopedia credits.
 
 ## Brand Commitments
 

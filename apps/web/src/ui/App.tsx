@@ -6,7 +6,7 @@
  *       SecondRow     the views, what the open one puts there (see frame/ViewLine.tsx), tuner, session, notices
  *       PlayView | ArrangeView | MixView | TunerView, under the RecordOverlay
  *         the neck with the chord and the guitar's state over it; elsewhere a NeckStrip has them, or the two lines
- *       AskPanel      asking a language model for a sound, beside the PlayView
+ *       AskPanel      Roadie, beside any view
  *       SongsSheet | GuitarSheet
  *       StartScreen   until the first tap
  *
@@ -20,6 +20,7 @@ import { isControllerMode } from '../core/jam';
 import { useJam, useStudio, useView } from '../core/react';
 import { PedalNotice } from './board/PedalNotice';
 import { playShows } from './board/pedals';
+import { workspace } from './frame/workspace';
 import { Boundary } from './frame/Boundary';
 import './frame/devGuitar';
 import './frame/frame.css';
@@ -54,6 +55,7 @@ const GuitarShowroom = lazy(async () => ({ default: (await import('./showroom'))
 /** Top-level application frame switching cleanly between desktop, tablet, and phone workstation shells. */
 export function App() {
   const studio = useStudio();
+  const layout = workspace.use();
   const jam = useJam();
   const [started, setStarted] = useState(() => {
     if (!studio.jam) return false;
@@ -109,7 +111,13 @@ export function App() {
     );
   }
   return (
-    <div className="app" data-phone={isPhone || undefined}>
+    <div className="app" data-phone={isPhone || undefined}
+      data-transport-bottom={layout.transportBottom || undefined}
+      data-views-bottom={layout.viewsBottom || undefined}
+      data-instrument-top={layout.instrumentTop || undefined}
+      data-panel-left={layout.panelLeft || undefined}
+      data-controls-left={layout.controlsLeft || undefined}
+      data-patch-bottom={layout.patchBottom || undefined}>
       <TopBar />
       <div className="below" data-behind-sheets>
         {!isPhone && <SecondRow />}
@@ -124,7 +132,7 @@ export function App() {
               </Suspense>
             </Boundary>
           </div>
-          {asking && !jam && view === 'play' && (
+          {asking && !jam && (
             <Boundary fallback={null}>
               <Suspense fallback={<aside className="side-panel" />}>
                 <AskPanel />

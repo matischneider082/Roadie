@@ -27,7 +27,7 @@ export function AppsPage() {
       </p>
       <h3>In the desktop version</h3>
       <ol className="ask-steps">
-        <li>Open Ask for a sound, and choose Connect an AI app at the end of the list of services.</li>
+        <li>Open Roadie, then Sound design. Choose Connect an AI app at the end of the service list.</li>
         <li>Switch on Let AI apps change my sounds and notes.</li>
         <li>Choose your app there and follow its steps. A Copy button gives you what it needs.</li>
       </ol>

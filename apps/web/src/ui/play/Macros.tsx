@@ -4,6 +4,7 @@ import type { Track } from '../../core/model';
 import { switchedOff } from '../board/pedals';
 import { Fader, Icon, Slider } from '../controls';
 import { useIsPhone } from '../mobile/viewport';
+import { workspace } from '../frame/workspace';
 import { useUsual } from './useUsual';
 
 /** Smallest perceptible macro deviation before showing a reset affordance. */
@@ -15,12 +16,14 @@ const SAME = 0.004;
  */
 export function Macros({ track }: { track: Track }) {
   const studio = useStudio();
+  const { controls } = workspace.use();
   const usually = useUsual(track.patch)?.macros;
   const isPhone = useIsPhone();
   if (isPhone) {
     return (
       <div className="macros mobile-macros scrolls" role="group" aria-label="Sound">
-        {MACRO_NAMES.map((name, i) => {
+        {controls.map((i) => {
+          const name = MACRO_NAMES[i]!;
           const off = switchedOff(track.patch, i);
           const value = track.patch.macros[i]!;
           const usual = usually?.[i];
@@ -76,7 +79,8 @@ export function Macros({ track }: { track: Track }) {
   }
   return (
     <div className="macros" role="group" aria-label="Sound">
-      {MACRO_NAMES.map((name, i) => {
+      {controls.map((i) => {
+        const name = MACRO_NAMES[i]!;
         const off = switchedOff(track.patch, i);
         return (
           <Slider

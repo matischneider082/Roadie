@@ -295,7 +295,11 @@ fn closing_the_panel_or_cancelling_stops_the_wish() {
 
     s.tap(Role::Button, "More space");
     s.key(Modifiers::NONE, Key::Escape);
-    assert_eq!(s.ui.state.ask, None, "Escape closes the panel");
+    assert_eq!(
+        s.ui.state.ask,
+        Some(AskPage::Roadie),
+        "Escape leaves Sound design"
+    );
     let waiting = matches!(
         s.studio().ai().state(),
         crate::studio::ai::Designing::Thinking { .. }
@@ -308,13 +312,14 @@ fn keys_open_the_panel_and_the_tuner_but_not_while_typing() {
     let mut s = Stage::new("ask-keys");
     s.key(Modifiers::NONE, Key::Num3);
     s.key(Modifiers::NONE, Key::S);
-    assert_eq!(s.ui.state.view, View::Play, "the panel belongs to Play");
-    // Nobody to ask yet, so the first thing is to choose somebody.
+    assert_eq!(s.ui.state.view, View::Mix);
+    assert_eq!(s.ui.state.ask, Some(AskPage::Roadie));
+    s.tap(Role::Button, "Sound design");
     assert_eq!(s.ui.state.ask, Some(AskPage::Services));
     assert!(s.has("Google Gemini"));
     s.key(Modifiers::NONE, Key::T);
     assert!(s.studio().tuner_is_open());
-    assert!(!s.has("Google Gemini"), "the tuner takes the whole view");
+    assert!(s.has("Google Gemini"), "the panel stays beside the tuner");
     s.key(Modifiers::NONE, Key::Escape);
     assert!(!s.studio().tuner_is_open());
     assert!(s.has("Google Gemini"), "and the panel is still there");
@@ -349,6 +354,8 @@ fn looking_at_another_service_keeps_the_one_that_works() {
     assert_eq!(provider(&mut s), Provider::Custom, "it was only looked at");
     s.key(Modifiers::NONE, Key::Escape);
     assert_eq!(s.ui.state.ask, Some(AskPage::Ask));
+    s.key(Modifiers::NONE, Key::Escape);
+    assert_eq!(s.ui.state.ask, Some(AskPage::Roadie));
     s.key(Modifiers::NONE, Key::Escape);
     assert_eq!(s.ui.state.ask, None);
 }
@@ -537,4 +544,36 @@ fn check(s: &Stage, screen: Vec2, state: &str) {
         }
     }
     assert!(found > 1, "{state}: nothing to touch");
+}
+
+#[test]
+fn roadie_operates_the_studio_without_a_service_and_stays_beside_the_view() {
+    let mut s = Stage::new("local-roadie");
+    s.screen = vec2(1180.0, 720.0);
+    s.rest(3);
+    s.tap(Role::RadioButton, "Mix");
+    s.tap(Role::Button, "Roadie");
+    assert_eq!(
+        (s.ui.state.view, s.ui.state.ask),
+        (View::Mix, Some(AskPage::Roadie))
+    );
+    assert!(!s.has("Google Gemini"));
+    type_in(&mut s, "Play blues backing at 96 bpm");
+    s.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(s.studio().view().project.tempo, 96.0);
+    assert_eq!(s.studio().view().project.tracks.len(), 2);
+    assert_eq!(s.state(), TransportState::Playing);
+    s.tap(Role::Button, "Roadie");
+    assert!(s.ui.state.ask.is_none());
+    s.tap(Role::RadioButton, "Arrange");
+    s.key(Modifiers::NONE, Key::S);
+    assert_eq!(s.ui.state.view, View::Arrange);
+    type_in(&mut s, "Stop");
+    s.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(s.state(), TransportState::Stopped);
+    s.key(Modifiers::NONE, Key::S);
+    type_in(&mut s, "volume 64");
+    s.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(s.studio().view().project.tracks[0].mix.volume, 0.64);
+    assert!(s.studio().ai().turns().is_empty());
 }

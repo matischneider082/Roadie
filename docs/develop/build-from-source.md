@@ -2,6 +2,8 @@
 
 You need [Rust](https://rustup.rs) for the core and the desktop app, and [Node.js](https://nodejs.org) 22 or newer as well for the browser app. The Rust version is pinned in `rust-toolchain.toml`, and `rustup` fetches it automatically.
 
+Desktop clip export runs `ffmpeg` from your path. MP4 export uses libx264 and AAC. The optional [clip integration test](workspace.md#run-focused-tests) also runs `ffprobe`. The rest of Roadie builds and runs without these programs.
+
 ```
 git clone https://github.com/matischneider082/Roadie
 cd Roadie

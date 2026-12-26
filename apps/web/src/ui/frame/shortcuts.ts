@@ -19,7 +19,7 @@ export const SHORTCUTS: readonly [keys: string, does: string][] = [
   ['1, 2, 3', 'Play, Arrange, Mix'],
   ['1 to 6', 'Footswitches, while the pedalboard is open'],
   ['T', 'Tuner on or off'],
-  ['S', 'Ask for a sound'],
+  ['S', 'Ask Roadie'],
   ['Up, Down', 'Previous or next track'],
   ['N', 'Letters play notes, on or off'],
   ['Ctrl + S', 'Save a copy as a file'],

@@ -6,8 +6,8 @@ Both apps follow this specification. When an app disagrees with it, one of the t
 
 - **Readable from a stool**, about 1.5 metres away: transport, bar number, sound name, count-in.
 - **Made for fingers.** Touch targets are at least 48 px — 64 px for transport buttons, pedalboard footswitches and sound-stepping arrows — with at least 8 px between targets. A knob responds across its whole cell. Nothing relies on hover, right-click or double-click.
-- **The same six sliders on every sound**: Tone, Drive, Motion, Space, Echo, Sustain. Always in the same order.
-- **One screen, three views**: `Play`, `Arrange`, `Mix`. The transport stays put.
+- **The same six sliders on every sound**: Tone, Drive, Motion, Space, Echo, Sustain. Use the order the player chose in Layout.
+- **One screen, three views**: `Play`, `Arrange`, `Mix`. The transport keeps its chosen position across views.
 - **Plain words, sentence case.** Controls name what happens: `Capture`, not "Retrospective record".
 - **Responsive across desktop, tablet and phone.** The desktop app fits windows from `1180 × 720` points upwards. The browser app runs as a full workstation across desktop (`1180 px` and wider), tablet (`800–1179 px`), and phone viewports (`799 px` and narrower in portrait, or `559 px` and shorter in landscape, such as `390 × 844` and `844 × 390`), plus a dedicated full-screen companion **Controller** mode (`ControllerView`).
 
@@ -22,8 +22,8 @@ Small intentional label differences between the desktop app and browser app are 
 ## The frame
 
 - **Top line** (desktop and tablet): song button, rewind, play/stop, record, `Capture`, bar and beat, tempo with time signature, `Cycle`, `Click`, undo and redo, `Main` volume with meter.
-- **Second line** (desktop and tablet): `Play | Arrange | Mix`, the open view's own controls (`Sounds | Pedalboard` and `Ask for a sound` in `Play`), `Showroom` (browser app), `Tuner`, `Session`. Transient notices appear in the free space of the second line without covering controls.
-- **Mobile shell** (browser app on phones, `<= 799 px` wide or `<= 559 px` tall): the two top lines collapse into a 56 px top bar (`48 px` in short landscape) with safe-area insets — song title, Play/Stop, Record (with long-press start menu), `Capture`, bar and beat, Undo, and `More controls` (opening the `Controls` bottom sheet for tempo, time signature, record-start mode, `Cycle`, `Click`, Redo, `Main` volume, MIDI/guitar setup, `Ask for a sound`, `Showroom` and `Session`) — paired with a thumb-reachable bottom tab bar: `Play`, `Board`, `Control`, `Arrange`, `Mix`, `Tuner`.
+- **Second line** (desktop and tablet): `Play | Arrange | Mix`, the open view's own controls (`Sounds | Pedalboard` in `Play`), `Showroom` (browser app), `Layout`, `Tuner`, `Session`, `Roadie`. Transient notices appear in the free space of the second line without covering controls.
+- **Mobile shell** (browser app on phones, `<= 799 px` wide or `<= 559 px` tall): the two top lines collapse into a 56 px top bar (`48 px` in short landscape) with safe-area insets — song title, Play/Stop, Record (with long-press start menu), `Capture`, bar and beat, Undo, and `More controls` (opening the `Controls` bottom sheet for tempo, time signature, record-start mode, `Cycle`, `Click`, Redo, `Main` volume, MIDI/guitar setup, `Roadie`, `Showroom` and `Session`) — paired with a thumb-reachable bottom tab bar: `Play`, `Board`, `Control`, `Arrange`, `Mix`, `Tuner`.
 - **Record** opens its start options on a long press **or** when tapping the chevron beside it in **both** the desktop app and the browser app. The browser menu lists four flat choices (`Count me in`, `Count me in for two bars`, `Start when I play`, `Start at once`); the desktop popover offers the two modes (`Count me in`, `Start when I play`) plus a `Count-in` row (`None`, `1 bar`, `2 bars`).
 - **Controller / guitar status** sits on the line above the playable surface: a connection lamp and device summary (for example `"Jamstik, mode III"` or the connected MIDI controller name), or one actionable sentence when nothing is connected. Tapping it opens the guitar sheet.
 - **The guitar sheet** has four tabs — desktop app: `Guitar`, `Tuning and feel`, `Hands-free`, `Sound output`; browser app: `Guitar`, `Tuning and feel`, `Hands-free`, `Other guitars` (including `First channel`, `String order`, `Pick feel`, `Bend range` and MPE / aftertouch expression).
@@ -32,7 +32,7 @@ Small intentional label differences between the desktop app and browser app are 
 
 ## Play
 
-The sound name stands large at the top left with its one-line blurb beneath and previous/next arrows beside it. Below sit the sound list by category, the six macro sliders, and the playable surface chooser **`Neck | Keys | Learn`** along the bottom.
+The inset display shows the patch name, with a description below it and large arrows beside it. See [workspace layout and clips](workspace.md). Below sit the sound list by category, the six macro sliders, and the playable surface chooser **`Neck | Keys | Learn`** along the bottom.
 
 - **Neck and Keys** support multi-touch. On `Keys`, vertical touch position sets velocity, and in the browser **`Type to play`** toggles computer-keyboard note entry. On `Neck`, sliding along a string bends pitch smoothly, drawn as a sideways string deflection.
 - **Learn** teaches chords and scales on the neck or keys, with root and quality pickers, a **`Shape 1 of N`** fingering stepper (`Fingering`), and **`Listen`** (which becomes **`Stop example`** while playing).
@@ -47,7 +47,7 @@ The sound name stands large at the top left with its one-line blurb beneath and 
 - The top match is highlighted: `Enter` selects it, Up/Down move by row, `Escape` closes. Letter keys, `Space` and `Backspace` always go to the search field — even after tapping whitespace beside it — and never fire global shortcuts.
 - Picking a song loads its first part's sound onto the armed track and **pins the song** above the sound name: title and artist, part tabs (`chords`, `lead`, `bass`), playing hint, **`Preview`** (toggling to **`Stop preview`**), **`YouTube Music`**, **`Add drummer`** (reading **`Drummer added`** once placed), and a close button. While pinned, the arrows beside the sound name and `Next sound` / `Previous sound` step through the song's parts. The pin is view state, not saved into `.roadie.json`.
 - On a drum track, melodic song parts wait and explain why so the drummer keeps its kit.
-- **`Not in the list. Ask for it`** opens **Ask for a sound** pre-filled with the song query, and keeping a generated tone names it after the song.
+- **`Not in the list. Ask for it`** opens **Sound design** pre-filled with the song query, and keeping a generated tone names it after the song.
 
 Song matching rules must stay identical in [`apps/web/src/ui/play/findSongs.ts`](../../apps/web/src/ui/play/findSongs.ts) and [`apps/native/src/ui/play/search.rs`](../../apps/native/src/ui/play/search.rs). Change both together, or neither.
 
@@ -93,9 +93,10 @@ Guest tracks show the guest's name and a thin initial ring in their assigned ses
 
 Replaces the active view while keeping the top navigation. Readable from two metres: detected note name in its string colour, cent offset (`"14 cents low"`) and plain action (`"Tighten"`). Beneath sit the six string scales (high `e` on top, matching the neck) with a central `"In tune"` band and per-string status (`"8 low"`, `"3 high"`, `"In tune"`, `"Not heard yet"`). Tapping a string locks focus to it. When in tune, the note, band and label turn to the warm lamp colour. Before a multi-channel guitar's switch position is known, the tuner asks for a few notes rather than guessing a string.
 
-## Ask for a sound
+## Roadie
 
-Opens as a side panel on the right of `Play` (or a full-width sheet on phones) so the neck and sliders stay playable. One prompt field, starter chips, provider setup, and one to three generated sound cards with one-tap comparison and restoration of the previous sound. Live playing continues uninterrupted while waiting.
+The corner button and S open local help beside the current view. A request can search the guide or operate the workstation. Sound design opens a separate page for a model and up to three ideas. The local conversation stays private.
+On phones, use **Controls → Roadie** to open the full-width panel. Sound design includes starter prompts, provider setup, one-tap comparison and a way to restore the previous sound.
 
 ## Live session and Companion Controller
 
@@ -111,7 +112,7 @@ Opens as a side panel on the right of `Play` (or a full-width sheet on phones) s
 **The guest's door and workstation** (`apps/web/src/ui/jam`):
 
 - The door shows the glowing amp emblem, a name field, an optional **`Connect as a controller`** toggle (pre-selected when `&mode=controller` is in the URL), and `Join`.
-- Regular player and listener guests see a streamlined top bar with the participant strip and `Leave`. Host-only capabilities — file open/save, audio export, `Capture`, `Ask for a sound` and MIDI pedal learning — are omitted rather than shown disabled. Listener-only guests get a calm listening view. A silent guest browser displays a one-time notice that their notes play through the host's speakers.
+- Regular player and listener guests see a streamlined top bar with the participant strip and `Leave`. Host-only capabilities — file open/save, audio export, `Capture`, `Sound design` and MIDI pedal learning — are omitted rather than shown disabled. Listener-only guests get a calm listening view. A silent guest browser displays a one-time notice that their notes play through the host's speakers.
 - Without an invite link in the browser app, `Session` explains that live sessions are hosted from the desktop app.
 
 **Companion Controller surface** (`apps/web/src/ui/controller/ControllerView.tsx`):

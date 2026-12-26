@@ -4,7 +4,7 @@
 
 An open-source music workstation for MIDI keyboards, MIDI guitars and MPE controllers.
 
-[![The Play view: the name of the sound in large letters, sounds to choose from, six sliders, and Neck, Keys and Learn along the bottom](site/pictures/play.webp)](https://matischneider082.github.io/Roadie/)
+[![The Play screen: the patch name in a compact display, sounds to choose from, six sliders and a neck that shows a chord in the colours of the strings](site/pictures/play.webp)](https://matischneider082.github.io/Roadie/)
 
 A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, a string section or a wall of historic amps. Roadie records what you play as expressive notes — velocity, bends, polyphonic aftertouch, MPE slide and per-string dynamics — so you can change the instrument or rig after a take. Most of it works hands-free with a MIDI pedal, a phone or tablet in companion controller mode, or high frets on a guitar.
 
@@ -14,7 +14,9 @@ A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, 
 - **Which song?** Pick from 398 songs to get [a sound that suits it](docs/guide/song-tones.md), or jam with the 23 stations of [Roadie Radio](docs/guide/play-along.md).
 - **Record, loop, arrange and mix**, with 18 drummers, alternate guitar tunings, and a [Capture](docs/guide/record-and-loop.md#capture) button for the last five minutes you played when nothing was recording.
 - **Tune** with a MIDI guitar's own pitch sensors or any microphone and audio input.
-- **Ask for a sound** [in your own words](docs/guide/ask-for-a-sound.md), or connect **Claude Code**, **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code** through [`roadie-mcp`](docs/guide/let-an-ai-app-do-it.md) (26 local tools and 8 `roadie://` resources).
+- **[Roadie](docs/guide/ask-for-a-sound.md)** answers guide questions, plays backing and adjusts the mix locally. Sound design can use a model you choose.
+- **[Move the panels and controls](docs/guide/play-and-change-sounds.md#move-panels-and-reset-the-layout)** and **[share a short video or GIF](docs/guide/play-and-change-sounds.md#share-a-video-or-gif)** of the neck or keys. Desktop clip export uses FFmpeg.
+- **Design a sound** [in your own words](docs/guide/ask-for-a-sound.md), or connect **Claude Code**, **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code** through [`roadie-mcp`](docs/guide/let-an-ai-app-do-it.md) (26 local tools and 8 `roadie://` resources).
 - **Play on any screen, or with friends** who [join from a link](docs/guide/live-sessions.md) in their browser — on laptops, tablets and phones, or paired as a companion stage controller (`Pedals`, `Shortcuts`, `XY Pad`).
 
 ## Get it
@@ -33,7 +35,7 @@ Roadie is young. Hands-on hardware testing so far has run on one Windows 11 lapt
 - **macOS and Linux.** Desktop builds are produced automatically in CI.
 - **Live sessions across separate devices.** Host, guests and companion controllers have been tested on one machine so far.
 - **[Your real guitar](docs/guide/real-guitar.md) on an audio input,** MIDI keyboards across vendors, and other MIDI guitars.
-- **[Ask for a sound](docs/guide/ask-for-a-sound.md) against every live provider.** Tested against a mock server so far, not yet against each live service.
+- **[Sound design](docs/guide/ask-for-a-sound.md) against every live provider.** Tested against a mock server so far, not yet against each live service.
 
 If you try one of them, [tell us how it went](https://github.com/matischneider082/Roadie/issues).
 
@@ -67,7 +69,9 @@ A clear bug report helps as much as code. [CONTRIBUTING.md](CONTRIBUTING.md) exp
 
 ## Licence and credits
 
-The code is open for everybody to read, use, change and share for noncommercial purposes, provided Roadie is credited. **The music you make with Roadie is yours, and you may sell it.** The exact terms are the [PolyForm Noncommercial License 1.0.0](LICENSE): whoever passes Roadie on, modified or not, passes on the licence and the "Required Notice" line at its top.
+Roadie is open source under the [MIT License](LICENSE). You can use, change, share and sell the software. Include the copyright and permission notices in all copies or substantial portions of the software.
+
+**The music you make with Roadie is yours, and you may sell it.**
 
 The recorded instruments were shared by the musicians and engineers who recorded them, under licences of their own. Some require attribution when you publish music that uses their recordings. Both apps list them under "About the sounds", and [`CREDITS.md`](assets/instruments/CREDITS.md) has the full list. [What others made](THIRD_PARTY.md) covers typefaces and open-source packages.
 

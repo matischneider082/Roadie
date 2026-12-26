@@ -50,7 +50,7 @@ See [Play your real guitar](real-guitar.md) for full setup details.
 
 ## Asking for a sound does not work
 
-The error banner inside **Ask for a sound** explains the cause and offers a direct fix. The most frequent causes are an API key without billing credit, a local Ollama or LM Studio server that is not running, or **Enable CORS** left off in LM Studio's server settings when calling it from the browser app.
+The error banner inside **Roadie → Sound design** explains the cause and offers a direct fix. The most frequent causes are an API key without billing credit, a local Ollama or LM Studio server that is not running, or **Enable CORS** left off in LM Studio's server settings when calling it from the browser app.
 
 ## Somebody cannot join a live session
 

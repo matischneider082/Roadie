@@ -1,10 +1,27 @@
-# Ask for a sound
+# Roadie and Sound design
+
+Tap **Roadie** in the corner of Play, Arrange or Mix, or press `S`. Ask a question such as “How do I loop?” to search this guide on your device. This works without a model, account or key. Close the panel with Escape or tap Roadie again.
+
+![Roadie beside the fretboard after adding a blues shuffle and setting the tempo to 96 bpm](../../site/pictures/roadie.webp)
+
+## Local commands
+
+Try **Play blues backing at 96 bpm**. If there is no drum part, Roadie adds eight bars, cues the backing and plays. **Play backing** uses an existing drum part. **Make the drums quieter** changes the backing level. **Stop** ends playback. **Check my mix** reports levels, muted tracks and solos.
+
+- **Tempo 110**, **Click on**, **Cycle on** and **Rewind** control playback.
+- **More space**, **Less echo**, **Brighter**, **Drive 25** or **Warmer** shape the selected sound.
+- **Volume 65**, **Pan left 20**, **Louder** and **Quieter** change the selected track. **Main 75** sets the output.
+- **Mute drums**, **Unmute track 2**, **Solo track 1** and **Unsolo track 1** work across tracks.
+
+Use **Undo** for the last edit. Adding backing and changing tempo are separate edits. During a take you can read the guide and check the mix. Finish the take before asking Roadie to change anything.
+
+## Sound design
 
 Describe the tone you want — such as "darker, like a cellar bar" or "tight palm-muted 90s stack" — and a language model turns your request into full voice and pedalboard settings ready to play. One tap restores your previous sound.
 
-![Ask for a sound: a prompt, a one-sentence explanation, and three generated sounds, each with buttons to audition and keep](../../site/pictures/ask.webp)
+![Sound design with a wish, the answer in a sentence, and three new sounds in a list, each with a button to hear it and one to keep it](../../site/pictures/ask.webp)
 
-1. In the Play view tap **Ask for a sound** (or press `S`; on a phone open **Controls -> Ask for a sound**).
+1. Open **Roadie** and tap **Sound design**.
 2. Type your description, or tap a starter prompt such as "More space" or "Like an old record".
 3. Play through the suggestions on your MIDI keyboard or guitar. Ask for follow-up adjustments, try another variation, or tap **Keep** to save it under **My sounds**.
 

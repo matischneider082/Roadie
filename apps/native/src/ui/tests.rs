@@ -1188,9 +1188,9 @@ fn neck_and_knobs_stay_when_a_sound_is_asked_for() {
         s.screen = screen;
         s.rest(3);
         let first = s.preset();
-        s.tap(Role::Button, "Ask for a sound");
+        s.tap(Role::Button, "Roadie");
         assert!(s.ui.state.ask.is_some());
-        assert!(!s.has("Ask for a sound"), "it is open already");
+        assert!(s.has("Sound design"), "the local panel opened");
         assert!(!s.has("Organ"), "the panel takes the place of the tiles");
         s.tap(Role::Button, "Next sound");
         assert_ne!(s.preset(), first);
@@ -1256,13 +1256,13 @@ fn the_pedalboard_takes_the_place_of_tiles_and_sliders() {
         s.rest(3);
         let (name, ask) = (
             s.find(Role::Button, "Next sound"),
-            s.find(Role::Button, "Ask for a sound"),
+            s.find(Role::Button, "Roadie"),
         );
         s.tap(Role::RadioButton, "Pedalboard");
         assert!(s.ui.state.board);
         assert!(!s.has("Organ") && !s.has("Drive"), "{:?}", s.controls);
         assert_eq!(s.find(Role::Button, "Next sound"), name, "the name stays");
-        assert_eq!(s.find(Role::Button, "Ask for a sound"), ask);
+        assert_eq!(s.find(Role::Button, "Roadie"), ask);
         for unit in ["Leveler", "Amp", "Echo", "Space"] {
             let foot = s.find(Role::Switch, unit);
             assert!(foot.height() >= 64.0, "{unit}: {foot:?}");
@@ -1484,8 +1484,8 @@ fn learned_footswitches_work_everywhere_and_say_what_they_did() {
 fn the_board_stays_open_beside_a_panel_when_there_is_room() {
     let mut s = Stage::new("board and panel");
     s.tap(Role::RadioButton, "Pedalboard");
-    s.tap(Role::Button, "Ask for a sound");
-    assert!(s.has("Leveler amount") && !s.has("Ask for a sound"));
+    s.tap(Role::Button, "Roadie");
+    assert!(s.has("Leveler amount") && s.has("Sound design"));
     let panel = s.screen.x - ai::width(s.screen.x);
     let last = s.find(Role::Switch, "Space");
     assert!(last.right() <= panel, "{last:?}");
@@ -2112,7 +2112,7 @@ fn every_touch_area_is_large_enough_and_on_its_own() {
         s.tap(Role::Button, "Session");
         check(&s, "session");
         s.tap(Role::Button, "Close");
-        s.tap(Role::Button, "Ask for a sound");
+        s.tap(Role::Button, "Roadie");
         check(&s, "ask");
         s.tap(Role::Button, "Close");
         s.tap(Role::Button, "Tuner");
@@ -2197,4 +2197,73 @@ fn a_song_that_was_held_back_is_asked_about_and_waits_in_the_sheet() {
     s.tap(Role::Button, "Don't save");
     s.rest(3);
     assert!(s.studio().held_back().is_none());
+}
+
+#[test]
+fn workspace_moves_the_live_controls_and_resets_without_editing_the_project() {
+    let mut s = Stage::new("workspace");
+    s.screen = vec2(1180.0, 720.0);
+    s.rest(2);
+    let revision = s.studio().view().revision;
+    let before = s.find(Role::Slider, "Tone");
+    s.tap(Role::Button, "Layout");
+    for what in [
+        "Neck or keys Top",
+        "MIDI controls Left",
+        "Patch display Bottom",
+        "Roadie and Session Left",
+        "Move Tone",
+        "Move Echo",
+        "Transport Bottom",
+        "Views Bottom",
+        "MIDI learn",
+        "Move MIDI Record",
+        "Move MIDI Undo",
+        "Done",
+    ] {
+        s.tap(Role::Button, what);
+    }
+    assert_eq!(s.studio().workspace().midi[0], 6);
+    assert!(s.find(Role::Button, "Record").top() > 600.0);
+    assert!(s.find(Role::Slider, "Echo").left() < 80.0);
+    assert!(s.find(Role::Slider, "Tone").left() > s.find(Role::Slider, "Drive").left());
+    assert!(s.find(Role::Button, "Clip").top() < 50.0);
+    assert!(s.find(Role::Button, "Next sound").top() > 400.0);
+    s.tap(Role::Button, "Roadie");
+    assert!(s.find(Role::Button, "Sound design").right() < 450.0);
+    s.tap(Role::Button, "Roadie");
+    s.tap(Role::Button, "Collapse sounds");
+    assert!(!s.has("Tone"));
+    s.tap(Role::Button, "Show sounds");
+    s.tap(Role::Button, "Collapse instrument");
+    assert!(s.ui.play.shown().instrument.is_none());
+    s.tap(Role::Button, "Layout");
+    s.tap(Role::Button, "Reset layout");
+    s.tap(Role::Button, "Done");
+    assert_eq!(s.find(Role::Slider, "Tone"), before);
+    assert_eq!(s.studio().view().revision, revision);
+    assert!(s.ui.play.shown().instrument.is_some());
+}
+
+#[test]
+fn clip_picker_and_screenshot_only_run_while_the_instrument_is_visible() {
+    let mut s = Stage::new("clip-picker");
+    s.tap(Role::Button, "Clip");
+    s.pick("Record video");
+    assert!(s.studio().clip_remaining().is_some());
+    let input = RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, s.screen)),
+        ..RawInput::default()
+    };
+    std::thread::sleep(std::time::Duration::from_millis(75));
+    let output = s
+        .ctx
+        .run_ui(input, |ui| s.ui.show(ui, s.studio.as_mut().unwrap()));
+    assert!(output
+        .viewport_output
+        .values()
+        .flat_map(|v| &v.commands)
+        .any(|command| matches!(command, eframe::egui::ViewportCommand::Screenshot(_))));
+    s.tap(Role::RadioButton, "Mix");
+    assert!(s.studio().clip_remaining().is_none());
 }

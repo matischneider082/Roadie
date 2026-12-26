@@ -4,7 +4,7 @@ import type { Track } from '../../core/model';
 import { Pedalboard } from '../board/Pedalboard';
 import { playShows } from '../board/pedals';
 import { Button, Chooser, IconButton } from '../controls';
-import { surface } from '../frame/state';
+import { folded, goAsk, surface } from '../frame/state';
 import { mobilePlayTab, surfaceExpanded, type MobilePlayTab } from '../mobile/state';
 import { useIsPhone } from '../mobile/viewport';
 import { askPanel } from '../store';
@@ -30,7 +30,7 @@ export function PlayView() {
   const track = useView((view) => view.project.tracks.find((t) => t.id === view.armed));
   const shown = surface.use();
   const isPhone = useIsPhone();
-  const expanded = isPhone && surfaceExpanded.use();
+  const expanded = surfaceExpanded.use() && isPhone;
   useSongNames();
   if (track && shown === 'learn') return <Learn />;
   return (
@@ -54,12 +54,13 @@ function Sound({ track, expanded }: { track: Track; expanded: boolean }) {
   const searching = isSearching.use();
   const tab = mobilePlayTab.use();
   const asking = askPanel.use();
+  const closed = folded.use() === 'sounds';
   if (searching) return <SongSearch />;
   return (
-    <div className="sound" data-shows={shows} data-pinned={pinned ? '' : undefined} data-expanded={expanded || undefined}>
+    <div className="sound" data-folded={closed || undefined} data-shows={shows} data-pinned={pinned ? '' : undefined} data-expanded={expanded || undefined}>
       {pinned && !expanded && <PinnedSong pinned={pinned} sound={track.patch} />}
       <SoundTitle track={track} />
-      {!expanded &&
+      {!expanded && !closed &&
         (shows === 'board' ? (
           <Pedalboard track={track} />
         ) : isPhone ? (
@@ -75,9 +76,9 @@ function Sound({ track, expanded }: { track: Track; expanded: boolean }) {
                 {!jam && (
                   <IconButton
                     icon="speech"
-                    label="Ask for a sound"
+                    label="Roadie"
                     aria-pressed={asking}
-                    onClick={() => askPanel.set(!asking)}
+                    onClick={() => asking ? askPanel.set(false) : goAsk(studio)}
                   />
                 )}
               </div>

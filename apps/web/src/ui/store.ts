@@ -50,10 +50,5 @@ export function createSavedStore<T extends string>(key: string, allowed: readonl
   });
 }
 
-/**
- * The "Ask for a sound" panel at the right of the Play view is open. The button next to the sound name
- * sets it, the frame draws the panel. The view beside it gets narrower: it is a size container called
- * `view`, so its styles can answer with `@container view (max-width: 1100px)`. Words that wait in its field: `wishDraft`
- * in `ai/state.ts`, with `askFocus` in `frame/state.ts` to put the cursor there.
- */
+/** The Roadie panel beside the current view. */
 export const askPanel = createStore(false);
