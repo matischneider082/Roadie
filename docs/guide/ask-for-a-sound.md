@@ -34,7 +34,7 @@ Paid APIs bill per request; set a monthly spend cap in your provider dashboard.
 ## Your key
 
 - **Desktop app**: stores keys in your operating system's credential store — Windows Credential Manager, macOS Keychain, or Linux Secret Service (on Linux systems without a keyring, keys stay in memory only until Roadie closes).
-- **Browser app**: holds keys in memory only until you close the tab. On the public `github.io` site persistent storage is intentionally disabled because sibling pages on the same origin domain share browser storage. When self-hosted on your own origin, an optional **Remember on this computer** switch stores the key in browser storage without encryption — use the desktop app for routine API-key use.
+- **Browser app**: holds keys in memory only until you close the tab. At an address that no other pages share, such as [getroadie.studio](https://getroadie.studio/), an optional **Remember on this computer** switch stores the key in browser storage without encryption — use the desktop app for routine API-key use.
 - Keys are sent exclusively to the provider you selected and are never written into `.roadie.json` songs, `.rhsound.json` sounds, `.rhprofile.json` profiles or preferences.
 
 ## What has not been tried

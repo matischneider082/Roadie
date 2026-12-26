@@ -4,7 +4,7 @@ There are three ways to start. The browser app is the fastest, the desktop app h
 
 ## In the browser
 
-1. Open [matischneider082.github.io/Roadie/play/](https://matischneider082.github.io/Roadie/play/) in **Chrome** or **Edge** (or any modern mobile browser to play by touch or use controller mode).
+1. Open [getroadie.studio](https://getroadie.studio/) in **Chrome** or **Edge** (or any modern mobile browser to play by touch or use controller mode).
 2. **Tap to start.** Browsers keep audio muted until your first tap.
 3. Choose **Allow** when the browser asks to use MIDI devices, so it can receive notes from your MIDI keyboard or MIDI guitar.
 

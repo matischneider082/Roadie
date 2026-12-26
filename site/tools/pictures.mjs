@@ -289,7 +289,7 @@ async function social() {
   const browser = await openBrowser();
   const page = await browser.page();
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 640, deviceScaleFactor: 1, mobile: false });
-  await page.open(`http://127.0.0.1:${server.address().port}/Roadie/`);
+  await page.open(`http://127.0.0.1:${server.address().port}/`);
   await page.run(async () => {
     // Nothing on a picture can be pressed, and names of others stay out of it (docs/develop/licences.md).
     for (const part of document.querySelectorAll('.bar nav, .go')) part.remove();

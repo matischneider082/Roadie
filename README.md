@@ -4,7 +4,7 @@
 
 An open-source music workstation for MIDI keyboards, MIDI guitars and MPE controllers.
 
-[![The Play view: the name of the sound in large letters, sounds to choose from, six sliders, and Neck, Keys and Learn along the bottom](site/pictures/play.webp)](https://matischneider082.github.io/Roadie/)
+[![The Play view: the name of the sound in large letters, sounds to choose from, six sliders, and Neck, Keys and Learn along the bottom](site/pictures/play.webp)](https://getroadie.cloud/)
 
 A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, a string section or a wall of historic amps. Roadie records what you play as expressive notes — velocity, bends, polyphonic aftertouch, MPE slide and per-string dynamics — so you can change the instrument or rig after a take. Most of it works hands-free with a MIDI pedal, a phone or tablet in companion controller mode, or high frets on a guitar.
 
@@ -21,10 +21,10 @@ A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, 
 
 | | |
 |---|---|
-| **[Browser app](https://matischneider082.github.io/Roadie/play/)** | Nothing to install; runs on laptops, tablets and phones. Use Chrome or Edge for Web MIDI keyboards and MIDI guitars |
+| **[Browser app](https://getroadie.studio/)** | Nothing to install; runs on laptops, tablets and phones. Use Chrome or Edge for Web MIDI keyboards and MIDI guitars |
 | **[Desktop app](https://github.com/matischneider082/Roadie/releases/latest)** | The shortest latency, local `roadie-mcp` AI tools, real guitar audio input, and hosting live sessions. Unsigned — [read this first](docs/guide/get-roadie.md#the-app) |
 
-No MIDI controller at hand? Tap the on-screen neck or piano keys, or type notes on your computer keyboard. [The guide](docs/guide/README.md) explains the rest, and you can search it on [the website](https://matischneider082.github.io/Roadie/guide/).
+No MIDI controller at hand? Tap the on-screen neck or piano keys, or type notes on your computer keyboard. [The guide](docs/guide/README.md) explains the rest, and you can search it on [the website](https://getroadie.cloud/guide/).
 
 ## Where it stands
 
