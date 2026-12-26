@@ -9,11 +9,12 @@
 | Browser unit, UI, mobile and profiler parity tests | `cd apps/web && npm test` |
 | Browser WASM build and TypeScript check | `cd apps/web && npm run build` |
 | Browser layout and interaction in headless Chrome/Edge | `cd apps/web && npm run test:look` |
+| A live session with eight people in real browsers | `cd apps/web && npm run test:guests` |
 | Website build, relative links, anchors and image checks | `node site/build.mjs --play apps/web/dist` |
 | Privacy check on tracked files | `node .github/scripts/nothing-private.mjs` |
 | Third-party licence inventory | `node scripts/licences.mjs --check` |
 
-GitHub Actions runs every check except `test:look` on each pull request and push, compiling and testing the Rust workspace across Windows, macOS and Linux.
+GitHub Actions runs every check except `test:look` on each pull request and push, compiling and testing the Rust workspace across Windows, macOS and Linux, and `test:guests` on Linux.
 
 Browser tests load the most recently compiled WebAssembly core. If a test reports that the WASM bundle is older than the Rust crates, run `npm run wasm` inside `apps/web`.
 
@@ -23,6 +24,21 @@ Browser tests load the most recently compiled WebAssembly core. If a test report
 - **`npm run test:look` (`vitest run --project look`)** launches headless Edge or Chrome with audio muted and network access disabled. It measures real DOM geometry at `1536 × 864` and `1180 × 720`: verifying that preset names, pinned-song titles, tips and instrument menus never clip or overlap, that typing in **Which song?** never leaks into keyboard shortcuts, that footswitch notices appear cleanly across views, and that unencrypted Wi-Fi guest pages hide capabilities requiring a secure context. Set `BROWSER_PATH` to use a specific Chromium binary or `LOOK_PORT` to override port `5205`.
 
 Run `npm run test:look` whenever you touch `Play`, the pedalboard, **Which song?**, layout CSS or the live-session guest UI. Close heavy background workloads first so frame-timing assertions stay reliable.
+
+## Eight people in real browsers
+
+```
+cd apps/web
+npm run build
+npx playwright-core install chromium firefox webkit
+npm run test:guests
+```
+
+This starts the host as the desktop app runs it, and seven guests: Chromium, Firefox and WebKit, some as large as a laptop and some with the size and the touch screen of a phone. One of them comes through an address that is not encrypted, like that of the Same Wi-Fi link, and has no sound. Each has a connection of its own, which the tests cut or let fall silent. They check what arrives in every page and what sounds there, what the host records, and that a phone has room for everything. They do not need the recordings of instruments, and do not test them.
+
+It takes about a minute once the desktop app is built. Browsers that are not installed are replaced by others, unless `GUEST_BROWSERS=chromium,firefox,webkit` says that they have to be there. `GUEST_PICTURES` names a folder for pictures of the pages.
+
+WebKit is the engine of Safari, but this is not Safari, and nothing here is a real phone or a real network.
 
 ## Preset lockfile and `rh-lab` / browser profiler parity
 

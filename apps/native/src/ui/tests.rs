@@ -971,14 +971,17 @@ fn a_pedal_learns_a_command_and_forgets_it() {
 
 impl Stage {
     /// Pluck a string in position III and let it ring for a while, this many cents off. The tuner listens
-    /// to real time.
+    /// to real time and the words change with the frames, so a slow computer takes longer to draw enough of them.
     fn ring(&mut self, string: u8, key: u8, cents: f32, seconds: f32) {
         let bend = (8192.0 + cents / 4800.0 * 8192.0).round() as u16;
         let bend = [0xE0 | string, (bend & 127) as u8, (bend >> 7) as u8];
         self.rig.engine.midi(&bend);
         self.rig.engine.midi(&[0x90 | string, key, 60]);
         let start = std::time::Instant::now();
-        while start.elapsed().as_secs_f32() < seconds {
+        let enough = (seconds * 60.0) as usize;
+        let mut frames = 0;
+        while start.elapsed().as_secs_f32() < seconds || frames < enough {
+            frames += 1;
             self.rig.engine.midi(&bend);
             self.rest(1);
             std::thread::sleep(std::time::Duration::from_millis(8));

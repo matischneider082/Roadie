@@ -50,7 +50,8 @@ cd apps/web && npm run build && npm test
 check needs `npm ci` in `apps/web` once.
 
 If you change a screen of the browser app, also run `npm run test:look` there. It needs Edge or Chrome, and is not part
-of the checks on GitHub. [Tests](docs/develop/tests.md) says what it looks at.
+of the checks on GitHub. If you change live sessions, run `npm run test:guests`, which is.
+[Tests](docs/develop/tests.md) says what they look at.
 
 A bug fix should come with a test that fails without it. Please also say what you tried by hand and with which
 guitar, and what you could not try. That somebody has used the app on macOS or Linux, or a live session between two

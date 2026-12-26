@@ -5,7 +5,7 @@ Invite friends or bandmates into the song open on your computer — or pair your
 ![Your computer holds the song. A phone in the same room and a laptop in another city exchange notes with it](../../site/pictures/session.svg)
 
 > [!IMPORTANT]
-> Live sessions have been tested end to end with host, guests and companion controllers on one computer, and not yet across separate home or mobile networks. See [What has not been tried](#what-has-not-been-tried) and test with a friend before relying on it for a rehearsal.
+> Live sessions have been tested with eight people and with companion controllers, but by programs and on one computer, not yet by a band over a real network. See [What has not been tried](#what-has-not-been-tried) and test with a friend before relying on it for a rehearsal.
 
 ## Invite people
 
@@ -95,13 +95,15 @@ Roadie picks automatically per player pair based on round-trip time, or you can 
 
 ## What has not been tried
 
-Host, player guests and companion controllers have been verified together on one machine with real browsers. Still awaiting multi-device field reports:
+Tests on one computer run a host with seven guests at once, in Chromium, Firefox and WebKit, the engine of Safari. Some of them have the size and the touch screen of a phone. They knock, play together, are recorded, lose the connection, come back, reload the page and leave.
 
-- **Same Wi-Fi** across separate computers, phones and tablets through home routers and firewalls
-- **Anywhere** across real geographic distance over Cloudflare tunnels
-- Scanning the session and `&mode=controller` QR codes from iOS and Android cameras
-- Web MIDI keyboards and MIDI guitars connected to a guest's browser
-- Safari and Firefox mobile/desktop edge cases
-- Full eight-person jam sessions
+A program that has the size of a phone is not a phone, and WebKit on a test computer is not Safari on an iPhone. These have not been tried:
+
+- the Same Wi-Fi link between two devices, with a home router and its firewall in between
+- the Anywhere link through Cloudflare, and so any real distance
+- a real phone or tablet, and scanning the session and `&mode=controller` codes with one
+- Safari itself, on an iPhone, an iPad or a Mac
+- a real MIDI guitar or keyboard in a guest's browser
+- eight real people at once, and what it is like to play and listen
 
 If you test any of these, [tell us how it went](https://github.com/matischneider082/Roadie/issues) — omitting your session link.
