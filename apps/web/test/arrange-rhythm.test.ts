@@ -122,7 +122,8 @@ describe('MidiRhythmBar accessible MIDI markup', () => {
     );
     expect(previewHtml).toContain('MIDI notes · Live preview');
     expect(previewHtml).toContain('Cancel');
-    expect(previewHtml).toContain('aria-label="Apply MIDI rhythm fix">Apply</button>');
+    expect(previewHtml).toContain('aria-label="Apply MIDI rhythm fix" class="button answer"><span class="button-label">Apply</span></button>');
+    expect(previewHtml).not.toContain('disabled=""');
   });
 });
 
