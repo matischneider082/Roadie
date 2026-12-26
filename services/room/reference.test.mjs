@@ -18,11 +18,13 @@ test('official embed URLs only, no tracking query', () => {
     reference('https://open.spotify.com/track/0123456789abcdefABCDEF?si=x')[0],
     'https://open.spotify.com/embed/track/0123456789abcdefABCDEF'
   );
+  const misleading = new URL('https://example.org/abcdefghij1');
+  misleading.username = 'youtu.be';
   for (const url of [
     'http://youtu.be/abcdefghij1',
     'javascript:alert(1)',
     'https://open.spotify.com.fake.org/album/123',
-    'https://youtu.be@evil.org/abcdefghij1',
+    misleading.href,
     'https://music.apple.com/us/album/test/../bad/../abc?i=x',
     'https://youtube.com/watch?v=bad',
   ])
