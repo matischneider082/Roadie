@@ -5,7 +5,7 @@ Turn on the radio in the game, choose the same station in Roadie, and jam. Each 
 ![Roadie Radio: the stations in a list on the left, and on the right the sounds of the chosen one, what to play with each, and Add drummer](../../site/pictures/play-along.webp)
 
 1. In the Play view choose **Roadie Radio**.
-2. Tap a station by its name or the colored badge beside it.
+2. Tap a station by its name or the coloured badge beside it.
 3. Tap a sound. It says whether it is for chords, lead or bass, and what to do with it.
 4. **Add drummer** lays a matching beat on a track of its own. It fills the cycle if that is on. Otherwise it plays to the end of the song, or for 32 bars.
 

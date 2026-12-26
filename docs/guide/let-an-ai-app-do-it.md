@@ -1,59 +1,58 @@
 # Let an AI app do it
 
-If you already use Claude, Claude Code, Antigravity, Cursor or VS Code, they can reach the Roadie app. Then you ask there: "make my sound smokier", "add a slow drummer", "put my recording on time". No key is needed.
+If you already use **Claude Code**, **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code**, they can connect directly to the Roadie desktop app over the Model Context Protocol (`roadie-mcp`). Ask in your own chat — "make my lead smokier", "match a warm ribbon-miked tweed combo", "add a slow shuffle drummer", or "put bar 3 on time" — using your existing app sign-in and no separate API key.
 
-This works with the app only, not with the browser version.
+This works with the desktop app only, because local desktop programs cannot attach directly to a browser tab.
 
 ## Set it up
 
-1. In the Play view tap **Ask for a sound**, then open the list of services and choose **Connect an AI app**.
-2. Switch on **Let AI apps change my sounds and notes**. It is off until you do.
-3. Choose your app and follow the steps shown for it. **Copy** gives you exactly what to paste.
-4. Close the AI app and open it again, then ask it for a sound.
+1. In the desktop app's Play view tap **Ask for a sound**, open the service list, and choose **Connect an AI app**.
+2. Switch on **Let AI apps change my sounds and notes** (off by default).
+3. Select **Claude Code**, **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code**, and follow the setup steps shown. **Copy** puts the exact configuration snippet on your clipboard.
+4. Restart your AI app and ask it to inspect or change your studio.
 
-We have connected Claude Code ourselves. The steps for the other apps follow their own manuals. If one of them does not work, [tell us](https://github.com/matischneider082/Roadie/issues).
+We have tested **Claude Code** end to end; configuration snippets for the other four clients follow their published MCP documentation. If any client fails to connect, [let us know](https://github.com/matischneider082/Roadie/issues).
 
-The page shows who is connected and what they last did, and Roadie says so on the screen each time something changes.
+The connection page shows which client is active and its latest action, and Roadie displays an on-screen notice whenever an AI app changes a sound, track or note.
 
 ## What an AI app can do
 
-- See the tracks and sounds of the open song, and read the notes on a track.
-- Change a sound, the tempo and the drummer.
-- Put a recording on time, or a little behind the beat.
-- Repair single notes: a slipped fret, or one that is too loud.
-- Write a part on a new track and mute yours meanwhile.
-- Mute a track, let it play alone, set its volume, or rename it.
-- Play a short phrase, and start or stop the song.
-- Keep, rename and delete your own sounds.
+`roadie-mcp` publishes **26 local tools** and **8 read-only `roadie://` resources**:
+
+- **Search the gear encyclopedia and match tones**: `search_gear` filters Roadie's sourced 97-entry gear catalogue (instruments, amp heads, cabinets, microphones and effects), locked factory presets and **My sounds** by category, tag, text query or acoustic bounds (warmth, brightness in Hz, sustain). `match_tone` ranks the top three locked factory presets and recommends a complete pickup, head, cabinet, microphone and pedal rig from target acoustic metrics or descriptive tags.
+- **Inspect and exchange reproducible sound profiles**: `get_sound_profile` returns the content-addressed `roadie-derivation/v1` profile (patch config, SHA-256 hashes, measured loudness, brightness, attack, decay and 0–100 stats) for any track or preset. `import_sound_profile` verifies, sanitises, levels and imports a `.rhprofile.json` or `.rhsound.json` object into **My sounds**, reporting any metric drift and optionally equipping it on a track.
+- **Read catalogue and lockfile resources directly**: AI clients can read `roadie://encyclopedia` (plus `/instruments`, `/amps`, `/cabs`, `/mics` and `/fx`), `roadie://lock` (all 130 pinned factory derivations), and `roadie://profiles/schema`.
+- **Design, measure and manage sounds**: inspect the open project (`get_studio`, `list_sounds`, `list_instruments`), load or sculpt rigs (`choose_sound`, `set_sound`, `change_sound`, `set_macro`), render silent offline acoustic measurements and optional spectrograms (`listen_to_sound`), audition a quiet phrase (`play_phrase`), and save, rename or remove user presets (`save_sound`, `rename_sound`, `delete_sound`).
+- **Shape grooves, tracks and recorded notes**: read timing offsets (`read_notes`), quantise or lay a take behind the beat (`tidy_timing`), fix individual notes (`change_notes`), arrange a new part on a fresh track while muting the original (`write_part`), adjust track volume/mute/solo/name (`change_track`), set tempo or add one of the 18 drummers (`set_tempo`, `add_drummer`), control playback (`start_playback`, `stop_playback`), and revert AI edits (`undo`).
 
 ## Put a recording right
 
-Record something first. Then ask in your own words:
+Record a phrase on your MIDI keyboard or guitar first, then ask in plain language:
 
 | You say | What happens |
 |---|---|
-| "Put my recording on time" | Every note moves to its beat. The notes of a chord stay together |
-| "Not so strict, leave some life in it" | The notes move only a part of the way |
-| "Play it lazier, behind the beat" | Everything comes a few hundredths of a second later, with a little swing if you like |
-| "I slipped in bar 3, repair it" | Only the notes that went wrong change |
-| "Play my chords like a relaxed soul player, on a new track" | A new part with the same chords. Your recording is muted, not deleted |
-| "Go back" | The last change is taken back |
+| "Put my recording on time" | Notes snap toward the beat grid while chord voicings stay intact |
+| "Not so strict, leave some life in it" | Partial quantise strength preserves natural human timing |
+| "Play it lazier, behind the beat" | Notes shift slightly late by a few milliseconds, with optional swing |
+| "I slipped in bar 3, repair it" | Only the mistimed or wrong-pitched notes in bar 3 are edited |
+| "Play my chords like a relaxed soul player, on a new track" | Writes a new part onto a fresh track and mutes your original take without deleting it |
+| "Go back" | Reverts the AI app's latest change |
 
-- Say which track and which bars you mean, if it is not all of what you just played.
-- Your original comes back with **Undo** until you close the song. To keep both, say "on a new track".
-- If you were playing on a track that is replaced, your guitar goes along to the new one.
-- An AI app reads the notes. It does not hear how they feel. Listen, and tell it what is still wrong.
+- Name the track and bar range when editing a specific section rather than your latest take.
+- **Undo** restores your original performance at any point while the song stays open; ask for changes "on a new track" to compare both side by side.
+- If the AI replaces the track you had armed, your MIDI controller moves automatically to the new track.
+- The AI reads note timing, velocity and offline acoustic measurements rather than hearing room feel — listen back and tell it what to adjust.
 
-We have tried this with made-up recordings, and with one recording from a real guitar.
+Note-editing tools have been tested with synthetic test recordings and a live MIDI guitar take.
 
 ## What it cannot do
 
-- See your files, your other songs or your keys.
-- Undo your work. It can take back only its own changes.
-- Change notes, tracks, the tempo or the drummer while you record. It can still change the sound you play.
-- Reach Roadie from another computer or another user account.
+- Access arbitrary files on your computer, unopened songs or stored API keys.
+- Undo edits that you performed yourself in the Roadie UI.
+- Modify notes, tracks, tempo or drummers while recording is active (live tone adjustments remain allowed).
+- Connect over the network from another machine or another OS user account.
 
-Everything it changes can be undone with **Undo**. If Roadie is closed when the AI app needs it, it opens by itself. To end the connection, switch it off again.
+Every AI change can be reversed with **Undo**. If Roadie is closed when a configured AI client invokes `roadie-mcp`, Roadie launches automatically. Switch **Let AI apps change my sounds and notes** off whenever you want to close access.
 
 > [!NOTE]
-> The AI app sends what it reads here to its own maker, as with everything else you use it for: names of tracks and sounds, their settings, the notes it reads, and your request.
+> Whatever an AI app reads through `roadie-mcp` — track and preset names, patch parameters, sound profiles, requested note bars, and your chat messages — is sent to that AI app's provider under your account's terms.

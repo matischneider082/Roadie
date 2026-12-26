@@ -2,36 +2,38 @@
 
 # Roadie
 
-An open-source music workstation for MIDI guitars / controllers.
+An open-source music workstation for MIDI keyboards, MIDI guitars and MPE controllers.
 
-[![The Play screen: the name of the sound in large letters, sounds to choose from, six sliders and a neck that shows a chord in the colours of the strings](site/pictures/play.webp)](https://matischneider082.github.io/Roadie/)
+[![The Play view: the name of the sound in large letters, sounds to choose from, six sliders, and Neck, Keys and Learn along the bottom](site/pictures/play.webp)](https://matischneider082.github.io/Roadie/)
 
-Your guitar becomes a grand piano, an upright bass, a string section or a wall of amps. Roadie records what you play as notes, so you can change the sound of a take afterwards. Most of it works with both hands on the strings.
+A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, a string section or a wall of historic amps. Roadie records what you play as expressive notes — velocity, bends, polyphonic aftertouch, MPE slide and per-string dynamics — so you can change the instrument or rig after a take. Most of it works hands-free with a MIDI pedal, a phone or tablet in companion controller mode, or high frets on a guitar.
 
-- **Sounds:** more than 90, about half of them made with recordings of real instruments. Shape them with six sliders, or on a [pedalboard](docs/guide/song-tones.md#the-pedalboard).
-- **Which song?** Type a title and get [a sound that suits it](docs/guide/song-tones.md), or play along with [the radio of GTA VI](docs/guide/play-along.md).
-- **Record, loop, arrange and mix**, with a drummer, and with a [Capture](docs/guide/record-and-loop.md#capture) button for what you played when nothing was recording.
-- **Tune** with what the guitar itself measures.
-- **Ask for a sound** [in your own words](docs/guide/ask-for-a-sound.md), if you have an account with a language model or run one yourself.
-- **Play with friends** who [join from a link](docs/guide/live-sessions.md) in their browser.
+- **130 factory sounds & calibrated rigs:** 46 built with recordings from 19 real instruments and 36 calibrated studio rigs, all pinned in `lock.json` as reproducible `roadie-derivation/v1` derivations with SHA-256 hashes and measured acoustic metrics.
+- **Historic pedalboard:** 19 amp choices (18 modelled heads plus direct desk) with 3 circuit mods (`Stock`, `Boost`, `Hot rod`), 16 cabinets with dynamic speaker breakup and 6 microphones, 7 dirt pedals, 3 compressors with input noise gate, 4 echoes (including Reverse) with pre/post-amp routing, 5 reverbs, 9 motion effects, and 9 guitar pickup models with palm mute. Shape any sound with six sliders or on the [pedalboard](docs/guide/song-tones.md#the-pedalboard).
+- **3D Showroom & Profile Studio:** Browse 22 procedural WebGL2 3D models and a sourced 97-entry gear encyclopedia in the browser app, or measure a 3-second mic clip or audio file locally to match a studio rig and save a `.rhprofile.json` profile.
+- **Which song?** Pick from 398 songs to get [a sound that suits it](docs/guide/song-tones.md), or jam with the 23 stations of [Roadie Radio](docs/guide/play-along.md).
+- **Record, loop, arrange and mix**, with 18 drummers, alternate guitar tunings, and a [Capture](docs/guide/record-and-loop.md#capture) button for the last five minutes you played when nothing was recording.
+- **Tune** with a MIDI guitar's own pitch sensors or any microphone and audio input.
+- **Ask for a sound** [in your own words](docs/guide/ask-for-a-sound.md), or connect **Claude Code**, **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code** through [`roadie-mcp`](docs/guide/let-an-ai-app-do-it.md) (26 local tools and 8 `roadie://` resources).
+- **Play on any screen, or with friends** who [join from a link](docs/guide/live-sessions.md) in their browser — on laptops, tablets and phones, or paired as a companion stage controller (`Pedals`, `Shortcuts`, `XY Pad`).
 
 ## Get it
 
 | | |
 |---|---|
-| **[In the browser](https://matischneider082.github.io/Roadie/play/)** | Nothing to install. Use Chrome or Edge, because they can hear a MIDI guitar |
-| **[The app](https://github.com/matischneider082/Roadie/releases/latest)** | The shortest delay, and live sessions start here. It is not signed, so [read this first](docs/guide/get-roadie.md#the-app) |
+| **[Browser app](https://matischneider082.github.io/Roadie/play/)** | Nothing to install; runs on laptops, tablets and phones. Use Chrome or Edge for Web MIDI keyboards and MIDI guitars |
+| **[Desktop app](https://github.com/matischneider082/Roadie/releases/latest)** | The shortest latency, local `roadie-mcp` AI tools, real guitar audio input, and hosting live sessions. Unsigned — [read this first](docs/guide/get-roadie.md#the-app) |
 
-No guitar at hand? Tap the neck on the screen or use the virtual piano. [The guide](docs/guide/README.md) explains the rest, also on [the website](https://matischneider082.github.io/Roadie/guide/), where you can search it.
+No MIDI controller at hand? Tap the on-screen neck or piano keys, or type notes on your computer keyboard. [The guide](docs/guide/README.md) explains the rest, and you can search it on [the website](https://matischneider082.github.io/Roadie/guide/).
 
 ## Where it stands
 
-Roadie is young. It is made and used on one Windows 11 laptop with one Jamstik Core. These have not been tried by a person yet:
+Roadie is young. Hands-on hardware testing so far has run on one Windows 11 laptop (with a Jamstik Core for MIDI guitar testing). These areas have automated tests, but fewer or no real-world hours yet:
 
-- **macOS and Linux.** The app for them is built automatically.
-- **Live sessions between real computers.** So far host and guests were on the same one.
-- **[Your real guitar](docs/guide/real-guitar.md) on an audio input,** and MIDI guitars other than the Jamstik Core.
-- **[Ask for a sound](docs/guide/ask-for-a-sound.md) with each of the real services.** So far a made-up language model has answered.
+- **macOS and Linux.** Desktop builds are produced automatically in CI.
+- **Live sessions across separate devices.** Host, guests and companion controllers have been tested on one machine so far.
+- **[Your real guitar](docs/guide/real-guitar.md) on an audio input,** MIDI keyboards across vendors, and other MIDI guitars.
+- **[Ask for a sound](docs/guide/ask-for-a-sound.md) against every live provider.** Tested against a mock server so far, not yet against each live service.
 
 If you try one of them, [tell us how it went](https://github.com/matischneider082/Roadie/issues).
 
@@ -43,13 +45,13 @@ You need [Rust](https://rustup.rs). On Windows also "Desktop development with C+
 sudo apt install build-essential pkg-config libasound2-dev libssl-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-0
 ```
 
-The app:
+The desktop app:
 
 ```
 cargo run --release -p roadie
 ```
 
-Friends can only join a session when the browser version has been built as well, with `npm run build` in `apps/web`. The browser version, with [Node.js](https://nodejs.org) 22 or newer:
+Friends can only join a live session when the browser app has been built too, with `npm run build` in `apps/web`. To run the browser app in development, with [Node.js](https://nodejs.org) 22 or newer:
 
 ```
 cd apps/web
@@ -57,16 +59,16 @@ npm ci
 npm run dev
 ```
 
-The recorded instruments are too large for the repository. Without them, modelled ones play in their place. [Build from source](docs/develop/build-from-source.md) says how to get them, and has the details.
+The recorded instruments are too large for the repository. Without them, modelled stand-ins play in their place. [Build from source](docs/develop/build-from-source.md) explains how to fetch or build them.
 
 ## Take part
 
-A good description of a problem helps as much as code. [CONTRIBUTING.md](CONTRIBUTING.md) says how to send something in, and [the developer pages](docs/develop/README.md) explain how it fits together. [A new sound](docs/develop/add-a-sound.md) is a few lines of text. For a security problem, please [write in private](SECURITY.md).
+A clear bug report helps as much as code. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to contribute, and [the developer pages](docs/develop/README.md) show how the crates and apps fit together. [A new sound](docs/develop/add-a-sound.md) is a small JSON entry locked with `lock.json`. For a security problem, please [report it privately](SECURITY.md).
 
 ## Licence and credits
 
-The code is open for everybody to read, use, change and share, as long as it is not for commercial purposes and Roadie is credited. **The music you make with Roadie is yours, and you may sell it.** The exact terms are the [PolyForm Noncommercial License 1.0.0](LICENSE): whoever passes Roadie on, changed or not, passes on the licence and the line "Required Notice" at its top as well.
+The code is open for everybody to read, use, change and share for noncommercial purposes, provided Roadie is credited. **The music you make with Roadie is yours, and you may sell it.** The exact terms are the [PolyForm Noncommercial License 1.0.0](LICENSE): whoever passes Roadie on, modified or not, passes on the licence and the "Required Notice" line at its top.
 
-The recorded instruments were given away by the people who played and recorded them, under licences of their own. Some of them ask to be named when you publish music with their recordings. The app lists them all under "About the sounds", and so does [`CREDITS.md`](assets/instruments/CREDITS.md). [What others made](THIRD_PARTY.md) has the typefaces and the software.
+The recorded instruments were shared by the musicians and engineers who recorded them, under licences of their own. Some require attribution when you publish music that uses their recordings. Both apps list them under "About the sounds", and [`CREDITS.md`](assets/instruments/CREDITS.md) has the full list. [What others made](THIRD_PARTY.md) covers typefaces and open-source packages.
 
-This Roadie is a music workstation and has nothing to do with the Roadie tuners by Band Industries, which only share the name. It is not connected with Band Industries, with Zivix and its Jamstik guitars, with Rockstar Games and Take-Two Interactive, with Anthropic, or with any artist, and none of them has approved it. The names of stations, songs and games only say what a sound goes with. Roadie contains no music, recordings or artwork of theirs.
+This Roadie is a music workstation and has nothing to do with the Roadie tuners by Band Industries, which only share the name. It is not affiliated with Band Industries, Zivix and its Jamstik guitars, Rockstar Games and Take-Two Interactive, Anthropic, or any artist, and none of them has endorsed it. Station, song and game titles only indicate what a sound suits. Roadie contains no music, recordings or artwork of theirs.
