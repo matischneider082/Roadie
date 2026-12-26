@@ -46,6 +46,19 @@ impl Pluck {
     fn shares_string_with(&self, other: &Self) -> bool {
         self.channel == other.channel && self.string == other.string
     }
+
+    /// A short, damped stroke followed by distinct silence can be picked softly on the next beat.
+    fn muted_repeat(&self, new: &Self) -> bool {
+        // Require both a gap and separate attacks so a bouncing pickup still counts only once.
+        const MAX_RING: f64 = 0.080;
+        const MIN_GAP: f64 = 0.015;
+        const MIN_SPACING: f64 = 0.055;
+        self.key == new.key
+            && self.shares_string_with(new)
+            && self.ended - self.at <= MAX_RING
+            && new.at - self.ended >= MIN_GAP
+            && new.at - self.at >= MIN_SPACING
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -175,8 +188,9 @@ const TOO_HIGH: Rule = within(3.0, 0.5);
 const OVERTONES: [u8; 3] = [12, 19, 24];
 /// A finger reaches this far in one slide or hammer-on.
 const SLIDE_FRETS: u8 = 5;
-/// Where strings are unknown, only a step can be told from a second string; and after a gap, only a
-/// step can be told from a finger leaving.
+/// Allow reversed note-off/on order within one burst for a hammer-on or pull-off.
+const LEGATO_GAP: f64 = 0.005;
+/// Without string identity or after a longer gap only a step is convincing.
 const SLIDE_STEP: u8 = 2;
 /// Two notes closer than this were plucked together, so neither is a slide from the other.
 const TOGETHER: f64 = 0.03;
@@ -325,13 +339,16 @@ impl Cleaner {
         new: &Pluck,
         share: f32,
     ) -> bool {
+        // Nearby releases on other strings make a whole-hand lift more likely.
         let ended_within = |secs: f64| {
             self.newest_first()
                 .filter(|old| !old.rings() && old.string != new.string)
                 .filter(|old| new.at - old.ended <= secs)
                 .count()
         };
+        // Separate a soft repeat after deliberate damping from a false restart.
         let left = own.filter(|old| !old.rings()).is_some_and(|old| {
+            // Compare only with the previous note on this string.
             let gap = new.at - old.ended;
             let same_key = old.key == new.key;
             let ratio = f32::from(new.vel) / f32::from(old.vel.max(1));
@@ -339,10 +356,13 @@ impl Cleaner {
                 0 => limits.lifted.ratio,
                 _ => limits.lifted_chord,
             };
-            let leaving = !same_key && gap <= limits.lifted.secs && ratio < limit;
-            let revived = same_key && gap <= limits.revived.secs && ratio < limits.revived.ratio;
-            leaving || revived
+            if same_key {
+                gap <= limits.revived.secs && ratio < limits.revived.ratio && !old.muted_repeat(new)
+            } else {
+                gap <= limits.lifted.secs && ratio < limit
+            }
         });
+        // Even a different string can sound as a chord is let go.
         let silence = !self.newest_first().any(Pluck::rings);
         let scattered = limits.lifted_chord > 0.0
             && new.string != 0
@@ -366,13 +386,19 @@ impl Cleaner {
     }
 }
 
-/// A string that moves along with a whole chord may lose contact for an instant. It is a slide all
-/// the same if it goes on a step away, from fret to fret.
+/// Within a burst, reversed message order still allows a full legato reach. Longer gaps need a step.
 fn is_broken_slide(gap: f64, old: &Pluck, new: &Pluck) -> bool {
+    // Open strings can ring as a finger leaves, so require two fretted notes.
     let fretted = |pluck: &Pluck| pluck.fret().is_some_and(|fret| fret > 0);
-    new.at - old.ended <= gap
+    let silence = new.at - old.ended;
+    let reach = if silence <= LEGATO_GAP {
+        SLIDE_FRETS
+    } else {
+        SLIDE_STEP
+    };
+    silence <= gap
         && !old.rings()
-        && (1..=SLIDE_STEP).contains(&old.key.abs_diff(new.key))
+        && (1..=reach).contains(&old.key.abs_diff(new.key))
         && fretted(old)
         && fretted(new)
 }
@@ -388,13 +414,16 @@ fn is_overtone(old: &Pluck, new: &Pluck) -> bool {
 
 /// Would the louder `old` note account for the weak `new` one?
 fn explains(limits: &Limits, old: &Pluck, new: &Pluck) -> bool {
+    // A repeated pitch only identifies the same string when its channel agrees.
     let strings_known = old.string != 0 && new.string != 0;
     let same_string = strings_known && old.string == new.string;
     let same_key = old.channel == new.channel && old.key == new.key;
 
+    // Keep retrigger and neighboring-string checks independent.
     let again = same_string || (!strings_known && same_key);
     let beside = !strings_known || old.string.abs_diff(new.string) == 1;
 
+    // Only a recently sounding lower note can account for an overtone.
     let overtone = is_overtone(old, new) && new.key > old.key;
     let rings = new.at - old.ended <= STILL_RINGING;
     // Where strings are unknown, a note that stops as another starts is one string jumping.
@@ -403,7 +432,7 @@ fn explains(limits: &Limits, old: &Pluck, new: &Pluck) -> bool {
     // the strictest level, and then only if they are free to resonate.
     let resonates = limits.resonance && new.open.is_none_or(|open| new.key == open);
 
-    (again && weak(&limits.retrigger, old, new))
+    (again && weak(&limits.retrigger, old, new) && !old.muted_repeat(new))
         || (overtone && rings && (jumped || resonates) && weak(&limits.harmonic, old, new))
         || (beside && !again && weak(&limits.sympathetic, old, new))
 }
