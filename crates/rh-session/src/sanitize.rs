@@ -150,6 +150,8 @@ fn voice(voice: &mut VoiceParams) {
             unit(&mut p.pick_position, usual.pick_position);
             unit(&mut p.body, usual.body);
             unit(&mut p.attack, usual.attack);
+            // Clamp palm mute to 0..=1 and reset NaN/Inf to 0.
+            unit(&mut p.palm_mute, usual.palm_mute);
             seconds(&mut p.decay_secs, usual.decay_secs);
         }
         VoiceParams::Synth(p) => synth(p),
@@ -219,6 +221,7 @@ mod tests {
                 squash: 2.0,
                 room: -1.0,
                 width: f32::NAN,
+                ..Shape::default()
             },
             motion: MotionKind::None,
             macros: [2.0, -1.0, f32::NAN, 0.4, 1e30, f32::INFINITY],
@@ -270,6 +273,7 @@ mod tests {
             squash: 1.0,
             room: 0.0,
             width: 0.5,
+            ..Shape::default()
         };
         assert_eq!(p.shape, shape);
         assert_eq!((p.dirt.amount, p.dirt.tone), (1.0, 0.5));
@@ -342,5 +346,110 @@ mod tests {
         assert_eq!(slug("Dusty  Tape, take 2!"), "dusty-tape-take-2");
         assert_eq!(slug("\u{1F3B8} \u{96E8}"), "");
         assert!(slug(&"word ".repeat(100)).len() <= MAX_ID);
+    }
+
+    // Verify palm_mute boundary clamping and NaN/Inf resets match Section 1.
+    #[test]
+    fn palm_mute_boundaries_and_nonfinite_reset() {
+        let cases = [
+            (-0.2, 0.0),
+            (0.0, 0.0),
+            (0.4, 0.4),
+            (1.0, 1.0),
+            (1.2, 1.0),
+            (f32::NAN, 0.0),
+            (f32::INFINITY, 0.0),
+            (f32::NEG_INFINITY, 0.0),
+        ];
+        for (given, expected) in cases {
+            let mut p = wrecked(VoiceParams::Plucked(PluckedParams {
+                palm_mute: given,
+                pickup: PickupKind::HumbuckerBridge,
+                ..PluckedParams::default()
+            }));
+            p.shape.amp = AmpKind::Plexi;
+            p.shape.cab = CabKind::Cab4x12Vintage;
+            p.shape.mic = MicKind::Ribbon121;
+            let clean = sanitize(p);
+            let VoiceParams::Plucked(plucked) = clean.layers[0].voice else {
+                panic!("expected plucked voice");
+            };
+            assert_eq!(plucked.palm_mute, expected, "input {given}");
+            assert_eq!(plucked.pickup, PickupKind::HumbuckerBridge);
+            assert_eq!(
+                (clean.shape.amp, clean.shape.cab, clean.shape.mic),
+                (AmpKind::Plexi, CabKind::Cab4x12Vintage, MicKind::Ribbon121)
+            );
+        }
+    }
+
+    // Verify pre-change projects load with defaults, Matched stays Matched, and hidden mics survive Direct/bypass/undo.
+    #[test]
+    fn cab_mic_and_legacy_project_compatibility() {
+        let mut session = crate::Session::new();
+        let track = session.view().armed.unwrap();
+        let mut original = session.view().project.tracks[0].patch.clone();
+        original.layers[0].voice = VoiceParams::Plucked(PluckedParams::default());
+
+        // Simulate a pre-change project JSON lacking cab, mic, pickup, and palmMute.
+        let mut project_json = serde_json::to_value(&session.view().project).unwrap();
+        let shape_obj = project_json["tracks"][0]["patch"]["shape"]
+            .as_object_mut()
+            .unwrap();
+        shape_obj.remove("cab");
+        shape_obj.remove("mic");
+        let voice_obj = project_json["tracks"][0]["patch"]["layers"][0]["voice"]
+            .as_object_mut()
+            .unwrap();
+        voice_obj.remove("pickup");
+        voice_obj.remove("palmMute");
+        let loaded: Project = serde_json::from_value(project_json).unwrap();
+        assert_eq!(loaded.tracks[0].patch.shape.cab, CabKind::Matched);
+        assert_eq!(loaded.tracks[0].patch.shape.mic, MicKind::Dynamic57);
+
+        // Switching heads while Matched must retain the literal Matched selection.
+        let mut switched = original.clone();
+        switched.shape.amp = AmpKind::California;
+        switched.shape.cab = CabKind::Matched;
+        let _ = session.dispatch(Action::SetSound {
+            track,
+            patch: switched.clone(),
+        });
+        let _ = session.dispatch(Action::EndGesture);
+        assert_eq!(
+            session.view().project.tracks[0].patch.shape.cab,
+            CabKind::Matched
+        );
+
+        // Explicit cab and hidden mic survive Direct, amp bypass, and undo.
+        let mut with_mic = switched.clone();
+        with_mic.shape.cab = CabKind::Cab4x12Green;
+        with_mic.shape.mic = MicKind::RoomMic;
+        let _ = session.dispatch(Action::SetSound {
+            track,
+            patch: with_mic.clone(),
+        });
+        let _ = session.dispatch(Action::EndGesture);
+
+        let mut direct = with_mic.clone();
+        direct.shape.cab = CabKind::Direct;
+        direct.bypass.amp = true;
+        let _ = session.dispatch(Action::SetSound {
+            track,
+            patch: direct.clone(),
+        });
+        let _ = session.dispatch(Action::EndGesture);
+        let now = &session.view().project.tracks[0].patch;
+        assert_eq!(
+            (now.shape.cab, now.shape.mic, now.bypass.amp),
+            (CabKind::Direct, MicKind::RoomMic, true)
+        );
+
+        let _ = session.dispatch(Action::Undo);
+        let undone = &session.view().project.tracks[0].patch;
+        assert_eq!(
+            (undone.shape.cab, undone.shape.mic, undone.bypass.amp),
+            (CabKind::Cab4x12Green, MicKind::RoomMic, false)
+        );
     }
 }

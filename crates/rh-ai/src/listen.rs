@@ -13,7 +13,7 @@
 
 use rh_dsp::{voices::live::with_stand_in, Reverb, TrackSound, MAX_BLOCK};
 use rh_lab as lab;
-use rh_model::{AmpKind, Category, Patch};
+use rh_model::{AmpKind, CabKind, Category, Patch};
 use serde::{Deserialize, Serialize};
 use std::{ops::Range, sync::OnceLock};
 
@@ -628,7 +628,11 @@ fn level_to(patch: &mut Patch, target: f32) -> Result<(), String> {
 /// Whether a dB of gain is a dB of loudness, so there is no need to listen again.
 fn linear(patch: &Patch) -> bool {
     let [_, drive, _, _, echo, _] = patch.macros;
-    drive == 0.0 && echo == 0.0 && patch.shape.amp == AmpKind::None && patch.shape.squash == 0.0
+    drive == 0.0
+        && echo == 0.0
+        && patch.shape.amp == AmpKind::None
+        && matches!(patch.shape.cab, CabKind::Matched | CabKind::Direct)
+        && patch.shape.squash == 0.0
 }
 
 /// A shorter phrase does for this: a held note, the chord and one hard note.

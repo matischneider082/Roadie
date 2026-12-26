@@ -13,8 +13,8 @@ import { Footswitch, Icon, Knob, MenuButton, type MenuItem } from '../controls';
 import { isCovered, isField, sheet } from '../frame/state';
 import { useUsual } from '../play/useUsual';
 import './board.css';
-import { AMPS, DIRTS, kindOf, MOTIONS, type Kind } from './kinds';
-import { heat, isEmptyPlace, MACRO, PEDALS, withAmp, withDirt, withMotion, type Pedal } from './pedals';
+import { AMPS, CABS, DIRTS, kindOf, MICS, MOTIONS, type Kind } from './kinds';
+import { heat, isEmptyPlace, MACRO, PEDALS, resolvedCab, withAmp, withCab, withDirt, withMic, withMotion, type Pedal } from './pedals';
 import { SoundEdit, type Edit } from './soundEdit';
 import { Valves } from './Valves';
 import { identify, isPlaying, voiceChoices, withVoice } from './voices';
@@ -46,6 +46,10 @@ export function Pedalboard({ track }: { track: Track }) {
     onEnd: turn.end,
   });
   const band = (key: 'low' | 'mid' | 'high') => ({ ...part('shape', key), min: -1, max: 1, origin: 0, format: asBoost, off: bypass.amp });
+  const ampHead = kindOf(AMPS, shape.amp);
+  const ampCab = kindOf(CABS, shape.cab);
+  const ampMic = kindOf(MICS, shape.mic);
+  const micInactive = resolvedCab(shape) === 'direct';
   return (
     <div
       className="board"
@@ -67,9 +71,40 @@ export function Pedalboard({ track }: { track: Track }) {
       )}
       <Unit
         name="Amp"
-        kinds={AMPS}
-        kind={shape.amp}
-        onChoose={(kind) => turn.step((now) => withAmp(now, kind))}
+        header={
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', minWidth: 0, gridRow: 1, gridColumn: 1 }}>
+            <MenuButton
+              className="board-unit-kind"
+              label="Kind of amp"
+              columns={2}
+              items={asItems(AMPS, (kind) => turn.step((now) => withAmp(now, kind)), shape.amp)}
+              style={{ flex: '1.15 1 0', minWidth: 0, maxWidth: 'none' }}
+            >
+              <small>Amp</small>
+              <b>{ampHead.value === 'none' ? 'Add an amp' : ampHead.name}</b>
+            </MenuButton>
+            <MenuButton
+              className="board-unit-kind"
+              label="Cabinet"
+              columns={2}
+              items={asItems(CABS, (kind) => turn.step((now) => withCab(now, kind)), shape.cab)}
+              style={{ marginLeft: 0, flex: '1 1 0', minWidth: 0, maxWidth: 'none' }}
+            >
+              <small>Cab</small>
+              <b>{ampCab.name}</b>
+            </MenuButton>
+            <MenuButton
+              className="board-unit-kind"
+              label="Microphone"
+              columns={1}
+              items={asItems(MICS, (kind) => turn.step((now) => withMic(now, kind)), shape.mic)}
+              style={{ marginLeft: 0, flex: '0.95 1 0', minWidth: 0, maxWidth: 'none', opacity: micInactive ? 0.55 : undefined }}
+            >
+              <small>Mic</small>
+              <b>{ampMic.name}</b>
+            </MenuButton>
+          </div>
+        }
         picture={<Valves heat={heat(macros[MACRO.drive]!, !bypass.amp)} isEmpty={shape.amp === 'none'} />}
         {...unit('amp')}
       >
@@ -112,29 +147,32 @@ interface UnitProps<T> {
   kinds?: readonly Kind<T>[];
   kind?: T;
   onChoose?: (kind: T) => void;
+  /** Optional custom header (used by Amp to display Head, Cabinet, and Mic pickers side by side). */
+  header?: ReactNode;
   picture?: ReactNode;
   children: ReactNode;
 }
 
-function Unit<T extends string>({ name, pedal, on, onPress, kinds, kind, onChoose, picture, children }: UnitProps<T>) {
+function Unit<T extends string>({ name, pedal, on, onPress, kinds, kind, onChoose, header, picture, children }: UnitProps<T>) {
   const isNews = useNews(on);
   const chosen = kinds && kindOf(kinds, kind as T);
   return (
     <section className="board-unit" data-unit={pedal} data-off={!on || undefined} aria-label={name}>
       {picture}
-      {chosen ? (
-        <MenuButton
-          className="board-unit-kind"
-          label={`Kind of ${name.toLowerCase()}`}
-          columns={kinds!.length > 6 ? 2 : 1}
-          items={asItems(kinds!, onChoose!, kind)}
-        >
-          <small>{name}</small>
-          <b>{chosen.value === 'none' ? `Add an ${name.toLowerCase()}` : chosen.name}</b>
-        </MenuButton>
-      ) : (
-        <h2 className="board-unit-name">{name}</h2>
-      )}
+      {header ??
+        (chosen ? (
+          <MenuButton
+            className="board-unit-kind"
+            label={`Kind of ${name.toLowerCase()}`}
+            columns={kinds!.length > 6 ? 2 : 1}
+            items={asItems(kinds!, onChoose!, kind)}
+          >
+            <small>{name}</small>
+            <b>{chosen.value === 'none' ? `Add an ${name.toLowerCase()}` : chosen.name}</b>
+          </MenuButton>
+        ) : (
+          <h2 className="board-unit-name">{name}</h2>
+        ))}
       <div className="board-knobs">{children}</div>
       <Footswitch
         label={name}

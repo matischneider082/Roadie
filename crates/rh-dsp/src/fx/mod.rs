@@ -1,15 +1,17 @@
 //! Effects.
 //!
 //! * Per track, inside [`TrackSound`](crate::TrackSound), in this order: [`squash`] (the leveler),
-//!   [`dirt`], the [`amp`] or [`tape`] of the sound or plain [`drive`], tone bands ([`eq`]),
-//!   [`width`], [`motion`], [`echo`] and [`room`]. [`swap`] holds the footswitches and lets one part
-//!   take the place of another.
+//!   [`dirt`], the [`amp`] or [`tape`] of the sound or plain [`drive`], [`cab`] (speaker + mic),
+//!   tone bands ([`eq`]), [`width`], [`motion`], [`echo`] and [`room`]. [`swap`] holds the
+//!   footswitches and lets one part take the place of another.
 //! * Shared by the whole mix: [`Reverb`] (fed by the Space macro), [`Limiter`] and [`Click`].
 //!
 //! Every effect allocates in `new` only. Knobs go through [`smooth::Smooth`], feedback loops go
 //! through [`parts::flush`], and an effect that has nothing to do costs next to nothing.
 
 pub mod amp;
+pub mod cab;
+mod cab_levels;
 mod click;
 pub mod dirt;
 pub mod drive;
@@ -26,6 +28,7 @@ pub mod swap;
 pub mod tape;
 pub mod width;
 
+pub use amp::matched_cab;
 pub use click::Click;
 pub use limiter::Limiter;
 pub use reverb::Reverb;
@@ -68,52 +71,69 @@ pub(crate) mod level {
     }
 
     /// An electric guitar without any pedals: strummed, damped riffs, a lead and soft picking.
-    fn guitar() -> &'static [Vec<f32>; 4] {
+    pub(crate) fn guitar() -> &'static [Vec<f32>; 4] {
         static TAKES: OnceLock<[Vec<f32>; 4]> = OnceLock::new();
-        TAKES.get_or_init(|| {
-            let strum = [40, 47, 52, 55, 59, 64];
-            let riff = [40, 40, 43, 40, 45, 40, 46, 45];
-            let melody = [69, 72, 76, 74, 72, 69, 67, 64];
-            let picked = [45, 52, 57, 60, 64, 60, 57, 52];
-            // Start and end in seconds, key and strength.
-            let of = |f: &dyn Fn(usize) -> (f32, f32, u8, u8), n: usize| -> Vec<f32> {
-                take(&(0..n).map(f).collect::<Vec<_>>())
-            };
-            [
-                of(
-                    &|i| {
-                        let start = (i / 6) as f32 * 1.6 + (i % 6) as f32 * 0.012;
-                        (start, start + 1.5, strum[i % 6] + 5 * (i / 6) as u8, 80)
-                    },
-                    12,
-                ),
-                of(
-                    &|i| {
-                        let start = (i / 2) as f32 * 0.17;
-                        let fifth = 7 * (i % 2) as u8;
-                        (start, start + 0.07, riff[i / 2 % 8] + fifth, 92)
-                    },
-                    36,
-                ),
-                of(
-                    &|i| {
-                        let start = i as f32 * 0.4;
-                        (start, start + 0.39, melody[i % 8], 88)
-                    },
-                    8,
-                ),
-                of(
-                    &|i| {
-                        let start = i as f32 * 0.4;
-                        (start, start + 0.39, picked[i % 8], 45)
-                    },
-                    8,
-                ),
-            ]
-        })
+        TAKES.get_or_init(|| guitar_at(SR))
     }
 
-    fn take(notes: &[(f32, f32, u8, u8)]) -> Vec<f32> {
+    /// Generate the four dry guitar calibration takes at `sr` using the exact block-floor schedule.
+    pub(crate) fn guitar_at(sr: f32) -> [Vec<f32>; 4] {
+        let strum = [40, 47, 52, 55, 59, 64];
+        let riff = [40, 40, 43, 40, 45, 40, 46, 45];
+        let melody = [69, 72, 76, 74, 72, 69, 67, 64];
+        let picked = [45, 52, 57, 60, 64, 60, 57, 52];
+        // Start and end in seconds, key and strength.
+        let of = |f: &dyn Fn(usize) -> (f32, f32, u8, u8), n: usize| -> Vec<f32> {
+            take_at(sr, &(0..n).map(f).collect::<Vec<_>>())
+        };
+        [
+            of(
+                &|i| {
+                    let start = (i / 6) as f32 * 1.6 + (i % 6) as f32 * 0.012;
+                    (start, start + 1.5, strum[i % 6] + 5 * (i / 6) as u8, 80)
+                },
+                12,
+            ),
+            of(
+                &|i| {
+                    let start = (i / 2) as f32 * 0.17;
+                    let fifth = 7 * (i % 2) as u8;
+                    (start, start + 0.07, riff[i / 2 % 8] + fifth, 92)
+                },
+                36,
+            ),
+            of(
+                &|i| {
+                    let start = i as f32 * 0.4;
+                    (start, start + 0.39, melody[i % 8], 88)
+                },
+                8,
+            ),
+            of(
+                &|i| {
+                    let start = i as f32 * 0.4;
+                    (start, start + 0.39, picked[i % 8], 45)
+                },
+                8,
+            ),
+        ]
+    }
+
+    /// Reference LUFS of the four dry takes at `sr` (cached for 48 kHz).
+    pub(crate) fn dry_loudness(sr: f32) -> [f32; 4] {
+        if sr == SR {
+            static DRY_48: OnceLock<[f32; 4]> = OnceLock::new();
+            *DRY_48.get_or_init(|| {
+                let takes = guitar();
+                std::array::from_fn(|i| lab::loudness(&takes[i], &takes[i], SR))
+            })
+        } else {
+            let takes = guitar_at(sr);
+            std::array::from_fn(|i| lab::loudness(&takes[i], &takes[i], sr))
+        }
+    }
+
+    fn take_at(sr: f32, notes: &[(f32, f32, u8, u8)]) -> Vec<f32> {
         let mut patch: Patch = crate::find_patch("steel-front-porch").unwrap().clone();
         patch.layers[0].voice = VoiceParams::Plucked(PluckedParams {
             material: StringMaterial::Steel,
@@ -121,14 +141,17 @@ pub(crate) mod level {
             body: 0.0,
             decay_secs: 7.0,
             attack: 0.6,
+            ..PluckedParams::default()
         });
         patch.shape = Default::default();
         patch.macros = [0.6, 0.0, 0.0, 0.0, 0.0, 0.5];
         patch.gain_db = 0.0;
-        let mut sound = TrackSound::new(SR, &patch);
-        let mut out = Vec::new();
-        for block in 0..1_200 {
-            let now = |secs: f32| (secs * SR) as usize / MAX_BLOCK == block;
+        let mut sound = TrackSound::new(sr, &patch);
+        let total = (3.2 * sr).round() as usize;
+        let mut out = Vec::with_capacity(total);
+        let blocks = total.div_ceil(MAX_BLOCK);
+        for block in 0..blocks {
+            let now = |secs: f32| (secs * sr) as usize / MAX_BLOCK == block;
             for (i, (start, end, key, vel)) in notes.iter().enumerate() {
                 if now(*end) {
                     sound.note_off(i as u32);
@@ -137,9 +160,15 @@ pub(crate) mod level {
                     sound.note_on(i as u32, *key, *vel);
                 }
             }
+            let frames = (total - block * MAX_BLOCK).min(MAX_BLOCK);
             let [mut l, mut r, mut a, mut b] = [[0.0; MAX_BLOCK]; 4];
-            sound.render(&mut l, &mut r, &mut a, &mut b);
-            out.extend(l);
+            sound.render(
+                &mut l[..frames],
+                &mut r[..frames],
+                &mut a[..frames],
+                &mut b[..frames],
+            );
+            out.extend_from_slice(&l[..frames]);
         }
         out
     }
@@ -179,25 +208,49 @@ pub(crate) mod level {
 
     /// What `process` adds to a high chord (E5, B5, E6) that belongs to none of its notes nor to any of
     /// their sums and differences, against everything it gives, in dB. `level` is the peak of a note.
-    pub fn stray(level: f32, mut process: impl FnMut(&mut [f32], &mut [f32])) -> f32 {
-        // All three are multiples of this many steps of the spectrum below.
-        const COMMON: usize = 224;
-        let hz = SR / 32_768.0 * COMMON as f32;
+    pub fn stray(level: f32, process: impl FnMut(&mut [f32], &mut [f32])) -> f32 {
+        stray_stereo(level, process).0
+    }
+
+    /// Both left and right nonharmonic residue ratios in dB at 48 kHz.
+    pub(crate) fn stray_stereo(
+        level: f32,
+        process: impl FnMut(&mut [f32], &mut [f32]),
+    ) -> (f32, f32) {
+        stray_stereo_at(SR, level, process)
+    }
+
+    /// Both left and right nonharmonic residue ratios in dB at any sample rate `sr`.
+    pub(crate) fn stray_stereo_at(
+        sr: f32,
+        level: f32,
+        mut process: impl FnMut(&mut [f32], &mut [f32]),
+    ) -> (f32, f32) {
+        let common = ((224.0 * 48_000.0 / sr).round() as usize).max(8);
+        let upper = ((11_600.0 * 48_000.0 / sr).round() as usize).min(16_384);
+        let hz = sr / 32_768.0 * common as f32;
         let mut l = vec![0.0; 65_536];
         for k in 2..5 {
-            for (x, y) in l.iter_mut().zip(sine(k as f32 * hz, level, 65_536)) {
-                *x += y;
+            let step = (k as f64 * hz as f64) / sr as f64 * std::f64::consts::TAU;
+            for (i, x) in l.iter_mut().enumerate() {
+                *x += level * (i as f64 * step).sin() as f32;
             }
         }
         let mut r = l.clone();
-        process(&mut l, &mut r);
-        let (mut own, mut foreign) = (0.0f64, 0.0f64);
-        let spectrum = lab::spectrum(&l[32_768..]);
-        for (i, m) in spectrum.iter().enumerate().take(11_600).skip(30) {
-            let away = (i % COMMON).min(COMMON - i % COMMON);
-            let power = (*m as f64).powi(2);
-            *if away <= 3 { &mut own } else { &mut foreign } += power;
+        for (cl, cr) in l.chunks_mut(MAX_BLOCK).zip(r.chunks_mut(MAX_BLOCK)) {
+            process(cl, cr);
         }
-        10.0 * (foreign / own).log10() as f32
+        let ratio = |buf: &[f32]| -> f32 {
+            let (mut own, mut foreign) = (0.0f64, 0.0f64);
+            let spectrum = lab::spectrum(&buf[32_768..]);
+            for (i, m) in spectrum.iter().enumerate().take(upper).skip(30) {
+                let away = (i % common).min(common - i % common);
+                let power = (*m as f64).powi(2);
+                *if away <= 3 { &mut own } else { &mut foreign } += power;
+            }
+            assert!(own.is_finite() && foreign.is_finite() && own > 1e-12);
+            10.0 * (foreign.max(1e-30) / own).log10() as f32
+        };
+        (ratio(&l), ratio(&r))
     }
 }

@@ -1,11 +1,10 @@
 /** The pedalboard: what its knobs, switches and menus do to a real session. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Patch, SessionView } from '../src/core/model';
+import type { AmpKind, CabKind, MicKind, Patch, PickupKind, SessionView } from '../src/core/model';
 import { SessionCore } from '../src/core/session';
-import type { AmpKind } from '../src/core/types/AmpKind';
 import type { Bypass } from '../src/core/types/Bypass';
-import { AMPS, DIRTS, kindOf, MOTIONS } from '../src/ui/board/kinds';
-import { heat, MACRO, PEDALS, pressed, switchedOff, withAmp, withDirt, withMotion } from '../src/ui/board/pedals';
+import { AMPS, CABS, DIRTS, kindOf, MICS, MOTIONS, PICKUPS } from '../src/ui/board/kinds';
+import { heat, MACRO, PEDALS, pressed, resolvedCab, switchedOff, withAmp, withCab, withDirt, withMic, withMotion } from '../src/ui/board/pedals';
 import { SoundEdit } from '../src/ui/board/soundEdit';
 import { identify, isPlaying, voiceChoices, withVoice } from '../src/ui/board/voices';
 import { arc, onDial } from '../src/ui/controls/dial';
@@ -85,20 +84,92 @@ describe('what can stand in a place', () => {
       at.dispatch({ type: 'setSound', track, patch: withAmp(at.sound, value) });
       expect(at.sound.shape.amp).toBe(value);
     }
+    for (const { value } of CABS) {
+      at.dispatch({ type: 'setSound', track, patch: withCab(at.sound, value) });
+      expect(at.sound.shape.cab).toBe(value);
+    }
+    for (const { value } of MICS) {
+      at.dispatch({ type: 'setSound', track, patch: withMic(at.sound, value) });
+      expect(at.sound.shape.mic).toBe(value);
+    }
     for (const { value } of MOTIONS) {
       at.dispatch({ type: 'setSound', track, patch: withMotion(at.sound, value) });
       expect(at.sound.motion).toBe(value);
     }
-    for (const kind of [...DIRTS, ...AMPS, ...MOTIONS]) {
+    for (const kind of [...DIRTS, ...AMPS, ...CABS, ...MICS, ...PICKUPS, ...MOTIONS]) {
       expect(kind.name).toBeTruthy();
       expect(kind.about).toMatch(/\.$/);
     }
     // Fails to compile when a kind is missing above.
     const amps: Record<AmpKind, string> = {
-      none: 'No amp', suitcase: 'Suitcase', tweed: 'Tweed', clean: 'Clean', chime: 'Chime', stack: 'Stack',
-      modern: 'Modern', bass: 'Bass', tape: 'Tape', radio: 'Radio',
+      none: 'No amp',
+      suitcase: 'Suitcase',
+      tweed: 'Tweed',
+      clean: 'Clean',
+      chime: 'Chime',
+      stack: 'Stack',
+      modern: 'Modern',
+      bass: 'Bass',
+      tape: 'Tape',
+      radio: 'Radio',
+      smallStudio: 'Five watt room',
+      plexi: 'Amber hall',
+      boutique: 'Silk current',
+      jazzSolid: 'Glass avenue',
+      california: 'Coastline lead',
+      britishHigh: 'Night wire',
+      rectifier: 'Fault line',
+      stoner: 'Low sun',
+      acoustic: 'Cedar air',
+    };
+    const cabs: Record<CabKind, string> = {
+      matched: 'Matched cab',
+      direct: 'Direct',
+      combo1x8: '1x8 small combo',
+      combo1x12Tweed: '1x12 open tweed',
+      combo1x12American: '1x12 tight combo',
+      combo2x12Open: '2x12 open combo',
+      combo2x12Alnico: '2x12 chime combo',
+      cab2x12Closed: '2x12 closed',
+      cab4x12Green: '4x12 warm stack',
+      cab4x12Vintage: '4x12 bright stack',
+      cab4x12Scooped: '4x12 heavy stack',
+      cab1x15Warm: '1x15 warm',
+      cab4x10Bass: '4x10 bass',
+      cab8x10Fridge: '8x10 tall bass',
+      suitcase4x12: 'Stage piano cab',
+      pocketRadio: 'Pocket speaker',
+    };
+    const mics: Record<MicKind, string> = {
+      dynamic57: 'Close dynamic',
+      dynamicOffAxis: 'Angled dynamic',
+      ribbon121: 'Soft ribbon',
+      condenser87: 'Studio condenser',
+      blend57121: 'Dynamic and ribbon',
+      roomMic: 'Across the room',
+    };
+    const pickups: Record<PickupKind, string> = {
+      auto: 'Auto',
+      singleCoilNeck: 'Neck single',
+      singleCoilBridge: 'Bridge single',
+      singleCoilQuack: 'Two singles',
+      p90: 'Fat single',
+      humbuckerNeck: 'Neck double',
+      humbuckerBridge: 'Bridge double',
+      active: 'Active',
+      piezo: 'Piezo',
     };
     for (const [value, name] of Object.entries(amps)) expect(kindOf(AMPS, value as AmpKind).name).toBe(name);
+    for (const [value, name] of Object.entries(cabs)) expect(kindOf(CABS, value as CabKind).name).toBe(name);
+    for (const [value, name] of Object.entries(mics)) expect(kindOf(MICS, value as MicKind).name).toBe(name);
+    for (const [value, name] of Object.entries(pickups)) expect(kindOf(PICKUPS, value as PickupKind).name).toBe(name);
+
+    // Matched resolves to the head's cabinet, while Direct preserves hidden mic settings.
+    expect(resolvedCab({ amp: 'plexi', cab: 'matched' })).toBe('cab4x12Green');
+    expect(resolvedCab({ amp: 'acoustic', cab: 'matched' })).toBe('direct');
+    expect(resolvedCab({ amp: 'plexi', cab: 'direct' })).toBe('direct');
+    const hidden = withCab(withMic(withAmp(at.sound, 'plexi'), 'ribbon121'), 'direct');
+    expect(hidden.shape).toMatchObject({ amp: 'plexi', cab: 'direct', mic: 'ribbon121' });
   });
   it('is switched on when it is chosen, and can be heard', () => {
     const [sound] = catalog.patches as [Patch];

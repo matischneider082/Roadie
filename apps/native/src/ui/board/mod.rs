@@ -30,7 +30,7 @@ use crate::{
     },
 };
 use eframe::egui::{pos2, vec2, Rect, Ui};
-use kinds::{Kind, AMPS, DIRTS, MOTIONS};
+use kinds::{Kind, AMPS, CABS, DIRTS, MICS, MOTIONS};
 use rh_model::*;
 use std::rc::Rc;
 use unit::{Foot, Look};
@@ -83,6 +83,8 @@ enum Menu {
     Voice,
     Dirt,
     Amp,
+    Cab,
+    Mic,
     Motion,
 }
 
@@ -194,7 +196,8 @@ impl Board {
             hand.knob(tone, knob, tapped.on, |p| Some(&mut p.dirt.tone));
         }
 
-        menu = menu.or(amplifier(&mut hand, look, amp, step).then_some(Menu::Amp));
+        let (amp_menu, amp_anchors) = amplifier(&mut hand, look, amp, step);
+        menu = menu.or(amp_menu);
 
         if hand.sound.motion == MotionKind::None {
             menu = menu
@@ -223,7 +226,9 @@ impl Board {
             let anchor = match open {
                 Menu::Voice => voice,
                 Menu::Dirt => dirt,
-                Menu::Amp => amp,
+                Menu::Amp => amp_anchors[0],
+                Menu::Cab => amp_anchors[1],
+                Menu::Mic => amp_anchors[2],
                 Menu::Motion => motion,
             };
             // The menu begins where the valves do.
@@ -290,6 +295,7 @@ impl Board {
                 menu,
                 anchor,
                 &DIRTS,
+                true,
                 |p| &mut p.dirt.kind,
                 |p| {
                     p.bypass.dirt = false;
@@ -299,7 +305,28 @@ impl Board {
                 menu,
                 anchor,
                 &AMPS,
+                true,
                 |p| &mut p.shape.amp,
+                |p| {
+                    p.bypass.amp = false;
+                },
+            ),
+            Menu::Cab => hand.pick(
+                menu,
+                anchor,
+                &CABS,
+                false,
+                |p| &mut p.shape.cab,
+                |p| {
+                    p.bypass.amp = false;
+                },
+            ),
+            Menu::Mic => hand.pick(
+                menu,
+                anchor,
+                &MICS,
+                false,
+                |p| &mut p.shape.mic,
                 |p| {
                     p.bypass.amp = false;
                 },
@@ -308,6 +335,7 @@ impl Board {
                 menu,
                 anchor,
                 &MOTIONS,
+                true,
                 |p| &mut p.motion,
                 |p| {
                     p.bypass.motion = false;
@@ -349,18 +377,46 @@ impl Board {
     }
 }
 
-/// The unit in the middle, whose valves stand under its name, before the knobs. Without an amp the tone bands and Gain
-/// still work, so they stay, and the places of the valves are empty. Returns whether another amp is wanted.
-fn amplifier(hand: &mut Hand, look: &Measures, rect: Rect, step: f32) -> bool {
+/// The unit in the middle, whose valves stand under its head, cab, and mic pickers before the knobs.
+/// Returns the tapped header menu (if any) and the three anchor rects `[amp, cab, mic]`.
+fn amplifier(hand: &mut Hand, look: &Measures, rect: Rect, step: f32) -> (Option<Menu>, [Rect; 3]) {
     let kind = hand.sound.shape.amp;
+    let cab = hand.sound.shape.cab;
+    let mic = hand.sound.shape.mic;
     let none = kind == AmpKind::None;
     let name = if none {
         "Add an amp"
     } else {
         kinds::name_of(&AMPS, &kind)
     };
+    let cab_name = kinds::name_of(&CABS, &cab);
+    let mic_name = kinds::name_of(&MICS, &mic);
     let beside = VALVES * step;
-    let tapped = hand.unit(rect, 2, Look::Kind("Amp", name));
+    let tapped = hand.unit(rect, 2, Look::Custom);
+
+    // Split the Amp header into three non-overlapping touch targets for Head, Cab, and Mic.
+    let head = rect.with_max_y(rect.top() + HEAD);
+    let gap = 8.0;
+    let usable = (head.width() - 2.0 * gap).max(3.0 * theme::size::TOUCH);
+    let w_amp = usable * 0.37;
+    let w_cab = usable * 0.34;
+    let w_mic = usable - w_amp - w_cab;
+    let amp_rect = Rect::from_min_size(head.min, vec2(w_amp, HEAD));
+    let cab_rect = Rect::from_min_size(pos2(amp_rect.right() + gap, head.top()), vec2(w_cab, HEAD));
+    let mic_rect = Rect::from_min_size(pos2(cab_rect.right() + gap, head.top()), vec2(w_mic, HEAD));
+
+    let mic_active = tapped.on && rh_dsp::fx::cab::resolve_cab(kind, cab) != CabKind::Direct;
+    let mut open = None;
+    if unit::sub_kind(hand.ui, amp_rect, "Amp", name, tapped.on) {
+        open = Some(Menu::Amp);
+    }
+    if unit::sub_kind(hand.ui, cab_rect, "Cab", cab_name, tapped.on) {
+        open = Some(Menu::Cab);
+    }
+    if unit::sub_kind(hand.ui, mic_rect, "Mic", mic_name, mic_active) {
+        open = Some(Menu::Mic);
+    }
+
     let window = Rect::from_min_max(
         pos2(rect.left(), rect.top() + HEAD + 4.0),
         pos2(rect.left() + beside, rect.bottom() - FOOT - 3.0),
@@ -381,7 +437,7 @@ fn amplifier(hand: &mut Hand, look: &Measures, rect: Rect, step: f32) -> bool {
     hand.knob(treble, band("Treble"), tapped.on, |p| {
         Some(&mut p.shape.high)
     });
-    tapped.head
+    (open, [amp_rect, cab_rect, mic_rect])
 }
 
 /// Cells for the knobs of a unit, between its head and its footswitch. The first ring begins where the name does.
@@ -545,12 +601,13 @@ impl Hand<'_> {
         menu: Menu,
         anchor: Rect,
         kinds: &[Kind<T>],
+        hide_first_when_empty: bool,
         part: fn(&mut Patch) -> &mut T,
         then: fn(&mut Patch),
     ) -> Choice {
         let now = *part(&mut self.sound);
-        // An empty place has nothing to take away.
-        let empty = now == kinds[0].value;
+        // An empty place has nothing to take away; non-empty pickers (Cab, Mic) keep every option.
+        let empty = hide_first_when_empty && now == kinds[0].value;
         let kinds = &kinds[usize::from(empty)..];
         let items: Vec<Item> = kinds
             .iter()

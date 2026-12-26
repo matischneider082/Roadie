@@ -1,5 +1,5 @@
 /** The pedalboard in data: which part of a sound each unit is. Draws nothing. */
-import type { Patch, RemoteCommand } from '../../core/model';
+import type { AmpKind, CabKind, MicKind, Patch, RemoteCommand } from '../../core/model';
 import type { Bypass } from '../../core/types/Bypass';
 import { createSavedStore } from '../store';
 
@@ -67,6 +67,45 @@ export const withAmp = (sound: Patch, amp: Patch['shape']['amp']): Patch => ({
   shape: { ...sound.shape, amp },
   bypass: { ...sound.bypass, amp: false },
 });
+/** Set the cabinet on the amp unit, switching the amp on while keeping the mic selection intact. */
+export const withCab = (sound: Patch, cab: CabKind): Patch => ({
+  ...sound,
+  shape: { ...sound.shape, cab },
+  bypass: { ...sound.bypass, amp: false },
+});
+/** Set the microphone on the amp unit, switching the amp on while keeping head and cabinet intact. */
+export const withMic = (sound: Patch, mic: MicKind): Patch => ({
+  ...sound,
+  shape: { ...sound.shape, mic },
+  bypass: { ...sound.bypass, amp: false },
+});
+
+/** Default matched cabinet per amplifier head, mirroring `rh_dsp::fx::amp::matched_cab`. */
+const MATCHED_CAB: Record<AmpKind, CabKind> = {
+  none: 'direct',
+  suitcase: 'suitcase4x12',
+  tweed: 'combo1x12Tweed',
+  clean: 'combo2x12Open',
+  chime: 'combo2x12Alnico',
+  stack: 'cab4x12Green',
+  modern: 'cab4x12Scooped',
+  bass: 'cab4x10Bass',
+  tape: 'direct',
+  radio: 'pocketRadio',
+  smallStudio: 'combo1x8',
+  plexi: 'cab4x12Green',
+  boutique: 'cab2x12Closed',
+  jazzSolid: 'combo2x12Open',
+  california: 'combo1x12American',
+  britishHigh: 'cab4x12Vintage',
+  rectifier: 'cab4x12Vintage',
+  stoner: 'cab4x12Green',
+  acoustic: 'direct',
+};
+
+/** Resolve `matched` to the head's default cabinet so the UI knows when `direct` mutes the mic. */
+export const resolvedCab = (shape: Pick<Patch['shape'], 'amp' | 'cab'>): CabKind =>
+  shape.cab === 'matched' ? MATCHED_CAB[shape.amp] : shape.cab;
 export const withMotion = (sound: Patch, motion: Patch['motion']): Patch => ({
   ...sound,
   motion,

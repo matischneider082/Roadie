@@ -128,6 +128,13 @@ pub struct Bypass {
 #[serde(rename_all = "camelCase", default)]
 pub struct Shape {
     pub amp: AmpKind,
+    // In Shape, choose the recorded signal path without changing the head.
+    /// The loudspeaker the amplifier plays into. `Matched` follows the head; `Direct` skips speaker and mic.
+    #[serde(default)]
+    pub cab: CabKind,
+    /// The microphone in front of that loudspeaker. Kept, but unheard, while the cabinet is `Direct`.
+    #[serde(default)]
+    pub mic: MicKind,
     /// -1 cuts 12 dB ..= 1 boosts 12 dB; 0 is flat. Low shelf at 120 Hz.
     pub low: f32,
     /// The same for a wide bell at `mid_hz`.
@@ -147,6 +154,8 @@ impl Default for Shape {
     fn default() -> Self {
         Self {
             amp: AmpKind::None,
+            cab: CabKind::Matched,
+            mic: MicKind::Dynamic57,
             low: 0.0,
             mid: 0.0,
             mid_hz: 900.0,
@@ -158,7 +167,8 @@ impl Default for Shape {
     }
 }
 
-/// Amplifier and loudspeaker. The Drive macro sets how hard it is pushed.
+/// Amplifier head. The Drive macro sets how hard it is pushed; `Shape::cab` picks its loudspeaker.
+// Keep old discriminants first so every existing serialized amp retains its meaning.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
@@ -184,6 +194,113 @@ pub enum AmpKind {
     Tape,
     /// Pocket radio: thin and boxy.
     Radio,
+    /// Five watt room: one single-ended valve in a little combo, blooming early.
+    SmallStudio,
+    /// Amber hall: big early British head, clean preamp, breaking up in its power stage.
+    Plexi,
+    /// Silk current: smooth hand-wired overdrive with a soft, vocal mid lift.
+    Boutique,
+    /// Glass avenue: high-headroom transistor combo, clean and sparkling.
+    JazzSolid,
+    /// Coastline lead: cascaded Californian lead channel, singing and compressed.
+    California,
+    /// Night wire: hot British high-gain with a cold-biased extra stage.
+    BritishHigh,
+    /// Fault line: saggy modern high-gain, huge lows and a slow recovery.
+    Rectifier,
+    /// Low sun: thick, dark doom head with a fixed tone stack.
+    Stoner,
+    /// Cedar air: clean, wide acoustic amplifier for piezo and body sounds.
+    Acoustic,
+}
+
+/// Loudspeaker cabinet after the amplifier head.
+// Preserve the user's selection so changing the head can resolve Matched again.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum CabKind {
+    /// Whatever loudspeaker this head usually plays into.
+    #[default]
+    Matched,
+    /// No loudspeaker and no microphone: straight into the desk.
+    Direct,
+    /// One small 8-inch speaker in an open-backed practice combo.
+    Combo1x8,
+    /// One 12-inch speaker in a finger-jointed tweed combo.
+    Combo1x12Tweed,
+    /// One 12-inch speaker in a tight American lead combo.
+    Combo1x12American,
+    /// Two 12-inch speakers in a big open-backed clean combo.
+    Combo2x12Open,
+    /// Two chiming alnico 12-inch speakers, open back.
+    Combo2x12Alnico,
+    /// Two 12-inch speakers in a closed box: focused, firm lows.
+    Cab2x12Closed,
+    /// Four 12-inch greenback-style speakers: warm, woody mids.
+    Cab4x12Green,
+    /// Four 12-inch vintage-style speakers: bright upper mids, tight low end.
+    Cab4x12Vintage,
+    /// Four 12-inch speakers voiced scooped for modern metal.
+    Cab4x12Scooped,
+    /// One 15-inch speaker: round, warm and slow.
+    Cab1x15Warm,
+    /// Four 10-inch bass speakers: punchy, no top.
+    Cab4x10Bass,
+    /// Eight 10-inch bass speakers in a tall closed box.
+    Cab8x10Fridge,
+    /// The four-speaker cabinet under a stage electric piano.
+    Suitcase4x12,
+    /// The tiny speaker of a pocket radio.
+    PocketRadio,
+}
+
+/// Microphone in front of the loudspeaker.
+// Keep the close reference mic when loading older projects.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum MicKind {
+    /// Close dynamic, straight at the cone: the reference sound.
+    #[default]
+    Dynamic57,
+    /// Angled dynamic: softer top, slightly wider.
+    DynamicOffAxis,
+    /// Soft ribbon: dark, thick and smooth.
+    Ribbon121,
+    /// Studio condenser a little further back: open and airy.
+    Condenser87,
+    /// Close dynamic and soft ribbon mixed together.
+    Blend57121,
+    /// A microphone across the room: distant and wide.
+    RoomMic,
+}
+
+/// How a plucked string is heard: by which pickup, or the voice's own choice.
+// Let older voices retain their material-specific pickup and excitation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub enum PickupKind {
+    /// The string material's own pickup, as before.
+    #[default]
+    Auto,
+    /// Single coil near the neck: round and glassy.
+    SingleCoilNeck,
+    /// Single coil at the bridge: thin and biting.
+    SingleCoilBridge,
+    /// Two single coils together, out of phase: hollow and quacky.
+    SingleCoilQuack,
+    /// Fat single coil: growly mids.
+    P90,
+    /// Humbucker near the neck: warm and thick.
+    HumbuckerNeck,
+    /// Humbucker at the bridge: strong mids for rock.
+    HumbuckerBridge,
+    /// Active pickup: tight, even and loud.
+    Active,
+    /// Piezo under the saddle: bright, acoustic attack.
+    Piezo,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -419,6 +536,13 @@ pub struct PluckedParams {
     pub decay_secs: f32,
     /// 0 bare finger ..= 1 hard pick.
     pub attack: f32,
+    // In PluckedParams, choose string sensing and bridge damping per layer.
+    /// Which pickup senses the string.
+    #[serde(default)]
+    pub pickup: PickupKind,
+    /// 0 open ..= 1 fully muted by the palm at the bridge.
+    #[serde(default)]
+    pub palm_mute: f32,
 }
 impl Default for PluckedParams {
     fn default() -> Self {
@@ -428,6 +552,8 @@ impl Default for PluckedParams {
             body: 0.5,
             decay_secs: 5.0,
             attack: 0.3,
+            pickup: PickupKind::Auto,
+            palm_mute: 0.0,
         }
     }
 }
@@ -515,5 +641,144 @@ impl Default for DrumParams {
             tune: 0.5,
             damp: 0.4,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Verify all Section 1 enum wire spellings, default serialization, and rejection of invalid values.
+    #[test]
+    fn shared_contract_enums_and_defaults_round_trip() {
+        let amps = [
+            (AmpKind::None, "none"),
+            (AmpKind::Suitcase, "suitcase"),
+            (AmpKind::Tweed, "tweed"),
+            (AmpKind::Clean, "clean"),
+            (AmpKind::Chime, "chime"),
+            (AmpKind::Stack, "stack"),
+            (AmpKind::Modern, "modern"),
+            (AmpKind::Bass, "bass"),
+            (AmpKind::Tape, "tape"),
+            (AmpKind::Radio, "radio"),
+            (AmpKind::SmallStudio, "smallStudio"),
+            (AmpKind::Plexi, "plexi"),
+            (AmpKind::Boutique, "boutique"),
+            (AmpKind::JazzSolid, "jazzSolid"),
+            (AmpKind::California, "california"),
+            (AmpKind::BritishHigh, "britishHigh"),
+            (AmpKind::Rectifier, "rectifier"),
+            (AmpKind::Stoner, "stoner"),
+            (AmpKind::Acoustic, "acoustic"),
+        ];
+        assert_eq!(amps.len(), 19);
+        for (value, wire) in amps {
+            let encoded = serde_json::to_string(&value).unwrap();
+            assert_eq!(encoded, format!("\"{wire}\""));
+            assert_eq!(serde_json::from_str::<AmpKind>(&encoded).unwrap(), value);
+        }
+
+        let cabs = [
+            (CabKind::Matched, "matched"),
+            (CabKind::Direct, "direct"),
+            (CabKind::Combo1x8, "combo1x8"),
+            (CabKind::Combo1x12Tweed, "combo1x12Tweed"),
+            (CabKind::Combo1x12American, "combo1x12American"),
+            (CabKind::Combo2x12Open, "combo2x12Open"),
+            (CabKind::Combo2x12Alnico, "combo2x12Alnico"),
+            (CabKind::Cab2x12Closed, "cab2x12Closed"),
+            (CabKind::Cab4x12Green, "cab4x12Green"),
+            (CabKind::Cab4x12Vintage, "cab4x12Vintage"),
+            (CabKind::Cab4x12Scooped, "cab4x12Scooped"),
+            (CabKind::Cab1x15Warm, "cab1x15Warm"),
+            (CabKind::Cab4x10Bass, "cab4x10Bass"),
+            (CabKind::Cab8x10Fridge, "cab8x10Fridge"),
+            (CabKind::Suitcase4x12, "suitcase4x12"),
+            (CabKind::PocketRadio, "pocketRadio"),
+        ];
+        assert_eq!(cabs.len(), 16);
+        for (value, wire) in cabs {
+            let encoded = serde_json::to_string(&value).unwrap();
+            assert_eq!(encoded, format!("\"{wire}\""));
+            assert_eq!(serde_json::from_str::<CabKind>(&encoded).unwrap(), value);
+        }
+
+        let mics = [
+            (MicKind::Dynamic57, "dynamic57"),
+            (MicKind::DynamicOffAxis, "dynamicOffAxis"),
+            (MicKind::Ribbon121, "ribbon121"),
+            (MicKind::Condenser87, "condenser87"),
+            (MicKind::Blend57121, "blend57121"),
+            (MicKind::RoomMic, "roomMic"),
+        ];
+        assert_eq!(mics.len(), 6);
+        for (value, wire) in mics {
+            let encoded = serde_json::to_string(&value).unwrap();
+            assert_eq!(encoded, format!("\"{wire}\""));
+            assert_eq!(serde_json::from_str::<MicKind>(&encoded).unwrap(), value);
+        }
+
+        let pickups = [
+            (PickupKind::Auto, "auto"),
+            (PickupKind::SingleCoilNeck, "singleCoilNeck"),
+            (PickupKind::SingleCoilBridge, "singleCoilBridge"),
+            (PickupKind::SingleCoilQuack, "singleCoilQuack"),
+            (PickupKind::P90, "p90"),
+            (PickupKind::HumbuckerNeck, "humbuckerNeck"),
+            (PickupKind::HumbuckerBridge, "humbuckerBridge"),
+            (PickupKind::Active, "active"),
+            (PickupKind::Piezo, "piezo"),
+        ];
+        assert_eq!(pickups.len(), 9);
+        for (value, wire) in pickups {
+            let encoded = serde_json::to_string(&value).unwrap();
+            assert_eq!(encoded, format!("\"{wire}\""));
+            assert_eq!(serde_json::from_str::<PickupKind>(&encoded).unwrap(), value);
+        }
+
+        // Reject unknown strings and explicit nulls for all four enums.
+        for bad in ["\"unknown\"", "null"] {
+            assert!(serde_json::from_str::<AmpKind>(bad).is_err());
+            assert!(serde_json::from_str::<CabKind>(bad).is_err());
+            assert!(serde_json::from_str::<MicKind>(bad).is_err());
+            assert!(serde_json::from_str::<PickupKind>(bad).is_err());
+        }
+
+        // Legacy JSON missing cab/mic and pickup/palmMute must match explicit defaults.
+        let legacy_shape: Shape = serde_json::from_str(
+            r#"{"amp":"stack","low":0.0,"mid":0.0,"midHz":900.0,"high":0.0,"squash":0.0,"room":0.0,"width":0.5}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            legacy_shape,
+            Shape {
+                amp: AmpKind::Stack,
+                cab: CabKind::Matched,
+                mic: MicKind::Dynamic57,
+                ..Shape::default()
+            }
+        );
+        let shape_json = serde_json::to_string(&Shape::default()).unwrap();
+        assert!(shape_json.contains(r#""cab":"matched","mic":"dynamic57""#));
+
+        let legacy_plucked: VoiceParams = serde_json::from_str(
+            r#"{"type":"plucked","material":"steel","pickPosition":0.2,"body":0.0,"decaySecs":7.0,"attack":0.6}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            legacy_plucked,
+            VoiceParams::Plucked(PluckedParams {
+                material: StringMaterial::Steel,
+                pick_position: 0.2,
+                body: 0.0,
+                decay_secs: 7.0,
+                attack: 0.6,
+                pickup: PickupKind::Auto,
+                palm_mute: 0.0,
+            })
+        );
+        let plucked_json = serde_json::to_string(&PluckedParams::default()).unwrap();
+        assert!(plucked_json.contains(r#""pickup":"auto","palmMute":0.0"#));
     }
 }

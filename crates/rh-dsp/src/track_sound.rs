@@ -19,9 +19,9 @@
 use crate::{
     bank::Bank,
     fx::{
-        amp::Amp,
+        amp::Front,
+        cab::Cab,
         dirt::Dirt,
-        drive::Drive,
         echo::Echo,
         eq::Bands,
         motion::Motion,
@@ -29,14 +29,13 @@ use crate::{
         room::Room,
         smooth::Smooth,
         squash::Squash,
-        swap::{Part, Swap, Switch},
-        tape::Tape,
+        swap::{Swap, Switch},
         width::Width,
     },
     voices::{live, make_bank},
     MAX_BLOCK,
 };
-use rh_model::{AmpKind, Bypass, Macros, NoteId, Patch, VoiceParams, MACRO_COUNT};
+use rh_model::{Bypass, Macros, NoteId, Patch, VoiceParams, MACRO_COUNT};
 use std::f32::consts::{FRAC_PI_4, SQRT_2};
 
 const TONE: usize = 0;
@@ -61,6 +60,8 @@ pub struct TrackSound {
     leveler: (Switch, Squash),
     dirt: (Switch, Swap<Dirt>),
     amp: (Switch, Swap<Front>, Bands),
+    /// Cabinet and microphone stage running inside the amplifier switch after the head.
+    cab: Swap<Cab>,
     /// The patch's loudness trim. It comes after the amplifier, so it changes nothing else.
     trim: Smooth,
     width: Option<Width>,
@@ -109,68 +110,6 @@ impl Layer {
         for ((l, r), (a, b)) in l.iter_mut().zip(r).zip(a.iter().zip(&b)) {
             *l += a * left.tick();
             *r += b * right.tick();
-        }
-    }
-}
-
-/// What the instrument is plugged into.
-struct Front {
-    kind: AmpKind,
-    body: Body,
-}
-
-enum Body {
-    Desk(Box<Drive>),
-    Amp(Box<Amp>),
-    Tape(Box<Tape>),
-}
-
-impl Front {
-    fn new(sample_rate: f32, kind: AmpKind, push: f32) -> Self {
-        let body = match Amp::new(sample_rate, kind, push) {
-            Some(amp) => Body::Amp(Box::new(amp)),
-            None if kind == AmpKind::Tape => Body::Tape(Box::new(Tape::new(sample_rate, push))),
-            None => Body::Desk(Box::new(Drive::new(sample_rate, push))),
-        };
-        Self { kind, body }
-    }
-
-    fn set(&mut self, push: f32) {
-        match &mut self.body {
-            Body::Desk(x) => x.set(push),
-            Body::Amp(x) => x.set(push),
-            Body::Tape(x) => x.set(push),
-        }
-    }
-}
-
-impl Part for Front {
-    fn play(&mut self, l: &mut [f32], r: &mut [f32], _: &[f32]) {
-        match &mut self.body {
-            Body::Desk(x) => x.process(l, r),
-            Body::Amp(x) => x.process(l, r),
-            Body::Tape(x) => x.process(l, r),
-        }
-    }
-
-    /// How hard it is pushed is a macro, and those are set separately.
-    fn follow(&mut self, other: &Self) -> bool {
-        self.kind == other.kind
-    }
-
-    fn settle(&mut self) {
-        match &mut self.body {
-            Body::Desk(x) => x.settle(),
-            Body::Amp(x) => x.settle(),
-            Body::Tape(x) => x.settle(),
-        }
-    }
-
-    fn clear(&mut self) {
-        match &mut self.body {
-            Body::Desk(x) => x.clear(),
-            Body::Amp(x) => x.clear(),
-            Body::Tape(x) => x.clear(),
         }
     }
 }
@@ -229,6 +168,10 @@ impl TrackSound {
                     Some(Front::new(sample_rate, shape.amp, macros[DRIVE])),
                 ),
                 Bands::new(sample_rate, shape),
+            ),
+            cab: Swap::new(
+                sample_rate,
+                Cab::new(sample_rate, shape.amp, shape.cab, shape.mic, macros[DRIVE]),
             ),
             trim: Smooth::new(sample_rate, 0.01, trim),
             width: Width::new(sample_rate, or(shape.width, 0.5)),
@@ -294,7 +237,21 @@ impl TrackSound {
         }
         self.leveler.1.set(new.leveler.1.amount());
         self.dirt.1.take(&mut new.dirt.1, self.dirt.0.heard());
-        self.amp.1.take(&mut new.amp.1, self.amp.0.heard());
+        let amp_heard = self.amp.0.heard();
+        // Capture current front drive before swapping so a newly selected cab starts on the same ramp.
+        let mut front_drive = None;
+        if amp_heard {
+            self.amp.1.each(|f| {
+                if front_drive.is_none() {
+                    front_drive = Some(f.current_drive());
+                }
+            });
+        }
+        if let Some(drive) = front_drive {
+            new.cab.each(|c| c.start_drive_at(drive));
+        }
+        self.amp.1.take(&mut new.amp.1, amp_heard);
+        self.cab.take(&mut new.cab, amp_heard);
         self.amp.2.follow(&new.amp.2);
         self.motion.1.take(&mut new.motion.1, self.motion.0.heard());
         self.trim.set(new.trim.target());
@@ -357,6 +314,7 @@ impl TrackSound {
             layer.bank.set_macros(m[TONE], m[SUSTAIN]);
         }
         self.amp.1.each(|x| x.set(m[DRIVE]));
+        self.cab.each(|x| x.set(m[DRIVE]));
         self.motion.1.each(|x| x.set(m[MOTION]));
         self.echo.set(m[ECHO]);
         self.space.1.set(send_level(m[SPACE]));
@@ -501,12 +459,15 @@ impl TrackSound {
         }
 
         let (switch, front, bands) = &mut self.amp;
+        let cab = &mut self.cab;
         switch.through(l, r, |l, r, fresh| {
             if fresh {
                 front.clear();
+                cab.clear();
                 bands.clear();
             }
             front.play(l, r, pluck);
+            cab.play(l, r, pluck);
             bands.process(l, r);
         });
 
@@ -559,6 +520,7 @@ impl TrackSound {
             self.leveler.1.clear();
             self.dirt.1.clear();
             self.amp.1.clear();
+            self.cab.clear();
             self.amp.2.clear();
             self.motion.1.clear();
             if let Some(width) = &mut self.width {
@@ -605,6 +567,7 @@ impl TrackSound {
         self.leveler.1.settle();
         self.dirt.1.settle();
         self.amp.1.settle();
+        self.cab.settle();
         self.amp.2.settle();
         self.trim.snap();
         if let Some(width) = &mut self.width {

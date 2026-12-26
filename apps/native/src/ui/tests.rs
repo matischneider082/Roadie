@@ -1416,6 +1416,34 @@ fn places_on_the_board_are_filled_exchanged_and_emptied() {
     s.tap(Role::Button, "Amp: Add an amp");
     s.tap(Role::MenuItem, "Tweed");
     assert_eq!(sound(&mut s).shape.amp, AmpKind::Tweed);
+    assert_eq!(sound(&mut s).shape.cab, CabKind::Matched);
+
+    // Pick a historic head, explicit cabinet, and microphone; verify hidden mic survives Direct and undo.
+    s.tap(Role::Button, "Amp: Tweed");
+    s.tap(Role::MenuItem, "Amber hall");
+    assert_eq!(sound(&mut s).shape.amp, AmpKind::Plexi);
+    assert_eq!(sound(&mut s).shape.cab, CabKind::Matched);
+
+    s.tap(Role::Button, "Cab: Matched cab");
+    s.tap(Role::MenuItem, "4x12 bright stack");
+    assert_eq!(sound(&mut s).shape.cab, CabKind::Cab4x12Vintage);
+
+    s.tap(Role::Button, "Mic: Close dynamic");
+    s.tap(Role::MenuItem, "Soft ribbon");
+    assert_eq!(sound(&mut s).shape.mic, MicKind::Ribbon121);
+
+    s.tap(Role::Button, "Cab: 4x12 bright stack");
+    s.tap(Role::MenuItem, "Direct");
+    assert_eq!(sound(&mut s).shape.cab, CabKind::Direct);
+    assert_eq!(sound(&mut s).shape.mic, MicKind::Ribbon121);
+
+    s.tap(Role::Button, "Undo");
+    assert_eq!(sound(&mut s).shape.cab, CabKind::Cab4x12Vintage);
+    assert_eq!(sound(&mut s).shape.mic, MicKind::Ribbon121);
+
+    s.tap(Role::Button, "Amp: Amber hall");
+    s.tap(Role::MenuItem, "Tweed");
+    assert_eq!(sound(&mut s).shape.amp, AmpKind::Tweed);
 
     s.tap(Role::Button, "Instrument: Piano");
     s.pick("Nylon strings");

@@ -91,7 +91,11 @@ result to a hall.
 Amps: none for acoustic and studio sounds; suitcase round and warm, for electric piano; tweed warm mids with soft \
 break-up; clean glassy and scooped, for clean guitar; chime bright, jangling when pushed; stack thick mids, \
 classic rock, sings when driven; modern tight and scooped, for heavy riffs, closes at once on damped notes; bass \
-deep without top; tape worn, wobbly and soft, for old and lo-fi sounds; radio thin and boxy, as an effect. \
+deep without top; tape worn, wobbly and soft, for old and lo-fi sounds; radio thin and boxy, as an effect; \
+smallStudio five-watt bloom; plexi power-stage crunch; boutique vocal smooth overdrive; jazzSolid clean transistor; \
+california singing compressed lead; britishHigh biting hot gain; rectifier heavy saggy lows; stoner dark doom wall; \
+acoustic wide cedar air. shape.cab chooses the speaker (matched follows amp, direct skips cab and mic) and \
+shape.mic chooses the microphone. \
 macros.drive sets how hard an amp is pushed: above 60 chime, stack and modern sustain for seconds.
 Dirt is a pedal into that amp. Overdrive at 25 to 45 livens a clean, chime or tweed amp and pushes a stack into \
 singing leads; distortion suits a clean or stack amp; fuzz suits a clean or tweed amp. Dirt and drive add up, so \
@@ -332,7 +336,7 @@ const DUSTY_UPRIGHT: &str = r#"{
       "level": 100, "transpose": 0, "pan": 0
     }],
     "dirt": {"kind": "none", "amount": 50, "tone": 50},
-    "shape": {"amp": "tape", "low": -15, "mid": 20, "midHz": 900, "high": -25, "squash": 25, "room": 50, "width": 40},
+    "shape": {"amp": "tape", "cab": "matched", "mic": "dynamic57", "low": -15, "mid": 20, "midHz": 900, "high": -25, "squash": 25, "room": 50, "width": 40},
     "motion": "none",
     "macros": {"tone": 48, "drive": 14, "motion": 0, "space": 12, "echo": 0, "sustain": 50},
     "bypass": [],

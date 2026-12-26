@@ -1,9 +1,11 @@
 //! The effects and the track chain, heard from outside: levels, tails, clicks and real-time safety.
 
+use rh_dsp::fx::{amp::Amp, cab::Cab, swap::Swap};
 use rh_dsp::{find_patch, Click, Limiter, Reverb, TrackSound, MAX_BLOCK};
 use rh_lab as lab;
 use rh_model::{
-    AmpKind, Bypass, Dirt, DirtKind, LiveParams, MotionKind, Patch, Shape, VoiceParams, MACRO_NAMES,
+    AmpKind, Bypass, CabKind, Dirt, DirtKind, LiveParams, MicKind, MotionKind, Patch, Shape,
+    VoiceParams, MACRO_NAMES,
 };
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -38,6 +40,14 @@ unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         count();
         System.alloc(layout)
+    }
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        count();
+        System.alloc_zeroed(layout)
+    }
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        count();
+        System.realloc(ptr, layout, new_size)
     }
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         count();
@@ -110,7 +120,7 @@ fn take(
     Take { l, r, send: a }
 }
 
-const AMPS: [AmpKind; 10] = [
+const AMPS: [AmpKind; 19] = [
     AmpKind::None,
     AmpKind::Suitcase,
     AmpKind::Tweed,
@@ -121,6 +131,15 @@ const AMPS: [AmpKind; 10] = [
     AmpKind::Bass,
     AmpKind::Tape,
     AmpKind::Radio,
+    AmpKind::SmallStudio,
+    AmpKind::Plexi,
+    AmpKind::Boutique,
+    AmpKind::JazzSolid,
+    AmpKind::California,
+    AmpKind::BritishHigh,
+    AmpKind::Rectifier,
+    AmpKind::Stoner,
+    AmpKind::Acoustic,
 ];
 
 /// The default sound straight into the desk, with this effect and these knobs.
@@ -144,6 +163,7 @@ fn shaped(amp: AmpKind, macros: [f32; 6]) -> Patch {
         squash: 0.6,
         room: 0.6,
         width: 0.8,
+        ..Shape::default()
     };
     Patch {
         shape,
@@ -296,10 +316,13 @@ fn every_shape_sounds_and_stays_as_loud() {
         assert!(lab::finite(&y.l) && lab::finite(&y.r));
         lab::loudness(&y.l, &y.r, SR)
     };
+    // Preserve the exact legacy steady-chord bounds on the original 10 amp heads,
+    // and check the 9 new guitar-calibrated historic heads are finite and audible on dark keys.
+    let legacy = &AMPS[..10];
     for drive in [0.0, 0.5, 1.0] {
         let knobs = [0.5, drive, 0.0, 0.0, 0.0, 0.5];
         let plain = play(&velvet(MotionKind::None, knobs));
-        for amp in AMPS {
+        for &amp in &AMPS {
             let patch = Patch {
                 shape: Shape {
                     amp,
@@ -308,9 +331,45 @@ fn every_shape_sounds_and_stays_as_loud() {
                 ..velvet(MotionKind::None, knobs)
             };
             let change = play(&patch) - plain;
-            // A radio has no bass to give back, so a chord loses more.
-            let slack = if amp == AmpKind::Radio { 6.0 } else { 4.0 };
+            let slack = if legacy.contains(&amp) {
+                // A radio has no bass to give back, so a chord loses more.
+                if amp == AmpKind::Radio {
+                    6.0
+                } else {
+                    4.0
+                }
+            } else {
+                // High-gain guitar heads cut pre-gain bass and boost upper mids, where dark keys sit low.
+                9.0
+            };
             assert!(change.abs() < slack, "{amp:?} at {drive}: {change:+.1} dB");
+        }
+    }
+    // Verify all 19 heads stay tightly matched on an electric guitar chord across drives.
+    let guitar_base = find_patch("soft-electric").unwrap().clone();
+    for drive in [0.0, 0.5, 1.0] {
+        let knobs = [0.5, drive, 0.0, 0.0, 0.0, 0.5];
+        let dry = Patch {
+            motion: MotionKind::None,
+            macros: knobs,
+            shape: Shape::default(),
+            ..guitar_base.clone()
+        };
+        let plain = play(&dry);
+        for amp in AMPS {
+            let patch = Patch {
+                shape: Shape {
+                    amp,
+                    ..Shape::default()
+                },
+                ..dry.clone()
+            };
+            let change = play(&patch) - plain;
+            let slack = if amp == AmpKind::Radio { 6.0 } else { 4.0 };
+            assert!(
+                change.abs() < slack,
+                "guitar {amp:?} at {drive}: {change:+.1} dB"
+            );
         }
     }
 }
@@ -1099,4 +1158,512 @@ fn click_marks_the_bar_clearly() {
         assert!((500.0..2_000.0).contains(&pitch(x)), "warm, not a beep");
         assert_eq!(lab::peak(&x[14_400..]), 0.0, "short");
     }
+}
+
+// ---------------------------------------------------------------- historic rigs: DC, stability, clicks, RT safety
+
+// Verify DC offset (< 0.005), silence floor (< 1e-5), fresh zero silence, clear exactness, and extreme inputs.
+#[test]
+fn rigs_stay_dc_free_silent_at_rest_stable_and_clear_exact() {
+    let tone = sine(110.0, 0.18, 2 * 48_000);
+    let mut stim = Vec::with_capacity(4 * 48_000);
+    stim.extend_from_slice(&tone);
+    stim.resize(4 * 48_000, 0.0);
+
+    // Check DC and silence tail on every head (both Direct and Matched/default mic).
+    for head in AMPS {
+        for cab_sel in [CabKind::Direct, CabKind::Matched] {
+            let mut amp = Amp::new(SR, head, 0.7);
+            let mut cab = Cab::new(SR, head, cab_sel, MicKind::Dynamic57, 0.7);
+            // Fresh rig remains bit-exact silent for 8192 zero frames.
+            let (mut zl, mut zr) = (vec![0.0; 8192], vec![0.0; 8192]);
+            for (cl, cr) in zl.chunks_mut(MAX_BLOCK).zip(zr.chunks_mut(MAX_BLOCK)) {
+                if let Some(a) = &mut amp {
+                    a.process(cl, cr);
+                }
+                if let Some(c) = &mut cab {
+                    c.process(cl, cr);
+                }
+            }
+            assert_eq!(lab::peak(&zl), 0.0, "{head:?}/{cab_sel:?} L silence");
+            assert_eq!(lab::peak(&zr), 0.0, "{head:?}/{cab_sel:?} R silence");
+
+            // 2s of 110 Hz @ 0.18 peak, then 2s of zeros.
+            let (mut l, mut r) = (stim.clone(), stim.clone());
+            for (cl, cr) in l.chunks_mut(MAX_BLOCK).zip(r.chunks_mut(MAX_BLOCK)) {
+                if let Some(a) = &mut amp {
+                    a.process(cl, cr);
+                }
+                if let Some(c) = &mut cab {
+                    c.process(cl, cr);
+                }
+            }
+            assert!(lab::finite(&l) && lab::finite(&r), "{head:?}/{cab_sel:?}");
+            for (name, range) in [("tone", 48_000..96_000), ("tail", 144_000..192_000)] {
+                assert!(
+                    lab::dc(&l[range.clone()]).abs() < 0.005
+                        && lab::dc(&r[range.clone()]).abs() < 0.005,
+                    "{head:?}/{cab_sel:?} {name} DC: L={} R={}",
+                    lab::dc(&l[range.clone()]),
+                    lab::dc(&r[range])
+                );
+            }
+            let end_peak = lab::peak(&l[180_000..]).max(lab::peak(&r[180_000..]));
+            assert!(end_peak < 1e-5, "{head:?}/{cab_sel:?} tail peak {end_peak}");
+
+            // Clear must match a freshly constructed rig to < 1e-6 peak error.
+            if let Some(a) = &mut amp {
+                a.clear();
+            }
+            if let Some(c) = &mut cab {
+                c.clear();
+            }
+            let mut fresh_amp = Amp::new(SR, head, 0.7);
+            let mut fresh_cab = Cab::new(SR, head, cab_sel, MicKind::Dynamic57, 0.7);
+            let probe = sine(220.0, 0.2, 4_096);
+            let (mut al, mut ar) = (probe.clone(), probe.clone());
+            let (mut bl, mut br) = (probe.clone(), probe);
+            for (((a1, a2), b1), b2) in al
+                .chunks_mut(64)
+                .zip(ar.chunks_mut(64))
+                .zip(bl.chunks_mut(64))
+                .zip(br.chunks_mut(64))
+            {
+                if let Some(a) = &mut amp {
+                    a.process(a1, a2);
+                }
+                if let Some(c) = &mut cab {
+                    c.process(a1, a2);
+                }
+                if let Some(a) = &mut fresh_amp {
+                    a.process(b1, b2);
+                }
+                if let Some(c) = &mut fresh_cab {
+                    c.process(b1, b2);
+                }
+            }
+            let diff = al
+                .iter()
+                .zip(&bl)
+                .chain(ar.iter().zip(&br))
+                .fold(0.0f32, |m, (x, y)| m.max((x - y).abs()));
+            assert!(diff < 1e-6, "{head:?}/{cab_sel:?} clear diff {diff}");
+        }
+    }
+
+    // Extreme stress inputs: alternating +/-1 + zero tail, +/-1 impulses, opposite polarity, single side.
+    let alt: Vec<f32> = (0..48_000)
+        .map(|i| {
+            if i < 4_096 {
+                if i % 2 == 0 {
+                    1.0
+                } else {
+                    -1.0
+                }
+            } else {
+                0.0
+            }
+        })
+        .collect();
+    let mut imp = vec![0.0; 8_192];
+    imp[0] = 1.0;
+    imp[100] = -1.0;
+    let opp_r: Vec<f32> = tone[..8_192].iter().map(|x| -x).collect();
+    let zeros = vec![0.0; 8_192];
+    for (label, il, ir) in [
+        ("alt", &alt[..], &alt[..]),
+        ("imp", &imp[..], &imp[..]),
+        ("opp", &tone[..8_192], &opp_r[..]),
+        ("mono_l", &tone[..8_192], &zeros[..]),
+    ] {
+        for (head, cab_sel, mic) in [
+            (AmpKind::SmallStudio, CabKind::Combo1x8, MicKind::RoomMic),
+            (
+                AmpKind::Rectifier,
+                CabKind::Cab4x12Vintage,
+                MicKind::Blend57121,
+            ),
+            (
+                AmpKind::BritishHigh,
+                CabKind::Cab4x12Scooped,
+                MicKind::Condenser87,
+            ),
+            (AmpKind::Stoner, CabKind::Cab1x15Warm, MicKind::Ribbon121),
+        ] {
+            let mut amp = Amp::new(SR, head, 1.0).unwrap();
+            let mut cab = Cab::new(SR, head, cab_sel, mic, 1.0).unwrap();
+            let (mut l, mut r) = (il.to_vec(), ir.to_vec());
+            for (cl, cr) in l.chunks_mut(MAX_BLOCK).zip(r.chunks_mut(MAX_BLOCK)) {
+                amp.process(cl, cr);
+                cab.process(cl, cr);
+            }
+            assert!(
+                lab::finite(&l) && lab::finite(&r),
+                "{label} {head:?}/{cab_sel:?}/{mic:?}"
+            );
+        }
+    }
+}
+
+/// Independent reference crossfader matching `Swap`'s 8 ms smoothstep and pending-change rules.
+struct RefSwap {
+    share: f32,
+    step: f32,
+    cur_id: usize,
+    next_id: Option<usize>,
+    cur: Option<Cab>,
+    old: Option<Cab>,
+    next: Option<Cab>,
+}
+
+impl RefSwap {
+    fn new(sr: f32, initial: usize, cab: Option<Cab>) -> Self {
+        Self {
+            share: 1.0,
+            step: 1.0 / (0.008 * sr),
+            cur_id: initial,
+            next_id: None,
+            cur: cab,
+            old: None,
+            next: None,
+        }
+    }
+
+    fn request(&mut self, target: usize, make: impl FnOnce(usize) -> Option<Cab>) {
+        let coming = self.next_id.unwrap_or(self.cur_id);
+        if coming == target {
+            return;
+        }
+        if self.share < 1.0 {
+            self.next_id = Some(target);
+            self.next = make(target);
+        } else {
+            self.old = self.cur.take();
+            self.cur = make(target);
+            self.cur_id = target;
+            self.next_id = None;
+            self.next = None;
+            self.share = 0.0;
+        }
+    }
+
+    fn mix_block(&mut self, l: &mut [f32], r: &mut [f32]) {
+        let n = l.len();
+        if self.share == 1.0 {
+            if let Some(c) = &mut self.cur {
+                c.process(l, r);
+            }
+            return;
+        }
+        let (mut ol, mut or) = (l.to_vec(), r.to_vec());
+        if let Some(c) = &mut self.cur {
+            c.process(l, r);
+        }
+        if let Some(c) = &mut self.old {
+            c.process(&mut ol, &mut or);
+        }
+        for i in 0..n {
+            self.share = (self.share + self.step).clamp(0.0, 1.0);
+            let s = self.share * self.share * (3.0 - 2.0 * self.share);
+            l[i] = ol[i] + (l[i] - ol[i]) * s;
+            r[i] = or[i] + (r[i] - or[i]) * s;
+        }
+        if self.share == 1.0 {
+            if let Some(nid) = self.next_id.take() {
+                self.old = self.cur.take();
+                self.cur = self.next.take();
+                self.cur_id = nid;
+                self.share = 0.0;
+            }
+        }
+    }
+}
+
+// Verify click-free cab/mic swaps vs slow reference, low-level stress, pre-cab tap identity, and duplicate/Direct identity.
+#[test]
+fn cab_and_mic_swaps_are_click_free_and_preserve_head_state() {
+    let block = 64;
+    let total = (2.0 * SR) as usize;
+    let tone = sine(220.0, 0.025, total);
+
+    // Build switching schedule: warmup 0.5s, switch every 100ms for 0.8s, every 5ms for 0.5s, hold >= 0.1s.
+    let mut schedule = Vec::new();
+    let mut toggle = 0usize;
+    let mut t = (0.5 * SR) as usize;
+    while t < (1.3 * SR) as usize {
+        toggle = 1 - toggle;
+        schedule.push((t / block * block, toggle));
+        t += (0.1 * SR) as usize;
+    }
+    while t < (1.8 * SR) as usize {
+        toggle = 1 - toggle;
+        schedule.push((t / block * block, toggle));
+        t += (0.005 * SR) as usize;
+    }
+    let first_change = schedule[0].0;
+
+    // 1. Cab-only and mic-only swaps: compare actual Swap<Cab> against independent RefSwap with single uninterrupted head.
+    for (label, head, drive, states) in [
+        (
+            "cab_swap",
+            AmpKind::Plexi,
+            0.5,
+            [
+                (CabKind::Cab4x12Green, MicKind::Dynamic57),
+                (CabKind::Combo1x8, MicKind::Dynamic57),
+            ],
+        ),
+        (
+            "cab_to_direct",
+            AmpKind::Stack,
+            0.5,
+            [
+                (CabKind::Cab4x12Green, MicKind::Dynamic57),
+                (CabKind::Direct, MicKind::Dynamic57),
+            ],
+        ),
+        (
+            "mic_swap_clean_low",
+            AmpKind::Clean,
+            0.20,
+            [
+                (CabKind::Combo2x12Open, MicKind::Dynamic57),
+                (CabKind::Combo2x12Open, MicKind::Ribbon121),
+            ],
+        ),
+    ] {
+        let mut head_actual = Amp::new(SR, head, drive).unwrap();
+        let mut head_ref = Amp::new(SR, head, drive).unwrap();
+        let mut swap = Swap::new(SR, Cab::new(SR, head, states[0].0, states[0].1, drive));
+        let mut ref_swap = RefSwap::new(SR, 0, Cab::new(SR, head, states[0].0, states[0].1, drive));
+        let mut actual_l = Vec::with_capacity(total);
+        let mut actual_r = Vec::with_capacity(total);
+        let mut ref_l = Vec::with_capacity(total);
+        let mut ref_r = Vec::with_capacity(total);
+        let mut pre_cab_actual = Vec::with_capacity(total);
+        let mut pre_cab_uninterrupted = Vec::with_capacity(total);
+
+        let mut next_ev = 0;
+        for at in (0..total).step_by(block) {
+            let end = (at + block).min(total);
+            while next_ev < schedule.len() && schedule[next_ev].0 == at {
+                let target = schedule[next_ev].1;
+                let mut coming = Swap::new(
+                    SR,
+                    Cab::new(SR, head, states[target].0, states[target].1, drive),
+                );
+                swap.take(&mut coming, true);
+                ref_swap.request(target, |idx| {
+                    Cab::new(SR, head, states[idx].0, states[idx].1, drive)
+                });
+                next_ev += 1;
+            }
+            let (mut al, mut ar) = (tone[at..end].to_vec(), tone[at..end].to_vec());
+            let (mut rl, mut rr) = (al.clone(), ar.clone());
+            head_actual.process(&mut al, &mut ar);
+            head_ref.process(&mut rl, &mut rr);
+            pre_cab_actual.extend_from_slice(&al);
+            pre_cab_uninterrupted.extend_from_slice(&rl);
+
+            swap.play(&mut al, &mut ar, &[]);
+            ref_swap.mix_block(&mut rl, &mut rr);
+            actual_l.extend_from_slice(&al);
+            actual_r.extend_from_slice(&ar);
+            ref_l.extend_from_slice(&rl);
+            ref_r.extend_from_slice(&rr);
+        }
+
+        // Pre-cab head tap must be bit-identical under every cab/mic swap.
+        assert_eq!(
+            pre_cab_actual, pre_cab_uninterrupted,
+            "{label}: head altered"
+        );
+
+        let from = first_change - 1;
+        for (side, a, r) in [
+            ("L", &actual_l[from..], &ref_l[from..]),
+            ("R", &actual_r[from..], &ref_r[from..]),
+        ] {
+            let diff: Vec<f32> = a.iter().zip(r).map(|(x, y)| x - y).collect();
+            let err_step = lab::max_step(&diff);
+            let err_peak = lab::peak(&diff);
+            let step_a = lab::max_step(a);
+            let step_r = lab::max_step(r);
+            assert!(err_step < 0.002, "{label} {side}: err_step={err_step}");
+            assert!(err_peak < 0.001, "{label} {side}: err_peak={err_peak}");
+            assert!(
+                step_a <= step_r + 0.002,
+                "{label} {side}: step_a={step_a} step_r={step_r}"
+            );
+            if label == "mic_swap_clean_low" {
+                assert!(step_a < 0.10, "{label} {side}: low-level step={step_a}");
+            }
+        }
+    }
+
+    // 2. Duplicate retune, Matched->explicit identical cab, and mic-only edit while Direct must be bit-identical.
+    let make_patch = |amp: AmpKind, cab: CabKind, mic: MicKind| -> Patch {
+        let mut p = velvet(MotionKind::None, [0.5, 0.5, 0.0, 0.0, 0.0, 0.7]);
+        p.shape = Shape {
+            amp,
+            cab,
+            mic,
+            ..Shape::default()
+        };
+        p
+    };
+    for (name, base, edit) in [
+        (
+            "duplicate",
+            make_patch(AmpKind::Plexi, CabKind::Cab4x12Green, MicKind::Ribbon121),
+            make_patch(AmpKind::Plexi, CabKind::Cab4x12Green, MicKind::Ribbon121),
+        ),
+        (
+            "matched_to_explicit",
+            make_patch(AmpKind::Stack, CabKind::Matched, MicKind::Dynamic57),
+            make_patch(AmpKind::Stack, CabKind::Cab4x12Green, MicKind::Dynamic57),
+        ),
+        (
+            "direct_mic_edit",
+            make_patch(AmpKind::Acoustic, CabKind::Matched, MicKind::Dynamic57),
+            make_patch(AmpKind::Acoustic, CabKind::Direct, MicKind::RoomMic),
+        ),
+    ] {
+        let mut prepared = TrackSound::new(SR, &edit);
+        let plain = take(&base, 0.5, 128, |s, at| {
+            if at == 0 {
+                s.note_on(1, 57, 90);
+            }
+        });
+        let retuned = take(&base, 0.5, 128, |s, at| {
+            if at == 0 {
+                s.note_on(1, 57, 90);
+            }
+            if at == 12_800 {
+                s.retune(&mut prepared);
+            }
+        });
+        assert_eq!(plain.l, retuned.l, "{name}: L changed");
+        assert_eq!(plain.r, retuned.r, "{name}: R changed");
+    }
+
+    // 3. Cancellation A -> B -> A, Drive ramp, head swaps, and amp bypass stay smooth and finite.
+    let base = make_patch(AmpKind::California, CabKind::Matched, MicKind::Dynamic57);
+    let alt_b = make_patch(
+        AmpKind::Rectifier,
+        CabKind::Cab4x12Vintage,
+        MicKind::Blend57121,
+    );
+    let bypassed = Patch {
+        bypass: Bypass {
+            amp: true,
+            ..Bypass::default()
+        },
+        ..base.clone()
+    };
+    let steps = [
+        alt_b.clone(),
+        base.clone(),
+        bypassed,
+        base.clone(),
+        make_patch(AmpKind::SmallStudio, CabKind::Combo1x8, MicKind::RoomMic),
+    ];
+    let y = retuned(&base, &steps, 0.005);
+    assert!(lab::finite(&y.l) && lab::finite(&y.r));
+}
+
+// Verify zero heap allocations across 10,000 mixed-length blocks plus empty slices and invalid sample rates.
+#[test]
+fn ten_thousand_mixed_blocks_allocate_nothing_and_handle_edge_boundaries() {
+    let base = board(
+        DirtKind::Overdrive,
+        AmpKind::BritishHigh,
+        MotionKind::Chorus,
+    );
+    let mut sound = TrackSound::new(SR, &base);
+    let mut variants: Vec<TrackSound> = [
+        (
+            AmpKind::Plexi,
+            CabKind::Cab4x12Green,
+            MicKind::Blend57121,
+            false,
+        ),
+        (
+            AmpKind::Rectifier,
+            CabKind::Cab4x12Vintage,
+            MicKind::RoomMic,
+            false,
+        ),
+        (
+            AmpKind::SmallStudio,
+            CabKind::Combo1x8,
+            MicKind::Ribbon121,
+            false,
+        ),
+        (
+            AmpKind::Acoustic,
+            CabKind::Direct,
+            MicKind::Condenser87,
+            false,
+        ),
+        (
+            AmpKind::Stoner,
+            CabKind::Cab1x15Warm,
+            MicKind::DynamicOffAxis,
+            true,
+        ),
+    ]
+    .into_iter()
+    .map(|(amp, cab, mic, off)| {
+        let mut p = base.clone();
+        p.shape.amp = amp;
+        p.shape.cab = cab;
+        p.shape.mic = mic;
+        p.bypass.amp = off;
+        TrackSound::new(SR, &p)
+    })
+    .collect();
+
+    // Check empty slices and invalid sample rates safely before entering counted RT loop.
+    let mut empty_amp = Amp::new(f32::NAN, AmpKind::SmallStudio, f32::INFINITY).unwrap();
+    empty_amp.process(&mut [], &mut []);
+    let mut empty_cab = Cab::new(
+        -10.0,
+        AmpKind::SmallStudio,
+        CabKind::Combo1x8,
+        MicKind::Blend57121,
+        f32::NAN,
+    )
+    .unwrap();
+    empty_cab.process(&mut [], &mut []);
+    sound.render(&mut [], &mut [], &mut [], &mut []);
+
+    let lengths = [1usize, 7, 8, 31, 127, 128];
+    let [mut l, mut r, mut a, mut b] = [[0.0f32; MAX_BLOCK]; 4];
+    // Warm up once before resetting the allocation counter.
+    sound.note_on(1, 52, 100);
+    sound.render(&mut l[..8], &mut r[..8], &mut a[..8], &mut b[..8]);
+
+    let before = HEAP_CALLS.get();
+    for block in 0..10_000usize {
+        let len = lengths[block % lengths.len()];
+        match block % 60 {
+            0 => sound.note_on(1, 45, 110),
+            5 => sound.bend(1, 1.5),
+            10 => sound.note_on(1, 45, 95), // re-pick
+            15 => sound.set_macro(1, ((block / 60) % 5) as f32 * 0.25),
+            20 | 22 => {
+                let idx = (block / 60 + block % 3) % variants.len();
+                sound.retune(&mut variants[idx]);
+            }
+            35 => sound.note_off(1),
+            45 => sound.kill(),
+            _ => {}
+        }
+        sound.render(&mut l[..len], &mut r[..len], &mut a[..len], &mut b[..len]);
+        assert!(lab::finite(&l[..len]) && lab::finite(&r[..len]));
+    }
+    assert_eq!(HEAP_CALLS.get(), before, "RT path touched the heap");
+    drop(variants);
+    drop(sound);
 }
