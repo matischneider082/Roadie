@@ -31,6 +31,8 @@ export async function openBrowser() {
     '--disable-background-networking',
     '--hide-scrollbars',
     '--mute-audio',
+    // Draws in 3D without a graphics card too, for tools/guitars.mjs. Only our own pages are opened here.
+    '--enable-unsafe-swiftshader',
     'about:blank',
   ]);
   const address = await new Promise((found, failed) => {

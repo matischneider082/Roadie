@@ -293,8 +293,112 @@ const outlines: Record<Archetype, Point[]> = {
 
 // Catmull–Rom interpolation keeps the horn tips at the drafted control points.
 export function bodyOutline(id: Archetype): Point[] {
-  return smooth(outlines[id], 7);
+  return relax(smooth(outlines[id], 7), 9);
 }
+
+// Sand a closed outline: a saw follows the draft, and a player's arm never meets its corners.
+function relax(points: Point[], passes: number): Point[] {
+  let path = points;
+  for (let pass = 0; pass < passes; pass++) {
+    path = path.map(([x, y], i): Point => {
+      const a = path.at(i - 1)!,
+        b = path[(i + 1) % path.length]!;
+      return [(a[0] + 2 * x + b[0]) / 4, (a[1] + 2 * y + b[1]) / 4];
+    });
+  }
+  return path;
+}
+
+// Twice the area of a closed path, positive when it runs against the clock.
+const turning = (path: Point[]) => path.reduce((sum, [x, y], i) => sum + path.at(i - 1)![0] * y - path.at(i - 1)![1] * x, 0);
+
+// Move every point of a closed path inwards, along the middle of its two edges.
+function inset(path: Point[], by: number): Point[] {
+  const sign = Math.sign(turning(path));
+  return path.map(([x, y], i): Point => {
+    const a = path.at(i - 1)!,
+      b = path[(i + 1) % path.length]!;
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [x - (sign * by * (b[1] - a[1])) / length, y - (sign * by * (a[0] - b[0])) / length];
+  });
+}
+
+// Cut a closed path into triangles by its ears, so that a headstock may hook and a scratchplate may bend.
+function triangles(path: Point[]): [number, number, number][] {
+  const left = path.map((_, i) => i);
+  if (turning(path) < 0) left.reverse();
+  const cross = (a: Point, b: Point, c: Point) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const found: [number, number, number][] = [];
+  while (left.length > 2) {
+    const n = left.length;
+    let ear = left.findIndex((_, i) => {
+      const [a, b, c] = [left[(i + n - 1) % n]!, left[i]!, left[(i + 1) % n]!].map((at) => path[at]!) as [Point, Point, Point];
+      if (cross(a, b, c) <= 1e-12) return false;
+      return left.every((at) => {
+        const p = path[at]!;
+        return p === a || p === b || p === c || cross(a, b, p) < 0 || cross(b, c, p) < 0 || cross(c, a, p) < 0;
+      });
+    });
+    // What is left of a straight run has no area, so any corner will do.
+    if (ear < 0) ear = 0;
+    found.push([left[(ear + n - 1) % n]!, left[ear]!, left[(ear + 1) % n]!]);
+    left.splice(ear, 1);
+  }
+  return found;
+}
+
+// Follow an open centre line with a width for every point, as a carver does with an f-hole.
+function ribbon(line: Point[], widths: number[]): Point[] {
+  const sides = line.map(([x, y], i): [Point, Point] => {
+    const a = line[Math.max(0, i - 1)]!,
+      b = line[Math.min(line.length - 1, i + 1)]!;
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+      half = widths[i]! / 2;
+    const dx = (half * (b[1] - a[1])) / length,
+      dy = (half * (a[0] - b[0])) / length;
+    return [
+      [x + dx, y + dy],
+      [x - dx, y - dy],
+    ];
+  });
+  return [...sides.map(([right]) => right), ...sides.map(([, wrong]) => wrong).reverse()];
+}
+
+// The same curve as `smooth`, from the first point to the last.
+function curve(points: Point[], samples = 8): Point[] {
+  const ends = [points[0]!, ...points, points.at(-1)!];
+  const line: Point[] = [];
+  for (let i = 1; i < ends.length - 2; i++) {
+    const [a, b, c, d] = [ends[i - 1]!, ends[i]!, ends[i + 1]!, ends[i + 2]!];
+    for (let j = 0; j < samples; j++) {
+      const t = j / samples;
+      const at = (k: 0 | 1) =>
+        b[k] + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + t * (3 * (b[k] - c[k]) + d[k] - a[k])));
+      line.push([at(0), at(1)]);
+    }
+  }
+  return [...line, points.at(-1)!];
+}
+
+/**
+ * The headstocks, from the nut up, in decimetres like everything here: about 18 cm for a guitar. Each begins under the nut. The shapes are ours. Those
+ * of the well-known makers are their trademarks, so none of these is a copy of one.
+ */
+const mirrored = (half: Point[]): Point[] => [...half, ...half.slice(0, -1).reverse().map(([x, y]): Point => [-x, y])];
+const HEADS: Record<Archetype, Point[]> = {
+  // Three a side. The first half goes up the treble side to the crest.
+  singleCut: mirrored([[0.14, -0.12], [0.216, 0], [0.262, 0.1], [0.35, 0.23], [0.378, 0.46], [0.372, 0.84], [0.388, 1.2], [0.436, 1.52], [0.385, 1.68], [0.24, 1.665], [0.11, 1.715], [0, 1.77]]),
+  semiHollow: mirrored([[0.14, -0.12], [0.216, 0], [0.262, 0.1], [0.35, 0.23], [0.378, 0.46], [0.37, 0.84], [0.382, 1.2], [0.415, 1.48], [0.362, 1.66], [0.2, 1.735], [0, 1.755]]),
+  archtop: mirrored([[0.14, -0.12], [0.216, 0], [0.262, 0.1], [0.352, 0.23], [0.382, 0.46], [0.378, 0.84], [0.4, 1.2], [0.448, 1.44], [0.416, 1.6], [0.265, 1.645], [0.145, 1.735], [0.075, 1.87], [0, 1.915]]),
+  junior: mirrored([[0.14, -0.12], [0.216, 0], [0.256, 0.1], [0.338, 0.23], [0.362, 0.46], [0.357, 0.88], [0.345, 1.28], [0.305, 1.55], [0.17, 1.655], [0, 1.675]]),
+  dreadnought: mirrored([[0.14, -0.12], [0.216, 0], [0.25, 0.08], [0.33, 0.17], [0.35, 0.36], [0.357, 0.88], [0.37, 1.38], [0.378, 1.62], [0.366, 1.72], [0.31, 1.766], [0.16, 1.774], [0, 1.775]]),
+  classical: mirrored([[0.18, -0.12], [0.271, 0], [0.3, 0.09], [0.366, 0.19], [0.376, 0.55], [0.376, 1.08], [0.386, 1.47], [0.36, 1.64], [0.255, 1.68], [0.17, 1.775], [0.085, 1.865], [0, 1.885]]),
+  // All on the bass side, which leans over so that every string runs straight from the nut to its post.
+  doubleCut: [[0.14, -0.12], [0.216, 0], [0.245, 0.12], [0.306, 0.32], [0.322, 0.58], [0.288, 0.84], [0.27, 1.08], [0.312, 1.32], [0.395, 1.52], [0.41, 1.72], [0.325, 1.86], [0.185, 1.9], [0.055, 1.82], [-0.045, 1.64], [-0.142, 1.32], [-0.24, 0.96], [-0.332, 0.6], [-0.376, 0.28], [-0.31, 0.1], [-0.216, 0], [-0.14, -0.12]],
+  slabSingleCut: [[0.14, -0.12], [0.216, 0], [0.232, 0.12], [0.262, 0.32], [0.272, 0.62], [0.26, 0.96], [0.268, 1.3], [0.296, 1.56], [0.262, 1.76], [0.155, 1.84], [0.045, 1.79], [-0.045, 1.62], [-0.142, 1.32], [-0.24, 0.96], [-0.332, 0.6], [-0.37, 0.28], [-0.3, 0.1], [-0.216, 0], [-0.14, -0.12]],
+  superCut: [[0.14, -0.12], [0.216, 0], [0.24, 0.12], [0.288, 0.32], [0.3, 0.64], [0.292, 0.98], [0.318, 1.3], [0.378, 1.6], [0.472, 1.93], [0.455, 1.985], [0.25, 1.9], [0.06, 1.8], [-0.045, 1.62], [-0.142, 1.32], [-0.24, 0.96], [-0.332, 0.6], [-0.376, 0.28], [-0.31, 0.1], [-0.216, 0], [-0.14, -0.12]],
+  studioBass: [[0.13, -0.12], [0.202, 0], [0.25, 0.14], [0.335, 0.36], [0.352, 0.66], [0.32, 0.98], [0.322, 1.28], [0.388, 1.58], [0.452, 1.86], [0.42, 2.08], [0.27, 2.19], [0.09, 2.13], [-0.06, 1.9], [-0.17, 1.52], [-0.29, 1.1], [-0.39, 0.68], [-0.42, 0.34], [-0.33, 0.13], [-0.202, 0], [-0.13, -0.12]],
+};
 
 // Interpolate a closed profile without a seam where the first and last samples meet.
 function smooth(points: Point[], samples = 4): Point[] {
@@ -359,8 +463,9 @@ function meshBuilder() {
     indices: number[] = [];
   const parts: Part[] = [],
     strings: StringPath[] = [];
-  // Normalise here so even the curved bevels and tapered wire ends have unit normals.
-  function vertex(x: number, y: number, z: number, normal: Vector, mat: number, u = x, v = y): number {
+  // Normalise here so even the curved bevels and tapered wire ends have unit normals. A wire swings by its u, from 0 to 1
+  // between saddle and nut, so one that is only drawn stays at 0.
+  function vertex(x: number, y: number, z: number, normal: Vector, mat: number, u = mat === MAT.wire ? 0 : x, v = y): number {
     // Store the length once for all three components.
     const length = Math.hypot(...normal);
     positions.push(x, y, z);
@@ -410,6 +515,37 @@ function meshBuilder() {
       // Close both faces for views from behind.
       const j = (i + 1) % n;
       indices.push(cap, lip[i]!, lip[j]!, base, low[j]!, low[i]!);
+    }
+    parts.push({ outline: path, bottom, top, material: mat });
+  }
+
+  // Cut an outline of any shape from a flat sheet. The chamfer has one width all round, also in a hollow. With a `dome`,
+  // for round things only, the face is a cushion that mirrors the room.
+  function sheet(path: Point[], bottom: number, top: number, mat: number, rim = 0.018, dome = 0): void {
+    const n = path.length,
+      sign = Math.sign(turning(path)),
+      inner = inset(path, rim);
+    const loops = [0, 1, 2].map((): number[] => []);
+    for (const [i, [x, y]] of path.entries()) {
+      const a = path.at(i - 1)!,
+        b = path[(i + 1) % n]!;
+      const nx = sign * (b[1] - a[1]),
+        ny = sign * (a[0] - b[0]),
+        length = Math.hypot(nx, ny);
+      loops[0]!.push(vertex(x, y, bottom, [nx, ny, 0], mat));
+      loops[1]!.push(vertex(x, y, top - Math.min((top - bottom) * 0.45, rim), [nx, ny, length * 0.45], mat));
+      const lean = dome || 0.12;
+      loops[2]!.push(vertex(...inner[i]!, top, [nx * lean, ny * lean, length], mat));
+    }
+    connect(loops[0]!, loops[1]!);
+    connect(loops[1]!, loops[2]!);
+    for (const [a, b, c] of triangles(inner)) {
+      if (!dome) indices.push(loops[2]![a]!, loops[2]![b]!, loops[2]![c]!);
+      indices.push(loops[0]![a]!, loops[0]![c]!, loops[0]![b]!);
+    }
+    if (dome) {
+      const middle = vertex(inner.reduce((sum, [x]) => sum + x, 0) / n, inner.reduce((sum, [, y]) => sum + y, 0) / n, top + dome * 0.03, [0, 0, 1], mat);
+      for (let i = 0; i < n; i++) indices.push(middle, loops[2]![i]!, loops[2]![(i + 1) % n]!);
     }
     parts.push({ outline: path, bottom, top, material: mat });
   }
@@ -490,7 +626,7 @@ function meshBuilder() {
       frets,
     };
   }
-  return { positions, normals, materials, indices, parts, strings, vertex, connect, solid, plate, disk, rod, finish };
+  return { positions, normals, materials, indices, parts, strings, vertex, connect, solid, sheet, plate, disk, rod, finish };
 }
 
 // Retain the ten guitar drafts and use their scale construction for the two longer basses.
@@ -500,7 +636,7 @@ export function buildShowcaseModel(model: ShowcaseModel): GuitarMesh {
   const upright = model === 'uprightBass',
     five = model === 'bass';
   const id = upright ? 'archtop' : five ? 'studioBass' : (model as Archetype);
-  const { materials, indices, parts, strings, vertex, connect, solid, plate, disk, rod, finish } = meshBuilder();
+  const { materials, indices, parts, strings, vertex, connect, solid, sheet, plate, disk, rod, finish } = meshBuilder();
   // Work in decimetres with the strings along +Y and the lacquer facing +Z.
   const bass = id === 'studioBass',
     nylon = id === 'classical',
@@ -701,68 +837,107 @@ export function buildShowcaseModel(model: ShowcaseModel): GuitarMesh {
       }
     }
     plate(0, nut, w * 2, 0.056, 0.456, MAT.binding, 0.056);
+    // Every string lies in a slot of its own.
+    for (let i = 0; i < count; i++) plate(atNut(i), nut, 2.6 * gauge(i), 0.057, 0.457, MAT.recess, 0.004);
   }
 
-  // Carve a distinct crown for each tuner layout, with ferrules and individual winding posts.
+  // Where a string crosses the nut, from the low E on the bass side, and how thick it is.
+  const atNut = (i: number) => (i / (count - 1) - 0.5) * (nylon ? 0.42 : 0.35);
+  const gauge = (i: number) => (bass || upright ? 0.017 : 0.0108) * (1 - (0.57 * i) / (count - 1));
+
+  // One machine head: button, shaft and collar beside the head, and on its face a bushing, the post and its windings.
+  function tuner(x: number, y: number, side: number, edge: number, face: number, string: number): void {
+    const size = bass ? 1.32 : 1,
+      out = edge + side * 0.13 * size;
+    plate((x + out) / 2, y, Math.abs(out - x), 0.042 * size, 0.246, MAT.metal, 0.05);
+    disk(edge + side * 0.022, y, 0.036 * size, 0.268, MAT.metal, 0.09, 1.3);
+    // A little wider than long, with the shallow waist that a thumb finds.
+    const button = Array.from({ length: 40 }, (_, i): Point => {
+      const t = (i * 2 * Math.PI) / 40,
+        waist = 1 - 0.1 * Math.cos(t) ** 6;
+      return [out + side * 0.062 * size + 0.082 * size * Math.cos(t), y + 0.112 * size * waist * Math.sign(Math.sin(t)) * Math.abs(Math.sin(t)) ** 0.82];
+    });
+    sheet(button, 0.2, 0.292, nylon ? MAT.binding : MAT.metal, 0.02 * size, 0.85);
+    if (nylon) return;
+    disk(x, y, 0.1 * size, face + 0.012, MAT.metal, 0.014);
+    solid(Array.from({ length: 6 }, (_, i): Point => [x + 0.079 * size * Math.cos((i * Math.PI) / 3), y + 0.079 * size * Math.sin((i * Math.PI) / 3)]), face, face + 0.034, MAT.metal, 0.12);
+    disk(x, y, 0.047 * size, face + 0.15, MAT.metal, 0.13);
+    // Wound strings need three turns and plain ones more, but thinner.
+    for (let turn = 0; turn < 3; turn++) disk(x, y, 0.047 * size + 1.7 * gauge(string), face + 0.062 + turn * 2 * gauge(string), MAT.metal, 1.7 * gauge(string));
+    plate(x, y, 0.09 * size, 0.017 * size, face + 0.152, MAT.dark, 0.006, 0.5);
+  }
+
+  // Shape the head, lay its face, and bring every string to its post.
   function head(): void {
-    // Inline machines need a longer bass-side rail than a three-a-side head.
-    const crownPath: Point[] = inline
-      ? [
-          [-0.21, 0],
-          [0.21, 0],
-          [0.23, 0.17],
-          [0.07, 0.52],
-          [0.08, 1.04],
-          [modern ? -0.22 : 0.13, 1.44],
-          [-0.12, 1.6],
-          [-0.39, 1.45],
-          [-0.35, 0.37],
-        ]
-      : [
-          [-0.21, 0],
-          [0.21, 0],
-          [0.35, 0.21],
-          [0.32, 0.76],
-          [0.38, 1.3],
-          [0.27, 1.48],
-          [0, nylon ? 1.57 : 1.4],
-          [-0.27, 1.48],
-          [-0.38, 1.3],
-          [-0.32, 0.76],
-          [-0.35, 0.21],
-        ];
-    // Give the slotted classical crown room for two rows of rollers.
-    const profile = smooth(crownPath).map(([x, y]): Point => [x * (nylon ? 1.18 : 1), nut + y]);
-    solid(profile, 0.085, 0.306, MAT.neck, 0.055);
-    if (!inline || modern) solid(profile, 0.302, 0.329, acoustic ? MAT.neck : MAT.dark, 0.04);
-    if (nylon) for (const side of [-1, 1]) plate(0.205 * side, nut + 0.74, 0.136, 1.04, 0.336, MAT.recess);
-    if (!inline)
-      solid(
-        [
-          [0, nut + 1.07],
-          [0.084, nut + 1.21],
-          [0, nut + 1.34],
-          [-0.084, nut + 1.21],
-        ],
-        0.328,
-        0.342,
-        MAT.pearl,
-      );
-    for (let i = 0; i < count; i++) {
-      // Mirrored rows keep the outside strings on the lowest tuning machines.
-      const side = inline || i < 3 ? -1 : 1,
-        row = inline || i < 3 ? i : 5 - i;
-      const x = inline ? -0.235 + row * 0.01 : side * 0.218,
-        y = nut + 0.248 + row * (inline ? 1.075 / (count - 1) : 0.342);
-      const peg = side * (bass ? 0.545 : 0.47);
-      plate((x + peg) / 2, y, Math.abs(peg - x), 0.043, 0.249, MAT.metal, 0.06);
-      disk(peg, y, bass ? 0.103 : 0.072, 0.273, nylon ? MAT.binding : MAT.metal, 0.115, 1.22);
-      disk(x, y, 0.085, 0.151, MAT.metal, 0.116);
-      disk(x, y, 0.076, 0.357, MAT.metal, 0.056);
-      disk(x, y, 0.046, 0.421, MAT.metal, 0.065);
-      rod([(i / (count - 1) - 0.5) * (nylon ? 0.42 : 0.35), nut], [x, y], 0.012, 0.425);
-      disk(x, y, 0.017, 0.433, MAT.dark, 0.009);
+    const profile = smooth(HEADS[id], 9).map(([x, y]): Point => [x, nut + y]);
+    const face = inline ? 0.306 : 0.332;
+    sheet(profile, 0.075, 0.306, MAT.neck, 0.03);
+    if (!inline && id !== 'junior') {
+      // Bound heads show a cream line round a black or rosewood face.
+      if (bound) sheet(inset(profile, 0.006), 0.3, 0.326, MAT.binding, 0.01);
+      sheet(inset(profile, bound ? 0.026 : 0.012), 0.3, face, acoustic ? MAT.board : MAT.dark, 0.012);
     }
+    // How far the head reaches on one side at a height, to put the machines at its edge.
+    const edgeAt = (y: number, side: number) => {
+      let reach = 0;
+      for (const [i, [x, py]] of profile.entries()) {
+        const [ax, ay] = profile.at(i - 1)!;
+        if (py > y === ay > y) continue;
+        const cut = ax + ((x - ax) * (y - ay)) / (py - ay);
+        if (side * cut > side * reach) reach = cut;
+      }
+      return reach;
+    };
+    for (let i = 0; i < count; i++) {
+      const side = inline || i < count / 2 ? -1 : 1,
+        row = inline || i < count / 2 ? i : count - 1 - i;
+      const y = nut + (inline ? (bass ? 0.42 + (row * 1.26) / (count - 1) : 0.33 + row * 0.258) : nylon ? 0.44 + row * 0.4 : 0.4 + row * 0.41);
+      // In line, a post stands beside the straight path of its string. Three a side, the rows open a little.
+      const x = inline ? atNut(i) - (bass ? 0.062 : 0.047) : nylon ? side * 0.2 : side * (0.232 + row * 0.022);
+      tuner(x, y, side, edgeAt(y, side), face, i);
+      if (nylon) {
+        // The strings of a slotted head go down to rollers between its cheeks.
+        rod([atNut(i), nut], [side * (0.17 + 0.03 * (row % 2)), y], 2 * gauge(i), 0.4, MAT.wire);
+        continue;
+      }
+      rod([atNut(i), nut], [x - side * 0.047 * (bass ? 1.32 : 1), y], 2.2 * gauge(i), 0.425, MAT.wire);
+    }
+    if (nylon) {
+      for (const side of [-1, 1]) {
+        const slot = (half: number, from: number, to: number) =>
+          Array.from({ length: 24 }, (_, i): Point => {
+            const t = ((i + 0.5) * Math.PI) / 12;
+            return [side * 0.2 + half * Math.cos(t), nut + (Math.sin(t) > 0 ? to : from) + half * Math.sin(t)];
+          });
+        sheet(slot(0.078, 0.36, 1.32), 0.31, 0.336, MAT.binding, 0.008);
+        sheet(slot(0.068, 0.36, 1.32), 0.31, 0.338, MAT.recess, 0.004);
+        for (let row = 0; row < 3; row++) {
+          plate(side * 0.2, nut + 0.44 + row * 0.4, 0.134, 0.088, 0.356, MAT.binding, 0.02);
+          plate(side * (0.17 + 0.03 * (row % 2)), nut + 0.44 + row * 0.4, 0.034, 0.096, 0.37, MAT.metal, 0.012);
+        }
+      }
+    }
+    if (inline) {
+      // The rod is reached through a hole behind the nut, and a tree holds the two thinnest strings down.
+      disk(0, nut + 0.105, 0.043, face + 0.003, MAT.recess);
+      if (!bass) {
+        plate((atNut(4) + atNut(5)) / 2, nut + 0.8, 0.13, 0.036, 0.444, MAT.metal, 0.026);
+        disk((atNut(4) + atNut(5)) / 2, nut + 0.8, 0.022, 0.452, MAT.metal, 0.12);
+      }
+      return;
+    }
+    if (!acoustic) {
+      // A small bell covers the end of the truss rod.
+      const bell = smooth(mirrored([[0.092, 0.055], [0.088, 0.13], [0.062, 0.24], [0.028, 0.34], [0, 0.385]]), 6).map(([x, y]): Point => [x, nut + y]);
+      sheet(bell, face - 0.004, face + 0.01, MAT.binding, 0.004);
+      sheet(inset(bell, 0.011), face, face + 0.017, MAT.dark, 0.006);
+      for (const y of [0.095, 0.3]) disk(0, nut + y, 0.013, face + 0.022, MAT.metal, 0.008);
+    }
+    if (id === 'junior' || nylon) return;
+    // Lozenges of pearl, one to three of them.
+    const inlay: Point[] = id === 'archtop' ? [[1.02, 0.72], [1.28, 1], [1.54, 0.72]] : id === 'dreadnought' ? [[1.46, 0.8]] : [[1.3, 1]];
+    for (const [y, size] of inlay)
+      sheet([[0, nut + y - 0.135 * size], [0.062 * size, nut + y], [0, nut + y + 0.135 * size], [-0.062 * size, nut + y]], face - 0.004, face + 0.004, MAT.pearl, 0.004);
   }
 
   // Sound ports lie in dark recesses inside the rosette or paired curved f-hole lips.
@@ -791,26 +966,13 @@ export function buildShowcaseModel(model: ShowcaseModel): GuitarMesh {
         );
     } else if (hollow) {
       for (const sign of [-1, 1]) {
-        // Lay a curved ribbon along the top, with flared eyes at either end.
-        const points: Point[] = [
-          [0.88, 0.36],
-          [0.94, 0.22],
-          [0.96, 0.08],
-          [0.9, -0.17],
-          [0.93, -0.39],
-          [1.08, -0.67],
-          [1.06, -0.81],
-        ];
-        const path = points.map(([x, y]): Point => [sign * x, y]);
-        for (let i = 1; i < path.length; i++) {
-          // Overlap the ends slightly so no lacquer shows between segments.
-          const a = path[i - 1]!,
-            b = path[i]!;
-          rod(a, b, i === 3 || i === 4 ? 0.078 : 0.047, 0.309, MAT.recess);
-          disk(...b, 0.03, 0.311, MAT.recess);
-        }
-        for (const p of [path[0]!, path.at(-1)!]) disk(...p, 0.068, 0.315, MAT.recess);
-        rod([sign * 0.79, -0.21], [sign * 1.01, -0.13], 0.026, 0.314, MAT.recess);
+        // One long S that is widest in the middle, an eye at either end, and a nick on both sides for the bridge.
+        const line = curve([[0.7, 0.37], [0.775, 0.485], [0.865, 0.4], [0.872, 0.17], [0.845, -0.13], [0.818, -0.43], [0.826, -0.66], [0.916, -0.745], [0.992, -0.63]], 9);
+        const widths = line.map((_, i) => 0.026 + 0.058 * Math.sin((Math.PI * i) / (line.length - 1)) ** 1.6);
+        const place = ([x, y]: Point): Point => [sign * x, y];
+        sheet(ribbon(line, widths).map(place), 0.24, 0.318, MAT.recess, 0.002);
+        for (const [eye, r] of [[line[0]!, 0.062], [line.at(-1)!, 0.072]] as const) disk(...place(eye), r, 0.319, MAT.recess);
+        sheet([[0.775, -0.13], [0.845, -0.112], [0.915, -0.13], [0.845, -0.148]].map((p) => place(p as unknown as Point)), 0.3, 0.3185, MAT.recess, 0.002);
       }
     }
   }
@@ -818,43 +980,31 @@ export function buildShowcaseModel(model: ShowcaseModel): GuitarMesh {
   // Shape the scratchplate around the pickup routes and the treble cutaway.
   function guard(): void {
     if (acoustic || modern) return;
-    // Each plate leaves the bridge and selector accessible.
-    const shape: Point[] = inline
-      ? [
-          [-0.41, 0.87],
-          [0.32, 0.86],
-          [0.7, 0.72],
-          [0.84, 1.12],
-          [0.9, 0.5],
-          [0.77, 0.08],
-          [0.97, -0.59],
-          [0.87, -1],
-          [0.54, -0.85],
-          [0.32, -0.53],
-          [-0.4, -0.5],
-          [-0.59, 0.11],
-        ]
-      : [
-          [0.29, 0.92],
-          [0.56, 0.82],
-          [0.75, 0.17],
-          [0.73, -0.49],
-          [0.56, -0.71],
-          [0.39, -0.4],
-          [0.32, 0.05],
-        ];
-    solid(smooth(shape), 0.23, 0.344, MAT.guard, 0.018);
-    for (const [x, y] of inline
-      ? ([
-          [-0.45, 0.52],
-          [0.63, 0.58],
-          [0.77, -0.67],
-        ] as const)
-      : ([
-          [0.46, 0.73],
-          [0.62, -0.45],
-        ] as const))
-      disk(x, y, 0.019, 0.36, MAT.metal);
+    // Each follows its body and stops short of what it must not cover.
+    const shape: Point[] =
+      id === 'doubleCut'
+        ? [[-0.4, 0.855], [0.02, 0.862], [0.36, 0.85], [0.5, 0.815], [0.64, 0.89], [0.76, 1.08], [0.86, 1.12], [0.905, 0.93], [0.845, 0.56], [0.81, 0.15], [0.885, -0.25], [1, -0.62], [1.01, -0.92], [0.89, -1.08], [0.7, -1.04], [0.57, -0.86], [0.45, -0.66], [0.16, -0.59], [-0.34, -0.575], [-0.49, -0.48], [-0.55, -0.1], [-0.545, 0.42], [-0.5, 0.76]]
+        : slab
+          ? [[-0.4, 0.93], [0.02, 0.94], [0.38, 0.93], [0.56, 0.92], [0.72, 1.04], [0.85, 1.11], [0.925, 0.93], [0.86, 0.56], [0.79, 0.2], [0.72, -0.06], [0.58, -0.17], [0.3, -0.195], [-0.36, -0.195], [-0.51, -0.13], [-0.585, 0.12], [-0.585, 0.52], [-0.52, 0.84]]
+          : bass
+            ? [[-0.32, 1.5], [-0.05, 1.52], [0.19, 1.5], [0.255, 1.34], [0.3, 1.1], [0.38, 0.985], [0.52, 0.975], [0.68, 1.11], [0.81, 1.38], [0.915, 1.4], [0.92, 1.05], [0.82, 0.62], [0.785, 0.2], [0.84, -0.2], [0.945, -0.6], [0.945, -0.93], [0.81, -1.08], [0.63, -0.98], [0.52, -0.74], [0.4, -0.52], [0.1, -0.44], [-0.36, -0.41], [-0.52, -0.28], [-0.575, 0.1], [-0.56, 0.7], [-0.47, 1.22], [-0.41, 1.44]]
+            : [[0.31, 0.93], [0.5, 0.9], [0.63, 0.72], [0.74, 0.34], [0.76, -0.1], [0.72, -0.48], [0.58, -0.68], [0.45, -0.56], [0.34, -0.3], [0.315, 0.1], [0.31, 0.55]];
+    const path = smooth(shape, 8);
+    // Black shows between two layers of the laminate where the edge is cut at an angle.
+    sheet(path, 0.23, 0.338, MAT.dark, 0.006);
+    sheet(inset(path, 0.013), 0.3, 0.346, MAT.guard, 0.008);
+    const screws: Point[] =
+      id === 'doubleCut'
+        ? [[-0.47, 0.72], [-0.51, 0.1], [-0.44, -0.5], [0.42, 0.79], [0.83, 1.03], [0.78, 0.35], [0.94, -0.78], [0.68, -0.98]]
+        : slab
+          ? [[-0.47, 0.84], [-0.54, 0.3], [-0.42, -0.13], [0.86, 0.98], [0.66, -0.06]]
+          : bass
+            ? [[-0.38, 1.36], [-0.52, 0.5], [-0.42, -0.34], [0.86, 1.31], [0.77, 0.4], [0.88, -0.78], [0.68, -0.96]]
+            : [[0.42, 0.85], [0.6, -0.6]];
+    for (const [x, y] of screws) {
+      disk(x, y, 0.022, 0.35, MAT.metal, 0.01);
+      plate(x, y, 0.028, 0.005, 0.352, MAT.dark, 0.004, 0.6);
+    }
   }
 
   // Pole screws, pickup covers and mounting rings identify the electrical layout at a glance.
@@ -918,13 +1068,21 @@ export function buildShowcaseModel(model: ShowcaseModel): GuitarMesh {
       for (let i = 0; i < 6; i++) rod([(i - 2.5) * 0.112, tail], [(i - 2.5) * 0.112, bridge], 0.013, 0.434);
       for (const x of [-0.353, 0.353]) disk(x, tail, 0.043, 0.427, MAT.metal);
     } else if (!slab && !bass) {
-      rod([0.358, bridge], [0.642, -0.195], 0.027, 0.481);
-      rod([0.642, -0.195], [0.666, 0.045], 0.051, 0.485, modern ? MAT.dark : MAT.binding);
+      // The arm hangs in the lane between the pickups and the knobs, with a tip to hold.
+      const arm = curve([[0.33, bridge - 0.03], [0.45, bridge + 0.01], [0.492, bridge + 0.17], [0.488, -0.3], [0.47, 0.06]], 8);
+      sheet(ribbon(arm, arm.map(() => 0.034)), 0.47, 0.502, MAT.metal, 0.012);
+      const tip = curve([[0.473, 0.02], [0.462, 0.2], [0.452, 0.33]], 6);
+      sheet(ribbon(tip, tip.map((_, i) => 0.058 + 0.014 * Math.sin((Math.PI * i) / (tip.length - 1)))), 0.462, 0.516, modern ? MAT.dark : MAT.binding, 0.02);
     }
     // A two- or four-knob cluster leaves a separate lane for the pickup selector.
-    const knobs: Point[] = inline
+    const knobs: Point[] = slab
       ? [
-          [0.681, -0.42],
+          [0.744, -0.66],
+          [0.744, -1.02],
+        ]
+      : inline
+      ? [
+          [0.715, -0.42],
           [0.803, -0.832],
         ]
       : id === 'junior'
@@ -938,7 +1096,7 @@ export function buildShowcaseModel(model: ShowcaseModel): GuitarMesh {
             [0.478, -1.238],
             [0.831, -1.392],
           ];
-    if (slab || bass) plate(0.744, -0.67, 0.232, 1.04, 0.352, MAT.metal, 0.085);
+    if (slab) plate(0.744, -0.74, 0.236, 1.02, 0.352, MAT.metal, 0.085);
     for (const [x, y] of knobs) {
       // Fluted skirts and indexed caps give the dial a legible setting.
       const color = inline ? (slab || bass ? MAT.metal : modern ? MAT.dark : MAT.pearl) : MAT.dial;
@@ -949,8 +1107,11 @@ export function buildShowcaseModel(model: ShowcaseModel): GuitarMesh {
     }
     if (!bass && id !== 'junior') {
       if (inline) {
-        rod([0.719, -0.3], [0.668, 0.087], 0.032, 0.37, MAT.dark);
-        plate(0.692, -0.116, 0.063, 0.119, 0.448, MAT.dark, 0.09);
+        // A blade in its slot, with a cap.
+        const at = slab ? -0.36 : 0.02,
+          x = slab ? 0.744 : 0.66;
+        plate(x, at, 0.03, 0.27, 0.355, MAT.recess, 0.006);
+        plate(x, at + 0.05, 0.062, 0.1, 0.45, modern || slab ? MAT.dark : MAT.pearl, 0.09);
       } else {
         disk(-0.649, 1.073, 0.137, 0.338, MAT.binding, 0.11);
         disk(-0.649, 1.073, 0.079, 0.373, MAT.metal, 0.042);
@@ -968,7 +1129,7 @@ export function buildShowcaseModel(model: ShowcaseModel): GuitarMesh {
     for (let i = 0; i < count; i++) {
       // Bass strings are heavier, with the largest gauge always on the left.
       const offset = i / (count - 1) - 0.5,
-        radius = (bass || upright ? 0.017 : 0.0108) * (1 - (0.57 * i) / (count - 1));
+        radius = gauge(i);
       const from: Point = [offset * 0.56, bridge],
         to: Point = [offset * (nylon ? 0.42 : 0.35), nut];
       strings.push({ from, to, radius });

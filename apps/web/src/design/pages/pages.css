@@ -1,0 +1,179 @@
+/* Only on the pages gear/ and design/ and in their part of the front page. The rest is in site/assets/style.css. */
+
+/* ---------------------------------------------------------------- gear */
+.gear-row {
+  display: grid;
+  align-items: end;
+  padding-bottom: clamp(1.6rem, 4vh, 4rem);
+}
+.gear-row .gear-amp {
+  width: min(100%, 22rem);
+}
+.opening > .gear-amp {
+  align-self: end;
+  max-width: 26rem;
+  margin: 0 0 clamp(1.6rem, 4vh, 4rem);
+}
+.gear-shelf {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 2.4rem clamp(1.5rem, 4vw, 4rem);
+  margin-top: 2.6rem;
+}
+.gear-shelf figure {
+  margin: 0;
+}
+.gear-shelf .long {
+  grid-column: span 2;
+}
+.gear-shelf figcaption {
+  margin-top: 0.7rem;
+  color: var(--color-text-secondary);
+  font: 500 1.1rem/1.3 var(--roadie-hand);
+}
+.gear-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 2.4rem clamp(2rem, 6vw, 6rem);
+}
+
+/* ---------------------------------------------------------------- the design page */
+.part-body > .astryx-heading:not(:first-child) {
+  margin-top: 2.6rem;
+}
+.part-body > .astryx-heading + * {
+  margin-top: 0.6rem;
+}
+.both {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+}
+.both > .room,
+.slab {
+  padding: clamp(1.2rem, 3vw, 2.2rem);
+  background: var(--color-background-body);
+}
+.slab {
+  margin-top: 1.4rem;
+  border-radius: var(--radius-container);
+}
+.swatches {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.swatches li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 0.9rem;
+  align-items: center;
+  color: var(--color-text-secondary);
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.swatches code {
+  color: var(--color-text-primary);
+  font: 500 1rem/1.35 var(--font-family-code);
+  overflow-wrap: anywhere;
+}
+.swatch {
+  grid-row: span 2;
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid var(--color-border-emphasized);
+  border-radius: var(--radius-element);
+}
+.string-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.6rem;
+  margin: 1.8rem 0 0;
+  padding: 0;
+  font: 500 1.1rem/1 var(--roadie-hand);
+  list-style: none;
+}
+.string-colors li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.string-colors span {
+  width: 2.2rem;
+  border-radius: 50%;
+  color: var(--roadie-stage-low);
+  line-height: 2.2rem;
+  text-align: center;
+}
+.as-h1 {
+  font: 500 var(--text-heading-1-size) / var(--text-heading-1-leading) var(--font-family-heading);
+}
+.as-h3 {
+  font: 500 var(--text-heading-3-size) / var(--text-heading-3-leading) var(--font-family-heading);
+}
+.as-hand {
+  font: 500 1.25rem/1.3 var(--roadie-hand);
+  white-space: pre;
+}
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+
+/* The unit of the pedalboard, without the board around it: valves, then the knobs, and the footswitch under both. */
+.amp-front.board-unit {
+  display: grid;
+  grid-template: auto var(--tap-large) / auto minmax(0, 1fr);
+  gap: 18px 28px;
+  isolation: isolate;
+  max-width: 46rem;
+  min-height: 0;
+  padding: 26px 28px 16px;
+}
+.amp-front.board-unit::before {
+  inset: 0;
+}
+.amp-front .board-valves {
+  position: static;
+  grid-area: 1 / 1;
+  width: 96px;
+  max-width: none;
+  height: 112px;
+}
+.amp-front-knobs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 18px;
+}
+.amp-front .footswitch {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 54rem) {
+  .both {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gear-shelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 40rem) {
+  .amp-front.board-unit {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto var(--tap-large);
+    padding-inline: 18px;
+  }
+  .amp-front .footswitch {
+    grid-column: 1;
+  }
+  .amp-front .board-valves {
+    grid-area: auto;
+  }
+}

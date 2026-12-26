@@ -13,6 +13,8 @@ import { useStudio, useView } from '../../core/react';
 import { withAmp, withCab, withDirt, withMic, withMode, withMotion } from '../board/pedals';
 import { SoundEdit } from '../board/soundEdit';
 import { Button, Icon, IconButton, useReducedMotion, type IconName } from '../controls';
+import { CircuitMods, FinishPicker, inWords, SpecList, ToneBars } from '../../design/gear/facts';
+import { Room } from '../../design/Room';
 import { showroomTarget } from '../frame/state';
 import {
   ampHistoryOf,
@@ -30,6 +32,9 @@ import { bodyOutline, type ShowcaseModel } from './geometry';
 import { GUITARS, guitarPatch, previewStrum, type Finish, type Guitar, type RGB } from './guitars';
 import { ProfileStudio } from './ProfileStudio';
 import { CAMERAS, createRenderer, cssColor, type Camera } from './renderer';
+import '@astryxdesign/core/astryx.css';
+import '../../design/theme/roadie.css';
+import '../../design/gear/gear.css';
 import './showroom.css';
 
 // Narrow the embedded preset lockfile once so every card can show reproducible hashes and metrics.
@@ -568,7 +573,7 @@ export function GuitarShowroom({ onClose }: { onClose?: () => void }) {
   const stats = activeGuitar
     ? Object.entries(activeGuitar.stats)
     : activeHit?.stats
-      ? Object.entries(activeHit.stats).map(([k, v]) => [k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()), v] as const)
+      ? Object.entries(activeHit.stats).map(([key, value]) => [inWords(key), value] as const)
       : [];
   const specs = activeGuitar ? Object.entries(activeGuitar.specs) : Object.entries(activeHit?.specs ?? {});
   const ampEntry = activeHit?.kind === 'amp' ? (activeHit as AmpEntry) : undefined;
@@ -705,7 +710,7 @@ export function GuitarShowroom({ onClose }: { onClose?: () => void }) {
         />
       ) : (
         <section className="showroom-panel" aria-label="Gear details">
-          <div className="showroom-details scrolls" ref={panel}>
+          <Room on="stage" className="showroom-details scrolls" ref={panel}>
             {!activeHit ? (
               <div className="showroom-empty">
                 <h1 id={title}>{query.trim() ? 'No matching gear' : tab === 'profile' ? 'No saved profiles yet' : 'No matching gear'}</h1>
@@ -739,37 +744,7 @@ export function GuitarShowroom({ onClose }: { onClose?: () => void }) {
                   </div>
                 )}
                 {activeGuitar && (
-                  <div className="showroom-finishes" role="group" aria-label="Finish">
-                    <div>
-                      <span>Finish</span>
-                      <strong aria-live="polite">{activeFinish?.name}</strong>
-                    </div>
-                    {activeGuitar.finishes.map((color, i) => (
-                      <button
-                        type="button"
-                        key={color.name}
-                        aria-label={color.name}
-                        title={color.name}
-                        aria-pressed={swatch === i}
-                        onClick={() => setSwatch(i)}
-                      >
-                        <span
-                          style={{
-                            background:
-                              'radial-gradient(ellipse at 38% 34%, ' +
-                              cssColor(color.body, 1.32) +
-                              ', ' +
-                              cssColor(color.body) +
-                              ' 32%, ' +
-                              cssColor(color.edge) +
-                              ' 88%)',
-                          }}
-                        >
-                          {swatch === i && <Icon name="check" size={18} />}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
+                  <FinishPicker finishes={activeGuitar.finishes} chosen={Math.min(swatch, activeGuitar.finishes.length - 1)} onChoose={setSwatch} />
                 )}
                 {(('history' in activeHit && activeHit.history) || citation) && (
                   <div className="showroom-history">
@@ -781,45 +756,9 @@ export function GuitarShowroom({ onClose }: { onClose?: () => void }) {
                     )}
                   </div>
                 )}
-                {ampEntry && (
-                  <dl className="showroom-mods" aria-label="Circuit voicings">
-                    <div>
-                      <dt>Stock</dt>
-                      <dd>{ampEntry.mods.stock}</dd>
-                    </div>
-                    <div>
-                      <dt>Preamp Boost</dt>
-                      <dd>{ampEntry.mods.preampBoost}</dd>
-                    </div>
-                    <div>
-                      <dt>Hot Rod</dt>
-                      <dd>{ampEntry.mods.hotRod}</dd>
-                    </div>
-                  </dl>
-                )}
-                {stats.length > 0 && (
-                  <div className="showroom-stats" aria-label="Tone comparison" role="group">
-                    {stats.map(([name, value]) => (
-                      <div key={name}>
-                        <span>{name}</span>
-                        <span className="showroom-bar" aria-hidden="true">
-                          <i style={{ transform: 'scaleX(' + value / 100 + ')' }} />
-                        </span>
-                        <strong>{value}</strong>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {specs.length > 0 && (
-                  <dl>
-                    {specs.map(([name, value]) => (
-                      <div key={name}>
-                        <dt>{name}</dt>
-                        <dd>{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
+                {ampEntry && <CircuitMods mods={ampEntry.mods} />}
+                {stats.length > 0 && <ToneBars stats={stats} />}
+                {specs.length > 0 && <SpecList rows={specs} />}
                 {lockedHash && (
                   <div className="showroom-lock" aria-label="Reproducible specification">
                     <div>
@@ -851,7 +790,7 @@ export function GuitarShowroom({ onClose }: { onClose?: () => void }) {
                 )}
               </>
             )}
-          </div>
+          </Room>
           {activeHit && (
             <footer className="showroom-actions">
               <div role="status">{preview.error || (track === undefined ? 'Arm a track to equip.' : notice)}</div>

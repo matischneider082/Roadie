@@ -34,17 +34,17 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 // Fit the long bass neck and allow a steeper display angle on narrow stages.
 export function cameraPose(preset: Camera, nut: number, aspect: number): Pose {
   if (preset === 'headstock')
-    return { y: nut + 0.69, span: Math.max(2.58, 1.95 / aspect), roll: 0.29, yaw: 0.24, pitch: -0.14 };
+    return { y: nut + 0.84, span: Math.max(2.78, 2.1 / aspect), roll: 0.29, yaw: 0.24, pitch: -0.14 };
   if (preset === 'pickups')
     return { y: -0.085, span: Math.max(3.05, 2.94 / aspect), roll: 0.33, yaw: -0.23, pitch: 0.21 };
   // Leave space below the tail for the brushed platform.
   const roll = clamp(Math.atan(aspect) - 0.26, 0.16, 1.03),
-    length = nut + 3.72;
+    length = nut + 4.02;
   const span = Math.max(
     (length * Math.cos(roll) + 1.46 * Math.sin(roll)) / 0.91,
     (length * Math.sin(roll) + 1.75 * Math.cos(roll)) / (aspect * 0.92),
   );
-  return { y: (nut - 0.6) / 2 - 0.26, span, roll, yaw: -0.31, pitch: 0.072 };
+  return { y: (nut - 0.3) / 2 - 0.26, span, roll, yaw: -0.31, pitch: 0.072 };
 }
 
 // Compose yaw, elevation and presentation tilt once per frame, in column-major order.
@@ -337,14 +337,50 @@ function webgl(gl: WebGL2RenderingContext) {
     gl.uniform3f(u.finish, finish.metalness, finish.roughness, finish.clearcoat);
     gl.uniform1i(u.grain, ['flame', 'spruce', 'mahogany', 'ash', 'metallic', 'solid'].indexOf(finish.grain));
     gl.uniform4f(u.platter, ...f.platter);
-    gl.uniform1i(u.stage, 1);
-    gl.disable(gl.DEPTH_TEST);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // A still stands on nothing.
+    if (f.platter[2] > 0) {
+      gl.uniform1i(u.stage, 1);
+      gl.disable(gl.DEPTH_TEST);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
     gl.uniform1i(u.stage, 0);
     gl.enable(gl.DEPTH_TEST);
     gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_INT, 0);
   }
   return { draw, dispose };
+}
+
+/** How a still is taken: the neck to the right, low E on top, turned a little so that the edges catch the light. */
+export interface Still {
+  width: number;
+  height: number;
+  /** Pixels to one unit of the plan, the same for all of them, so that a bass is longer. */
+  unit: number;
+  /** The point of the plan that is in the middle. */
+  focus: number;
+  yaw?: number;
+  pitch?: number;
+}
+
+/** Draws one guitar into a canvas of its own, for the pictures of site/tools/gear.mjs. Nothing is behind it. */
+export function drawStill(id: ShowcaseModel, finish: Finish, { width, height, unit, focus, yaw = 0, pitch = 0 }: Still): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
+  if (!gl) throw new Error('A still needs WebGL 2');
+  webgl(gl).draw({
+    mesh: buildShowcaseModel(id),
+    finish,
+    elapsed: 8,
+    width,
+    height,
+    rotation: orientation(yaw, pitch, Math.PI / 2),
+    focus,
+    unit,
+    platter: [0, 0, 0, 0],
+  });
+  return canvas;
 }
 
 // Animate independently of React so drags and string motion never trigger a studio re-render.

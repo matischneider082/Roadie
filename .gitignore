@@ -3,6 +3,7 @@
 /crates/*/bindings
 node_modules
 dist
+/apps/web/dist-site
 apps/web/public/*.wasm
 apps/web/public/licences.txt
 
