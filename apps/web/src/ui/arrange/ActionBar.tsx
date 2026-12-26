@@ -105,6 +105,9 @@ function SplitAction({ region }: { region: Region }) {
 
 // ---------------------------------------------------------------- panels
 
+/** Close to the beat, and still played by somebody. */
+const FOUND_STRENGTH = 0.8;
+
 const GRIDS = [
   { value: 0, label: 'As played' },
   { value: 960, label: '1/4' },
@@ -130,9 +133,17 @@ export function TidyPanel({ region, onDone }: { region: Region; onDone: () => vo
   const set = (change: Partial<Quantize>) =>
     studio.dispatch({ type: 'quantizeRegion', region: region.id, quantize: { ...quantize, ...change } });
   const off = quantize.grid === 0;
+  /** Roadie listens to what was played, and picks the grid and the swing. */
+  const fix = () => {
+    const track = studio.view.project.tracks.find(({ regions }) => regions.some(({ id }) => id === region.id));
+    if (track) studio.dispatch({ type: 'fixTiming', track: track.id, region: region.id, strength: FOUND_STRENGTH });
+  };
   return (
     <div className="action-bar panel-bar" role="group" aria-label="Tidy timing">
       <IconButton icon="left" label="Back" edge="start" onClick={onDone} />
+      <Button className="tidy-fix" title="Find the rhythm this was played in" onClick={fix}>
+        Fix it
+      </Button>
       <Chooser label="Snap notes to" size="dense" options={GRIDS} value={quantize.grid} onChange={(grid) => set({ grid })} />
       <Slider label="Strength" value={quantize.strength} disabled={off} onChange={(strength) => set({ strength })} />
       <Slider label="Swing" value={quantize.swing} disabled={off} onChange={(swing) => set({ swing })} />

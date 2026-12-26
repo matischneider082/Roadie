@@ -2,7 +2,9 @@
 //! the same ordered AG-UI events. Neither guide matches nor model replies are executable.
 
 mod commands;
+mod effects;
 mod guide;
+mod timing;
 
 use rh_model::Action;
 use rh_session::Session;

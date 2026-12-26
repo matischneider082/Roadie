@@ -115,6 +115,15 @@ fn chords<T>(notes: &[T], tempo: f32, start: impl Fn(&T) -> Tick) -> Vec<Range<u
     out
 }
 
+/// When each chord begins, among notes that are in order.
+pub fn chord_starts(notes: &[Note], tempo: f32) -> Vec<Tick> {
+    let chords = chords(notes, tempo, |n| n.start);
+    chords
+        .iter()
+        .map(|chord| notes[chord.start].start)
+        .collect()
+}
+
 /// Tells notes that were hardly meant from the others on the same track.
 struct Touches {
     shorter: Tick,

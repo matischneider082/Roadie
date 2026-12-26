@@ -591,6 +591,19 @@ pub fn level(patch: &mut Patch) -> Result<(), String> {
     level_to(patch, house_loudness(patch.category))
 }
 
+/// Set `gain_db` so a changed sound is as loud as it was `before`: what is louder only seems better. Without sound
+/// there is nothing to compare, and it stays as it is.
+pub fn level_like(patch: &mut Patch, before: &Patch) {
+    let was = loudness_and_peak(before);
+    if was.silent() {
+        return;
+    }
+    let gain = patch.gain_db;
+    if level_to(patch, was.loudness).is_err() {
+        patch.gain_db = gain;
+    }
+}
+
 fn level_to(patch: &mut Patch, target: f32) -> Result<(), String> {
     if !patch.gain_db.is_finite() {
         patch.gain_db = 0.0;

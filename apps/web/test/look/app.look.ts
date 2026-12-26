@@ -139,6 +139,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
   it('Create keeps the ways to the rest of the app, and everything in it is large enough to touch', async () => {
     await home({ size: SMALL });
     await page.tap('.second-row [data-value=create]');
+    await page.until('document.querySelector(".create-words")');
     await page.press('Advanced');
     const small = await page.evaluate<string[]>(`[...document.querySelectorAll('.create button, .create-nav button, .create select')]
       .filter(isThere).filter((e) => { const { width, height } = e.getBoundingClientRect(); return width < 48 || height < 48; })
@@ -175,6 +176,30 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.until('document.querySelector(".roadie-button .pick").dataset.face === "rests"');
     // The next visit finds it as it was left.
     expect(await page.evaluate('[localStorage.getItem("roadie.pick-colour"), localStorage.getItem("roadie.pick-shape")]')).toEqual(['violet', 'drop']);
+  }, 30_000);
+
+  it.each(SIZES)('fixes the timing of a block from Arrange, and Undo brings it back, on the %s screen', async (_, size) => {
+    await home({ size });
+    await page.evaluate(`(() => {
+      const track = studio.view.project.tracks[0].id;
+      studio.dispatch({ type: 'addRegion', track, start: 0, len: 15360 });
+      const region = studio.view.project.tracks[0].regions[0].id;
+      const loose = [0, 55, -48, 20, 61, -35, 44, -52];
+      for (let i = 0; i < 24; i++) studio.dispatch({ type: 'addNote', region, note: { key: 60, vel: 90, start: Math.max(0, i * 640 + loose[i % 8]), len: 200, string: 0 } });
+      studio.dispatch({ type: 'endGesture' });
+    })()`);
+    const grid = () => page.evaluate('studio.view.project.tracks[0].regions[0].quantize.grid');
+    await showView(page, 'arrange');
+    await page.until('document.querySelector(".track")');
+    await page.evaluate(`import('/src/ui/selection.ts').then((m) => m.setSelection({ region: studio.view.project.tracks[0].regions[0].id }))`);
+    await page.until('document.querySelector(".action-bar")');
+    await page.press('Tidy timing');
+    await page.press('Fix it');
+    // Every second triplet.
+    expect(await grid()).toBe(320);
+    expect(await page.text('.panel-bar [data-value="320"]')).toBe('1/8 triplet');
+    await page.tap('[aria-label^="Undo"]');
+    expect(await grid()).toBe(0);
   }, 30_000);
 
   it('records a looping GIF of the keys without opening an input device', async () => {

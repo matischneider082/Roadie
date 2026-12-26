@@ -18,8 +18,9 @@ const draft = createStore('');
 const starters = [
   ['How do I loop?', 'Find the steps in the guide'],
   ['Play backing', 'Cue your drums or add eight bars'],
+  ['Fix my timing', 'Finds the rhythm you played in, and keeps your playing'],
+  ['Warm tape echo with a little spring reverb', 'Describe an effect and it is built on the pedalboard'],
   ['Check my mix', 'Find muted tracks and solos'],
-  ['More space', 'Raise reverb on the selected track'],
 ] as const;
 
 export function Roadie() {

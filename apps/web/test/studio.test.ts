@@ -430,6 +430,31 @@ describe('a song the page did not survive', () => {
 });
 
 describe('local Roadie', () => {
+  test('fixes loose playing without losing it, and builds an effect from words', async () => {
+    await started();
+    const track = firstTrack().id;
+    studio.dispatch({ type: 'addRegion', track, start: 0, len: 15_360 });
+    const region = firstTrack().regions[0]!.id;
+    const loose = [0, 55, -48, 20, 61, -35, 44, -52];
+    for (let i = 0; i < 32; i++) {
+      const start = Math.max(0, i * 480 + loose[i % 8]!);
+      studio.dispatch({ type: 'addNote', region, note: { key: 60, vel: 90, start, len: 200, string: 0 } });
+    }
+    const played = firstTrack().regions[0]!.notes;
+    const say = (run: number, request: string) => studio.roadie(run, request).flatMap((e) => (e.type === 'TOOL_CALL_RESULT' ? [e.content] : [])).join();
+    expect(say(1, 'Fix my timing')).toContain('eighths in 1 block');
+    expect(firstTrack().regions[0]).toMatchObject({ quantize: { grid: 480, swing: 0 }, notes: played });
+    // What the button in Tidy timing sends.
+    studio.dispatch({ type: 'fixTiming', track, region, strength: 0 });
+    expect(firstTrack().regions[0]!.quantize.grid).toBe(0);
+
+    expect(say(2, 'Build an effect: reverse echo and heavy fuzz')).toContain('Reverse echo');
+    expect(firstTrack().patch).toMatchObject({ dirt: { kind: 'fuzz' }, shape: { echoKind: 'reverse' } });
+    await settle();
+    studio.dispatch({ type: 'playStop' });
+    await settle();
+    expect(await FakeContext.last.render(1)).toBeGreaterThan(0.01);
+  });
   test('runs without a designer and reports tool results from the actual engine path', async () => {
     await started();
     const before = studio.view;
