@@ -1,10 +1,27 @@
 # Let an AI app do it
 
-If you already use Claude, Claude Code, Antigravity, Cursor or VS Code, they can reach the Roadie app. Then you ask there: "make my sound smokier", "add a slow drummer", "put my recording on time". No key is needed.
+Ask your AI app to make a sound warmer, add a bass part from a tab or play the song.
+Choose the connection for the player you are using.
 
-This works with the app only, not with the browser version.
+## Control the open web song
 
-## Set it up
+1. Open the [self-hosted Roadie player](../../services/tones/README.md) at `/app/` and start sound.
+   Connect your AI app to the same server’s `/mcp` endpoint using its private bearer token.
+   Keep the token in the AI app’s connection settings.
+2. Open the song you want, click its name and choose **Enable live MCP**. The song button
+   shows **MCP live** and a six-character code.
+3. Tell the AI app the code. Try “On my live tab, turn the guitar tone down to 35,
+   pan it 15 left, then play it.” You see the edits in the player and hear playback there.
+4. Use **Undo** in the player to revert a change. Choose **Song → Disconnect MCP** to end
+   access. Switching songs, reloading or losing the connection also ends access.
+
+Anyone with the server token can inspect this song and edit it while connected.
+Edits autosave in this browser. The AI app can read requested tracks and notes, change
+sounds, mix and tempo, add tracks, select the instrument and start or stop playback.
+Recording stays under your control. Remote changes pause while you record.
+See the [live tools and examples](../../services/tones/workflows.md#control-an-open-web-song).
+
+## Connect the desktop app
 
 1. In the Play view tap **Ask for a sound**, then open the list of services and choose **Connect an AI app**.
 2. Switch on **Let AI apps change my sounds and notes**. It is off until you do.
@@ -15,7 +32,7 @@ We have connected Claude Code ourselves. The steps for the other apps follow the
 
 The page shows who is connected and what they last did, and Roadie says so on the screen each time something changes.
 
-## What an AI app can do
+## What an AI app can do on the desktop
 
 - See the tracks and sounds of the open song, and read the notes on a track.
 - Change a sound, the tempo and the drummer.
@@ -46,7 +63,7 @@ Record something first. Then ask in your own words:
 
 We have tried this with made-up recordings, and with one recording from a real guitar.
 
-## What it cannot do
+## Limits of the local desktop connection
 
 - See your files, your other songs or your keys.
 - Undo your work. It can take back only its own changes.

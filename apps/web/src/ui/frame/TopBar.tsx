@@ -1,5 +1,5 @@
 import { isSilent } from '../../core/jam';
-import { useJam, useStudio, useView } from '../../core/react';
+import { useLivePlayer, useJam, useStudio, useView } from '../../core/react';
 import { Button, IconButton } from '../controls';
 import { Master } from './Master';
 import { Position } from './Position';
@@ -38,18 +38,22 @@ function HostsSong({ host }: { host: string | null }) {
 }
 
 function SongButton() {
+  const live = useLivePlayer();
   const name = useView((view) => view.project.name);
   const isOpen = sheet.use() === 'songs';
+  const connection = live?.status === 'live' ? 'MCP live · ' + live.project.slice(-6)
+    : live?.status === 'lost' ? 'MCP disconnected' : null;
   return (
     <button
       type="button"
       className="song song-button"
       aria-label={`Song: ${name}. Open, save and export.`}
+      aria-description={connection ?? undefined}
       aria-expanded={isOpen}
       onClick={() => sheet.set(isOpen ? null : 'songs')}
     >
       <b>{name}</b>
-      <small>In this browser</small>
+      <small>{connection ?? 'In this browser'}</small>
     </button>
   );
 }

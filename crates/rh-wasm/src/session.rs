@@ -77,6 +77,38 @@ pub extern "C" fn rh_session_dispatch(handle: u32, len: usize) -> i32 {
     })
 }
 
+/// Expected transport state includes commands that have not reached the worklet yet.
+#[no_mangle]
+pub extern "C" fn rh_session_transport(handle: u32) -> i32 {
+    reply(|out| {
+        with_session(handle, |host| {
+            let session = &host.session;
+            serde_json::to_writer(out, &(session.transport_position(), session.is_recording()))
+                .map_err(text)
+        })
+    })
+}
+
+/// Validate a single live tool operation against this tab, without changing its document.
+#[no_mangle]
+pub extern "C" fn rh_session_live_plan(handle: u32, len: usize) -> i32 {
+    reply(|out| {
+        let op = json_input(len)?;
+        with_session(handle, |host| {
+            let plan = rh_ai::arrange::plan(&host.session, op)?;
+            serde_json::to_writer(out, &plan).map_err(text)
+        })
+    })
+}
+
+/// Apply the edits produced by live_plan, after the page has measured any new sound.
+#[no_mangle]
+pub extern "C" fn rh_session_live_apply(handle: u32, len: usize) -> i32 {
+    session_reply(handle, |session| {
+        Ok(session.apply_edits("MCP", json_input(len)?))
+    })
+}
+
 /// Input: JSON array of `EngineEvent`, as written by `rh_engine_events`. Session reply.
 #[no_mangle]
 pub extern "C" fn rh_session_events(handle: u32, len: usize) -> i32 {

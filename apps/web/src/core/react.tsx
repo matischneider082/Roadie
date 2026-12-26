@@ -71,6 +71,11 @@ export function useAudio(): AudioState {
   return useSyncExternalStore(studio.subscribe, () => studio.audio);
 }
 
+export function useLivePlayer() {
+  const studio = useStudio();
+  return useSyncExternalStore(studio.subscribe, () => studio.live?.state ?? null);
+}
+
 export function useLink(): MidiLink {
   const studio = useStudio();
   return useSyncExternalStore(studio.subscribe, () => studio.link);

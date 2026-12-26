@@ -125,6 +125,11 @@ impl Transport {
 }
 
 impl Session {
+    /// Include commands in flight so rapid play and stop requests stay idempotent.
+    pub fn transport_position(&self) -> (TransportState, Tick) {
+        (self.transport.state, self.transport.tick())
+    }
+
     pub(crate) fn play_stop(&mut self) -> Vec<EngineCmd> {
         if self.transport.state != TransportState::Stopped {
             return self.stop_at(self.transport.origin);

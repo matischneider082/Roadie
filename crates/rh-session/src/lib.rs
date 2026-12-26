@@ -152,6 +152,41 @@ impl Session {
         cmds
     }
 
+    /// Apply one remote document edit, including compound changes like a patch and a mix.
+    /// No intermediate state reaches the engine or history, and the player keeps their instrument.
+    pub fn apply_edits(&mut self, author: &str, actions: Vec<Action>) -> Vec<EngineCmd> {
+        self.view.notice = None;
+        if self.is_recording() {
+            self.view.notice = Some("Finish recording before editing remotely.".into());
+            return vec![];
+        }
+        let mut label = None;
+        for action in actions {
+            match edit::apply(
+                &mut self.view.project,
+                action,
+                self.view.armed,
+                &self.view.my_sounds,
+            ) {
+                Ok(done) => label = Some(done.label),
+                // One field of a compound edit may already have its requested value.
+                Err(edit::Refusal::Ignored) => (),
+                Err(edit::Refusal::Because(reason)) => {
+                    self.view.project = self.history.now().restore();
+                    self.view.notice = Some(reason);
+                    return vec![];
+                }
+            }
+        }
+        let Some(label) = label else { return vec![] };
+        self.author = Some(repair::name(author, "A guest"));
+        self.history.end_gesture();
+        let cmds = self.commit(label, None, None);
+        self.author = None;
+        self.refresh();
+        cmds
+    }
+
     /// Give somebody who has joined a live session a track of their own. It carries their name and
     /// plays the sound with this id, or the first one if there is no such sound. The guitar stays
     /// where it is. `Err` says in plain words why there is no track.

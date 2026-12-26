@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useStudio, useView } from '../../core/react';
+import { useLivePlayer, useStudio, useView } from '../../core/react';
 import type { Template } from '../../core/model';
 import type { SavedSong } from '../../core/studio';
 import { Button, IconButton, Row, Sheet, useDraft } from '../controls';
@@ -19,12 +19,37 @@ export function SongsSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Song" side="left" onClose={onClose}>
       <SongName />
+      <LiveControl />
       <Files onOpened={onClose} />
       <NewSong onDone={onClose} />
       <SavedSongs onOpened={onClose} />
       <Shortcuts />
       <AboutSounds />
     </Sheet>
+  );
+}
+
+function LiveControl() {
+  const { live } = useStudio();
+  const state = useLivePlayer();
+  if (!live || !state) return null;
+  const enabled = state.status === 'connecting' || state.status === 'live';
+  return (
+    <section>
+      <h3>Live MCP access</h3>
+      <p className="hint">
+        Allow AI apps connected to this Roadie server to read and edit this song and control playback.
+        Access ends when you switch songs or close this tab.
+      </p>
+      <p role="status">
+        {state.status === 'connecting' && 'Connecting…'}
+        {state.status === 'live' && <>Connected · Tab code <b>{state.project.slice(-6)}</b></>}
+        {state.status === 'lost' && 'Disconnected. Enable again to reconnect to the Roadie server.'}
+      </p>
+      <Button onClick={() => enabled ? live.disconnect() : live.connect()}>
+        {enabled ? 'Disconnect MCP' : 'Enable live MCP'}
+      </Button>
+    </section>
   );
 }
 

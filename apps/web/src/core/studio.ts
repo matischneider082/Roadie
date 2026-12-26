@@ -33,6 +33,7 @@
  * `view`, `link` and `audio` are replaced when they change and never mutated, and unchanged tracks,
  * regions and notes keep their identity. `status` is one object, mutated in place.
  */
+import { LivePlayer } from './live';
 import { AudioHost, type AudioState } from './audio';
 import { download, fileName } from './download';
 import { Library } from './library';
@@ -94,6 +95,7 @@ export class Studio {
   /** Its `state` changes tell `subscribe` too. */
   readonly tuner: TunerHost;
   readonly ai: Ai;
+  readonly live: LivePlayer | null;
   /** Null, unless this page was opened through somebody's invitation. */
   readonly jam: Jam | null = null;
   /**
@@ -139,6 +141,10 @@ export class Studio {
   private constructor(module: WebAssembly.Module) {
     this.#module = module;
     this.#session = new SessionCore(module);
+    this.live = globalThis.location?.pathname.startsWith('/app/') ? new LivePlayer(
+      this, module, () => this.#session, (actions) => this.#update((session) => session.applyEdits(actions)),
+      () => this.#changed(),
+    ) : null;
     this.#settings = this.#session.settingsJson();
     this.view = this.#session.view;
     this.catalog = this.#session.catalog();
@@ -181,6 +187,7 @@ export class Studio {
     });
     document.addEventListener('visibilitychange', this.#saveWhenHidden);
     window.addEventListener('pagehide', this.#saveNow);
+    if (this.live) window.addEventListener('pagehide', this.live.disconnect);
   }
 
   // ------------------------------------------------------------------ state
@@ -386,6 +393,10 @@ export class Studio {
   async dispose(): Promise<void> {
     document.removeEventListener('visibilitychange', this.#saveWhenHidden);
     window.removeEventListener('pagehide', this.#saveNow);
+    if (this.live) {
+      window.removeEventListener('pagehide', this.live.disconnect);
+      this.live.disconnect();
+    }
     this.#opening.dispose();
     this.stopDemo();
     this.tuner.dispose();
@@ -407,6 +418,7 @@ export class Studio {
     const { revision } = this.view;
     this.#update((session) => session.dispatch(action));
     if (!replacesSong || this.view.revision === revision) return;
+    this.live?.disconnect();
     this.#library.startNew(songId);
     this.heldBack = null;
     if (!songId) this.#opening.begin(this.#library.current);
@@ -466,6 +478,7 @@ export class Studio {
   }
 
   #recover(): void {
+    this.live?.disconnect();
     const song = JSON.stringify(this.view.project);
     this.#session = this.#rebuild(song) ?? new SessionCore(this.#module);
     this.view = this.#session.view;

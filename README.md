@@ -59,8 +59,9 @@ npm run dev
 
 The recorded instruments are too large for the repository. Without them, modelled ones play in their place. [Build from source](docs/develop/build-from-source.md) says how to get them, and has the details.
 
-Use [Roadie MCP](services/tones/workflows.md) to turn guitar or bass tabs into tracks, shape
-their sounds, preview a mix and open a copy in the player. The [self-hosting guide](services/tones/README.md)
+In the self-hosted web player, choose **Song → Enable live MCP** to let an AI app edit the
+open song, turn guitar or bass tabs into tracks, shape sounds and control playback.
+[Roadie MCP](services/tones/workflows.md) also supports saved server arrangements. The [self-hosting guide](services/tones/README.md)
 covers the private FastMCP container and Tailscale Serve.
 
 ## Take part

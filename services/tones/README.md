@@ -9,9 +9,10 @@ note editing and export. MCP clients can read the same guide at `roadie://guide/
 and pick the `arrange_tab` or `shape_track` prompt.
 
 Server arrangements live in the mounted project directory. They work without a running desktop.
-The web player keeps its own songs on the player's device. A one-use link lets the player
-import a separate copy. Opening the web player gives the server no access to browser songs.
-The optional native relay controls a running Linux desktop session.
+The web player keeps songs on the player’s device. Choose **Song → Enable live MCP** to give
+authenticated clients access to the current song. Match its tab code in `list_web_sessions`,
+then use `get_project` and the [live tools](workflows.md#control-an-open-web-song). This works
+with the base image. The optional native relay controls a separate Linux desktop session.
 
 ## Connect privately
 
@@ -25,7 +26,8 @@ tailscale serve --bg --https=9443 http://127.0.0.1:8765
 ```
 
 Use the HTTPS origin printed by Serve for `ROADIE_PUBLIC_URL` before starting the container
-so the tool can give the player clickable import links. If omitted, links use a relative path.
+so WebSocket origin checks use the external HTTPS URL and import links work across devices.
+When running directly on loopback, omit it to check against the direct HTTP host and use relative links.
 Set this to a trusted origin only. The server never guesses it from forwarded host headers.
 Use the same origin for the browser and MCP client.
 
@@ -34,6 +36,7 @@ Use the same origin for the browser and MCP client.
 | `/app/` | Web player | Anyone who can reach the service |
 | `/healthz` | Revision and counts | Anyone who can reach the service |
 | `/mcp` | Streamable HTTP | Private bearer token |
+| `/live` | WebSocket for one opted-in player | Same-origin tab, answers only its own requests |
 | `/project-import` | POST one revision into the player | Single-use import credential |
 
 Keep the port private. Serve manages HTTPS. No client CA or SSH tunnel is needed. Restrict
@@ -124,8 +127,8 @@ less isolation than Docker. Use it only for a trusted image in a private account
 
 ## Storage and operations
 
-The operator token grants full access to this single-user library and any enabled desktop
-relay. Anyone with an import link and network access can redeem it once. Keep links private.
+The operator token grants full access to this single-user library, connected web songs and any
+enabled desktop relay. Anyone with an import link and network access can redeem it once. Keep links private.
 The browser removes the credential from the address and sends it in a same-origin request
 header only after confirmation. Avoid logging request headers, bodies or tool results.
 
@@ -135,10 +138,29 @@ stores its current document and one previous version in `projects.sqlite3`. Use 
 backup API or stop the service before copying the directory. Keep this database on local
 storage. Separate hosts have independent libraries. Retain the same mount on image upgrades.
 
+### Live web sessions
+
+Keep one ASGI worker per instance. The web player and MCP client must reach the same process.
+Forward WebSocket upgrades for `/live` and preserve the browser’s Origin. Tailscale Serve handles
+both. The server checks that Origin against `ROADIE_PUBLIC_URL` when configured. The web page
+never needs the operator token. The origin check prevents cross-site browser connections.
+It cannot identify a non-browser client, so match the code shown in the intended tab before
+sending edits or private music.
+
+The relay assigns a fresh random id on every connection and accepts only replies correlated to
+a pending call on that socket. It supports up to 32 tabs, one outstanding request per tab,
+512 KiB per message and a 15-second timeout. No command queue survives a disconnect or restart.
+If a confirmation is lost, read the song again before retrying. A browser edit can succeed even
+if the reply is lost. A sleeping device may need to reconnect.
+
 ## Architecture and checks
 
 - `server.py` authenticates the Streamable HTTP endpoint and mounts the catalogue, server
   projects and optional native proxy. The web player uses cross-origin isolation for audio.
+- `live.py` routes web calls. [LivePlayer](../../apps/web/src/core/live.ts) checks the revision
+  again after sound measurement. The [shared Rust code](../../crates/rh-ai/src/arrange.rs)
+  validates tool operations against the current session. The player applies all fields in one
+  undo step through its normal engine and autosave path. The relay stores no song document.
 - `catalog.py` handles read-only search, recording evidence and matched previews.
   `tabs.py` parses bounded inline tab text. `projects.py` defines validated tool inputs,
   structured project results, prompts and the guide. `storage.py` compares revisions inside
@@ -153,12 +175,15 @@ storage. Separate hosts have independent libraries. Retain the same mount on ima
   and revision checks enforce access and editing boundaries.
 
 From the repository root, run the isolated edit suite after building the worker. The second
-suite uses a running server and checks discovery, authentication, docs, previews and web assets
-without writing any projects. `ROADIE_URL` defaults to the local service.
+suite uses a running server and checks discovery, authentication, docs, previews, web assets
+and isolated WebSocket routing using disposable tabs. Set `ROADIE_URL` to the configured
+public origin when testing behind Serve. It defaults to loopback. The web tests exercise the
+Rust session, undo, playback, recording protection and local persistence.
 
 ```sh
 cargo build --release --locked -p rh-ai --bin roadie-tones
 uv run --project services/tones --locked python services/tones/test_projects.py
 export ROADIE_TOKEN_FILE="$HOME/.config/roadie-tones/token"
 uv run --project services/tones --locked python services/tones/test_server.py
+(cd apps/web && npm run wasm && npm test -- test/live.test.ts)
 ```

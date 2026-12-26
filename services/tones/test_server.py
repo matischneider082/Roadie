@@ -1,6 +1,8 @@
 """Exercise the deployed image or a locally started server, including the real MCP handshake."""
 
+import asyncio
 import base64
+import json
 import os
 import unittest
 import wave
@@ -9,6 +11,8 @@ from pathlib import Path
 
 import httpx2 as httpx
 from fastmcp import Client
+from websockets.asyncio.client import connect
+from websockets.exceptions import InvalidStatus
 
 URL = os.environ.get("ROADIE_URL", "http://127.0.0.1:8765").rstrip("/")
 
@@ -29,6 +33,88 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             httpx.get(f"{URL}/app/instruments/unknown.rhpack").status_code, 404
         )
 
+    async def test_live_routing(self):
+        """Only answer requests to our disposable tab. Never inspect other players' songs."""
+        endpoint = URL.replace("http", "ws", 1) + "/live"
+        token = Path(os.environ["ROADIE_TOKEN_FILE"]).read_text().strip()
+        for origin in [None, "https://unrelated.invalid"]:
+            with self.assertRaises(InvalidStatus):
+                async with connect(endpoint, origin=origin):
+                    self.fail("Unexpected WebSocket origin accepted")
+        async with (
+            Client(URL + "/mcp", auth=token, timeout=20) as client,
+            connect(endpoint, origin=URL) as one,
+            connect(endpoint, origin=URL) as two,
+        ):
+            project = json.loads(await one.recv())["project"]
+            other = json.loads(await two.recv())["project"]
+            self.assertNotEqual(project, other)
+            listed = await client.call_tool("list_web_sessions", {})
+            self.assertIn(
+                {"project": project, "code": project[-6:]},
+                listed.structured_content["sessions"],
+            )
+            request = asyncio.create_task(
+                client.call_tool("get_project", {"project": project})
+            )
+            command = json.loads(await asyncio.wait_for(one.recv(), 5))
+            self.assertEqual(command["op"], "get")
+            # Even with a known call id the other tab cannot answer it.
+            await two.send(json.dumps({"id": command["id"], "error": "Wrong tab"}))
+            await one.send(json.dumps({"id": "stale", "error": "Stale reply"}))
+            overlap = await client.call_tool(
+                "get_project", {"project": project}, raise_on_error=False
+            )
+            self.assertTrue(overlap.is_error)
+            await one.send(
+                json.dumps(
+                    {
+                        "id": command["id"],
+                        "data": {
+                            "project": other,
+                            "revision": 7,
+                            "name": "In the browser",
+                            "bpm": 99,
+                            "tracks": [],
+                            "can_undo": False,
+                            "warnings": [],
+                            "live": {
+                                "armed": None,
+                                "transport": "stopped",
+                                "audio": "off",
+                                "tick": 0,
+                                "meter": "4/4",
+                                "demo": False,
+                            },
+                        },
+                    }
+                )
+            )
+            result = (await request).structured_content
+            self.assertEqual(result["project"], project)
+            self.assertEqual(result["revision"], 7)
+            request = asyncio.create_task(
+                client.call_tool(
+                    "set_project_tempo",
+                    {
+                        "project": project,
+                        "revision": 7,
+                        "bpm": 104,
+                    },
+                    raise_on_error=False,
+                )
+            )
+            command = json.loads(await asyncio.wait_for(one.recv(), 5))
+            self.assertEqual(
+                (command["op"], command["revision"], command["bpm"]), ("tempo", 7, 104)
+            )
+            await one.close()
+            self.assertTrue((await request).is_error)
+            stale = await client.call_tool(
+                "get_project", {"project": project}, raise_on_error=False
+            )
+            self.assertTrue(stale.is_error)
+
     async def test_tools(self):
         endpoint = f"{URL}/mcp"
         token = Path(os.environ["ROADIE_TOKEN_FILE"]).read_text().strip()
@@ -42,6 +128,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             for name in (
                 "search_songs",
                 "search_presets",
+                "list_web_sessions",
                 "read_tab",
                 "read_track",
                 "preview_project",
@@ -50,6 +137,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(schema[name].annotations.read_only_hint)
                 self.assertFalse(schema[name].annotations.open_world_hint)
             for name in (
+                "web_transport",
                 "create_project",
                 "create_track",
                 "edit_track",

@@ -494,3 +494,24 @@ fn a_guests_new_track_leaves_the_guitar_with_the_host() {
     assert!(why.contains("16 tracks"), "{why}");
     p.books.check(&p.s);
 }
+
+#[test]
+fn a_refused_remote_edit_leaves_the_whole_song_and_history_alone() {
+    let mut p = Player::new(Template::JustPlay);
+    let before = p.s.to_json();
+    let revision = p.s.view().revision;
+    let commands = p.s.apply_edits(
+        "MCP",
+        vec![
+            Action::SetTempo { bpm: 73.0 },
+            Action::AddTrack {
+                preset: "missing-sound".into(),
+            },
+        ],
+    );
+    assert!(commands.is_empty());
+    assert!(p.s.view().notice.is_some());
+    assert_eq!(p.s.to_json(), before);
+    assert_eq!(p.s.view().revision, revision);
+    assert!(!p.s.view().can_undo);
+}

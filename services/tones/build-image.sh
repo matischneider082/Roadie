@@ -26,7 +26,7 @@ while read -r sum file; do
   [[ $sum == '#' ]] || install -m 0644 "assets/instruments/$file" "$root/opt/roadie/instruments/"
 done < assets/instruments/SHA256SUMS
 install -m 0644 assets/instruments/{CREDITS.md,SHA256SUMS} "$root/opt/roadie/instruments/"
-install -m 0644 services/tones/{server.py,catalog.py,projects.py,storage.py,tabs.py,worker.py,workflows.md,references.json} LICENSE THIRD_PARTY.md "$root/opt/roadie/"
+install -m 0644 services/tones/{server.py,live.py,catalog.py,projects.py,storage.py,tabs.py,worker.py,workflows.md,references.json} LICENSE THIRD_PARTY.md "$root/opt/roadie/"
 cp -R apps/web/dist "$root/opt/roadie/web"
 for bin in roadie-tones roadie-mcp; do
   strip -o "$root/usr/local/bin/$bin" "target/release/$bin"

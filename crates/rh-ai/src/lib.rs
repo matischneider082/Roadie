@@ -38,6 +38,7 @@
 //! };
 //! ```
 
+pub mod arrange;
 mod format;
 pub mod job;
 pub mod listen;

@@ -93,6 +93,7 @@ export class GuestStudio implements StudioShape {
   jam: Jam;
   readonly tuner: TunerHost;
   readonly ai: Ai;
+  readonly live = null;
 
   #module: WebAssembly.Module;
   /** Turns songs into commands, names chords, and knows this guest's guitar. Its own song is of no interest. */

@@ -35,7 +35,7 @@ export function ServicesPage({ designer }: { designer: DesignerState }) {
         })}
         <li>
           <Row
-            detail="Let Claude Desktop and others change your sounds. Only in the desktop version."
+            detail="Let an AI app edit sounds and tracks in the web player or desktop app."
             end={<Icon name="right" size={18} />}
             onClick={() => askPage.set('apps')}
           >

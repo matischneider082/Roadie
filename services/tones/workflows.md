@@ -1,7 +1,7 @@
 # Make music with Roadie MCP
 
-Try “Turn this tab into a clean guitar track at 92 BPM, add an original bass part, then
-let me hear the first two bars and open a copy in Roadie.” Paste your tab with the request.
+Try “In my live Roadie tab, turn this tab into a clean guitar track, add an original bass
+part, set the tempo to 92 BPM and play it.” Include the tab code and tablature.
 The prompts `arrange_tab` and `shape_track` guide clients that support MCP prompts.
 This guide is also available at `roadie://guide/workflows`.
 
@@ -10,7 +10,8 @@ This guide is also available at `roadie://guide/workflows`.
 | Destination | Start here | What changes |
 |---|---|---|
 | Server arrangement | `list_projects` and `get_project`, or `create_project` | A saved project on the server, available across MCP connections |
-| Web player | `open_in_roadie` for a project revision | A separate song in the browser after the player chooses **Open a copy** |
+| Open web song | `list_web_sessions` and `get_project` | The actual song and playback in a connected tab |
+| Optional import | `open_in_roadie` for a project revision | A separate song in the browser after the player chooses **Open a copy** |
 | Native Roadie | `get_studio` with the desktop relay enabled | The live desktop session, only while the player allows it |
 | Just a sound | `search_songs` or `search_presets` | Nothing until the player imports a file or chooses a track |
 
@@ -19,6 +20,37 @@ owner. A track id belongs to one project. A desktop track with the same number i
 A server project starts at revision 1. Pass the latest returned revision to every edit.
 After a conflict, call `get_project` and inspect the affected track again. If a creation call
 lost its response, check the list before retrying.
+
+## Control an open web song
+
+1. In the self-hosted player, start sound, click the song name and choose **Enable live MCP**.
+   Keep the tab open. The code beside **MCP live** identifies it.
+2. Call `list_web_sessions`. Match the player’s code to the returned `code` and use the full
+   `web-…` project id in subsequent calls. If no tab matches, ask the player to connect.
+   Never guess between tabs, switch to the desktop or create a copy on a failed live call.
+3. Call `get_project` for the current revision, tracks, meter, armed track and playback state.
+   Read a track with `read_track` before adjusting it. Manual edits are visible on the next read.
+4. Use `create_track`, `edit_track`, `edit_track_notes` and `set_project_tempo` with that id
+   and the latest revision. For instance, after reading track 3 and revision 9, call `edit_track`
+   with the following arguments, replacing the example id and numbers.
+
+```json
+{"project":"web-0123456789abcdef01234567","revision":9,"track":3,"change":{"macros":{"tone":35}},"pan":-15}
+```
+
+5. Use `web_transport` with the same project and latest revision. Action `arm` takes a track id
+   and selects it for playing. Adding a track leaves the current instrument selected.
+   Actions `demo`, `play`, `stop` and `rewind` take no track. Demo auditions the selected sound.
+   Play and demo use the player’s speakers, so only use them when requested.
+
+Each edit autosaves in the browser and appears as one **Undo** step. `undo_project_edit` can
+revert the last MCP edit while `can_undo` remains true. Local changes take priority. Calls
+that would change the song or playback during recording are refused. A stale revision requires
+a fresh read. Disconnecting, switching songs or reloading revokes the id. Reconnect from Song.
+
+The examples below use a saved arrangement. For live work, skip `create_project` and substitute
+the open song’s id, revision and track ids. Use the web player for playback and export.
+`preview_project`, `export_project` and `open_in_roadie` take saved server ids only.
 
 ## Turn a tab into a song
 

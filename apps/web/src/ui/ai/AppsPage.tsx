@@ -1,11 +1,19 @@
-/** AI apps cannot reach a web page. The desktop version has the switch and the steps; these are its words for them. */
+import { useStudio } from '../../core/react';
+
 export function AppsPage() {
+  const { live } = useStudio();
   return (
     <div className="ask-page scrolls">
-      <p>
-        AI apps such as Claude Desktop or Claude Code can make and change sounds for you while you talk to them. They can
-        only reach the desktop version of Roadie, because other programs have no way into a web page.
-      </p>
+      <h3>Control a web song with MCP</h3>
+      {live ? (
+        <>
+          <p>Connect your AI app to <code>{location.origin}/mcp</code> with the server’s private token.</p>
+          <p>Open Song and choose Enable live MCP. Tell your AI app the tab code to work on this song.
+            You can undo an edit here or disconnect in Song at any time.</p>
+        </>
+      ) : (
+        <p>Open the web player on your Roadie MCP server and choose Song → Enable live MCP.</p>
+      )}
       <h3>In the desktop version</h3>
       <ol className="ask-steps">
         <li>Open Ask for a sound, and choose Connect an AI app at the end of the list of services.</li>

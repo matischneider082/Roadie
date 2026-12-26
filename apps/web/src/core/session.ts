@@ -2,7 +2,7 @@
  * The document layer (`rh-session`) running in WebAssembly, with typed inputs and outputs.
  * Knows nothing about audio, storage or the page: `studio.ts` connects it to those.
  */
-import type { Action, Catalog, Patch, SessionView } from './model';
+import type { Action, Catalog, Patch, SessionView, TransportState } from './model';
 import type { Lesson, Study } from './harmony';
 import { STATUS_LEN } from './status';
 import { applyDelta, type ViewDelta } from './view';
@@ -41,6 +41,23 @@ export class SessionCore {
     }
     this.#session = this.core.call((fn) => fn.rh_session_new());
     this.fullSync();
+  }
+
+  livePlan(operation: object) {
+    return this.core.json<{ data: object } | { actions: Action[]; level: boolean }>(
+      (fn) => fn.rh_session_live_plan(this.#session, this.core.inputJson(operation)),
+    );
+  }
+
+  transport() {
+    const [[state, tick], recording] = this.core.json<[[TransportState, number], boolean]>(
+      (fn) => fn.rh_session_transport(this.#session),
+    );
+    return { state, tick, recording };
+  }
+
+  applyEdits(actions: Action[]): Bytes | null {
+    return this.#update((fn) => fn.rh_session_live_apply(this.#session, this.core.inputJson(actions)));
   }
 
   // Each of these returns commands to pass on to the engine, already encoded, or null.

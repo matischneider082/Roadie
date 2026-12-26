@@ -11,10 +11,12 @@ from fastmcp.client.transports import StdioTransport
 from fastmcp.server import create_proxy
 from fastmcp.server.auth import AccessToken, TokenVerifier
 from starlette.responses import JSONResponse, RedirectResponse
+from starlette.routing import WebSocketRoute
 from starlette.staticfiles import StaticFiles
 
+import live
 from catalog import PARTS, RECORDS, catalog
-from projects import projects, redeem
+from projects import ORIGIN, projects, redeem
 from worker import PACKS, REVISION, ROOT
 
 WEB = Path(os.getenv("ROADIE_WEB", ROOT / "apps/web/dist"))
@@ -57,6 +59,9 @@ mcp = FastMCP(
     mask_error_details=True,
     on_duplicate="error",
     instructions=(
+        "For live web control use list_web_sessions then get_project with the selected web- id. "
+        "Match the code displayed in Song. Use that id directly for edits and web_transport. "
+        "If disconnected ask the player to enable live MCP in Song. Never substitute a copy or another session. "
         "Use create_project or get_project for saved server arrangements. Search presets or song tones, "
         "read_tab, then create_track. Inspect read_track before editing. Use the latest revision on each write. "
         "Preview privately, then offer open_in_roadie for a browser copy. See roadie://guide/workflows. "
@@ -103,9 +108,14 @@ class PlayerFiles(StaticFiles):
         return response
 
 
+async def live_socket(socket):
+    await live.connect(socket, ORIGIN)
+
+
 def application():
     app = mcp.http_app(path="/mcp", stateless_http=True)
     if WEB.is_dir():
+        app.router.routes.insert(0, WebSocketRoute("/live", live_socket))
         app.mount("/app/instruments", PlayerFiles(directory=PACKS))
         app.mount("/app", PlayerFiles(directory=WEB, html=True))
         app.add_route("/", lambda _: RedirectResponse("/app/"))
@@ -120,4 +130,5 @@ if __name__ == "__main__":
         host=os.getenv("ROADIE_HOST", "127.0.0.1"),
         port=int(os.getenv("PORT", "8765")),
         proxy_headers=False,
+        ws_max_size=live.MAX_BYTES,
     )
