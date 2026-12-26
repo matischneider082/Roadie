@@ -64,8 +64,10 @@ export function midiRhythmState(region: Region | null, initialQuantize: Quantize
     };
   }
   const hasNotes = region.notes.length > 0;
+  // Require a positive finite span so midiRhythmState stays aligned with buildMidiRhythmApply.
+  const hasSpan = Number.isFinite(region.len) && region.len > 0;
   const muted = region.muted;
-  const canEdit = hasNotes && !muted;
+  const canEdit = hasNotes && !muted && hasSpan;
   const activeGrid = region.quantize.grid > 0;
   const hasChanged = !quantizeEquals(region.quantize, initialQuantize);
   const clearingLegacy = canEdit && initialQuantize.grid > 0 && !activeGrid;
@@ -94,7 +96,7 @@ export function midiRhythmState(region: Region | null, initialQuantize: Quantize
 
 /** Build a single region-scoped `tidyTrack` action to commit bounded MIDI rhythm fixes. */
 export function buildMidiRhythmApply(trackId: number, region: Region | null, quantize: Quantize): Action | null {
-  if (!region || region.muted || region.notes.length === 0) return null;
+  if (!region || region.muted || region.notes.length === 0 || !Number.isFinite(region.len) || region.len <= 0) return null;
   const grid = clampGrid(quantize.grid);
   if (grid === 0) return null;
   const from = region.start;

@@ -190,6 +190,17 @@ impl Session {
     pub fn dispatch(&mut self, action: Action) -> Vec<EngineCmd> {
         self.take_turns();
         self.view.notice = None;
+        // Identify transport auditioning actions before match moves fields out of `action`.
+        let auditioning = matches!(
+            action,
+            Action::PlayStop
+                | Action::Seek { .. }
+                | Action::Rewind
+                | Action::Panic
+                | Action::RunRemote {
+                    command: RemoteCommand::PlayStop | RemoteCommand::Rewind
+                }
+        );
         let cmds = match action {
             Action::NewProject { template } => self.open(templates::build(template)),
             Action::LoadProject { json } => self.load(&json),
@@ -242,10 +253,28 @@ impl Session {
                 return cmds;
             }
         };
+        // Keep live quantize previews open across transport auditioning so Cancel and 1-step Undo still merge.
+        let keep_quantize_preview = auditioning && self.in_quantize_preview();
         // Doing something else in between ends a drag.
-        self.history.end_gesture();
+        if !keep_quantize_preview {
+            self.history.end_gesture();
+        }
         self.refresh();
         cmds
+    }
+
+    /// True while a live `QuantizeRegion` preview gesture is open for any region.
+    fn in_quantize_preview(&self) -> bool {
+        if self.history.undo_label() != Some("Tidy timing") {
+            return false;
+        }
+        self.view.project.tracks.iter().any(|t| {
+            t.regions.iter().any(|r| {
+                self.history
+                    .gesture_base(&MergeKey::Quantize(r.id))
+                    .is_some()
+            })
+        })
     }
 
     /// Feed every event polled from the engine, in order.

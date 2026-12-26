@@ -785,3 +785,95 @@ fn empty_muted_and_out_of_range_midi_rhythm_requests_fail_safely() {
     });
     assert!(p.project().tracks[0].regions[0].notes[0].start >= 0);
 }
+
+#[test]
+fn transport_auditioning_during_quantize_preview_preserves_cancel_and_single_undo() {
+    let mut p = Player::new(Template::JustPlay);
+    let track = p.armed();
+    let region = region_of(&mut p, BAR, &[(60, 360, 60), (540, 360, 64)]);
+    // Reload so the undo stack starts empty before previewing.
+    let clean_json = p.s.to_json();
+    p.act(Action::LoadProject { json: clean_json });
+    let before = p.project().clone();
+    let initial = p.regions()[0].quantize;
+    assert!(!p.s.view().can_undo);
+
+    // Auditioning with PlayStop, Seek, Rewind, and Panic must not split the open quantize preview gesture.
+    let preview = Quantize {
+        grid: 480,
+        strength: 0.5,
+        swing: 0.5,
+    };
+    p.act(Action::QuantizeRegion {
+        region,
+        quantize: preview,
+    });
+    p.act(Action::PlayStop);
+    p.act(Action::Seek { tick: 480 });
+    p.act(Action::PlayStop);
+    p.act(Action::Rewind);
+    p.act(Action::Panic);
+    p.act(Action::QuantizeRegion {
+        region,
+        quantize: initial,
+    });
+    p.act(Action::EndGesture);
+    assert_eq!(p.project(), &before);
+    assert!(!p.s.view().can_undo);
+
+    // Previewing, auditioning playback, tweaking, and applying still collapses into exactly one undo step.
+    p.act(Action::QuantizeRegion {
+        region,
+        quantize: Quantize {
+            grid: 480,
+            strength: 0.85,
+            swing: 0.0,
+        },
+    });
+    p.act(Action::PlayStop);
+    p.act(Action::Seek { tick: 240 });
+    p.act(Action::PlayStop);
+    p.act(Action::QuantizeRegion {
+        region,
+        quantize: preview,
+    });
+    p.act(Action::TidyTrack {
+        track,
+        from: 0,
+        to: BAR,
+        tidy: Tidy {
+            quantize: preview,
+            roll: 30,
+            behind: 0,
+            drop_touches: false,
+        },
+        copy: false,
+    });
+    p.act(Action::EndGesture);
+    assert_eq!(p.regions()[0].quantize.grid, 0);
+    let settled: Vec<Tick> = p.regions()[0].notes.iter().map(|n| n.start).collect();
+    assert_eq!(settled, [30, 550]);
+
+    p.act(Action::Undo);
+    assert_eq!(p.project(), &before);
+    assert!(!p.s.view().can_undo);
+
+    p.act(Action::Redo);
+    let redone: Vec<Tick> = p.regions()[0].notes.iter().map(|n| n.start).collect();
+    assert_eq!(redone, [30, 550]);
+
+    // Non-quantize gestures continue ending across transport actions as before.
+    p.act(Action::Undo);
+    p.act(Action::TransposeRegion {
+        region,
+        semitones: 2,
+    });
+    p.act(Action::PlayStop);
+    p.act(Action::PlayStop);
+    p.act(Action::TransposeRegion {
+        region,
+        semitones: 0,
+    });
+    assert!(p.s.view().can_undo);
+    assert_eq!(p.s.view().undo_label, "Transpose region");
+}

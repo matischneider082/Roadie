@@ -233,7 +233,7 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
           </Button>
         </div>
         {tidying ? (
-          <TidyPanel trackId={track.id} region={region} onDone={() => setTidying(false)} />
+          <TidyPanel key={region.id} trackId={track.id} region={region} onDone={() => setTidying(false)} />
         ) : (
           <div className="action-bar" role="toolbar" aria-label="Notes">
             <Action icon="selectAll" onClick={() => editor.selectAll()}>

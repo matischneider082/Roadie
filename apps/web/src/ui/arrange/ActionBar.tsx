@@ -21,7 +21,7 @@ export function ActionBar({ place, onEdit }: { place: Place; onEdit: () => void 
   const { track, region } = place;
   useEffect(() => setPanel(null), [region.id]);
 
-  if (panel === 'tidy') return <TidyPanel trackId={track.id} region={region} onDone={() => setPanel(null)} />;
+  if (panel === 'tidy') return <TidyPanel key={region.id} trackId={track.id} region={region} onDone={() => setPanel(null)} />;
   if (panel === 'transpose') return <TransposePanel region={region} onDone={() => setPanel(null)} />;
 
   return (
@@ -134,19 +134,30 @@ export function TidyPanel({
   onDone: () => void;
 }) {
   const studio = useStudio();
-  const initialRef = useRef<Quantize>({ ...region.quantize });
-  const latestRef = useRef<Quantize>({ ...region.quantize });
+  // Scope initial and latest quantize snapshots by region id so switching regions never leaks preview state.
+  const initialRef = useRef<{ id: number; quantize: Quantize }>({
+    id: region.id,
+    quantize: { ...region.quantize },
+  });
+  const latestRef = useRef<{ id: number; quantize: Quantize }>({
+    id: region.id,
+    quantize: { ...region.quantize },
+  });
   const committedRef = useRef(false);
-  latestRef.current = region.quantize;
+  if (latestRef.current.id === region.id) {
+    latestRef.current.quantize = region.quantize;
+  }
 
-  // Start a clean gesture on open, and revert any uncommitted live preview on unmount so preview stays non-destructive.
+  // Start a clean gesture on open, and revert any uncommitted live preview on unmount or region switch.
   useEffect(() => {
     const regionId = region.id;
-    const initial = { ...initialRef.current };
+    const initial = initialRef.current.id === regionId ? { ...initialRef.current.quantize } : { ...region.quantize };
+    initialRef.current = { id: regionId, quantize: { ...initial } };
+    latestRef.current = { id: regionId, quantize: { ...region.quantize } };
     committedRef.current = false;
     studio.dispatch({ type: 'endGesture' });
     return () => {
-      if (!committedRef.current && !quantizeEquals(latestRef.current, initial)) {
+      if (!committedRef.current && latestRef.current.id === regionId && !quantizeEquals(latestRef.current.quantize, initial)) {
         studio.dispatch({ type: 'quantizeRegion', region: regionId, quantize: initial });
       }
       studio.dispatch({ type: 'endGesture' });
@@ -154,7 +165,8 @@ export function TidyPanel({
   }, [studio, region.id]);
 
   const { quantize } = region;
-  const state = midiRhythmState(region, initialRef.current);
+  const initialQuantize = initialRef.current.id === region.id ? initialRef.current.quantize : quantize;
+  const state = midiRhythmState(region, initialQuantize);
 
   // Preview bounded MIDI quantize changes non-destructively so playback updates immediately.
   const preview = (change: Partial<Quantize>) => {
@@ -169,16 +181,35 @@ export function TidyPanel({
 
   // Revert live preview back to the starting quantize state and close without creating an undo step.
   const cancel = () => {
-    if (!quantizeEquals(latestRef.current, initialRef.current)) {
-      studio.dispatch({ type: 'quantizeRegion', region: region.id, quantize: initialRef.current });
-    }
+    if (committedRef.current) return;
     committedRef.current = true;
+    const initial = initialRef.current.id === region.id ? initialRef.current.quantize : quantize;
+    const latest = latestRef.current.id === region.id ? latestRef.current.quantize : quantize;
+    if (!quantizeEquals(latest, initial)) {
+      studio.dispatch({ type: 'quantizeRegion', region: region.id, quantize: initial });
+    }
     onDone();
   };
+  const cancelRef = useRef(cancel);
+  cancelRef.current = cancel;
+
+  // Capture Escape at window level before bubbling/app shortcuts while yielding to open sheets and popovers.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onWindowKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== 'Escape') return;
+      if (typeof document !== 'undefined' && document.querySelector('.sheet, .popover')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancelRef.current();
+    };
+    window.addEventListener('keydown', onWindowKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', onWindowKeyDown, { capture: true });
+  }, []);
 
   // Commit the previewed MIDI timing into the selected region as one undoable edit.
   const apply = () => {
-    if (!state.canApply) return;
+    if (committedRef.current || !state.canApply) return;
     if (state.clearingLegacy) {
       committedRef.current = true;
       onDone();
@@ -194,10 +225,12 @@ export function TidyPanel({
     onDone();
   };
 
-  // Escape cancels live preview cleanly for keyboard accessibility.
+  // Fallback Escape handler when MidiRhythmBar receives synthetic React keydown events without window dispatch.
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (typeof document !== 'undefined' && document.querySelector('.sheet, .popover')) return;
     event.preventDefault();
+    event.stopPropagation();
     cancel();
   };
 
