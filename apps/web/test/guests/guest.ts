@@ -67,6 +67,8 @@ const EARS = `(() => {
 const EXPECTED = /WebSocket|wss?:\/\/|Cross-Origin-Opener-Policy/i;
 /** The recordings of instruments are not in the repository. The page can do without, but WebKit mentions it here. */
 const RECORDING = /\/instruments\/[a-z0-9-]+\.rhpack$/;
+/** To take a picture in WebKit, Playwright adds a style of its own, and the page's rules rightly refuse it. */
+const PICTURE_STYLE = /^Refused to apply a stylesheet/;
 
 type Notes = Extract<HostMsg, { type: 'notes' }>;
 export interface Heard {
@@ -80,6 +82,7 @@ export class Guest {
   /** The beginning of every note of others that arrived, in order. */
   readonly heard: Heard[] = [];
   sockets = 0;
+  #posing = false;
   /** When which run of the song began here, and to which one the notes played here were said to belong. */
   readonly runs: string[] = [];
 
@@ -97,6 +100,7 @@ export class Guest {
     page.on('console', (message) => {
       const [text, { url }] = [message.text(), message.location()];
       if (message.type() !== 'error' || EXPECTED.test(text) || RECORDING.test(url)) return;
+      if (this.#posing && PICTURE_STYLE.test(text)) return;
       this.errors.push(`${text} ${url}`.trim());
     });
     page.on('websocket', (socket) => {
@@ -184,7 +188,10 @@ export class Guest {
   /** For looking at it oneself, when `GUEST_PICTURES` names a folder. */
   async picture(what: string): Promise<void> {
     const folder = process.env.GUEST_PICTURES;
-    if (folder) await this.page.screenshot({ path: `${folder}/${this.kind}-${this.shape}-${what}.png` }).catch(() => {});
+    if (!folder) return;
+    this.#posing = true;
+    await this.page.screenshot({ path: `${folder}/${this.kind}-${this.shape}-${what}.png` }).catch(() => {});
+    this.#posing = false;
   }
 
   /** Its name and version. */

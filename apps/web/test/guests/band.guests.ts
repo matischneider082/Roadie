@@ -131,28 +131,6 @@ describe.skipIf(!browsers.length)('a host and seven guests in real browsers', ()
     });
   });
 
-  // Temporary: which note is missing now and then?
-  it.skipIf(!process.env.GUEST_TAKES)('take after take', async () => {
-    const lost: string[] = [];
-    for (let take = 0; take < Number(process.env.GUEST_TAKES); take++) {
-      const had = guests.map((guest) => host.keysOn(guest.player.track).length);
-      host.tell('record');
-      await host.until('the recording', ({ song }) => song === 'recording');
-      await sleep(500);
-      for (let round = 0; round < 3; round++) await all((guest) => guest.play());
-      await sleep(600);
-      host.tell('record');
-      await sleep(700);
-      for (const [i, guest] of guests.entries()) {
-        const got = host.keysOn(guest.player.track).length - had[i]!;
-        if (got !== 3) lost.push(`take ${take} ${guest.name} ${guest.kind} ${got}: ${guest.runs.slice(-9).join(', ')} ${await guest.page.evaluate('speaker()')}`);
-      }
-      host.tell('stop');
-      await sleep(500);
-    }
-    expect(lost).toEqual([]);
-  }, 400_000);
-
   it('three are cut off at once and come back by themselves', async () => {
     const lost = [named('Ana'), named('Eli'), named('Gus')];
     const tracks = lost.map((guest) => guest.player.track);
