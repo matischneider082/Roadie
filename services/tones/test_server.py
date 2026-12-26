@@ -37,7 +37,50 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                 httpx.post(endpoint, headers=headers, json={}).status_code, 401
             )
         async with Client(endpoint, auth=token, timeout=40) as client:
-            tools = {t.name for t in await client.list_tools()}
+            schema = {t.name: t for t in await client.list_tools()}
+            tools = set(schema)
+            for name in (
+                "search_songs",
+                "search_presets",
+                "read_tab",
+                "read_track",
+                "preview_project",
+                "export_project",
+            ):
+                self.assertTrue(schema[name].annotations.read_only_hint)
+                self.assertFalse(schema[name].annotations.open_world_hint)
+            for name in (
+                "create_project",
+                "create_track",
+                "edit_track",
+                "set_project_tempo",
+                "edit_track_notes",
+                "open_in_roadie",
+                "undo_project_edit",
+            ):
+                self.assertFalse(schema[name].annotations.read_only_hint)
+            self.assertTrue(schema["edit_track"].annotations.destructive_hint)
+            self.assertTrue(schema["create_track"].output_schema)
+            self.assertIn("revision", schema["edit_track"].input_schema["required"])
+            prompts = {p.name for p in await client.list_prompts()}
+            self.assertTrue({"arrange_tab", "shape_track"} <= prompts)
+            self.assertIn(
+                "read_tab",
+                (await client.get_prompt("arrange_tab")).messages[0].content.text,
+            )
+            guide = await client.read_resource("roadie://guide/workflows")
+            self.assertIn("create_track", guide[0].text)
+            tab = await client.call_tool(
+                "read_tab", {"tab": {"text": "G|----|\nD|----|\nA|----|\nE|0-3-|"}}
+            )
+            self.assertEqual(
+                [n["note"] for n in tab.structured_content["notes"]], ["E1", "G1"]
+            )
+            presets = await client.call_tool(
+                "search_presets", {"query": "soft electric"}
+            )
+            self.assertIn("soft-electric", [p["id"] for p in presets.data["presets"]])
+            self.assertEqual(httpx.post(f"{URL}/project-import").status_code, 404)
             self.assertTrue(
                 {
                     "search_songs",

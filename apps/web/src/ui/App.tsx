@@ -56,7 +56,7 @@ function useMatches(query: MediaQueryList): boolean {
   return useSyncExternalStore(watch, () => query.matches);
 }
 
-export function App() {
+export function App({ projectLink = null }: { projectLink?: string | null }) {
   const studio = useStudio();
   const jam = useJam();
   const [started, setStarted] = useState(() => {
@@ -117,7 +117,7 @@ export function App() {
         {open === 'songs' && !jam && <SongsSheet onClose={close} />}
         {open === 'guitar' && <GuitarSheet onClose={close} />}
       </Boundary>
-      {!started && <StartScreen onDone={() => setStarted(true)} />}
+      {!started && <StartScreen projectLink={jam ? null : projectLink} onDone={() => setStarted(true)} />}
     </div>
   );
 }

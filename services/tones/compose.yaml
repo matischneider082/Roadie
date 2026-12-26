@@ -5,7 +5,14 @@ services:
     user: "${ROADIE_UID:-1000}:${ROADIE_GID:-1000}"
     ports:
       - "127.0.0.1:8765:8765"
+    environment:
+      ROADIE_PUBLIC_URL: "${ROADIE_PUBLIC_URL:-}"
     volumes:
+      - type: bind
+        source: ${ROADIE_PROJECTS_DIR:?Set the path to a private project directory}
+        target: /data
+        bind:
+          create_host_path: false
       - "${ROADIE_TOKEN_FILE:?Set the path to a private token file}:/run/secrets/roadie:ro"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

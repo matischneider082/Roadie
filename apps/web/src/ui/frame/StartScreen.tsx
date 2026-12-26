@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { fetchProject } from '../../core/projectLink';
 import { useAudio, useJam, useLink, useStudio, useView } from '../../core/react';
 import { AT_REST, Button, GAUGES } from '../controls';
 
@@ -21,7 +22,7 @@ export const RestingStrings = () => (
  * Browsers allow sound only after a tap, so the first thing on the screen is one big button. Words and strings are
  * where the sound's name and the neck will be, so that starting only brings in the rest.
  */
-export function StartScreen({ onDone }: { onDone: () => void }) {
+export function StartScreen({ onDone, projectLink = null }: { onDone: () => void; projectLink?: string | null }) {
   const studio = useStudio();
   const audio = useAudio();
   const link = useLink();
@@ -44,11 +45,46 @@ export function StartScreen({ onDone }: { onDone: () => void }) {
     if (studio.audio.state !== 'failed') onDone();
   };
 
+  const [copy, setCopy] = useState<'ask' | 'opening' | 'failed' | null>(projectLink === null ? null : 'ask');
+  const importCopy = async () => {
+    if (!projectLink || copy !== 'ask') return setCopy('failed');
+    setCopy('opening');
+    try {
+      const file = await fetchProject(projectLink);
+      const before = studio.view.revision;
+      await studio.openFile(file);
+      if (studio.view.revision === before) return setCopy('failed');
+      if (studio.heldBack) studio.dropHeldBack();
+      setCopy(null);
+    } catch {
+      setCopy('failed');
+    }
+  };
+
   const failed = audio.state === 'failed';
   return (
     <div className="start-screen" data-plucked={plucked || undefined}>
       <RestingStrings />
-      {held && !plucked ? (
+      {copy ? (
+        <div className="start-text" role="dialog" aria-labelledby="copy-title">
+          <h1 id="copy-title">{copy === 'failed' ? 'This link could not open' : 'Open an arrangement?'}</h1>
+          <p role="status">
+            {copy === 'failed'
+              ? 'Check your connection and ask for a new link. Each link works once and expires after 15 minutes or a change to the project.'
+              : 'Roadie will save a new song in this browser. Your edits here stay separate from the server project.'}
+          </p>
+          <div className="start-actions">
+            {copy !== 'failed' && (
+              <Button size="large" variant="answer" disabled={copy === 'opening'} onClick={() => void importCopy()}>
+                {copy === 'opening' ? 'Opening…' : 'Open a copy'}
+              </Button>
+            )}
+            <Button size="large" variant="second" disabled={copy === 'opening'} onClick={() => setCopy(null)}>
+              {copy === 'failed' ? 'Continue to Roadie' : 'Cancel'}
+            </Button>
+          </div>
+        </div>
+      ) : held && !plucked ? (
         <div className="start-text" role="alertdialog" aria-labelledby="held-title" aria-describedby="held-text">
           <h1 id="held-title">Your last song stayed closed</h1>
           <p id="held-text">

@@ -1,4 +1,4 @@
-//! The read-only backend for services/tones. No link to a running desktop or user files.
+//! Stateless audio and project worker for services/tones. No access to server credentials or storage.
 //! Run `roadie-tones audit` offline to check all sounds and add `--level` to suggest gain trims after editing.
 use rh_ai::{listen, reply};
 use rh_dsp::{find_patch, samples};
@@ -14,11 +14,22 @@ use std::{
     thread,
 };
 
+#[path = "roadie-tones/studio.rs"]
+mod studio;
+
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
+        Some("studio") => studio::run()?,
+        Some("presets") => {
+            let presets: Vec<_> = rh_dsp::factory_patches()
+                .iter()
+                .map(|p| json!({"id":p.id,"name":p.name,"category":p.category,"blurb":p.blurb}))
+                .collect();
+            println!("{}", json!(presets));
+        }
         Some("catalog") => println!("{}", serde_json::to_string(&songs::catalog())?),
         Some("audit") => audit(args.get(1).is_some_and(|a| a == "--level"))?,
         Some("get" | "preview") => {
@@ -52,7 +63,11 @@ fn main() -> Result<()> {
                 io::stdout().lock().write_all(&wav)?;
             }
         }
-        _ => return Err("expected catalog, audit, get ID or preview ID [base]".into()),
+        _ => {
+            return Err(
+                "expected catalog, presets, studio, audit, get ID or preview ID [base]".into(),
+            )
+        }
     }
     Ok(())
 }

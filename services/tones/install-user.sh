@@ -9,7 +9,13 @@ revision=$(tar -xOf "$archive" "$revision" | python3 -c 'import json,sys; print(
 version=${revision:0:12}
 config="$HOME/.config/roadie-tones"
 units="$HOME/.config/systemd/user"
-install -d -m 0700 "$config"
+install -d -m 0700 "$config" "$HOME/.local/share/roadie-tones/projects"
+# Keep the configured origin across image upgrades.
+origin=${ROADIE_PUBLIC_URL:-}
+if [[ -z $origin && -f "$config/runtime.env" ]]; then
+  origin=$(sed -n 's/^ROADIE_PUBLIC_URL=//p' "$config/runtime.env")
+fi
+[[ $origin != *[[:space:]]* ]] || { echo 'Invalid ROADIE_PUBLIC_URL' >&2; exit 1; }
 mkdir -p "$units"
 if [[ ! -f $config/token ]]; then
   (umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(40))' > "$config/token")
@@ -24,6 +30,8 @@ fi
 cat > "$config/runtime.env" <<ENV
 ROADIE_REVISION=$revision
 ROADIE_HOST=127.0.0.1
+ROADIE_DATA=/data
+ROADIE_PUBLIC_URL=$origin
 ROADIE_TOKEN_FILE=/run/secrets/roadie
 ROADIE_WEB=/opt/roadie/web
 ROADIE_INSTRUMENTS=/opt/roadie/instruments
@@ -45,7 +53,7 @@ Description=Roadie FastMCP and web player ($version)
 
 [Service]
 ExecStartPre=/usr/bin/mkdir -p -m 0700 %t/roadie
-ExecStart=$runtime run --nobanner --user=%U:%G --workdir=/opt/roadie --env-file=%h/.config/roadie-tones/runtime.env --volume=%h/.config/roadie-tones/token:/run/secrets/roadie $link $name /usr/local/bin/python /opt/roadie/server.py
+ExecStart=$runtime run --nobanner --user=%U:%G --workdir=/opt/roadie --env-file=%h/.config/roadie-tones/runtime.env --volume=%h/.local/share/roadie-tones/projects:/data --volume=%h/.config/roadie-tones/token:/run/secrets/roadie $link $name /usr/local/bin/python /opt/roadie/server.py
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=15

@@ -9,7 +9,7 @@ output=${1:-"$PWD/target/roadie-$version.tar"}
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 root=$stage/root
-install -d "$root/opt/roadie" "$root/usr/local/bin" "$root/run/roadie" "$root/run/secrets"
+install -d "$root/opt/roadie" "$root/usr/local/bin" "$root/run/roadie" "$root/run/secrets" "$root/data"
 base=python:3.13-slim-trixie@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 
 # The prebuilt mode packages the output of the same steps from a CI build.
@@ -26,7 +26,7 @@ while read -r sum file; do
   [[ $sum == '#' ]] || install -m 0644 "assets/instruments/$file" "$root/opt/roadie/instruments/"
 done < assets/instruments/SHA256SUMS
 install -m 0644 assets/instruments/{CREDITS.md,SHA256SUMS} "$root/opt/roadie/instruments/"
-install -m 0644 services/tones/{server.py,references.json} LICENSE THIRD_PARTY.md "$root/opt/roadie/"
+install -m 0644 services/tones/{server.py,catalog.py,projects.py,storage.py,tabs.py,worker.py,workflows.md,references.json} LICENSE THIRD_PARTY.md "$root/opt/roadie/"
 cp -R apps/web/dist "$root/opt/roadie/web"
 for bin in roadie-tones roadie-mcp; do
   strip -o "$root/usr/local/bin/$bin" "target/release/$bin"
@@ -36,10 +36,10 @@ uv pip install --python 3.13 --require-hashes --no-deps --no-compile-bytecode \
     --target "$root/opt/roadie/packages" -r "$stage/requirements.txt"
 rm -rf "$root/opt/roadie/packages/bin"
 # Include only the files staged above. The build tree and runtime credentials never enter an image layer.
-tar --sort=name --owner=0 --group=0 --mtime="@$(git show -s --format=%ct HEAD)" -C "$root" -cf "$stage/roadie.tar" opt usr run
+tar --sort=name --owner=0 --group=0 --mtime="@$(git show -s --format=%ct HEAD)" -C "$root" -cf "$stage/roadie.tar" opt usr run data
 crane mutate "$base" --platform linux/amd64 --append "$stage/roadie.tar" \
   --user 1000:1000 --workdir /opt/roadie --entrypoint /usr/local/bin/python --cmd /opt/roadie/server.py \
-  --env "ROADIE_REVISION=$revision" --env "ROADIE_HOST=0.0.0.0" --env "ROADIE_TOKEN_FILE=/run/secrets/roadie" \
+  --env "ROADIE_REVISION=$revision" --env "ROADIE_HOST=0.0.0.0" --env "ROADIE_DATA=/data" --env "ROADIE_TOKEN_FILE=/run/secrets/roadie" \
   --env "ROADIE_WEB=/opt/roadie/web" --env "ROADIE_INSTRUMENTS=/opt/roadie/instruments" \
   --env "PYTHONPATH=/opt/roadie/packages" --env "PYTHONDONTWRITEBYTECODE=1" --env "HOME=/tmp" \
   --env "XDG_RUNTIME_DIR=/run" --exposed-ports 8765/tcp \
