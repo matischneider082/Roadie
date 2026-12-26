@@ -50,6 +50,10 @@ The assistant is a guitar pick with a dark window for its eyes, and nothing else
 
 It makes five faces, the newest reason first: glad after it changed something, speaking after it only answered, looking down while somebody writes to it, nodding while the song plays, and otherwise resting. A command that was refused is an answer, not a success. With reduced motion the faces change and nothing moves.
 
+### Extras
+
+What is described here is the usual look. Two things can be switched on in **Layout** and are off at first: a graphite look, which is the same tokens with other values, and the band, a stage with a roadie for each track. The band has colours of its own, the `band-` and `dye-` tokens, which appear nowhere else. See [extras](extras.md).
+
 ## Type
 
 | Element | Font | Desktop `>= 1400 px` / `1180–1399 px` | Phone (`<= 799 px` or `<= 559 px` tall) |

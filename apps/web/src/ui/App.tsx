@@ -22,6 +22,7 @@ import { useJam, useStudio, useView } from '../core/react';
 import { PedalNotice } from './board/PedalNotice';
 import { playShows } from './board/pedals';
 import { CreateNav } from './create/CreateNav';
+import { useExtra } from './extras/extras';
 import { workspace } from './frame/workspace';
 import { Boundary } from './frame/Boundary';
 import './frame/devGuitar';
@@ -73,6 +74,7 @@ export function App() {
   const controlling = controllerOpen.use();
   const showroom = showroomOpen.use();
   const asking = askPanel.use();
+  const graphite = useExtra('graphite');
   const view = tuning ? 'tuner' : controlling ? 'controller' : chosen;
   const open = sheet.use();
   const moreOpen = mobileMoreOpen.use();
@@ -131,7 +133,8 @@ export function App() {
         {!isPhone && (hasOwnFrame ? <CreateNav /> : <SecondRow />)}
         <main className="view" data-board={(view === 'play' && shows === 'board') || undefined}>
           <div className="view-main">
-            <Boundary resetKey={view}>
+            {/* Everything drawn on a canvas is drawn anew in another look. */}
+            <Boundary key={graphite ? 'graphite' : 'slate'} resetKey={view}>
               <Suspense fallback={null}>
                 {view === 'play' && (jam?.rights === 'listen' ? <Listening jam={jam} /> : <PlayView />)}
                 {view === 'create' && <CreateView />}

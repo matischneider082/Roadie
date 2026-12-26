@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { MACRO_NAMES } from '../../core/music';
 import { Button, Popover } from '../controls';
+import { ExtraSwitches } from '../extras/ExtraSwitches';
 import { COMMANDS } from '../guitar/commands';
 import { folded } from './state';
 import { docks, readWorkspace, swapControls, workspace } from './workspace';
@@ -46,6 +47,7 @@ function Editor({ close }: { close: () => void }) {
           select(undefined);
         }}
         drop={(i, j) => { swapControls(i, j, bank); select(undefined); }} />
+      {!midi && <ExtraSwitches />}
       <div className="layout-actions">
         <Button onClick={() => { select(undefined); workspace.set(readWorkspace(null)); folded.set('none'); }}>Reset layout</Button>
         <Button onClick={() => { select(undefined); showMidi(!midi); }}>{midi ? 'Sections' : 'MIDI learn'}</Button>

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isSilent, isWithoutInputs } from '../../core/jam';
 import { useJam, useLink, useStudio, useView } from '../../core/react';
 import { Button, Chooser, Fader, IconButton, Row, Sheet, Switch, useDraft, useRepeat } from '../controls';
+import { ExtraSwitches } from '../extras/ExtraSwitches';
 import { guitarStatus } from '../frame/guitarStatus';
 import { Master } from '../frame/Master';
 import { controllerOpen, goAsk, openShowroom, recordMode, sheet, showView, toggleController, toggleTuner } from '../frame/state';
@@ -169,6 +170,11 @@ export function MobileMoreSheet({ onClose }: { onClose: () => void }) {
             </div>
           </section>
         )}
+
+        <section className="mobile-more-section">
+          <h3>Extras</h3>
+          <ExtraSwitches />
+        </section>
 
         <section className="mobile-more-section">
           <h3>Tools</h3>

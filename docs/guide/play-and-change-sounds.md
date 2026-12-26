@@ -10,6 +10,8 @@ Open **Layout** beside Mix. Drag a section to the other position in its row, or 
 
 ![Layout with the neck above the sounds and the controls on the left](../../site/pictures/layout.webp)
 
+The browser app has two extras in the same place, and on a phone under **More controls**. Both are off at first. **Graphite look** makes everything darker and cooler. **The band** puts a roadie on a stage for each track, in Arrange and Mix. You are the one at the track you play: tap another to play that one, or **Your roadie** to change how you look and what you hold.
+
 To move a slider, drag its name onto another in **Layout**, or tap the two names in turn. The sliders trade places. Their names and MIDI assignments travel with them. On a wide screen you can also move the whole bank to the left or right of the sound list. Roadie remembers these choices on this device.
 
 Choose **Layout → MIDI learn** to arrange the commands you see under **Guitar → Hands-free**. Drag a command onto another or tap the two names. Choose **Sections** to return. This only changes where you find each command.

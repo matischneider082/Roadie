@@ -11,6 +11,7 @@ Roadie is one core in Rust with two apps around it: a desktop app and a browser 
 ## Add something
 
 - [Workspace layout and clips](workspace.md) shows how to add a movable section and check both apps.
+- [Extras](extras.md): what can be switched on and off as a whole, such as another look or the band
 
 - [Add a sound](add-a-sound.md): a few lines of text
 - [Add an instrument](add-an-instrument.md): one Rust file

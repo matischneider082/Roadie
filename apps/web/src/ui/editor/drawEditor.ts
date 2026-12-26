@@ -3,7 +3,7 @@ import type { Region, TimeSig } from '../../core/model';
 import { gridLines, tickAt, xOf, type TimeAxis } from '../arrange/axis';
 import { crisp, drawBubble, fitText, labelFont } from '../arrange/canvas';
 import { eachHeard, type HeardNote } from '../arrange/heard';
-import { mix, palette, RECORDED, STRING_COLORS } from '../controls/palette';
+import { fromPalette, mix, palette, RECORDED, STRING_COLORS } from '../controls/palette';
 import { drawLabel } from '../arrange/sprites';
 import { bendLine } from './noteEdits';
 import type { Rows } from './rows';
@@ -13,7 +13,7 @@ export const LOUDNESS_H = 80;
 export const PIANO_W = 60;
 export const DRUM_W = 104;
 
-const shade = {
+const shade = fromPalette(() => ({
   /** Lines between rows, and in time: the finer the fainter. */
   octave: palette.engraved,
   rowLine: palette.hair,
@@ -23,7 +23,7 @@ const shade = {
   /** Beyond the region. */
   outside: 'rgb(12 15 15 / 0.55)',
   black: mix(palette.hair, palette.ground, 0.15),
-} as const;
+}));
 
 export interface EditorScene {
   axis: TimeAxis;

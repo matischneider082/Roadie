@@ -118,7 +118,7 @@ interface ChoicesProps<T extends string> {
 }
 
 /** One of several pictures. The browser's own radio buttons lie over them, so arrow keys and screen readers work. */
-function Choices<T extends string>({ legend, of, value, onChange, picture }: ChoicesProps<T>) {
+export function Choices<T extends string>({ legend, of, value, onChange, picture }: ChoicesProps<T>) {
   const name = useId();
   return (
     <fieldset className="pick-choices">

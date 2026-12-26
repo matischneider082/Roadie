@@ -956,6 +956,118 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     });
   });
 
+  describe('extras', { timeout: 60_000 }, () => {
+    const PHONE = [390, 844] as [number, number];
+    /** Taps one of the switches in the Layout panel. */
+    const flip = async (name: string) => {
+      await page.press('Layout');
+      const at = await page.evaluate<number>(`[...document.querySelectorAll('.extra-switches [role=switch]')].findIndex((one) => one.innerText.startsWith('${name}'))`);
+      await page.tap(`.extra-switches [role=switch]:nth-child(${at + 1})`);
+      await page.press('Done');
+    };
+    const ground = () => page.evaluate<string>(`getComputedStyle(document.documentElement).getPropertyValue('--ground')`);
+
+    it('are not there until somebody turns them on, and gone without a trace afterwards', async () => {
+      await home({ size: LARGE });
+      await showView(page, 'arrange');
+      await page.until('document.querySelector(".neck-strip")');
+      const room = await boxOf(page, '.arrange-main');
+      expect([await page.has('.band'), await ground()]).toEqual([false, '#1b201f']);
+      expect(await page.evaluate('performance.getEntriesByType("resource").some(({ name }) => name.includes("/pictures/"))')).toBe(false);
+      const revision = await page.evaluate('studio.view.revision');
+
+      await flip('The band');
+      await page.until('document.querySelector(".band-member")');
+      expect((await boxOf(page, '.arrange-main'))[3]).toBeLessThan(room[3]);
+      await flip('Graphite');
+      expect(await ground()).toBe('#14171c');
+      await page.until('document.querySelector(".band-member")');
+
+      await flip('Graphite');
+      await flip('The band');
+      expect([await page.has('.band'), await ground()]).toEqual([false, '#1b201f']);
+      expect(await boxOf(page, '.arrange-main')).toEqual(room);
+      expect(await page.evaluate('studio.view.revision')).toBe(revision);
+    });
+
+    it.each(SIZES)('has a roadie for each track, who takes you there, on the %s screen', async (_, size) => {
+      await home({ size });
+      await page.evaluate(`['bass', 'drums', 'guitar'].forEach((kind) =>
+        studio.dispatch({ type: 'addTrack', preset: studio.catalog.patches.find(({ category }) => category === kind).id }))`);
+      await flip('The band');
+      for (const view of ['arrange', 'mix']) {
+        await showView(page, view);
+        await page.until(`isThere(document.querySelector('.${view} .band-member:nth-child(4)'))`);
+        await page.tap('.band-member:nth-child(3)');
+        expect(await page.evaluate('trackNow().patch.category')).toBe('drums');
+        expect(await page.evaluate('document.querySelector(".band-member[aria-pressed=true]").ariaLabel')).toMatch(/, (snare|pads)$/);
+        await page.tap('.band-member:nth-child(1)');
+        expect(await page.has('.band-member:nth-child(1)[aria-pressed=true]')).toBe(true);
+        // Nothing of the view lies under the stage.
+        expect(await page.evaluate(`overlap('.band', '${view === 'mix' ? '.desk' : '.arrange-main'}')`)).toBe(false);
+      }
+    });
+
+    it('plays along, but only whoever is heard', async () => {
+      await home({ size: LARGE });
+      await flip('The band');
+      await page.tap('.second-row [data-value=create]');
+      await page.until('document.querySelector(".create-words")');
+      await page.tap('.create-words');
+      // Its drummer and bassist come in after the intro.
+      await page.type('Slow blues in E with harmonica');
+      await page.tap('.create-go');
+      await page.until('studio.status.state === "playing" && studio.status.tick > 0');
+      await page.press('Edit the tracks');
+      const heard = `[...document.querySelectorAll('.band-member')].map((one) => Number(one.style.getPropertyValue('--loud')) > 0)`;
+      await page.until(`${heard}.includes(true)`);
+      expect(await page.evaluate(heard)).toContain(false);
+      expect(await page.has('.band[data-playing]')).toBe(true);
+      await page.press('Stop');
+      await page.until('studio.status.state === "stopped"');
+      await page.rest();
+      expect(await page.has('.band[data-playing]')).toBe(false);
+    }, 40_000);
+
+    it('lets you change how you look, and keeps it', async () => {
+      await home({ size: SMALL });
+      await flip('The band');
+      await showView(page, 'mix');
+      await page.until('document.querySelector(".band-you")');
+      await page.tap('.band-you');
+      await page.press('Punk');
+      expect(await page.evaluate('localStorage.getItem("roadie.band-hair")')).toBe('mohawk');
+      for (const small of await page.evaluate<number[]>(`[...document.querySelectorAll('.band-maker :is(button, input)')].map((one) => {
+        const { width, height } = one.getBoundingClientRect();
+        return Math.min(width, height);
+      })`)) expect(small).toBeGreaterThanOrEqual(48);
+      await page.key('Escape');
+      expect(await page.has('.band-maker')).toBe(false);
+    });
+
+    it('fits a phone, and scrolls to where you are', async () => {
+      await home({ size: PHONE });
+      await page.evaluate(`['bass', 'drums', 'guitar', 'organ', 'keys'].forEach((kind) =>
+        studio.dispatch({ type: 'addTrack', preset: studio.catalog.patches.find(({ category }) => category === kind).id }))`);
+      await page.press('Arrange');
+      await page.tap('.mobile-more-button');
+      await page.until('document.querySelector(".extra-switches")');
+      await page.evaluate('document.querySelectorAll(".extra-switches [role=switch]")[1].click()');
+      await page.key('Escape');
+      await page.until('document.querySelector(".band-member[aria-pressed=true]")');
+      await page.rest();
+      const [left, , right] = await boxOf(page, '.band-member[aria-pressed=true]');
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(390);
+      expect(await page.evaluate('document.documentElement.scrollWidth')).toBe(390);
+      // A mouse wheel goes along the stage as well.
+      const at = await page.evaluate<number>('document.querySelector(".band-stage").scrollLeft');
+      expect(at).toBeGreaterThan(0);
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 150, y: (await middleOf(page, '.band-stage'))[1], deltaX: 0, deltaY: -900 });
+      await page.until('document.querySelector(".band-stage").scrollLeft === 0');
+    });
+  });
+
   describe('a guest on the "Same Wi-Fi" link', { timeout: 120_000 }, () => {
     it('is not told to wait for recordings that nobody fetches', async () => {
       const host = new PretendHost();
