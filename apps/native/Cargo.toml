@@ -125,7 +125,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 [target.'cfg(target_os = "linux")'.dependencies]
 eframe = { version = "0.38", default-features = false, features = ["wayland", "x11"] }
 # Already here for file dialogs and screen readers.
-zbus = "5"
+zbus = "6"
 
 [build-dependencies]
 # Reads the icon in assets/brand.
