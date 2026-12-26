@@ -4,12 +4,15 @@
 //! `cargo test --release -p rh-dsp --test strings_synth_drums -- --nocapture` also prints CPU use.
 
 use rh_dsp::bank::{key_hz, Bank, Poly, VoiceCore};
+use rh_dsp::fx::parts::OnePole;
+use rh_dsp::voices::plucked::probe as plucked_probe;
 use rh_dsp::voices::{drums::DrumVoice, plucked::PluckedVoice, synth::SynthVoice};
 use rh_dsp::{TrackSound, MAX_BLOCK};
 use rh_lab as lab;
 use rh_model::*;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
+use std::f64::consts::{PI as PI64, TAU as TAU64};
 
 const SR: f32 = 48000.0;
 
@@ -30,6 +33,14 @@ unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         count_heap_call();
         System.alloc(layout)
+    }
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        count_heap_call();
+        System.alloc_zeroed(layout)
+    }
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        count_heap_call();
+        System.realloc(ptr, layout, new_size)
     }
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         count_heap_call();
@@ -136,8 +147,9 @@ fn roughness(x: &[f32]) -> f32 {
         .fold(0.0, |m, w| m.max((w[0] - 2.0 * w[1] + w[2]).abs()))
 }
 
-const FILES: [(&str, &str); 4] = [
+const FILES: [(&str, &str); 5] = [
     ("guitar", include_str!("../presets/guitar.json")),
+    ("amps", include_str!("../presets/amps.json")),
     ("bass", include_str!("../presets/bass.json")),
     ("synth", include_str!("../presets/synth.json")),
     ("drums", include_str!("../presets/drums.json")),
@@ -1316,6 +1328,8 @@ fn random_settings_never_break_the_sound() {
             body: dice.param(),
             decay_secs: dice.param() * 40.0,
             attack: dice.param(),
+            pickup: ALL_PICKUPS[(dice.unit() * (ALL_PICKUPS.len() as f32 - 0.01)) as usize],
+            palm_mute: dice.param(),
         };
         torture::<PluckedVoice>(p, &format!("{p:?}"), &mut dice);
         let kit = KITS[(dice.unit() * 3.99) as usize];
@@ -1574,4 +1588,790 @@ fn factory_sounds_leave_the_cpu_plenty_of_room() {
         );
     }
     println!("CPU of one core, 8 notes: {}", report.join(", "));
+}
+
+/// Every `PickupKind` variant in Section 1 declaration order.
+const ALL_PICKUPS: [PickupKind; 9] = [
+    PickupKind::Auto,
+    PickupKind::SingleCoilNeck,
+    PickupKind::SingleCoilBridge,
+    PickupKind::SingleCoilQuack,
+    PickupKind::P90,
+    PickupKind::HumbuckerNeck,
+    PickupKind::HumbuckerBridge,
+    PickupKind::Active,
+    PickupKind::Piezo,
+];
+
+/// Every explicit (non-Auto) pickup variant for electrical and spatial response tests.
+const EXPLICIT_PICKUPS: [PickupKind; 8] = [
+    PickupKind::SingleCoilNeck,
+    PickupKind::SingleCoilBridge,
+    PickupKind::SingleCoilQuack,
+    PickupKind::P90,
+    PickupKind::HumbuckerNeck,
+    PickupKind::HumbuckerBridge,
+    PickupKind::Active,
+    PickupKind::Piezo,
+];
+
+/// Supported device sample rates required by Section 8.2.
+const SAMPLE_RATES: [f32; 4] = [44_100.0, 48_000.0, 96_000.0, 192_000.0];
+
+/// Render a single dry plucked note at an arbitrary sample rate and return stereo `(L, R)`.
+fn render_plucked_at_sr(
+    params: PluckedParams,
+    tone: f32,
+    sustain: f32,
+    key: f32,
+    vel: f32,
+    sr: f32,
+    secs: f32,
+) -> (Vec<f32>, Vec<f32>) {
+    let mut bank = Poly::<PluckedVoice>::new(sr, 4, params, PlayStyle::default());
+    bank.set_macros(tone, sustain);
+    bank.note_on(1, key, vel);
+    let frames = (secs * sr).round() as usize;
+    let (mut l, mut r) = (vec![0.0f32; frames], vec![0.0f32; frames]);
+    for (lc, rc) in l.chunks_mut(MAX_BLOCK).zip(r.chunks_mut(MAX_BLOCK)) {
+        bank.render_add(lc, rc, 1.0, 1.0);
+    }
+    (l, r)
+}
+
+/// Evaluate the exact discrete-time Fourier transform of `h` at frequency `hz` in `f64`.
+fn dft_at(h: &[f32], sr: f32, hz: f32) -> (f64, f64) {
+    let w = -TAU64 * hz as f64 / sr as f64;
+    let (mut re, mut im) = (0.0f64, 0.0f64);
+    for (k, &x) in h.iter().enumerate() {
+        let (s, c) = (w * k as f64).sin_cos();
+        re += x as f64 * c;
+        im += x as f64 * s;
+    }
+    (re, im)
+}
+
+/// Hash a stereo buffer bit-for-bit using FNV-1a so legacy Auto/0 output stays bit-identical.
+fn stereo_fnv64(l: &[f32], r: &[f32]) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for &x in l.iter().chain(r.iter()) {
+        for b in x.to_bits().to_le_bytes() {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    h
+}
+
+/// Verify Auto/0 determinism, mute sanitization to 0, and bit-exact match with the pre-change baseline.
+#[test]
+fn auto_zero_mute_matches_pinned_baseline() {
+    let cases: [(&str, PluckedParams, f32, f32, u64); 4] = [
+        (
+            "steel-dry",
+            PluckedParams {
+                material: StringMaterial::Steel,
+                pick_position: 0.2,
+                body: 0.0,
+                decay_secs: 7.0,
+                attack: 0.6,
+                pickup: PickupKind::Auto,
+                palm_mute: 0.0,
+            },
+            0.6,
+            0.5,
+            0x69eb_3440_21b8_3f8d,
+        ),
+        (
+            "steel-wood",
+            PluckedParams {
+                material: StringMaterial::Steel,
+                pick_position: 0.3,
+                body: 0.7,
+                decay_secs: 7.0,
+                attack: 0.5,
+                pickup: PickupKind::Auto,
+                palm_mute: 0.0,
+            },
+            0.5,
+            0.5,
+            0x10c6_dd10_b329_0223,
+        ),
+        (
+            "nylon",
+            PluckedParams {
+                material: StringMaterial::Nylon,
+                pick_position: 0.42,
+                body: 0.6,
+                decay_secs: 6.0,
+                attack: 0.22,
+                pickup: PickupKind::Auto,
+                palm_mute: 0.0,
+            },
+            0.5,
+            0.5,
+            0x88d8_caee_f45e_cbe8,
+        ),
+        (
+            "bass-round",
+            PluckedParams {
+                material: StringMaterial::BassRound,
+                pick_position: 0.25,
+                body: 0.2,
+                decay_secs: 7.0,
+                attack: 0.6,
+                pickup: PickupKind::Auto,
+                palm_mute: 0.0,
+            },
+            0.5,
+            0.5,
+            0x44fa_3901_2df9_cd99,
+        ),
+    ];
+    let events = [
+        (0.0, On(1, 40.0, 0.85)),
+        (0.15, On(2, 52.0, 0.7)),
+        (0.35, Bend(1, 1.5)),
+        (0.55, Off(1)),
+        (0.75, Off(2)),
+    ];
+    for (name, params, tone, sustain, expected_aarch64_hash) in cases {
+        let run = |p: PluckedParams| {
+            let mut bank = poly::<PluckedVoice>(p);
+            bank.set_macros(tone, sustain);
+            play(&mut *bank, 1.0, &events)
+        };
+        let (l1, r1) = run(params);
+        let (l2, r2) = run(params);
+        assert_eq!(l1, l2, "{name} Auto/0 L not deterministic");
+        assert_eq!(r1, r2, "{name} Auto/0 R not deterministic");
+        // Non-positive and nonfinite mute values sanitize to 0 and stay bit-identical to Auto/0.
+        for bogus_mute in [-0.0f32, -0.5, f32::NAN, f32::NEG_INFINITY] {
+            let (lb, rb) = run(PluckedParams {
+                palm_mute: bogus_mute,
+                ..params
+            });
+            assert_eq!(l1, lb, "{name} Auto/{bogus_mute:?} diverged on L");
+            assert_eq!(r1, rb, "{name} Auto/{bogus_mute:?} diverged on R");
+        }
+        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        assert_eq!(
+            stereo_fnv64(&l1, &r1),
+            expected_aarch64_hash,
+            "{name} drifted from pinned pre-change Auto/0 baseline"
+        );
+        #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+        let _ = (expected_aarch64_hash, stereo_fnv64(&l1, &r1));
+    }
+}
+
+/// Verify every pickup x palm-mute depth stays within 3c per key and 1c mean across all 4 sample rates.
+#[test]
+fn pickups_and_palm_mute_stay_in_tune_across_keys_and_rates() {
+    // Keys 28..=88 step 5 plus the six open guitar strings, deduplicated and sorted.
+    let mut keys: Vec<u8> = (28..=88).step_by(5).collect();
+    keys.extend([40u8, 45, 50, 55, 59, 64]);
+    keys.sort_unstable();
+    keys.dedup();
+    let mutes = [0.0f32, 0.35, 0.7, 1.0];
+
+    let mut failures = Vec::new();
+    for sr in SAMPLE_RATES {
+        for pickup in ALL_PICKUPS {
+            for mute in mutes {
+                let params = PluckedParams {
+                    material: StringMaterial::Steel,
+                    pick_position: 0.2,
+                    body: 0.0,
+                    decay_secs: 7.0,
+                    attack: 0.6,
+                    pickup,
+                    palm_mute: mute,
+                };
+                let mut errors = Vec::with_capacity(keys.len());
+                for &key_u8 in &keys {
+                    let key = key_u8 as f32;
+                    let target_hz = key_hz(key);
+                    let err = if mute == 0.0 {
+                        let (l, r) = render_plucked_at_sr(params, 0.6, 0.5, key, 0.7, sr, 1.0);
+                        assert!(
+                            lab::finite(&l) && lab::finite(&r),
+                            "nonfinite sr={sr} pickup={pickup:?} mute={mute} key={key_u8}"
+                        );
+                        let m = mono((l, r));
+                        let seg = &m[(0.10 * sr) as usize..(0.90 * sr) as usize];
+                        assert!(
+                            lab::rms(seg) > 1e-6,
+                            "silent sr={sr} pickup={pickup:?} mute={mute} key={key_u8}"
+                        );
+                        lab::cents_off(seg, sr, target_hz)
+                    } else {
+                        let (plane, decay_rate) = plucked_probe::isolated_primary_plane(
+                            &params, 0.6, 0.5, key, 0.7, sr, 0.35,
+                        );
+                        assert!(
+                            lab::finite(&plane),
+                            "nonfinite plane sr={sr} pickup={pickup:?} mute={mute} key={key_u8}"
+                        );
+                        let i0 = (0.075 * sr) as usize;
+                        let i1 = (0.295 * sr) as usize;
+                        let comp: Vec<f32> = plane[i0..i1]
+                            .iter()
+                            .enumerate()
+                            .map(|(k, &x)| x * (6.91 * decay_rate * (k as f32 / sr)).exp())
+                            .collect();
+                        assert!(
+                            lab::finite(&comp) && lab::rms(&comp) > 1e-6,
+                            "poor/silent plane sr={sr} pickup={pickup:?} mute={mute} key={key_u8}"
+                        );
+                        lab::cents_off(&comp, sr, target_hz)
+                    };
+                    if !err.is_finite() || err.abs() >= 3.0 {
+                        failures.push(format!(
+                            "key pitch sr={sr} pickup={pickup:?} mute={mute} key={key_u8}: {err:+.2}c"
+                        ));
+                    }
+                    errors.push(err);
+                }
+                let mean = errors.iter().sum::<f32>() / errors.len() as f32;
+                let max_abs = errors.iter().fold(0.0f32, |m, e| m.max(e.abs()));
+                if !mean.is_finite() || mean.abs() >= 1.0 {
+                    failures.push(format!(
+                        "mean pitch sr={sr} pickup={pickup:?} mute={mute}: mean={mean:+.2}c max={max_abs:.2}c ({errors:.1?})"
+                    ));
+                }
+
+                // Also verify audible output pitch on compensated [0.075, 0.295) for E2/E3/E4.
+                if mute > 0.0 {
+                    for &key_u8 in &[40u8, 52, 64] {
+                        let key = key_u8 as f32;
+                        let (_, decay_rate) = plucked_probe::isolated_primary_plane(
+                            &params, 0.6, 0.5, key, 0.7, sr, 0.01,
+                        );
+                        let (l, r) = render_plucked_at_sr(params, 0.6, 0.5, key, 0.7, sr, 0.35);
+                        let m = mono((l, r));
+                        let i0 = (0.075 * sr) as usize;
+                        let i1 = (0.295 * sr) as usize;
+                        let comp: Vec<f32> = m[i0..i1]
+                            .iter()
+                            .enumerate()
+                            .map(|(k, &x)| x * (6.91 * decay_rate * (k as f32 / sr)).exp())
+                            .collect();
+                        assert!(
+                            lab::finite(&comp) && lab::rms(&comp) > 1e-6,
+                            "audible muted silent sr={sr} pickup={pickup:?} mute={mute} key={key_u8}"
+                        );
+                        let err = lab::cents_off(&comp, sr, key_hz(key));
+                        if !err.is_finite() || err.abs() >= 3.0 {
+                            failures.push(format!(
+                                "audible muted sr={sr} pickup={pickup:?} mute={mute} key={key_u8}: {err:+.2}c"
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} pitch failures:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+/// Verify the Section 8.1 +2 semitone bend schedule settles within 2 cents across pickups and rates.
+#[test]
+fn bend_schedule_lands_within_two_cents_across_rates() {
+    let target_hz = 246.941_65f32;
+    for sr in SAMPLE_RATES {
+        for pickup in [
+            PickupKind::Auto,
+            PickupKind::SingleCoilQuack,
+            PickupKind::HumbuckerBridge,
+            PickupKind::Active,
+            PickupKind::Piezo,
+        ] {
+            let params = PluckedParams {
+                material: StringMaterial::Steel,
+                pick_position: 0.2,
+                body: 0.0,
+                decay_secs: 7.0,
+                attack: 0.6,
+                pickup,
+                palm_mute: 0.0,
+            };
+            let mut bank = Poly::<PluckedVoice>::new(sr, 4, params, PlayStyle::default());
+            bank.set_macros(0.6, 0.5);
+
+            // Exact Section 8.1 bend schedule on ID 1 (key 57) with independent ID 2 (key 52).
+            let frames = (3.2 * sr as f64).round() as usize;
+            let (mut l, mut r) = (vec![0.0f32; frames], vec![0.0f32; frames]);
+            let mut events: Vec<(usize, u8, NoteId, f32, f32)> = Vec::new();
+            let at = |s: f64| (s * sr as f64).round() as usize;
+            events.push((at(0.0), 1, 1, 57.0, 96.0 / 127.0));
+            for j in 0..=100usize {
+                events.push((
+                    at(0.30 + 0.005 * j as f64),
+                    2,
+                    1,
+                    2.0 * j as f32 / 100.0,
+                    0.0,
+                ));
+            }
+            for j in 0..=100usize {
+                events.push((
+                    at(1.50 + 0.005 * j as f64),
+                    2,
+                    1,
+                    2.0 - 2.0 * j as f32 / 100.0,
+                    0.0,
+                ));
+            }
+            events.push((at(2.60), 0, 1, 0.0, 0.0));
+            events.push((at(1.55), 1, 2, 52.0, 68.0 / 127.0));
+            events.push((at(2.35), 0, 2, 0.0, 0.0));
+            events.sort_by_key(|e| (e.0, e.1, e.2));
+
+            let mut cursor = 0usize;
+            let mut idx = 0usize;
+            while cursor < frames {
+                while idx < events.len() && events[idx].0 == cursor {
+                    let (_, kind, note, a, b) = events[idx];
+                    match kind {
+                        0 => bank.note_off(note),
+                        1 => bank.note_on(note, a, b),
+                        _ => bank.bend(note, a),
+                    }
+                    idx += 1;
+                }
+                let next = events.get(idx).map_or(frames, |e| e.0.min(frames));
+                let n = MAX_BLOCK.min(next - cursor);
+                bank.render_add(
+                    &mut l[cursor..cursor + n],
+                    &mut r[cursor..cursor + n],
+                    1.0,
+                    1.0,
+                );
+                cursor += n;
+            }
+            assert!(lab::finite(&l) && lab::finite(&r));
+            let m = mono((l, r));
+            let seg = &m[at(0.95)..at(1.45)];
+            assert!(
+                lab::rms(seg) > 1e-5,
+                "silent bend sr={sr} pickup={pickup:?}"
+            );
+            let off = lab::cents_off(seg, sr, target_hz);
+            assert!(
+                off.is_finite() && off.abs() < 2.0,
+                "bend plateau fail sr={sr} pickup={pickup:?}: {off:+.2}c"
+            );
+        }
+    }
+}
+
+/// Verify every explicit pickup's HP + loaded coil SVF matches the discretized Section 6 RLC response within 0.25 dB.
+#[test]
+fn pickup_electrical_response_matches_discretized_rlc_within_quarter_db() {
+    for sr in SAMPLE_RATES {
+        let len = (0.25 * sr) as usize;
+        for pickup in EXPLICIT_PICKUPS {
+            let (fc_raw, q, hp_hz) = plucked_probe::pickup_electrical_params(pickup).unwrap();
+            let fc = fc_raw.clamp(5.0, 0.42 * sr);
+            let ir = plucked_probe::electrical_impulse_response(pickup, sr, len);
+            assert!(lab::finite(&ir), "nonfinite IR {pickup:?} at {sr}");
+
+            let alpha = OnePole::coef(sr, hp_hz) as f64;
+            let r_hp = 1.0 - alpha;
+            let tan_fc = (PI64 * fc as f64 / sr as f64).tan();
+            let test_freqs = [100.0f32, 1_000.0, fc, (2.0 * fc).min(0.4 * sr)];
+
+            for f in test_freqs {
+                let (re, im) = dft_at(&ir, sr, f);
+                let meas_mag = (re * re + im * im).sqrt();
+                let meas_db = 20.0 * meas_mag.max(1e-12).log10();
+
+                let w = TAU64 * f as f64 / sr as f64;
+                let s_half = (0.5 * w).sin();
+                let s2 = 4.0 * s_half * s_half;
+                let hp_sq = (r_hp * r_hp * s2) / (alpha * alpha + r_hp * s2);
+                let u = (PI64 * f as f64 / sr as f64).tan() / tan_fc;
+                let lp_sq = 1.0 / ((1.0 - u * u).powi(2) + (u / q as f64).powi(2));
+                let exp_db = 10.0 * (hp_sq * lp_sq).max(1e-24).log10();
+
+                let err = (meas_db - exp_db).abs();
+                assert!(
+                    err <= 0.25,
+                    "RLC mismatch sr={sr} pickup={pickup:?} f={f:.1} Hz: got {meas_db:+.3} dB vs {exp_db:+.3} dB (err {err:.4} dB)"
+                );
+            }
+        }
+    }
+}
+
+/// Verify spatial comb reads match exact tap sums within 0.002 and reproduce Quack and broad-coil notches.
+#[test]
+fn pickup_spatial_comb_matches_exact_taps_and_captures_quack_and_aperture() {
+    let sr = 48_000.0f32;
+    let f0 = 100.0f32;
+    let period = sr / f0; // 480 samples
+    let p_len = period as usize;
+    let total = p_len * 4;
+
+    for pickup in EXPLICIT_PICKUPS {
+        let taps = plucked_probe::pickup_spatial_taps(pickup);
+        for n in 1..=24usize {
+            let f = n as f32 * f0;
+            let w = TAU64 * f as f64 / sr as f64;
+            let sig: Vec<f32> = (0..total).map(|k| (w * k as f64).cos() as f32).collect();
+            let out = plucked_probe::spatial_read_signal(pickup, sr, period, &sig);
+
+            // Demodulate steady-state complex gain over the final full cycle.
+            let steady = &out[p_len * 2..p_len * 3];
+            let (mut re, mut im) = (0.0f64, 0.0f64);
+            for (k, &y) in steady.iter().enumerate() {
+                let phi = w * (p_len * 2 + k) as f64;
+                re += y as f64 * phi.cos();
+                im -= y as f64 * phi.sin();
+            }
+            let norm = 2.0 / p_len as f64;
+            let (meas_re, meas_im) = (re * norm, im * norm);
+
+            // Exact complex sum of linear-interpolated taps.
+            let (mut exp_re, mut exp_im) = (0.0f64, 0.0f64);
+            for &(u, wt) in &taps {
+                let dly = period * u;
+                let j = dly as usize;
+                let q = (dly - j as f32) as f64;
+                let (s0, c0) = (-w * j as f64).sin_cos();
+                let (s1, c1) = (-w * (j + 1) as f64).sin_cos();
+                exp_re += wt as f64 * ((1.0 - q) * c0 + q * c1);
+                exp_im += wt as f64 * ((1.0 - q) * s0 + q * s1);
+            }
+
+            let err = ((meas_re - exp_re).powi(2) + (meas_im - exp_im).powi(2)).sqrt();
+            assert!(
+                err <= 0.002,
+                "spatial read mismatch pickup={pickup:?} n={n}: got ({meas_re:+.5},{meas_im:+.5}) vs ({exp_re:+.5},{exp_im:+.5}), err={err:.6}"
+            );
+        }
+    }
+
+    // Verify Quack signed branch (+0.68 D1 - 0.32 D2) cancels relative to unsigned sum at n=2.
+    let eval_mag = |pickup: PickupKind, n: usize| -> f64 {
+        let w = TAU64 * (n as f64 * f0 as f64) / sr as f64;
+        let sig: Vec<f32> = (0..total).map(|k| (w * k as f64).cos() as f32).collect();
+        let out = plucked_probe::spatial_read_signal(pickup, sr, period, &sig);
+        let steady = &out[p_len * 2..p_len * 3];
+        let (mut re, mut im) = (0.0f64, 0.0f64);
+        for (k, &y) in steady.iter().enumerate() {
+            let phi = w * (p_len * 2 + k) as f64;
+            re += y as f64 * phi.cos();
+            im -= y as f64 * phi.sin();
+        }
+        let norm = 2.0 / p_len as f64;
+        ((re * norm).powi(2) + (im * norm).powi(2)).sqrt()
+    };
+    // Compare exact Quack magnitude against a hypothetical unsigned (+0.68, +0.32) branch at n=1.
+    let quack_n1 = eval_mag(PickupKind::SingleCoilQuack, 1);
+    let quack_taps = plucked_probe::pickup_spatial_taps(PickupKind::SingleCoilQuack);
+    let w1 = TAU64 * f0 as f64 / sr as f64;
+    let (mut pos_re, mut pos_im) = (0.0f64, 0.0f64);
+    for (idx, &(u, wt)) in quack_taps.iter().enumerate() {
+        // Second branch occupies taps 6..12; flip its sign back to positive for the unsigned reference.
+        let adj_wt = if idx >= 6 { -wt } else { wt } as f64;
+        let dly = period * u;
+        let j = dly as usize;
+        let q = (dly - j as f32) as f64;
+        let (s0, c0) = (-w1 * j as f64).sin_cos();
+        let (s1, c1) = (-w1 * (j + 1) as f64).sin_cos();
+        pos_re += adj_wt * ((1.0 - q) * c0 + q * c1);
+        pos_im += adj_wt * ((1.0 - q) * s0 + q * s1);
+    }
+    let unsigned_n1 = (pos_re * pos_re + pos_im * pos_im).sqrt();
+    assert!(
+        quack_n1 < unsigned_n1 * 0.75,
+        "Quack signed cancellation missing: signed={quack_n1:.4} vs unsigned={unsigned_n1:.4}"
+    );
+
+    // Verify dual-coil cancellation: HumbuckerNeck (d=0.041) has a spatial null near n = 1/d ≈ 24.
+    let hb_neck_n24 = eval_mag(PickupKind::HumbuckerNeck, 24);
+    let sc_neck_n24 = eval_mag(PickupKind::SingleCoilNeck, 24);
+    assert!(
+        hb_neck_n24 < sc_neck_n24 * 0.20,
+        "HumbuckerNeck dual-coil cancellation weak at n=24: hb={hb_neck_n24:.4} vs sc={sc_neck_n24:.4}"
+    );
+    // Broad single-coil aperture (P90 w=0.036) and dual-coil HumbuckerBridge attenuate high harmonics vs narrow SingleCoilBridge.
+    let hb_high: f64 = (18..=24)
+        .map(|n| eval_mag(PickupKind::HumbuckerBridge, n))
+        .sum();
+    let p90_high: f64 = (18..=24).map(|n| eval_mag(PickupKind::P90, n)).sum();
+    let sc_high: f64 = (18..=24)
+        .map(|n| eval_mag(PickupKind::SingleCoilBridge, n))
+        .sum();
+    assert!(
+        hb_high < sc_high * 0.60,
+        "HumbuckerBridge high-harmonic attenuation weak: hb={hb_high:.4} vs sc={sc_high:.4}"
+    );
+    assert!(
+        p90_high < sc_high * 0.65,
+        "P90 broad-aperture high-harmonic attenuation weak: p90={p90_high:.4} vs sc={sc_high:.4}"
+    );
+}
+
+/// Verify full palm mute cuts [120,180) ms tail by >=15 dB while preserving initial attack peak within 6 dB.
+#[test]
+fn palm_mute_damps_tail_strongly_while_preserving_attack_peak() {
+    let measure = |mute: f32| -> (f32, f32) {
+        let params = PluckedParams {
+            material: StringMaterial::Steel,
+            pick_position: 0.2,
+            body: 0.0,
+            decay_secs: 7.0,
+            attack: 0.6,
+            pickup: PickupKind::HumbuckerBridge,
+            palm_mute: mute,
+        };
+        let (l, r) = render_plucked_at_sr(params, 0.6, 0.5, 40.0, 0.85, SR, 0.30);
+        let m = mono((l, r));
+        let peak_40 = lab::peak(part(&m, 0.0, 0.04));
+        assert!(peak_40 > 1e-4, "silent attack mute={mute}");
+        let tail_norm_rms = lab::rms(part(&m, 0.12, 0.18)) / peak_40;
+        (peak_40, tail_norm_rms)
+    };
+    let (p0, r0) = measure(0.0);
+    let (_p5, r5) = measure(0.5);
+    let (p1, r1) = measure(1.0);
+
+    let peak_diff_db = lab::db(p1) - lab::db(p0);
+    assert!(
+        peak_diff_db.abs() <= 6.0,
+        "full-mute initial peak drifted {peak_diff_db:+.2} dB from open (p0={p0:.4}, p1={p1:.4})"
+    );
+    assert!(
+        r0 > r5 && r5 > r1,
+        "palm-mute tail RMS did not drop monotonically: m=0 {r0:.5}, m=0.5 {r5:.5}, m=1 {r1:.5}"
+    );
+    let atten_db = lab::db(r0) - lab::db(r1);
+    assert!(
+        atten_db >= 15.0,
+        "full palm mute attenuated [120,180) ms by only {atten_db:.2} dB (need >= 15 dB)"
+    );
+}
+
+/// Verify low-string fret buzz is positive on hard steel/round-bass plucks and exact zero at v=0.50, key 64, or nylon.
+#[test]
+fn low_string_fret_buzz_fires_on_hard_low_steel_and_is_zero_otherwise() {
+    let base = PluckedParams {
+        material: StringMaterial::Steel,
+        pick_position: 0.2,
+        body: 0.0,
+        decay_secs: 7.0,
+        attack: 0.6,
+        pickup: PickupKind::HumbuckerBridge,
+        palm_mute: 0.0,
+    };
+    let hard_low = plucked_probe::fret_buzz_energy(&base, 0.6, 0.5, 40.0, 0.95, SR);
+    let soft_low = plucked_probe::fret_buzz_energy(&base, 0.6, 0.5, 40.0, 0.50, SR);
+    let hard_high = plucked_probe::fret_buzz_energy(&base, 0.6, 0.5, 64.0, 0.95, SR);
+    let hard_nylon = plucked_probe::fret_buzz_energy(
+        &PluckedParams {
+            material: StringMaterial::Nylon,
+            ..base
+        },
+        0.6,
+        0.5,
+        40.0,
+        0.95,
+        SR,
+    );
+    let hard_bass = plucked_probe::fret_buzz_energy(
+        &PluckedParams {
+            material: StringMaterial::BassRound,
+            ..base
+        },
+        0.6,
+        0.5,
+        33.0,
+        0.95,
+        SR,
+    );
+    let muted_hard_low = plucked_probe::fret_buzz_energy(
+        &PluckedParams {
+            palm_mute: 1.0,
+            ..base
+        },
+        0.6,
+        0.5,
+        40.0,
+        0.95,
+        SR,
+    );
+
+    assert!(
+        hard_low > 0.0,
+        "expected positive steel E2 v=0.95 buzz, got {hard_low}"
+    );
+    assert!(
+        hard_bass > 0.0,
+        "expected positive round-bass A1 v=0.95 buzz, got {hard_bass}"
+    );
+    assert_eq!(
+        soft_low, 0.0,
+        "expected zero buzz at v=0.50, got {soft_low}"
+    );
+    assert_eq!(
+        hard_high, 0.0,
+        "expected zero buzz at key 64, got {hard_high}"
+    );
+    assert_eq!(
+        hard_nylon, 0.0,
+        "expected zero buzz on nylon, got {hard_nylon}"
+    );
+    assert!(
+        muted_hard_low > 0.0 && muted_hard_low < hard_low,
+        "palm mute should reduce buzz: muted={muted_hard_low}, open={hard_low}"
+    );
+}
+
+/// Verify 10,000 mixed-length blocks never allocate, empty slices are safe, and nonfinite controls sanitize cleanly.
+#[test]
+fn enhanced_guitar_real_time_safety_and_edge_cases() {
+    let lengths = [1usize, 7, 8, 31, 127, 128];
+    let mut l_buf = [0.0f32; MAX_BLOCK];
+    let mut r_buf = [0.0f32; MAX_BLOCK];
+
+    // Prepare banks off the counted region across pickups and palm-mute depths.
+    let mut banks: Vec<Poly<PluckedVoice>> = ALL_PICKUPS
+        .iter()
+        .enumerate()
+        .map(|(i, &pickup)| {
+            let mute = [0.0, 0.35, 0.7, 1.0][i % 4];
+            let p = PluckedParams {
+                material: StringMaterial::Steel,
+                pick_position: 0.2,
+                body: 0.15,
+                decay_secs: 7.0,
+                attack: 0.65,
+                pickup,
+                palm_mute: mute,
+            };
+            Poly::new(SR, 6, p, PlayStyle::default())
+        })
+        .collect();
+
+    // Warm up and verify empty slices at safe public boundaries before the counted loop.
+    for bank in &mut banks {
+        bank.render_add(&mut [], &mut [], 1.0, 1.0);
+        bank.note_on(1, 40.0, 0.8);
+        bank.render_add(&mut l_buf[..16], &mut r_buf[..16], 1.0, 1.0);
+        bank.kill();
+    }
+
+    let bank_count = banks.len();
+    let calls = heap_calls_during(|| {
+        for block in 0..10_000usize {
+            let b = &mut banks[block % bank_count];
+            let n = lengths[block % lengths.len()];
+            let note = (block % 12) as NoteId + 1;
+            match block % 25 {
+                0 => b.note_on(note, 28.0 + ((block * 7) % 60) as f32, 0.9),
+                7 => b.bend(note, 2.0),
+                12 => b.expression(note, 0.6),
+                18 => b.note_off(note),
+                24 => b.kill(),
+                _ => {}
+            }
+            l_buf[..n].fill(0.0);
+            r_buf[..n].fill(0.0);
+            b.render_add(&mut l_buf[..n], &mut r_buf[..n], 1.0, 1.0);
+        }
+    });
+    assert_eq!(
+        calls, 0,
+        "enhanced plucked voice touched heap {calls} times across 10,000 blocks"
+    );
+
+    // Nonfinite controls must sanitize cleanly and clear/kill must silence immediately.
+    let nasty = PluckedParams {
+        material: StringMaterial::Steel,
+        pick_position: f32::NAN,
+        body: f32::INFINITY,
+        decay_secs: f32::NAN,
+        attack: f32::NEG_INFINITY,
+        pickup: PickupKind::SingleCoilQuack,
+        palm_mute: f32::NAN,
+    };
+    // Direct VoiceCore check with invalid sample rate verifies off-thread sr normalization.
+    let mut voice = PluckedVoice::new(f32::NAN);
+    voice.start(&nasty, f32::NAN, f32::NAN, 1);
+    let mods = rh_dsp::bank::VoiceMods {
+        key: f32::NAN,
+        key_end: f32::INFINITY,
+        tone: f32::NAN,
+        sustain: f32::NEG_INFINITY,
+    };
+    assert!(voice.render(&nasty, &mods, &mut [], &mut []));
+    l_buf.fill(0.0);
+    r_buf.fill(0.0);
+    let _ = voice.render(&nasty, &mods, &mut l_buf, &mut r_buf);
+    assert!(lab::finite(&l_buf) && lab::finite(&r_buf));
+
+    let mut bank = Poly::<PluckedVoice>::new(SR, 4, nasty, PlayStyle::default());
+    bank.note_on(1, 40.0, f32::NAN);
+    for _ in 0..50 {
+        l_buf.fill(0.0);
+        r_buf.fill(0.0);
+        bank.render_add(&mut l_buf, &mut r_buf, 1.0, 1.0);
+        assert!(lab::finite(&l_buf) && lab::finite(&r_buf));
+    }
+    bank.kill();
+    // Let the 4 ms kill fade complete, then assert total silence and zero active voices.
+    for _ in 0..4 {
+        l_buf.fill(0.0);
+        r_buf.fill(0.0);
+        bank.render_add(&mut l_buf, &mut r_buf, 1.0, 1.0);
+    }
+    l_buf.fill(0.0);
+    r_buf.fill(0.0);
+    bank.render_add(&mut l_buf, &mut r_buf, 1.0, 1.0);
+    assert_eq!(
+        lab::peak(&l_buf).max(lab::peak(&r_buf)),
+        0.0,
+        "noise survived kill"
+    );
+    assert_eq!(bank.active_voices(), 0, "voices remained active after kill");
+}
+
+/// Verify all 15 Section 7 historic amp/guitar presets load through `find_patch` as single-layer plucked guitar patches.
+#[test]
+fn historic_amp_presets_are_present_and_valid() {
+    let expected = [
+        "copper-attic",
+        "lantern-shuffle",
+        "harbor-glass",
+        "clocktower-six",
+        "brick-hall",
+        "velvet-ember",
+        "coal-orchard",
+        "ice-pavilion",
+        "neon-incline",
+        "night-viaduct",
+        "quarry-floor",
+        "slate-circuit",
+        "cinder-relay",
+        "paper-booth",
+        "cedar-skylight",
+    ];
+    for id in expected {
+        let patch =
+            rh_dsp::find_patch(id).unwrap_or_else(|| panic!("missing historic preset {id}"));
+        assert_eq!(patch.category, Category::Guitar, "{id}");
+        assert_eq!(patch.layers.len(), 1, "{id}");
+        assert!(
+            matches!(patch.layers[0].voice, VoiceParams::Plucked(_)),
+            "{id}"
+        );
+    }
 }

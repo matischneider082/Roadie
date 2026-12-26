@@ -7,10 +7,11 @@ use rh_model::Patch;
 use std::sync::OnceLock;
 
 /// In catalog order.
-const FILES: [(&str, &str); 8] = [
+const FILES: [(&str, &str); 9] = [
     ("recorded", include_str!("../presets/recorded.json")),
     ("keys", include_str!("../presets/keys.json")),
     ("guitar", include_str!("../presets/guitar.json")),
+    ("amps", include_str!("../presets/amps.json")),
     ("bass", include_str!("../presets/bass.json")),
     ("synth", include_str!("../presets/synth.json")),
     ("drums", include_str!("../presets/drums.json")),
