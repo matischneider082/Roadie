@@ -62,7 +62,7 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 flate2 = "1"
 tokio-tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
 getrandom = "0.4"
-qrcode = { version = "0.14", default-features = false }
+qrcode = { version = "0.15", default-features = false }
 
 # The handles eframe gives out and rfd takes.
 raw-window-handle = "0.6"
