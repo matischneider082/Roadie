@@ -17,8 +17,10 @@ use crate::host::{
 };
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use rh_ai::{
+    encyclopedia,
     listen::{self, Heard},
     reply,
+    repro::{self, ImportedProfile},
     tools::{
         self,
         notes::{self, Clock, NoteChange, PartNote, PartSound, TidyTiming},
@@ -495,6 +497,17 @@ impl Desk {
                 Ok(tools::describe_sounds(&mine, category, &search).to_string())
             }
             ToolCall::ListInstruments => Ok(tools::describe_instruments().to_string()),
+            ToolCall::SearchGear(query) => {
+                let mine = self.visit(|studio| studio.view().my_sounds.clone())?;
+                Ok(encyclopedia::search_gear(&query, &mine).to_string())
+            }
+            ToolCall::GetSoundProfile { track, sound_id } => self.sound_profile(track, sound_id),
+            ToolCall::ImportSoundProfile {
+                profile,
+                equip,
+                track,
+            } => self.import_sound_profile(client, *profile, equip, track),
+            ToolCall::MatchTone(query) => Ok(encyclopedia::match_tone(&query).to_string()),
             ToolCall::SetSound { track, patch } => {
                 self.set_sound(client, track, move |_| Ok(patch))
             }
@@ -617,6 +630,111 @@ impl Desk {
             Ok(studio.track_for(Some(track))?.patch.clone())
         })??;
         Ok(difference(&old, &new))
+    }
+
+    /// Return a `roadie-derivation/v1` profile, serving unchanged factory presets instantly from `lock.json`.
+    fn sound_profile(&self, track: Option<TrackId>, sound_id: Option<String>) -> Told {
+        let patch = match sound_id {
+            Some(id) => self.visit(move |studio| studio.sound_with(&id).cloned())??,
+            None => self.sound_on(track)?.1,
+        };
+        if let Some(locked) = encyclopedia::locked_derivation(&patch.id) {
+            if locked.config == patch {
+                return serde_json::to_string(locked).map_err(|e| e.to_string());
+            }
+        }
+        let derived = repro::derive(&patch);
+        serde_json::to_string(&derived).map_err(|e| e.to_string())
+    }
+
+    /// Verify drift, level, save into My sounds, and optionally equip an imported profile.
+    fn import_sound_profile(
+        &self,
+        client: String,
+        imported: ImportedProfile,
+        equip: bool,
+        track: Option<TrackId>,
+    ) -> Told {
+        // Validate the destination track up front when equipping so My sounds is not mutated on a bad track id.
+        let equip_track = if equip {
+            Some(self.sound_on(track)?.0)
+        } else {
+            None
+        };
+
+        // Measure pre-level drift against any claimed derivation metrics before adjusting gain.
+        let mut patch = imported.patch;
+        let pre_gain = patch.gain_db;
+        let pre_heard = imported
+            .claimed_metrics
+            .as_ref()
+            .map(|_| listen::hear(&patch));
+        let drift = imported
+            .claimed_metrics
+            .as_ref()
+            .zip(pre_heard.as_ref())
+            .map(|(claimed, actual)| repro::check_drift(claimed, actual));
+
+        self.level(&mut patch)?;
+        let measured = match pre_heard {
+            Some(heard) if (patch.gain_db - pre_gain).abs() < 1e-4 => heard,
+            _ => listen::hear(&patch),
+        };
+        let stats = repro::stats_from_heard(&measured);
+
+        // Use a temporary non-own id so `Session::save_sound` preserves imported macros and allocates a fresh `my-` id.
+        let temp_hash = repro::hash_patch(&patch);
+        patch.id = format!("import-{}", &temp_hash[7..15]);
+
+        let saved = self.visit(move |studio| -> Result<Patch, String> {
+            let known: Vec<String> = studio
+                .view()
+                .my_sounds
+                .iter()
+                .map(|p| p.id.clone())
+                .collect();
+            let mut created: Option<Patch> = None;
+            studio.act(&client, Action::SaveSound { patch }, |studio| {
+                let mine = &studio.view().my_sounds;
+                created = mine.iter().find(|p| !known.contains(&p.id)).cloned();
+                let label = created.as_ref().map_or("a sound", |p| p.name.as_str());
+                format!("{client} imported {label} into My sounds")
+            })?;
+            let saved = created.ok_or_else(|| "Imported sound could not be saved.".to_string())?;
+            if let Some(track) = equip_track {
+                let name = saved.name.clone();
+                let action = Action::SetSound {
+                    track,
+                    patch: saved.clone(),
+                };
+                studio.act(&client, action, |_| {
+                    format!("{client} loaded imported sound: {name}")
+                })?;
+            }
+            Ok(saved)
+        })??;
+
+        let mut response = json!({
+            "saved": {
+                "id": saved.id,
+                "name": saved.name,
+                "category": saved.category,
+            },
+            "equipped": equip_track.is_some(),
+            "configHash": repro::hash_patch(&saved),
+            "metrics": measured,
+            "stats": stats,
+        });
+        if let Some(track) = equip_track {
+            response["track"] = json!(track);
+        }
+        if let Some(source) = imported.source {
+            response["source"] = json!(source);
+        }
+        if let Some(report) = drift {
+            response["drift"] = json!(report);
+        }
+        Ok(response.to_string())
     }
 
     fn listen(&self, track: Option<TrackId>, patch: Option<Patch>, picture: bool) -> Answer {

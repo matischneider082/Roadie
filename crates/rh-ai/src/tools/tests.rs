@@ -15,6 +15,10 @@ fn example(name: &str) -> Value {
     let sound = reply::write_sound(&rh_dsp::factory_patches()[0]);
     match name {
         "set_sound" => json!({"sound": sound}),
+        "import_sound_profile" => {
+            json!({"profile": serde_json::to_value(&rh_dsp::factory_patches()[0]).unwrap()})
+        }
+        "match_tone" => json!({"query": "warm blues"}),
         "choose_sound" | "delete_sound" => json!({"id": "velvet-room"}),
         "change_sound" => json!({"change": {"macros": {"tone": 5}}}),
         "set_macro" => json!({"macro": "tone", "value": 30}),
@@ -34,7 +38,7 @@ fn example(name: &str) -> Value {
 #[test]
 fn every_published_tool_can_be_called() {
     let list = tools(&grooves());
-    assert_eq!(list.len(), 22);
+    assert_eq!(list.len(), 26);
     for t in &list {
         parse(t.name, &example(t.name)).unwrap_or_else(|e| panic!("{}: {e}", t.name));
         assert!(t.name.chars().all(|c| c.is_ascii_lowercase() || c == '_') && t.name.len() <= 64);
@@ -92,7 +96,14 @@ fn hints_are_honest() {
         );
         let reads = matches!(
             t.name,
-            "get_studio" | "list_sounds" | "list_instruments" | "listen_to_sound" | "read_notes"
+            "get_studio"
+                | "list_sounds"
+                | "list_instruments"
+                | "search_gear"
+                | "get_sound_profile"
+                | "match_tone"
+                | "listen_to_sound"
+                | "read_notes"
         );
         assert_eq!(t.annotations.read_only_hint, reads, "{}", t.name);
         assert!(!t.annotations.open_world_hint);
@@ -369,5 +380,79 @@ fn instructions_fit_everywhere() {
         assert!(start.contains(word), "{word}");
     }
     assert!(!text.contains('!') && !text.contains("  "));
+    for tool_name in [
+        "search_gear",
+        "get_sound_profile",
+        "import_sound_profile",
+        "match_tone",
+    ] {
+        assert!(
+            text.contains(tool_name),
+            "missing {tool_name} in instructions"
+        );
+    }
+    assert!(
+        text.contains("MIDI keyboard") && text.contains("MIDI guitar"),
+        "instructions should cover both MIDI keyboards and MIDI guitars"
+    );
     assert!(describe_instruments()["note"].as_str().unwrap().len() > 20);
+}
+
+// Verify parsing and friendly error handling for the four retrieval and derivation tools.
+#[test]
+fn retrieval_and_profile_tools_parse_and_validate() {
+    let ToolCall::SearchGear(q) = parse(
+        "search_gear",
+        &json!({"kind": "amp", "tag": "blues", "minWarmth": 60, "limit": 5}),
+    )
+    .unwrap() else {
+        panic!("expected SearchGear")
+    };
+    assert_eq!(
+        (q.kind, q.min_warmth, q.limit),
+        (Some(GearKind::Amp), Some(60.0), Some(5))
+    );
+    assert!(parse("search_gear", &json!({"kind": "kazoo"}))
+        .unwrap_err()
+        .contains("instrument"));
+
+    let ToolCall::GetSoundProfile { track, sound_id } =
+        parse("get_sound_profile", &json!({"soundId": "velvet-room"})).unwrap()
+    else {
+        panic!("expected GetSoundProfile")
+    };
+    assert_eq!((track, sound_id.as_deref()), (None, Some("velvet-room")));
+
+    let ToolCall::MatchTone(m) = parse(
+        "match_tone",
+        &json!({"centroidHz": 900, "warmth": 75, "tags": ["blues", "warm"]}),
+    )
+    .unwrap() else {
+        panic!("expected MatchTone")
+    };
+    assert_eq!(
+        (m.brightness_hz, m.warmth, m.tags.len()),
+        (Some(900.0), Some(75.0), 2)
+    );
+    assert!(parse("match_tone", &json!({}))
+        .unwrap_err()
+        .contains("at least one"));
+
+    let locked = crate::encyclopedia::locked_derivation("velvet-room").unwrap();
+    let ToolCall::ImportSoundProfile {
+        profile,
+        equip,
+        track,
+    } = parse(
+        "import_sound_profile",
+        &json!({"profile": locked, "equip": true, "track": 1}),
+    )
+    .unwrap()
+    else {
+        panic!("expected ImportSoundProfile")
+    };
+    assert!(profile.was_derivation && equip && track == Some(1));
+    assert!(parse("import_sound_profile", &json!({}))
+        .unwrap_err()
+        .contains("needs profile"));
 }
