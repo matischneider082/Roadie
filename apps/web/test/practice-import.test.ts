@@ -1,3 +1,4 @@
+import { exporter, importer, Settings } from '@coderline/alphatab/core';
 import { describe, expect, it } from 'vitest';
 import { readMidi, validateScore, MAX_SCORE_BYTES } from '../src/core/practiceImport';
 import { readNotation, checkZip } from '../src/core/notationImport';
@@ -25,6 +26,13 @@ describe('local practice import', () => {
     score.parts[0]!.notes[0]!.key = 128;
     expect(() => validateScore(score)).toThrow();
     expect(() => checkZip(new Uint8Array([80,75]))).toThrow(/archive/i);
+  });
+  it('round-trips an original one-note Guitar Pro 7 exercise', () => {
+    const settings = new Settings();
+    const original = importer.ScoreLoader.loadAlphaTex('\\title "Exercise" . 0.1.4', settings);
+    const bytes = new exporter.Gp7Exporter().export(original, settings);
+    const score = readNotation(bytes, 'Exercise');
+    expect(score.parts[0]?.notes[0]).toMatchObject({ start: 0, key: 64 });
   });
   it('imports a locally authored one-note MusicXML exercise', () => {
     const xml = '<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Exercise</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note></measure></part></score-partwise>';

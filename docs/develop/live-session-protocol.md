@@ -81,6 +81,8 @@ Each played note carries the song tick where its player heard it, so recordings 
 | Previous `run` that ended up to 5 seconds ago | Pre-stop notes are recorded at their played tick; post-stop notes sound live without being recorded |
 | Older `run`, or omitted `run` after transport moved on | Audible live, never written into a take |
 
+When an overloaded host's sound stumbles by up to a quarter of a second, the new position is announced at once like a seek but keeps the same `run`, so notes on their way are still recorded.
+
 A 250 ms grace window at beat 1 also captures downbeat notes played by a guest in the room slightly before the start packet reached their browser.
 
 ## Fast path through the host
@@ -103,6 +105,8 @@ Read this before changing anything in `rh-jam` or `host/jam`. Every incoming fra
 - **Same Wi-Fi** serves plain HTTP on the local network (and warns the player): anyone on that Wi-Fi network could observe the link or ticket and knock, or spoof an unencrypted connection on the same LAN. Note that browsers disable Web MIDI on plain HTTP origins except `localhost`, while Companion Controller mode works in full over Same Wi-Fi.
 - **Anywhere** runs an HTTPS/WSS quick tunnel via `cloudflared` after explicit user consent (verifying Cloudflare's Authenticode signature on Windows when auto-downloaded, or using the system `cloudflared` on macOS and Linux) while binding the local server strictly to `127.0.0.1`. The invite link appears only once [`reach.rs`](../../apps/native/src/host/jam/reach.rs) confirms external DNS/TLS readiness.
 - Every HTTP response sets a strict `Content-Security-Policy` allowing only same-origin assets and the session WebSocket.
+
+All of this has run on one computer only: in a simulator with delay, jitter and hostile guests, over real WebSockets, and with real browsers. In each of these a host and seven guests play, are cut off and come back; [Tests](tests.md#eight-people-in-real-browsers) says how the browsers are run. They are Chromium, Firefox and WebKit as Playwright builds them, which is not Safari on an iPhone.
 
 ## Local multi-client harness
 

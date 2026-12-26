@@ -8,6 +8,7 @@ export function readNotation(bytes: Uint8Array, name: string): ImportedScore {
   // multi-disk archives. The parser still runs in an isolated worker, with a deadline.
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) checkZip(bytes);
   const settings = new Settings();
+  settings.importer.maxDecodingBufferSize = 32 * 1024 * 1024;
   const score = importer.ScoreLoader.loadScoreFromBytes(bytes, settings);
   if (!score.tracks.length || score.tracks.length > 16 || !score.masterBars.length || score.masterBars.length > 2000) {
     throw new Error('Choose a score with up to 16 tracks and 2,000 bars.');

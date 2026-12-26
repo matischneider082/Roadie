@@ -22,6 +22,9 @@ use tokio_tungstenite::tungstenite::{
     self, client::IntoClientRequest, http::HeaderValue, Message, WebSocket,
 };
 
+mod full;
+mod served;
+
 struct Band {
     bench: Bench,
     at: SocketAddr,

@@ -67,6 +67,17 @@ const hostTick = (ahead = 0) => {
 };
 
 describe('joining', () => {
+  test('a long name is not cut in the middle of an emoji', async () => {
+    host = undefined as unknown as PretendHost;
+    await open();
+    jam().join(`Ana ${'🎸'.repeat(30)}`);
+    await pass(100);
+    expect(host.of('hello')[0]!.name).toBe(`Ana ${'🎸'.repeat(20)}`);
+    jam().leave();
+    await open(`${link}&from=${'%F0%9F%8E%B8'.repeat(30)}`);
+    expect(jam().host).toBe('🎸'.repeat(24));
+  });
+
   test('a name, the host\'s yes, and the song is there', async () => {
     host = undefined as unknown as PretendHost;
     openBrowser(link);
@@ -223,6 +234,26 @@ describe('sound', () => {
     expect(Math.abs(late.tick - there) / perMs).toBeLessThan(25);
     await pass(100);
     expect(await strike(24)).toEqual({ run: run + 1, tick: 0 });
+  });
+
+  test('a browser that is wrong about when its sound is heard changes nothing', async () => {
+    // WebKit on Linux adds the age of the sound to the time, so that it lies further and further in the future.
+    await joined({}, () => {
+      Object.assign(FakeContext.prototype, {
+        getOutputTimestamp(this: FakeContext) {
+          return { contextTime: Math.max(1e-9, this.currentTime - LATENCY_SECS), performanceTime: performance.now() + this.currentTime * 1000 };
+        },
+      });
+    });
+    await pass(2000);
+    host.play(0);
+    await pass(800);
+    studio.touchOn(1, 60, 100, 0);
+    await pass(24);
+    const { run, notes } = host.of('notes').at(-1)!;
+    expect(run).toBe(host.transport.run);
+    const perMs = (host.project.tempo * 960) / 60_000;
+    expect(Math.abs(notes[0]!.tick - hostTick(-24)) / perMs).toBeLessThan(25);
   });
 
   test('stopping and starting again follows', async () => {

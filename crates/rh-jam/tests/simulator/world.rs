@@ -382,10 +382,10 @@ impl World {
             true => TransportState::Playing,
             false => TransportState::Stopped,
         };
-        // Nobody can tell a tiny jump from a clock that is a little off.
+        // Nobody can tell a small jump from sound that has stumbled.
         let far = |tick: &Tick| {
             let away = truth.ms_between(truth.tick_at(self.now), *tick as f64);
-            !truth.rolling() || state != truth.state || away.abs() > 100.0
+            !truth.rolling() || state != truth.state || away.abs() > 300.0
         };
         let seek = self.session.seek.take().filter(far);
         let same =

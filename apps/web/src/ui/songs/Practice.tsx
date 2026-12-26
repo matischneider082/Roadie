@@ -65,7 +65,7 @@ export function Practice({ onOpened }: { onOpened: () => void }) {
   return (
     <section className="practice">
       <h3>Import and practise</h3>
-      <p className="hint">Open a file you have permission to use. Imports stay here; no catalogue is downloaded or uploaded.</p>
+      <p className="hint">Open a file you have permission to use. Import runs on this device. Keep imported songs private unless you have rights to share them.</p>
       <div className="practice-row">
         <Button icon="folder" disabled={busy} onClick={() => picker.current?.click()}>Choose a score</Button>
         <Button onClick={() => { pending.current?.abort(); setBusy(false); setScore(null); setPdf(null); setError(''); setShowText(true); }}>Paste a tab</Button>
@@ -91,7 +91,7 @@ export function Practice({ onOpened }: { onOpened: () => void }) {
         </label>)}
         {score.warnings.length > 0 && <ul className="hint">{score.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
         <p className="hint">Opening creates a new local song using matching factory sounds. The previous song stays in Your songs; its undo history does not.</p>
-        <Button variant="answer" disabled={!selected.length || !stopped || tuner} onClick={apply}>Open {selected.length} selected parts in Arrange</Button>
+        <Button variant="answer" disabled={!selected.length || !stopped || tuner || !!studio.jam} onClick={apply}>Open {selected.length} selected parts in Arrange</Button>
         <Button onClick={() => setScore(null)}>Discard import</Button>
       </div>}
       <PracticeControls />

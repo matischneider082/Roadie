@@ -52,7 +52,9 @@ not download, scrape or redistribute tabs.
 Reopen Song to practise the current arrangement: change speed, loop the current bar, toggle
 the metronome, mute or solo a part, and seek to a note. These controls change the local project.
 Use Arrange for its full piano roll and Mix for all channels. The original document is not saved
-with the song; the converted notes are saved locally as part of your project.
+with the song; the converted notes are saved locally as part of your project. Do not export or
+share an imported arrangement, invite live-session guests to it, or submit it to an AI provider
+unless you have the rights and permission to do so.
 
 **Share tone settings only** on a pinned song exports a sound file, not the song. Under
 **My sounds**, Copy sound link creates a small, self-contained link; opening it asks before
