@@ -104,6 +104,17 @@
   --cover-5: linear-gradient(140deg, #ff7fb0, #4b2a7a);
   --cover-6: linear-gradient(140deg, #8fd36b, #1f5a4c);
 
+  /* Roadie, the pick: what it is made of, the window its eyes are in, and their light. */
+  --pick-tortoise: #4a2415;
+  --pick-coral: #ff8f73;
+  --pick-sea: #35d3bd;
+  --pick-violet: #a58cff;
+  --pick-sky: #6cb8ff;
+  --pick-pearl: #ece6d8;
+  --pick-grain: #b5652a;
+  --pick-window: #14100f;
+  --pick-eyes: #fff3dc;
+
   /* AskPanel dedicated elevation and quiet luminous signal indicator. */
   --ai-panel-bg:
     radial-gradient(115% 42% at 100% 0%, color-mix(in srgb, var(--ai-signal) 9%, transparent), transparent 64%),

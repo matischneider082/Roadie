@@ -3,7 +3,8 @@ import { useJam, useStudio, useView } from '../../core/react';
 import type { Track } from '../../core/model';
 import { Pedalboard } from '../board/Pedalboard';
 import { playShows } from '../board/pedals';
-import { Button, Chooser, IconButton } from '../controls';
+import { RoadiePick } from '../ai/Pick';
+import { Button, Chooser } from '../controls';
 import { folded, goAsk, surface } from '../frame/state';
 import { mobilePlayTab, surfaceExpanded, type MobilePlayTab } from '../mobile/state';
 import { useIsPhone } from '../mobile/viewport';
@@ -74,9 +75,10 @@ function Sound({ track, expanded }: { track: Track; expanded: boolean }) {
                   </Button>
                 )}
                 {!jam && (
-                  <IconButton
-                    icon="speech"
-                    label="Roadie"
+                  <Button
+                    className="icon-button"
+                    picture={<RoadiePick size={34} />}
+                    aria-label="Roadie"
                     aria-pressed={asking}
                     onClick={() => asking ? askPanel.set(false) : goAsk(studio)}
                   />

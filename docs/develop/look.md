@@ -15,7 +15,7 @@ Tokens live in one place per app: [`apps/native/src/theme.rs`](../../apps/native
 1. **No boxes.** Filled surfaces are limited to: an open menu or popover, a text field, the patch display, a timeline region (`block`), a white QR code tile, and at most one primary filled action button (rule 6).
 2. **One lamp.** A small warm amber light means "on" (`Cycle`, `Click`, an active footswitch, a connected MIDI controller, the current sound, an active live session). It means nothing else.
 3. **Where you are** is `ivory` text with a 2 px `ivory` underline in every chooser: `Play | Arrange | Mix`, `Sounds | Pedalboard`, sound categories, `Neck | Keys | Learn`, pinned-song parts, session tabs, Companion Controller tabs (`Pedals | Shortcuts | XY Pad`), and phone bottom navigation tabs (`Play | Board | Control | Arrange | Mix | Tuner`). Unselected destinations use `choice`. Never a pill, never a lamp.
-4. **Deeds** (actions such as `Roadie`, `Layout`, `Showroom`, `Tuner`, `Session`, `Add drummer`, `Edit`, `Duplicate`) are `ivory` words preceded by a small glyph. Controls that open a menu end with a chevron. Navigation tabs never carry glyphs, so a destination is distinguishable from an action at a glance.
+4. **Deeds** (actions such as `Roadie`, `Layout`, `Showroom`, `Tuner`, `Session`, `Add drummer`, `Edit`, `Duplicate`) are `ivory` words preceded by a small glyph. `Roadie` has its pick there instead of a glyph. Controls that open a menu end with a chevron. Navigation tabs never carry glyphs, so a destination is distinguishable from an action at a glance.
 5. **Record red is only for recording.** String colours belong exclusively to strings and the notes played on them.
 6. **At most one filled ivory button** on screen at a time, reserved for the primary answer Roadie is waiting on (`Let in`, `Copy the link`, `Ask`). Secondary answers are outlined.
 7. **Immediate touch feedback**: `touch` background with 8 px radius, fading out over 120 ms on release. Keyboard focus is a 2 px `ivory` outline.
@@ -43,6 +43,12 @@ String at rest: 42% mixed into `ground`. Recorded note: 90% string colour (10% g
 ### Create only
 
 `Create` is darker than the rest, so that the covers of the songs and one warm button are what is seen. It has its own tokens in `tokens.css`: `night`, `night-raised` and `night-line` for surfaces, `spark` for the `Create` button, which is the one filled button of rule 6, and `cover-1` to `cover-6`. What is chosen there has a heavier edge as well as another colour. None of these are used in other views.
+
+### Roadie, the pick
+
+The assistant is a guitar pick with a dark window for its eyes, and nothing else: no hair, no clothes, no limbs. It stands in the top right corner before the word `Roadie`, larger in its panel, and in place of a glyph wherever a button opens that panel. It never lies over the neck, the timeline or a control. Its colours are the `pick-` tokens in `tokens.css`; the shapes are in [`pickLook.ts`](../../apps/web/src/ui/ai/pickLook.ts).
+
+It makes five faces, the newest reason first: glad after it changed something, speaking after it only answered, looking down while somebody writes to it, nodding while the song plays, and otherwise resting. A command that was refused is an answer, not a success. With reduced motion the faces change and nothing moves.
 
 ## Type
 

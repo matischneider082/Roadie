@@ -1,0 +1,194 @@
+/* Roadie, the pick. See Pick.tsx; its colours are in tokens.css. */
+.pick {
+  display: block;
+  flex: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.pick-material {
+  fill: var(--pick);
+}
+.pick-flecks {
+  fill: var(--pick-grain);
+  opacity: 0.8;
+}
+.pick-swirl {
+  fill: none;
+  stroke: white;
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0.16;
+}
+.pick-shine {
+  stop-color: white;
+  stop-opacity: 0.42;
+}
+.pick-clear {
+  stop-color: white;
+  stop-opacity: 0;
+}
+.pick-shade {
+  stop-color: var(--low);
+  stop-opacity: 0.5;
+}
+.pick-edge {
+  fill: none;
+  stroke: var(--low);
+  stroke-width: 5;
+  opacity: 0.3;
+}
+.pick-rim {
+  fill: none;
+  stroke: white;
+  stroke-width: 1.6;
+  opacity: 0.3;
+}
+.pick-gloss {
+  fill: none;
+  stroke: white;
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+.pick-window {
+  fill: var(--pick-window);
+}
+.pick-eyes {
+  fill: var(--pick-eyes);
+}
+.pick-eyes rect {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.pick-smile {
+  fill: none;
+  stroke: var(--pick-eyes);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.pick-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+/* It looks down at the field in which somebody writes. */
+.pick[data-face='listens'] .pick-eyes {
+  transform: translateY(4px);
+}
+
+/* Movement is only for those who want it. The faces tell the same without it. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Those to choose from hold still. */
+  .roadie-button .pick-eyes rect,
+  .roadie-look .pick-eyes rect {
+    animation: pick-blink 5.2s infinite;
+  }
+  .pick-eyes {
+    transition: transform 0.2s;
+  }
+  .pick[data-face='nods'] .pick-body {
+    animation: pick-nod var(--nod, 1.2s) ease-in-out infinite;
+  }
+  .pick[data-face='glad'] .pick-body {
+    animation: pick-hop 0.5s ease-out 2;
+  }
+  .pick[data-face='speaks'] .pick-body {
+    animation: pick-speak 0.45s ease-in-out 3;
+  }
+}
+@keyframes pick-blink {
+  0%, 94%, 100% { transform: none; }
+  97% { transform: scaleY(0.1); }
+}
+@keyframes pick-nod {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes pick-hop {
+  0%, 100% { transform: none; }
+  40% { transform: translateY(-9px) rotate(5deg); }
+}
+@keyframes pick-speak {
+  0%, 100% { transform: none; }
+  50% { transform: scale(1.04, 0.95); }
+}
+
+/* ---------------------------------------------------------------- in the corner */
+.roadie-button.button {
+  --pad: 8px;
+  gap: 8px;
+  padding: 0 var(--pad);
+}
+.roadie-button[data-here]::after {
+  left: calc(var(--pad) + 48px);
+}
+
+/* ---------------------------------------------------------------- in its panel */
+.roadie-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  padding: 14px var(--margin) 12px calc(var(--inset) - 12px);
+}
+.roadie-head > div {
+  min-width: 0;
+}
+.roadie-head p {
+  margin: 0;
+  color: var(--ivory);
+  font: var(--type-heading);
+}
+.roadie-head .roadie-context {
+  margin: 4px 0 0;
+}
+.roadie-look {
+  flex: none;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: pointer;
+}
+.roadie-look:active {
+  background: var(--touch);
+}
+.pick-chooser {
+  flex: none;
+  padding: 0 var(--margin) 12px var(--inset);
+}
+.pick-choices {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 8px -7px;
+  padding: 0;
+  border: 0;
+}
+.pick-choices legend {
+  padding: 0 0 2px 7px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.pick-choice {
+  position: relative;
+  display: grid;
+  width: var(--tap);
+  height: 52px;
+  place-items: center;
+}
+.pick-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: var(--radius);
+  appearance: none;
+  cursor: pointer;
+}
+/* What is chosen has a line under it, as every place does. */
+.pick-choice:has(input:checked)::after {
+  position: absolute;
+  inset: auto 7px 0;
+  border-bottom: 2px solid var(--ivory);
+  content: '';
+}

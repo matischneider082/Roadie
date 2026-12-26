@@ -7,7 +7,7 @@
  *       CreateView, with CreateNav in the place of SecondRow and the TopBar at the bottom
  *       PlayView | ArrangeView | MixView | TunerView, under the RecordOverlay
  *         the neck with the chord and the guitar's state over it; elsewhere a NeckStrip has them, or the two lines
- *       AskPanel      Roadie, beside any view
+ *       AskPanel      Roadie the pick, beside any view; its button is in the corner
  *       SongsSheet | GuitarSheet
  *       StartScreen   until the first tap
  *

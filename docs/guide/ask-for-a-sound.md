@@ -2,6 +2,8 @@
 
 Tap **Roadie** in the corner of Play, Arrange or Mix, or press `S`. Ask a question such as “How do I loop?” to search this guide on your device. This works without a model, account or key. Close the panel with Escape or tap Roadie again.
 
+Roadie is the guitar pick beside that word. It looks glad when it has changed something, and nods while your song plays. In the browser app, tap the large pick in the panel to choose its shape and colour. Your choice stays on this device.
+
 ![Roadie beside the fretboard after adding a blues shuffle and setting the tempo to 96 bpm](../../site/pictures/roadie.webp)
 
 ## Local commands

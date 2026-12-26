@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useStudio } from '../../core/react';
+import { RoadiePick } from '../ai/Pick';
 import { Icon, type IconName } from '../controls';
 import { goAsk, openShowroom, sheet, showView, toggleTuner } from '../frame/state';
 import { SessionButton } from '../jam/SessionButton';
@@ -40,7 +41,7 @@ export function CreateNav() {
         <Way icon="folder" opens isOpen={songsOpen} onClick={() => sheet.set(songsOpen ? null : 'songs')}>
           Songs and files
         </Way>
-        <Way icon="speech" opens isOpen={asking} onClick={() => (asking ? askPanel.set(false) : goAsk(studio))}>
+        <Way picture={<RoadiePick size={28} />} opens isOpen={asking} onClick={() => (asking ? askPanel.set(false) : goAsk(studio))}>
           Ask Roadie
         </Way>
         <SessionButton />
@@ -59,7 +60,9 @@ function Group({ label, children }: { label?: string; children: ReactNode }) {
 }
 
 interface WayProps {
-  icon: IconName;
+  icon?: IconName;
+  /** Something drawn, where the glyph would be. */
+  picture?: ReactNode;
   isHere?: boolean;
   /** It opens over or beside this view, which stays. */
   opens?: boolean;
@@ -69,7 +72,7 @@ interface WayProps {
 }
 
 /** On a narrow window only the glyph is left, so the word is a tooltip as well. */
-function Way({ icon, isHere, opens, isOpen, onClick, children }: WayProps) {
+function Way({ icon, picture, isHere, opens, isOpen, onClick, children }: WayProps) {
   return (
     <button
       type="button"
@@ -80,7 +83,7 @@ function Way({ icon, isHere, opens, isOpen, onClick, children }: WayProps) {
       aria-expanded={isOpen}
       onClick={onClick}
     >
-      <Icon name={icon} />
+      {icon ? <Icon name={icon} /> : picture}
       <span>{children}</span>
     </button>
   );

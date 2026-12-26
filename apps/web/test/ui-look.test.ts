@@ -53,6 +53,13 @@ describe('colours', () => {
     expect(RECORDED[1]).toBe(mix(STRING_COLORS[1], palette.ground, 0.1));
     expect(GAUGES.slice(1)).toEqual([1.2, 1.5, 1.9, 2.4, 2.9, 3.4]);
   });
+  it('of Roadie stand out from the ground, and its eyes from their window', () => {
+    // Tortoiseshell is dark, so there the window, the shine and the streaks do it.
+    for (const colour of ['sea', 'coral', 'violet', 'sky', 'pearl']) {
+      expect(contrast(token(`pick-${colour}`)!, palette.ground), colour).toBeGreaterThan(4.5);
+    }
+    expect(contrast(token('pick-eyes')!, token('pick-window')!)).toBeGreaterThan(12);
+  });
   it('are only written down in one place', () => {
     const allowed = /^(tokens\.css|controls\/palette\.ts|controls\/controls\.css)$/;
     const strays = sources(ui, /\.(css|tsx?)$/).flatMap(([name, text]) =>
@@ -64,7 +71,7 @@ describe('colours', () => {
     const files = sources(ui, /\.css$/);
     const known = new Set(files.flatMap(([, text]) => [...text.matchAll(/(--[a-z0-9-]+)\s*:/g)].map(([, name]) => name)));
     // Set from code.
-    const live = ['--at', '--own', '--share', '--heat', '--level', '--db', '--strip', '--row', '--player', '--covered', '--notice-right', '--notice-room', '--notice-y'];
+    const live = ['--at', '--own', '--share', '--heat', '--level', '--db', '--strip', '--row', '--player', '--covered', '--notice-right', '--notice-room', '--notice-y', '--pick', '--nod'];
     const missing = files.flatMap(([file, text]) =>
       [...text.matchAll(/var\((--[a-z0-9-]+)/g)].map(([, name]) => name!).filter((name) => !known.has(name) && !live.includes(name)).map((name) => `${file}: ${name}`),
     );

@@ -156,6 +156,27 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.has('.create-nav')).toBe(false);
   }, 40_000);
 
+  it.each(SIZES)('has Roadie as a pick in the corner that reacts and can be changed, on the %s screen', async (_, size) => {
+    await home({ size });
+    const face = () => page.evaluate<string>('document.querySelector(".roadie-button .pick").dataset.face');
+    const [left, top, right, bottom] = await boxOf(page, '.roadie-button .pick');
+    expect([left > size[0] - 180, right <= size[0], top > 0, bottom < 160]).toEqual([true, true, true, true]);
+    expect(await face()).toBe('rests');
+    await page.press('Roadie');
+    await page.until('document.querySelector(".roadie-look")');
+    await page.press('Change how Roadie looks');
+    await page.tap('.pick-choice input[aria-label="Violet"]');
+    await page.tap('.pick-choice input[aria-label="Teardrop"]');
+    expect(await page.evaluate('document.querySelector(".roadie-button .pick").dataset.colour')).toBe('violet');
+    await page.press('Change how Roadie looks');
+    expect(await page.has('.pick-chooser')).toBe(false);
+    await page.tap('.roadie-talk .ask-welcome button:nth-of-type(4)');
+    await page.until('document.querySelector(".roadie-button .pick").dataset.face === "glad"');
+    await page.until('document.querySelector(".roadie-button .pick").dataset.face === "rests"');
+    // The next visit finds it as it was left.
+    expect(await page.evaluate('[localStorage.getItem("roadie.pick-colour"), localStorage.getItem("roadie.pick-shape")]')).toEqual(['violet', 'drop']);
+  }, 30_000);
+
   it('records a looping GIF of the keys without opening an input device', async () => {
     await home({ size: SMALL });
     await page.tap('.surface [data-value=keys]');
@@ -719,6 +740,8 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await page.key('s');
       await page.until('document.querySelector(".roadie-talk")');
       expect(await faults(), 'beside Roadie').toEqual([]);
+      await page.press('Change how Roadie looks');
+      expect(await faults(), 'while choosing a pick').toEqual([]);
       await page.press('Sound design');
       await page.until('document.querySelector(".ask-panel .row")');
       expect(await faults(), 'beside Sound design').toEqual([]);

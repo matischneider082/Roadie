@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { isWithoutInputs, type Jam } from '../../core/jam';
 import { useJam, useStudio, useView } from '../../core/react';
+import { RoadiePick } from '../ai/Pick';
 import { Button, Chooser } from '../controls';
 import { LeaveButton } from '../jam/LeaveButton';
 import { People } from '../jam/People';
@@ -79,7 +80,7 @@ export function SecondRow() {
         {jam ? <LeaveButton jam={jam} /> : (
           <>
             <SessionButton />
-            <Button icon="speech" variant="second" here={asking} aria-expanded={asking} title="Ask Roadie (S)"
+            <Button className="roadie-button" picture={<RoadiePick size={40} />} here={asking} aria-expanded={asking} title="Ask Roadie (S)"
               onClick={() => asking ? askPanel.set(false) : goAsk(studio)}>
               Roadie
             </Button>

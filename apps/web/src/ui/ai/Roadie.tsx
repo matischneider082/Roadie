@@ -1,8 +1,10 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStudio, useView } from '../../core/react';
 import { Button } from '../controls';
 import { askFocus } from '../frame/state';
 import { createStore } from '../store';
+import { moodAfter, pickHears, showMood } from './pickLook';
+import { PickChooser, RoadiePick } from './Pick';
 
 interface Turn {
   run: number;
@@ -28,6 +30,7 @@ export function Roadie() {
   const turns = history.use();
   const text = draft.use();
   const wanted = askFocus.use();
+  const [choosing, setChoosing] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const talk = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -40,9 +43,16 @@ export function Roadie() {
     box.scrollTop = box.scrollHeight;
   }, [turns]);
 
+  useEffect(() => {
+    pickHears.set(text.trim() !== '');
+    return () => pickHears.set(false);
+  }, [text]);
+
   const send = (request: string) => {
     const run = (history.get().at(-1)?.run ?? 0) + 1;
+    const before = studio.view.revision;
     const events = studio.roadie(run, request);
+    showMood(moodAfter(events, studio.view.revision !== before));
     const lines = events.flatMap((event) => {
       if (event.type === 'TEXT_MESSAGE_CONTENT') return [event.delta];
       if (event.type === 'TOOL_CALL_RESULT') return [event.content];
@@ -54,11 +64,20 @@ export function Roadie() {
 
   return (
     <>
-      <div className="roadie-context">{track ?? 'No track selected'} · {Math.round(tempo)} bpm · On this device</div>
+      <header className="roadie-head">
+        <button type="button" className="roadie-look" aria-label="Change how Roadie looks" title="Change how Roadie looks"
+          aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
+          <RoadiePick size={84} />
+        </button>
+        <div>
+          <p>Ask me, or tell me what to change.</p>
+          <div className="roadie-context">{track ?? 'No track selected'} · {Math.round(tempo)} bpm · On this device</div>
+        </div>
+      </header>
+      {choosing && <PickChooser />}
       <div className="ask-talk scrolls roadie-talk" ref={talk} role="log" aria-label="Roadie conversation">
         {!turns.length && (
           <div className="ask-welcome">
-            <p>Ask about Roadie or tell me what to change.</p>
             {starters.map(([request, detail]) => (
               <button type="button" key={request} onClick={() => send(request)}>
                 {request}<span className="hint">{detail}</span>
