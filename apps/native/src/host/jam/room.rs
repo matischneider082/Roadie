@@ -16,11 +16,15 @@ use std::{
 };
 use tokio::sync::watch;
 
+/// Matches `rh_jam::host::MOST_EVENTS` so the UI news queue applies backpressure to guest wishes.
+pub const MOST_EVENTS: usize = 20_000;
+const TOO_FAST: &str = "You are sending changes too fast. Wait a moment and try again.";
+
 pub struct Room {
     inside: Mutex<Inside>,
     /// Changes whenever there may be something new to send.
     stir: watch::Sender<()>,
-    news: mpsc::Sender<News>,
+    news: mpsc::SyncSender<News>,
     engine: GuestLine,
     waker: Waker,
     started: Instant,
@@ -37,7 +41,7 @@ impl Room {
     pub fn new(
         host: Host,
         project: Arc<Project>,
-        news: mpsc::Sender<News>,
+        news: mpsc::SyncSender<News>,
         engine: GuestLine,
         waker: Waker,
         started: Instant,
@@ -66,7 +70,8 @@ impl Room {
     }
 
     pub fn tell(&self, news: News) {
-        let _ = self.news.send(news);
+        // Non-blocking so shutdown can never deadlock waiting for the UI thread to drain a full queue.
+        let _ = self.news.try_send(news);
         self.waker.wake();
     }
 
@@ -83,7 +88,15 @@ impl Room {
             // Sent while holding the lock, so that both get everything in order.
             match event {
                 Event::Engine(cmd) => self.engine.send(cmd),
-                event => any |= self.news.send(News::Jam(event)).is_ok(),
+                event => match self.news.try_send(News::Jam(event)) {
+                    Ok(()) => any = true,
+                    Err(mpsc::TrySendError::Full(News::Jam(Event::Wish {
+                        player, id, ..
+                    }))) => {
+                        inside.host.answer(player, id, Err(TOO_FAST.into()));
+                    }
+                    Err(_) => {}
+                },
             }
         }
         drop(inside);
@@ -138,5 +151,89 @@ impl Room {
     pub fn tick(&self) {
         self.with(Host::tick);
         self.engine.flush();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::host::{bridge::bridge, wake::WakeThread};
+    use rh_jam::{Entry, GuestMsg, HostMsg, JamSettings, Secret};
+    use rh_model::Action;
+    use rh_session::Session;
+    use std::net::Ipv4Addr;
+
+    #[test]
+    fn full_news_channel_refuses_wishes_and_never_blocks_tell() {
+        let wake = WakeThread::start(|| {});
+        let (news_tx, news_rx) = mpsc::sync_channel(1);
+        let ends = bridge(wake.waker());
+        let session = Session::new();
+        let project = Arc::new(session.view().project.clone());
+        let secret = Secret::new([3; 16]);
+        let hello = serde_json::json!({
+            "type": "hello",
+            "protocol": rh_jam::PROTOCOL,
+            "secret": secret.to_text(),
+            "name": "Guest",
+            "sound": null,
+            "app": "test",
+            "makesSound": true,
+            "ticket": null,
+        })
+        .to_string();
+        let mut host = Host::new(
+            secret,
+            "Host",
+            JamSettings {
+                rights: rh_jam::Rights::Change,
+                ..JamSettings::default()
+            },
+        );
+        let ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
+        assert!(host.connect(0.0, 1, ip));
+        host.receive(1.0, 1, &hello, &project);
+        while host.next_event().is_some() {}
+        let track = project.tracks[0].id;
+        host.let_in(
+            2.0,
+            1,
+            Entry {
+                ticket: [9; 16],
+                track: Some(track),
+                view: session.view(),
+            },
+        )
+        .unwrap();
+        while host.next_message(2.0, 1).is_some() {}
+        let room = Room::new(
+            host,
+            project,
+            news_tx,
+            ends.guests.clone(),
+            wake.waker(),
+            Instant::now(),
+        );
+        // Occupy the sole channel slot so the next Event::Wish hits TrySendError::Full.
+        room.tell(News::Over);
+        let wish = serde_json::to_string(&GuestMsg::Wish {
+            id: 42,
+            action: Action::SetTempo { bpm: 140.0 },
+        })
+        .unwrap();
+        assert!(room.receive(1, &wish));
+        let reply = room.next_message(1).expect("guest must receive refusal");
+        let Outgoing::Text(text) = reply else {
+            panic!("expected text answer, got {reply:?}");
+        };
+        let msg: HostMsg = serde_json::from_str(&text).unwrap();
+        assert!(
+            matches!(msg, HostMsg::Answer { id: 42, refused: Some(ref r) } if r.text == TOO_FAST),
+            "{msg:?}"
+        );
+        // A second tell on a full channel must return immediately without deadlocking.
+        room.tell(News::Over);
+        assert!(matches!(news_rx.try_recv(), Ok(News::Over)));
+        assert!(news_rx.try_recv().is_err());
     }
 }
