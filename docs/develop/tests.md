@@ -33,7 +33,7 @@ npx playwright-core install chromium firefox webkit
 npm run test:guests
 ```
 
-This starts the host as the desktop app runs it, and seven guests: Chromium, Firefox and WebKit, some as large as a laptop and some with the size and the touch screen of a phone. One of them comes through an address that is not encrypted, like that of the Same Wi-Fi link, and has no sound. Each has a connection of its own, which the tests cut or let fall silent. They check what arrives in every page and what sounds there, what the host records, and that a phone has room for everything.
+This starts the host as the desktop app runs it, and seven guests: Chromium, Firefox and WebKit, some as large as a laptop and some with the size and the touch screen of a phone. One of them comes through an address that is not encrypted, like that of the Same Wi-Fi link, and has no sound. Each has a connection of its own, which the tests cut or let fall silent. They check what arrives in every page and what sounds there, what the host records, and that a phone has room for everything. They do not need the recordings of instruments, and do not test them.
 
 It takes about a minute once the desktop app is built. Browsers that are not installed are replaced by others, unless `GUEST_BROWSERS=chromium,firefox,webkit` says that they have to be there. `GUEST_PICTURES` names a folder for pictures of the pages.
 

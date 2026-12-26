@@ -65,8 +65,8 @@ const EARS = `(() => {
 
 /** What browsers say themselves when a connection breaks, and about a page that is not encrypted. */
 const EXPECTED = /WebSocket|wss?:\/\/|Cross-Origin-Opener-Policy/i;
-/** WebKit asks for an icon of the old kind, and there is none. */
-const OLD_ICON = '/favicon.ico';
+/** The recordings of instruments are not in the repository. The page can do without, but WebKit mentions it here. */
+const RECORDING = /\/instruments\/[a-z0-9-]+\.rhpack$/;
 
 type Notes = Extract<HostMsg, { type: 'notes' }>;
 export interface Heard {
@@ -94,7 +94,7 @@ export class Guest {
     page.on('pageerror', (error) => this.errors.push(`${error.name}: ${error.message}`));
     page.on('console', (message) => {
       const [text, { url }] = [message.text(), message.location()];
-      if (message.type() !== 'error' || EXPECTED.test(text) || url.endsWith(OLD_ICON)) return;
+      if (message.type() !== 'error' || EXPECTED.test(text) || RECORDING.test(url)) return;
       this.errors.push(`${text} ${url}`.trim());
     });
     page.on('websocket', (socket) => {
