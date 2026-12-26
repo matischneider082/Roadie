@@ -34,6 +34,17 @@ jobs:
           persist-credentials: false
       - name: Look for private things and files that do not belong here
         run: node .github/scripts/nothing-private.mjs
+      - name: Keep Roadie skill guides and examples in English
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync } from 'node:fs';
+          const root = '.agents/skills';
+          for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
+            if (!file.isFile()) continue;
+            const path = file.parentPath + '/' + file.name;
+            if (/\p{Script=Han}/u.test(readFileSync(path, 'utf8'))) throw Error('Please translate ' + path);
+          }
+          JS
       - name: Scripts have to be marked as runnable, which Windows does not do by itself
         run: |
           plain=$(git ls-files --stage -- '*.sh' '*.command' | grep -v '^100755' || true)

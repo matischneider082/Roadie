@@ -10,7 +10,7 @@ description: >-
 
 Start with what the player should hear, play or see. Read the linked skill that fits that task. Follow its
 references relative to its own folder. Add another skill only when a second decision needs it. Use the
-player's language for the result, including when consulting the Chinese composition guides.
+player's language for the result. Maintain all skills and references in English.
 
 ## Choose a specialist
 
@@ -67,9 +67,11 @@ the failing gesture or event sequence. For advice alone, explain the musical res
 
 ## Maintain the skill set
 
-From the repository root, `npx skills list -a codex` shows local `roadie` and `sonic-profile` plus six specialists
-in [skills-lock.json](../../../skills-lock.json). Keep Roadie-specific adaptations here so upstream updates
-preserve them. If a guide is missing, identify it and continue with the relevant project docs where possible.
-For a requested restore, check for local edits first, then run `npx skills install --frozen-lockfile -a codex`.
-For a requested update, target the named specialist with `npx skills update NAME -p`, review its diff and
-licence, then recheck the links above. Restore the two local skills from the repository.
+Run `npx skills list -a codex` from the repository root to see all eight skills. Git maintains
+`roadie`, `sonic-profile` and the English adaptations of `mc-harmony` and `mc-sound-design`.
+Restore those four from this repository after checking for local edits. Preserve the English
+adaptations when reviewing upstream changes. See [sources and licences](../../../THIRD_PARTY.md#development-tools).
+
+[The lockfile](../../../skills-lock.json) pins the other four specialists. Use
+`npx skills install --frozen-lockfile -a codex` to restore them. Review updates with
+`npx skills update NAME -p`, then check the diff, links, language and licence.

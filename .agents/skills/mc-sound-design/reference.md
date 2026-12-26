@@ -1,201 +1,97 @@
-# mc-sound-design 参考：音色配方索引
+# Sound recipe index
 
-> 本文件是**查找表**，不是读物。`SKILL.md` 讲的是怎么判断，这里放的是具体配方在哪、核心设定是什么。
-> 页码全部指 **野崎貴朗《圖解合成器音樂創作法：99種技法一次學會》**。
-> 书中示范用的合成器是 **NoiseMaker**（免费 VST），参数名在多数减法合成器上通用。
+Use the [four sound-design questions](SKILL.md) first. The technique numbers below follow
+the synthesis guide attributed to Nozaki in the upstream skill. They identify families of
+sounds. These are starting points for experimentation. Check which controls the target voice
+actually offers before sending an edit.
 
----
+## Bass
 
-## 0. 先看这两条原则
-
-### 0.1 「失去的就无法挽回」
-
-> 音色制作存在「**失去的就无法挽回**」这项大原则：
-> **遭到截除的泛音、或削薄的起音，经过采样处理后便无能为力。**
-> 为了保有弹性编辑音色的空间，**多数专业创作者选择「从零开始」制作合成器音色**。
-
-这条是 `SKILL.md` §2「回零点」的另一半理由：不只是为了避开预设的平均值，
-**也是为了保住后续还能改的余地**。用别人的采样等于把所有减法都提前做完了。
-
-### 0.2 把滤波器当音源用
-
-不是所有声音都要从振荡器出发。**共振（RESONANCE）右旋到底时滤波器会自激振荡，
-产生一个音高可控的正弦波**——这就是 909 Kick 的做法（§5.1）。
-
-需要极干净的正弦波、且要对音高做剧烈包络时，这条比用正弦波振荡器灵活。
-
----
-
-## 1. 按需求查配方
-
-### 1.1 贝斯类（技法 26–40，p0100–0142）
-
-| 我要的声音 | 技法 | 页 |
+| Technique | Target | Starting point |
 |---|---|---|
-| 存在感十足的主角级粗犷贝斯（电音放克） | 26 | p0100 |
-| 新浪潮 / Giorgio Moroder 超经典合成贝斯 | 27 | p0103 |
-| Detroit Techno 贝斯 | 28 | p0106 |
-| IDM 变态贝斯 | 29 | p0107 |
-| Electro House 贝斯（**反相的 FILTER EG**） | 30 | p0109 |
-| 嘻哈肥厚贝斯 | 31 | p0111 |
-| 可变音色的怪诞贝斯 | 32 | p0114 |
-| 昔日放克贝斯（**脉冲宽度 + 滤波器**） | 33 | p0117 |
-| R&B 抒情歌经典合成贝斯 | 34 | p0120 |
-| House / R&B「性感贝斯」 | 35 | p0123 |
-| 在地面低徊的**正弦波贝斯** | 36 | p0126 |
-| 凶猛的鼓打贝斯（Drum'n'Bass） | 37 | p0130 |
-| 迴响贝斯（Reese Bass）① **LFO 调制** | 38 | p0133 |
-| 迴响贝斯 ② | 39 | p0136 |
-| 来自 M1 的匹克贝斯（Pick Bass） | 40 | p0140 |
+| 26 | Forward electro-funk bass | Rich oscillator, quick filter snap, distinct pick |
+| 27 | New wave sequencer | Even short notes with a repeatable filter contour |
+| 28 | Detroit techno | Stable low centre and restrained movement above it |
+| 29 | IDM | Modulate a bright upper layer over a steady fundamental |
+| 30 | Electro house | Try an inverted filter envelope, then check the onset |
+| 31 | Hip-hop | Long round body, short click and room for the kick |
+| 32 | Morphing bass | Move pulse width or cutoff over a phrase |
+| 33 | Vintage funk | Pulse-width movement and a rhythmic filter envelope |
+| 34 | R&B ballad | Soft attack, low filter resonance and a connected release |
+| 35 | House or R&B | Accent syncopation with short decays and varied velocity |
+| 36 | Sine sub | Add a quiet harmonic layer and check on small speakers |
+| 37 | Drum and bass | Keep the sub centred and distort the higher band |
+| 38–39 | Reese | Slightly detune two rich oscillators, then slowly vary filtering |
+| 40 | Pick bass | Brief bright transient over a shorter, round body |
 
-**★ 正弦波贝斯（技法 36）的必读警告**见 `SKILL.md` §6——差音问题，
-纯正弦贝斯在手机上会消失。补泛音的两种做法（移调叠加 / FILTER DRIVE 破音）在 p0127–0128。
+A bass that disappears in mono may have a phase problem. Listen to the dry centre alone,
+then restore detuning and width separately. Check a sustained note as well as the fastest riff.
 
-### 1.2 衬底 / Pad（技法 41–47，p0144–0163）
+## Pads and accompaniment
 
-| 我要的声音 | 技法 | 页 | 核心手段 |
-|---|---|---|---|
-| 明亮的弦乐衬底 | 41 | p0144 | **双振荡器去谐 + FILTER EG 质感** |
-| 阴郁的弦乐衬底（UK 新浪潮） | 42 | p0147 | |
-| 气氛庄严的衬底 | 43 | p0150 | **八度音程的齐奏** |
-| 轻薄透明的衬底（补空洞又不抢） | 44 | p0153 | **高通滤波** |
-| 音色可变的衬底 ① | 45 | p0157 | FILTER EG |
-| 音色可变的衬底 ② | 46 | p0159 | **滤波器随 LFO 变化** |
-| 用波形编辑做衬底 | 47 | p0161 | **反转声音** |
-
-> 技法 44「轻薄透明」对应 `mc-texture-layering` §4.2 的**让频**——
-> 它是用音色设计解决频段冲突的例子。
-
-### 1.3 伴奏（技法 48–53，p0165–0182）
-
-| | 技法 | 页 |
+| Technique | Target | Starting point |
 |---|---|---|
-| 电钢琴风格 | 48 | p0165 |
-| 电风琴风格 | 49 | p0168 |
-| House 类型伴奏 | 50 | p0171 |
-| 弦乐类型伴奏（含 REVERB 设定范例 p0176） | 51 | p0174 |
-| 管乐类型伴奏（含 FILTER DRIVE + REVERB p0178） | 52 | p0177 |
-| 音色可变的伴奏（**滤波器里也用 LFO**） | 53 | p0180 |
+| 41–42 | Bright or dark strings | Two lightly detuned voices. Set brightness with the filter envelope |
+| 43 | Broad, solemn pad | Octave doubling with a slower attack |
+| 44 | Transparent pad | High-pass until the bass line has room. Recheck the chord's lowest voice |
+| 45–46 | Evolving pad | Use an envelope per chord or a slow LFO across chords |
+| 47 | Reverse swell | Reverse a rendered sound in an editor and align the peak with the beat |
+| 48 | Electric piano | Velocity-sensitive attack, shorter bright partials and a longer body |
+| 49 | Organ | Steady amplitude, octave layers and a little rotary movement |
+| 50 | House stab | Short chord, fast cutoff decay and a tail shorter than the gap |
+| 51 | String accompaniment | Shape the swell before adding a small room |
+| 52 | Brass | Make the attack brighten quickly, add mild drive and check the release |
+| 53 | Moving accompaniment | Modulate cutoff gently and leave pitch stable |
 
-### 1.4 FM 系（技法 54–58，p0184–0198）
+## FM, leads, sequences and percussion
 
-| | 技法 | 页 |
+| Technique | Sound | What to try |
 |---|---|---|
-| DX7 的二三事（FM 入门） | 54 | p0184 |
-| FM 贝斯 ①（**用 EG 在时间上操控 FM**） | 55 | p0187 |
-| FM 贝斯 ②（迴响贝斯也适用的变态系） | 56 | p0190 |
-| FM 管乐 | 57 | p0194 |
-| FM 衬底 | 58 | p0196 |
+| 54–56 | FM and FM bass | Start with a simple frequency ratio. Let modulation depth fall faster than amplitude |
+| 57–58 | FM brass or pad | Make the index follow the attack or drift slowly over several beats |
+| 59–60 | Minimal or square sequence | Fix the note gate, then vary accents and rests |
+| 61–62 | Sparkling or aggressive sequence | Short high partials for sparkle, denser harmonics and drive for bite |
+| 63–64 | Variable sequence | Slowly vary the rate or depth of a second modulator |
+| 65–66 | Sine or noisy lead | Add subtle glide to a sine, or shape a short noise burst behind the attack |
+| 67–69 | Guitar, flute or chord lead | Compare a pluck, breath onset and stacked intervals in the intended register |
+| 70–72 | Electronic kick, snare and hats | Try the kick below, a short pitched body plus noise for snare, filtered metallic noise for hats |
+| 73–75 | Wind, zap and sci-fi effects | Sweep filtered noise, drop pitch quickly, or combine vibrato with FM |
 
-### 1.5 序列 / 主奏 / 效果音（技法 59–75，p0200–0233）
+### A resonant kick exercise
 
-| | 技法 | 页 |
-|---|---|---|
-| 极简音乐类型序列 | 59 | p0200 |
-| 方波序列 | 60 | p0203 |
-| 闪亮亮类型序列 | 61 | p0206 |
-| 凶猛激烈类型序列 | 62 | p0210 |
-| 可变音色序列 ①② （**LFO 调制 LFO**，p0217） | 63、64 | p0213 |
-| 正弦波主奏 | 65 | p0219 |
-| 噪音系粗犷主奏 | 66 | p0222 |
-| 吉他类型主奏 | 67 | p0225 |
-| 温暖的长笛类型主奏 | 68 | p0228 |
-| 和弦风格主奏 | 69 | p0231 |
-| 效果音：风声 | 73 | — |
-| 效果音：射击声 ZAP（techno 御用打击音） | 74 | — |
-| 效果音：科幻类（**抖音转 FM，调变两段重叠**） | 75 | — |
+On a synth that supports self-oscillation, monitor at low volume and silence the oscillators.
+Use a 24 dB/octave low-pass and raise resonance until the filter produces a stable tone.
+Start cutoff near eight o'clock. Give the filter envelope immediate attack, decay and release
+near eleven o'clock, no sustain and positive depth near two o'clock. Start the amplitude
+envelope with immediate attack, zero decay, full sustain and release near one o'clock.
+Use a short trigger. Adjust the resting cutoff for the low note and the filter decay for the
+impact. The clock positions depend on the synth. On other instruments try a sine with a fast
+downward pitch envelope or use a recorded kick. This exercise approximates a drum-machine sound.
 
-### 1.6 Acid（技法 76–84，p0258–0281）
+## Acid lines
 
-| | 技法 | 页 |
-|---|---|---|
-| 什么是 Acid 音色 | 76 | p0258 |
-| **303 的秘密** | 77 | p0259 |
-| Acid 基本设定 | 78 | p0261 |
-| 滑音活用（AUTO 模式 / 代用音讯 / 人性化） | 79 | p0263 |
-| 贝斯 + 高音 riff ①② | 80、81 | p0266 |
-| **即时操控**（加上无法预测的有机变化） | 82 | p0271 |
-| 破音 Acid ①（Overdrive 做「恰到好处」的破音） | 83 | p0275 |
-| 破音 Acid ②（Bitcrusher / 降采样 / Fuzz） | 84 | p0279 |
+Techniques 76–78 start with a monophonic saw or square, resonant low-pass, short positive
+filter envelope and accented steps. For 79, overlap only the steps that should glide. For
+80–81, exchange the bass phrase with a higher answer. For 82, perform a cutoff sweep by hand
+and compare the phrasing with a regular LFO. For 83–84, compare overdrive, fuzz and reduced
+sample rate at matched level. Back off resonance if loud notes whistle.
 
-> 技法 82「即时操控」与 `SKILL.md` §2 的反 AI 味逻辑同源：
-> **人手实时扫 CUTOFF 产生的变化，是量化和随机化都做不出来的。**
+## Modulation and translation
 
----
-
-## 2. 唯一在这里给全参数的配方：909 Kick
-
-因为它示范的是**把滤波器当音源**这个反常规做法，值得完整抄录。
-
-> TR-909 的大鼓**完全不使用振荡器**。909 Kick 几乎以正弦波制成，
-> 这里当作音源使用的正弦波，来自**共振（resonance）自激产生的振动**——
-> 这样音高操作更有弹性。
-
-| 模块 | 设定 |
+| Route | Result |
 |---|---|
-| **FILTER** | 低通（LOW PASS），**−24 dB/oct** |
-| **RESONANCE** | **右旋到底**（让滤波器自行产生振动） |
-| **CUTOFF** | **8 点钟**左右（为了在 EG 大胆开放后又转为较低的状态） |
-| **FILTER EG** | ATTACK 0 / DECAY **11 点钟** / SUSTAIN 0 / RELEASE **11 点钟**（迅速下降）；**EG AMOUNT 2 点钟** |
-| **AMP EG** | ATTACK 0 / DECAY 0 / SUSTAIN **右旋到底** / RELEASE **1 点钟** |
+| LFO to pitch, amplitude or cutoff | Vibrato, tremolo or a repeated colour change |
+| Envelope to pitch | Initial scoop, drum impact or falling effect |
+| Oscillator to frequency | FM sidebands, useful for bells and electric piano attacks |
+| Oscillator multiplication | Ring modulation produces sums and differences |
+| Oscillator reset by another oscillator | Sync can sweep harmonics while the master holds the pitch |
+| Modulator spectrum to carrier filter bank | A vocoder can transfer speech articulation to a sustained synth |
 
-**得到的结果**：起音时音高很高，并迅速降到大鼓般的低音。
-**要微调就动 CUTOFF 或 FILTER EG 的 DECAY**——细部上会产生巨大变化。
+Describe an example as a warm saw bass with a small detune and a short attack. On a compatible
+synth, try two saws 8 cents apart, a 24 dB/octave low-pass near 320 Hz, positive filter contour
+with 900 ms decay, and amplitude attack 0 ms, decay 200 ms, sustain 70%, release 120 ms.
+Test repeated notes for clicks and adjust the attack. These are generic synth parameters.
+When a Roadie voice lacks a control, state the approximation or identify the external processing.
 
-（谱例：圖① p0235，CD TRACK 64 p0236）
-
-其余鼓件：TR-808 小鼓 = 技法 71，TR-808 脚踏钹 = 技法 72。
-
----
-
-## 3. 滤波器与调变的参数速查
-
-来自 PART 1（p0018–0090），`SKILL.md` §4、§5 的支撑材料。
-
-| 主题 | 页 |
-|---|---|
-| 泛音的基本知识 | p0012–0014 |
-| 合成器构造与声音流向 | p0013–0017 |
-| 三种代表性波形（锯齿 / 方波 / 脉冲） | p0019 |
-| 三角波 / 正弦波 / 噪音 | p0022 |
-| PWM 与预设音色的波形 | p0025 |
-| TUNE 与 FINE | p0030–0031 |
-| 滑音 Portamento | p0031–0032 |
-| 振幅波封 AMP EG | p0034–0036 |
-| 滤波器种类（LP/HP/BP/Notch/Comb） | p0037–0038 |
-| 低通与截止频率 | p0040 |
-| 高通 / 带通 / 凹口的应用 | p0046–0048 |
-| **RESONANCE 与扫频 Sweep** | p0049–0051 |
-| **KEY FOLLOW** 与音域泛音 | p0053–0054 |
-| Modulation 与 Vibrato | p0055 |
-| **LFO** | p0058 |
-| **Filter Envelope**（含 AMOUNT 反相） | p0061 |
-| LFO × OSC / × FILTER / × VOLUME | p0070、p0073、p0076 |
-| EG × OSC（改音高模拟乐器） | p0079 |
-| OSC × OSC：**FM** 做钟声 | p0080 |
-| OSC × OSC：**圈式调变（Ring Mod）** | p0082–0084 |
-| OSC × OSC：**振荡器同步（OSC Sync）** | p0085–0087 |
-
----
-
-## 4. 声码器（Vocoder）
-
-- 基础原理：p0285
-- **声码器与 EQ 的区别**：p0286
-
-> 与本库的关系：声码器人声归 `mc-vocal-direction` 的 delivery 决策 + 本 skill 的实现。
-> 用在生成后端上时，它属于**后端做不到的项**（`honors: none`），
-> 需要在 DAW 侧后处理——见 L4 的 backend profile。
-
----
-
-## 5. 不在本库的部分
-
-以下 nozaki 书中内容**不属于本 skill**：
-
-| 内容 | 去哪 |
-|---|---|
-| 竹内一弘《EDM 制作》的 EQ / 压缩器全部章节 | `mc-mix-intent`（意图）／参数是混音的事 |
-| 破音效果器的具体挂法与总线路由 | 混音的事，不归本包 |
-| 采样切片、素材管理 | `mc-rhythm-section` ／ 其余不归本包 |
-| Greatest Discs 的唱片分析（COCHIN MOON、Aphex Twin 等） | 语料层 L5，作为参考曲目候选 |
+The upstream guide also draws on Howard and Angus for psychoacoustics and the missing
+fundamental. See [source and licence](../../../THIRD_PARTY.md#development-tools).
