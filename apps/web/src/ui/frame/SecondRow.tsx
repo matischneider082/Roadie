@@ -9,7 +9,7 @@ import { useSelection, type ViewName } from '../selection';
 import { Boundary } from './Boundary';
 import { Chord } from './Chord';
 import { GuitarState } from './GuitarState';
-import { neckIsShown, showView, toggleTuner } from './state';
+import { neckIsShown, openShowroom, showView, toggleTuner } from './state';
 import { ViewLinePlace } from './ViewLine';
 
 const VIEWS: readonly { value: ViewName; label: string }[] = [
@@ -34,6 +34,18 @@ export function SecondRow() {
         value={tuning ? '' : chosen}
         onChange={(next) => next && showView(studio, next)}
       />
+      {/* Keep Showroom beside the view switcher so Ask for a sound and line-end actions never collide. */}
+      {!jam && (
+        <Button
+          icon="guitar"
+          className="showroom-trigger"
+          aria-label="Showroom"
+          title="Browse 3D studio gear showroom"
+          onClick={() => openShowroom()}
+        >
+          Showroom
+        </Button>
+      )}
       <NoticePlace>
         {jam && (
           <Boundary fallback={null}>
@@ -46,6 +58,7 @@ export function SecondRow() {
       <div className="line-end">
         {/* Normally both stand beside a neck, and they are shown once. */}
         {!hasNeck && <Chord />}
+        {!jam && <SessionButton />}
         {!hasNeck && <GuitarState />}
         {!isWithoutInputs(jam) && (
           <Button

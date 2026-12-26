@@ -16,6 +16,12 @@ pub struct GuestView {
     pub undo_label: String,
     /// The host's take in progress.
     pub recording: Option<RecordingPreview>,
+    /// The track armed on the host's rig, mirrored by companion controllers.
+    #[serde(default)]
+    pub armed: Option<TrackId>,
+    /// Whether the host's tuner is currently open.
+    #[serde(default)]
+    pub tuner: bool,
 }
 
 impl GuestView {
@@ -25,6 +31,8 @@ impl GuestView {
             can_redo: view.can_redo,
             undo_label: view.undo_label.clone(),
             recording: view.recording.clone(),
+            armed: view.armed,
+            tuner: view.tuner,
         }
     }
 
@@ -32,11 +40,14 @@ impl GuestView {
         self.differs_in_undo(view) || self.recording != view.recording
     }
 
+    /// True when a view field changed that guests and controllers should see right away.
     fn differs_in_undo(&self, view: &SessionView) -> bool {
         self.can_undo != view.can_undo
             || self.can_redo != view.can_redo
             || self.undo_label != view.undo_label
             || self.recording.is_some() != view.recording.is_some()
+            || self.armed != view.armed
+            || self.tuner != view.tuner
     }
 }
 
@@ -314,8 +325,16 @@ fn views(diff: &mut Diff, old: &GuestView, new: &GuestView) {
             can_redo,
             undo_label,
             recording: _,
+            armed,
+            tuner,
         } = view;
-        json!({ "canUndo": can_undo, "canRedo": can_redo, "undoLabel": undo_label })
+        json!({
+            "canUndo": can_undo,
+            "canRedo": can_redo,
+            "undoLabel": undo_label,
+            "armed": armed,
+            "tuner": tuner,
+        })
     };
     diff.value(&head(old), &head(new));
     diff.at("recording", |d| match (&old.recording, &new.recording) {
@@ -439,9 +458,7 @@ mod tests {
         let (project, rest) = (compact(&song.project), compact(&song.view));
         let text = format!("{project}{rest}");
         assert!(!text.contains("Private"), "{text}");
-        for key in [
-            "mySounds", "input", "mappings", "learning", "tuner", "notice",
-        ] {
+        for key in ["mySounds", "input", "mappings", "learning", "notice"] {
             assert_eq!(rest.get(key), None);
         }
         let private = [
@@ -485,5 +502,20 @@ mod tests {
         assert!(view.project.tracks.iter().all(|t| gone(t.id)));
         assert!(cmds.contains(&EngineCmd::SetTempo { bpm: 90.0 }));
         assert!(matches!(cmds.last(), Some(EngineCmd::PutTrack { track }) if track.id == 9));
+    }
+
+    #[test]
+    fn armed_track_and_tuner_sync_immediately_for_controllers() {
+        let before = fixtures::view();
+        let mut song = Song::new(&before);
+        let mut after = before.clone();
+        after.armed = Some(3);
+        after.tuner = true;
+        let change = told(&mut song, 0.0, &before, &after);
+        let text = serde_json::to_string(&change).unwrap();
+        assert!(text.contains("\"armed\""), "{text}");
+        assert!(text.contains("\"tuner\""), "{text}");
+        assert_eq!(song.view.armed, Some(3));
+        assert!(song.view.tuner);
     }
 }

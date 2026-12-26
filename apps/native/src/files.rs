@@ -269,6 +269,27 @@ fn write_and_flush(path: &Path, contents: &[u8]) -> io::Result<()> {
     file.sync_all()
 }
 
+/// Virus scanners, backups and cloud sync hold a file for a moment. That must not cost anybody their
+/// settings.
+fn read_patiently(path: &Path) -> io::Result<Vec<u8>> {
+    /// Windows says that another program uses the file, or a part of it.
+    const HELD: [Option<i32>; 2] = [Some(32), Some(33)];
+    let mut pause = Duration::from_millis(50);
+    loop {
+        match fs::read(path) {
+            Err(e)
+                if cfg!(windows)
+                    && HELD.contains(&e.raw_os_error())
+                    && pause < Duration::from_secs(1) =>
+            {
+                thread::sleep(pause);
+                pause *= 2;
+            }
+            result => return result,
+        }
+    }
+}
+
 /// Cloud sync and virus scanners hold files open for a moment, so try a few times.
 fn rename_patiently(from: &Path, to: &Path) -> io::Result<()> {
     let mut pause = Duration::from_millis(20);
@@ -332,6 +353,12 @@ pub struct Settings {
     pub tuner: TunerSettings,
     #[serde(deserialize_with = "or_default")]
     pub jam: JamChoices,
+    /// Unknown top-level fields from a newer version, preserved when saving.
+    #[serde(flatten)]
+    pub rest: serde_json::Map<String, serde_json::Value>,
+    /// Raw `ai` object when this version could not parse it, kept aside so saving does not drop it.
+    #[serde(skip)]
+    kept_ai: Option<serde_json::Value>,
 }
 
 /// Live sessions.
@@ -360,6 +387,9 @@ pub struct AiSettings {
     pub link: bool,
     /// How many sounds to ask for; 0 until the player has chosen.
     pub ideas: u8,
+    /// Unknown fields from a newer version, preserved when saving.
+    #[serde(flatten)]
+    pub rest: serde_json::Map<String, serde_json::Value>,
 }
 
 impl AiSettings {
@@ -423,31 +453,65 @@ where
     Ok(serde_json::from_value(value).unwrap_or_default())
 }
 
+/// Save unreadable settings text beside `settings.json` so it is not lost when saving new settings.
+pub fn keep_damaged_settings(places: &Places, bytes: &[u8]) -> Option<PathBuf> {
+    let folder = places.settings.parent()?;
+    let target = free_path(folder, "damaged settings", "json");
+    write_atomic(&target, bytes).ok().map(|()| target)
+}
+
 impl Settings {
     /// Missing settings are replaced by the defaults. Damaged ones too, but the file is kept beside the new
     /// one, because it holds the player's own sounds.
     pub fn load(places: &Places) -> Self {
-        let Ok(bytes) = fs::read(&places.settings) else {
-            return Self::default();
-        };
-        serde_json::from_slice(&bytes).unwrap_or_else(|_| {
-            if let Some(folder) = places.settings.parent() {
-                let _ = fs::rename(
-                    &places.settings,
-                    free_path(folder, "damaged settings", "json"),
-                );
-            }
-            Self::default()
-        })
+        Self::load_checked(places).0
     }
 
-    pub fn to_bytes(&self) -> Vec<u8> {
-        serde_json::to_vec_pretty(self).unwrap_or_default()
+    /// Like [`Settings::load`], also returning whether it is safe to overwrite `settings.json` during this run.
+    pub fn load_checked(places: &Places) -> (Self, bool) {
+        let bytes = match read_patiently(&places.settings) {
+            Ok(bytes) => bytes,
+            // Only a truly missing file may be replaced with defaults.
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return (Self::default(), true),
+            Err(_) => return (Self::default(), false),
+        };
+        let parsed = serde_json::from_slice::<serde_json::Value>(&bytes).and_then(|value| {
+            let kept_ai = value.get("ai").and_then(|ai| {
+                serde_json::from_value::<AiSettings>(ai.clone())
+                    .is_err()
+                    .then(|| ai.clone())
+            });
+            let mut settings: Self = serde_json::from_value(value)?;
+            settings.kept_ai = kept_ai;
+            Ok(settings)
+        });
+        match parsed {
+            Ok(settings) => (settings, true),
+            Err(_) => {
+                // Only allow future writes once the damaged file has actually been moved aside.
+                let moved = places.settings.parent().is_some_and(|folder| {
+                    let target = free_path(folder, "damaged settings", "json");
+                    rename_patiently(&places.settings, &target).is_ok()
+                });
+                (Self::default(), moved)
+            }
+        }
+    }
+
+    /// Serialize settings to JSON, returning `None` if a field (such as a non-UTF-8 path) cannot be encoded.
+    pub fn to_bytes(&self) -> Option<Vec<u8>> {
+        let mut value = serde_json::to_value(self).ok()?;
+        if let (Some(raw), Some(obj)) = (&self.kept_ai, value.as_object_mut()) {
+            if self.ai == AiSettings::default() {
+                obj.insert("ai".into(), raw.clone());
+            }
+        }
+        serde_json::to_vec_pretty(&value).ok()
     }
 
     /// Remember a song that would not be found by looking in the songs folder.
     pub fn remember_song(&mut self, path: &Path, places: &Places) {
-        if path.parent() == Some(&places.songs) {
+        if path.parent() == Some(&places.songs) || path.to_str().is_none() {
             return;
         }
         self.elsewhere.retain(|p| p != path);
@@ -554,8 +618,9 @@ impl Recovery {
             .map_or_else(|| "Untitled".into(), |n| n.chars().take(60).collect())
     }
 
-    pub fn to_bytes(&self) -> Vec<u8> {
-        serde_json::to_vec(self).unwrap_or_default()
+    /// Serialize the recovery snapshot to JSON, returning `None` if encoding fails.
+    pub fn to_bytes(&self) -> Option<Vec<u8>> {
+        serde_json::to_vec(self).ok()
     }
 }
 
@@ -911,9 +976,17 @@ impl Drop for Clerk {
 
 fn run(errand: Errand) -> Option<Reply> {
     match errand {
-        Errand::Keep { path, contents } => write_atomic(&path, &contents)
-            .err()
-            .map(|e| Reply::Failed(explain("write", &path, &e))),
+        Errand::Keep { path, contents } => {
+            if contents.is_empty() {
+                return Some(Reply::Failed(format!(
+                    "Could not write \"{}\". The contents were empty.",
+                    path.file_name().unwrap_or_default().to_string_lossy()
+                )));
+            }
+            write_atomic(&path, &contents)
+                .err()
+                .map(|e| Reply::Failed(explain("write", &path, &e)))
+        }
         Errand::SaveSong {
             path,
             replaces,
@@ -1113,7 +1186,7 @@ mod tests {
             window: Some([1200.0, 800.0]),
             ..Default::default()
         };
-        write_atomic(&places.settings, &settings.to_bytes()).unwrap();
+        write_atomic(&places.settings, &settings.to_bytes().unwrap()).unwrap();
         assert_eq!(Settings::load(&places), settings);
     }
 
@@ -1234,5 +1307,84 @@ mod tests {
         drop(clerk);
         assert_eq!(fs::read(&new).unwrap(), b"two");
         assert!(!old.exists(), "a renamed song moves");
+    }
+
+    #[test]
+    fn empty_keep_is_refused_without_replacing_existing_file() {
+        let dir = Scratch::new("keep-empty");
+        let target = dir.0.join("settings.json");
+        write_atomic(&target, b"{\"ok\":true}").unwrap();
+        let clerk = Clerk::start(|| {});
+        clerk.keep(&target, Vec::new());
+        drop(clerk);
+        assert_eq!(fs::read(&target).unwrap(), b"{\"ok\":true}");
+        assert!(matches!(
+            run(Errand::Keep {
+                path: target,
+                contents: Vec::new(),
+            }),
+            Some(Reply::Failed(_))
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn non_utf8_paths_do_not_produce_empty_settings_or_recovery() {
+        use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+        let dir = Scratch::new("non-utf8");
+        let places = Places::under(&dir.0);
+        let bad = PathBuf::from(OsStr::from_bytes(b"/tmp/\xff/song.roadie.json"));
+        let mut settings = Settings::default();
+        settings.remember_song(&bad, &places);
+        assert!(settings.elsewhere.is_empty());
+        settings.elsewhere.push(bad.clone());
+        assert!(settings.to_bytes().is_none());
+        let recovery = Recovery {
+            path: Some(bad),
+            unsaved: true,
+            song: "{}".into(),
+        };
+        assert!(recovery.to_bytes().is_none());
+    }
+
+    #[test]
+    fn unreadable_settings_disable_writes() {
+        let dir = Scratch::new("unreadable");
+        let places = Places::under(&dir.0);
+        fs::create_dir(&places.settings).unwrap();
+        let (settings, writable) = Settings::load_checked(&places);
+        assert_eq!(settings, Settings::default());
+        assert!(!writable);
+    }
+
+    #[test]
+    fn unknown_settings_fields_round_trip() {
+        let dir = Scratch::new("roundtrip-unknown");
+        let places = Places::under(&dir.0);
+        let newer = r#"{
+            "session": "mine",
+            "futureTop": {"nested": 42},
+            "ai": {"provider": "somethingNew", "link": true, "futureAi": "keep"}
+        }"#;
+        fs::write(&places.settings, newer).unwrap();
+        let mut settings = Settings::load(&places);
+        settings.midi_port = Some("Guitar".into());
+        let saved: serde_json::Value =
+            serde_json::from_slice(&settings.to_bytes().unwrap()).unwrap();
+        assert_eq!(saved["futureTop"]["nested"], 42);
+        assert_eq!(saved["ai"]["provider"], "somethingNew");
+        assert_eq!(saved["ai"]["futureAi"], "keep");
+        assert_eq!(saved["midiPort"], "Guitar");
+
+        let with_known_ai = r#"{
+            "ai": {"link": true, "futureAi": "keep-valid"}
+        }"#;
+        fs::write(&places.settings, with_known_ai).unwrap();
+        let mut settings = Settings::load(&places);
+        settings.ai.ideas = 2;
+        let saved: serde_json::Value =
+            serde_json::from_slice(&settings.to_bytes().unwrap()).unwrap();
+        assert_eq!(saved["ai"]["ideas"], 2);
+        assert_eq!(saved["ai"]["futureAi"], "keep-valid");
     }
 }

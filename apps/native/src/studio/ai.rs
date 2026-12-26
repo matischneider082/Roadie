@@ -754,7 +754,7 @@ mod tests {
         b.studio()
             .ai_set_key(Provider::Custom, "not-a-real-key")
             .unwrap();
-        let settings = b.studio().disk.settings.to_bytes();
+        let settings = b.studio().disk.settings.to_bytes().unwrap();
         assert!(!String::from_utf8(settings)
             .unwrap()
             .contains("not-a-real-key"));

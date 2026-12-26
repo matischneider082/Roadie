@@ -1,0 +1,316 @@
+/*
+ * Mobile workstation chrome, bottom navigation, More controls sheet, Controller slot, and mobile-scoped
+ * overlay adaptations. Uses only tokens.css variables (zero stray hex colours, zero --record here).
+ */
+
+/* ---------------------------------------------------------------- controller integration slot */
+.controller-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 24px var(--margin) 24px var(--edge);
+}
+.controller-slot-body {
+  max-width: 480px;
+}
+.controller-slot h1 {
+  margin: 0;
+  font: 500 clamp(32px, 8vw, 56px) / 1.05 var(--read);
+  letter-spacing: -0.02em;
+}
+.controller-slot p {
+  margin: 12px 0 24px;
+  color: var(--quiet);
+  font: var(--type-blurb);
+}
+
+/* ---------------------------------------------------------------- compact mobile top bar */
+.top-bar.mobile-top-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0;
+  height: var(--top-bar);
+  padding: var(--safe-top) max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
+  border-bottom: 1px solid var(--hair);
+}
+.mobile-top-bar .mobile-song {
+  flex: 1 1 56px;
+  min-width: 48px;
+  height: var(--tap);
+  margin: 0;
+  padding: 0 8px;
+}
+.mobile-top-bar .mobile-song b {
+  font: var(--type-item);
+  line-height: 1.2;
+}
+.mobile-transport {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0;
+}
+.mobile-record-place {
+  display: flex;
+  flex: none;
+}
+.mobile-top-bar .mobile-transport-button {
+  width: var(--tap);
+  height: var(--tap);
+}
+.mobile-top-bar .mobile-transport-button .icon {
+  width: 30px;
+  height: 30px;
+}
+.mobile-top-bar .mobile-capture-button,
+.mobile-top-bar .mobile-undo-button,
+.mobile-top-bar .mobile-more-button {
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+.mobile-top-bar .position {
+  flex: none;
+  min-width: 40px;
+  padding: 0 4px;
+  font: var(--type-bar);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+@media (min-width: 420px) {
+  .mobile-top-bar .mobile-transport-button {
+    width: 52px;
+    height: 52px;
+  }
+  .mobile-top-bar .position {
+    min-width: 50px;
+    padding: 0 6px;
+  }
+}
+/* At 320..359px, Undo moves into the More sheet so every top-bar target stays >= 48px without clipping. */
+@media (max-width: 359px) {
+  .mobile-top-bar {
+    padding-inline: max(4px, var(--safe-left)) max(4px, var(--safe-right));
+  }
+  .mobile-top-bar .mobile-undo-button {
+    display: none;
+  }
+  .mobile-top-bar .position {
+    min-width: 34px;
+    padding: 0 2px;
+    font-size: 18px;
+  }
+}
+
+/* ---------------------------------------------------------------- mobile bottom navigation */
+.mobile-nav {
+  flex: none;
+  height: calc(var(--mobile-nav) + var(--safe-bottom));
+  padding: 0 max(4px, var(--safe-right)) var(--safe-bottom) max(4px, var(--safe-left));
+  border-top: 1px solid var(--hair);
+  background: var(--ground);
+}
+.mobile-nav-list {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  width: 100%;
+  height: var(--mobile-nav);
+}
+.mobile-nav-list button {
+  position: relative;
+  display: inline-flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--choice);
+  font: 500 16px/1 var(--hand);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--fade), color var(--fade);
+}
+.mobile-nav-list button span {
+  position: relative;
+  padding-bottom: 5px;
+  border-bottom: 2px solid transparent;
+}
+.mobile-nav-list button[aria-checked='true'] {
+  color: var(--ivory);
+}
+.mobile-nav-list button[aria-checked='true'] span {
+  border-bottom-color: var(--ivory);
+}
+.mobile-nav-list button:active {
+  background-color: var(--touch);
+  color: var(--ivory);
+  transition-duration: 0s;
+}
+@media (max-width: 374px) {
+  .mobile-nav-list button {
+    font-size: 15px;
+    padding: 0 2px;
+  }
+}
+
+/* ---------------------------------------------------------------- mobile More bottom sheet */
+.mobile-more {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.mobile-more-section {
+  padding-top: 0;
+}
+.mobile-more-section h3 {
+  margin: 0 0 8px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.mobile-more-actions,
+.mobile-more-switches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-inline: calc(-1 * var(--pad));
+}
+.mobile-more-chooser {
+  margin-top: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.mobile-more-chooser .chooser {
+  flex-wrap: wrap;
+}
+.mobile-tempo-field.text-field {
+  height: 56px;
+  font-size: 32px;
+}
+.mobile-tap-pad.tap-pad {
+  height: 64px;
+  margin-top: 10px;
+}
+.mobile-more-master .master {
+  width: 100%;
+  height: 56px;
+}
+.mobile-more-list {
+  display: flex;
+  flex-direction: column;
+}
+.mobile-session-about {
+  margin-top: 12px;
+}
+.mobile-session-about p {
+  margin: 0 0 12px;
+  color: var(--quiet);
+  font: var(--type-text);
+}
+
+/* ---------------------------------------------------------------- phone overlays & shared controls */
+@media (max-width: 799px), (max-height: 559px) {
+  .sheet-layer {
+    inset: 0;
+  }
+  .sheet-layer .sheet.left,
+  .sheet-layer .sheet.right {
+    inset: 0;
+    width: 100vw;
+    max-width: 100vw;
+    border-right: 0;
+    border-left: 0;
+    --inset: var(--edge);
+  }
+  .sheet-layer .sheet.bottom {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: calc(100dvh - var(--safe-top) - 20px);
+    border-radius: 12px 12px 0 0;
+    --inset: var(--edge);
+  }
+  .sheet-layer .sheet.left .panel-header,
+  .sheet-layer .sheet.right .panel-header {
+    height: calc(64px + var(--safe-top));
+    padding-top: var(--safe-top);
+  }
+  .sheet-layer .sheet.bottom .panel-header {
+    height: 60px;
+  }
+  .sheet-layer .sheet-body {
+    padding: 0 var(--margin) calc(28px + var(--safe-bottom)) var(--inset);
+  }
+  .sheet-layer .sheet-footer {
+    padding: 12px var(--margin) calc(16px + var(--safe-bottom)) var(--inset);
+  }
+
+  /* AskPanel becomes a clean full-width overlay over the phone view so Play stays intact behind it. */
+  .view > .side-panel {
+    position: fixed;
+    z-index: var(--layer-sheet);
+    inset: var(--top-bar) 0 0 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: auto;
+    background: var(--enamel);
+    --inset: var(--edge);
+  }
+  .view > .side-panel::before {
+    display: none;
+  }
+  .view > .side-panel .panel-header {
+    height: 60px;
+  }
+  .view > .side-panel .composer {
+    padding-bottom: calc(16px + var(--safe-bottom));
+  }
+
+  /* Wide desktop popovers & 2-column menus collapse to single-column full-width menus on phones. */
+  .popover {
+    max-width: calc(100vw - 16px);
+  }
+  .popover .menu.wide,
+  .popover.menu.wide {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+  }
+  .menu.wide > div {
+    grid-template-columns: 1fr;
+  }
+
+  /* Note editor adapts cleanly inside Arrange on phones. */
+  .arrange .editor {
+    --gutter: 48px;
+    --left: 96px;
+  }
+  .arrange .editor-side {
+    padding-left: var(--edge);
+  }
+  .arrange .editor-shown {
+    width: auto;
+    padding-left: 0;
+  }
+  .arrange .editor .arrange-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+}
+
+/* Landscape phones keep top and bottom bars ultra-compact to maximize playable height. */
+@media (max-height: 559px) {
+  .mobile-top-bar .mobile-transport-button {
+    width: var(--tap);
+    height: var(--tap);
+  }
+  .mobile-nav-list button {
+    font-size: 15px;
+  }
+}

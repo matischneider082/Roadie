@@ -1,30 +1,56 @@
 # Record, loop and capture
 
-Press the record button, wait for the count, and play. Press it again when you are done. The take is then on the current track.
+Press the record button, wait for the count-in, and play. Press it again when you finish, and your take appears on the armed track.
 
 ![The menu below the record button that says how a recording starts: count me in, count me in for two bars, start when I play, or start at once](../../site/pictures/record-menu.webp)
 
 ## Start when I play
 
-Choose **Start when I play**, and recording begins with your first note. There is no count and no click to wait for.
+Choose **Start when I play**, and recording waits quietly until your first note — no count-in and no click beforehand.
 
-Tap the small arrow beside the record button to get this menu, or hold the button itself. The app and the browser show the same choices in a slightly different order.
+Tap the chevron beside the record button (or hold the record button) to change how recording starts:
+
+- **Browser app**: a four-item menu offers **Count me in** (one bar), **Count me in for two bars**, **Start when I play**, and **Start at once** (on a phone, open **Controls -> Recording starts**).
+- **Desktop app**: a popover switches between **Count me in** and **Start when I play**, with a separate **Count-in** selector (**None**, **1 bar**, **2 bars**).
 
 ## Capture
 
-You played something good and nothing was recording. Tap **Capture**. Roadie remembers the last five minutes you played, and puts them on the track as if you had recorded them.
+You played something worth keeping while nothing was recording. Tap **Capture** (or press `Shift + R`). Roadie keeps the last five minutes of your playing in memory and drops the recent phrase onto the armed track as if you had pressed Record.
 
 ## Loop
 
-1. Switch **Cycle** on. In the Arrange view a line between two repeat signs, above the numbers of the bars, shows the part that repeats. Drag its ends to change it.
-2. Press record and play. Each time round adds a layer.
-3. Undo takes away the last layer while the loop goes on.
+1. Switch **Cycle** on. In the Arrange view, a bar above the ruler marks the repeating span; drag either end to resize it.
+2. Press Record and play. Each pass through the cycle adds a new layer.
+3. Tap **Undo** to peel off the latest pass without stopping the loop.
+
+## Pedals and knobs
+
+Any MIDI footswitch, expression pedal or continuous knob — on a MIDI keyboard, pedal controller or interface — can trigger transport commands, toggle footswitches or sweep a slider.
+
+1. Open the [controller panel](connect-a-guitar.md), then choose **Hands-free**.
+2. In the desktop app, tap **Learn** beside a command; in the browser app, tap the command button itself.
+3. Step on the pedal or turn the knob.
+
+Each of the six [pedalboard footswitches](song-tones.md#the-six-footswitches) can be learned too, so hardware pedals toggle your dirt, amp or echo from any view. A standard sustain pedal (CC64) works immediately without MIDI learn, and held notes record for their full sustained length.
+
+## Companion controller mode
+
+A phone or tablet can act as a full-screen stage controller with large, high-contrast touch targets and screen wake-lock:
+
+- **Paired to the desktop app**: open **Session** on your computer, turn on **Controller** under **Same Wi-Fi** or **Anywhere**, and scan the `&mode=controller` QR code on your phone or tablet (see [Live sessions](live-sessions.md)). Once you let the device in with **Control rig**, it controls your computer's armed track and transport silently without creating an extra guest track.
+- **Locally in the browser app**: tap **Control** in the phone bottom bar, **Controls -> Controller**, or **Open controller** on the first page of the **MIDI controller** panel.
+
+Switch across three stage decks at the top:
+
+- **Pedals**: six large stomp pads (`Leveler`, `Dirt`, `Amp`, `Motion`, `Echo`, `Space`) with live lamps, plus an expandable **Tone & Rig** drawer for the six sliders and quick `Dirt`, `Amp` and `Motion` model strips.
+- **Shortcuts**: a large sound banner with previous/next arrows, stage transport pads (**Rewind**, **Play** / **Stop**, **Record**, **On note**, **Capture**), **Cycle**, **Click**, **Tap tempo**, **Tuner**, **Undo**, **Redo**, **Panic**, and six **Quick recall** pads that switch either **Tracks** or **Sounds**.
+- **XY Pad**: a two-axis continuous expression pad controlling any pair of the six tone sliders at once, with axis presets and **Latch** (holds where you let go) or **Spring** (snaps back to the sound's home value on release).
 
 ## Frets as buttons
 
-The top of the two lowest strings can work like buttons. The low E string has the recorder and the sounds, and the A string the six footswitches of the [pedalboard](song-tones.md#the-six-footswitches).
+On a MIDI guitar, the highest frets of the two lowest strings can also act as hands-free switches. The low E string runs transport and sound stepping, and the A string toggles the six [pedalboard footswitches](song-tones.md#the-six-footswitches).
 
-Open the [guitar panel](connect-a-guitar.md#jamstik-core), then the page **Hands-free**, and switch on **Use the two lowest strings as a remote**. Then pluck the same fret twice, quickly:
+Open the [controller panel](connect-a-guitar.md#midi-guitars), choose **Hands-free**, and switch on **Use the two lowest guitar strings as a remote** (**Use the two lowest strings as a remote** in the desktop app). Then pluck the same fret twice quickly:
 
 | Fret | On the low E string | On the A string |
 |---|---|---|
@@ -35,26 +61,14 @@ Open the [guitar panel](connect-a-guitar.md#jamstik-core), then the page **Hands
 | 19 | Play or stop | Echo on or off |
 | 20 | Record | Space on or off |
 
-![The page Hands-free of the guitar panel: frets 15 to 20 of the two lowest strings with what each does, and below them the commands a pedal can learn](../../site/pictures/hands-free.webp)
+![The Hands-free page of the controller panel: frets 15 to 20 of the two lowest strings with their commands, and MIDI pedal learning below](../../site/pictures/hands-free.webp)
 
-- These frets make no sound on the two strings while this is on. The rest of the neck plays as always.
-- Pluck clearly, the second time about as hard as the first, and nothing in between. Chords and runs up there are taken for music, not for buttons.
-- While a [song is pinned](song-tones.md#the-pinned-song), frets 16 and 17 go through its parts.
-
-## Pedals and knobs
-
-Any MIDI footswitch, pedal or knob can run a command or move a slider.
-
-1. Open the guitar panel, then **Hands-free**.
-2. Tap **Learn** beside a command. In the browser, tap the command itself.
-3. Press the pedal, or turn the knob.
-
-Each of the six [footswitches](song-tones.md#the-six-footswitches) can be taught as well, so that one pedal is your dirt and another your echo. They work in every view.
-
-A sustain pedal works without teaching. Notes it holds are recorded for as long as you hear them.
+- Frets 15 to 20 on those two strings stay muted while this switch is on; the rest of the fretboard plays normally.
+- Pluck twice cleanly at similar strength with no notes in between. Chords and melodic runs up the neck still play as music.
+- While a [song is pinned](song-tones.md#the-pinned-song), frets 16 and 17 step through that song's parts.
 
 ## Good to know
 
-- Recordings are notes, not sound. You can change the sound, the tempo and single notes later.
-- The click plays while you record. **Click** at the top switches it on for playing as well. A small light beside Cycle and Click says that they are on.
-- The tuner stays closed while you record, because it would leave a hole in the take.
+- Recordings store expressive MIDI notes, not rendered audio, so you can change the instrument, rig, tempo and individual notes at any time.
+- The metronome plays during recording by default; toggle **Click** to hear it during regular playback as well.
+- The tuner closes automatically during recording so a take is never muted mid-bar.

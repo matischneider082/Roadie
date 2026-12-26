@@ -1,0 +1,698 @@
+/* A full-stage listening room. The neutral walls pick up the colour of the warm key. */
+.guitar-showroom {
+  --room-air: rgb(16 19 19);
+  --room-glass: rgb(29 34 33 / 0.91);
+  --room-gutter: clamp(22px, 2.6vw, 46px);
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  background:
+    radial-gradient(ellipse at 28% 2%, rgb(119 92 62 / 0.46), transparent 54%),
+    radial-gradient(ellipse at 58% 50%, rgb(55 71 76 / 0.69), transparent 55%), var(--room-air);
+  color: var(--ivory);
+  font: var(--type-text);
+  font-variant-numeric: tabular-nums;
+  z-index: var(--layer-sheet);
+}
+.guitar-showroom[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(380px, 35vw, 550px);
+}
+.guitar-showroom::backdrop {
+  background: var(--low);
+}
+.guitar-showroom :is(h1, p, dl, dd) {
+  margin: 0;
+}
+.guitar-showroom button {
+  touch-action: manipulation;
+  transition:
+    color var(--fade),
+    background-color var(--fade),
+    box-shadow var(--fade);
+}
+.guitar-showroom button:focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: -3px;
+}
+.guitar-showroom button:enabled:hover:not(.answer, .second, [aria-pressed='true'], [aria-current]) {
+  background-color: var(--touch);
+}
+.guitar-showroom .button.answer:enabled:hover {
+  background-color: var(--choice);
+}
+.guitar-showroom .button.second:enabled:hover {
+  background-color: var(--touch);
+}
+
+/* Light falls away before the stage edges so controls keep their contrast at every viewing angle. */
+.showroom-stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    linear-gradient(0deg, rgb(10 13 13 / 0.94), transparent 29%),
+    radial-gradient(ellipse at 48% 55%, rgb(202 169 122 / 0.17), transparent 53%),
+    linear-gradient(112deg, transparent 25%, rgb(255 215 162 / 0.042) 45%, transparent 71%);
+}
+.showroom-stage::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(10 12 12 / 0.82), transparent 20%, transparent 78%, rgb(13 17 17 / 0.49)),
+    radial-gradient(ellipse at 40% -25%, rgb(250 195 120 / 0.22), transparent 64%);
+  content: '';
+}
+/* Out-of-focus vertical softboxes at opposite edges of the cyclorama. */
+.showroom-stage::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 3% 56% at 5% 46%, rgb(233 165 79 / 0.16), transparent 80%),
+    radial-gradient(ellipse 9% 52% at 93% 39%, rgb(151 185 199 / 0.12), transparent 78%),
+    linear-gradient(
+      90deg,
+      transparent 4.7%,
+      rgb(247 177 87 / 0.18) 5%,
+      transparent 5.3%,
+      transparent 91%,
+      rgb(174 206 212 / 0.08) 91.5%,
+      transparent 92%
+    ),
+    radial-gradient(ellipse 38% 4% at 39% 79%, rgb(245 194 131 / 0.12), transparent);
+  mask-image: linear-gradient(transparent 6%, black 36%, black 74%, transparent 90%);
+  filter: blur(5px);
+  content: '';
+}
+.showroom-tools,
+.showroom-cameras,
+.showroom-carousel,
+.showroom-strip,
+.showroom-finishes,
+.showroom-price {
+  display: flex;
+  align-items: center;
+}
+.showroom-topbar {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin: max(12px, env(safe-area-inset-top)) 16px 0;
+}
+.showroom-tools {
+  position: relative;
+  z-index: 1;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.showroom-browse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.showroom-search {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 340px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--hair);
+  border-radius: 18px;
+  background: rgb(13 17 16 / 0.78);
+  color: var(--ivory);
+  font: var(--type-second);
+}
+.showroom-search::placeholder {
+  color: var(--quiet);
+}
+.showroom-tabs {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  padding: 2px;
+  border-radius: 18px;
+  background: rgb(13 17 16 / 0.65);
+}
+.showroom-tabs button {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--choice);
+  font: var(--type-dense);
+  cursor: pointer;
+}
+.showroom-tabs button[aria-selected='true'] {
+  background: var(--touch);
+  color: var(--ivory);
+  box-shadow: inset 0 0 0 1px var(--engraved);
+}
+.showroom-chip-glyph {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  color: var(--ivory);
+}
+.showroom-history {
+  display: grid;
+  gap: 6px;
+  margin-block: 12px;
+  padding-block: 10px;
+  border-block: 1px solid var(--hair);
+  color: var(--choice);
+  font: var(--type-second);
+}
+.showroom-history a {
+  color: var(--lamp);
+  font: var(--type-dense);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.showroom-mods,
+.profile-metrics {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+  font: var(--type-dense);
+}
+.showroom-lock {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: rgb(13 17 16 / 0.45);
+  font: var(--type-dense);
+}
+.showroom-lock > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--quiet);
+}
+.showroom-lock code {
+  color: var(--lamp);
+  font-size: 12px;
+}
+.showroom-lock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.showroom-equip-wide {
+  grid-column: 1 / -1;
+}
+.showroom-empty {
+  display: grid;
+  gap: 10px;
+  padding-block: 24px;
+  color: var(--choice);
+}
+.profile-rig {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: rgb(13 17 16 / 0.4);
+}
+.profile-rig h3 {
+  margin: 0;
+  font: var(--type-item);
+}
+/* Give native selectors in Profile Studio comfortable touch height and matching surface tokens. */
+.profile-studio .field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--low);
+  color: var(--ivory);
+  font: var(--type-second);
+}
+.showroom-tools > .icon-button {
+  position: absolute;
+  left: 0;
+}
+.showroom-cameras {
+  padding: 2px;
+  border-radius: 28px;
+  background: rgb(13 17 16 / 0.72);
+}
+.showroom-cameras .button {
+  padding-inline: clamp(14px, 1.6vw, 30px);
+  border-radius: 26px;
+  color: var(--choice);
+}
+.showroom-cameras [aria-pressed='true'] {
+  background: var(--touch);
+  color: var(--ivory);
+  box-shadow: inset 0 0 0 1px var(--engraved);
+}
+.showroom-canvas {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.showroom-canvas:active {
+  cursor: grabbing;
+}
+.showroom-canvas canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.showroom-zoom {
+  position: absolute;
+  right: 16px;
+  bottom: 108px;
+  display: grid;
+  background: rgb(14 19 18 / 0.65);
+  border-radius: 25px;
+}
+.showroom-zoom .button:first-child {
+  box-shadow: 0 1px 0 rgb(235 234 217 / 0.14);
+}
+.showroom-zoom .button {
+  border-radius: 50%;
+}
+.showroom-carousel {
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 16px max(18px, env(safe-area-inset-bottom));
+}
+.showroom-strip {
+  position: relative;
+  min-width: 0;
+  gap: 5px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.showroom-strip button,
+.showroom-finishes button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--low);
+  cursor: pointer;
+}
+.showroom-strip button {
+  width: clamp(48px, 4.25vw, 74px);
+  height: 68px;
+}
+.showroom-mini {
+  width: 40px;
+  height: 56px;
+}
+.showroom-strip button[aria-current] {
+  background: linear-gradient(transparent, rgb(255 208 137 / 0.14));
+  box-shadow: inset 0 -2px var(--lamp);
+}
+.showroom-count {
+  flex: none;
+  min-width: 55px;
+  color: var(--choice);
+  font: var(--type-control);
+  text-align: center;
+}
+
+/* Details scroll independently, leaving Audition and the primary action within reach. */
+.showroom-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid rgb(233 226 202 / 0.14);
+  background: linear-gradient(145deg, rgb(242 206 151 / 0.052), transparent 43%), var(--room-glass);
+}
+.showroom-details {
+  flex: 1;
+  min-height: 0;
+  padding: clamp(22px, 5vh, 72px) var(--room-gutter) 22px;
+}
+.showroom-details h1 {
+  font: 500 clamp(34px, 3.18vw, 56px)/1.04 var(--read);
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+.showroom-details p {
+  margin-top: 10px;
+  color: var(--choice);
+  font: var(--type-blurb);
+}
+.showroom-price {
+  flex-wrap: wrap;
+  gap: 3px 15px;
+  margin-top: 18px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.showroom-price strong {
+  color: var(--ivory);
+  font: var(--type-value);
+}
+.showroom-finishes {
+  margin-block: clamp(14px, 2.7vh, 34px);
+  padding-block: 12px;
+  border-block: 1px solid var(--hair);
+}
+.showroom-finishes > div {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.showroom-finishes strong {
+  color: var(--ivory);
+  font: var(--type-item);
+}
+.showroom-finishes button {
+  border-radius: 50%;
+}
+.showroom-finishes button > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgb(255 255 255 / 0.24);
+  border-radius: 50%;
+}
+.showroom-finishes [aria-pressed='true'] > span {
+  outline: 2px solid var(--ivory);
+  outline-offset: 3px;
+}
+.showroom-finishes .icon {
+  color: var(--ivory);
+  filter: drop-shadow(0 1px 2px rgb(11 13 13));
+}
+.showroom-stats,
+.showroom-details dl {
+  display: grid;
+  gap: clamp(7px, 1.18vh, 15px);
+}
+.showroom-stats > div {
+  display: grid;
+  grid-template-columns: 86px 1fr 32px;
+  align-items: center;
+  gap: 10px;
+  color: var(--choice);
+  font: var(--type-control);
+}
+.showroom-stats strong {
+  color: var(--ivory);
+  font-weight: 500;
+  text-align: right;
+}
+.showroom-bar {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--hair);
+}
+.showroom-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgb(199 143 80), var(--lamp));
+  transform-origin: left;
+  transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.showroom-details dl {
+  margin-top: clamp(18px, 3.2vh, 40px);
+  padding-top: clamp(16px, 2.6vh, 32px);
+  border-top: 1px solid var(--hair);
+  font: var(--type-second);
+  font-size: clamp(15px, 1.17vw, 18px);
+}
+.showroom-details dl > div {
+  display: grid;
+  grid-template-columns: minmax(96px, 34%) 1fr;
+  gap: 8px;
+}
+.showroom-details dt {
+  color: var(--quiet);
+}
+.showroom-actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  padding: 18px var(--room-gutter) max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hair);
+}
+.showroom-actions > [role='status'],
+.showroom-actions .deed {
+  grid-column: 1 / -1;
+}
+.showroom-actions > [role='status'] {
+  color: var(--choice);
+  font: var(--type-second);
+  text-align: center;
+}
+.showroom-actions > [role='status']:empty {
+  display: none;
+}
+.showroom-actions .button:is(.answer, .second) {
+  padding-inline: 16px;
+}
+.showroom-actions .second {
+  width: 128px;
+}
+.showroom-actions .deed:enabled {
+  color: var(--choice);
+}
+@media (max-height: 770px) {
+  .showroom-details {
+    padding-block: 20px 14px;
+  }
+  .showroom-details h1 {
+    font-size: 34px;
+  }
+  .showroom-price {
+    margin-top: 12px;
+  }
+  .showroom-finishes {
+    margin-block: 14px;
+    padding-block: 7px;
+  }
+  .showroom-details dl {
+    gap: 6px;
+    margin-top: 16px;
+    padding-top: 14px;
+  }
+  .showroom-actions {
+    padding-block: 10px max(8px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 940px) {
+  /* Keep the close button in-flow on tablet and mobile so wrapped controls never overlap it. */
+  .showroom-tools {
+    justify-content: flex-start;
+    margin-inline: 0;
+  }
+  .showroom-tools > .icon-button {
+    position: static;
+  }
+  .showroom-cameras {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .showroom-cameras .button {
+    padding-inline: 12px;
+  }
+  .showroom-tabs button {
+    min-height: 40px;
+  }
+  .showroom-carousel {
+    gap: 2px;
+    padding-inline: 6px;
+  }
+  .showroom-zoom {
+    right: 8px;
+  }
+}
+@media (max-width: 799px) {
+  .guitar-showroom[open] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 53% minmax(0, 1fr);
+  }
+  .showroom-panel {
+    border-top: 1px solid var(--hair);
+    border-left: none;
+  }
+  .showroom-tools {
+    justify-content: center;
+    margin-top: max(6px, env(safe-area-inset-top));
+  }
+  .showroom-details {
+    padding: 16px var(--room-gutter);
+  }
+  .showroom-details h1 {
+    font-size: clamp(27px, 6vw, 34px);
+  }
+  .showroom-details p {
+    margin-top: 4px;
+  }
+  .showroom-price {
+    margin-top: 10px;
+  }
+  .showroom-actions {
+    padding-block: 9px max(6px, env(safe-area-inset-bottom));
+    gap: 1px 10px;
+  }
+  .showroom-carousel {
+    padding-block: 2px 6px;
+  }
+  .showroom-strip button {
+    height: 56px;
+  }
+  .showroom-mini {
+    width: 34px;
+    height: 49px;
+  }
+  .showroom-zoom {
+    bottom: 71px;
+  }
+}
+@media (max-width: 460px) {
+  .guitar-showroom {
+    --room-gutter: 16px;
+  }
+  .showroom-tools {
+    justify-content: flex-end;
+  }
+  .showroom-cameras .button {
+    padding-inline: clamp(6px, 2.55vw, 12px);
+    font: var(--type-dense);
+  }
+  .showroom-actions .button:is(.answer, .second) {
+    padding-inline: 10px;
+  }
+  .showroom-actions .second {
+    width: 112px;
+  }
+  .showroom-count {
+    min-width: 48px;
+    font: var(--type-dense);
+  }
+}
+@media (max-height: 559px) and (orientation: landscape) {
+  .guitar-showroom[open] {
+    grid-template-columns: minmax(0, 1fr) clamp(278px, 42vw, 380px);
+    grid-template-rows: minmax(0, 1fr);
+    --room-gutter: 14px;
+  }
+  .showroom-panel {
+    border-left: 1px solid var(--hair);
+  }
+  .showroom-details {
+    padding-block: 12px;
+  }
+  .showroom-details h1 {
+    font-size: 27px;
+  }
+  .showroom-tools {
+    justify-content: flex-end;
+    margin: 2px 4px 0;
+  }
+  .showroom-cameras .button {
+    padding-inline: 7px;
+    font: var(--type-dense);
+  }
+  .showroom-zoom {
+    bottom: 64px;
+    right: 4px;
+  }
+  .showroom-carousel {
+    padding-block: 2px;
+  }
+  .showroom-strip button {
+    height: 52px;
+  }
+  .showroom-mini {
+    height: 48px;
+  }
+  .showroom-actions .button:is(.answer, .second) {
+    padding-inline: 7px;
+    font: var(--type-dense);
+  }
+  .showroom-actions .second {
+    width: 104px;
+  }
+  .showroom-actions {
+    gap: 2px 8px;
+    padding-block: 6px max(4px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 559px) and (max-width: 620px) and (orientation: landscape) {
+  .showroom-cameras .button {
+    padding-inline: 5px;
+    font-size: 15px;
+  }
+  .showroom-count {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guitar-showroom * {
+    transition: none;
+  }
+}

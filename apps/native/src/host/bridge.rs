@@ -505,9 +505,12 @@ impl AudioEnd {
                 return;
             }
             let _ = self.midi.pop();
-            as_of(engine, self.delay, now.saturating_duration_since(came));
+            let waited = now.saturating_duration_since(came);
+            as_of(engine, self.delay, waited);
             match packet {
-                MidiPacket::Message { len, bytes, .. } => engine.midi(&bytes[..len as usize]),
+                MidiPacket::Message { len, bytes, .. } => {
+                    engine.midi_at(&bytes[..len as usize], waited.as_secs_f64())
+                }
                 MidiPacket::Disconnected { .. } => engine.midi_disconnected(),
             }
         }

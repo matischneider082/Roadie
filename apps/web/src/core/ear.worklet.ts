@@ -29,6 +29,8 @@ class EarProcessor extends AudioWorkletProcessor {
   #core: Core | null = null;
   #finder = 0;
   #input = new Float32Array(0);
+  #heardView = new Float64Array(0);
+  #heard = new Float64Array(HEARD_LEN);
   #picker = new ChannelPicker();
   #zeros = 0;
 
@@ -62,9 +64,11 @@ class EarProcessor extends AudioWorkletProcessor {
     this.#input.set(samples.length > frames ? samples.subarray(0, frames) : samples);
     this.#watchSilence(samples);
     if (fn.rh_finder_feed(this.#finder, frames) === 0) return;
-    const heard = new Float64Array(HEARD_LEN);
-    heard.set(new Float64Array(fn.memory.buffer, fn.rh_finder_heard(this.#finder) >>> 0, HEARD_LEN));
-    this.#post(heard, [heard.buffer]);
+    if (this.#heardView.buffer !== fn.memory.buffer) {
+      this.#heardView = new Float64Array(fn.memory.buffer, fn.rh_finder_heard(this.#finder) >>> 0, HEARD_LEN);
+    }
+    this.#heard.set(this.#heardView);
+    this.#post(this.#heard);
   }
 
   /** Not even the quietest room delivers perfect zeros for long. */

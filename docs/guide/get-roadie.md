@@ -1,57 +1,59 @@
 # Get Roadie
 
-There are three ways to start. The browser is the fastest, the app has the shortest delay, and you can build both yourself.
+There are three ways to start. The browser app is the fastest, the desktop app has the shortest latency, and you can build both from source.
 
 ## In the browser
 
-1. Open [getroadie.studio](https://getroadie.studio/) in **Chrome** or **Edge**.
-2. **Tap to start.** Browsers make no sound before you tap something.
-3. Say yes when the browser asks about MIDI devices. Without that it cannot hear your guitar.
+1. Open [getroadie.studio](https://getroadie.studio/) in **Chrome** or **Edge** (or any modern mobile browser to play by touch or use controller mode).
+2. **Tap to start.** Browsers keep audio muted until your first tap.
+3. Choose **Allow** when the browser asks to use MIDI devices, so it can receive notes from your MIDI keyboard or MIDI guitar.
 
-After the first visit it also opens without internet, except for recorded instruments you have not used yet: each is fetched when a sound first needs it. Songs stay in this browser, on this computer. Clearing the browser's data deletes them, so [save a copy](arrange-and-mix.md#save-and-share) of the ones you care about.
+The browser app adapts to laptops, tablets and phones. On a phone, a bottom bar switches between **Play**, **Board**, **Control** (stage stomp deck, shortcuts and XY pad), **Arrange**, **Mix** and **Tuner**, and **Controls** opens tempo, recording start, volume, MIDI settings, **Showroom** and song files.
+
+After your first visit the browser app also works offline, except for recorded instruments you have not loaded yet: each instrument pack is fetched the first time a sound uses it. Songs and saved `.rhprofile.json` profiles live in this browser on this device. Clearing site data deletes them, so [export a file copy](arrange-and-mix.md#save-and-share) of anything you want to keep.
 
 ## The app
 
-Download the file for your system from the [latest release](https://github.com/matischneider082/Roadie/releases/latest).
+Download the archive for your operating system from the [latest release](https://github.com/matischneider082/Roadie/releases/latest).
 
 | System | File |
 |---|---|
-| Windows 11 | the `.zip` with `windows` in its name. It should also run on Windows 10, but nobody has tried |
-| macOS 13 or newer | the `.zip` with `macos` in its name, for both kinds of Mac |
-| Linux, about as new as Ubuntu 24.04 | the `.tar.gz` with `linux` in its name |
+| Windows 11 | the `.zip` with `windows` in its name. It should also run on Windows 10, though nobody has tested it there yet |
+| macOS 13 or newer | the `.zip` with `macos` in its name, for Apple silicon and Intel Macs |
+| Linux, around Ubuntu 24.04 or newer | the `.tar.gz` with `linux` in its name |
 
-Unpack it and open Roadie. There is no installer. The file is large, about 240 MB, because the recorded instruments are in it. To remove Roadie, delete it. Your songs stay where they are.
+Unpack it and open Roadie. There is no installer. The download is about 240 MB because all 19 recorded instrument packs are bundled inside. To remove the desktop app, delete its folder; your songs stay in your Documents folder.
 
 > [!NOTE]
-> The versions for macOS and Linux are built automatically. No person has tried them yet. If you do, [tell us how it went](https://github.com/matischneider082/Roadie/issues): whether it opens, makes sound, and finds your guitar.
+> The macOS and Linux desktop builds are produced automatically in CI. No person has tested them yet. If you do, [tell us how it went](https://github.com/matischneider082/Roadie/issues): whether it opens, makes sound, and detects your MIDI controller.
 
 > [!IMPORTANT]
-> The app is not signed. A certificate that Windows and macOS trust costs money every year, and this is a free project. So your computer warns you the first time. Take the warning seriously: check that the file came from the release page above, then follow the steps below.
+> The desktop app is not code-signed. Annual signing certificates for Windows and macOS cost money, and Roadie is free. Your operating system will warn you on first launch. Verify that you downloaded the archive from the official release page above, then follow the steps below.
 
 ### Open it on Windows
 
-1. Double-click `roadie.exe`. Keep it in its folder, together with the other files. A blue window says "Windows protected your PC".
+1. Double-click `roadie.exe`. Keep it inside its unpacked folder alongside its companion files. Windows SmartScreen shows "Windows protected your PC".
 2. Choose **More info**, then **Run anyway**.
 
-If Smart App Control is on, Windows refuses without offering a choice. Leave it on, and use the browser version.
+If Windows Smart App Control is enabled, Windows blocks unsigned binaries without offering **Run anyway**. Leave Smart App Control on and use the browser app instead.
 
 ### Open it on macOS
 
-1. Drag Roadie into your Applications folder and open it. macOS says it could not check it. Choose **Done**.
+1. Drag Roadie into your Applications folder and open it. When macOS says it cannot verify the developer, choose **Done**.
 2. Open **System Settings**, then **Privacy & Security**, and scroll down to Security.
-3. Next to the line about Roadie choose **Open Anyway**, and confirm.
+3. Next to the notice about Roadie, choose **Open Anyway** and confirm.
 
-You do this once for each version you download.
+You only need to do this once per downloaded release.
 
 ### Open it on Linux
 
-Run `./roadie` in the folder you unpacked. To have Roadie in your menu of apps, run `./add-to-menu.sh` there once.
+Run `./roadie` inside the unpacked folder. To add Roadie to your desktop application launcher, run `./add-to-menu.sh` once.
 
-It needs what a desktop usually brings along: ALSA, OpenSSL 3 and OpenGL. If it does not open on an X11 desktop, install `libxkbcommon-x11-0`.
+It uses standard desktop libraries: ALSA, OpenSSL 3 and OpenGL. If it fails to launch under X11, install `libxkbcommon-x11-0`.
 
 ## Check that the file is the right one
 
-This is worth doing if you got the file from anywhere but the release page. Each release has a file called `SHA256SUMS` with one line for every download. Make the same number from your file and compare the two.
+If you obtained the archive anywhere other than the release page, check it against the release's `SHA256SUMS` file. Compute the SHA-256 checksum of your download and check that it matches.
 
 On Windows, in PowerShell:
 
@@ -71,9 +73,9 @@ On Linux:
 sha256sum the-file-you-downloaded.tar.gz
 ```
 
-If the numbers differ, delete the file. Capital and small letters do not matter.
+If the checksums differ, delete the file. Uppercase and lowercase hex letters are equivalent.
 
-With GitHub's own command-line tool you can also check that the file was built from the public code and by nobody else:
+With the GitHub CLI, you can also verify that the archive was built directly from the public repository by GitHub Actions:
 
 ```
 gh attestation verify the-file-you-downloaded.zip --repo matischneider082/Roadie
@@ -81,8 +83,8 @@ gh attestation verify the-file-you-downloaded.zip --repo matischneider082/Roadie
 
 ## Build it yourself
 
-The steps for each system are under [Build from source](../develop/build-from-source.md).
+Full build instructions for every platform are in [Build from source](../develop/build-from-source.md).
 
 ## Next
 
-[Connect a guitar](connect-a-guitar.md), or tap the neck on the screen and [play](play-and-change-sounds.md).
+[Connect a controller or guitar](connect-a-guitar.md), or tap the on-screen neck or piano keys and [start playing](play-and-change-sounds.md).

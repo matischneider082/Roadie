@@ -326,6 +326,11 @@ impl Session {
         self.change_input(|view| (view.mappings, view.input) = (settings.mappings, settings.input))
     }
 
+    /// True when `json` can be parsed as session settings; lets hosts preserve unreadable text first.
+    pub fn settings_readable(json: &str) -> bool {
+        files::read_settings(json).is_some()
+    }
+
     /// Standard MIDI File, format 1, one track per track, with tempo and per-note bends.
     pub fn export_midi(&self) -> Vec<u8> {
         smf::export(&self.view.project)

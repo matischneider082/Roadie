@@ -38,6 +38,7 @@
 //! };
 //! ```
 
+pub mod encyclopedia;
 mod format;
 pub mod job;
 pub mod listen;
@@ -45,6 +46,7 @@ mod loose;
 pub mod prompt;
 pub mod provider;
 pub mod reply;
+pub mod repro;
 pub mod tools;
 
 pub use job::{Answer, Job, Step};

@@ -1,6 +1,6 @@
 # Build from source
 
-You need [Rust](https://rustup.rs) for the core and the app, and [Node.js](https://nodejs.org) 22 or newer as well for the browser version. The version of Rust is set in `rust-toolchain.toml`, and rustup fetches it by itself.
+You need [Rust](https://rustup.rs) for the core and the desktop app, and [Node.js](https://nodejs.org) 22 or newer as well for the browser app. The Rust version is pinned in `rust-toolchain.toml`, and `rustup` fetches it automatically.
 
 ```
 git clone https://github.com/matischneider082/Roadie
@@ -19,7 +19,7 @@ cd Roadie
 sudo apt install build-essential pkg-config libasound2-dev libssl-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-0
 ```
 
-## The app
+## The desktop app
 
 ```
 cargo run --release -p roadie
@@ -35,7 +35,7 @@ To let AI apps reach your own build, build the small program they start as well:
 cargo build --release -p roadie --bins
 ```
 
-## The browser version
+## The browser app
 
 ```
 cd apps/web
@@ -45,9 +45,9 @@ npm run dev
 
 This builds the core as WebAssembly, then serves the page on your computer only, at the address it prints. The page changes while you edit it. `Start web app.cmd` on Windows, `Start web app.command` on macOS and `./start-web-app.sh` on Linux build the finished version and open it.
 
-The app serves the same page to guests of a live session. Run `npm run build` in `apps/web` before you host one from your own build.
+The desktop app serves the same built web bundle to guests and companion controllers in a live session. Run `npm run build` in `apps/web` before hosting a session from your own build.
 
-To try it without a guitar, add `?guitar=jamstik` to the address while developing. Then type `guitar.strum([0, 2, 0, 0, 0, 2])` in the browser's console.
+To try it without a MIDI controller, add `?guitar=jamstik` to the address while developing. Then type `guitar.strum([0, 2, 0, 0, 0, 2])` in the browser's console.
 
 The development and preview servers send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. On static hosts without those headers, the offline worker adds them to the page on subsequent visits. On a secure, cross-origin isolated page the audio worklet reads live MIDI from shared memory at the start of each block. Until isolation is available, Roadie uses the worklet message port. The same port handles overflow, including note releases.
 
@@ -69,11 +69,11 @@ It is made from `docs/guide`, `docs/develop` and `site`. The build stops when a 
 
 The [Desktop previews](https://github.com/matischneider082/Roadie/actions/workflows/desktop.yml) workflow packages a universal Mac app and a Linux x64 archive when the launchers or packaging recipe change. You can also run it by hand once the workflow is on the default branch.
 
-Sign in to GitHub, open the run for the commit you trust and download the artifact for your system within seven days. Unzip the download first. Inside are a picture of the Play screen and the archive to unpack as described in [Get Roadie](../guide/get-roadie.md#the-app). These builds use modelled sounds in place of the recorded instruments.
+Sign in to GitHub, open the run for the commit you trust and download the artifact for your system within seven days. Unzip the download first. Inside are a picture of the Play view and the archive to unpack as described in [Get Roadie](../guide/get-roadie.md#the-app). These builds use modelled sounds in place of the recorded instruments.
 
 The checks open a window and test audio rendering offline. To try the actual audio device, run one of these from the unpacked Roadie folder with the volume low. The window should open, play a chord and close.
 
 - macOS — `./Roadie.app/Contents/MacOS/roadie --smoke 3`
 - Linux — `./roadie --smoke 3`
 
-Then start Roadie normally, select your MIDI device and check that notes start and stop on all strings.
+Then start Roadie normally, select your MIDI controller and check that notes start and stop cleanly.

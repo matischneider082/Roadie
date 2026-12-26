@@ -316,3 +316,130 @@ button.strip-name:active {
     width: 88px;
   }
 }
+
+/* Phones: compact channel strips scroll smoothly beside a clearly accessible Main fader. */
+@media (max-width: 799px), (max-height: 559px) {
+  .desk {
+    --first: 34px;
+    --lead: 12px;
+    --name: 22px;
+    --about: 40px;
+    --above: 136px;
+    --below: 124px;
+    padding: 0 max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
+  }
+  .desk:not([data-knobs='beside']) {
+    --above: 136px;
+    --below: 124px;
+    --knob: 42px;
+  }
+  .desk[data-knobs='narrow'] {
+    --below: 124px;
+  }
+  .mix-scale span {
+    right: -2px;
+    font-size: 15px;
+  }
+  .strip.main {
+    width: 84px;
+  }
+  .strip.main::after {
+    position: absolute;
+    inset: 8px auto 8px 0;
+    width: 1px;
+    background: var(--hair);
+    content: '';
+  }
+  .strip[data-armed]::before {
+    left: 2px;
+  }
+  .strip-name {
+    top: 0;
+    left: 0;
+    height: var(--tap);
+    padding: 0 4px 0 12px;
+  }
+  .strip-name span:not(.player-dot),
+  .desk[data-knobs='narrow'] .strip:not(.main) .strip-name > span {
+    height: auto;
+    margin-right: 0;
+    padding-top: 4px;
+  }
+  .strip-name b,
+  .desk:not([data-knobs='beside']) .strip:not(.main) .strip-name b,
+  .desk[data-knobs='narrow'] .strip:not(.main) .strip-name b {
+    display: block;
+    font-size: 16px;
+    line-height: 19px;
+    white-space: nowrap;
+    -webkit-line-clamp: unset;
+  }
+  .desk[data-knobs='narrow'] .strip:not(.main) .strip-name small {
+    padding-bottom: 0;
+  }
+  .strip-level {
+    left: calc(var(--lead) - 4px);
+    width: 68px;
+  }
+  .strip-level .fader {
+    width: 48px;
+  }
+  .strip-level .meter,
+  .strip.main .meter {
+    left: 56px;
+  }
+  .strip-level > i {
+    width: 66px;
+  }
+  .level-text {
+    left: var(--lead);
+    bottom: calc(var(--below) - 42px);
+    height: 36px;
+    font-size: 16px;
+    line-height: 36px;
+  }
+  .desk:not([data-knobs='beside']) .strip-knobs {
+    top: 50px;
+    left: 0;
+  }
+  .desk:not([data-knobs='beside']) .strip-knobs .knob {
+    width: 48px;
+    min-width: 48px;
+  }
+  .desk:not([data-knobs='beside']) .strip-knobs .knob-name {
+    font-size: 15px;
+  }
+  .desk:not([data-knobs='beside']) .strip-switches {
+    left: 0;
+    flex-direction: column;
+  }
+  .desk:not([data-knobs='beside']) .strip-switches .button {
+    width: 84px;
+    font-size: 15px;
+  }
+}
+
+/* Landscape phones: keep vertical fader travel generous without knobs colliding with fader handles. */
+@media (max-height: 559px) {
+  .desk,
+  .desk:not([data-knobs='beside']),
+  .desk[data-knobs='narrow'] {
+    --above: 122px;
+    --below: 76px;
+    --knob: 34px;
+  }
+  .desk:not([data-knobs='beside']) .strip-knobs {
+    top: 48px;
+  }
+  .desk:not([data-knobs='beside']) .strip-knobs .knob-name {
+    height: 36px;
+    margin-top: -18px;
+  }
+  .desk:not([data-knobs='beside']) .strip-switches {
+    flex-direction: row;
+  }
+  .desk:not([data-knobs='beside']) .strip-switches .button {
+    width: 48px;
+    padding: 0;
+  }
+}

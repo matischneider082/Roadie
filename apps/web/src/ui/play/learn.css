@@ -187,7 +187,7 @@
     padding-inline: 20px;
   }
 }
-@media (max-width: 1099px) {
+@media (min-width: 800px) and (min-height: 560px) and (max-width: 1099px) {
   .app:has(.learning) :is(.top-bar, .second-row) {
     display: flex;
     gap: 18px;
@@ -204,5 +204,20 @@
   }
   .app:has(.learning) .top-bar .master {
     width: 170px;
+  }
+}
+@media (max-width: 799px), (max-height: 559px) {
+  .learning[data-expanded] .lesson {
+    display: none;
+  }
+  .learning[data-expanded] .surface {
+    flex: 1;
+    height: auto;
+  }
+  .learning .lesson {
+    padding: 4px var(--margin) 8px var(--edge);
+  }
+  .learning .practice-scroll {
+    padding-inline: var(--edge) var(--margin);
   }
 }

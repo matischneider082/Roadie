@@ -1,15 +1,78 @@
-/* The frame of the panel is `SidePanel`, in controls. What is inside begins at --inset, with room for lamps before it. */
-.ask-panel {
+/*
+ * The frame of the panel is `SidePanel`, in controls. What is inside begins at --inset, with room for lamps before it.
+ * Restrained futuristic collaborator craft lives strictly here: cool-slate elevation, crisp hairline framing, and a
+ * quiet signal-cyan/amber telemetry indicator contrasting with the analog wood-and-metal studio beside it.
+ */
+.side-panel.ask-panel,
+.view > .side-panel.ask-panel {
   /* What the keyboard of a touchscreen lies over. */
   padding-bottom: var(--covered, 0);
+  background: var(--ai-panel-bg);
+  box-shadow: -14px 0 36px color-mix(in srgb, var(--chassis-well) 52%, transparent);
+}
+/* Precision 1px vertical rail shifting from quiet signal-cyan to warm amber while synthesizing a sound. */
+.side-panel.ask-panel::before {
+  inset: 0 auto 0 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ai-signal) 62%, var(--ai-hair)) 0%,
+    var(--ai-hair) 38%,
+    color-mix(in srgb, var(--ai-hair) 55%, transparent) 100%
+  );
+  transition: background var(--fade);
+}
+.side-panel.ask-panel.ask-panel-busy::before {
+  background: linear-gradient(
+    180deg,
+    var(--lamp) 0%,
+    color-mix(in srgb, var(--ai-signal) 56%, var(--ai-hair)) 45%,
+    var(--ai-hair) 100%
+  );
+}
+.ask-panel .panel-header {
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--ai-hair) 72%, transparent);
+}
+.ask-panel .panel-header h2 {
+  letter-spacing: -0.02em;
 }
 .ask-panel .panel-header:has(> .icon-button:first-child) h2 {
   font-size: 26px;
 }
 
+/* Precision hairline provider pill with quiet luminous status dot. */
 .ask-panel .ask-service {
-  color: var(--quiet);
+  background: color-mix(in srgb, var(--ai-surface-deep) 58%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-hair) 82%, transparent);
+  color: var(--choice);
   font: var(--type-dense);
+  transition: background-color var(--fade), box-shadow var(--fade), color var(--fade);
+}
+.ask-panel .ask-service .button-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ask-signal {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ai-signal);
+  box-shadow: var(--ai-glow);
+  transition: background-color var(--fade), box-shadow var(--fade);
+}
+.ask-signal[data-busy] {
+  background: var(--lamp);
+  box-shadow: var(--jewel-glow);
+  animation: ask-pulse 1.5s ease-in-out infinite alternate;
+}
+@keyframes ask-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
 }
 .ask-service .caret {
   rotate: -90deg;
@@ -23,6 +86,7 @@
   margin: 0 0 4px;
   color: var(--quiet);
   font: var(--type-second);
+  letter-spacing: 0.01em;
 }
 
 /* ---------------------------------------------------------------- the conversation */
@@ -30,7 +94,7 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  padding: 0 var(--margin) 16px var(--inset);
+  padding: 14px var(--margin) 16px var(--inset);
 }
 .ask-wish {
   display: -webkit-box;
@@ -46,7 +110,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  margin-bottom: 12px;
   padding-bottom: 14px;
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--ai-hair) 46%, transparent);
 }
 .ask-earlier .ask-wish {
   flex: 1 0 100%;
@@ -80,6 +146,10 @@
   display: flex;
   align-items: center;
   min-height: 84px;
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--ai-hair) 44%, transparent);
+}
+.idea:last-child {
+  box-shadow: none;
 }
 .idea-name {
   position: relative;
@@ -96,6 +166,9 @@
   cursor: pointer;
   transition: background-color var(--fade);
 }
+.idea[data-current] .idea-name {
+  background: color-mix(in srgb, var(--ai-signal) 8%, transparent);
+}
 .idea-name:active {
   background-color: var(--touch);
   transition-duration: 0s;
@@ -104,6 +177,10 @@
   position: absolute;
   top: 22px;
   left: 7px;
+}
+.idea-name .lamp[data-lit] {
+  background: radial-gradient(circle at 36% 32%, var(--ivory) 0%, var(--lamp) 48%, var(--halo) 100%);
+  box-shadow: var(--jewel-glow);
 }
 .idea-name b {
   display: block;
@@ -179,14 +256,17 @@
 }
 .ask-progress {
   position: relative;
-  height: 1.5px;
+  height: 2px;
   margin-bottom: 16px;
-  background: var(--engraved);
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--ai-hair) 76%, transparent);
 }
 .ask-progress::after {
   position: absolute;
   inset: -0.5px 75% -0.5px 0;
-  background: var(--ivory);
+  border-radius: 1px;
+  background: linear-gradient(90deg, var(--ai-signal), var(--lamp));
+  box-shadow: var(--ai-glow);
   content: '';
   animation: ask-waiting 2.4s ease-in-out infinite alternate;
 }
@@ -243,9 +323,16 @@
 .ask-over {
   margin-left: auto;
 }
+/* Precision hairline-framed wish deck recessed below the conversation stream. */
 .composer {
   flex: none;
-  padding: 8px var(--margin) 28px var(--inset);
+  padding: 10px var(--margin) 28px var(--inset);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ai-surface-deep) 56%, transparent),
+    color-mix(in srgb, var(--ai-surface-deep) 92%, transparent)
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ai-hair) 72%, transparent);
 }
 .composer > .hint {
   padding-bottom: 10px;
@@ -266,7 +353,7 @@
   font: var(--type-dense);
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--fade);
+  transition: background-color var(--fade), color var(--fade);
 }
 .starters button:active {
   background-color: var(--touch);
@@ -291,11 +378,32 @@
   min-height: 78px;
   /* Whole lines. */
   max-height: 160px;
-  scrollbar-color: var(--hair) transparent;
+  border-color: var(--ai-hair);
+  background: var(--ai-surface-deep);
+  box-shadow: var(--chassis-recess);
+  caret-color: var(--ai-signal);
+  scrollbar-color: var(--ai-hair) transparent;
   scrollbar-width: thin;
   font: 400 20px/1.35 var(--read);
   resize: none;
   touch-action: pan-y;
+}
+.wish .text-field:focus {
+  border-color: color-mix(in srgb, var(--ai-signal) 72%, var(--ivory));
+  outline: 2px solid color-mix(in srgb, var(--ai-signal) 48%, var(--ivory));
+}
+@media (hover: hover) {
+  .ask-panel .ask-service:hover {
+    background: color-mix(in srgb, var(--ai-signal) 10%, var(--ai-surface-deep));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-signal) 44%, var(--ai-hair));
+    color: var(--ivory);
+  }
+  .idea-name:hover,
+  .ask-welcome button:hover,
+  .starters button:hover {
+    background-color: color-mix(in srgb, var(--ai-signal) 9%, transparent);
+    color: var(--ivory);
+  }
 }
 
 /* ---------------------------------------------------------------- who answers */
@@ -305,7 +413,7 @@
   flex-direction: column;
   gap: 20px;
   min-height: 0;
-  padding: 0 var(--margin) 28px var(--inset);
+  padding: 14px var(--margin) 28px var(--inset);
 }
 .ask-page > * {
   flex: none;
@@ -389,6 +497,51 @@
 }
 .ask-steps li {
   padding: 4px 0 4px 4px;
+}
+
+/* Scannable MCP retrieval tools, resources, and derivation reference inside AppsPage. */
+.ask-mcp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ask-mcp-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.ask-mcp-item {
+  padding-top: 10px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ai-hair) 64%, transparent);
+}
+.ask-mcp-item dt {
+  margin: 0 0 5px;
+  color: var(--ivory);
+  font: var(--type-control);
+}
+.ask-mcp-item dd {
+  margin: 0;
+}
+.ask-mcp-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+.ask-mcp-code {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ai-surface-deep) 88%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-hair) 78%, transparent);
+  color: var(--ai-signal);
+  font: 500 14px/1.4 var(--mono);
+  user-select: text;
+}
+
+@media (max-width: 799px), (max-height: 559px) {
+  .view > .side-panel.ask-panel {
+    box-shadow: none;
+  }
 }
 
 @media (max-height: 799px) {

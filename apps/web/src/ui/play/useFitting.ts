@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 
-/** A name in big letters takes the largest of these that fits. Only a few sizes, as in the desktop app. */
-const STEPS = [104, 92, 80, 76, 68, 56, 54, 46, 38];
+/** A name in big letters takes the largest of these that fits, stepping down cleanly for narrow phones. */
+const STEPS = [104, 92, 80, 76, 68, 56, 54, 46, 38, 32, 28, 24];
 
 /** Gives a heading that stands in one line the largest size its place allows, up to what the styles say. */
 export function useFitting(text: string): RefObject<HTMLHeadingElement | null> {

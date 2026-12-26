@@ -98,9 +98,7 @@ impl Engine {
                 | Msg::Panic
                 | Msg::SetTuner(true)
         ) {
-            if let Some(preview) = &mut core.preview {
-                preview.playing = false;
-            }
+            core.stop_preview();
         }
         match msg.0 {
             Msg::PreviewGroove(next) => {
@@ -188,8 +186,20 @@ impl Engine {
 
     /// One complete MIDI message from hardware, sounding from the next processed frame.
     pub fn midi(&mut self, bytes: &[u8]) {
+        self.midi_at(bytes, 0.0);
+    }
+
+    /// One complete MIDI message from hardware that arrived `ago_secs` before the next processed frame.
+    /// Keeps guitar timing windows anchored to arrival time instead of snapping to block boundaries.
+    pub fn midi_at(&mut self, bytes: &[u8], ago_secs: f64) {
         let Self { input, core, .. } = self;
-        input.feed(bytes, core.seconds(), &mut |e| core.on_input(e));
+        let ago = if ago_secs.is_finite() {
+            ago_secs.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let at = (core.seconds() - ago).max(0.0);
+        input.feed(bytes, at, &mut |e| core.on_input(e));
     }
 
     /// The MIDI device went away: end its notes.

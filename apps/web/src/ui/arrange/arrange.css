@@ -545,3 +545,143 @@
   color: var(--quiet);
   font: var(--type-text);
 }
+
+/* ---------------------------------------------------------------- tablet and mobile Arrange */
+.arrange-mobile-zoom {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+@media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px) {
+  .arrange-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+  .add-buttons {
+    width: auto;
+    margin-right: 12px;
+  }
+  .arrange-bar > :first-child:not(.add-buttons, .editor-shown) {
+    margin-left: var(--edge);
+  }
+  .action-bar {
+    flex: none;
+  }
+}
+@media (max-width: 799px), (max-height: 559px) {
+  .arrange-side {
+    width: 120px;
+    min-width: 112px;
+  }
+  .arrange-main[data-collapsed] .arrange-side {
+    width: 56px;
+    min-width: 56px;
+  }
+  .arrange-corner {
+    height: 56px;
+    padding-left: 4px;
+  }
+  .arrange-corner .show-all {
+    margin-left: 0;
+  }
+  .track {
+    --end: 4px;
+  }
+  .track[data-armed]::before {
+    left: 6px;
+  }
+  .track-arm {
+    right: 48px;
+    padding-left: 18px;
+  }
+  .track-names b {
+    font-size: 16px;
+    line-height: 20px;
+  }
+  .track-names small {
+    font-size: 15px;
+    line-height: 17px;
+  }
+  .track-top > .button {
+    right: 0;
+  }
+  .track-mix {
+    right: 0;
+    left: 4px;
+  }
+  .track-grip,
+  .track-volume {
+    display: none;
+  }
+  /* Collapsed rail shows only the arm button and mute button so the timeline gets maximum width. */
+  .arrange-main[data-collapsed] .track-arm {
+    right: 0;
+    justify-content: center;
+    padding-left: 4px;
+  }
+  .arrange-main[data-collapsed] :is(.track-names small, .track-top > .button, .track-toggle:not(.mute)) {
+    display: none;
+  }
+  .arrange-main[data-collapsed] .track-names {
+    margin-right: 0;
+  }
+  .arrange-main[data-collapsed] .track-names b {
+    max-width: 44px;
+    font-size: 15px;
+  }
+  .arrange-empty {
+    inset: 60px 12px 0 12px;
+    max-width: none;
+    padding: 10px 12px 10px 0;
+    font-size: 17px;
+  }
+  .button.find-playhead.left {
+    left: 128px;
+  }
+  .arrange-main[data-collapsed] .button.find-playhead.left {
+    left: 64px;
+  }
+  .arrange-bar {
+    gap: 4px;
+    height: 56px;
+    padding: 0 var(--margin) 0 max(8px, var(--safe-left));
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+  .add-buttons {
+    width: auto;
+    padding-left: 0;
+  }
+  .arrange-bar > :first-child:not(.add-buttons, .editor-shown) {
+    margin-left: 0;
+  }
+  .arrange-hint {
+    white-space: nowrap;
+    font: var(--type-second);
+  }
+  .action-bar {
+    flex: none;
+    margin-right: 0;
+  }
+  .action-what {
+    flex: none;
+    max-width: 140px;
+  }
+  .action.danger {
+    margin-left: 8px;
+  }
+  .panel-value {
+    min-width: 112px;
+    font-size: 17px;
+  }
+  .sound-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .drummer-footer {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}

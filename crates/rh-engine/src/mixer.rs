@@ -239,7 +239,7 @@ impl Instrument {
         }
     }
 
-    fn resting(&self) -> bool {
+    pub(crate) fn resting(&self) -> bool {
         self.quiet.asleep() && self.sound.active_voices() == 0
     }
 

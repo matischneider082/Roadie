@@ -77,18 +77,22 @@ describe('tempo', () => {
   });
 });
 
-describe('guitar status', () => {
+describe('MIDI controller status', () => {
   const link = (state: MidiLink['state'], more: Partial<MidiLink> = {}): MidiLink => ({ state, ports: [], ...more });
 
-  it('names the switch position the way the guitar does', () => {
-    expect(guitarStatus(link('connected', { isJamstik: true }), 'mpe').text).toBe('Jamstik, mode III');
-    expect(guitarStatus(link('connected', { isJamstik: true }), null).text).toBe('Jamstik is ready');
+  it('uses the hardware name with mode when detected, and falls back to generic controller copy', () => {
+    expect(guitarStatus(link('connected', { name: 'Jamstik', isJamstik: true }), 'mpe').text).toBe('Jamstik, mode III');
+    expect(guitarStatus(link('connected', { isJamstik: true }), 'mpe').text).toBe('MIDI controller, mode III');
+    expect(guitarStatus(link('connected', { isJamstik: true }), null).text).toBe('MIDI controller is ready');
   });
-  it('calls other instruments by their name', () => {
+  it('calls keyboards and other controllers by their name', () => {
     expect(guitarStatus(link('connected', { name: 'Keystation' }), 'single').text).toBe('Keystation');
+    expect(guitarStatus(link('connected'), null).text).toBe('MIDI controller ready');
   });
-  it('says what to do when there is something to do', () => {
-    expect(guitarStatus(link('none'), null)).toEqual({ text: 'Plug in your guitar', kind: 'idle' });
+  it('says what to do generically for keyboards and MIDI guitars', () => {
+    expect(guitarStatus(link('none'), null)).toEqual({ text: 'Plug in a MIDI controller', kind: 'idle' });
+    expect(guitarStatus(link('busy', { name: 'Keystation' }), null)).toEqual({ text: 'Keystation is busy', kind: 'todo' });
+    expect(guitarStatus(link('busy'), null)).toEqual({ text: 'MIDI controller is busy', kind: 'todo' });
     for (const state of ['busy', 'denied', 'askPermission', 'unsupported'] as const) {
       expect(guitarStatus(link(state), null).kind).toBe('todo');
     }

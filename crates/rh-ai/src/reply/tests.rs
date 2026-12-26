@@ -1,5 +1,7 @@
 use super::*;
-use rh_model::{AmpKind, ElectricParams, OrganParams, SampledParams, SynthParams};
+use rh_model::{
+    AmpKind, CabKind, ElectricParams, MicKind, OrganParams, PickupKind, SampledParams, SynthParams,
+};
 
 /// A modelled electric piano with a second layer.
 fn velvet() -> Patch {
@@ -122,8 +124,20 @@ fn the_table_knows_every_field() {
     {
         if let format::Kind::Choice(options) = field.kind {
             for option in options {
+                // Decode each advertised pedal choice with the same model as the engine.
                 let ok = match field.name {
+                    "ampMod" => serde_json::from_value::<rh_model::AmpMod>(json!(option)).is_ok(),
+                    "comp" => serde_json::from_value::<rh_model::CompKind>(json!(option)).is_ok(),
+                    "echoKind" => {
+                        serde_json::from_value::<rh_model::EchoKind>(json!(option)).is_ok()
+                    }
+                    "spaceKind" => {
+                        serde_json::from_value::<rh_model::SpaceKind>(json!(option)).is_ok()
+                    }
                     "amp" => serde_json::from_value::<AmpKind>(json!(option)).is_ok(),
+                    "cab" => serde_json::from_value::<CabKind>(json!(option)).is_ok(),
+                    "mic" => serde_json::from_value::<MicKind>(json!(option)).is_ok(),
+                    "pickup" => serde_json::from_value::<PickupKind>(json!(option)).is_ok(),
                     "material" => serde_json::from_value::<StringMaterial>(json!(option)).is_ok(),
                     "kit" => serde_json::from_value::<rh_model::Kit>(json!(option)).is_ok(),
                     other => panic!("{other}"),
@@ -132,6 +146,10 @@ fn the_table_knows_every_field() {
             }
         }
     }
+    assert_eq!(format::AMPS.len(), 19);
+    assert_eq!(format::CABS.len(), 16);
+    assert_eq!(format::MICS.len(), 6);
+    assert_eq!(format::PICKUPS.len(), 9);
 }
 
 #[test]

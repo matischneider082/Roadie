@@ -48,6 +48,14 @@ describe('the way in', () => {
     expect(takeEntry(page(`#join=${secret}&from=Sam%20P%C3%A9rez`).address)).toEqual({ secret, from: 'Sam Pérez' });
     expect(takeEntry(page('#join=abc&from=Sam').address)).toEqual({ secret: null, from: 'Sam' });
   });
+  test('a controller link sets controller mode while still stripping the secret from history', () => {
+    const { address, items } = page(`#join=${secret}&from=Sam&mode=controller`);
+    expect(takeEntry(address)).toEqual({ secret, from: 'Sam', controller: true });
+    expect(address.history.replaceState).toHaveBeenCalledWith(7, '', '/?x=1');
+    expect(items.size).toBe(0);
+    // Any other mode value is ignored.
+    expect(takeEntry(page(`#join=${secret}&mode=player`).address)).toEqual({ secret });
+  });
   test('a link that was cut short or tampered with is no secret, and leaves the address too', () => {
     for (const hash of ['#join=', '#join=abc', '#join=<script>alert(1)</script>aaaaaaaaaaaa', `#join=${'a'.repeat(500)}`]) {
       const { address } = page(hash);
@@ -69,6 +77,9 @@ describe('the way in', () => {
     for (const broken of ['{', '3', 'null', '{"ticket":5,"name":"x"}']) {
       expect(takeEntry(page('', { 'roadie.jam-ticket': broken }).address)).toBeNull();
     }
+    const ctrl = page('');
+    keepTicket('t2', 'iPad', 'Sam', ctrl.address, true);
+    expect(takeEntry(ctrl.address)).toEqual({ ticket: 't2', name: 'iPad', host: 'Sam', controller: true });
   });
 });
 
@@ -80,6 +91,15 @@ describe('messages of the host', () => {
     expect(read({ type: 'transport', transport, news: 1 })).toMatchObject({ transport });
     expect(read({ type: 'answer', id: 4, refused: null })).toMatchObject({ id: 4 });
     expect(read({ type: 'notes', player: 3, track: 2, later: false, notes: [{ tick: 1.5, ev: { type: 'off', note: 4_000_000_000 } }] })).toBeTruthy();
+    const controllerPlayer = {
+      id: 2, name: 'iPad', color: '#9fdcd0', track: null, rights: 'control',
+      muted: false, makesSound: false, link: 'good', delayMs: 4, later: false,
+    };
+    expect(read({
+      type: 'players',
+      players: [controllerPlayer],
+      settings: { rights: 'play', everyoneTransport: false, timing: 'auto' },
+    })).toMatchObject({ players: [controllerPlayer] });
   });
   test('a kind that only newer pages know is passed over', () => {
     expect(read({ type: 'confetti' })).toBe('unknown');
@@ -186,8 +206,13 @@ describe('the copy of the song', () => {
     wrong(['project', 'timeSig'], { num: 4, den: 0 });
     wrong(['project', 'name'], 'x'.repeat(5000));
     wrong(['view', 'recording'], { track: 1 });
+    wrong(['view', 'armed'], 'not-a-track');
+    wrong(['view', 'tuner'], 'yes');
     wrong(['view'], null);
     expect(isSong(null)).toBe(false);
+    // Armed track and tuner booleans are accepted when present and optional for older hosts.
+    expect(isSong({ project, view: { canUndo: false, canRedo: false, undoLabel: '', recording: null, armed: 1, tuner: true } })).toBe(true);
+    expect(isSong({ project, view: { canUndo: false, canRedo: false, undoLabel: '', recording: null, armed: null, tuner: false } })).toBe(true);
   });
 });
 

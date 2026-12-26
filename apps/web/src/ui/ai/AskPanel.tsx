@@ -65,10 +65,15 @@ export function AskPanel() {
     if (next === 'services' && working && !designer?.ready) studio.ai.designer?.choose(working);
     askPage.set(next);
   };
+  // Reflect live synthesis and provider readiness on the panel's luminous rail and status dot.
+  const busy = Boolean(designer && designer.phase !== 'idle');
+  const ready = Boolean(designer?.ready);
+  const panelClass = ['ask-panel', busy && 'ask-panel-busy', ready && 'ask-panel-ready'].filter(Boolean).join(' ');
+
   return (
     <SidePanel
       ref={panel}
-      className="ask-panel"
+      className={panelClass}
       label="Ask for a sound"
       title={page ? titleOf(page, designer) : 'Ask for a sound'}
       back={back ? { to: BACK_TO[back], onClick: () => goTo(back) } : undefined}
@@ -77,6 +82,7 @@ export function AskPanel() {
       actions={
         page === 'ask' && (
           <Button className="ask-service" opens title="Who answers, and with which model" onClick={() => goTo('service')}>
+            <span className="ask-signal" data-busy={busy || undefined} aria-hidden="true" />
             {designer!.provider.name}
           </Button>
         )

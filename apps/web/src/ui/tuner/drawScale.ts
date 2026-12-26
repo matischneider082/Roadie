@@ -48,6 +48,8 @@ export interface ScaleShape {
   /** Size of the words at the end of the strings, and the room for them. */
   size: number;
   words: number;
+  /** Gap between the end of each string and its status words. */
+  clear: number;
 }
 
 /** What the styles say about the place. */
@@ -56,13 +58,22 @@ export interface ScalePlace extends Pick<ScaleShape, 'nut' | 'letters' | 'words'
   margin: number;
 }
 
+/** Width threshold below which the scale tightens margins and centers between nut and words for phones. */
+const NARROW_WIDTH = 700;
+/** Height threshold below which the header label band compacts for phones. */
+const SHORT_HEIGHT = 220;
+
+/** Computes responsive geometry for the 6-string tuner scale, preserving exact desktop geometry at 700px+. */
 export function scaleShape({ width, height }: CanvasSize, { nut, letters, margin, words, size }: ScalePlace): ScaleShape {
-  const spacing = Math.max(1, (height - HEAD - FOOT) / 6);
-  const end = width - margin - words - CLEAR;
-  // The note stands over the middle of the window, and so does the band.
-  const middle = Math.round(width / 2);
-  const cent = Math.max(1, end - BEYOND - middle) / RANGE;
-  return { width, nut, end, middle, cent, first: HEAD + spacing / 2, spacing, top: HEAD - 4, bottom: height, letters, size, words };
+  const head = width < NARROW_WIDTH || height < SHORT_HEIGHT ? 26 : HEAD;
+  const clear = width < NARROW_WIDTH ? 10 : CLEAR;
+  const spacing = Math.max(1, (height - head - FOOT) / 6);
+  const end = Math.max(nut + 40, width - margin - words - clear);
+  // Desktop centers the band over the full window under the note; narrow phones center symmetrically between nut and words.
+  const middle = width < NARROW_WIDTH ? Math.round((nut + end) / 2) : Math.round(width / 2);
+  const beyond = width < NARROW_WIDTH ? Math.min(BEYOND, Math.max(14, Math.round((end - nut) * 0.08))) : BEYOND;
+  const cent = Math.max(1, end - beyond - middle) / RANGE;
+  return { width, nut, end, middle, cent, first: head + spacing / 2, spacing, top: head - 4, bottom: height, letters, size, words, clear };
 }
 
 export const stringY = (shape: ScaleShape, string: number): number => shape.first + (string - 1) * shape.spacing;
@@ -149,10 +160,10 @@ export function drawScale(g: CanvasRenderingContext2D, shape: ScaleShape, pictur
 }
 
 /** At the end of a string. "2 semitones low" is longer than what is usual, and takes the narrower letters. */
-function writeWords(g: CanvasRenderingContext2D, text: string, { end, size, words }: ScaleShape, y: number, weight: number): void {
+function writeWords(g: CanvasRenderingContext2D, text: string, { end, size, words, clear }: ScaleShape, y: number, weight: number): void {
   g.font = `${weight} ${size}px ${READ}`;
   if (g.measureText(text).width > words + 2) g.font = `${weight} ${size}px ${HAND}`;
-  g.fillText(text, end + CLEAR, y + size * 0.35);
+  g.fillText(text, end + clear, y + size * 0.35);
 }
 
 const crisp = (x: number): number => Math.round(x * devicePixelRatio) / devicePixelRatio;
@@ -171,10 +182,11 @@ function drawLines(g: CanvasRenderingContext2D, shape: ScaleShape): void {
   }
   g.fillStyle = palette.quiet;
   g.fillRect(nut - 1.5, top, 3, bottom - top);
-  g.font = `400 17px ${READ}`;
+  g.font = `400 ${shape.width < NARROW_WIDTH ? 15 : 17}px ${READ}`;
   g.textAlign = 'center';
-  g.fillText('Low', centsX(shape, -RANGE), top - 14);
-  g.fillText('High', centsX(shape, RANGE), top - 14);
+  const labelY = Math.max(14, top - (shape.top < 26 ? 8 : 14));
+  g.fillText('Low', centsX(shape, -RANGE), labelY);
+  g.fillText('High', centsX(shape, RANGE), labelY);
 }
 
 /** Where a string belongs. */
@@ -191,10 +203,10 @@ function drawBand(g: CanvasRenderingContext2D, shape: ScaleShape): void {
 }
 
 function writeInTune(g: CanvasRenderingContext2D, shape: ScaleShape, color: string): void {
-  g.font = `500 20px ${READ}`;
+  g.font = `500 ${shape.width < NARROW_WIDTH ? 16 : 20}px ${READ}`;
   g.textAlign = 'center';
   g.fillStyle = color;
-  g.fillText('In tune', shape.middle, shape.top - 14);
+  g.fillText('In tune', shape.middle, Math.max(14, shape.top - (shape.top < 26 ? 8 : 14)));
 }
 
 /** Fills the band from the middle outwards while a string is held at the right pitch, and lights all of it once that is so. */

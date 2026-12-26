@@ -1,91 +1,116 @@
-# Song tones and the pedalboard
+# Song tones, pedalboard and showroom
 
-Pick a song and get a sound that suits it. You do not need to know anything about gear, and all of it is in sight if you do.
+Pick a song and get a sound that suits it. You need no gear knowledge to start, and the full studio rig is one tap away when you want it.
 
 ## Which song?
 
-1. In the Play view choose **Roadie Radio**, then tap the field **Which song?**.
-2. Type a title or an artist. Songs appear with every letter. Accents, capitals and small slips do not matter.
-3. Tap the song or use the arrow keys and press `Enter`. When stopped, Roadie plays a short example of the first tone. If the song has a drummer, a matching beat loops at its own tempo.
-4. Choose **Stop preview** to silence both, or **Preview** to hear them again. The beat stays out of your project unless you choose **Add drummer**.
-5. Choose **YouTube Music** to search for the original recording in your browser. This stops the preview.
+1. In the Play view choose **Roadie Radio**, then tap **Which song?**.
+2. Type a song title or artist. Matches update as you type; accents, capitals and minor typos are ignored.
+3. Tap a song (or use the arrow keys and press `Enter`) to pin it. When playback is stopped, Roadie plays a short phrase with the song's first tone and loops any matching drum beat at the song's tempo, without adding a track to your project yet.
 
-![Which song: a few letters in the search field, and the songs that fit, each with the parts there are](../../site/pictures/which-song.webp)
+![Which song: a few letters in the search field, and matching songs with their available parts](../../site/pictures/which-song.webp)
 
-The list has about 400 songs: about 300 from [GTA VI's radio stations](play-along.md), and 100 widely played guitar songs in rock, blues, indie, metal, funk and pop. Before you type, it shows those of one station. Type to find the others. For each song there are up to three parts, such as chords, lead or bass.
-
-The tips are general advice about a kind of sound. There are no recordings, lyrics or tabs in Roadie.
+**398 songs** are in the catalogue: **298** from [Roadie Radio's 23 stations](play-along.md), plus **100** widely played songs across rock, blues, indie, metal, funk and pop. Each song provides up to three parts — such as chords, lead or bass — with a short playing tip. Roadie contains no original recordings, lyrics or tablature.
 
 ## The pinned song
 
-The song you choose is pinned above the name of the sound.
+Choosing a song pins a strip above the sound's name.
 
-![A pinned song above the name of the sound: its title and artist, its parts Bass and Lead, a tip and Add drummer](../../site/pictures/pinned-song.webp)
+![A pinned song above the name of the sound: its title and artist, part buttons, a playing tip and Add drummer](../../site/pictures/pinned-song.webp)
 
-- **The parts** stand beside the title. Tap **Bass** and your guitar has the bass sound for this song.
-- **The tip** beside them says what to do with the sound, such as "Loop one riff and let it bounce".
-- **The large arrows** go through the parts of the song instead of through all sounds. "Next sound" and "Previous sound" on a pedal or a fret do the same. If a song has only one part, they go through all sounds as usual.
-- **Add drummer** lays the beat that goes with the song on a track of its own.
-- **Tap the title** to look for another song, and the cross to let this one go.
+- **Part buttons** sit beside the title. Tap **Bass**, **Chords** or **Lead** to load that part's tone onto your armed track.
+- **The playing tip** suggests how to approach the part, such as "Loop one riff and let it bounce".
+- **Previous and Next sound** (arrows on screen, MIDI pedals, companion controller buttons, or guitar frets 16 and 17) cycle through the pinned song's parts when there is more than one.
+- **Preview** / **Stop preview** replays or stops the tone-and-groove audition whenever the transport is stopped.
+- **Add drummer** places the matching drum groove onto a drum track of its own (and changes to **Drummer added** once placed).
+- **YouTube Music** opens a search for the original recording in a new browser tab and stops any running preview.
+- **Tap the title** to pick another song, or the close button to unpin it.
 
-While you play the drummer's track, the parts wait. Choose another track to go on. The pinned song is not saved in your song.
+If you arm the drummer's track, part switching pauses until you select a melodic track again. The pinned song strip is a performance helper and is not saved inside the song file.
 
 ## A song that is not in the list
 
-Tap **Not in the list. Ask for it**. If other songs were found, it says **Another song? Ask for it** below them. Roadie opens [Ask for a sound](ask-for-a-sound.md) with the words already filled in, and a language model works out a sound. If you have not chosen a service yet, it asks for that first. A sound you keep gets the name of the song, and is then under **My sounds**.
+Tap **Not in the list. Ask for it** (or **Another song? Ask for it** below partial search results). Roadie opens [Ask for a sound](ask-for-a-sound.md) with the song query pre-filled so your chosen language model can design a matching rig. If you save the result, it is named after the song under **My sounds**.
 
 ## The pedalboard
 
-Above the sliders, switch from **Sounds** to **Pedalboard**. It shows the same sound as a row of units on one line, in the order the signal goes through them.
+Above the sliders in the Play view, switch from **Sounds** to **Pedalboard** (or tap **Board** in the bottom bar on a phone). It lays out the active sound as seven units on one signal line, and prints the live routing path underneath.
 
-![The pedalboard: seven units from the instrument to Space on one line, with knobs above it and a round footswitch for each effect, and two glowing valves in the amp](../../site/pictures/pedalboard.webp)
+![The pedalboard: seven units from Instrument to Space on one line, with knobs, round footswitches and two glowing valves in the amp](../../site/pictures/pedalboard.webp)
 
-| Footswitch | Unit | What it does | Knobs |
+| Footswitch | Unit | Choices | Knobs & controls |
 |---|---|---|---|
-| | Instrument | What makes the sound | Tone, Sustain |
-| 1 | Leveler | Evens out loud and soft, so notes ring longer | Amount |
-| 2 | Dirt | Overdrive, distortion or fuzz | Amount, Tone |
-| 3 | Amp | One of nine, or none | Gain, Bass, Middle, Treble |
-| 4 | Motion | Tremolo, auto-pan, chorus, rotary, phaser, flanger or wah | Amount |
-| 5 | Echo | Repeats in time with the song | Amount |
-| 6 | Space | Reverb, and the size of the room | Reverb, Room |
+| | **Instrument** | 19 recorded instruments, modelled voices (including plucked guitars with 9 pickup modes and palm mute), drum kits, or **Your guitar** (desktop app) | Tone, Sustain (or Gain, Gate for **Your guitar**), **Hear it** |
+| 1 | **Leveler** | 3 compressors: **Optical**, **FET**, **Stomp** | **Gate** (stereo input noise gate, active even when Leveler is off), **Amount** |
+| 2 | **Dirt** | 7 drive pedals: **Overdrive**, **Distortion**, **Fuzz**, **Boost**, **Clear drive**, **Ratchet**, **Octave fuzz** (or empty: **Add dirt**) | Amount, Tone |
+| 3 | **Amp** | Mix-and-match **Amp** (18 modelled heads or **No amp**), **Cab** (16 choices), **Mic** (6 placements), **Mod** (**Stock**, **Boost**, **Hot rod** on modelled heads), plus **Info** (`About rig` in the browser app) | Gain, Bass, Middle, Treble |
+| 4 | **Motion** | 9 modulations: **Tremolo**, **Auto-pan**, **Chorus**, **Rotary**, **Phaser**, **Flanger**, **Wah**, **Vibrato**, **Detune** (or empty: **Add motion**) | Amount |
+| 5 | **Echo** | 4 delay engines: **Tape**, **Analog**, **Digital**, **Reverse** | Amount, **Pre** / **Post** routing switch |
+| 6 | **Space** | 5 reverb tanks: **Studio**, **Spring**, **Plate**, **Hall**, **Shimmer** | Reverb, Room |
 
-- **Turn a knob** by dragging up or down anywhere on it. Once it is changed it shows a small arrow. Tap the name under it to go back.
-- **Choose something else** by tapping the name above a unit, if it has a small arrow. The menu says in a few words what each choice does.
-- **An empty place** says **Add dirt** or **Add motion**. The signal goes straight through.
-- **Hear it**, at the first unit, plays a short phrase.
+- **Turn a knob** by dragging up or down. Changed knobs show a reset arrow; tap the label underneath to restore the sound's default value.
+- **Swap any model** by tapping the unit header menu. Every option includes a one-line description.
+- **Pre / Post routing** on **Echo** (labelled **FX Pre / Post** in the desktop app) moves both **Echo** and **Space** before the amp head (**Pre**) so repeats and room reflections drive the valves, or keeps them after the cabinet and microphone (**Post**).
+- **About rig (`Info`)**: on the **Amp** unit in the browser app, tap **Info** to read sourced historical notes for the selected head, circuit mod, cabinet and microphone, or jump straight to **Open in Showroom**.
+- **36 calibrated studio rigs** in the factory library pair historic heads, cabinets, microphones, pedals and pickups at matched loudness.
 
-Tone, Sustain, Gain and the amounts of Motion, Echo and Reverb are the [six sliders](play-and-change-sounds.md#the-six-sliders) under other names. Moving one moves the other. The two valves glow brighter with Gain. Without an amp, its four knobs still work.
+Tone, Sustain, Gain, and the Motion, Echo and Reverb amounts are the exact same controls as the [six sliders](play-and-change-sounds.md#the-six-sliders). With **No amp** selected, the tone bands still shape EQ, and selecting **Direct** for the cabinet bypasses speaker breakup and microphone filtering while preserving your mic choice for later.
 
 ### The amps
 
-| Amp | What it is like |
-|---|---|
-| Suitcase | Round and warm, made for electric pianos |
-| Tweed | Small and warm. Breaks up early |
-| Clean | Big and glassy. Stays clean for long |
-| Chime | Bright, and jangles when pushed |
-| Stack | Loud with thick mids, for classic rock |
-| Modern | Lots of gain and tight lows, for heavy riffs |
-| Bass | Deep, with no top |
-| Tape | A worn tape machine, soft, with a gentle wobble |
-| Radio | A pocket radio, thin and boxy |
+Roadie offers **19 amp choices** — **No amp** (straight into the desk) plus **18 modelled heads**. Every head except **No amp** and **Tape** also offers three **Mod** voicings (**Stock**, **Boost** for extra input bite, and **Hot rod** for cascaded high-gain sustain):
 
-They follow kinds of gear, not particular products. The drawings are our own too.
+| Amp | Character |
+|---|---|
+| **Suitcase** | Round and warm, built for stage electric pianos |
+| **Tweed** | Small valve combo that warms up and breaks up early |
+| **Clean** | High-headroom American combo, scooped and glassy |
+| **Chime** | Bright open-back combo that jangles when pushed |
+| **Stack** | Loud four-speaker rock stack with thick mids |
+| **Modern** | Tight low end and heavy saturation for modern riffs |
+| **Bass** | Deep, solid foundation without top-end fizz |
+| **Tape** | Worn tape deck saturation with soft highs and gentle wobble |
+| **Radio** | Pocket radio speaker, thin and boxy |
+| **Five watt room** | Single-ended small studio valve combo that blooms early |
+| **Amber hall** | Clean British preamp breaking up wide in the power stage |
+| **Silk current** | Smooth hand-wired overdrive with a vocal midrange lift |
+| **Glass avenue** | High-headroom solid-state combo, crisp and sparkling |
+| **Coastline lead** | Cascaded Californian lead channel with singing sustain |
+| **Night wire** | Hot-rodded British high gain with a biting extra stage |
+| **Fault line** | Massive lows, scooped mids and slow rectifier sag |
+| **Low sun** | Thick, dark doom wall built for slow, heavy riffs |
+| **Cedar air** | Wide, transparent acoustic amplifier for piezo and wood tones |
+
+Pair any head with **16 cabinet choices** — **Matched cab** (follows the head automatically), **Direct** (no speaker or mic), or 14 physical cabinets (**1x8 small combo**, **1x12 open tweed**, **1x12 tight combo**, **2x12 open combo**, **2x12 chime combo**, **2x12 closed**, **4x12 warm stack**, **4x12 bright stack**, **4x12 heavy stack**, **1x15 warm**, **4x10 bass**, **8x10 tall bass**, **Stage piano cab**, **Pocket speaker**) modelled with speaker impedance loading, dynamic cone excursion / breakup, and cabinet edge reflections — and **6 microphones** (**Close dynamic**, **Angled dynamic**, **Soft ribbon**, **Studio condenser**, **Dynamic and ribbon**, **Across the room**).
+
+All models describe archetypes of studio hardware rather than trademarked products, and all artwork is original.
 
 ### The six footswitches
 
-A footswitch is a ring on the line with a light in it. When it is dark, the line goes around it, and the unit is off. Off keeps the settings, so you can go back and forth while you play. There are four ways to press them:
+Each effect unit has a lit footswitch ring on the signal line. Bypassing a unit routes the signal around it while keeping your knob positions intact. You can toggle the six footswitches in five ways:
 
 | With | How | Where |
 |---|---|---|
-| A finger | Tap the ring | On the pedalboard |
-| The keyboard | `1` to `6` | While the pedalboard is open. Otherwise 1, 2 and 3 choose the view |
-| The guitar | [Pluck fret 15 to 20 on the A string twice](record-and-loop.md#frets-as-buttons), quickly | In every view, once you have switched it on |
-| A MIDI pedal | [Teach it](record-and-loop.md#pedals-and-knobs) in the guitar panel under **Hands-free** | In every view |
+| Touch or mouse | Tap the footswitch ring | On the pedalboard |
+| Computer keyboard | Press `1` to `6` | While the pedalboard is open (otherwise `1`, `2`, `3` switch views) |
+| Phone or tablet | Tap stomp pads `1` to `6` on the **Pedals** deck | In [Companion Controller Mode](record-and-loop.md#companion-controller-mode), locally or paired to the desktop app |
+| MIDI pedal | [Teach it](record-and-loop.md#pedals-and-knobs) under **Hands-free** in the controller panel | In every view |
+| MIDI guitar | [Double-pluck frets 15 to 20 on the A string](record-and-loop.md#frets-as-buttons) | In every view, once enabled under **Hands-free** |
 
-When the board is not in sight, a few words say what was switched, such as "Echo off". A switch whose place is empty does nothing.
+When the pedalboard is closed, a brief notice confirms any toggle (such as "Echo off"). Pressing a switch on an empty **Dirt** or **Motion** slot makes no change.
 
 ### Another instrument
 
-Tap the name of the instrument to put another one in its place and leave everything after it as it is. The menu has pianos, guitars, basses and others, first the recorded ones and then the modelled ones. For a drum track it has the kits. In the app one of the choices is **Your guitar**: [your real one](real-guitar.md).
+Tap the **Instrument** header on the first unit to swap the sound source while keeping the entire pedalboard chain behind it. Choose among the 19 recorded instruments, the modelled pianos, organs, synths and plucked guitars, drum kits on drum tracks, or **Your guitar** ([live audio input](real-guitar.md)) in the desktop app.
+
+## The 3D showroom and Profile Studio
+
+In the browser app, tap **Showroom** in the second row (or **Controls -> Showroom** on a phone, or **Info -> Open in Showroom** on the pedalboard) to open Roadie's interactive 3D gear explorer and retrieval catalogue.
+
+- **22 procedural WebGL2 3D models** span **Guitars**, **Basses**, **Drums**, **Keys**, **Trumpets**, **Sax**, **Amps**, **Cabs**, **Mics**, **FX** and **My Profiles**. Rotate, zoom, switch camera angles, try finish swatches, tap **Audition** on guitars, and apply gear to your armed track with **Play this guitar**, **Equip with matched amp** or **Equip**.
+- **Smart Search & 97-entry gear encyclopedia**: search across 28 instruments, 19 amps, 16 cabinets, 6 microphones and 28 effects by name, maker, era, tag or acoustic spec. Every entry includes tone comparison bars, technical specs, historical notes and an external source citation.
+- **Reproducible derivations (`lock.json`)**: every factory preset is locked in `roadie-derivation/v1` format with a canonical SHA-256 config hash and measured offline metrics (LUFS loudness, spectral centroid in Hz, attack in ms, decay in seconds). Tap **Copy Derivation JSON** on any showroom card to share or inspect its exact specification.
+- **Profile Studio & Audio-to-Rig Smart Tone Matcher**: tap **Measure & Upload** inside the Showroom to open **Profile Studio**.
+  - **Choose audio** (`.wav`, `.mp3`, `.flac`, `.m4a`, `.ogg`) or tap **Record mic · 3 s** and let one note ring. Roadie measures spectral centroid, T60 sustain, attack, peak/RMS loudness, low/mid/high energy and fundamental pitch locally in your browser — raw audio is never stored or uploaded — and recommends a **Matched Studio Rig** (pickup, amp head + mod, cabinet, microphone, drive/compressor and echo/reverb).
+  - Or tap **Upload Profile (.json)** to load a `.rhprofile.json` derivation or `.rhsound.json` file (up to 512 KB).
+  - Tap **Save & Equip** to store the profile in your browser and load it onto the armed track, or **Download .rhprofile.json** to share a portable, content-addressed sound profile.

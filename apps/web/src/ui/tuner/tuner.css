@@ -319,3 +319,164 @@
     font-size: 236px;
   }
 }
+
+/* Tablet narrow (800..1179px): keep beside-note labels clear of the viewport edges. */
+@media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px) {
+  .tuner {
+    --beside: 136px;
+    --size-beside: 42px;
+  }
+  .tuner-note {
+    font-size: clamp(140px, 24vw, 200px);
+  }
+}
+
+/* Phone portrait (<= 799px): fluid note readout stacked cleanly above cents, guidance, and the 6-string scale. */
+@media (max-width: 799px) {
+  .tuner {
+    --words: 82px;
+    --size-words: 15px;
+    --beside: 0px;
+    --size-beside: clamp(20px, 5.5vw, 32px);
+    grid-template: 48px minmax(72px, 1fr) clamp(318px, 52%, 396px) 26px / minmax(0, 1fr);
+    padding: 0 var(--margin) 0 var(--edge);
+  }
+  .tuner-bar > .lamp {
+    position: relative;
+    left: auto;
+    margin-right: 4px;
+  }
+  .tuner-source {
+    font-size: 16px;
+  }
+  .tuner-level {
+    display: none;
+  }
+  .tuner-target {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-right: 0;
+  }
+  .tuner-note {
+    position: relative;
+    top: auto;
+    left: auto;
+    font-size: clamp(46px, 20vw, 132px);
+    translate: none;
+  }
+  .tuner-note sub {
+    font-size: clamp(22px, 6vw, 34px);
+  }
+  .tuner-cents,
+  .tuner-instruction[data-beside-note] {
+    position: static;
+    top: auto;
+    right: auto;
+    left: auto;
+    align-items: center;
+    text-align: center;
+  }
+  .tuner-cents span,
+  .tuner-instruction small {
+    margin-top: 2px;
+    font-size: 16px;
+  }
+  .tuner-instruction:not([data-beside-note]),
+  .tuner-trouble {
+    position: static;
+    top: auto;
+    translate: none;
+    --size-beside: clamp(24px, 7vw, 38px);
+    align-items: flex-start;
+    width: 100%;
+  }
+  .tuner-instruction small[data-alone] {
+    font-size: 20px;
+  }
+  .tuner-trouble > div {
+    flex-wrap: wrap;
+  }
+  .tuner-strings {
+    padding: 26px 0 4px;
+  }
+  .tuner-settings {
+    width: calc(100vw - 24px);
+    padding: 16px;
+  }
+}
+
+/* Phone landscape (<= 559px tall): compact single-band readout beside the note above the 6-string scale. */
+@media (max-height: 559px) {
+  .tuner {
+    --words: 88px;
+    --size-words: 15px;
+    --beside: clamp(62px, 12vw, 130px);
+    --size-beside: clamp(20px, 4vw, 34px);
+    grid-template: 44px minmax(72px, 1fr) minmax(154px, 58%) 0 / minmax(0, 1fr);
+    padding: 0 var(--margin) 0 var(--edge);
+  }
+  .tuner-bar > .lamp {
+    position: relative;
+    left: auto;
+    margin-right: 4px;
+  }
+  .tuner-foot {
+    display: none;
+  }
+  .tuner-target {
+    display: block;
+    margin-right: 0;
+  }
+  .tuner-note {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    font-size: clamp(54px, 24cqh, 108px);
+    translate: -50% -50%;
+  }
+  .tuner-note sub {
+    font-size: 22px;
+  }
+  .tuner-cents {
+    position: absolute;
+    top: calc(50% - var(--size-beside) / 2);
+    right: calc(50% + var(--beside));
+    left: auto;
+    text-align: right;
+  }
+  .tuner-instruction[data-beside-note] {
+    position: absolute;
+    top: calc(50% - var(--size-beside) / 2);
+    right: 0;
+    left: calc(50% + var(--beside));
+    align-items: flex-start;
+    text-align: left;
+  }
+  .tuner-cents span,
+  .tuner-instruction small {
+    margin-top: 2px;
+    font-size: 15px;
+  }
+  .tuner-instruction:not([data-beside-note]),
+  .tuner-trouble {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    translate: 0 -50%;
+    --size-beside: clamp(22px, 4.5vw, 36px);
+  }
+  .tuner-instruction small[data-alone] {
+    font-size: 18px;
+  }
+  .tuner-strings {
+    padding: 26px 0 4px;
+  }
+  .tuner-settings {
+    width: calc(100vw - 24px);
+    padding: 16px;
+  }
+}
