@@ -7,11 +7,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_BRIDGE_URL,
   SignInBridge,
+  type KeyProviderId,
+  type KeyVaultProvider,
   type PairStartResult,
   type SignInFlow,
   type SubscriptionAccount,
   type SubscriptionProviderId,
 } from '../../core/ai/signin';
+import { BrowserVault, MIN_PASSPHRASE_LENGTH } from '../../core/ai/vault';
 import { useAi, useStudio, useView } from '../../core/react';
 import { Button, Lamp } from '../controls';
 import { askPage, ideaCount, wishDraft } from './state';
@@ -21,6 +24,11 @@ const PROVIDER_NAMES: Record<SubscriptionProviderId, string> = {
   claude: 'Claude',
   chatgpt: 'ChatGPT',
 };
+
+const VAULT_PROVIDERS: { id: KeyProviderId; label: string; placeholder: string }[] = [
+  { id: 'claude', label: 'Claude (Anthropic)', placeholder: 'sk-ant-…' },
+  { id: 'openAi', label: 'OpenAI', placeholder: 'sk-…' },
+];
 
 /** Subscription sign-in, bridge pairing, and zero-install chat-app fallback page. */
 export function SignInPage() {
@@ -35,6 +43,16 @@ export function SignInPage() {
   const [pairing, setPairing] = useState<{ pair: PairStartResult; verifier: string } | null>(null);
   const [accounts, setAccounts] = useState<SubscriptionAccount[]>([]);
   const [flows, setFlows] = useState<SignInFlow[]>([]);
+  const [keyStore, setKeyStore] = useState('OS Keychain');
+  const [keyStatus, setKeyStatus] = useState<KeyVaultProvider[]>([]);
+  const [keyDrafts, setKeyDrafts] = useState<Partial<Record<KeyProviderId, string>>>({});
+  const [keyBusy, setKeyBusy] = useState<KeyProviderId | null>(null);
+  const vaultRef = useRef<BrowserVault | null>(null);
+  if (!vaultRef.current) vaultRef.current = new BrowserVault();
+  const [vaultSaved, setVaultSaved] = useState(() => vaultRef.current?.hasSaved ?? false);
+  const [vaultUnlocked, setVaultUnlocked] = useState(() => vaultRef.current?.unlocked ?? false);
+  const [vaultKeys, setVaultKeys] = useState<KeyProviderId[]>(() => vaultRef.current?.storedProviders() ?? []);
+  const [vaultPassphrase, setVaultPassphrase] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [promptCopied, setPromptCopied] = useState(false);
@@ -55,9 +73,13 @@ export function SignInPage() {
       setBridgeUp('online');
       setPaired(bridge.paired);
       if (bridge.paired) {
-        const res = await bridge.accounts();
+        const [res, keys] = await Promise.all([bridge.accounts(), bridge.keys().catch(() => null)]);
         setAccounts(res.providers);
         setFlows(res.flows);
+        if (keys) {
+          setKeyStore(keys.store);
+          setKeyStatus(keys.providers);
+        }
         setPaired(true);
       }
     } catch (err) {
@@ -120,7 +142,136 @@ export function SignInPage() {
     setPaired(false);
     setAccounts([]);
     setFlows([]);
+    setKeyStatus([]);
     studio.ai.designer?.clearSubscription();
+    studio.ai.designer?.clearKeychainApi();
+  };
+
+  /** Send a pasted key straight into the OS Keychain and wipe React input state immediately. */
+  const saveKeychainKey = async (provider: KeyProviderId) => {
+    const raw = keyDrafts[provider]?.trim() ?? '';
+    if (!raw || !bridgeRef.current) return;
+    setError(null);
+    setNote(null);
+    setKeyBusy(provider);
+    setKeyDrafts((prev) => ({ ...prev, [provider]: '' }));
+    try {
+      const result = await bridgeRef.current.saveKey(provider, raw, true);
+      if (result.error) setError(result.error);
+      else if (result.say) setNote(result.say);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save key to Keychain.');
+    } finally {
+      setKeyBusy(null);
+    }
+  };
+
+  /** Verify an existing OS Keychain key without revealing it. */
+  const testKeychainKey = async (provider: KeyProviderId) => {
+    if (!bridgeRef.current) return;
+    setError(null);
+    setNote(null);
+    setKeyBusy(provider);
+    try {
+      const result = await bridgeRef.current.testKey(provider);
+      if (result.ok) setNote(result.say ?? 'Key verified.');
+      else setError(result.say ?? result.error ?? 'Key check failed.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not test key.');
+    } finally {
+      setKeyBusy(null);
+    }
+  };
+
+  /** Delete a stored key from the OS Keychain. */
+  const forgetKeychainKey = async (provider: KeyProviderId) => {
+    if (!bridgeRef.current) return;
+    setError(null);
+    setNote(null);
+    setKeyBusy(provider);
+    try {
+      await bridgeRef.current.forgetKey(provider);
+      if (designer?.keychainApi?.provider === provider) studio.ai.designer?.clearKeychainApi();
+      setNote(`Removed ${provider === 'openAi' ? 'OpenAI' : 'Claude'} key from ${keyStore}.`);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not remove key.');
+    } finally {
+      setKeyBusy(null);
+    }
+  };
+
+  /** Route Sound design requests through the paired bridge using the OS Keychain key. */
+  const useKeychainProvider = (provider: KeyProviderId) => {
+    studio.ai.designer?.useKeychainApi(provider);
+    askPage.set('ask');
+  };
+
+  /** Encrypt drafted keys into the browser vault and clear all plaintext input fields. */
+  const saveBrowserVault = async () => {
+    const vault = vaultRef.current;
+    if (!vault) return;
+    setError(null);
+    setNote(null);
+    const updates: Partial<Record<KeyProviderId, string>> = {};
+    if (keyDrafts.claude?.trim()) updates.claude = keyDrafts.claude.trim();
+    if (keyDrafts.openAi?.trim()) updates.openAi = keyDrafts.openAi.trim();
+    setKeyDrafts({});
+    try {
+      const providers = await vault.save(updates, vaultPassphrase);
+      setVaultPassphrase('');
+      setVaultSaved(true);
+      setVaultUnlocked(true);
+      setVaultKeys(providers);
+      setNote('Encrypted API keys saved in this browser.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not encrypt browser vault.');
+    }
+  };
+
+  /** Decrypt the saved browser vault into memory for the current tab only. */
+  const unlockBrowserVault = async () => {
+    const vault = vaultRef.current;
+    if (!vault) return;
+    setError(null);
+    setNote(null);
+    try {
+      const providers = await vault.unlock(vaultPassphrase);
+      setVaultPassphrase('');
+      setVaultUnlocked(true);
+      setVaultKeys(providers);
+      setNote('Vault unlocked for this tab.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not unlock vault.');
+    }
+  };
+
+  /** Load an unlocked vault key into Designer memory only (never written as plaintext). */
+  const useVaultProvider = (provider: KeyProviderId) => {
+    const key = vaultRef.current?.get(provider);
+    if (!key || !studio.ai.designer) return;
+    studio.ai.designer.choose(provider);
+    studio.ai.designer.setKey(key, false);
+    askPage.set('ask');
+  };
+
+  /** Clear decrypted keys from memory while keeping the encrypted vault intact. */
+  const lockBrowserVault = () => {
+    vaultRef.current?.lock();
+    setVaultUnlocked(false);
+    setVaultKeys([]);
+    setNote('Vault locked.');
+  };
+
+  /** Delete the encrypted browser vault envelope and forget in-memory keys. */
+  const forgetBrowserVault = () => {
+    vaultRef.current?.forget();
+    setVaultSaved(false);
+    setVaultUnlocked(false);
+    setVaultKeys([]);
+    setVaultPassphrase('');
+    setNote('Encrypted browser vault deleted.');
   };
 
   const startSignIn = async (provider: SubscriptionProviderId) => {
@@ -334,6 +485,144 @@ export function SignInPage() {
           </div>
         </section>
       )}
+
+      <section className="signin-section" aria-label="API Key Vault">
+        <div className="signin-row-head">
+          <h3>API Key Vault (Claude &amp; OpenAI)</h3>
+          <span className="signin-badge">
+            <Lamp on={paired ? keyStatus.some((k) => k.stored) : vaultUnlocked} />
+            {paired ? keyStore : vaultUnlocked ? 'Unlocked' : vaultSaved ? 'Encrypted' : 'Standalone'}
+          </span>
+        </div>
+
+        {paired ? (
+          <>
+            <p className="hint">
+              Keys go straight into <strong>{keyStore}</strong> on this computer. Raw keys are never sent back to this page.
+            </p>
+            <div className="signin-cards">
+              {VAULT_PROVIDERS.map(({ id, label, placeholder }) => {
+                const stored = keyStatus.find((k) => k.id === id)?.stored ?? false;
+                const active = designer?.keychainApi?.provider === id;
+                const draft = keyDrafts[id] ?? '';
+                const busy = keyBusy === id;
+                return (
+                  <article key={id} className="signin-card">
+                    <div className="signin-row-head">
+                      <span className="signin-provider">
+                        <Lamp on={stored} />
+                        <strong>{label}</strong>
+                      </span>
+                      <span className="hint">{active ? 'In use' : stored ? 'Saved' : 'Not saved'}</span>
+                    </div>
+                    <input
+                      className="text-field"
+                      type="password"
+                      autoComplete="off"
+                      aria-label={`${label} API key`}
+                      placeholder={stored ? 'Paste to replace saved key' : placeholder}
+                      value={draft}
+                      onChange={(e) => setKeyDrafts((prev) => ({ ...prev, [id]: e.target.value }))}
+                    />
+                    <div className="ask-row">
+                      <Button
+                        variant="answer"
+                        disabled={!draft.trim() || busy}
+                        onClick={() => void saveKeychainKey(id)}
+                      >
+                        Save &amp; test
+                      </Button>
+                      {stored && (
+                        <>
+                          <Button disabled={busy} onClick={() => void testKeychainKey(id)}>
+                            Test
+                          </Button>
+                          {!active ? (
+                            <Button variant="answer" disabled={busy} onClick={() => useKeychainProvider(id)}>
+                              Use via Keychain
+                            </Button>
+                          ) : (
+                            <Button variant="answer" onClick={() => askPage.set('ask')}>
+                              Open Sound design
+                            </Button>
+                          )}
+                          <Button disabled={busy} onClick={() => void forgetKeychainKey(id)}>
+                            Forget
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="hint">
+              Without the desktop bridge, store keys encrypted in this browser using PBKDF2-SHA256 and AES-256-GCM.
+              Keys are never saved in plain text and load into memory only while this tab stays open.
+            </p>
+            <input
+              className="text-field"
+              type="password"
+              autoComplete={vaultSaved ? 'current-password' : 'new-password'}
+              aria-label="Vault passphrase"
+              placeholder={`Vault passphrase (min ${MIN_PASSPHRASE_LENGTH} chars)`}
+              value={vaultPassphrase}
+              onChange={(e) => setVaultPassphrase(e.target.value)}
+            />
+            {(!vaultSaved || vaultUnlocked) && (
+              <div className="signin-vault-inputs">
+                {VAULT_PROVIDERS.map(({ id, label, placeholder }) => (
+                  <label key={id} className="signin-vault-field">
+                    <span>
+                      {label}
+                      {vaultKeys.includes(id) ? ' (stored)' : ''}
+                    </span>
+                    <input
+                      className="text-field"
+                      type="password"
+                      autoComplete="off"
+                      aria-label={`${label} API key`}
+                      placeholder={placeholder}
+                      value={keyDrafts[id] ?? ''}
+                      onChange={(e) => setKeyDrafts((prev) => ({ ...prev, [id]: e.target.value }))}
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+            <div className="ask-row">
+              {vaultSaved && !vaultUnlocked && (
+                <Button variant="answer" disabled={!vaultPassphrase} onClick={() => void unlockBrowserVault()}>
+                  Unlock vault
+                </Button>
+              )}
+              {(!vaultSaved || vaultUnlocked) && (
+                <Button
+                  variant="answer"
+                  disabled={
+                    vaultPassphrase.length < MIN_PASSPHRASE_LENGTH ||
+                    (!keyDrafts.claude?.trim() && !keyDrafts.openAi?.trim())
+                  }
+                  onClick={() => void saveBrowserVault()}
+                >
+                  Save encrypted vault
+                </Button>
+              )}
+              {vaultUnlocked &&
+                vaultKeys.map((id) => (
+                  <Button key={id} disabled={!designer} onClick={() => useVaultProvider(id)}>
+                    Use {id === 'openAi' ? 'OpenAI' : id === 'claude' ? 'Claude' : id}
+                  </Button>
+                ))}
+              {vaultUnlocked && <Button onClick={lockBrowserVault}>Lock</Button>}
+              {vaultSaved && <Button onClick={forgetBrowserVault}>Delete vault</Button>}
+            </div>
+          </>
+        )}
+      </section>
 
       <section className="signin-section" aria-label="Use with your chat app">
         <h3>On a phone or without Desktop?</h3>

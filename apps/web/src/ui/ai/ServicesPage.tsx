@@ -19,17 +19,18 @@ export function ServicesPage({ designer }: { designer: DesignerState }) {
       <ul className="services">
         <li>
           <Row
-            current={Boolean(designer.subscription)}
-            aria-current={designer.subscription ? true : undefined}
-            detail="Antigravity, Claude, or ChatGPT — no API key"
-            end={designer.subscription ? 'In use' : <Icon name="right" size={18} />}
+            current={Boolean(designer.subscription || designer.keychainApi)}
+            aria-current={designer.subscription || designer.keychainApi ? true : undefined}
+            detail="Antigravity, Claude, ChatGPT, or Keychain API vault"
+            end={designer.subscription || designer.keychainApi ? 'In use' : <Icon name="right" size={18} />}
             onClick={() => askPage.set('signin')}
           >
-            Sign in with your subscription
+            Sign in &amp; API Key Vault
           </Row>
         </li>
         {designer.providers.map((provider) => {
-          const inUse = designer.ready && !designer.subscription && provider.id === designer.provider.id;
+          const inUse =
+            designer.ready && !designer.subscription && !designer.keychainApi && provider.id === designer.provider.id;
           return (
             <li key={provider.id}>
               <Row

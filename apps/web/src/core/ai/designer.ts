@@ -21,6 +21,7 @@ import {
   buildChatAppPrompt,
   parseChatAppReply,
   SignInBridge,
+  type KeyProviderId,
   type SubscriptionProviderId,
 } from './signin';
 import type {
@@ -70,6 +71,8 @@ export interface DesignerState {
   readonly canRemember: boolean;
   /** Active subscription bridge selection (Antigravity, Claude, or ChatGPT) if enabled. */
   readonly subscription: { readonly provider: SubscriptionProviderId; readonly model: string } | null;
+  /** Active Keychain-backed API key selection routed via the paired local bridge (`POST /v1/ag-ui`). */
+  readonly keychainApi: { readonly provider: KeyProviderId; readonly model: string } | null;
   /** Human-readable step label streamed over AG-UI SSE (`POST /v1/ag-ui`). */
   readonly aguiStep: string | null;
   /** Latest generative Amp, Pedal, and Rig cards returned by AG-UI or built locally. */
@@ -84,6 +87,8 @@ interface Settings {
   provider: ProviderId;
   /** Optional subscription provider routed through the localhost AG-UI bridge. */
   subscription?: { provider: SubscriptionProviderId; model: string } | null;
+  /** Optional Keychain-backed API provider routed through the localhost AG-UI bridge. */
+  keychainApi?: { provider: KeyProviderId; model: string } | null;
   /** Models and addresses that differ from the usual ones. */
   models: Partial<Record<ProviderId, string>>;
   addresses: Partial<Record<ProviderId, string>>;
@@ -155,18 +160,33 @@ export class Designer {
     this.cancel();
     this.#settings.provider = provider;
     this.#settings.subscription = null;
+    this.#settings.keychainApi = null;
     this.#settingsChanged();
   }
   /** Select a subscription CLI routed via the localhost `roadie-signin/v1` AG-UI bridge. */
   useSubscription(provider: SubscriptionProviderId, model: string): void {
     this.cancel();
     this.#settings.subscription = { provider, model: model.trim() };
+    this.#settings.keychainApi = null;
     this.#settingsChanged();
   }
   /** Return to API-key providers. */
   clearSubscription(): void {
     this.cancel();
     this.#settings.subscription = null;
+    this.#settingsChanged();
+  }
+  /** Select an OS Keychain-backed API key routed via the paired `roadie-signin/v1` AG-UI bridge. */
+  useKeychainApi(provider: KeyProviderId, model = ''): void {
+    this.cancel();
+    this.#settings.keychainApi = { provider, model: model.trim() };
+    this.#settings.subscription = null;
+    this.#settingsChanged();
+  }
+  /** Stop routing sound-design requests through the OS Keychain bridge. */
+  clearKeychainApi(): void {
+    this.cancel();
+    this.#settings.keychainApi = null;
     this.#settingsChanged();
   }
   /** Build a copyable sound-design prompt for phone/tablet chat apps without installing Roadie Desktop. */
@@ -249,7 +269,26 @@ export class Designer {
     this.#current = mine;
     this.#change({ phase: 'asking', since: performance.now(), wish: wish.trim(), problem: null, aguiStep: null });
     if (this.#settings.subscription) {
-      return this.#askViaAgUi(mine, this.#settings.subscription, wish, current, ideas);
+      return this.#askViaAgUi(
+        mine,
+        'subscription',
+        this.#settings.subscription.provider,
+        this.#settings.subscription.model,
+        wish,
+        current,
+        ideas,
+      );
+    }
+    if (this.#settings.keychainApi) {
+      return this.#askViaAgUi(
+        mine,
+        'apiKey',
+        this.#settings.keychainApi.provider,
+        this.#settings.keychainApi.model,
+        wish,
+        current,
+        ideas,
+      );
     }
     const { service, key } = this.#line();
     let job: number | null = null;
@@ -437,10 +476,12 @@ export class Designer {
     return { service: { provider: provider.id, model, address }, key: this.#keys.get(provider.id) };
   }
 
-  /** Stream a subscription turn over AG-UI SSE and commit live cards, deltas, and levelled sounds. */
+  /** Stream a subscription or Keychain API turn over AG-UI SSE and commit live cards, deltas, and levelled sounds. */
   async #askViaAgUi(
     mine: AbortController,
-    sub: { provider: SubscriptionProviderId; model: string },
+    mode: 'subscription' | 'apiKey',
+    provider: SubscriptionProviderId | KeyProviderId,
+    model: string,
     wish: string,
     current: Patch,
     ideas: number,
@@ -450,8 +491,8 @@ export class Designer {
       const liveCards: GenerativeCard[] = [];
       const liveDeltas: JsonPatchOp[] = [];
       const outcome = await bridge.designAgUi(
-        sub.provider,
-        sub.model,
+        provider,
+        model,
         { wish, current, turns: [...this.#state.turns], ideas },
         (event) => {
           if (mine.signal.aborted) return;
@@ -466,6 +507,7 @@ export class Designer {
           }
         },
         mine.signal,
+        mode,
       );
       if (mine.signal.aborted) return null;
       const reply = await this.#withRecordings(outcome.reply, mine.signal);
@@ -499,6 +541,7 @@ export class Designer {
     const model = this.#settings.models[provider.id] ?? provider.defaultModel;
     const hasKey = this.#keys.get(provider.id) !== '';
     const sub = this.#settings.subscription ?? null;
+    const keychainApi = this.#settings.keychainApi ?? null;
     return {
       provider,
       model,
@@ -507,7 +550,8 @@ export class Designer {
       keyRemembered: this.#keys.isRemembered(provider.id),
       canRemember: this.#keys.mayRemember,
       subscription: sub,
-      ready: sub !== null || (model !== '' && (hasKey || !provider.needsKey)),
+      keychainApi,
+      ready: sub !== null || keychainApi !== null || (model !== '' && (hasKey || !provider.needsKey)),
     };
   }
 
@@ -599,6 +643,16 @@ function readSettings(shelf: Shelf | null, providers: ProviderInfo[], shared: bo
           saved.subscription.provider === 'chatgpt') &&
         typeof saved.subscription.model === 'string'
           ? { provider: saved.subscription.provider, model: saved.subscription.model }
+          : null,
+      keychainApi:
+        saved.keychainApi &&
+        typeof saved.keychainApi === 'object' &&
+        (saved.keychainApi.provider === 'claude' ||
+          saved.keychainApi.provider === 'openAi' ||
+          saved.keychainApi.provider === 'gemini' ||
+          saved.keychainApi.provider === 'openRouter') &&
+        typeof saved.keychainApi.model === 'string'
+          ? { provider: saved.keychainApi.provider, model: saved.keychainApi.model }
           : null,
       models: texts(saved.models),
       addresses: Object.fromEntries(

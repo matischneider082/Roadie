@@ -4,9 +4,14 @@
 //! to the player's local Antigravity, Claude, and ChatGPT subscriptions without API keys,
 //! server-side credentials, or exposing tokens to other websites on the same machine.
 
-use super::signin::{
-    self, AccountStatus, BinaryOverrides, SignInFlow, SignInManager, SubscriptionChoice,
-    SubscriptionProvider,
+use super::{
+    keys::{Key, KeyRing},
+    llm::{self, key_name, Line},
+    signin::{
+        self, AccountStatus, BinaryOverrides, SignInFlow, SignInManager, SubscriptionChoice,
+        SubscriptionProvider,
+    },
+    system::KEEPS_KEYS,
 };
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use futures_util::Stream;
@@ -23,7 +28,7 @@ use rh_ai::{
     agui::{self, AgUiEvent, AgUiRunInput},
     cards::{self, CardKind, PedalSlot},
     repro::sha256,
-    Ask,
+    Ask, Provider, Reply, Service,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -214,6 +219,7 @@ pub struct BridgeConfig {
     pub port: u16,
     pub tools_dir: Option<PathBuf>,
     pub overrides: Option<BinaryOverrides>,
+    pub keys: Option<KeyRing>,
     pub on_pair: Option<OriginHook>,
     pub on_revoke: Option<OriginHook>,
 }
@@ -301,6 +307,7 @@ struct BridgeState {
     port: u16,
     tools_dir: Option<PathBuf>,
     overrides: Option<BinaryOverrides>,
+    keys: KeyRing,
     manager: SignInManager,
     inner: Mutex<BridgeInner>,
     on_pair: Option<OriginHook>,
@@ -334,6 +341,7 @@ pub async fn start_bridge(config: BridgeConfig) -> std::io::Result<BridgeHandle>
         port: bound_port,
         tools_dir: config.tools_dir,
         overrides: config.overrides,
+        keys: config.keys.unwrap_or_else(KeyRing::standard),
         manager,
         inner: Mutex::new(BridgeInner::default()),
         on_pair: config.on_pair,
@@ -465,6 +473,17 @@ async fn route(state: Arc<BridgeState>, req: Request<Incoming>) -> Response<Http
     // All remaining API endpoints require a valid Origin-bound bearer token.
     if path == "/v1/ag-ui" && method == Method::POST {
         return handle_ag_ui(state, origin, req).await;
+    }
+    if path == "/v1/keys" && method == Method::GET {
+        return handle_keys_list(state, origin, req.headers());
+    }
+    if let Some(rest) = path.strip_prefix("/v1/keys/") {
+        if method == Method::POST {
+            if let Some((provider_id, action)) = rest.split_once('/') {
+                return handle_key_action(state, origin, provider_id, action, req).await;
+            }
+            return handle_key_save(state, origin, rest, req).await;
+        }
     }
     if path == "/v1/pair/revoke" && method == Method::POST {
         return handle_pair_revoke(state, origin, req.headers());
@@ -1018,6 +1037,197 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
+/// Map a wire provider name to a KeyRing-backed API `Provider`.
+fn parse_key_provider(raw: &str) -> Option<Provider> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "claude" | "anthropic" => Some(Provider::Claude),
+        "openai" | "gpt" | "chatgpt" => Some(Provider::OpenAi),
+        "gemini" | "google" => Some(Provider::Gemini),
+        "openrouter" => Some(Provider::OpenRouter),
+        _ => None,
+    }
+}
+
+/// Supported API-key vault providers exposed by `/v1/keys`.
+const KEY_PROVIDERS: [Provider; 4] = [
+    Provider::Claude,
+    Provider::OpenAi,
+    Provider::Gemini,
+    Provider::OpenRouter,
+];
+
+/// Return boolean Keychain presence for each supported API provider (never returns secret material).
+fn handle_keys_list(
+    state: Arc<BridgeState>,
+    origin: Option<String>,
+    headers: &HeaderMap,
+) -> Response<HttpBody> {
+    let origin = match authorize(&state, origin, headers, false) {
+        Ok(origin) => origin,
+        Err(resp) => return resp,
+    };
+    let providers: Vec<Value> = KEY_PROVIDERS
+        .iter()
+        .map(|&p| {
+            let name = key_name(p);
+            json!({
+                "id": serde_json::to_value(p).unwrap_or(Value::Null),
+                "name": name,
+                "stored": state.keys.has(name),
+            })
+        })
+        .collect();
+    json_response(
+        StatusCode::OK,
+        &json!({ "store": KEEPS_KEYS, "providers": providers }),
+        Some(&origin),
+    )
+}
+
+/// Body accepted by `POST /v1/keys/:provider`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SaveKeyBody {
+    key: String,
+    #[serde(default)]
+    verify: bool,
+}
+
+/// Validate and store an API key inside the OS Keychain, optionally verifying auth live.
+async fn handle_key_save(
+    state: Arc<BridgeState>,
+    origin: Option<String>,
+    provider_id: &str,
+    req: Request<Incoming>,
+) -> Response<HttpBody> {
+    let origin = match authorize(&state, origin, req.headers(), false) {
+        Ok(origin) => origin,
+        Err(resp) => return resp,
+    };
+    let Some(provider) = parse_key_provider(provider_id) else {
+        return json_response(
+            StatusCode::NOT_FOUND,
+            &json!({ "error": "Unknown API provider." }),
+            Some(&origin),
+        );
+    };
+    let Some(body) = read_json::<SaveKeyBody>(req, MAX_FORM_BODY).await else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            &json!({ "error": "Invalid key payload." }),
+            Some(&origin),
+        );
+    };
+    let key = match Key::from_pasted(&body.key) {
+        Ok(key) => key,
+        Err(msg) => {
+            return json_response(
+                StatusCode::BAD_REQUEST,
+                &json!({ "ok": false, "error": msg }),
+                Some(&origin),
+            );
+        }
+    };
+    let name = key_name(provider);
+    if let Err(err) = state.keys.save(name, &key) {
+        return json_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &json!({ "ok": false, "error": err }),
+            Some(&origin),
+        );
+    }
+    let (verified, say) = if body.verify {
+        let line = Line {
+            service: Service::of(provider),
+            keys: state.keys.clone(),
+            sign_in: false,
+        };
+        match llm::test_line(&line).await {
+            Ok(msg) => (Some(true), msg),
+            Err(prob) => (Some(false), prob.say),
+        }
+    } else {
+        (None, format!("Saved {name} key in {}.", KEEPS_KEYS))
+    };
+    json_response(
+        StatusCode::OK,
+        &json!({
+            "ok": verified.unwrap_or(true),
+            "provider": provider_id,
+            "stored": true,
+            "verified": verified,
+            "say": say,
+        }),
+        Some(&origin),
+    )
+}
+
+/// Test or delete a Keychain-backed API key without revealing it.
+async fn handle_key_action(
+    state: Arc<BridgeState>,
+    origin: Option<String>,
+    provider_id: &str,
+    action: &str,
+    req: Request<Incoming>,
+) -> Response<HttpBody> {
+    let origin = match authorize(&state, origin, req.headers(), false) {
+        Ok(origin) => origin,
+        Err(resp) => return resp,
+    };
+    let Some(provider) = parse_key_provider(provider_id) else {
+        return json_response(
+            StatusCode::NOT_FOUND,
+            &json!({ "error": "Unknown API provider." }),
+            Some(&origin),
+        );
+    };
+    let name = key_name(provider);
+    match action {
+        "test" => {
+            let line = Line {
+                service: Service::of(provider),
+                keys: state.keys.clone(),
+                sign_in: false,
+            };
+            match llm::test_line(&line).await {
+                Ok(say) => json_response(
+                    StatusCode::OK,
+                    &json!({ "ok": true, "provider": provider_id, "verified": true, "say": say }),
+                    Some(&origin),
+                ),
+                Err(prob) => json_response(
+                    StatusCode::OK,
+                    &json!({ "ok": false, "provider": provider_id, "verified": false, "say": prob.say }),
+                    Some(&origin),
+                ),
+            }
+        }
+        "forget" => match state.keys.forget(name) {
+            Ok(()) => json_response(
+                StatusCode::OK,
+                &json!({ "ok": true, "provider": provider_id, "stored": false }),
+                Some(&origin),
+            ),
+            Err(err) => json_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &json!({ "ok": false, "error": err }),
+                Some(&origin),
+            ),
+        },
+        _ => json_response(
+            StatusCode::NOT_FOUND,
+            &json!({ "error": "Unknown key action." }),
+            Some(&origin),
+        ),
+    }
+}
+
+/// Execution backend selected for an AG-UI SSE run (subscription CLI or Keychain-backed API key).
+enum AgUiTarget {
+    Subscription(SubscriptionChoice),
+    ApiKey(Service),
+}
+
 /// Stream a real AG-UI SSE run (`RUN_STARTED`, `STATE_SNAPSHOT`, `STATE_DELTA`, `CUSTOM` cards, `RUN_FINISHED`).
 async fn handle_ag_ui(
     state: Arc<BridgeState>,
@@ -1035,7 +1245,7 @@ async fn handle_ag_ui(
             Some(&origin),
         );
     };
-    let Some((choice, ask)) = resolve_ag_ui_input(&input) else {
+    let Some((target, ask)) = resolve_ag_ui_input(&input) else {
         return json_response(
             StatusCode::BAD_REQUEST,
             &json!({ "error": "Provide a provider and a wish (or forwardedProps.ask)." }),
@@ -1053,7 +1263,7 @@ async fn handle_ag_ui(
         input.run_id
     };
     let (tx, rx) = mpsc::channel::<Result<Frame<Bytes>, Infallible>>(32);
-    tokio::spawn(run_ag_ui_stream(state, choice, ask, thread_id, run_id, tx));
+    tokio::spawn(run_ag_ui_stream(state, target, ask, thread_id, run_id, tx));
     let body = StreamBody::new(SseStream(rx)).boxed();
     let mut resp = Response::builder()
         .status(StatusCode::OK)
@@ -1064,19 +1274,9 @@ async fn handle_ag_ui(
     resp
 }
 
-/// Extract subscription choice and `Ask` from either Roadie's `forwardedProps` or generic AG-UI messages/state.
-fn resolve_ag_ui_input(input: &AgUiRunInput) -> Option<(SubscriptionChoice, Ask)> {
+/// Extract target backend (subscription CLI or Keychain API key) and `Ask` from an AG-UI payload.
+fn resolve_ag_ui_input(input: &AgUiRunInput) -> Option<(AgUiTarget, Ask)> {
     let props = &input.forwarded_props;
-    let provider = props
-        .get("provider")
-        .and_then(Value::as_str)
-        .and_then(SubscriptionProvider::from_id)
-        .unwrap_or(SubscriptionProvider::Claude);
-    let model = props
-        .get("model")
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-        .unwrap_or_else(|| provider.default_model().to_owned());
     let ask = if let Some(raw_ask) = props.get("ask") {
         serde_json::from_value::<Ask>(raw_ask.clone()).ok()?
     } else {
@@ -1104,13 +1304,42 @@ fn resolve_ag_ui_input(input: &AgUiRunInput) -> Option<(SubscriptionChoice, Ask)
             ideas,
         }
     };
-    Some((SubscriptionChoice { provider, model }, ask))
+    if props.get("mode").and_then(Value::as_str) == Some("apiKey") {
+        let provider = props
+            .get("provider")
+            .and_then(Value::as_str)
+            .and_then(parse_key_provider)?;
+        let mut service = Service::of(provider);
+        if let Some(model) = props
+            .get("model")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            service.model = model.to_owned();
+        }
+        return Some((AgUiTarget::ApiKey(service), ask));
+    }
+    let provider = props
+        .get("provider")
+        .and_then(Value::as_str)
+        .and_then(SubscriptionProvider::from_id)
+        .unwrap_or(SubscriptionProvider::Claude);
+    let model = props
+        .get("model")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .unwrap_or_else(|| provider.default_model().to_owned());
+    Some((
+        AgUiTarget::Subscription(SubscriptionChoice { provider, model }),
+        ask,
+    ))
 }
 
-/// Execute the subscription design CLI and stream AG-UI lifecycle, delta, and generative card events.
+/// Execute either a subscription CLI or Keychain-backed API key call and stream AG-UI events.
 async fn run_ag_ui_stream(
     state: Arc<BridgeState>,
-    choice: SubscriptionChoice,
+    target: AgUiTarget,
     ask: Ask,
     thread_id: String,
     run_id: String,
@@ -1134,20 +1363,36 @@ async fn run_ag_ui_stream(
         snapshot: before_snap.clone(),
     })
     .await;
+    let step_name = match &target {
+        AgUiTarget::Subscription(_) => "invoke_subscription",
+        AgUiTarget::ApiKey(_) => "invoke_keychain_api",
+    };
     let _ = send(AgUiEvent::StepStarted {
-        step_name: "invoke_subscription".into(),
+        step_name: step_name.into(),
         timestamp: now_ms(),
     })
     .await;
-    let outcome = signin::design_with_subscription(
-        &choice,
-        &ask,
-        state.tools_dir.as_deref(),
-        state.overrides.as_ref(),
-    )
-    .await;
+    let outcome: Result<Reply, _> = match target {
+        AgUiTarget::Subscription(choice) => {
+            signin::design_with_subscription(
+                &choice,
+                &ask,
+                state.tools_dir.as_deref(),
+                state.overrides.as_ref(),
+            )
+            .await
+        }
+        AgUiTarget::ApiKey(service) => {
+            let line = Line {
+                service,
+                keys: state.keys.clone(),
+                sign_in: false,
+            };
+            llm::design_line(&line, ask.clone()).await
+        }
+    };
     let _ = send(AgUiEvent::StepFinished {
-        step_name: "invoke_subscription".into(),
+        step_name: step_name.into(),
         timestamp: now_ms(),
     })
     .await;
@@ -1878,6 +2123,103 @@ mod tests {
         ] {
             assert!(stream.contains(expected), "missing {expected} in {stream}");
         }
+        assert!(stream.contains("RUN_FINISHED"));
+        handle.stop();
+    }
+
+    #[tokio::test]
+    async fn keychain_vault_routes_never_leak_secrets_and_require_pairing() {
+        let ring = KeyRing::named("Roadie test bridge vault");
+        let handle = start_bridge(BridgeConfig {
+            keys: Some(ring.clone()),
+            ..BridgeConfig::default()
+        })
+        .await
+        .unwrap();
+        let client = test_client();
+        let base = handle.address();
+        let origin = "https://roadie.example";
+
+        // Unauthenticated vault read must fail with 401.
+        let unauth = client
+            .get(format!("{base}/v1/keys"))
+            .header("Origin", origin)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(unauth.status(), StatusCode::UNAUTHORIZED);
+
+        // Pair cleanly.
+        let verifier = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH";
+        let challenge = pkce_pair(verifier);
+        let started: Value = serde_json::from_str(
+            &post_json(
+                &client,
+                &format!("{base}/v1/pair/start"),
+                origin,
+                None,
+                &json!({ "codeChallenge": challenge }),
+            )
+            .await
+            .text()
+            .await
+            .unwrap(),
+        )
+        .unwrap();
+        let pair_id = started["pairId"].as_str().unwrap();
+        assert!(handle.approve_pending(pair_id, false));
+        let finished: Value = serde_json::from_str(
+            &post_json(
+                &client,
+                &format!("{base}/v1/pair/finish"),
+                origin,
+                None,
+                &json!({ "pairId": pair_id, "codeVerifier": verifier }),
+            )
+            .await
+            .text()
+            .await
+            .unwrap(),
+        )
+        .unwrap();
+        let token = finished["token"].as_str().unwrap();
+
+        let fake_secret = "pretend-vault-check-value-0001";
+        let saved = post_json(
+            &client,
+            &format!("{base}/v1/keys/claude"),
+            origin,
+            Some(token),
+            &json!({ "key": fake_secret, "verify": false }),
+        )
+        .await;
+        assert_eq!(saved.status(), StatusCode::OK);
+        let saved_text = saved.text().await.unwrap();
+        assert!(!saved_text.contains(fake_secret), "must never echo key");
+
+        let list = client
+            .get(format!("{base}/v1/keys"))
+            .header("Origin", origin)
+            .header("Authorization", format!("Bearer {token}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(list.status(), StatusCode::OK);
+        let list_text = list.text().await.unwrap();
+        assert!(!list_text.contains(fake_secret));
+        let parsed: Value = serde_json::from_str(&list_text).unwrap();
+        assert_eq!(parsed["providers"][0]["stored"], true);
+
+        let forgot = post_json(
+            &client,
+            &format!("{base}/v1/keys/claude/forget"),
+            origin,
+            Some(token),
+            &json!({}),
+        )
+        .await;
+        assert_eq!(forgot.status(), StatusCode::OK);
+        let _ = ring.forget("Claude");
         handle.stop();
     }
 }

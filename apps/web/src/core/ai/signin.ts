@@ -22,6 +22,32 @@ const BRIDGE_URL_KEY = 'roadie-signin-bridge-url';
 /** Supported subscription CLI provider identifiers. */
 export type SubscriptionProviderId = 'antigravity' | 'claude' | 'chatgpt';
 
+/** Keychain-backed API provider identifiers matching `rh_ai::Provider`. */
+export type KeyProviderId = 'claude' | 'openAi' | 'gemini' | 'openRouter';
+
+/** Public boolean presence status returned by `GET /v1/keys` (never returns key bytes). */
+export interface KeyVaultProvider {
+  id: KeyProviderId;
+  name: string;
+  stored: boolean;
+}
+
+/** Response returned by `GET /v1/keys`. */
+export interface KeyVaultStatus {
+  store: string;
+  providers: KeyVaultProvider[];
+}
+
+/** Response returned by `POST /v1/keys/:provider` and `POST /v1/keys/:provider/test`. */
+export interface KeyActionResult {
+  ok: boolean;
+  provider: string;
+  stored?: boolean;
+  verified?: boolean | null;
+  say?: string;
+  error?: string;
+}
+
 /** Public account status returned by `GET /v1/accounts` (never includes paths or emails). */
 export interface SubscriptionAccount {
   provider: SubscriptionProviderId;
@@ -260,16 +286,68 @@ export class SignInBridge {
     return (await resp.json()) as { ok: boolean; message: string };
   }
 
+  /** Fetch boolean Keychain presence for each API provider (never exposes secrets). */
+  async keys(): Promise<KeyVaultStatus> {
+    const resp = await this.#fetchImpl(`${this.baseUrl}/v1/keys`, {
+      method: 'GET',
+      headers: this.#authHeaders(),
+    });
+    if (resp.status === 401 || resp.status === 403) {
+      this.#token = null;
+      safeRemove(this.#shelf, TOKEN_STORAGE_KEY);
+      throw new Error('Pairing expired. Pair this browser again.');
+    }
+    if (!resp.ok) throw new Error('Could not read Keychain status.');
+    return (await resp.json()) as KeyVaultStatus;
+  }
+
+  /** Save an API key straight into the OS Keychain via the paired loopback bridge. */
+  async saveKey(provider: KeyProviderId, key: string, verify = true): Promise<KeyActionResult> {
+    const resp = await this.#fetchImpl(`${this.baseUrl}/v1/keys/${keyRouteSegment(provider)}`, {
+      method: 'POST',
+      headers: this.#authHeaders(true),
+      body: JSON.stringify({ key, verify }),
+    });
+    const data = (await resp.json()) as KeyActionResult;
+    if (!resp.ok && !data.error) throw new Error('Could not save API key to Keychain.');
+    return data;
+  }
+
+  /** Test a Keychain-stored API key without returning or exposing it. */
+  async testKey(provider: KeyProviderId): Promise<KeyActionResult> {
+    const resp = await this.#fetchImpl(`${this.baseUrl}/v1/keys/${keyRouteSegment(provider)}/test`, {
+      method: 'POST',
+      headers: this.#authHeaders(),
+    });
+    const data = (await resp.json()) as KeyActionResult;
+    if (!resp.ok && !data.error) throw new Error('Could not test API key.');
+    return data;
+  }
+
+  /** Remove a Keychain-stored API key from the OS credential store. */
+  async forgetKey(provider: KeyProviderId): Promise<KeyActionResult> {
+    const resp = await this.#fetchImpl(`${this.baseUrl}/v1/keys/${keyRouteSegment(provider)}/forget`, {
+      method: 'POST',
+      headers: this.#authHeaders(),
+    });
+    const data = (await resp.json()) as KeyActionResult;
+    if (!resp.ok && !data.error) throw new Error('Could not remove API key.');
+    return data;
+  }
+
   /** Stream a sound-design run over AG-UI SSE (`POST /v1/ag-ui`), emitting live cards and deltas. */
   async designAgUi(
-    provider: SubscriptionProviderId,
+    provider: SubscriptionProviderId | KeyProviderId,
     model: string,
     ask: Ask,
     onEvent: (event: AgUiEvent) => void,
     signal?: AbortSignal,
+    mode: 'subscription' | 'apiKey' = 'subscription',
   ): Promise<AgUiDesignOutcome> {
     const threadId = `roadie-${Date.now().toString(36)}`;
     const runId = `run-${Math.random().toString(36).slice(2, 10)}`;
+    const forwardedProps =
+      mode === 'apiKey' ? { mode: 'apiKey', provider, model, ask } : { provider, model, ask };
     const resp = await this.#fetchImpl(`${this.baseUrl}/v1/ag-ui`, {
       method: 'POST',
       headers: this.#authHeaders(true),
@@ -278,7 +356,7 @@ export class SignInBridge {
         runId,
         state: { currentPatch: ask.current },
         messages: [{ id: `u-${runId}`, role: 'user', content: ask.wish }],
-        forwardedProps: { provider, model, ask },
+        forwardedProps,
       }),
       signal,
     });
@@ -317,6 +395,11 @@ export class SignInBridge {
 }
 
 // ---------------------------------------------------------------- zero-install chat-app helpers
+
+/** Map a camelCase web `KeyProviderId` to its lowercase bridge route segment. */
+function keyRouteSegment(provider: KeyProviderId): string {
+  return provider.toLowerCase();
+}
 
 /** Build a ready-to-paste sound-design prompt for Claude, ChatGPT, or Antigravity mobile/web apps. */
 export async function buildChatAppPrompt(ask: Ask, brain: Brain): Promise<string> {
