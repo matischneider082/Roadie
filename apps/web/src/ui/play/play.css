@@ -111,6 +111,8 @@
   align-items: center;
   gap: 32px;
   height: 56px;
+  /* Whisper-thin walnut-console seam separating the pinned song bar from the sound header. */
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--walnut-edge) 40%, var(--hair));
 }
 .pinned-song {
   display: grid;
@@ -254,6 +256,12 @@
 .sound-tile[data-current] b {
   font: var(--type-list-current);
 }
+/* Warm jewel-lamp glow on the active sound tile and Roadie Radio selection. */
+.sound-tile .lamp[data-lit],
+.along-sounds .row > .lamp[data-lit] {
+  background: radial-gradient(circle at 36% 32%, var(--ivory) 0%, var(--lamp) 48%, var(--halo) 100%);
+  box-shadow: var(--jewel-glow);
+}
 .own-tile {
   display: flex;
   align-items: center;
@@ -330,11 +338,13 @@
   padding: 0 14px;
   border: 1px solid var(--engraved);
   border-radius: 6px;
-  background: var(--body);
+  background: color-mix(in srgb, var(--chassis-well) 46%, var(--body));
+  box-shadow: var(--chassis-recess);
   color: var(--quiet);
   font: 400 18px/1 var(--read);
   text-align: left;
   cursor: text;
+  transition: background-color var(--fade), border-color var(--fade);
 }
 .which-song:active {
   background: var(--touch);
@@ -532,6 +542,7 @@
 }
 
 /* ---------------------------------------------------------------- six sliders */
+/* Console strip bay with recessed anodized fader tracks and sculpted studio fader caps. */
 .macros {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -543,13 +554,64 @@
 .macro {
   min-width: 0;
 }
+.macros .macro .fader.vertical::after {
+  position: absolute;
+  z-index: 0;
+  top: var(--end);
+  bottom: var(--end);
+  left: calc(50% - 3px);
+  width: 6px;
+  border-radius: 3px;
+  background: var(--chassis-well);
+  box-shadow: var(--chassis-recess);
+  pointer-events: none;
+  content: '';
+}
+.macros .macro .fader > * {
+  z-index: 1;
+}
+.macros .macro .fader .value-bubble {
+  z-index: var(--layer-popover);
+}
+.macros .macro .fader:not([data-off]) .fader-handle {
+  background: linear-gradient(180deg, var(--ivory) 0%, var(--choice) 100%);
+  box-shadow:
+    0 2px 6px color-mix(in srgb, var(--chassis-well) 74%, transparent),
+    inset 0 1px 0 var(--ivory);
+}
+.macros .macro .fader-own {
+  background: var(--chassis-well);
+}
+@media (hover: hover) {
+  .macros .macro:hover .fader:not([data-dragging])::before {
+    background-color: color-mix(in srgb, var(--touch) 34%, transparent);
+  }
+  .sound-steps button:hover,
+  .pinned-song:hover,
+  .stations button:hover,
+  .song-results > button:hover,
+  .sound-tiles .row:hover,
+  .along-sounds .row:hover {
+    background-color: color-mix(in srgb, var(--touch) 44%, transparent);
+  }
+  .which-song:hover {
+    border-color: var(--quiet);
+  }
+}
 
 /* ---------------------------------------------------------------- neck and keys */
+/* Playable instrument dock grounded with a warm walnut-and-anodized console trim line. */
 .surface {
   display: flex;
   flex: none;
   flex-direction: column;
   height: var(--surface);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--low) 62%, var(--walnut)) 0%,
+    color-mix(in srgb, var(--low) 88%, transparent) 100%
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--walnut-edge) 55%, var(--hair));
 }
 .surface-bar {
   position: relative;
@@ -837,6 +899,27 @@
 .mobile-macro-fader {
   height: var(--tap);
   min-width: 0;
+}
+/* Recessed horizontal fader tracks for phone macro sliders matching the desktop console strip. */
+.mobile-macro-fader .fader.horizontal::after {
+  position: absolute;
+  z-index: 0;
+  top: calc(50% - 3px);
+  right: var(--end);
+  left: var(--end);
+  height: 6px;
+  border-radius: 3px;
+  background: var(--chassis-well);
+  box-shadow: var(--chassis-recess);
+  pointer-events: none;
+  content: '';
+}
+.mobile-macro-fader .fader > * {
+  z-index: 1;
+}
+.mobile-macro-fader .fader:not([data-off]) .fader-handle {
+  background: linear-gradient(90deg, var(--ivory) 0%, var(--choice) 100%);
+  box-shadow: 0 1px 5px color-mix(in srgb, var(--chassis-well) 74%, transparent);
 }
 .mobile-macro-value {
   display: inline-flex;

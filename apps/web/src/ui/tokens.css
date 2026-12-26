@@ -37,19 +37,73 @@
   --string-6: #f0685b;
   --string-0: var(--quiet);
 
-  --enamel: linear-gradient(var(--top), var(--low)) fixed;
+  /* Studio hardware undertones: satin walnut console cheeks, brushed anodized slate, recessed chassis wells, and brass trim. */
+  --walnut: #2b211a;
+  --walnut-edge: #423124;
+  --anodized: #262e2c;
+  --anodized-hi: #343f3c;
+  --chassis-well: #111515;
+  --brass: #d4a65a;
+
+  /* Agentic collaborator palette (AskPanel only): cool slate elevation, hairline border, and restrained signal-cyan. */
+  --ai-surface: #182022;
+  --ai-surface-deep: #13191b;
+  --ai-signal: #6bd3c8;
+  --ai-hair: #354749;
+
+  /* Layered studio surfaces built from color-mix so sheets and overlays share one continuous brushed-metal & walnut room. */
+  --enamel:
+    radial-gradient(115% 52% at 50% 0%, color-mix(in srgb, var(--anodized-hi) 26%, transparent), transparent 68%) fixed,
+    radial-gradient(88% 52% at 14% 100%, color-mix(in srgb, var(--walnut) 34%, transparent), transparent 62%) fixed,
+    radial-gradient(84% 48% at 86% 100%, color-mix(in srgb, var(--walnut) 26%, transparent), transparent 60%) fixed,
+    linear-gradient(180deg, var(--top) 0%, var(--ground) 54%, var(--low) 100%) fixed;
+  --console-bar:
+    linear-gradient(180deg, color-mix(in srgb, var(--anodized-hi) 28%, var(--top)) 0%, color-mix(in srgb, var(--ground) 90%, var(--walnut)) 100%);
+  --chassis-face:
+    linear-gradient(168deg, color-mix(in srgb, var(--anodized-hi) 38%, var(--top)) 0%, color-mix(in srgb, var(--anodized) 86%, var(--ground)) 48%, color-mix(in srgb, var(--low) 92%, var(--walnut)) 100%);
+  --chassis-face-on:
+    radial-gradient(95% 75% at 18% 92%, color-mix(in srgb, var(--halo) 14%, transparent), transparent 62%),
+    linear-gradient(168deg, color-mix(in srgb, var(--anodized-hi) 46%, var(--top)) 0%, color-mix(in srgb, var(--anodized) 82%, var(--walnut)) 52%, color-mix(in srgb, var(--low) 88%, var(--walnut)) 100%);
+  --chassis-bevel:
+    inset 0 1px 0 color-mix(in srgb, var(--ivory) 10%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--chassis-well) 72%, transparent),
+    0 6px 16px color-mix(in srgb, var(--chassis-well) 46%, transparent);
+  --chassis-recess:
+    inset 0 2px 5px color-mix(in srgb, var(--chassis-well) 78%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--chassis-well) 85%, transparent),
+    0 1px 0 color-mix(in srgb, var(--ivory) 7%, transparent);
+  --walnut-sheen: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--walnut-edge) 55%, var(--hair)) 0%,
+    color-mix(in srgb, var(--brass) 26%, var(--hair)) 50%,
+    color-mix(in srgb, var(--walnut-edge) 55%, var(--hair)) 100%
+  );
   --glow: radial-gradient(
     closest-side,
-    color-mix(in srgb, var(--halo) 50%, transparent),
-    color-mix(in srgb, var(--halo) 16%, transparent) 45%,
+    color-mix(in srgb, var(--halo) 54%, transparent),
+    color-mix(in srgb, var(--halo) 18%, transparent) 46%,
     transparent
   );
-  --shadow: 0 10px 28px rgb(8 11 10 / 0.55);
+  --jewel-glow:
+    0 0 6px color-mix(in srgb, var(--lamp) 84%, transparent),
+    0 2px 14px color-mix(in srgb, var(--halo) 52%, transparent),
+    0 4px 22px color-mix(in srgb, var(--halo) 24%, transparent);
+  --shadow: 0 12px 30px color-mix(in srgb, var(--chassis-well) 72%, transparent);
+
+  /* AskPanel dedicated elevation and quiet luminous signal indicator. */
+  --ai-panel-bg:
+    radial-gradient(115% 42% at 100% 0%, color-mix(in srgb, var(--ai-signal) 9%, transparent), transparent 64%),
+    radial-gradient(90% 38% at 0% 100%, color-mix(in srgb, var(--halo) 5%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--ai-surface) 0%, var(--ai-surface-deep) 100%);
+  --ai-glow:
+    0 0 8px color-mix(in srgb, var(--ai-signal) 56%, transparent),
+    0 2px 14px color-mix(in srgb, var(--ai-signal) 24%, transparent);
 
   /* ---------------------------------------------------------------- type */
-  /* Barlow is read, Barlow Semi Condensed is touched. SemiBold only for what sounds at this moment. */
+  /* Barlow is read, Barlow Semi Condensed is touched. SemiBold only for what sounds at this moment. Monospace only for identifiers. */
   --read: 'Barlow', 'Segoe UI', sans-serif;
   --hand: 'Barlow Semi Condensed', 'Barlow', 'Segoe UI', sans-serif;
+  --mono: 'SF Mono', ui-monospace, 'Cascadia Mono', 'Menlo', monospace;
 
   --size-name: 104px;
   --type-bar: 500 54px/1 var(--hand);

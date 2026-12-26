@@ -7,6 +7,8 @@
   --between: 40px;
   --share: calc((100cqw - var(--edge) - var(--margin) - 6 * var(--between)) / 14.75);
   position: relative;
+  /* Keeps unit chassis plates strictly behind knobs, valves, and signal lines. */
+  isolation: isolate;
   display: grid;
   flex: 1;
   grid-template-columns:
@@ -26,6 +28,67 @@
   align-content: end;
   row-gap: 6px;
   min-width: 0;
+}
+/* Tactile UAFX brushed-aluminum pedal chassis bevels and recessed shadows without altering control geometry. */
+.board-unit::before {
+  position: absolute;
+  z-index: -1;
+  inset: -8px calc(-0.3 * var(--between)) -4px;
+  border-radius: 12px;
+  background: var(--chassis-face-on);
+  box-shadow: var(--chassis-bevel);
+  pointer-events: none;
+  content: '';
+  transition: background var(--fade), box-shadow var(--fade), opacity var(--fade);
+}
+.board-unit[data-off]::before {
+  background: color-mix(in srgb, var(--low) 90%, var(--ground));
+  box-shadow: var(--chassis-recess);
+  opacity: 0.78;
+}
+/* Amplifier unit carries warm walnut-and-anodized studio housing with subtle tube warmth behind the valves. */
+.board-unit[data-unit='amp']:not([data-off])::before {
+  background:
+    radial-gradient(64% 72% at 16% 52%, color-mix(in srgb, var(--halo) 22%, transparent), transparent 68%),
+    radial-gradient(80% 60% at 18% 92%, color-mix(in srgb, var(--lamp) 12%, transparent), transparent 62%),
+    linear-gradient(
+      168deg,
+      color-mix(in srgb, var(--walnut-edge) 55%, var(--anodized-hi)) 0%,
+      color-mix(in srgb, var(--anodized) 74%, var(--walnut)) 48%,
+      color-mix(in srgb, var(--low) 84%, var(--walnut)) 100%
+    );
+}
+/* Recessed empty slot on the signal rail awaiting a dirt or motion pedal. */
+.board-empty-place::before {
+  position: absolute;
+  z-index: -1;
+  inset: -8px calc(-0.3 * var(--between)) -4px;
+  border: 1px dashed color-mix(in srgb, var(--hair) 62%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--chassis-well) 36%, transparent);
+  pointer-events: none;
+  content: '';
+}
+/* Recessed anodized dial wells behind rotary knobs so pots read as physical hardware. */
+.board .knob-dial {
+  background: radial-gradient(
+    circle at 50% 34%,
+    color-mix(in srgb, var(--anodized-hi) 46%, var(--body)) 0%,
+    color-mix(in srgb, var(--chassis-well) 92%, var(--low)) 100%
+  );
+  box-shadow: var(--chassis-recess);
+}
+.board .knob[data-off] .knob-dial {
+  background: color-mix(in srgb, var(--chassis-well) 82%, var(--low));
+  opacity: 0.82;
+}
+/* Faceted amber jewel-lamp pilot glow and machined chrome stomp ring on active pedalboard footswitches. */
+.board .footswitch .lamp[data-lit] {
+  background: radial-gradient(circle at 36% 32%, var(--ivory) 0%, var(--lamp) 48%, var(--halo) 100%);
+  box-shadow: var(--jewel-glow);
+}
+.board .footswitch[aria-checked='true'] .footswitch-ring {
+  filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--chassis-well) 82%, transparent));
 }
 .board-unit-name {
   align-self: end;
@@ -130,6 +193,15 @@
   height: 39.75px;
   border: 1.75px solid var(--ivory);
   border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, color-mix(in srgb, var(--anodized-hi) 60%, var(--body)), var(--chassis-well));
+  box-shadow: var(--chassis-bevel);
+}
+@media (hover: hover) {
+  .board-hear-it:hover,
+  .board .footswitch:hover,
+  .board-unit-kind.button:hover {
+    background-color: color-mix(in srgb, var(--touch) 44%, transparent);
+  }
 }
 .board-hear-it .icon {
   width: 20px;
@@ -234,6 +306,10 @@
   /* What light does to metal and glass. */
   --hot: color-mix(in srgb, var(--lamp), var(--halo) 25%);
 }
+/* Warm amber tube radiance cast onto the anodized amplifier faceplate proportional to drive heat. */
+.board-unit[data-unit='amp']:not([data-off]) .board-valves {
+  filter: drop-shadow(0 3px 12px color-mix(in srgb, var(--halo) calc(var(--heat) * 48%), transparent));
+}
 .board-valves stop {
   stop-color: var(--halo);
 }
@@ -310,6 +386,10 @@
   .board-empty-place {
     grid-template-rows: 46px minmax(72px, 84px) var(--tap-large);
     row-gap: 4px;
+  }
+  .board-unit::before,
+  .board-empty-place::before {
+    top: -2px;
   }
   .board-unit-kind.button {
     height: var(--tap);
@@ -442,6 +522,11 @@
     padding-top: 4px;
     scroll-snap-align: start;
     scroll-snap-stop: always;
+  }
+  /* Keep mobile stompbox chassis plates comfortably inset inside the horizontal snap rail. */
+  .board-unit::before,
+  .board-empty-place::before {
+    inset: 2px -4px 2px -4px;
   }
   /* Amp unit uses flexible vertical flow so future Cabinet + Mic selectors stack cleanly without overlapping knobs. */
   .board-unit[data-unit='amp'] {

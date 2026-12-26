@@ -108,16 +108,23 @@ describe('the connection', () => {
     expect(inputs.link.state).toBe('connected');
   });
 
-  test('names the likely culprits when the port is taken, and recovers', async () => {
+  test('explains how to free a busy controller port generically, and recovers', async () => {
     const guitar = new FakeInput('j', 'Jamstik MIDI OUT');
     guitar.busy = true;
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { inputs } = await connect(new FakeMidi(guitar));
     expect(inputs.link.state).toBe('busy');
-    expect(inputs.link.message).toMatch(/LOON.*Jamstik Creator.*Roadie desktop app/);
+    expect(inputs.link.message).toMatch(/in use by another program.*Roadie desktop app.*MIDI controller/);
     guitar.busy = false;
     await inputs.connect();
     expect(inputs.link.state).toBe('connected');
+  });
+
+  test('reports unsupported browsers generically for keyboards and MIDI guitars', () => {
+    vi.stubGlobal('navigator', {});
+    const inputs = new MidiInputs({ message: () => {}, lost: () => {}, change: () => {} });
+    expect(inputs.link.state).toBe('unsupported');
+    expect(inputs.link.message).toMatch(/MIDI controllers.*keyboards or MIDI guitars/);
   });
 
   test('a Jamstik that Chrome lists but could not open counts as busy', async () => {
