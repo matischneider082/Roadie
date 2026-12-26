@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Session room · Roadie</title
+  ><link rel="stylesheet" href="room.css" />
+  <header>
+    <strong>ROADIE</strong><span>SESSION ROOM</span
+    ><a href="/" target="_blank" rel="noopener">Open studio ↗</a>
+  </header>
+  <main>
+    <section>
+      <h1>Talk through a take</h1>
+      <p id="status" role="status">Checking sign-in…</p>
+      <a id="login" hidden href="/oauth2/start?rd=/room/">Sign in, then reopen your invitation</a>
+      <div class="row">
+        <button id="join" disabled>Join room</button><button id="invite" disabled>Copy private invite</button
+        ><button id="leave" disabled>Leave</button>
+      </div>
+      <p>
+        Two people per room. Only share with someone you trust. Direct connections can reveal network
+        addresses. Calls end after an hour.
+      </p>
+      <div id="videos">
+        <video id="remote" autoplay playsinline controls></video
+        ><video id="local" autoplay muted playsinline></video>
+      </div>
+      <div class="row">
+        <button id="mic" disabled>Start mic</button><button id="cam" disabled>Start camera</button
+        ><label><input type="checkbox" id="music" />Music mode · headphones only</label>
+      </div>
+      <p>
+        Use the studio for timing. Calls are for talkback and demonstrations. Music mode requests unprocessed
+        audio on the next mic start.
+      </p>
+      <div id="messages" role="log"></div>
+      <form id="chat">
+        <input
+          id="text"
+          required
+          maxlength="1500"
+          placeholder="Message your bandmate"
+          aria-label="Message"
+        /><button id="send" disabled>Send</button>
+      </form>
+    </section>
+    <section>
+      <h2>Studio coach</h2>
+      <p>
+        Private to you. Your question and recent coaching context go to the chosen provider. The coach cannot
+        hear the mix or see the call.
+      </p>
+      <div class="row">
+        <select id="role" aria-label="Role"></select
+        ><select id="provider" aria-label="Provider"></select>
+      </div>
+      <div id="history" role="log"></div>
+      <form id="ask">
+        <textarea
+          id="question"
+          required
+          maxlength="2000"
+          placeholder="My pad masks the vocal in the chorus. What should I try first?"
+          aria-label="Question"
+        ></textarea>
+        <div class="row">
+          <button id="submit" disabled>Ask coach</button><button type="button" id="clear">Clear</button>
+        </div>
+      </form>
+      <p>
+        Dictation sends up to 25 seconds of microphone audio to OpenAI for transcription. Review before
+        asking. Read aloud sends the reply to OpenAI and plays an AI-generated voice.
+      </p>
+      <div class="row">
+        <button id="dictate" disabled>Dictate</button><button id="speak" disabled>Read aloud</button>
+      </div>
+      <audio controls hidden id="voice"></audio>
+      <p id="notice" role="status"></p>
+    </section>
+    <section class="ref">
+      <h2>Reference track</h2>
+      <p>
+        Paste a Spotify, Apple Music or YouTube link. Loading contacts that platform. Playback stays outside
+        the recording. Match levels by ear before comparing.
+      </p>
+      <form id="reference">
+        <input type="url" required id="url" aria-label="Track link" placeholder="https://…" /><button>
+          Load player
+        </button>
+      </form>
+      <p id="problem" role="status"></p>
+      <div id="player"></div>
+    </section>
+  </main>
+  <script type="module" src="room.mjs"></script>
+</html>

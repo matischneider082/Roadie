@@ -1,0 +1,5 @@
+fastapi>=0.115.12,<1
+uvicorn[standard]>=0.35,<1
+instructor[anthropic]==1.17.0
+openai>=2,<3
+pydantic>=2.10,<3

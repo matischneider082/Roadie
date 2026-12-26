@@ -1,10 +1,45 @@
 # TLS terminates at the existing trusted ingress. No public ports here.
 :8080 {
-  header {
+  @isolated not path /room/*
+  header @isolated {
     Cross-Origin-Opener-Policy same-origin
     Cross-Origin-Embedder-Policy require-corp
     X-Content-Type-Options nosniff
     Referrer-Policy no-referrer
+  }
+  @private path /room/options /room/ai/* /room/connect/*
+  handle @private {
+    route {
+      request_header -X-Auth-Request-*
+      request_header -Authorization
+      request_body {
+        max_size 2MB
+      }
+      forward_auth identity:4180 {
+        uri /oauth2/auth
+        header_up X-Forwarded-Proto https
+        copy_headers X-Auth-Request-User
+      }
+      reverse_proxy room:8080 {
+        header_up -Cookie
+      }
+    }
+  }
+  @roomStatic {
+    path /room/*
+    not path /room/options /room/ai/* /room/connect/*
+  }
+  handle @roomStatic {
+    uri strip_prefix /room
+    header {
+      Cache-Control no-store
+      X-Content-Type-Options nosniff
+      Referrer-Policy strict-origin-when-cross-origin
+      Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+      Content-Security-Policy "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self'; connect-src 'self' wss://{host}; media-src 'self' blob:; frame-src https://open.spotify.com https://embed.music.apple.com https://www.youtube-nocookie.com; form-action 'none'"
+    }
+    root * /reference-room
+    file_server
   }
   handle /api/* {
     route {
