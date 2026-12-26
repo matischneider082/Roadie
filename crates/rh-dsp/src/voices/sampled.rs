@@ -7,6 +7,8 @@
 //! * **Letting go** rings out in two stages, a quick damping and a faint rest, and plays the release
 //!   recording (dampers, key, room) as loud as the note still was.
 //! * **Striking a ringing string again** lets the old note blend into the new one.
+//! * **Sympathetic strings** answer held piano keys, ring together under the pedal and stay free on a harp.
+//! * **Expression** changes the brightness of a sustained sound along its recorded velocity curve.
 //! * **A phrase on a mono sound** goes on with the body of the next recording, cross-faded and lined
 //!   up with the wave that is playing, instead of attacking every note. On a bow or a wind, notes picked
 //!   one after the other are a phrase too: between two of them a string is silent for a moment, which
@@ -23,12 +25,13 @@ mod colour;
 mod map;
 mod reader;
 mod stand_in;
+mod sympathy;
 #[cfg(test)]
 mod tests;
 
 use super::{grand::SILENCE, make_bank};
 use crate::{
-    bank::{key_hz, Bank, Poly, VoiceCore, VoiceMods},
+    bank::{key_hz, Bank, Body, Poly, VoiceCore, VoiceMods},
     samples::{Part, SampleSet, Zone},
     MAX_BLOCK,
 };
@@ -41,8 +44,10 @@ use std::sync::{
     atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering::Relaxed},
     Arc,
 };
+use sympathy::{Strings, Sympathy};
 
-const POLYPHONY: usize = 24;
+/// Leave room for overlapping releases and long runs under the piano pedal.
+const POLYPHONY: usize = 48;
 const TICK: usize = 32;
 /// Notes of one phrase that can overlap while they cross-fade.
 const OVERLAP: usize = 3;
@@ -102,7 +107,7 @@ struct Gap {
 }
 
 impl Sampler {
-    /// Allocates; call off the audio thread.
+    /// Prepare the recordings and shared string settings off the audio thread to avoid playback allocations.
     pub fn new(
         sample_rate: f32,
         set: Arc<SampleSet>,
@@ -115,10 +120,13 @@ impl Sampler {
         let mut notes = set.zones.iter().filter(|z| z.part == Part::Note);
         let breathes = play.mono && notes.all(|z| z.looped.is_some() && z.fall == 0.0);
         let spare = drums.then(|| make_bank(sample_rate, &stand_in_for(&set.info, sound), play));
+        // Resolve the instrument's response once so voices need only read it during playback.
         let score = Score {
             map: map.clone(),
             bench: bench.clone(),
             habit: Habit::of(&set),
+            sympathy: sympathy::of(&set),
+            air: air(set.info.category),
             stereo: set.zones.iter().any(|z| z.channels == 2),
             quiet_noise: set.zones.iter().all(|z| z.part != Part::Noise),
             softness: unit(sound.softness),
@@ -433,6 +441,15 @@ impl Habit {
     }
 }
 
+/// Let expression shape sustained sounds fully, organ and bellows partly, and struck notes only in level.
+fn air(category: Category) -> f32 {
+    match category {
+        Category::Pads | Category::Leads => 1.0,
+        Category::Organ => 0.6,
+        _ => 0.0,
+    }
+}
+
 /// Everything about the instrument a voice needs to play a note.
 #[derive(Clone)]
 pub struct Score {
@@ -440,6 +457,10 @@ pub struct Score {
     map: Arc<Map>,
     bench: Arc<Bench>,
     habit: Habit,
+    /// Settings for the shared strings, absent when the recording needs no sympathetic resonance.
+    sympathy: Option<Strings>,
+    /// Share of the recorded brightness change that follows per-note expression.
+    air: f32,
     stereo: bool,
     /// The instrument has no recordings of its noises, so the attack itself is shaped instead.
     quiet_noise: bool,
@@ -589,6 +610,11 @@ pub struct SampledVoice {
 impl VoiceCore for SampledVoice {
     type Params = Score;
 
+    /// Give the bank one set of sympathetic strings so all its notes can excite each other.
+    fn body(score: &Score, sample_rate: f32) -> Option<Box<dyn Body>> {
+        Some(Box::new(Sympathy::new(score.sympathy?, sample_rate)))
+    }
+
     fn new(sample_rate: f32) -> Self {
         // Built here, so that the audio thread never has to.
         Kernels::shared();
@@ -651,6 +677,7 @@ impl VoiceCore for SampledVoice {
         self.let_go(score, mods.sustain);
     }
 
+    /// Read pitch and expression at note-relative ticks so filter updates follow the recording.
     fn render(&mut self, score: &Score, mods: &VoiceMods, l: &mut [f32], r: &mut [f32]) -> bool {
         let n = l.len().min(r.len()).min(MAX_BLOCK);
         l.fill(0.0);
@@ -658,8 +685,10 @@ impl VoiceCore for SampledVoice {
         let mut at = 0;
         while at < n {
             if self.until_tick == 0 {
+                // Preserve the pitch calculation's rounding when interpolating expression alongside it.
                 let key = mods.key + (mods.key_end - mods.key) * at as f32 / n as f32;
-                if !self.tick(score, mods, sane_key(key)) {
+                let along = at as f32 / n as f32;
+                if !self.tick(score, mods, sane_key(key), mods.expr_at(along)) {
                     return false;
                 }
                 self.until_tick = TICK;
@@ -733,9 +762,8 @@ impl SampledVoice {
         self.key >= score.habit.undamped_from
     }
 
-    /// Everything that moves is worked out here, once every [`TICK`] frames. False when the note is
-    /// over.
-    fn tick(&mut self, score: &Score, mods: &VoiceMods, key: f32) -> bool {
+    /// Update levels, filters and readers together every [`TICK`] frames and stop when the note ends.
+    fn tick(&mut self, score: &Score, mods: &VoiceMods, key: f32, expr: f32) -> bool {
         let secs = TICK as f32 / self.sr;
         let lifted = score.bench.lifted.load(Relaxed);
         if lifted {
@@ -767,7 +795,7 @@ impl SampledVoice {
         if ringing < SILENCE {
             self.notes = Default::default();
         }
-        self.shape(score, mods.tone, key, secs);
+        self.shape(score, mods.tone, expr, key, secs);
         let warmth = gain(3.5 * (1.0 - 2.0 * mods.tone));
         let level = ringing * self.swelling(score) * warmth;
         let first = self.age == 0;
@@ -819,15 +847,29 @@ impl SampledVoice {
         x * x * (3.0 - 2.0 * x)
     }
 
-    /// Aim the filters. At low Tone the body gets dark but the first moment stays open, as with a
-    /// felted hammer or a thumb on the string.
-    fn shape(&mut self, score: &Score, tone: f32, key: f32, secs: f32) {
+    /// How much darker than at full expression, in dB, following the instrument's measured brightness curve.
+    fn opened(&self, score: &Score, expr: f32) -> f32 {
+        if score.air == 0.0 || expr >= 1.0 {
+            return 0.0;
+        }
+        // Compare two touches on the same key without switching recordings mid-note.
+        let layers = score
+            .map
+            .layers(Part::Note, score.lookup(Part::Note, self.key));
+        let felt = self.touch(score);
+        let lost = aim(layers, felt * expr).brightness - aim(layers, felt).brightness;
+        score.air * lost.clamp(-24.0, 0.0)
+    }
+
+    /// Shape the sustained tone with expression while keeping the first moment open at low Tone.
+    fn shape(&mut self, score: &Score, tone: f32, expr: f32, key: f32, secs: f32) {
         let time = self.age as f32 / self.sr;
         let bright = 2.0 * tone - 1.0;
         let mut tilt = self.tilt_db + bright * if bright > 0.0 { 10.0 } else { 6.0 };
         if score.quiet_noise {
             tilt += 10.0 * (score.noise - 0.5) * (-time / 0.02).exp();
         }
+        tilt += self.opened(score, expr);
         self.tilt_db += (self.tilt_goal - self.tilt_db) * (1.0 - (-secs / 0.03).exp());
         let first = self.age == 0;
         self.colour

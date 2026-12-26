@@ -1,0 +1,46 @@
+{
+  "id": "clarinet",
+  "name": "Concert clarinet",
+  "category": "leads",
+  "blurb": "A wooden concert clarinet with three dynamic layers: dark and hollow in the low chalumeau register, clear and singing above. For jazz, klezmer, ballads and chamber leads.",
+  "author": "Sam Gossner and Simon Dalzell, Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VSCO-2-CE",
+  "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html",
+  "sources": [
+    {
+      "github": "sgossner/VSCO-2-CE",
+      "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+      "files": "Woodwinds/Clarinet/susLong/DCClar_susLong_*.wav"
+    }
+  ],
+  "leaveOut": ["_F#5_"],
+  "maps": [
+    {
+      "files": "Clarinet/susLong/DCClar_susLong_(?<note>[A-G]#?\\d)_(?<layer>v[123])_rr1_sum\\.wav$",
+      "layers": ["v1", "v2", "v3"],
+      "splits": [46, 90],
+      "octave": 1
+    }
+  ],
+  "sound": {
+    "even": 0.95,
+    "rangeDb": 12,
+    "lean": 0.5,
+    "evenTone": 0.5,
+    "saveBits": true,
+    "held": {
+      "settleSecs": 0.06,
+      "riseSecs": 0.015,
+      "calm": 0.65,
+      "width": 0.5,
+      "evenPartials": 0.55,
+      "lowCut": 0.7,
+      "loopSecs": [1.5, 4.0],
+      "fadeSecs": 0.25
+    }
+  },
+  "releaseSecs": 0.4,
+  "keys": [48, 86],
+  "sizeMb": 25
+}

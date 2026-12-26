@@ -69,7 +69,7 @@ Above the sliders in the Play view, switch from **Sounds** to **Pedalboard** (or
 
 | Footswitch | Unit | Choices | Knobs & controls |
 |---|---|---|---|
-| | **Instrument** | 19 recorded instruments, modelled voices (including plucked guitars with 9 pickup modes and palm mute), drum kits, or **Your guitar** (desktop app) | Tone, Sustain (or Gain, Gate for **Your guitar**), **Hear it** |
+| | **Instrument** | 45 recorded instruments, modelled voices (including plucked guitars with 9 pickup modes and palm mute), drum kits, or **Your guitar** (desktop app) | Tone, Sustain (or Gain, Gate for **Your guitar**), **Hear it** |
 | 1 | **Leveler** | 3 compressors: **Optical**, **FET**, **Stomp** | **Gate** (stereo input noise gate, active even when Leveler is off), **Amount** |
 | 2 | **Dirt** | 7 drive pedals: **Overdrive**, **Distortion**, **Fuzz**, **Boost**, **Clear drive**, **Ratchet**, **Octave fuzz** (or empty: **Add dirt**) | Amount, Tone |
 | 3 | **Amp** | Mix-and-match **Amp** (18 modelled heads or **No amp**), **Cab** (16 choices), **Mic** (6 placements), **Mod** (**Stock**, **Boost**, **Hot rod** on modelled heads), plus **Info** (`About rig` in the browser app) | Gain, Bass, Middle, Treble |
@@ -130,7 +130,7 @@ When the pedalboard is closed, a brief notice confirms any toggle (such as "Echo
 
 ### Another instrument
 
-Tap the **Instrument** header on the first unit to swap the sound source while keeping the entire pedalboard chain behind it. Choose among the 19 recorded instruments, the modelled pianos, organs, synths and plucked guitars, drum kits on drum tracks, or **Your guitar** ([live audio input](real-guitar.md)) in the desktop app.
+Tap the **Instrument** header on the first unit to swap the sound source while keeping the entire pedalboard chain behind it. Choose among the 45 recorded instruments, the modelled pianos, organs, synths and plucked guitars, drum kits on drum tracks, or **Your guitar** ([live audio input](real-guitar.md)) in the desktop app.
 
 ## The 3D showroom and Profile Studio
 

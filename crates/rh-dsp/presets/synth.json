@@ -84,5 +84,58 @@
     "macros": [0.52, 0.12, 0, 0.45, 0.2, 0.5],
     "play": { "mono": true, "glideMs": 60, "velocityCurve": 0.6, "expression": 0.5 },
     "gainDb": 1.6
+  },
+
+  {
+    "id": "copper-poly-brass",
+    "name": "Copper Poly Brass",
+    "category": "pads",
+    "blurb": "Detuned brass opens from a soft glow to a bright swell.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.66, "spread": 0.57, "sub": 0.13, "noise": 0.012, "cutoff": 0.42, "resonance": 0.16, "envAmount": 0.27, "attackMs": 115, "decayMs": 950, "sustain": 0.74, "releaseMs": 840, "vibrato": 0.1 }, "level": 0.76, "transpose": 0, "pan": -0.2 },
+      { "voice": { "type": "synth", "shape": 0.82, "spread": 0.72, "sub": 0.06, "noise": 0.015, "cutoff": 0.38, "resonance": 0.12, "envAmount": 0.23, "attackMs": 205, "decayMs": 1550, "sustain": 0.77, "releaseMs": 1160, "vibrato": 0.19 }, "level": 0.54, "transpose": 0, "pan": 0.24 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "comp": "optical", "spaceKind": "hall", "low": -0.03, "mid": 0.08, "midHz": 710, "high": 0.05, "squash": 0.14, "room": 0.22, "width": 0.66 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.52, 0.18, 0.18, 0.34, 0, 0.56],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.71, "expression": 0.7 },
+    "gainDb": -2.4
+  },
+
+  {
+    "id": "velvet-prism-pad",
+    "name": "Velvet Prism Pad",
+    "category": "pads",
+    "blurb": "Glassy overtones dissolve into a wide, slowly moving pad.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.6, "spread": 0.62, "sub": 0.08, "noise": 0.018, "cutoff": 0.41, "resonance": 0.08, "envAmount": 0.14, "attackMs": 310, "decayMs": 1800, "sustain": 0.8, "releaseMs": 1750, "vibrato": 0.14 }, "level": 0.8, "transpose": 0, "pan": -0.16 },
+      { "voice": { "type": "synth", "shape": 0.08, "spread": 0.46, "sub": 0, "noise": 0.008, "cutoff": 0.64, "resonance": 0.06, "envAmount": 0.17, "attackMs": 130, "decayMs": 2400, "sustain": 0.55, "releaseMs": 2100, "vibrato": 0.2, "glass": 0.52, "glassRatio": 3 }, "level": 0.43, "transpose": 12, "pan": 0.2 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "comp": "optical", "spaceKind": "hall", "low": -0.04, "mid": -0.07, "midHz": 480, "high": 0.08, "squash": 0.13, "room": 0.34, "width": 0.72 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.53, 0.1, 0.26, 0.5, 0, 0.58],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.68, "expression": 0.7 },
+    "gainDb": -1.2
+  },
+
+  {
+    "id": "amber-solo-lead",
+    "name": "Amber Solo Lead",
+    "category": "leads",
+    "blurb": "A rounded lead with a short glide and fading tape echoes.",
+    "layers": [
+      { "voice": { "type": "synth", "shape": 0.73, "spread": 0.26, "sub": 0.32, "noise": 0.012, "cutoff": 0.39, "resonance": 0.28, "envAmount": 0.37, "attackMs": 12, "decayMs": 510, "sustain": 0.76, "releaseMs": 290, "vibrato": 0.19 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "comp": "optical", "echoKind": "tape", "spaceKind": "plate", "low": 0.03, "mid": 0.13, "midHz": 870, "high": 0.05, "squash": 0.23, "room": 0.14, "width": 0.56 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.53, 0.31, 0.13, 0.19, 0.24, 0.52],
+    "play": { "mono": true, "glideMs": 67, "velocityCurve": 0.66, "expression": 0.7 },
+    "gainDb": 1.2
   }
 ]

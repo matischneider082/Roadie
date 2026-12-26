@@ -1,0 +1,56 @@
+{
+  "id": "concert-grand",
+  "name": "Concert grand",
+  "category": "keys",
+  "blurb": "A concert grand recorded close over the strings, with full-range clarity and damper releases. For solo piano, ballads and bright studio chords.",
+  "author": "Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VCSL",
+  "credit": "Steinway B grand piano from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited.",
+  "sources": [
+    {
+      "github": "sgossner/VCSL",
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "files": [
+        "Chordophones/Zithers/Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_*.wav",
+        "Chordophones/Zithers/Grand Piano, Steinway B/Rel/JHPiano_NoSusRel_Close_*_vl3_rr1.wav"
+      ]
+    }
+  ],
+  "leaveOut": ["_F#1_vl2", "_F#1_vl3", "_A#6_", "_G#6_", "_G#7_vl3", "_G#7_vl4"],
+  "maps": [
+    {
+      "files": "NoSus/JHPiano_NoSus_Close_(?<note>[A-G]#?\\d)_vl(?<layer>[234])_rr1\\.wav$",
+      "layers": ["2", "3", "4"],
+      "splits": [52, 92],
+      "keys": [21, 108],
+      "every": 2
+    },
+    {
+      "files": "Rel/JHPiano_NoSusRel_Close_(?<note>[A-G]#?\\d)_vl3_rr1\\.wav$",
+      "part": "release",
+      "keys": [21, 90],
+      "every": 3,
+      "gainDb": -14
+    }
+  ],
+  "keys": [21, 108],
+  "sound": {
+    "longestSecs": 12,
+    "rangeDb": 18,
+    "lean": 0.2,
+    "even": 1,
+    "evenReach": 10,
+    "evenTone": 0.5,
+    "evenRing": 0.8,
+    "attackDb": 24,
+    "quietBelow": true,
+    "saveBits": true,
+    "balance": 0.75,
+    "width": 0.65,
+    "tone": [{ "kind": "lowCut", "hz": 28 }]
+  },
+  "releaseSecs": 0.34,
+  "undampedFrom": 90,
+  "sizeMb": 55
+}

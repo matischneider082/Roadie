@@ -1,0 +1,48 @@
+{
+  "id": "jazz-bass",
+  "name": "Fingerstyle electric bass",
+  "category": "bass",
+  "blurb": "A direct-input roundwound electric bass with four fingerstyle dynamics and four variations of each note. Play lightly for rounded walking lines or dig in for a growl.",
+  "author": "Karoryfer Samples",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sfzinstruments/karoryfer.growlybass",
+  "credit": "Growlybass by Karoryfer Samples (https://github.com/sfzinstruments/karoryfer.growlybass), CC0 1.0. Edited and re-encoded.",
+  "sources": [
+    {
+      "github": "sfzinstruments/karoryfer.growlybass",
+      "commit": "4f483268fc66b5a6d5781d421c0d11b8d08d3fc6",
+      "files": ["sustain/*.wav", "release/*.wav"]
+    }
+  ],
+  "maps": [
+    {
+      "files": "sustain/(?<note>[a-g]b?\\d)_(?<layer>pp|p|f|ff)_rr(?<round>[1-4])\\.wav$",
+      "layers": ["pp", "p", "f", "ff"],
+      "splits": [46, 80, 106],
+      "octave": -1
+    },
+    {
+      "files": "release/(?<note>[a-g]b?\\d)_rel_rr(?<round>[1-5])\\.wav$",
+      "part": "release",
+      "octave": -1,
+      "gainDb": -22
+    }
+  ],
+  "keys": [24, 65],
+  "sound": {
+    "gainDb": -9.6,
+    "channels": "mono",
+    "longestSecs": 7,
+    "quietBelow": true,
+    "attackDb": 24,
+    "even": 0.95,
+    "lean": 0,
+    "rangeDb": 12,
+    "evenTone": 0.7,
+    "evenRing": 0.75,
+    "saveBits": true,
+    "rate": 44100
+  },
+  "releaseSecs": 0.22,
+  "sizeMb": 68
+}

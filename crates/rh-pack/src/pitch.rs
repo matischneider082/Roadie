@@ -182,7 +182,13 @@ fn coarse(x: &[f32], rate: f32, near: f32) -> Option<f64> {
     );
     // Further away the same error is larger, so look a few periods ahead.
     let times = ((x.len() / 3) as f64 / period).clamp(1.0, 6.0) as usize;
-    let window = x.len().checked_sub(high * times + 2)?.min(12_000);
+    // Reserve enough tail samples for the maximum lag searched around `high * times`.
+    let reach = times + 1;
+    let max_lag = high.saturating_mul(times).saturating_add(reach);
+    let window = x.len().checked_sub(max_lag)?.min(12_000);
+    if window == 0 {
+        return None;
+    }
     let alike = |lag: usize| -> f64 {
         let (mut both, mut power) = (0.0, 1e-12);
         for i in 0..window {
@@ -194,7 +200,6 @@ fn coarse(x: &[f32], rate: f32, near: f32) -> Option<f64> {
     };
     let single = (low..=high).max_by(|a, b| alike(*a).total_cmp(&alike(*b)))?;
     let around = single * times;
-    let reach = times + 1;
     let best = (around.saturating_sub(reach)..=around + reach)
         .max_by(|a, b| alike(*a).total_cmp(&alike(*b)))?;
     Some(rate as f64 * times as f64 / best as f64)
@@ -326,5 +331,18 @@ mod tests {
         assert_eq!(guess(&[0.0; 40_000], 44_100.0), None);
         assert_eq!(guess(&[0.1; 10], 44_100.0), None);
         assert_eq!(exact(&[0.1; 10], 44_100.0, 60.0), None);
+    }
+
+    // Verify coarse pitch search never reads past the slice when single lag hits `high`.
+    #[test]
+    fn coarse_handles_short_low_note_at_32khz_without_panicking() {
+        // A slightly flat note near low C1 forces `single == high` with `times > 1`.
+        let rate = 32_000.0;
+        let flat = string(22.5, 0.0, 1.0, rate);
+        for len in [1_500, 3_500, 7_000, 14_080] {
+            // Clamp probe window to the generated buffer so each short length exercises coarse.
+            let slice = &flat[..len.min(flat.len())];
+            let _ = coarse(slice, rate, 24.0);
+        }
     }
 }

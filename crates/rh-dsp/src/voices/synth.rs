@@ -169,18 +169,19 @@ impl VoiceCore for SynthVoice {
 }
 
 impl SynthVoice {
-    /// Read the controls and set out for where they will be at the next look. `along`, 0..1, is how much
-    /// of the block has been played.
+    /// Sample the controls together so pitch and filter targets follow the same moment in the block.
     fn look(&mut self, p: &SynthParams, m: &VoiceMods, along: f32) {
         let secs = self.step as f32 / self.sr;
         let age = self.looks as f32 * secs;
         self.key = or(m.key + (m.key_end - m.key) * along, self.key);
+        // Use the same pressure for the initial cutoff and the first filter ramp.
+        let expr = m.expr_at(along);
         if self.looks == 0 {
             // Nothing to move on from.
             let pitch = self.pitch(p, 0.0);
             self.stack.jump(pitch.step, pitch.vibrato);
             self.glass.jump(pitch.step);
-            self.filter.jump(self.cutoff(p, m, &pitch, 0.0));
+            self.filter.jump(self.cutoff(p, m, &pitch, 0.0, expr));
         }
         self.looks = self.looks.saturating_add(1);
 
@@ -189,7 +190,8 @@ impl SynthVoice {
         let sustain = unit(p.sustain) * unit(p.sustain);
         let env = self.filter_env.tick(&self.filter_times, sustain);
         let restless = 1.0 + 0.02 * self.filter_wander.step(secs);
-        let cutoff = self.cutoff(p, m, &pitch, 6.0 * unit(p.env_amount) * env) * restless;
+        // Keep the filter and glass partials on the same expressive cutoff.
+        let cutoff = self.cutoff(p, m, &pitch, 6.0 * unit(p.env_amount) * env, expr) * restless;
         self.filter
             .aim(cutoff, unit(p.resonance), self.sr, self.step);
         if unit(p.glass) > QUIET {
@@ -217,8 +219,11 @@ impl SynthVoice {
         }
     }
 
-    /// The filter's cutoff in cycles per frame. `sweep` is what its envelope adds, in octaves.
-    fn cutoff(&self, p: &SynthParams, m: &VoiceMods, pitch: &Pitch, sweep: f32) -> f32 {
+    /// Combine envelope and expression in octaves so they scale the cutoff at every pitch.
+    fn cutoff(&self, p: &SynthParams, m: &VoiceMods, pitch: &Pitch, sweep: f32, expr: f32) -> f32 {
+        // Let light pressure close the filter while full pressure keeps the patch's original tone.
+        const EXPRESSION_OCTAVES: f32 = 2.5;
+        // Sum the pitch and control offsets before limiting the filter to its safe range.
         let octaves = (16000.0f32 / 60.0).log2() * unit(p.cutoff)
             + 5.0 * (unit(m.tone) - 0.5)
             + 0.5 * (self.key - 60.0) / 12.0
@@ -228,7 +233,8 @@ impl SynthVoice {
             + pitch.drop
             // Voices open and close with their vibrato.
             + 0.4 * pitch.vibrato.0 * sway(pitch.vibrato.1)
-            + self.filter_off;
+            + self.filter_off
+            + EXPRESSION_OCTAVES * (expr - 1.0);
         (60.0 * octaves.exp2()).clamp(25.0, 0.44 * self.sr) / self.sr
     }
 

@@ -1,0 +1,49 @@
+{
+  "id": "concert-harp",
+  "name": "Concert harp",
+  "category": "guitar",
+  "blurb": "A full-size concert harp plucked across six octaves: delicate and liquid when played lightly, ringing and clear when struck firmly. For ballads, film cues and sweeping arpeggios.",
+  "author": "Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VCSL",
+  "credit": "Concert harp from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited.",
+  "sources": [
+    {
+      "github": "sgossner/VCSL",
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "files": "Chordophones/Composite Chordophones/Concert Harp/KSHarp_*.wav"
+    }
+  ],
+  "maps": [
+    {
+      "files": "KSHarp_(?<note>[A-G]#?\\d)_(?<layer>mf|f)[123]\\.wav$",
+      "layers": ["mf", "f"],
+      "splits": [74]
+    },
+    {
+      "files": "KSHarp_(?<note>[A-G]#?\\d)_(?<layer>mp)[123]\\.wav$",
+      "layers": ["mp", "f"],
+      "splits": [74]
+    },
+    {
+      "files": "KSHarp_(?<note>[A-G]#?\\d)_(?<layer>p)[123]\\.wav$",
+      "layers": ["p", "f"],
+      "splits": [74]
+    }
+  ],
+  "sound": {
+    "gainDb": -5,
+    "quietBelow": true,
+    "attackDb": 26,
+    "even": 0.95,
+    "evenReach": 12,
+    "rangeDb": 12,
+    "evenTone": 0.55,
+    "evenRing": 0.65,
+    "saveBits": true,
+    "balance": 0.75
+  },
+  "releaseSecs": 0.6,
+  "keys": [28, 99],
+  "sizeMb": 30
+}

@@ -10,10 +10,28 @@ pub struct VoiceMods {
     pub key: f32,
     /// The same at the end of the block; interpolate between them.
     pub key_end: f32,
+    /// Per-note expression at the first frame, depth applied, from 0 to 1 (full and neutral).
+    pub expr: f32,
+    /// Expression at the end of the block so the voice can follow the same ramp as its gain.
+    pub expr_end: f32,
     /// Tone macro, 0..=1, smoothed.
     pub tone: f32,
     /// Sustain macro, 0..=1, smoothed.
     pub sustain: f32,
+}
+
+impl VoiceMods {
+    /// Expression `along` (0..=1) the block. Anything that is not a number counts as full.
+    #[inline]
+    pub fn expr_at(&self, along: f32) -> f32 {
+        // Bound the interpolated value so invalid controls cannot poison the voice's filters.
+        let x = self.expr + (self.expr_end - self.expr) * along;
+        if x.is_finite() {
+            x.clamp(0.0, 1.0)
+        } else {
+            1.0
+        }
+    }
 }
 
 /// What all notes of an instrument share: a soundboard, strings that ring along, the wires under a
@@ -392,14 +410,17 @@ impl<V: VoiceCore> Poly<V> {
     fn finish_early(&mut self, i: usize) {
         let s = &mut self.slots[i];
         let step = 1.0 / (FADE_SECS * self.sr);
+        // Freeze both gain and timbre at the current expression while the stolen note fades.
+        let depth = self.play.expression.clamp(0.0, 1.0);
+        let level = 1.0 - depth + depth * s.expr_now;
         let mods = VoiceMods {
             key: s.key_now + s.bend_now,
             key_end: s.key_now + s.bend_now,
+            expr: level,
+            expr_end: level,
             tone: self.tone,
             sustain: self.sustain,
         };
-        let depth = self.play.expression.clamp(0.0, 1.0);
-        let level = 1.0 - depth + depth * s.expr_now;
         let frames = ((s.fade / step) as usize).min(self.remains.l.len());
         let mut done = 0;
         while done < frames {
@@ -628,7 +649,7 @@ impl<V: VoiceCore> Bank for Poly<V> {
 }
 
 impl<V: VoiceCore> Poly<V> {
-    /// The notes themselves, mixed into `l` and `r`.
+    /// Render the notes with one expression ramp per voice so timbre and gain move together.
     fn render_voices(&mut self, mix: &Mix, l: &mut [f32], r: &mut [f32]) {
         let (n, secs) = (l.len(), l.len() as f32 / self.sr);
         // Bends track within ~4 ms; glide follows the patch.
@@ -647,9 +668,15 @@ impl<V: VoiceCore> Poly<V> {
             s.key_now += (s.key - s.key_now) * glide_ease;
             s.bend_now += (s.bend - s.bend_now) * bend_ease;
             let end = s.key_now + s.bend_now;
+            // Apply expression depth once and share both endpoints with the gain ramp below.
+            let from = 1.0 - depth + depth * s.expr_now;
+            s.expr_now += (s.expr - s.expr_now) * expr_ease;
+            let to = 1.0 - depth + depth * s.expr_now;
             let mods = VoiceMods {
                 key: start,
                 key_end: end,
+                expr: from,
+                expr_end: to,
                 tone: mix.tone,
                 sustain: mix.sustain,
             };
@@ -664,9 +691,7 @@ impl<V: VoiceCore> Poly<V> {
                 &mut self.buf_r[..n],
             );
 
-            let from = 1.0 - depth + depth * s.expr_now;
-            s.expr_now += (s.expr - s.expr_now) * expr_ease;
-            let to = 1.0 - depth + depth * s.expr_now;
+            // Keep the original per-frame gain increments for sample-identical playback.
             let step = (to - from) / n as f32;
             let mut gain = from;
             for i in 0..n {

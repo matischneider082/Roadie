@@ -45,17 +45,21 @@ struct Take {
     /// Seconds until the key is let go.
     hold: f32,
     secs: f32,
+    /// Hold a chosen expression level so timbre can be measured independently of bank gain.
+    expr: f32,
     tone: f32,
     sustain: f32,
 }
 
 impl Take {
+    /// Start at full expression so existing keyboard measurements use the original voicing.
     fn new(key: f32, vel: f32) -> Self {
         Self {
             key,
             vel,
             hold: 99.0,
             secs: 2.0,
+            expr: 1.0,
             tone: 0.5,
             sustain: 0.5,
         }
@@ -66,7 +70,7 @@ impl Take {
         self.play_bent::<V>(p, |_| 0.0)
     }
 
-    /// The same with a pitch bend, in semitones, as a function of time.
+    /// Follow the bend in semitones over time while keeping the take's other controls fixed.
     fn play_bent<V: VoiceCore>(
         self,
         p: &V::Params,
@@ -79,7 +83,10 @@ impl Take {
         let mut held = true;
         for at in (0..n).step_by(MAX_BLOCK) {
             let end = (at + MAX_BLOCK).min(n);
+            // Hold expression steady so a bend changes pitch alone.
             let mods = VoiceMods {
+                expr: self.expr,
+                expr_end: self.expr,
                 key: self.key + bend(at as f32 / SR),
                 key_end: self.key + bend(end as f32 / SR),
                 tone: self.tone,
@@ -212,13 +219,18 @@ fn keys_are_in_tune_across_the_guitar_range() {
     for_each_voice!(check);
 }
 
+/// Check pitch at common device rates so resampling cannot hide a tuning error.
 #[test]
 fn other_sample_rates_are_in_tune_too() {
+    // Compare each keyboard voice against the same reference note.
     fn check<V: VoiceCore>(name: &str, p: V::Params) {
         for sr in [44100.0, 96000.0] {
             let mut v = V::new(sr);
             v.start(&p, 57.0, 0.7, 1);
+            // Keep expression neutral so only the sample rate varies.
             let mods = VoiceMods {
+                expr: 1.0,
+                expr_end: 1.0,
                 key: 57.0,
                 key_end: 57.0,
                 tone: 0.5,
@@ -652,6 +664,32 @@ fn released_notes_fall_silent_quickly() {
     for_each_voice!(check);
 }
 
+/// Compare the outer drawbars to separate the swell pedal's high-frequency rolloff from gain.
+#[test]
+fn the_swell_pedal_takes_the_highs_first() {
+    // Isolate the 8' and 1' wheels so neither click nor percussion affects the ratio.
+    let organ = OrganParams {
+        drawbars: [0, 0, 8, 0, 0, 0, 0, 0, 8],
+        percussion: 0.0,
+        click: 0.0,
+        ..Default::default()
+    };
+    // Listen after the attack so the two drawbars have reached their steady levels.
+    let balance = |expr| {
+        // Measure the eighth harmonic relative to the fundamental of A4.
+        let take = Take {
+            expr,
+            ..Take::new(69.0, 0.8)
+        };
+        let l = take.play::<OrganVoice>(&organ).0;
+        let held = seconds(&l, 0.5, 1.5);
+        lab::level_at(held, SR, 3520.0) - lab::level_at(held, SR, 440.0)
+    };
+    // Require a clearly audible change in the relative strength of the high wheel.
+    let (full, soft) = (balance(1.0), balance(0.3));
+    assert!(full > soft + 3.0, "{full:.2} vs {soft:.2} dB");
+}
+
 #[test]
 fn an_organ_note_holds_steady_and_its_percussion_fades() {
     let steady = OrganParams {
@@ -785,8 +823,10 @@ fn loud_high_notes_do_not_alias() {
     }
 }
 
+/// Stress every control so malformed notes cannot leave non-finite audio behind.
 #[test]
 fn hostile_input_never_breaks_the_sound() {
+    // Sweep invalid control pairs for each voice to catch persistent filter damage.
     fn check<V: VoiceCore>(name: &str, p: V::Params) {
         let odd = [
             f32::NAN,
@@ -804,7 +844,10 @@ fn hostile_input_never_breaks_the_sound() {
                 for b in odd {
                     v.start(&p, *a, b, i as u32);
                     for n in [1, 7, 128, 33, 0, 64] {
+                        // Stress interpolation with the same hostile endpoints as pitch.
                         let mods = VoiceMods {
+                            expr: *a,
+                            expr_end: b,
                             key: *a,
                             key_end: b,
                             tone: *a,
@@ -855,6 +898,7 @@ fn hostile_input_never_breaks_the_sound() {
     );
 }
 
+/// Compare the same take across block sizes so device buffers cannot change the music.
 #[test]
 fn block_size_does_not_change_the_sound() {
     // The browser and the desktop app ask for different block sizes.
@@ -862,7 +906,10 @@ fn block_size_does_not_change_the_sound() {
         let render = |block: usize| {
             let mut v = V::new(SR);
             v.start(&p, 57.0, 0.8, 9);
+            // Hold expression steady to isolate block-size effects.
             let mods = VoiceMods {
+                expr: 1.0,
+                expr_end: 1.0,
                 key: 57.0,
                 key_end: 57.0,
                 tone: 0.5,
@@ -883,8 +930,10 @@ fn block_size_does_not_change_the_sound() {
     for_each_voice!(check);
 }
 
+/// Count memory traffic during playback to guard the real-time thread.
 #[test]
 fn playing_never_touches_the_allocator() {
+    // Measure each voice after construction to exclude legitimate setup allocations.
     fn check<V: VoiceCore>(name: &str, p: V::Params) {
         let mut v = V::new(SR);
         let (mut l, mut r) = ([0.0; MAX_BLOCK], [0.0; MAX_BLOCK]);
@@ -892,7 +941,10 @@ fn playing_never_touches_the_allocator() {
         for note in 0..4 {
             v.start(&p, 45.0 + 9.0 * note as f32, 0.9, note);
             for i in 0..40 {
+                // Use neutral expression while checking playback allocations.
                 let mods = VoiceMods {
+                    expr: 1.0,
+                    expr_end: 1.0,
                     key: 57.0,
                     key_end: 57.0 + 0.01 * i as f32,
                     tone: 0.4,

@@ -1,5 +1,45 @@
 [
   {
+    "id": "celesta",
+    "name": "Celesta",
+    "category": "keys",
+    "blurb": "A small keyboard with a clear, bell-like attack and a delicate shimmer. Soft and hard strikes suit music-box melodies and bright orchestral accents.",
+    "lowKey": 60,
+    "highKey": 108,
+    "sizeMb": 4.1,
+    "credit": "Celeste Samples by stamperadam (https://freesound.org/people/stamperadam/packs/6166/), CC0 1.0. Mirrored by Synkopa (https://github.com/miskibin/synkopa/releases/tag/samples-celesta-v1), trimmed and re-encoded."
+  },
+  {
+    "id": "concert-grand",
+    "name": "Concert grand",
+    "category": "keys",
+    "blurb": "A concert grand recorded close over the strings, with full-range clarity and damper releases. For solo piano, ballads and bright studio chords.",
+    "lowKey": 21,
+    "highKey": 108,
+    "sizeMb": 52.1,
+    "credit": "Steinway B grand piano from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited."
+  },
+  {
+    "id": "harpsichord",
+    "name": "Concert harpsichord",
+    "category": "keys",
+    "blurb": "Chromatic plucked strings with matching jack releases on every key: crisp, chiming and immediate. For baroque pieces, sixties pop and cutting counter-melodies.",
+    "lowKey": 26,
+    "highKey": 93,
+    "sizeMb": 19.6,
+    "credit": "Harpsichord from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited."
+  },
+  {
+    "id": "marimba",
+    "name": "Concert marimba",
+    "category": "keys",
+    "blurb": "Rosewood bars struck with yarn mallets: woody and warm below, crisp and resonant up high. For acoustic grooves, film cues and gentle melodies.",
+    "lowKey": 45,
+    "highKey": 96,
+    "sizeMb": 1.7,
+    "credit": "Marimba from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited."
+  },
+  {
     "id": "electric-grand",
     "name": "Electric grand",
     "category": "keys",
@@ -14,10 +54,20 @@
     "name": "Grand piano",
     "category": "keys",
     "blurb": "A real grand, warm and close, from a whisper to full, ringing chords. For slow soul chords, ballads and parts that have to carry the song.",
-    "lowKey": 27,
-    "highKey": 100,
-    "sizeMb": 22.4,
+    "lowKey": 21,
+    "highKey": 108,
+    "sizeMb": 71.8,
     "credit": "Salamander Grand Piano V3 by Alexander Holm (https://archive.org/details/SalamanderGrandPianoV3), SFZ and FLAC version by kinwie (https://github.com/sfzinstruments/SalamanderGrandPiano), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), edited."
+  },
+  {
+    "id": "studio-grand",
+    "name": "Headroom Piano",
+    "category": "keys",
+    "blurb": "A studio grand piano with the detail of close microphones and the space of an overhead room array. Five levels of touch bring out quiet chords and bright, percussive lines.",
+    "lowKey": 21,
+    "highKey": 108,
+    "sizeMb": 47.2,
+    "credit": "Headroom Piano by Bengt Nilsson, SFZ version by kinwie (https://github.com/sfzinstruments/BengtNilsson.HeadroomPiano), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Close and Decca Tree recordings mixed, edited and re-encoded."
   },
   {
     "id": "pianet",
@@ -56,8 +106,28 @@
     "blurb": "The warm electric piano of soul, neo-soul and jazz. Sings when you play softly and barks when you dig in; start here for rich chords and slow lines.",
     "lowKey": 26,
     "highKey": 100,
-    "sizeMb": 17.8,
+    "sizeMb": 17.9,
     "credit": "Electric piano samples based on jRhodes3d by Jeff Learman - https://github.com/sfzinstruments/jlearman.jRhodes3d - CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Samples were trimmed, equalised and re-encoded."
+  },
+  {
+    "id": "upright-piano",
+    "name": "Studio upright piano",
+    "category": "keys",
+    "blurb": "A studio upright piano, warm and direct across four touch levels. For songwriting, indie ballads, folk and honest chords.",
+    "lowKey": 24,
+    "highKey": 100,
+    "sizeMb": 32.4,
+    "credit": "Upright piano samples: Meta Open Sound (CC0). https://github.com/facebookincubator/Meta-open-sound"
+  },
+  {
+    "id": "timpani",
+    "name": "Timpani",
+    "category": "keys",
+    "blurb": "Pitched orchestral kettledrums with a rounded mallet attack and a deep, ringing tail. Alternate strokes for rolls or let single notes ring out.",
+    "lowKey": 36,
+    "highKey": 57,
+    "sizeMb": 1.8,
+    "credit": "Timpani from the Versilian Community Sample Library by Versilian Studios, assembled by FreePats (https://github.com/freepats/timpani), CC0 1.0. Edited and re-encoded."
   },
   {
     "id": "vibraphone",
@@ -68,6 +138,46 @@
     "highKey": 92,
     "sizeMb": 7.8,
     "credit": "Vibraphone from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited."
+  },
+  {
+    "id": "accordion",
+    "name": "Button accordion",
+    "category": "organ",
+    "blurb": "A button accordion with real key-release clicks: warm, reedy and intimate. For folk waltzes, French ballads, indie chords and lively leads.",
+    "lowKey": 44,
+    "highKey": 83,
+    "sizeMb": 3.8,
+    "credit": "Button Accordion HN recorded by Jeff Stauffer for FreePats (CC0 1.0), https://github.com/freepats/button-accordion-HN"
+  },
+  {
+    "id": "pipe-organ",
+    "name": "Cathedral pipe organ",
+    "category": "organ",
+    "blurb": "Real church organ pipes, from a quiet chapel flute stop to a full open principal chorus. For hymns, cinematic chords and grand finales.",
+    "lowKey": 33,
+    "highKey": 100,
+    "sizeMb": 16.4,
+    "credit": "Pipe organ from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited."
+  },
+  {
+    "id": "archtop-guitar",
+    "name": "Acoustic archtop guitar",
+    "category": "guitar",
+    "blurb": "A carved acoustic archtop guitar captured with a close microphone across four touch levels and releases: dry, woody and percussive. For swing rhythm, gypsy jazz and intimate chord melodies.",
+    "lowKey": 36,
+    "highKey": 86,
+    "sizeMb": 18.7,
+    "credit": "Karoryfer Samples, Shinyguitar (CC0 1.0), https://github.com/sfzinstruments/karoryfer.shinyguitar"
+  },
+  {
+    "id": "concert-harp",
+    "name": "Concert harp",
+    "category": "guitar",
+    "blurb": "A full-size concert harp plucked across six octaves: delicate and liquid when played lightly, ringing and clear when struck firmly. For ballads, film cues and sweeping arpeggios.",
+    "lowKey": 28,
+    "highKey": 99,
+    "sizeMb": 19.2,
+    "credit": "Concert harp from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited."
   },
   {
     "id": "electric-guitar",
@@ -90,6 +200,16 @@
     "credit": "Nylon guitar samples: Meta Open Sound (CC0). https://github.com/facebookincubator/Meta-open-sound"
   },
   {
+    "id": "solidbody-guitar",
+    "name": "Solidbody electric guitar",
+    "category": "guitar",
+    "blurb": "A direct-input solidbody electric guitar on the bridge pickup, snappy and uncoloured. Built to drive Roadie's amplifiers and cabinets cleanly, from surf twang to rock crunch.",
+    "lowKey": 36,
+    "highKey": 86,
+    "sizeMb": 15.0,
+    "credit": "Electric Guitar FSBS (direct) by FreePats (CC0 1.0), https://github.com/freepats/electric-guitar-FSBS-direct"
+  },
+  {
     "id": "steel-guitar",
     "name": "Steel-string guitar",
     "category": "guitar",
@@ -98,6 +218,26 @@
     "highKey": 88,
     "sizeMb": 9.6,
     "credit": "Steel guitar samples: Meta Open Sound (CC0). https://github.com/facebookincubator/Meta-open-sound"
+  },
+  {
+    "id": "rock-bass",
+    "name": "Extended-range rock bass",
+    "category": "bass",
+    "blurb": "A five-string roundwound electric bass down to low B: punchy, tight and full of growl. For rock, metal, modern R&B and heavy low-end grooves.",
+    "lowKey": 23,
+    "highKey": 66,
+    "sizeMb": 11.0,
+    "credit": "Karoryfer Samples, Black And Blue Basses (CC0 1.0), https://github.com/sfzinstruments/karoryfer.black-and-blue-basses"
+  },
+  {
+    "id": "jazz-bass",
+    "name": "Fingerstyle electric bass",
+    "category": "bass",
+    "blurb": "A direct-input roundwound electric bass with four fingerstyle dynamics and four variations of each note. Play lightly for rounded walking lines or dig in for a growl.",
+    "lowKey": 24,
+    "highKey": 65,
+    "sizeMb": 33.9,
+    "credit": "Growlybass by Karoryfer Samples (https://github.com/sfzinstruments/karoryfer.growlybass), CC0 1.0. Edited and re-encoded."
   },
   {
     "id": "flatwound-bass",
@@ -115,18 +255,78 @@
     "category": "bass",
     "blurb": "A double bass plucked with the fingers, with a woody thump and a growl when you dig in. For jazz walking lines, acoustic ballads and anything with brushes.",
     "lowKey": 24,
-    "highKey": 67,
-    "sizeMb": 2.8,
-    "credit": "Karoryfer Samples, Meatbass, played by D. Smolken, recorded by Ludwik Zamenhof (CC0). https://github.com/sfzinstruments/karoryfer.meatbass"
+    "highKey": 63,
+    "sizeMb": 8.8,
+    "credit": "1958 Otto Rubner double bass, played and recorded by D. Smolken (https://github.com/sfzinstruments/dsmolken.double-bass), CC0 1.0. Pizzicato recordings edited and re-encoded."
+  },
+  {
+    "id": "brass-section",
+    "name": "Brass section",
+    "category": "pads",
+    "blurb": "Tuba, trombones, horns and trumpets joined into one orchestral brass section: warm and hushed when played softly, bold and bright when you dig in. For film cues, big choruses and soulful swells.",
+    "lowKey": 33,
+    "highKey": 86,
+    "sizeMb": 11.1,
+    "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html"
+  },
+  {
+    "id": "concert-choir",
+    "name": "Concert choir",
+    "category": "pads",
+    "blurb": "Real soprano, alto, tenor and bass singers joined into one seamless vowel choir. For hymns, film scores and lush ambient pads.",
+    "lowKey": 43,
+    "highKey": 81,
+    "sizeMb": 10.0,
+    "credit": "SATB choir derived from VocalSet by J. Wilkins, P. Seetharaman, A. Wahl & B. Pardo (https://doi.org/10.5281/zenodo.1442513) and epic-choir (https://github.com/thepok/epic-choir), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), looped and edited."
   },
   {
     "id": "string-section",
     "name": "String section",
     "category": "pads",
     "blurb": "Cellos, violas and violins in a real room, joined into one section. For held chords behind a singer or slow melodies; pick softly for a dark, distant bow.",
-    "lowKey": 33,
-    "highKey": 90,
-    "sizeMb": 16.6,
+    "lowKey": 36,
+    "highKey": 89,
+    "sizeMb": 22.3,
+    "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html"
+  },
+  {
+    "id": "alto-sax",
+    "name": "Alto sax",
+    "category": "leads",
+    "blurb": "An alto saxophone, bright and direct, with reed and key clicks up close. For jazz themes, soul hooks, pop solos and expressive bends.",
+    "lowKey": 47,
+    "highKey": 86,
+    "sizeMb": 11.4,
+    "credit": "Saxophone recordings by MTG (https://freesound.org/people/MTG), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/); trimmed, looped SFZ version by kinwie (https://github.com/sfzinstruments/MTG.SoloSax), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); further edited for this app"
+  },
+  {
+    "id": "bassoon",
+    "name": "Bassoon",
+    "category": "leads",
+    "blurb": "A solo bassoon with a woody low register and a lighter, expressive tenor sound. For bass lines, countermelodies and sustained wind parts.",
+    "lowKey": 34,
+    "highKey": 75,
+    "sizeMb": 5.2,
+    "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html"
+  },
+  {
+    "id": "clarinet",
+    "name": "Concert clarinet",
+    "category": "leads",
+    "blurb": "A wooden concert clarinet with three dynamic layers: dark and hollow in the low chalumeau register, clear and singing above. For jazz, klezmer, ballads and chamber leads.",
+    "lowKey": 48,
+    "highKey": 86,
+    "sizeMb": 13.2,
+    "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html"
+  },
+  {
+    "id": "concert-trumpet",
+    "name": "Concert trumpet",
+    "category": "leads",
+    "blurb": "An open concert trumpet without a mute: round and lyrical softly, bright and brassy when pushed. For jazz themes, fanfares and soaring top lines.",
+    "lowKey": 53,
+    "highKey": 86,
+    "sizeMb": 15.2,
     "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html"
   },
   {
@@ -140,6 +340,16 @@
     "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html"
   },
   {
+    "id": "french-horn",
+    "name": "French horn",
+    "category": "leads",
+    "blurb": "A solo orchestral French horn across three dynamic layers: dark and velvety softly, glowing and heroic at full breath. For cinematic melodies and warm counter-lines.",
+    "lowKey": 36,
+    "highKey": 65,
+    "sizeMb": 6.1,
+    "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html"
+  },
+  {
     "id": "muted-trumpet",
     "name": "Muted trumpet",
     "category": "leads",
@@ -147,6 +357,16 @@
     "lowKey": 54,
     "highKey": 86,
     "sizeMb": 10.1,
+    "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html"
+  },
+  {
+    "id": "oboe",
+    "name": "Oboe",
+    "category": "leads",
+    "blurb": "A solo oboe with a clear, reedy attack and a singing upper register. Play gently for quiet lines or lean into the brighter second layer.",
+    "lowKey": 58,
+    "highKey": 89,
+    "sizeMb": 7.8,
     "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html"
   },
   {
@@ -158,6 +378,16 @@
     "highKey": 88,
     "sizeMb": 10.7,
     "credit": "Karoryfer x bigcat cello, played by Kamila Borowiak (CC0 1.0), https://github.com/sfzinstruments/karoryfer-bigcat.cello"
+  },
+  {
+    "id": "solo-violin",
+    "name": "Solo violin",
+    "category": "leads",
+    "blurb": "A solo violin played with warm vibrato: tender and airy at a light touch, singing and focused when played harder. For melodies, folk themes and chamber lines.",
+    "lowKey": 55,
+    "highKey": 95,
+    "sizeMb": 22.1,
+    "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html"
   },
   {
     "id": "tenor-sax",
@@ -178,6 +408,36 @@
     "highKey": 70,
     "sizeMb": 19.8,
     "credit": "Swirly Drums by Karoryfer Samples (CC0 1.0), https://github.com/sfzinstruments/karoryfer.swirly-drums; cross-stick and ride bell from Virtuosity Drums by Versilian Studios and Karoryfer Samples, played by Austin McMahon (CC0 1.0), https://github.com/sfzinstruments/virtuosity_drums"
+  },
+  {
+    "id": "hand-percussion",
+    "name": "Hand percussion",
+    "category": "drums",
+    "blurb": "Real acoustic percussion: flamenco cajón, congas, bongos, darbuka, cowbell, woodblocks, cymbal swells, tambourine, shakers, claves and claps. For unplugged and Latin grooves.",
+    "lowKey": 36,
+    "highKey": 77,
+    "sizeMb": 6.0,
+    "credit": "World percussion by FreePats (Xavimart, Gonzalo, Roberto) (CC0 1.0), https://github.com/freepats/world-percussion; congas, claves, cowbell, woodblock and suspended cymbal from Versilian Community Sample Library (CC0 1.0), https://github.com/sgossner/VCSL"
+  },
+  {
+    "id": "live-kit",
+    "name": "Live drum kit",
+    "category": "drums",
+    "blurb": "An acoustic kit with close microphones, stereo overheads and room ambience. Light ghost notes, open cymbals and full backbeats suit a live band.",
+    "lowKey": 36,
+    "highKey": 70,
+    "sizeMb": 21.4,
+    "credit": "Drum samples provided by DrumGizmo.org — DRSKit by Lars Muldjord and Bent Bisballe Nyeng of DrumGizmo with Jes Eiler of DRSDrums, SFZ version by kinwie (https://github.com/sfzinstruments/DrumGizmo.DRSKit), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Microphones mixed, edited and re-encoded. Tambourine, shaker, handclaps and congas from FreePats World Percussion (https://github.com/freepats/world-percussion), CC0 1.0. Cowbell from the Versilian Community Sample Library (https://github.com/sgossner/VCSL), CC0 1.0."
+  },
+  {
+    "id": "rock-kit",
+    "name": "Rock drum kit",
+    "category": "drums",
+    "blurb": "A punchy rock drum kit recorded with close mics, overheads and ribbon room mics. For driving rock grooves, heavy choruses and big backbeats.",
+    "lowKey": 36,
+    "highKey": 70,
+    "sizeMb": 13.8,
+    "credit": "Drum samples provided by DrumGizmo.org — MuldjordKit by Lars Muldjord (https://www.drumgizmo.org/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); FreePats version (https://github.com/freepats/muldjordkit), trimmed and edited; tambourine and shaker from FreePats World Percussion (CC0 1.0), https://github.com/freepats/world-percussion; cowbell from Versilian Community Sample Library (CC0 1.0), https://github.com/sgossner/VCSL."
   },
   {
     "id": "studio-kit",
