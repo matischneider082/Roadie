@@ -26,16 +26,36 @@ export function pressRecord(studio: Studio): void {
   studio.dispatch({ type: waits ? 'recordOnFirstNote' : 'toggleRecord' });
 }
 
+/** The stage controller view is open over the regular views (wired to ControllerView at integration). */
+export const controllerOpen = createStore(false);
+
+/** Opens the stage controller view and dismisses tuner, sheets, and side panels. */
+export function openController(studio: Studio): void {
+  if (studio.view.tuner) studio.closeTuner();
+  sheet.set(null);
+  askPanel.set(false);
+  controllerOpen.set(true);
+}
+
+/** Toggles the stage controller view on or off. */
+export function toggleController(studio: Studio): void {
+  if (controllerOpen.get()) controllerOpen.set(false);
+  else openController(studio);
+}
+
 /** The tuner takes the place of the view, so choosing a view puts it away. */
 export function showView(studio: Studio, view: ViewName): void {
   if (studio.view.tuner) studio.closeTuner();
+  controllerOpen.set(false);
   setSelection({ view });
 }
 
+/** Opens or closes the tuner and clears competing overlays such as sheets or controller mode. */
 export function toggleTuner(studio: Studio): void {
   if (isWithoutInputs(studio.jam)) return;
   if (studio.view.tuner) return studio.closeTuner();
   sheet.set(null);
+  controllerOpen.set(false);
   studio.openTuner();
 }
 
@@ -46,6 +66,7 @@ export const askFocus = createStore(false);
 export function goAsk(studio: Studio): void {
   if (studio.jam) return;
   sheet.set(null);
+  controllerOpen.set(false);
   showView(studio, 'play');
   askPanel.set(true);
   askFocus.set(true);
@@ -54,6 +75,7 @@ export function goAsk(studio: Studio): void {
 /** The Escape key, when nothing on top wants it. */
 export function goBack(studio: Studio): void {
   if (studio.view.tuner) studio.closeTuner();
+  else if (controllerOpen.get()) controllerOpen.set(false);
   else if (getSelection().view === 'play') askPanel.set(false);
 }
 

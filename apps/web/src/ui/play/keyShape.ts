@@ -15,9 +15,9 @@ const BLACK_LENGTH = 0.62;
 /** Black keys sit slightly off the middle, as on a piano. */
 const BLACK_SHIFT: Record<number, number> = { 1: -0.08, 3: 0.08, 6: -0.1, 8: 0, 10: 0.1 };
 
-/** White keys first, so that drawing in order puts the black ones on top. */
+/** White keys first, so that drawing in order puts the black ones on top; portrait phones get one wide playable octave. */
 export function pianoKeys(width: number, canvasHeight: number, band: number, lowest: number): PianoKey[] {
-  const octaves = width >= 1300 ? 3 : 2;
+  const octaves = width >= 1300 ? 3 : width < 560 ? 1 : 2;
   const whites = octaves * 7 + 1;
   const wide = width / whites;
   const height = canvasHeight - band;

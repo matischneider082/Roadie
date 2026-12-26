@@ -4,7 +4,7 @@ import { keyName } from '../../core/music';
 import type { Cleanup, InputConfig, PickFeel, StringOrder } from '../../core/model';
 import { Button, Chooser, IconButton, Lamp, Row, Sheet, Stepper, StringDot, Switch, type Option } from '../controls';
 import { guitarStatus } from '../frame/guitarStatus';
-import { toggleTuner } from '../frame/state';
+import { toggleController, toggleTuner } from '../frame/state';
 import { useStatus } from '../frame/useStatus';
 import { COMMANDS, commandName, triggerName } from './commands';
 import { FretRemote } from './FretRemote';
@@ -75,14 +75,20 @@ export function GuitarSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** First page of the guitar sheet: connection status, quick tuner/controller launches, and mode switch. */
 function GuitarPage({ config, set }: PartProps) {
   const studio = useStudio();
   return (
     <>
       <Connection />
-      <Button icon="tuningFork" edge="start" className="guitar-tuner" onClick={() => toggleTuner(studio)}>
-        Open the tuner
-      </Button>
+      <div className="guitar-quick-actions">
+        <Button icon="tuningFork" edge="start" className="guitar-tuner" onClick={() => toggleTuner(studio)}>
+          Open the tuner
+        </Button>
+        <Button icon="sliders" className="guitar-tuner" onClick={() => toggleController(studio)}>
+          Open controller
+        </Button>
+      </div>
       <section>
         <h3>Switch on the guitar</h3>
         <ModeSwitch mode={config.mode} onChange={(mode) => set({ mode })} />

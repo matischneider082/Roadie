@@ -715,9 +715,119 @@
     color: var(--ivory);
   }
 }
+/* Tablet and narrow desktop (800..1179px): flexible header rows prevent grid column and view-line collisions. */
+@media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px) {
+  .top-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px var(--margin) 0 var(--edge);
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+  .top-bar > * {
+    flex: none;
+  }
+  .song {
+    flex: 0 1 124px;
+    min-width: 72px;
+  }
+  .transport {
+    gap: 0;
+  }
+  .transport-button {
+    width: 52px;
+    height: 52px;
+  }
+  .record-place .record-start,
+  .capture-button {
+    height: 52px;
+  }
+  .position {
+    min-width: 78px;
+    font-size: 34px;
+  }
+  .toggles {
+    margin-left: auto;
+  }
+  .master {
+    flex: 0 1 132px;
+    width: 120px;
+    min-width: 92px;
+  }
+  .second-row {
+    gap: 8px;
+    padding: 2px var(--margin) 0 var(--edge);
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+  .view-line {
+    position: static;
+    left: auto;
+    gap: 4px;
+  }
+  .second-row > .notice-place {
+    flex: 1 1 0;
+    margin-left: 0;
+  }
+}
 @media (max-width: 799px), (max-height: 559px) {
   .notice {
-    top: 8px;
-    max-width: calc(100vw - 28px);
+    top: calc(var(--top-bar) + 8px);
+    right: max(12px, var(--safe-right));
+    left: max(12px, var(--safe-left));
+    width: auto;
+    max-width: none;
+    padding: 8px 16px;
+    font-size: 16px;
+  }
+  .notice.at-right,
+  .notice.at-left,
+  .notice.narrowed {
+    right: max(12px, var(--safe-right));
+    left: max(12px, var(--safe-left));
+    max-width: none;
+  }
+  .tempo-editor {
+    width: calc(100vw - 24px);
+    padding: 16px;
+  }
+  .time-signature .chooser {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .record-overlay {
+    padding: 24px var(--margin) 0 var(--edge);
+  }
+  .record-overlay .waiting {
+    font-size: clamp(32px, 8vw, 52px);
+  }
+  .count {
+    font-size: min((100dvh - var(--top-bar) - var(--mobile-nav) - 56px) / 0.7, 68vw);
+  }
+  .start-button .start-text {
+    margin-top: calc(var(--top-bar) + 28px);
+  }
+  .start-text strong,
+  .start-text h1 {
+    font-size: clamp(36px, 11vw, 64px);
+  }
+  .start-screen > .start-text {
+    padding-top: calc(var(--top-bar) + 28px);
+  }
+  .start-actions {
+    flex-wrap: wrap;
+  }
+  .start-hint {
+    right: var(--margin);
+    left: var(--edge);
+    height: auto;
+    min-height: var(--tap);
+    font-size: 15px;
+  }
+  .neck-strip > div {
+    padding: 0 8px 0 var(--edge);
   }
 }

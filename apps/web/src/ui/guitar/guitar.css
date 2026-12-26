@@ -252,3 +252,61 @@
 .learn-buttons .button {
   justify-content: flex-start;
 }
+.guitar-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+/* Phones: horizontally scrollable page chooser, wrapping rows, and touch-safe tuning grids. */
+@media (max-width: 799px), (max-height: 559px) {
+  .chooser.guitar-pages {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+  .connection-state .lamp {
+    position: relative;
+    top: auto;
+    left: auto;
+    display: inline-block;
+    margin-right: 10px;
+    vertical-align: middle;
+  }
+  .mode-switch {
+    grid-template-columns: 72px 1fr;
+    gap: 8px;
+  }
+  .string-tunings {
+    gap: 4px;
+  }
+  .setting-row {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    min-height: var(--tap);
+    padding-block: 8px;
+  }
+  .setting-row > :is(.stepper, .chooser):last-child {
+    margin-right: 0;
+  }
+  .mappings li {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .mappings b {
+    width: auto;
+    min-width: 100px;
+  }
+  .learn-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 359px) {
+  .string-tunings {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .learn-buttons {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

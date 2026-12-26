@@ -13,7 +13,7 @@
  * For a guest in somebody else's song it is slimmer: the people stand beside the views, and what guests cannot
  * have is left out. What they see before and after is in jam/Door.tsx.
  */
-import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import './tokens.css';
 import './App.css';
 import { useJam, useStudio, useView } from '../core/react';
@@ -27,35 +27,29 @@ import { RecordOverlay } from './frame/RecordOverlay';
 import { SecondRow } from './frame/SecondRow';
 import { useShortcuts } from './frame/shortcuts';
 import { StartScreen } from './frame/StartScreen';
-import { sheet } from './frame/state';
+import { controllerOpen, sheet } from './frame/state';
 import { TopBar } from './frame/TopBar';
 import { GuitarSheet } from './guitar/GuitarSheet';
 import { Listening } from './jam/Listening';
 import { Pocket } from './jam/Pocket';
+import { ControllerSlot } from './mobile/ControllerSlot';
+import './mobile/mobile.css';
+import { MobileMoreSheet } from './mobile/MobileMoreSheet';
+import { MobileNav } from './mobile/MobileNav';
+import { mobileMoreOpen } from './mobile/state';
+import { useIsPhone } from './mobile/viewport';
 import { PlayView } from './play/PlayView';
 import { clearSelection, setSelection, useSelection } from './selection';
 import { SongsSheet } from './songs/SongsSheet';
 import { askPanel } from './store';
 
+/** Lazily loaded secondary views to keep initial Play load fast. */
 const ArrangeView = lazy(async () => ({ default: (await import('./arrange/ArrangeView')).ArrangeView }));
 const MixView = lazy(async () => ({ default: (await import('./mix/MixView')).MixView }));
 const TunerView = lazy(async () => ({ default: (await import('./tuner/TunerView')).TunerView }));
 const AskPanel = lazy(async () => ({ default: (await import('./ai/AskPanel')).AskPanel }));
 
-/** Guests come with whatever they have in their pockets. */
-const phone = window.matchMedia('(max-width: 799px), (max-height: 559px)');
-
-function useMatches(query: MediaQueryList): boolean {
-  const watch = useCallback(
-    (changed: () => void) => {
-      query.addEventListener('change', changed);
-      return () => query.removeEventListener('change', changed);
-    },
-    [query],
-  );
-  return useSyncExternalStore(watch, () => query.matches);
-}
-
+/** Top-level application frame switching cleanly between desktop, tablet, and phone workstation shells. */
 export function App() {
   const studio = useStudio();
   const jam = useJam();
@@ -67,16 +61,19 @@ export function App() {
   });
   const chosen = useSelection((selection) => selection.view);
   const tuning = useView((view) => view.tuner);
+  const controlling = controllerOpen.use();
   const asking = askPanel.use();
-  const view = tuning ? 'tuner' : chosen;
+  const view = tuning ? 'tuner' : controlling ? 'controller' : chosen;
   const open = sheet.use();
+  const moreOpen = mobileMoreOpen.use();
   const shows = playShows.use();
-  const isPhone = useMatches(phone);
+  const isPhone = useIsPhone();
   const close = () => sheet.set(null);
   useShortcuts();
   useNoBrowserGestures();
   useFreshSelection();
 
+  /* ControllerView / isControllerMode(jam) wired at integration */
   if (jam && isPhone) {
     return (
       <>
@@ -86,10 +83,10 @@ export function App() {
     );
   }
   return (
-    <div className="app">
+    <div className="app" data-phone={isPhone || undefined}>
       <TopBar />
       <div className="below" data-behind-sheets>
-        <SecondRow />
+        {!isPhone && <SecondRow />}
         <main className="view" data-board={(view === 'play' && shows === 'board') || undefined}>
           <div className="view-main">
             <Boundary resetKey={view}>
@@ -98,6 +95,8 @@ export function App() {
                 {view === 'arrange' && <ArrangeView />}
                 {view === 'mix' && <MixView />}
                 {view === 'tuner' && <TunerView />}
+                {/* ControllerView wired at integration */}
+                {view === 'controller' && <ControllerSlot onExit={() => controllerOpen.set(false)} />}
               </Suspense>
             </Boundary>
           </div>
@@ -111,11 +110,13 @@ export function App() {
           <RecordOverlay overNeck={view === 'play'} />
         </main>
       </div>
+      {isPhone && <MobileNav />}
       <Notice beside={open} />
       <PedalNotice beside={open} />
-      <Boundary resetKey={open ?? ''} fallback={null}>
+      <Boundary resetKey={`${open ?? ''}-${moreOpen ? 'more' : ''}`} fallback={null}>
         {open === 'songs' && !jam && <SongsSheet onClose={close} />}
         {open === 'guitar' && <GuitarSheet onClose={close} />}
+        {moreOpen && isPhone && <MobileMoreSheet onClose={() => mobileMoreOpen.set(false)} />}
       </Boundary>
       {!started && <StartScreen onDone={() => setStarted(true)} />}
     </div>

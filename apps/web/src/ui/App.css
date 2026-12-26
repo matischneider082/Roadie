@@ -6,6 +6,8 @@
 }
 html {
   height: 100%;
+  height: 100dvh;
+  max-width: 100%;
   overflow: hidden;
   overscroll-behavior: none;
   /* Fingers play and drag here; the browser does nothing with them unless an area asks. */
@@ -15,6 +17,8 @@ html {
 }
 body {
   height: 100%;
+  height: 100dvh;
+  max-width: 100%;
   margin: 0;
   overflow: hidden;
   background: var(--enamel);
@@ -120,11 +124,14 @@ button {
 
 #root {
   height: 100%;
+  height: 100dvh;
 }
 .app {
   display: flex;
   flex-direction: column;
   height: 100%;
+  height: 100dvh;
+  max-width: 100%;
   overflow: hidden;
 }
 .below {
@@ -147,6 +154,24 @@ button {
 }
 .view[data-board] {
   --surface: calc(var(--tap) + 16px + 5.84 * var(--pitch-board) + var(--numbers));
+}
+@media (max-width: 799px) {
+  .view,
+  .start-screen {
+    --surface: clamp(192px, 34dvh, 260px);
+  }
+  .view[data-board] {
+    --surface: clamp(178px, 31dvh, 240px);
+  }
+}
+@media (max-height: 559px) {
+  .view,
+  .start-screen {
+    --surface: clamp(148px, 46dvh, 208px);
+  }
+  .view[data-board] {
+    --surface: clamp(128px, 36dvh, 180px);
+  }
 }
 /* Narrower while a panel is open beside it; styles inside can answer with `@container view (...)`. */
 .view-main {

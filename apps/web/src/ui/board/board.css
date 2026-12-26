@@ -391,3 +391,150 @@
     touch-action: pan-x;
   }
 }
+
+/* Tablet and narrow desktop (800..1179px): horizontal scrolling pedalboard with comfortable unit spacing. */
+@media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px) {
+  .board {
+    --share: 72px;
+    --between: 24px;
+    margin: 0 calc(-1 * var(--margin)) 0 calc(-1 * var(--edge));
+    padding: 0 calc(var(--margin) + 24px) 0 var(--edge);
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
+}
+
+/* Phones (portrait <= 799px or landscape <= 559px tall): snap-scrolling pedalboard rail with full-size knobs & 64px footswitches. */
+@media (max-width: 799px), (max-height: 559px) {
+  .board,
+  .sound[data-pinned] .board {
+    --between: 20px;
+    --share: 64px;
+    display: flex;
+    flex: 1;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: var(--between);
+    margin: 0 calc(-1 * var(--margin)) 0 calc(-1 * var(--edge));
+    padding: 4px calc(var(--margin) + 28px) 4px var(--edge);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--edge);
+    scrollbar-width: none;
+    touch-action: pan-x;
+    mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 28px), transparent);
+  }
+  .board-unit,
+  .board-empty-place,
+  .sound[data-pinned] :is(.board-unit, .board-empty-place) {
+    display: flex;
+    flex: 0 0 min(84vw, 310px);
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+    height: auto;
+    padding-top: 4px;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  /* Amp unit uses flexible vertical flow so future Cabinet + Mic selectors stack cleanly without overlapping knobs. */
+  .board-unit[data-unit='amp'] {
+    flex-basis: min(88vw, 336px);
+  }
+  .board-unit-name {
+    align-self: flex-start;
+    font-size: 20px;
+    line-height: 26px;
+  }
+  .board-unit-kind.button,
+  .sound[data-pinned] .board-unit-kind.button {
+    align-self: flex-start;
+    max-width: calc(100% + var(--pad));
+    height: auto;
+    min-height: var(--tap);
+    margin-top: 0;
+  }
+  .sound[data-pinned] :is(.board-unit-kind, .board-empty-place) small {
+    display: block;
+  }
+  .board-unit[data-unit='amp'] .board-unit-kind.button {
+    max-width: calc(100% - 56px);
+  }
+  .board-valves {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    height: 54px;
+    max-width: 50px;
+  }
+  .board-knobs,
+  .board-unit[data-unit='amp'] .board-knobs {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    justify-content: flex-start;
+    gap: 4px;
+    margin-left: -4px;
+  }
+  .board-knobs .knob {
+    flex: 0 0 auto;
+    min-width: 56px;
+  }
+  .board .knob-name {
+    height: 44px;
+    margin-top: -22px;
+  }
+  .board-hear-it,
+  .board .footswitch {
+    flex: none;
+    min-height: var(--tap-large);
+  }
+  .board-unit[data-unit='space'] .footswitch::after {
+    right: 0;
+  }
+  .board-empty-place .button,
+  .sound[data-pinned] .board-empty-place .button {
+    flex: 1;
+    width: calc(100% + 2 * var(--pad));
+    height: auto;
+    min-height: 150px;
+    margin: 0 calc(-1 * var(--pad));
+    padding: 8px 0 0 var(--pad);
+  }
+  .notice.pedal-notice {
+    font-size: 20px;
+  }
+  .app:has(.notice:not(.pedal-notice)) .notice.pedal-notice {
+    top: calc(var(--top-bar) + 64px);
+  }
+}
+
+/* Short landscape phones: full-legibility horizontal units with compact knob dials and 64px footswitches. */
+@media (max-height: 559px) {
+  .board {
+    --knob: 46px;
+    padding-block: 4px;
+  }
+  .board-unit,
+  .board-empty-place {
+    flex-basis: min(44vw, 290px);
+    gap: 4px;
+    padding-top: 2px;
+  }
+  .board-unit[data-unit='amp'] {
+    flex-basis: min(52vw, 324px);
+  }
+  .board-valves {
+    height: 46px;
+    max-width: 44px;
+  }
+  .board-empty-place .button {
+    min-height: 128px;
+  }
+}
