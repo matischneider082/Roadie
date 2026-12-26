@@ -712,7 +712,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await faults(), 'the note editor').toEqual([]);
       await page.press('Full height');
       expect(await faults(), 'the note editor over all of the view').toEqual([]);
-      await page.press('Tidy timing');
+      await page.press('MIDI rhythm');
       expect(await faults(), 'tidying in the note editor').toEqual([]);
       await showView(page, 'mix');
       await page.until('document.querySelector(".strip")');
