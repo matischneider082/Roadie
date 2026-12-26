@@ -1,7 +1,7 @@
 /** One guest: a browser with a window of its own, and everything a person would see, hear and touch there. */
 import { existsSync } from 'node:fs';
 import { chromium, devices, firefox, webkit, type Browser, type BrowserContextOptions, type Page } from 'playwright-core';
-import type { HostMsg } from '../../src/core/jam/messages';
+import type { GuestMsg, HostMsg } from '../../src/core/jam/messages';
 import type { Host } from './host';
 import { homeAddress, Wire } from './wire';
 
@@ -80,6 +80,8 @@ export class Guest {
   /** The beginning of every note of others that arrived, in order. */
   readonly heard: Heard[] = [];
   sockets = 0;
+  /** When which run of the song began here, and to which one the notes played here were said to belong. */
+  readonly runs: string[] = [];
 
   private constructor(
     readonly name: string,
@@ -99,8 +101,17 @@ export class Guest {
     });
     page.on('websocket', (socket) => {
       this.sockets++;
+      socket.on('framesent', ({ payload }) => {
+        const message = JSON.parse(String(payload)) as GuestMsg;
+        if (message.type !== 'notes' || !message.notes.some(({ ev }) => ev.type === 'on')) return;
+        this.runs.push(`${Date.now() % 1e6} plays in ${message.run} at ${message.notes[0]!.tick.toFixed()}`);
+      });
       socket.on('framereceived', ({ payload }) => {
         const message = JSON.parse(String(payload)) as HostMsg;
+        if (message.type === 'transport') {
+          const { run, state, tick } = message.transport;
+          this.runs.push(`${Date.now() % 1e6} ${state} in ${run} at ${tick.toFixed()}`);
+        }
         if (message.type !== 'notes') return;
         const { player, track, notes } = message as Notes;
         for (const { ev } of notes) if (ev.type === 'on') this.heard.push({ player, track, key: ev.key });
