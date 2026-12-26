@@ -15,6 +15,7 @@
 
 pub mod agents;
 pub mod ai;
+mod clip;
 pub mod guitar;
 pub mod held_back;
 mod instruments;
@@ -88,6 +89,7 @@ pub struct Studio {
     midi_host: Option<MidiHost>,
     guitar: guitar::GuitarDesk,
     bridge: UiEnd,
+    clip: clip::Recorder,
     /// Lent to live sessions: the network's own way to the engine.
     guest_line: GuestLine,
     audio: AudioState,
@@ -168,6 +170,11 @@ struct Disk {
     settings: Settings,
     /// As last written.
     settings_on_disk: Settings,
+    /// False when settings could not be read or moved aside at startup, preventing overwrites.
+    settings_writable: bool,
+    /// Avoid repeating encode-failure notices on every autosave tick.
+    settings_encode_warned: bool,
+    recovery_encode_warned: bool,
     /// Guitar set-up, mappings and own sounds as last copied into `settings`.
     input: InputConfig,
     mappings: Vec<Mapping>,
@@ -235,6 +242,16 @@ impl Autosave {
     }
 }
 
+impl rh_ai::roadie::Workstation for Studio {
+    fn session(&self) -> &Session {
+        &self.session
+    }
+
+    fn dispatch(&mut self, action: Action) {
+        Studio::dispatch(self, action);
+    }
+}
+
 impl Studio {
     /// Open the sound device and the guitar, and restore the last song.
     pub fn new(ctx: egui::Context) -> Self {
@@ -278,7 +295,8 @@ impl Studio {
             guests: guest_line,
             input,
         } = bridge::bridge(wake.waker());
-        let disk = Disk::new(places, wake.waker());
+        let mut disk = Disk::new(places, wake.waker());
+        disk.settings.workspace = disk.settings.workspace.checked();
         let agents = Agents::new(wake.waker());
         let mut studio = Self {
             ctx,
@@ -289,6 +307,7 @@ impl Studio {
             midi_host: None,
             guitar: guitar::GuitarDesk::new(input),
             bridge,
+            clip: Default::default(),
             guest_line,
             audio: AudioState::Starting,
             stream: None,
@@ -323,6 +342,7 @@ impl Studio {
     /// Call once per frame, before drawing.
     pub fn tick(&mut self) {
         self.hear_from_audio();
+        self.poll_clip();
         if let Some(state) = self.midi_host.as_mut().and_then(MidiHost::changed) {
             self.midi = state;
         }
@@ -865,6 +885,15 @@ impl Studio {
         self.disk.settings.record_on_first_note = on;
     }
 
+    pub(crate) fn workspace(&self) -> files::Workspace {
+        self.disk.settings.workspace
+    }
+
+    pub(crate) fn place_workspace(&mut self, layout: files::Workspace) {
+        self.disk.settings.workspace = layout.checked();
+        self.ctx.request_repaint();
+    }
+
     /// Settings kept by the window rather than the session.
     pub fn window_size(&self) -> Option<[f32; 2]> {
         self.disk.settings.window
@@ -876,8 +905,28 @@ impl Studio {
 
     /// Bring back settings and the last song. The engine learns about them with its full sync.
     fn restore(&mut self) {
-        if !self.disk.settings.session.is_empty() {
-            self.session.load_settings(&self.disk.settings.session);
+        if !self.disk.settings_writable {
+            self.notify(
+                "Your settings could not be read, so changes to settings will not be saved during this session.",
+            );
+        } else if !self.disk.settings.session.is_empty() {
+            let raw = self.disk.settings.session.clone();
+            if Session::settings_readable(&raw) {
+                self.session.load_settings(&raw);
+            } else if let Some(kept) =
+                files::keep_damaged_settings(&self.disk.places, raw.as_bytes())
+            {
+                self.notify(format!(
+                    "Your settings could not be read. What is left of them is here: {}",
+                    kept.display()
+                ));
+            } else {
+                // Refuse to overwrite settings if the damaged inner text could not be backed up.
+                self.disk.settings_writable = false;
+                self.notify(
+                    "Your settings could not be read and could not be backed up, so changes will not be saved.",
+                );
+            }
         }
         self.disk.song.clean = Some(self.session.view().revision);
         self.look_for_held_back();
@@ -966,18 +1015,26 @@ impl Studio {
 
     fn write_everything(&mut self) {
         let recovery = Recovery {
-            path: self.disk.song.path.clone(),
+            path: self.disk.song.path.clone().filter(|p| p.to_str().is_some()),
             unsaved: self.has_unsaved_changes(),
             song: self.session.to_json(),
         };
-        self.disk
-            .clerk
-            .keep(&self.disk.places.recovery, recovery.to_bytes());
-        if self.disk.settings != self.disk.settings_on_disk {
-            self.disk
-                .clerk
-                .keep(&self.disk.places.settings, self.disk.settings.to_bytes());
-            self.disk.settings_on_disk = self.disk.settings.clone();
+        if let Some(bytes) = recovery.to_bytes() {
+            self.disk.recovery_encode_warned = false;
+            self.disk.clerk.keep(&self.disk.places.recovery, bytes);
+        } else if !self.disk.recovery_encode_warned {
+            self.disk.recovery_encode_warned = true;
+            self.notify("Could not prepare the recovery file for saving.");
+        }
+        if self.disk.settings_writable && self.disk.settings != self.disk.settings_on_disk {
+            if let Some(bytes) = self.disk.settings.to_bytes() {
+                self.disk.settings_encode_warned = false;
+                self.disk.clerk.keep(&self.disk.places.settings, bytes);
+                self.disk.settings_on_disk = self.disk.settings.clone();
+            } else if !self.disk.settings_encode_warned {
+                self.disk.settings_encode_warned = true;
+                self.notify("Could not prepare your settings for saving.");
+            }
         }
     }
 }
@@ -999,13 +1056,16 @@ impl Drop for Studio {
 
 impl Disk {
     fn new(places: Places, waker: crate::host::wake::Waker) -> Self {
-        let settings = Settings::load(&places);
+        let (settings, settings_writable) = Settings::load_checked(&places);
         Self {
             places,
             clerk: Clerk::start(move || waker.wake()),
             song: SongFile::default(),
             recent: Vec::new(),
             settings_on_disk: settings.clone(),
+            settings_writable,
+            settings_encode_warned: false,
+            recovery_encode_warned: false,
             settings,
             input: InputConfig::default(),
             mappings: Vec::new(),
@@ -1444,5 +1504,36 @@ mod tests {
             a.due(now).0
         });
         assert_eq!(saves.count(), 1, "a 20 second drag is saved on the way");
+    }
+
+    #[test]
+    fn unreadable_inner_settings_are_kept_aside() {
+        let mut b = Bench::new("inner-damaged");
+        b.studio = None;
+        let places = Places::under(&b.folder);
+        let raw = r#"{"session":"{not json"}"#;
+        files::write_atomic(&places.settings, raw.as_bytes()).unwrap();
+        b.restart();
+        let kept = b.folder.join("damaged settings.json");
+        assert_eq!(std::fs::read_to_string(kept).unwrap(), "{not json");
+        assert!(b
+            .studio()
+            .take_notice()
+            .is_some_and(|n| n.contains("damaged settings")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn non_utf8_song_path_still_writes_recovery_without_path() {
+        use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+        let mut b = Bench::new("non-utf8-recovery");
+        b.studio().disk.song.path = Some(PathBuf::from(OsStr::from_bytes(
+            b"/tmp/\xff/song.roadie.json",
+        )));
+        b.studio().write_everything();
+        drop(b.studio.take());
+        let recovery = Recovery::load(&Places::under(&b.folder)).unwrap().unwrap();
+        assert!(recovery.path.is_none());
+        assert!(!recovery.song.is_empty());
     }
 }

@@ -178,6 +178,7 @@ fn guitar(named: &dyn Fn(&[&str]) -> bool, soft: f32) -> VoiceParams {
         body: if electric { 0.15 } else { 0.6 },
         decay_secs: if nylon { 4.5 } else { 7.0 },
         attack: if nylon { 0.2 } else { 0.4 } * (1.0 - 0.7 * soft),
+        ..PluckedParams::default()
     })
 }
 

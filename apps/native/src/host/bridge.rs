@@ -27,7 +27,10 @@ use rh_model::{EngineCmd, EngineEvent, EngineStatus, PerfEvent, TransportState};
 use rtrb::{Consumer, Producer, RingBuffer};
 use std::{
     collections::VecDeque,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, PoisonError,
+    },
     time::{Duration, Instant},
 };
 
@@ -172,7 +175,12 @@ pub fn bridge(waker: Waker) -> Ends {
     let (midi_tx, midi_rx) = RingBuffer::new(MIDI);
     let (guests_tx, guests_rx) = RingBuffer::new(GUEST_NOTES);
     let (feeds_tx, feeds_rx) = RingBuffer::new(FEEDS);
+    // At least a second of headroom even at 192 kHz. A slow encoder must never stall audio.
+    let (mix_tx, mix_rx) = RingBuffer::new(192_000);
+    let tapping = Arc::new(AtomicBool::new(false));
     let ui = UiEnd {
+        mix: mix_rx,
+        tapping: tapping.clone(),
         commands: commands_tx,
         waiting: VecDeque::new(),
         garbage: garbage_rx,
@@ -181,6 +189,8 @@ pub fn bridge(waker: Waker) -> Ends {
         engine: None,
     };
     let audio = AudioEnd {
+        mix: mix_tx,
+        tapping,
         commands: commands_rx,
         garbage: garbage_tx,
         events: events_tx,
@@ -227,6 +237,8 @@ pub fn is_moving(s: &EngineStatus) -> bool {
 // ---------------------------------------------------------------- UI thread
 
 pub struct UiEnd {
+    mix: Consumer<i16>,
+    tapping: Arc<AtomicBool>,
     commands: Producer<Packet>,
     /// Commands that did not fit into the ring, oldest first.
     waiting: VecDeque<Packet>,
@@ -244,6 +256,25 @@ pub struct EngineId {
 }
 
 impl UiEnd {
+    pub fn tap_mix(&mut self, on: bool) {
+        if on {
+            while self.mix.pop().is_ok() {}
+        }
+        self.tapping.store(on, Ordering::Release);
+    }
+
+    pub fn read_mix(&mut self, bytes: &mut Vec<u8>) -> bool {
+        let mut buffer = [0; 1024];
+        loop {
+            let (samples, rest) = self.mix.pop_partial_slice(&mut buffer);
+            bytes.extend(samples.iter().flat_map(|sample| sample.to_le_bytes()));
+            if !rest.is_empty() {
+                break;
+            }
+        }
+        self.tapping.load(Ordering::Acquire)
+    }
+
     /// From now on talk to this engine. It knows nothing yet, so send a full sync next.
     pub fn attach(&mut self, engine: EngineId) {
         self.waiting.clear();
@@ -407,6 +438,8 @@ impl Rig {
 }
 
 pub struct AudioEnd {
+    mix: Producer<i16>,
+    tapping: Arc<AtomicBool>,
     commands: Consumer<Packet>,
     garbage: Producer<Trash>,
     events: Producer<EngineEvent>,
@@ -451,6 +484,24 @@ impl AudioEnd {
         self.take_guests(&mut rig.engine);
         self.take_feeds();
         self.process(rig, l, r);
+        if self.tapping.load(Ordering::Acquire) {
+            let mut mono = [0; 512];
+            for (left, right) in l.chunks(512).zip(r.chunks(512)) {
+                for (out, (a, b)) in mono.iter_mut().zip(left.iter().zip(right)) {
+                    *out = ((a + b) * 16383.5) as i16;
+                }
+                if !self
+                    .mix
+                    .push_partial_slice(&mono[..left.len()])
+                    .1
+                    .is_empty()
+                {
+                    // Discard a broken clip instead of silently losing sync.
+                    self.tapping.store(false, Ordering::Release);
+                    break;
+                }
+            }
+        }
         self.return_garbage(&mut rig.engine);
         let news = self.return_events(&mut rig.engine);
         self.until_status -= l.len() as f32 / rig.id.sample_rate;
@@ -505,9 +556,12 @@ impl AudioEnd {
                 return;
             }
             let _ = self.midi.pop();
-            as_of(engine, self.delay, now.saturating_duration_since(came));
+            let waited = now.saturating_duration_since(came);
+            as_of(engine, self.delay, waited);
             match packet {
-                MidiPacket::Message { len, bytes, .. } => engine.midi(&bytes[..len as usize]),
+                MidiPacket::Message { len, bytes, .. } => {
+                    engine.midi_at(&bytes[..len as usize], waited.as_secs_f64())
+                }
                 MidiPacket::Disconnected { .. } => engine.midi_disconnected(),
             }
         }

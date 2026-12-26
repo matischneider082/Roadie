@@ -171,9 +171,19 @@ impl Core {
         self.transport.clock.frames_until(end) as usize
     }
 
+    /// Stop scheduling new preview hits and release held notes so ringing tails finish cleanly.
+    pub(crate) fn stop_preview(&mut self) {
+        if let Some(preview) = &mut self.preview {
+            if preview.playing {
+                preview.playing = false;
+                preview.track.release();
+            }
+        }
+    }
+
     pub fn take_garbage(&mut self) -> Option<Garbage> {
         self.preview
-            .take_if(|p| !p.playing)
+            .take_if(|p| !p.playing && p.track.instrument.as_ref().is_none_or(|i| i.resting()))
             .map(Garbage::of)
             .or_else(|| self.garbage.pop())
     }
@@ -498,12 +508,16 @@ impl Core {
         let n = l.len();
         let listener = self.live.listener();
         self.mixer.begin(n);
-        if let Some(p) = self.preview.as_mut().filter(|p| p.playing) {
+        if let Some(p) = self.preview.as_mut() {
             if let Some(instrument) = &mut p.track.instrument {
-                self.mixer
-                    .add(instrument, &mut p.track.strip, (1.0, 1.0), n);
+                if p.playing || !instrument.resting() {
+                    self.mixer
+                        .add(instrument, &mut p.track.strip, (1.0, 1.0), n);
+                }
             }
-            p.clock.advance(n);
+            if p.playing {
+                p.clock.advance(n);
+            }
         }
         for track in &mut self.tracks {
             if let Some(instrument) = &mut track.instrument {

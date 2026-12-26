@@ -1,41 +1,46 @@
 # Privacy
 
-What you play stays on your computer. Roadie has no account, no advertising, and nothing that counts or watches what you do.
+What you play stays on your device. Roadie has no user accounts, no advertising, and no telemetry or analytics.
 
 ## What is kept, and where
 
-| What | App | Browser |
+| What | Desktop app | Browser app |
 |---|---|---|
-| Songs | The Roadie folder in your documents | In the browser's storage |
-| Settings and your own sounds | Your user folder | In the browser's storage |
-| Keys for language models | The password store of your system | In memory until you close the page. On the public website never longer |
-| The last five minutes you played, for Capture | In memory, gone when you close it | The same |
+| Songs (`.roadie.json`) | The `Roadie` folder inside your Documents | Browser storage (exportable as `.roadie.json` files) |
+| Preferences and **My sounds** | Your local user configuration folder | Browser storage (exportable as `.rhsound.json` files) |
+| Measured sound profiles (`.rhprofile.json`) | Imported into **My sounds** via `roadie-mcp` or file import | Browser storage in **Showroom -> My Profiles** (exportable as `.rhprofile.json` files; stores numeric measurements and patch settings only, never raw audio) |
+| Language-model API keys | Your OS credential store (Credential Manager, Keychain, Secret Service) | In tab memory until closed, unless you choose the [key vault](ask-for-a-sound.md#your-key), which keeps them encrypted with your passphrase (on `github.io` only until the tab closes) |
+| Rolling five-minute buffer for **Capture** | In RAM only; cleared on quit | In RAM only; cleared when the tab closes |
 
-Clearing the browser's data for the page deletes everything the browser version kept.
+Roadie searches the built-in guide and runs local commands on your device. The last twelve turns stay in memory while the app is open. Sound design has a separate conversation. Only requests there go to the service you choose.
+
+Clips contain the instrument view and, for video, the output mix. On desktop FFmpeg runs locally and temporary files are removed after encoding. In a browser, **Share** opens your device’s sharing options. Saving a clip by itself sends nothing.
+
+Clearing site data in your browser removes all songs, custom sounds and profiles stored in that browser profile.
 
 ## What is sent, when, and to whom
 
 | When | What | To whom |
 |---|---|---|
-| You ask for a sound | Your wish, the settings of the current sound, the earlier wishes and answers of this conversation, and your key | The service you chose. Nobody, if the model runs on your computer |
-| You let an AI app in | What it asks for: names and settings of tracks and sounds, and the notes on a track | That app, on your computer. It sends them on to its maker |
-| You let people into a live session, Same Wi-Fi | Notes, changes, names, and the song itself | The people you let in. The link is not encrypted |
-| You let people into a live session, Anywhere | The same | The same, through Cloudflare |
-| You start an Anywhere link | The new address of your session, to see whether it works for others by now | Cloudflare |
-| You use the Anywhere link on Windows and have said yes, the first time and then about once a month | A request for Cloudflare's program | GitHub, which hosts it |
+| You use **Sound design** | Your prompt, the active sound's patch settings, earlier turns of that tone conversation, and your API key | Your chosen model provider — or nobody at all when running Ollama or LM Studio locally |
+| You enable **Connect an AI app** (`roadie-mcp`) | Whichever studio state, gear search, sound profile or note bars your local AI client requests | That AI app on your computer, which forwards context to its own model provider |
+| You host or join a **Same Wi-Fi** session | MIDI notes, rig/controller commands, participant display names, and the active song structure | Connected devices you admitted on your local network (unencrypted HTTP/WebSocket) |
+| You host or join an **Anywhere** session | The same session messages over HTTPS/WSS | Connected devices you admitted, routed through Cloudflare |
+| You start an **Anywhere** tunnel | Reachability check for the newly generated tunnel hostname | Cloudflare |
+| You approve `cloudflared` download on Windows (first use, then roughly monthly) | HTTPS download of the signed `cloudflared` binary | GitHub Releases (official Cloudflare repository) |
 | You tap **YouTube Music** beside a [pinned song](song-tones.md#the-pinned-song) | The artist and title, as a search that opens in your browser | YouTube Music, which belongs to Google |
-| The browser version opens, or needs a recorded instrument | A request for a file, as with every website | GitHub, which hosts this website |
+| You open the browser app or load a recorded instrument pack for the first time | Standard HTTPS asset requests | GitHub Pages (or whichever host serves your build) |
 
-That is all. In particular:
+Nothing else leaves your device. Specifically:
 
-- Roadie does not look for updates by itself and does not report crashes.
-- What you play is never sent to a language model, unless you let an AI app in and it reads the notes on a track.
-- A microphone or audio input is open in two cases only: while the tuner listens to it, and while you [play your real guitar](real-guitar.md) through it, which you switch on yourself each time. What it hears is never stored or sent, also not in a live session.
+- Roadie performs no background update checks and sends no crash reports.
+- Your recorded notes and songs are never sent to a language model unless you explicitly enable **Connect an AI app** and ask that client to read notes on a track.
+- A microphone or audio input opens in three situations only: while the **Tuner** listens to it, while **Profile Studio** records a three-second tone sample to compute local acoustic numbers, and while you switch on **Listen to your guitar** in the desktop app ([Play your real guitar](real-guitar.md)). Raw audio is never stored on disk or transmitted over the network, even during a live session.
 
 ## This website
 
-It sets no cookies, uses no trackers, and loads nothing from other websites. GitHub hosts it, and like every host it sees the internet address you come from. [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) says what it does with that.
+The website sets no cookies, runs no trackers, and enforces a strict Content Security Policy (`default-src 'none'`) that loads zero third-party scripts, fonts or images. GitHub Pages hosts the static files and logs visitor IP addresses as described in [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
-## Other companies
+## Third-party AI providers
 
-What a service does with your wish is up to its own rules. Some keep requests for a while, and free ones may learn from them. Look before you type something private.
+When you send a tone prompt to an external LLM API or connect an external AI app via `roadie-mcp`, that provider handles requests under its own privacy terms (and free API tiers may train on prompts). Check your provider's policy before typing anything personal.

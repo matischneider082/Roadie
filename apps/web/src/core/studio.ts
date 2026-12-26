@@ -45,7 +45,7 @@ import type { Action, Catalog, EngineStatus, SessionView } from './model';
 import { Playhead } from './playhead';
 import { Opening } from './opening';
 import { packMidi } from './protocol';
-import { CoreCrash, PREVIEW_TOUCH, SessionCore } from './session';
+import { CoreCrash, PREVIEW_TOUCH, SessionCore, type RoadieEvent } from './session';
 import type { Study } from './harmony';
 import { emptyStatus, readStatus, STATUS_LEN } from './status';
 import type { SavedSong } from './storage';
@@ -200,6 +200,22 @@ export class Studio {
   playheadTick(): number {
     const { tempo, cycle } = this.view.project;
     return this.#playhead.read(this.status, tempo, cycle, performance.now() / 1000);
+  }
+
+  captureMix() {
+    return this.#audio.captureMix();
+  }
+
+  /** Guests may only edit through the host's permission checks. */
+  roadie(run: number, request: string): RoadieEvent[] {
+    if (this.jam) return [];
+    let events: RoadieEvent[] = [];
+    this.#update((session) => {
+      const reply = session.roadie(run, request, this.audio.state === 'running');
+      events = reply.events;
+      return reply.commands;
+    });
+    return events;
   }
 
   dispatch(action: Action): void {

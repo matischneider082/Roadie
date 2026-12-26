@@ -49,12 +49,89 @@ use Kind::*;
 
 pub(crate) const CATEGORIES: &[&str] =
     &["keys", "organ", "guitar", "bass", "pads", "leads", "drums"];
+// Keep picker names aligned with the model so generated patches round-trip through serde.
 pub(crate) const MOTIONS: &[&str] = &[
-    "none", "tremolo", "autoPan", "chorus", "rotary", "phaser", "flanger", "wah",
+    "none",
+    "tremolo",
+    "autoPan",
+    "chorus",
+    "rotary",
+    "phaser",
+    "flanger",
+    "wah",
+    "vibrato",
+    "microPitch",
 ];
-pub(crate) const DIRTS: &[&str] = &["none", "overdrive", "distortion", "fuzz"];
-const AMPS: &[&str] = &[
-    "none", "suitcase", "tweed", "clean", "chime", "stack", "modern", "bass", "tape", "radio",
+pub(crate) const DIRTS: &[&str] = &[
+    "none",
+    "overdrive",
+    "distortion",
+    "fuzz",
+    "boost",
+    "transparent",
+    "rodent",
+    "octaveFuzz",
+];
+pub(crate) const AMPS: &[&str] = &[
+    "none",
+    "suitcase",
+    "tweed",
+    "clean",
+    "chime",
+    "stack",
+    "modern",
+    "bass",
+    "tape",
+    "radio",
+    "smallStudio",
+    "plexi",
+    "boutique",
+    "jazzSolid",
+    "california",
+    "britishHigh",
+    "rectifier",
+    "stoner",
+    "acoustic",
+];
+/// Loudspeaker cabinet choices after the amp head.
+pub(crate) const CABS: &[&str] = &[
+    "matched",
+    "direct",
+    "combo1x8",
+    "combo1x12Tweed",
+    "combo1x12American",
+    "combo2x12Open",
+    "combo2x12Alnico",
+    "cab2x12Closed",
+    "cab4x12Green",
+    "cab4x12Vintage",
+    "cab4x12Scooped",
+    "cab1x15Warm",
+    "cab4x10Bass",
+    "cab8x10Fridge",
+    "suitcase4x12",
+    "pocketRadio",
+];
+/// Microphone choices in front of the cabinet.
+pub(crate) const MICS: &[&str] = &[
+    "dynamic57",
+    "dynamicOffAxis",
+    "ribbon121",
+    "condenser87",
+    "blend57121",
+    "roomMic",
+];
+/// Plucked-string pickup sensing choices.
+pub(crate) const PICKUPS: &[&str] = &[
+    "auto",
+    "singleCoilNeck",
+    "singleCoilBridge",
+    "singleCoilQuack",
+    "p90",
+    "humbuckerNeck",
+    "humbuckerBridge",
+    "active",
+    "piezo",
 ];
 /// Footswitches of the pedalboard, in the order the sound passes them.
 pub(crate) const SWITCHES: &[&str] = &["leveler", "dirt", "amp", "motion", "echo", "space"];
@@ -97,22 +174,55 @@ pub(crate) const DIRT: &[Field] = &[
     field(
         "kind",
         Choice(DIRTS),
-        "overdrive warm, cleans up when picked softly; distortion tight and even; fuzz thick and wild",
+        "warm overdrive, tight distortion, thick fuzz, clean boost, transparent mid push, rodent hard clipping or octaveFuzz octave up",
     ),
     field(
         "amount",
         Knob,
         "15 a little hair, 45 crunch, 80 saturated and singing",
     ),
-    field("tone", Knob, "0 dark, 50 neutral, 100 biting"),
+    field("tone", Knob, "0 dark to 100 bright, reversed on rodent"),
 ];
 
+// Describe the same controls for full sounds and partial edits so either can select a rig.
 pub(crate) const SHAPE: &[Field] = &[
+    field("amp", Choice(AMPS), "amplifier head the sound goes through"),
     field(
-        "amp",
-        Choice(AMPS),
-        "amplifier and speaker the sound goes through",
+        "ampMod",
+        Choice(&["stock", "preampBoost", "hotRod"]),
+        "extra input push or cascaded gain on a modeled head",
     ),
+    field(
+        "comp",
+        Choice(&["optical", "fet", "stomp"]),
+        "smooth, fast or snappy compression controlled by squash",
+    ),
+    field(
+        "echoKind",
+        Choice(&["tape", "analog", "digital", "reverse"]),
+        "warm, dark drifting, clear or backwards repeats",
+    ),
+    field(
+        "spaceKind",
+        Choice(&["studio", "spring", "plate", "hall", "shimmer"]),
+        "room and reverb character",
+    ),
+    field(
+        "gate",
+        Knob,
+        "input noise threshold before compression, 0 off, 25 gentle, 70 tight",
+    ),
+    field(
+        "preEcho",
+        Switch,
+        "true sends echo and space through the amp, false puts them after motion",
+    ),
+    field(
+        "cab",
+        Choice(CABS),
+        "loudspeaker cabinet; matched follows the head, direct skips cab and mic",
+    ),
+    field("mic", Choice(MICS), "microphone in front of the cabinet"),
     field("low", Balance, "bass below 120 Hz, 100 is +12 dB"),
     field("mid", Balance, "a wide bell at midHz, 100 is +12 dB"),
     field(
@@ -210,6 +320,12 @@ pub(crate) const VOICES: &[Voice] = &[
             field("body", Knob, "wooden body: 0 electric guitar, 60 acoustic"),
             field("decaySecs", Decimal(0.3, 20.0, "seconds"), "1 muted, 5 natural, 12 endless"),
             field("attack", Knob, "0 bare finger, 100 hard pick"),
+            field(
+                "pickup",
+                Choice(PICKUPS),
+                "pickup sensing; auto follows the string material",
+            ),
+            field("palmMute", Knob, "0 open, 100 heavy palm mute at the bridge"),
         ],
     },
     Voice {

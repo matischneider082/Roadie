@@ -181,6 +181,7 @@ fn touch(vel: f32, than: f32) -> f32 {
 
 /// The curves through the layers' loudness and brightness.
 pub fn aim(layers: &[Layer], vel: f32) -> Aim {
+    let vel = if vel.is_finite() { vel } else { 0.0 };
     let (Some(first), Some(last)) = (layers.first(), layers.last()) else {
         return Aim {
             loudness: 0.0,
@@ -303,5 +304,21 @@ mod tests {
             layers[0].edge * 127.0
         );
         assert!(m.layers(Part::Release, 60.0).is_empty());
+    }
+
+    #[test]
+    fn non_finite_velocity_does_not_panic_aim() {
+        let single = map(vec![zone([0, 127], [0, 127], -20.0, -5.0)]);
+        let multi = map(vec![
+            zone([0, 127], [0, 63], -30.0, -10.0),
+            zone([0, 127], [64, 127], -18.0, -4.0),
+        ]);
+        for m in [&single, &multi] {
+            let layers = m.layers(Part::Note, 60.0);
+            for vel in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+                let got = aim(layers, vel);
+                assert!(got.loudness.is_finite() && got.brightness.is_finite());
+            }
+        }
     }
 }

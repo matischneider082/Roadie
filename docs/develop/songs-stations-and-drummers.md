@@ -31,7 +31,7 @@ The table in [the guide](../guide/play-along.md) has to list the same stations a
 What a sound for a station has to be:
 
 - A kind of instrument, not a copy of a recording.
-- Playable from a guitar, with soft picking and bends.
+- Playable from any MIDI controller — keyboard or MIDI guitar — including soft picking and bends.
 - Good beside music that comes from a television.
 - As loud as all other sounds.
 

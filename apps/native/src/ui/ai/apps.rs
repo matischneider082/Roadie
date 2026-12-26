@@ -26,6 +26,8 @@ pub(super) struct Guide {
     copied: Option<f64>,
     /// Whether the settings file of the chosen app exists, and when to look again.
     there: (bool, f64),
+    /// Result of the last 1-click automatic MCP JSON merge.
+    pub(super) connected: Option<Result<String, String>>,
     /// An app that tried to get in while the switch was off.
     pub(super) knocked: Option<String>,
 }
@@ -81,7 +83,8 @@ impl AskPanel {
         for (i, (name, place)) in names.iter().zip(&chips.places).enumerate() {
             let button = Button::new(name).open(i == guide.app);
             if button.at(ui, *place).clicked() {
-                (guide.app, guide.copied, guide.there) = (i, None, (false, 0.0));
+                (guide.app, guide.copied, guide.there, guide.connected) =
+                    (i, None, (false, 0.0), None);
             }
         }
         let Some(set_up) = guide.set_ups.get(guide.app) else {
@@ -99,6 +102,15 @@ impl AskPanel {
             if words.starts_with("Paste this") {
                 let there = guide.there.0;
                 copy_buttons(ui, set_up, there, &mut guide.copied, deeds);
+                if let Some(outcome) = &guide.connected {
+                    ui.add_space(6.0);
+                    match outcome {
+                        Ok(msg) => {
+                            hint(ui, msg);
+                        }
+                        Err(err) => trouble(ui, err),
+                    }
+                }
                 copy_text(ui, &set_up.copy);
             }
             ui.add_space(12.0);
@@ -232,14 +244,24 @@ fn copy_buttons(
         ui.ctx().copy_text(set_up.copy.clone());
         *copied = Some(now);
     }
-    if let Some(file) = set_up.file.as_ref().filter(|_| there) {
-        let button = Button::new("Show the file").icon(Icon::Folder);
-        let at = Rect::from_min_size(
+    if let Some(file) = &set_up.file {
+        let connect = Button::new("Connect automatically").answer();
+        let next_at = Rect::from_min_size(
             pos2(at.right() + size::GAP, row.top()),
-            vec2(button.size(ui).x, 52.0),
+            vec2(connect.size(ui).x, 52.0),
         );
-        if button.at(ui, at).clicked() {
-            deeds.push(Deed::ShowFile(file.clone()));
+        if connect.at(ui, next_at).clicked() {
+            deeds.push(Deed::ConnectMcp(file.clone(), set_up.copy.clone()));
+        }
+        if there {
+            let button = Button::new("Show the file").icon(Icon::Folder);
+            let show_at = Rect::from_min_size(
+                pos2(next_at.right() + size::GAP, row.top()),
+                vec2(button.size(ui).x, 52.0),
+            );
+            if show_at.right() <= row.right() && button.at(ui, show_at).clicked() {
+                deeds.push(Deed::ShowFile(file.clone()));
+            }
         }
     }
 }

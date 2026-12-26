@@ -37,19 +37,73 @@
   --string-6: #f0685b;
   --string-0: var(--quiet);
 
-  --enamel: linear-gradient(var(--top), var(--low)) fixed;
+  /* Studio hardware undertones: satin walnut console cheeks, brushed anodized slate, recessed chassis wells, and brass trim. */
+  --walnut: #2b211a;
+  --walnut-edge: #423124;
+  --anodized: #262e2c;
+  --anodized-hi: #343f3c;
+  --chassis-well: #111515;
+  --brass: #d4a65a;
+
+  /* Agentic collaborator palette (AskPanel only): cool slate elevation, hairline border, and restrained signal-cyan. */
+  --ai-surface: #182022;
+  --ai-surface-deep: #13191b;
+  --ai-signal: #6bd3c8;
+  --ai-hair: #354749;
+
+  /* Layered studio surfaces built from color-mix so sheets and overlays share one continuous brushed-metal & walnut room. */
+  --enamel:
+    radial-gradient(115% 52% at 50% 0%, color-mix(in srgb, var(--anodized-hi) 26%, transparent), transparent 68%) fixed,
+    radial-gradient(88% 52% at 14% 100%, color-mix(in srgb, var(--walnut) 34%, transparent), transparent 62%) fixed,
+    radial-gradient(84% 48% at 86% 100%, color-mix(in srgb, var(--walnut) 26%, transparent), transparent 60%) fixed,
+    linear-gradient(180deg, var(--top) 0%, var(--ground) 54%, var(--low) 100%) fixed;
+  --console-bar:
+    linear-gradient(180deg, color-mix(in srgb, var(--anodized-hi) 28%, var(--top)) 0%, color-mix(in srgb, var(--ground) 90%, var(--walnut)) 100%);
+  --chassis-face:
+    linear-gradient(168deg, color-mix(in srgb, var(--anodized-hi) 38%, var(--top)) 0%, color-mix(in srgb, var(--anodized) 86%, var(--ground)) 48%, color-mix(in srgb, var(--low) 92%, var(--walnut)) 100%);
+  --chassis-face-on:
+    radial-gradient(95% 75% at 18% 92%, color-mix(in srgb, var(--halo) 14%, transparent), transparent 62%),
+    linear-gradient(168deg, color-mix(in srgb, var(--anodized-hi) 46%, var(--top)) 0%, color-mix(in srgb, var(--anodized) 82%, var(--walnut)) 52%, color-mix(in srgb, var(--low) 88%, var(--walnut)) 100%);
+  --chassis-bevel:
+    inset 0 1px 0 color-mix(in srgb, var(--ivory) 10%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--chassis-well) 72%, transparent),
+    0 6px 16px color-mix(in srgb, var(--chassis-well) 46%, transparent);
+  --chassis-recess:
+    inset 0 2px 5px color-mix(in srgb, var(--chassis-well) 78%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--chassis-well) 85%, transparent),
+    0 1px 0 color-mix(in srgb, var(--ivory) 7%, transparent);
+  --walnut-sheen: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--walnut-edge) 55%, var(--hair)) 0%,
+    color-mix(in srgb, var(--brass) 26%, var(--hair)) 50%,
+    color-mix(in srgb, var(--walnut-edge) 55%, var(--hair)) 100%
+  );
   --glow: radial-gradient(
     closest-side,
-    color-mix(in srgb, var(--halo) 50%, transparent),
-    color-mix(in srgb, var(--halo) 16%, transparent) 45%,
+    color-mix(in srgb, var(--halo) 54%, transparent),
+    color-mix(in srgb, var(--halo) 18%, transparent) 46%,
     transparent
   );
-  --shadow: 0 10px 28px rgb(8 11 10 / 0.55);
+  --jewel-glow:
+    0 0 6px color-mix(in srgb, var(--lamp) 84%, transparent),
+    0 2px 14px color-mix(in srgb, var(--halo) 52%, transparent),
+    0 4px 22px color-mix(in srgb, var(--halo) 24%, transparent);
+  --shadow: 0 12px 30px color-mix(in srgb, var(--chassis-well) 72%, transparent);
+
+  /* AskPanel dedicated elevation and quiet luminous signal indicator. */
+  --ai-panel-bg:
+    radial-gradient(115% 42% at 100% 0%, color-mix(in srgb, var(--ai-signal) 9%, transparent), transparent 64%),
+    radial-gradient(90% 38% at 0% 100%, color-mix(in srgb, var(--halo) 5%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--ai-surface) 0%, var(--ai-surface-deep) 100%);
+  --ai-glow:
+    0 0 8px color-mix(in srgb, var(--ai-signal) 56%, transparent),
+    0 2px 14px color-mix(in srgb, var(--ai-signal) 24%, transparent);
 
   /* ---------------------------------------------------------------- type */
-  /* Barlow is read, Barlow Semi Condensed is touched. SemiBold only for what sounds at this moment. */
+  /* Barlow is read, Barlow Semi Condensed is touched. SemiBold only for what sounds at this moment. Monospace only for identifiers. */
   --read: 'Barlow', 'Segoe UI', sans-serif;
   --hand: 'Barlow Semi Condensed', 'Barlow', 'Segoe UI', sans-serif;
+  --mono: 'SF Mono', ui-monospace, 'Cascadia Mono', 'Menlo', monospace;
 
   --size-name: 104px;
   --type-bar: 500 54px/1 var(--hand);
@@ -81,6 +135,13 @@
   /* Their middles are at 40 and 100. */
   --top-bar: 72px;
   --second-row: 52px;
+  /* Mobile shell chrome heights and safe-area insets for notches and browser bars. */
+  --mobile-bar: 56px;
+  --mobile-nav: 56px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
   /* The smallest touch area, and that of the transport, of footswitches and of the arrows of the sound. */
   --tap: 48px;
   --tap-large: 64px;
@@ -142,5 +203,55 @@
     --pitch: 38px;
     --pitch-board: 34px;
     --numbers: 28px;
+  }
+}
+/* Tablet and narrow desktop (800..1179px): tighter side margins and track rail while preserving desktop chrome. */
+@media (max-width: 1179px) {
+  :root {
+    --edge: 24px;
+    --margin: 20px;
+    --side: 224px;
+    --nut: 68px;
+  }
+}
+/* Phones (portrait <= 799px or landscape <= 559px tall): compact type scale, safe-area edges, and full-width sheets. */
+@media (max-width: 799px), (max-height: 559px) {
+  :root {
+    --edge: max(16px, var(--safe-left));
+    --margin: max(16px, var(--safe-right));
+    --top-bar: calc(var(--mobile-bar) + var(--safe-top));
+    --second-row: 0px;
+    --size-name: 38px;
+    --type-bar: 500 20px/1 var(--hand);
+    --type-chord: 600 22px/1 var(--hand);
+    --type-title: 500 22px/1.15 var(--read);
+    --type-heading: 500 19px/1.25 var(--read);
+    --type-list: 400 19px/1.2 var(--read);
+    --type-list-current: 500 19px/1.2 var(--read);
+    --type-item: 500 17px/1.25 var(--read);
+    --type-value: 500 20px/1 var(--hand);
+    --type-view: 500 17px/1 var(--hand);
+    --type-control: 500 16px/1 var(--hand);
+    --type-dense: 500 15px/1 var(--hand);
+    --type-blurb: 400 15px/1.3 var(--read);
+    --type-text: 400 16px/1.4 var(--read);
+    --panel-width: 100vw;
+    --sheet-width: 100vw;
+    --pitch: 30px;
+    --pitch-board: 28px;
+    --numbers: 22px;
+    --knob: 52px;
+    --nut: 46px;
+    --side: 144px;
+  }
+}
+/* Short landscape phones: shrink top and bottom bars to 48px minimum so the playable surface has room. */
+@media (max-height: 559px) {
+  :root {
+    --mobile-bar: 48px;
+    --mobile-nav: 48px;
+    --pitch: 28px;
+    --pitch-board: 26px;
+    --numbers: 20px;
   }
 }

@@ -1,4 +1,5 @@
 /* ---------------------------------------------------------------- the first line, around 40 px */
+/* Brushed anodized console header strip with a subtle walnut-tinted bottom bevel. */
 .top-bar {
   /* Song, transport, bar and beat, tempo; then from the middle of the window on: cycle, click, undo; the volume. */
   display: grid;
@@ -7,6 +8,8 @@
   align-items: center;
   height: var(--top-bar);
   padding: 8px var(--margin) 0 var(--edge);
+  background: var(--console-bar);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--walnut-edge) 45%, var(--hair));
 }
 .top-bar > * {
   grid-row: 1;
@@ -41,6 +44,11 @@
 :is(.song-button, .transport-button, .tempo-button, .guitar-button):enabled:active {
   background-color: var(--touch);
   transition-duration: 0s;
+}
+@media (hover: hover) {
+  :is(.song-button, .transport-button, .tempo-button, .guitar-button):enabled:hover {
+    background-color: color-mix(in srgb, var(--touch) 46%, transparent);
+  }
 }
 .song :is(b, small) {
   display: block;
@@ -92,6 +100,9 @@
 .play-button .icon {
   position: relative;
 }
+.play-button[data-running] .icon {
+  filter: drop-shadow(0 1px 8px color-mix(in srgb, var(--halo) 56%, transparent));
+}
 .record-button {
   color: var(--record);
 }
@@ -129,6 +140,7 @@
   color: var(--ivory);
   font: var(--type-bar);
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 8px color-mix(in srgb, var(--chassis-well) 60%, transparent);
 }
 .top-bar[data-recording] .position {
   color: var(--record);
@@ -198,13 +210,16 @@
 .master .fader {
   --line: calc(50% + 8px);
 }
+/* Recessed stereo LED output meter rails sitting above the master fader. */
 .master-meter {
   position: absolute;
   top: 15px;
   right: 2.5px;
   left: 2.5px;
-  height: 2px;
-  background: var(--hair);
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--chassis-well);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--chassis-well) 85%, transparent);
 }
 .master-meter + .master-meter {
   top: 20px;
@@ -212,6 +227,7 @@
 .master-meter::before {
   position: absolute;
   inset: 0;
+  border-radius: 2px;
   background: var(--quiet);
   scale: var(--level, 0) 1;
   transform-origin: left;
@@ -219,6 +235,7 @@
 }
 .master-meter[data-hot]::before {
   background: var(--lamp);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--halo) 55%, transparent);
 }
 .master .fader.horizontal .value-bubble {
   top: calc(100% + 4px);
@@ -252,6 +269,7 @@
 }
 
 /* ---------------------------------------------------------------- the second line, around 100 px */
+/* Studio navigation sub-console strip separating transport controls from the workspace below. */
 .second-row {
   position: relative;
   display: flex;
@@ -260,6 +278,8 @@
   gap: 24px;
   height: var(--second-row);
   padding: 4px var(--margin) 0 var(--edge);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ground) 56%, transparent), transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--walnut-edge) 32%, var(--hair));
 }
 .second-row > * {
   flex: none;
@@ -283,9 +303,13 @@
   margin-right: calc(-1 * var(--pad));
   margin-left: auto;
 }
-/* Notices and the people have the room that is left. */
+/* Reserve space past the view chooser's negative overhang so Showroom never clips Mix. */
+.second-row > .showroom-trigger {
+  margin-left: 8px;
+}
+/* Notices and the people have the room left between Showroom and the view controls. */
 .second-row > .notice-place {
-  flex: 0 1 calc(var(--column) - var(--edge) - 250px);
+  flex: 0 1 calc(var(--column) - var(--edge) - 436px);
   min-width: 0;
 }
 .notice-place > * {
@@ -325,12 +349,18 @@
 .guitar-state[data-kind='todo'] span {
   color: var(--ivory);
 }
+.guitar-state .lamp[data-lit] {
+  background: radial-gradient(circle at 36% 32%, var(--ivory) 0%, var(--lamp) 48%, var(--halo) 100%);
+  box-shadow: var(--jewel-glow);
+}
 
 /* ---------------------------------------------------------------- what the guitar plays, at the foot of a view */
 .neck-strip {
   display: flex;
   flex: none;
   height: 72px;
+  background: color-mix(in srgb, var(--low) 62%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--walnut-edge) 45%, var(--hair));
 }
 .neck-strip > div {
   display: flex;
@@ -369,21 +399,23 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
-/* As large as a pad has to be that is hit in time. */
+/* As large as a pad has to be that is hit in time; styled as a tactile studio hardware tap pad. */
 .tap-pad {
   width: 100%;
   height: 96px;
   margin-top: 16px;
-  border: 1px solid var(--engraved);
+  border: 1px solid color-mix(in srgb, var(--hair) 78%, var(--anodized-hi));
   border-radius: var(--radius);
-  background: transparent;
+  background: var(--chassis-face);
+  box-shadow: var(--chassis-bevel);
   color: var(--ivory);
   font: var(--type-view);
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color 0.2s, box-shadow 0.2s;
 }
 .tap-pad:active {
-  background-color: var(--touch-up);
+  background: var(--touch-up);
+  box-shadow: var(--chassis-recess);
   transition-duration: 0s;
 }
 .time-signature {
@@ -429,7 +461,9 @@
   border: 0;
   border-radius: var(--radius);
   background: var(--touch);
-  box-shadow: var(--shadow);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--ivory) 10%, transparent),
+    var(--shadow);
   color: var(--ivory);
   font: 400 18px/1.3 var(--read);
   text-align: left;
@@ -477,7 +511,7 @@
   }
   .notice.in-line:not(.app:has(.notice:not(.pedal-notice)) .pedal-notice) {
     /* Its middle is that of the words beside it. */
-    top: calc(var(--top-bar) + var(--second-row) - var(--tap) / 2);
+    top: var(--notice-y);
     width: var(--notice-room);
     max-width: none;
     padding: 0 8px;
@@ -531,11 +565,14 @@
 }
 
 /* ---------------------------------------------------------------- start screen */
+/* Inviting warm studio lamp glow welcoming players into the room before the first tap. */
 .start-screen {
   position: fixed;
   z-index: var(--layer-start);
   inset: 0;
-  background: var(--enamel);
+  background:
+    radial-gradient(68% 42% at 18% 22%, color-mix(in srgb, var(--halo) 7%, transparent), transparent 64%),
+    var(--enamel);
 }
 /* The strings lie where they will be played: the first 0.42 of their distance below the top of the board. */
 .start-strings {
@@ -677,9 +714,20 @@
     left: calc(100vw - 578px);
     gap: 4px;
   }
-  /* From the last view to the first word of the line that a view has here. */
+  /* Collapse Showroom to an icon below 1400 px so inline notices stay two lines tall and clear Capture. */
+  .second-row > .showroom-trigger {
+    width: var(--tap);
+    min-width: var(--tap);
+    padding: 0;
+    margin-left: 8px;
+    justify-content: center;
+  }
+  .second-row > .showroom-trigger .button-label {
+    display: none;
+  }
+  /* From Showroom to the first word of the line that a view has here. */
   .second-row > .notice-place {
-    flex-basis: calc(100vw - 578px - 252px);
+    flex-basis: calc(100vw - 578px - 328px);
     margin-left: 4px;
   }
   .line-end {
@@ -715,9 +763,138 @@
     color: var(--ivory);
   }
 }
+/* Tablet and narrow desktop (800..1179px): flexible header rows prevent grid column and view-line collisions. */
+@media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px) {
+  .top-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px var(--margin) 0 var(--edge);
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+  .top-bar > * {
+    flex: none;
+  }
+  .song {
+    flex: 0 1 124px;
+    min-width: 72px;
+  }
+  .transport {
+    gap: 0;
+  }
+  .transport-button {
+    width: 52px;
+    height: 52px;
+  }
+  .record-place .record-start,
+  .capture-button {
+    height: 52px;
+  }
+  .position {
+    min-width: 78px;
+    font-size: 34px;
+  }
+  .toggles {
+    margin-left: auto;
+  }
+  .master {
+    flex: 0 1 132px;
+    width: 120px;
+    min-width: 92px;
+  }
+  .second-row {
+    gap: 8px;
+    padding: 2px var(--margin) 0 var(--edge);
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+  .view-line {
+    position: static;
+    left: auto;
+    gap: 4px;
+  }
+  .second-row > .notice-place {
+    flex: 1 1 0;
+    margin-left: 0;
+  }
+}
 @media (max-width: 799px), (max-height: 559px) {
   .notice {
-    top: 8px;
-    max-width: calc(100vw - 28px);
+    top: calc(var(--top-bar) + 8px);
+    right: max(12px, var(--safe-right));
+    left: max(12px, var(--safe-left));
+    width: auto;
+    max-width: none;
+    padding: 8px 16px;
+    font-size: 16px;
+  }
+  .notice.at-right,
+  .notice.at-left,
+  .notice.narrowed {
+    right: max(12px, var(--safe-right));
+    left: max(12px, var(--safe-left));
+    max-width: none;
+  }
+  .tempo-editor {
+    width: calc(100vw - 24px);
+    padding: 16px;
+  }
+  .time-signature .chooser {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .record-overlay {
+    padding: 24px var(--margin) 0 var(--edge);
+  }
+  .record-overlay .waiting {
+    font-size: clamp(32px, 8vw, 52px);
+  }
+  .count {
+    font-size: min((100dvh - var(--top-bar) - var(--mobile-nav) - 56px) / 0.7, 68vw);
+  }
+  .start-button .start-text {
+    margin-top: calc(var(--top-bar) + 28px);
+  }
+  .start-text strong,
+  .start-text h1 {
+    font-size: clamp(36px, 11vw, 64px);
+  }
+  .start-screen > .start-text {
+    padding-top: calc(var(--top-bar) + 28px);
+  }
+  .start-actions {
+    flex-wrap: wrap;
+  }
+  .start-hint {
+    right: var(--margin);
+    left: var(--edge);
+    height: auto;
+    min-height: var(--tap);
+    font-size: 15px;
+  }
+  .neck-strip > div {
+    padding: 0 8px 0 var(--edge);
+  }
+}
+
+/* Let the notices take only the space left by Showroom, Layout and the current view's controls. */
+.second-row:has(.layout-button) > .view-line {
+  position: static;
+}
+.second-row:has(.layout-button) > .view-line > .chooser {
+  margin-inline: 0;
+}
+.second-row:has(.layout-button) > .notice-place {
+  flex: 1 1 0;
+}
+@media (max-width: 1399px) {
+  .second-row:has(.layout-button) .line-end > .button > .icon {
+    display: none;
+  }
+  .second-row:has(.layout-button) .line-end > .guitar-state {
+    max-width: 150px;
   }
 }

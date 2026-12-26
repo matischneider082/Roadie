@@ -18,9 +18,12 @@ use serde_json::{json, Value};
 fn messages_look_exactly_like_this() {
     let hello = json!({ "type": "hello", "protocol": 1, "secret": "ab", "name": "Ana", "sound": null,
         "app": "web 1", "makesSound": true, "ticket": null });
+    let controller_hello = json!({ "type": "hello", "protocol": 1, "secret": "ab", "name": "iPad", "sound": null,
+        "app": "web 1", "makesSound": false, "ticket": null, "controller": true });
     let on = json!({ "type": "on", "note": 1, "key": 60, "vel": 90, "string": 6 });
     let from_guests = [
         hello,
+        controller_hello,
         json!({ "type": "wish", "id": 3, "action": { "type": "playStop" } }),
         json!({ "type": "notes", "track": 2, "notes": [{ "tick": 960.5, "ev": on }] }),
         json!({ "type": "notes", "track": 2, "notes": [{ "tick": 960.5, "ev": on }], "run": 3 }),

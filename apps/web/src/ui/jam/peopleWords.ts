@@ -15,6 +15,8 @@ export function ownRights({ me, settings }: Known): string {
   switch (me.rights) {
     case 'listen':
       return 'You can listen';
+    case 'control':
+      return 'Control rig';
     case 'play':
       return settings.everyoneTransport ? 'You can play, start and stop' : 'You can play';
     case 'change':
@@ -29,6 +31,9 @@ export function ownRightsInFull(jam: Known): string {
   if (!me) return '';
   if (me.muted) return `${atStart(host)} has muted you for now. You hear yourself, the others do not.`;
   if (me.rights === 'listen') return `You can listen. ${atStart(host)} can let you play.`;
+  if (me.rights === 'control') {
+    return `You control ${host}'s pedalboard, sounds and transport without a track of your own.`;
+  }
   const start = settings.everyoneTransport ? 'You can start and stop it too.' : `${atStart(host)} starts and stops it.`;
   return me.rights === 'change'
     ? `You can play and change the whole song. ${start}`
@@ -44,6 +49,7 @@ export function shortState(player: Pick<JamPlayer, 'link' | 'muted' | 'rights'>)
   if (player.link === 'away') return 'Away';
   if (player.muted) return 'Muted';
   if (player.rights === 'listen') return 'Listening';
+  if (player.rights === 'control') return 'Control rig';
   return player.link === 'poor' ? 'Slow connection' : '';
 }
 

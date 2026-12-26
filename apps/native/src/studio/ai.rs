@@ -9,7 +9,8 @@ use crate::{
     files::AiSettings,
     host::{
         keys::KeyRing,
-        llm::{key_name, Line, LlmHost, News},
+        llm::{key_name, BridgeSnapshot, Line, LlmHost, News},
+        signin::{AccountStatus, SignInFlow, SubscriptionChoice, SubscriptionProvider},
     },
 };
 use rh_ai::{
@@ -91,6 +92,11 @@ pub struct Ai {
     /// Services with a key in Windows. Asked once, because asking takes Windows a moment.
     keys: Option<Vec<Provider>>,
     signed_in: Option<bool>,
+    accounts: Vec<AccountStatus>,
+    flows: Vec<SignInFlow>,
+    bridge: BridgeSnapshot,
+    bridge_started: bool,
+    signout_note: Option<String>,
     test: Lookup<String>,
     models: Lookup<Vec<ModelInfo>>,
     /// Numbers of the errands whose results are still wanted.
@@ -137,6 +143,26 @@ impl Ai {
     /// Whether this computer is signed in to Claude with Anthropic's own tools; `None` until known.
     pub fn signed_in(&self) -> Option<bool> {
         self.signed_in
+    }
+
+    /// Cached local subscription CLI status cards for Antigravity, Claude, and ChatGPT.
+    pub fn accounts(&self) -> &[AccountStatus] {
+        &self.accounts
+    }
+
+    /// Active or latest sign-in flow snapshots across subscription providers.
+    pub fn flows(&self) -> &[SignInFlow] {
+        &self.flows
+    }
+
+    /// Latest status snapshot of the localhost PKCE/SAS browser sign-in bridge.
+    pub fn bridge(&self) -> &BridgeSnapshot {
+        &self.bridge
+    }
+
+    /// Short status line shown after a sign-out action.
+    pub fn signout_note(&self) -> Option<&str> {
+        self.signout_note.as_deref()
     }
 
     fn host(&mut self, waker: crate::host::wake::Waker) -> &mut LlmHost {
@@ -212,10 +238,18 @@ impl Studio {
             since: Instant::now(),
             busy: false,
         };
-        let line = self.ai_line();
-        let mode = self.disk.settings.ai.format_of(&line.service);
         let waker = self._wake.waker();
-        self.ai.asked = self.ai.host(waker).design(line, ask, mode);
+        if let Some(choice) = self.disk.settings.ai.subscription.clone() {
+            let tools_dir = Some(self.disk.places.tools.clone());
+            self.ai.asked = self
+                .ai
+                .host(waker)
+                .design_subscription(choice, ask, tools_dir);
+        } else {
+            let line = self.ai_line();
+            let mode = self.disk.settings.ai.format_of(&line.service);
+            self.ai.asked = self.ai.host(waker).design(line, ask, mode);
+        }
         self.ctx.request_repaint();
     }
 
@@ -341,10 +375,106 @@ impl Studio {
     }
 
     pub fn ai_choose(&mut self, provider: Provider) {
+        self.disk.settings.ai.subscription = None;
         if self.disk.settings.ai.provider != Some(provider) {
             self.ai_cancel();
             self.ai.forget_lookups();
             self.disk.settings.ai.provider = Some(provider);
+        }
+    }
+
+    /// Active subscription provider selection, if the player chose subscription mode.
+    pub fn ai_subscription(&self) -> Option<&SubscriptionChoice> {
+        self.disk.settings.ai.subscription.as_ref()
+    }
+
+    /// Switch Sound design to a signed-in subscription CLI (or back to API keys with `None`).
+    pub fn ai_use_subscription(&mut self, choice: Option<SubscriptionChoice>) {
+        self.ai_cancel();
+        self.disk.settings.ai.subscription = choice;
+        self.ai.forget_lookups();
+        self.ctx.request_repaint();
+    }
+
+    /// Change the preferred model for the active subscription provider.
+    pub fn ai_set_subscription_model(&mut self, model: &str) {
+        if let Some(choice) = &mut self.disk.settings.ai.subscription {
+            choice.model = model.trim().to_owned();
+        }
+        self.ctx.request_repaint();
+    }
+
+    /// Probe installed/signed-in status for Antigravity, Claude, and ChatGPT CLIs.
+    pub fn ai_refresh_accounts(&mut self) {
+        let tools_dir = Some(self.disk.places.tools.clone());
+        let waker = self._wake.waker();
+        self.ai.host(waker).refresh_accounts(tools_dir);
+    }
+
+    /// Start official browser/device sign-in for a subscription provider.
+    pub fn ai_start_subscription_signin(&mut self, provider: SubscriptionProvider) {
+        self.ai.signout_note = None;
+        let tools_dir = Some(self.disk.places.tools.clone());
+        let waker = self._wake.waker();
+        self.ai
+            .host(waker)
+            .start_subscription_signin(provider, tools_dir);
+    }
+
+    /// Cancel an active subscription sign-in flow.
+    pub fn ai_cancel_subscription_signin(&mut self, provider: SubscriptionProvider) {
+        let waker = self._wake.waker();
+        self.ai.host(waker).cancel_subscription_signin(provider);
+    }
+
+    /// Sign out via a provider's official logout subcommand.
+    pub fn ai_signout_subscription(&mut self, provider: SubscriptionProvider) {
+        let tools_dir = Some(self.disk.places.tools.clone());
+        let waker = self._wake.waker();
+        self.ai
+            .host(waker)
+            .sign_out_subscription(provider, tools_dir);
+    }
+
+    /// Whether the localhost browser sign-in & AG-UI bridge setting is enabled.
+    pub fn ai_bridge_enabled(&self) -> bool {
+        self.disk.settings.ai.signin_bridge
+    }
+
+    /// Enable or disable the localhost PKCE/SAS browser sign-in & AG-UI bridge.
+    pub fn ai_set_signin_bridge(&mut self, enabled: bool) {
+        self.disk.settings.ai.signin_bridge = enabled;
+        self.ai.bridge_started = enabled;
+        let tools_dir = Some(self.disk.places.tools.clone());
+        let waker = self._wake.waker();
+        self.ai.host(waker).set_bridge(enabled, tools_dir);
+        self.ctx.request_repaint();
+    }
+
+    /// Approve or deny a pending browser pairing request shown in the native Sign-In UI.
+    pub fn ai_bridge_decide(&mut self, pair_id: String, approve: bool, remember: bool) {
+        let waker = self._wake.waker();
+        self.ai
+            .host(waker)
+            .bridge_decide(pair_id, approve, remember);
+    }
+
+    /// Revoke all tokens belonging to a paired browser origin.
+    pub fn ai_bridge_revoke(&mut self, origin: String) {
+        self.disk
+            .settings
+            .ai
+            .trusted_origins
+            .retain(|o| o != &origin);
+        let waker = self._wake.waker();
+        self.ai.host(waker).bridge_revoke(origin);
+    }
+
+    /// Refresh pending browser pairing approvals and connected origins.
+    pub fn ai_bridge_refresh(&mut self) {
+        if self.ai.bridge.running {
+            let waker = self._wake.waker();
+            self.ai.host(waker).bridge_refresh();
         }
     }
 
@@ -449,6 +579,9 @@ impl Studio {
 
     /// What is missing before a wish can be sent.
     fn ai_not_ready(&mut self) -> Option<Problem> {
+        if self.disk.settings.ai.subscription.is_some() {
+            return None;
+        }
         let service = self.ai_service();
         let info = about(service.provider);
         let signed_in = service.provider == Provider::Claude && self.ai_uses_sign_in();
@@ -476,6 +609,12 @@ impl Studio {
     // ------------------------------------------------------------ every frame
 
     pub(super) fn hear_from_ai(&mut self) {
+        if self.disk.settings.ai.signin_bridge && !self.ai.bridge_started {
+            self.ai.bridge_started = true;
+            let tools_dir = Some(self.disk.places.tools.clone());
+            let waker = self._wake.waker();
+            self.ai.host(waker).set_bridge(true, tools_dir);
+        }
         while let Some(news) = self.ai.host.as_ref().and_then(LlmHost::next_news) {
             match news {
                 News::Busy { id } if id == self.ai.asked => {
@@ -517,6 +656,30 @@ impl Studio {
                     }
                 }
                 News::SignIn(found) => self.ai.signed_in = Some(found),
+                News::Accounts(accounts) => self.ai.accounts = accounts,
+                News::SignInFlow(flow) => {
+                    self.ai.flows.retain(|f| f.provider != flow.provider);
+                    self.ai.flows.push(flow);
+                }
+                News::SignOut { result, .. } => {
+                    self.ai.signout_note = Some(match result {
+                        Ok(msg) | Err(msg) => msg,
+                    });
+                }
+                News::Bridge(snapshot) => {
+                    for item in &snapshot.paired {
+                        if item.remember
+                            && !self.disk.settings.ai.trusted_origins.contains(&item.origin)
+                        {
+                            self.disk
+                                .settings
+                                .ai
+                                .trusted_origins
+                                .push(item.origin.clone());
+                        }
+                    }
+                    self.ai.bridge = snapshot;
+                }
                 // Of an errand nobody waits for any more.
                 _ => {}
             }
@@ -754,7 +917,7 @@ mod tests {
         b.studio()
             .ai_set_key(Provider::Custom, "not-a-real-key")
             .unwrap();
-        let settings = b.studio().disk.settings.to_bytes();
+        let settings = b.studio().disk.settings.to_bytes().unwrap();
         assert!(!String::from_utf8(settings)
             .unwrap()
             .contains("not-a-real-key"));

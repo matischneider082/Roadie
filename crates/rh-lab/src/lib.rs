@@ -325,6 +325,32 @@ mod tests {
         assert!(level_at(&x, 48000.0, 440.0) > -8.0);
         assert!(level_at(&x, 48000.0, 2000.0) < -60.0);
     }
+
+    // Pin the browser profiler's reference signals without changing any production measurements.
+    #[test]
+    fn profiler_parity_vectors() {
+        // A half-scale concert A has a known peak, average level, tuning and centroid.
+        let sr = 48_000.0;
+        let tone = sine(440.0, 1.0);
+        assert!((db(peak(&tone)) + 6.0206).abs() < 0.001);
+        assert!((db(rms(&tone)) + 9.0309).abs() < 0.001);
+        assert!((centroid(&tone, sr) - 440.0).abs() < 0.01);
+        assert!(cents_off(&tone, sr, 440.0).abs() < 0.1);
+
+        // The second and fifth partials raise the centroid while sharing a 1.5-second decay.
+        let pluck: Vec<f32> = (0..48_000)
+            .map(|i| {
+                // Use double precision until the PCM boundary, just like the browser vector.
+                let t = i as f64 / 48_000.0;
+                let a = std::f64::consts::TAU * 440.0 * t;
+                ((0.5 * a.sin() + 0.25 * (2.0 * a).sin() + 0.125 * (5.0 * a).sin())
+                    * 0.001_f64.powf(t / 1.5)) as f32
+            })
+            .collect();
+        assert!((t60(&pluck, sr, 0.05, 0.55) - 1.5).abs() < 0.001);
+        assert!((centroid(&pluck, sr) - 607.619).abs() < 0.02);
+        assert!(centroid(&pluck, sr) > centroid(&tone, sr));
+    }
     #[test]
     fn loudness_matches_the_standard() {
         // The reference points of BS.1770 and EBU Tech 3341, for a sine on both sides.

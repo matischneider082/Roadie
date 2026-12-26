@@ -1,36 +1,36 @@
 # Tune
 
-Tap **Tuner**, or press `T`, and pluck a string. While the tuner is open your playing makes no sound, and the song can go on.
+Tap **Tuner** (or press `T`) and play a string or note. While the tuner is open your live instrument is muted so you can tune silently, even if playback continues.
 
-![The tuner: an A in very large letters, 14 cents low, and the word Tighten. Below it the six strings, each with a mark that shows how far it is from the band in the middle](../../site/pictures/tuner.webp)
+![The tuner: an A in large letters, 14 cents low, and the word Tighten. Below it the six strings, each with a mark showing how far it sits from the centre band](../../site/pictures/tuner.webp)
 
-It says one thing at a time: tighten, loosen, or in tune. The number beside the note says how many cents it is too low or too high. A hundred cents are one fret.
+The readout gives one clear instruction at a time: **Tighten**, **Loosen** or **In tune**, alongside the offset in cents (100 cents equal one semitone).
 
-The six strings below are the scale. The mark on each one shows where it was when you last played it: left of the band is too low, right of it too high. The words at the end say the same, such as "9 low". When a string is right, the note and the band light up. After you strum all six, the tuner goes to the string that needs you most.
+Below the dial, six string gauges remember where each string sat when you last plucked it: left of the centre band is flat, right is sharp, and the label at the end prints the exact offset (such as `9 low`). Once a string lands in tune, its note and centre band light up. Strum all six strings and the tuner automatically focuses on whichever string needs attention most.
 
-- **Stay with one string**: tap it. Tap it again to let the tuner choose.
-- **Without hands**: teach a pedal to open and close the tuner, in the guitar panel under [Hands-free](record-and-loop.md#pedals-and-knobs).
-- **Close it**: tap Tuner again, or press `T` or `Esc`.
+- **Lock onto one string**: tap its row; tap it again to return to automatic string detection.
+- **Hands-free**: teach a MIDI pedal to toggle the tuner under [Hands-free](record-and-loop.md#pedals-and-knobs), or toggle **Tuner** from the **Shortcuts** deck in [Companion Controller Mode](record-and-loop.md#companion-controller-mode).
+- **Close it**: tap **Tuner** again, or press `T` or `Esc`.
 
-## With a Jamstik
+## With a microphone or audio input
 
-There is nothing to set up. The guitar measures its own strings, and the tuner shows what it says. Set the guitar's switch to **II** or **III**, so that each string can be told apart.
+For any acoustic guitar, electric guitar or other instrument, open the tuner's settings and choose **Microphone** (or your audio interface input) under **Listen to**. Your browser or operating system will ask permission the first time.
 
-If it says that the guitar does not send its pitch, turn on Pitch Bend Send in the Jamstik app, or use a microphone.
+The microphone opens only while the tuner is visible, and every audio buffer is measured and discarded immediately. Pause song playback while tuning by microphone so room speakers do not bleed into the pitch detector.
 
-## With any other guitar
+## With a MIDI guitar that measures pitch
 
-Choose **Microphone** under Listen to in the tuner's settings, or use an audio input. The computer may ask for permission the first time.
+MIDI guitars that report continuous per-string pitch (such as a Jamstik Core set to switch position **II** or **III**) tune over USB without a microphone: the guitar measures its own strings and Roadie displays the reading directly.
 
-The microphone is only on while the tuner is open. What it hears is measured and thrown away at once. Stop the song meanwhile, so that it hears nothing but your guitar.
+If Roadie reports that pitch bends are not arriving from a Jamstik, enable **Pitch Bend Send** in the Jamstik utility app, or switch the tuner to **Microphone**.
 
 ## Settings
 
-In the app tap the name of the tuning at the top left, for example **Standard**. In the browser tap **Settings** at the top right.
+In the desktop app, tap the active tuning name at the top left (for example **Standard**). In the browser app, tap **Settings** at the top right.
 
 | Setting | What it is for |
 |---|---|
-| Tuning | Drop D and others, or your own. The same as in the guitar panel |
-| Pitch of A (Reference pitch in the browser) | From 430 to 450 Hz, for playing with an instrument that is not at 440 |
-| Sweetened | Tunes some strings a touch low, so that open chords sound smoother |
-| Any note | Shows the nearest note instead of a string, for other instruments |
+| Tuning | **Standard**, **Drop D**, **Half step down**, **DADGAD**, **Open G**, or your custom tuning — synced with the controller panel |
+| Pitch of A (**Reference pitch** in the browser app) | From 430 to 450 Hz, for tuning to instruments pitched away from 440 Hz |
+| Sweetened | Offsets selected strings slightly flat so open chords ring more smoothly |
+| Any note | Chromatic mode showing the nearest note instead of guitar strings, for wind, brass, bass or other instruments |

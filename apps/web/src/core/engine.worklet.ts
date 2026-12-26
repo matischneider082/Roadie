@@ -128,13 +128,23 @@ class EngineProcessor extends AudioWorkletProcessor {
   }
 
   #render(core: Core, left: Float32Array, right: Float32Array): void {
-    core.fn.rh_engine_process(this.#engine, left.length);
-    // Loading a sound may have grown the memory, or the browser changed its block size.
-    if (this.#left.buffer !== core.fn.memory.buffer || this.#left.length !== left.length) {
-      this.#findBuffers(core, left.length);
+    // Render in chunks of at most what the core produced (1024 frames per call).
+    let at = 0;
+    while (at < left.length) {
+      const n = core.fn.rh_engine_process(this.#engine, left.length - at);
+      if (n === 0) {
+        left.fill(0, at);
+        right.fill(0, at);
+        return;
+      }
+      // Loading a sound may have grown the memory, or the browser changed its block size.
+      if (this.#left.buffer !== core.fn.memory.buffer || this.#left.length !== n) {
+        this.#findBuffers(core, n);
+      }
+      left.set(this.#left, at);
+      right.set(this.#right, at);
+      at += n;
     }
-    left.set(this.#left);
-    right.set(this.#right);
   }
 
   #findBuffers(core: Core, frames: number): void {

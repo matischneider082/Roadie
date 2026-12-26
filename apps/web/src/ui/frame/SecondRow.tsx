@@ -6,10 +6,13 @@ import { LeaveButton } from '../jam/LeaveButton';
 import { People } from '../jam/People';
 import { SessionButton } from '../jam/SessionButton';
 import { useSelection, type ViewName } from '../selection';
+import { askPanel } from '../store';
 import { Boundary } from './Boundary';
 import { Chord } from './Chord';
 import { GuitarState } from './GuitarState';
-import { neckIsShown, showView, toggleTuner } from './state';
+import { goAsk, neckIsShown, openShowroom, showView, toggleTuner } from './state';
+import { Layout } from './Layout';
+import { workspace } from './workspace';
 import { ViewLinePlace } from './ViewLine';
 
 const VIEWS: readonly { value: ViewName; label: string }[] = [
@@ -24,6 +27,7 @@ export function SecondRow() {
   const jam = useJam();
   const chosen = useSelection((selection) => selection.view);
   const tuning = useView((view) => view.tuner);
+  const asking = askPanel.use();
   const hasNeck = neckIsShown.use() > 0;
   return (
     <div className="second-row">
@@ -34,6 +38,18 @@ export function SecondRow() {
         value={tuning ? '' : chosen}
         onChange={(next) => next && showView(studio, next)}
       />
+      {!jam && (
+        <Button
+          icon="guitar"
+          className="showroom-trigger"
+          aria-label="Showroom"
+          title="Browse 3D studio gear showroom"
+          onClick={() => openShowroom()}
+        >
+          Showroom
+        </Button>
+      )}
+      {!jam && <Layout />}
       <NoticePlace>
         {jam && (
           <Boundary fallback={null}>
@@ -59,7 +75,15 @@ export function SecondRow() {
             Tuner
           </Button>
         )}
-        {jam ? <LeaveButton jam={jam} /> : <SessionButton />}
+        {jam ? <LeaveButton jam={jam} /> : (
+          <>
+            <SessionButton />
+            <Button icon="speech" variant="second" here={asking} aria-expanded={asking} title="Ask Roadie (S)"
+              onClick={() => asking ? askPanel.set(false) : goAsk(studio)}>
+              Roadie
+            </Button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -71,10 +95,13 @@ export function SecondRow() {
  */
 function NoticePlace({ children }: { children: ReactNode }) {
   const place = useRef<HTMLDivElement>(null);
+  const layout = workspace.use();
   useLayoutEffect(() => {
     const { style } = document.documentElement;
     const measure = () => {
       const { right, width } = place.current!.getBoundingClientRect();
+      const row = place.current!.parentElement!.getBoundingClientRect();
+      style.setProperty('--notice-y', `${row.top + row.height / 2}px`);
       style.setProperty('--notice-right', `${innerWidth - right}px`);
       style.setProperty('--notice-room', `${width}px`);
     };
@@ -84,8 +111,9 @@ function NoticePlace({ children }: { children: ReactNode }) {
       resized.disconnect();
       style.removeProperty('--notice-right');
       style.removeProperty('--notice-room');
+      style.removeProperty('--notice-y');
     };
-  }, []);
+  }, [layout]);
   return (
     <div ref={place} className="notice-place">
       {children}

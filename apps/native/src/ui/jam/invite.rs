@@ -12,7 +12,7 @@ use crate::{
         widgets::{
             focus_ring, line,
             paint::{progress, touched, Lines},
-            square, text_field, Button, Icon,
+            square, switch, text_field, Button, Icon,
         },
     },
 };
@@ -187,13 +187,23 @@ impl SessionPanel {
             );
             ui.add_space(14.0);
         }
+        let shown = self.shown_invitation(invitation);
         let taken = ui.cursor().top() - top;
         let width = ui.available_width();
-        let note = match kind {
-            LinkKind::SameWifi => {
+        let note = match (kind, self.controller_link) {
+            (LinkKind::SameWifi, true) => {
+                format!(
+                    "Open on a phone or tablet to control your pedalboard, sounds and transport. {SAME_WIFI_WARNING}"
+                )
+            }
+            (LinkKind::Anywhere, true) => {
+                "Open on a phone or tablet to control your pedalboard, sounds and transport. The link goes through Cloudflare."
+                    .into()
+            }
+            (LinkKind::SameWifi, false) => {
                 format!("They play through your speakers. {SAME_WIFI_WARNING}")
             }
-            LinkKind::Anywhere => {
+            (LinkKind::Anywhere, false) => {
                 "They hear everyone in their own headphones. The link goes through Cloudflare."
                     .into()
             }
@@ -203,19 +213,20 @@ impl SessionPanel {
         // Large enough to scan from a metre away, and as large as leaves everything else in sight. In a low
         // window the note may have to be scrolled to, but not the button.
         const COPY: f32 = 52.0;
+        const CONTROLLER_ROW: f32 = 64.0;
         let roomy = room > 440.0;
         let label = if roomy { 40.0 } else { 12.0 };
-        let below = label + COPY + 12.0 + note.size().y;
+        let below = label + COPY + CONTROLLER_ROW + 20.0 + note.size().y;
         let least = (room - taken - label - COPY).clamp(220.0, 300.0);
         let side = (room - taken - below).clamp(least, width);
         let (_, place) = ui.allocate_space(vec2(width, side));
-        let says = format!("Code for the link {}", invitation.label);
-        code(ui, place, &invitation.code, &says);
+        let says = format!("Code for the link {}", shown.label);
+        code(ui, place, &shown.code, &says);
         let (_, row) = ui.allocate_space(vec2(width, label));
         if roomy {
             let font = theme::label(size::LABEL);
             let at = row.center();
-            let words = &invitation.label;
+            let words = &shown.label;
             line(
                 ui.painter(),
                 at,
@@ -228,9 +239,21 @@ impl SessionPanel {
         }
         let (_, row) = ui.allocate_space(vec2(width, COPY));
         // The trouble has the one answer that is waited for.
-        let first = invitation.trouble.as_ref().is_none_or(|t| t.help.is_none());
-        self.copy(ui, row, &invitation.address, first);
-        ui.add_space(12.0);
+        let first = shown.trouble.as_ref().is_none_or(|t| t.help.is_none());
+        let address = shown.address;
+        self.copy(ui, row, &address, first);
+        ui.add_space(10.0);
+        if let Some(on) = switch(
+            ui,
+            "Controller",
+            "Phone or tablet as a pedalboard",
+            self.controller_link,
+        ) {
+            self.controller_link = on;
+            self.copied = None;
+            ui.ctx().request_repaint();
+        }
+        ui.add_space(8.0);
         let (_, at) = ui.allocate_space(note.size());
         ui.painter().galley(at.min, note, theme::QUIET);
 
@@ -262,6 +285,21 @@ impl SessionPanel {
             ui.ctx().copy_text(address.into());
             self.copied = Some(now);
         }
+    }
+
+    /// Return either the normal invitation or its cached `&mode=controller` variant.
+    fn shown_invitation(&mut self, invitation: &Invitation) -> Invitation {
+        if !self.controller_link {
+            return invitation.clone();
+        }
+        if let Some((base, cached)) = &self.controller_qr {
+            if base == &invitation.address && cached.trouble == invitation.trouble {
+                return cached.clone();
+            }
+        }
+        let derived = invitation.clone().for_controller();
+        self.controller_qr = Some((invitation.address.clone(), derived.clone()));
+        derived
     }
 }
 

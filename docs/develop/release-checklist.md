@@ -4,7 +4,7 @@ What to do before Roadie is public, and before each version. Tick the boxes from
 
 ## 1. Before the first commit
 
-Everything in a public repository is public for good, also what a later commit takes out again.
+Everything in a public repository stays public for good, even if a later commit removes it.
 
 - [ ] Use GitHub's no-reply address. It is on GitHub under Settings, Emails, after switching on "Keep my email addresses private". It has the form `<number>+<name>@users.noreply.github.com`. In the project folder:
 
@@ -15,13 +15,13 @@ git config --local user.email "<the no-reply address>"
 
 - [ ] On the same page, switch on "Block command line pushes that expose my email".
 - [ ] Commits also show your time zone. If you do not want that, commit with `TZ=UTC git commit` in Git Bash.
-- [ ] Look for private things. Put your full name and the name of your Wi-Fi into `OWN_NAMES` first, separated by a semicolon. It has to say 0:
+- [ ] Look for private things. Put your full name and the name of your Wi-Fi into `OWN_NAMES` first, separated by a semicolon. It must exit with 0 findings:
 
 ```
 node .github/scripts/nothing-private.mjs
 ```
 
-- [ ] Every licence text is there: `node scripts/licences.mjs --check` has to say 0 as well.
+- [ ] Every licence text is there: `node scripts/licences.mjs --check` must exit with 0 findings as well.
 - [ ] On Windows, mark the scripts as runnable, after `git add -A`:
 
 ```
@@ -29,7 +29,7 @@ git update-index --chmod=+x start-desktop-app.sh start-web-app.sh "Start desktop
 git update-index --chmod=+x .github/scripts/fetch-instruments.sh
 ```
 
-- [ ] Start with a single first commit. Older copies of the project do not belong into the history.
+- [ ] Start with a single first commit. Older copies of the project do not belong in the history.
 - [ ] After committing, look through the commits as well, and who they say made them:
 
 ```
@@ -76,7 +76,7 @@ A second ruleset for tags `v*` and `instruments-*`:
 - [ ] Private vulnerability reporting on. `SECURITY.md` and the issue forms lead there.
 - [ ] Dependency graph, Dependabot alerts and Dependabot security updates on. The dependency review needs the first one.
 - [ ] Secret scanning on, with push protection.
-- [ ] CodeQL: leave "Default setup" off. `codeql.yml` does it, and the two exclude each other.
+- [ ] CodeQL: leave "Default setup" off. [`.github/workflows/codeql.yml`](../../.github/workflows/codeql.yml) runs it, and the two exclude each other.
 
 **Pages**
 

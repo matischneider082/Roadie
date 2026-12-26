@@ -7,9 +7,9 @@ const END: &[u8] = b"PK\x05\x06";
 const ENTRY: &[u8] = b"PK\x01\x02";
 const FILE: &[u8] = b"PK\x03\x04";
 
-/// The contents of the file called `name`, in whatever folder of the archive it is.
-pub fn extract(archive: &[u8], name: &str) -> Result<Vec<u8>> {
-    match find(archive, name) {
+/// The contents of the file called `name`, in whatever folder of the archive it is, up to `limit` bytes.
+pub fn extract(archive: &[u8], name: &str, limit: usize) -> Result<Vec<u8>> {
+    match find(archive, name, limit) {
         Some(Some(contents)) => Ok(contents),
         Some(None) => Err(format!("{name} is not in the archive")),
         None => Err("the archive is damaged".into()),
@@ -27,7 +27,7 @@ fn long(bytes: &[u8], at: usize) -> Option<usize> {
 }
 
 /// `None` when the archive makes no sense, `Some(None)` when it does not have the file.
-fn find(archive: &[u8], name: &str) -> Option<Option<Vec<u8>>> {
+fn find(archive: &[u8], name: &str, limit: usize) -> Option<Option<Vec<u8>>> {
     // The end may be followed by a comment of up to 64 KB.
     let tail = archive.len().saturating_sub(65_557);
     let end = tail + archive[tail..].windows(4).rposition(|w| w == END)?;
@@ -40,23 +40,25 @@ fn find(archive: &[u8], name: &str) -> Option<Option<Vec<u8>>> {
         let [names, extra, comment] = [28, 30, 32].map(|at| short(entry, at));
         let path = String::from_utf8_lossy(entry.get(46..46 + names?)?);
         if path == name || path.ends_with(&format!("/{name}")) {
-            return unpack(archive, entry).map(Some);
+            return unpack(archive, entry, limit).map(Some);
         }
         at += 46 + names? + extra? + comment?;
     }
     Some(None)
 }
 
-fn unpack(archive: &[u8], entry: &[u8]) -> Option<Vec<u8>> {
+fn unpack(archive: &[u8], entry: &[u8], limit: usize) -> Option<Vec<u8>> {
     let file = archive.get(long(entry, 42)?..)?;
     if file.get(..4)? != FILE {
         return None;
     }
     let start = 30 + short(file, 26)? + short(file, 28)?;
     let data = file.get(start..start + long(entry, 20)?)?;
+    // Cap inflation by the caller's limit so a lying archive header cannot allocate unbounded memory.
     match short(entry, 10)? {
-        0 => Some(data.to_vec()),
-        8 => miniz_oxide::inflate::decompress_to_vec_with_limit(data, long(entry, 24)?).ok(),
+        0 if data.len() <= limit => Some(data.to_vec()),
+        8 => miniz_oxide::inflate::decompress_to_vec_with_limit(data, long(entry, 24)?.min(limit))
+            .ok(),
         _ => None,
     }
 }
@@ -115,11 +117,26 @@ mod tests {
             ("readme.txt", b"hello", false),
             ("wav/A2.wav", &sound, true),
         ]);
-        assert_eq!(extract(&zip, "A2.wav").unwrap(), sound);
-        assert_eq!(extract(&zip, "wav/A2.wav").unwrap(), sound);
-        assert_eq!(extract(&zip, "readme.txt").unwrap(), b"hello");
-        assert!(extract(&zip, "2.wav").unwrap_err().contains("not in"));
-        assert!(extract(&zip[..zip.len() - 30], "A2.wav").is_err());
-        assert!(extract(b"", "A2.wav").is_err());
+        assert_eq!(extract(&zip, "A2.wav", 10_000).unwrap(), sound);
+        assert_eq!(extract(&zip, "wav/A2.wav", 10_000).unwrap(), sound);
+        assert_eq!(extract(&zip, "readme.txt", 10_000).unwrap(), b"hello");
+        assert!(extract(&zip, "2.wav", 10_000)
+            .unwrap_err()
+            .contains("not in"));
+        assert!(extract(&zip[..zip.len() - 30], "A2.wav", 10_000).is_err());
+        assert!(extract(b"", "A2.wav", 10_000).is_err());
+    }
+
+    #[test]
+    fn refuses_entries_larger_than_the_caller_limit() {
+        let sound: Vec<u8> = (0..5_000u32).map(|i| (i / 7) as u8).collect();
+        let zip = archive(&[
+            ("readme.txt", b"hello", false),
+            ("wav/A2.wav", &sound, true),
+        ]);
+        assert!(extract(&zip, "A2.wav", 4_999).is_err());
+        assert!(extract(&zip, "readme.txt", 4).is_err());
+        assert_eq!(extract(&zip, "A2.wav", 5_000).unwrap(), sound);
+        assert_eq!(extract(&zip, "readme.txt", 5).unwrap(), b"hello");
     }
 }

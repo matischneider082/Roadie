@@ -13,11 +13,25 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub enum Rights {
     Listen,
+    /// Control the host's rig, pedalboard and transport without owning a track.
+    Control,
     /// Play, and do as they like with their own track.
     #[default]
     Play,
     /// Play, and change the whole song.
     Change,
+}
+
+impl Rights {
+    /// True when this seat plays notes on an instrument track of its own.
+    pub fn plays_notes(self) -> bool {
+        matches!(self, Rights::Play | Rights::Change)
+    }
+
+    /// True when this seat may edit any track and the song as a whole.
+    pub fn can_change_song(self) -> bool {
+        self == Rights::Change
+    }
 }
 
 /// Where somebody stands when they wish for something.
@@ -130,8 +144,48 @@ fn home(p: &Project, id: RegionId) -> Option<&Track> {
         .find(|t| t.regions.iter().any(|r| r.id == id))
 }
 
+/// Whether a companion controller may run this action, and which track must exist if any.
+fn control_target(action: &Action, p: &Project) -> Option<Result<(), Why>> {
+    let has_track = |id: TrackId| match p.tracks.iter().any(|t| t.id == id) {
+        true => Ok(()),
+        false => Err(Why::Pointless),
+    };
+    Some(match *action {
+        // Transport, recording, tempo, cycle, click, history and gesture boundaries.
+        Action::PlayStop
+        | Action::ToggleRecord
+        | Action::RecordOnFirstNote
+        | Action::Rewind
+        | Action::Seek { .. }
+        | Action::Capture
+        | Action::Panic
+        | Action::SetCycle { .. }
+        | Action::SetMetronome { .. }
+        | Action::SetTempo { .. }
+        | Action::Undo
+        | Action::Redo
+        | Action::EndGesture => Ok(()),
+        // Rig, pedalboard, tuner, sound row and armed track stepping.
+        Action::RunRemote { .. }
+        | Action::ArmNeighbour { .. }
+        | Action::SetTuner { .. }
+        | Action::SetSoundRow { .. } => Ok(()),
+        // Rig controls aimed at a specific track.
+        Action::ArmTrack { track }
+        | Action::SetPreset { track, .. }
+        | Action::StepPreset { track, .. }
+        | Action::SetMacro { track, .. }
+        | Action::SetSound { track, .. }
+        | Action::SetMix { track, .. } => has_track(track),
+        _ => return None,
+    })
+}
+
 /// Check a wish. What comes back is safe to dispatch, and may be a little less than was asked for.
 pub(crate) fn grant(action: Action, who: Standing, p: &Project) -> Result<Action, Why> {
+    if who.rights == Rights::Control {
+        return grant_control(action, who, p);
+    }
     let touched = touches(&action, p);
     match touched {
         Touches::Host => return Err(Why::HostOnly),
@@ -140,10 +194,10 @@ pub(crate) fn grant(action: Action, who: Standing, p: &Project) -> Result<Action
         Touches::Gone => return Err(Why::Pointless),
         Touches::Transport if !who.transport => return Err(Why::Transport),
         Touches::Recording if !who.transport => return Err(Why::Transport),
-        Touches::Song | Touches::Recording if who.rights < Rights::Change => {
+        Touches::Song | Touches::Recording if !who.rights.can_change_song() => {
             return Err(Why::ChangesTheSong)
         }
-        Touches::Track(id) if who.rights < Rights::Change && who.track != Some(id) => {
+        Touches::Track(id) if !who.rights.can_change_song() && who.track != Some(id) => {
             return Err(Why::NotYours)
         }
         _ => {}
@@ -157,27 +211,101 @@ pub(crate) fn grant(action: Action, who: Standing, p: &Project) -> Result<Action
     tidy(action, who, p).ok_or(Why::Pointless)
 }
 
+/// Check a wish from a companion controller: rig and transport only, never host files or destructive edits.
+fn grant_control(action: Action, who: Standing, p: &Project) -> Result<Action, Why> {
+    match control_target(&action, p) {
+        Some(target) => {
+            if who.muted {
+                return Err(Why::Muted);
+            }
+            target?;
+            tidy(action, who, p).ok_or(Why::Pointless)
+        }
+        None => match touches(&action, p) {
+            Touches::Host => Err(Why::HostOnly),
+            _ if who.muted => Err(Why::Muted),
+            Touches::Gone => Err(Why::Pointless),
+            _ => Err(Why::ChangesTheSong),
+        },
+    }
+}
+
 /// Guests cannot make a song grow without end.
 const MAX_NOTES: usize = 60_000;
 const MAX_REGIONS: usize = 2_000;
+/// Maximum bend + expression points on one note, matching `rh-session`.
+const MAX_POINTS: usize = 10_000;
+/// Maximum total bend + expression points across an entire song.
+const MAX_SONG_POINTS: usize = 200_000;
+
+/// Count bend and expression automation points on a single note.
+fn note_points(note: &Note) -> usize {
+    note.bends.len().saturating_add(note.expr.len())
+}
 
 /// Would the song still have a sensible size?
 fn p_has_room(action: &Action, p: &Project) -> bool {
     let regions = || p.tracks.iter().flat_map(|t| &t.regions);
-    let size = |id| regions().find(|r| r.id == id).map_or(0, |r| r.notes.len());
-    let more = match action {
-        Action::AddNote { .. } => 1,
-        Action::AddRegion { .. } | Action::SplitRegion { .. } => 0,
-        Action::DuplicateRegion { region } => size(*region),
+    let region_notes = |id| regions().find(|r| r.id == id).map_or(0, |r| r.notes.len());
+    let region_points = |id| {
+        regions().find(|r| r.id == id).map_or(0usize, |r| {
+            r.notes
+                .iter()
+                .map(note_points)
+                .fold(0usize, usize::saturating_add)
+        })
+    };
+    let all_points = || -> usize {
+        regions()
+            .flat_map(|r| &r.notes)
+            .map(note_points)
+            .fold(0usize, usize::saturating_add)
+    };
+    if let Action::UpdateNotes { region, notes } = action {
+        let mut total = all_points();
+        if let Some(target) = regions().find(|r| r.id == *region) {
+            // Subtract replaced notes once each so editing an existing expressive note stays fair.
+            let mut seen = std::collections::BTreeSet::new();
+            for incoming in notes {
+                if !seen.insert(incoming.id) {
+                    continue;
+                }
+                if let Some(existing) = target.notes.iter().find(|n| n.id == incoming.id) {
+                    total = total.saturating_sub(note_points(existing));
+                }
+            }
+        }
+        let added = notes
+            .iter()
+            .map(note_points)
+            .fold(0usize, usize::saturating_add);
+        return total.saturating_add(added) <= MAX_SONG_POINTS;
+    }
+    let (more_notes, more_points) = match action {
+        Action::AddNote { .. } => (1, 0),
+        Action::AddRegion { .. } | Action::SplitRegion { .. } => (0, 0),
+        Action::DuplicateRegion { region } => (region_notes(*region), region_points(*region)),
         Action::DuplicateTrack { track } => {
             let copied = p.tracks.iter().filter(|t| t.id == *track);
-            copied.flat_map(|t| &t.regions).map(|r| r.notes.len()).sum()
+            let notes: usize = copied
+                .clone()
+                .flat_map(|t| &t.regions)
+                .map(|r| r.notes.len())
+                .sum();
+            let points: usize = copied
+                .flat_map(|t| &t.regions)
+                .flat_map(|r| &r.notes)
+                .map(note_points)
+                .fold(0usize, usize::saturating_add);
+            (notes, points)
         }
-        Action::AddGroove { bars, .. } => *bars as usize * 32,
+        Action::AddGroove { bars, .. } => (*bars as usize * 32, 0),
         _ => return true,
     };
     let notes: usize = regions().map(|r| r.notes.len()).sum();
-    notes + more <= MAX_NOTES && regions().count() < MAX_REGIONS
+    notes.saturating_add(more_notes) <= MAX_NOTES
+        && regions().count() < MAX_REGIONS
+        && all_points().saturating_add(more_points) <= MAX_SONG_POINTS
 }
 
 const MAX_NAME: usize = 80;
@@ -222,7 +350,13 @@ fn tidy(mut action: Action, who: Standing, p: &Project) -> Option<Action> {
             fits(groove, MAX_ID)?;
         }
         Action::AddTrack { preset } | Action::SetPreset { preset, .. } => fits(preset, MAX_ID)?,
-        Action::StepPreset { offset, .. } => *offset = (*offset).clamp(-100, 100),
+        Action::ArmNeighbour { offset } | Action::StepPreset { offset, .. } => {
+            *offset = (*offset).clamp(-100, 100)
+        }
+        Action::SetSoundRow { presets } => {
+            (presets.len() <= 16 && presets.iter().all(|id| fits(id, MAX_ID).is_some()))
+                .then_some(())?;
+        }
         Action::SetMacro { index, value, .. } => {
             *value = finite(*value)?.clamp(0.0, 1.0);
             ((*index as usize) < MACRO_COUNT).then_some(())?;
@@ -231,7 +365,7 @@ fn tidy(mut action: Action, who: Standing, p: &Project) -> Option<Action> {
             mix.volume = finite(mix.volume)?.clamp(0.0, 1.0);
             mix.pan = finite(mix.pan)?.clamp(-1.0, 1.0);
             // Solo silences everybody else, so it is not a matter of one's own track.
-            if who.rights < Rights::Change {
+            if !matches!(who.rights, Rights::Change | Rights::Control) {
                 mix.solo = track(*id)?.mix.solo;
             }
         }
@@ -249,7 +383,10 @@ fn tidy(mut action: Action, who: Standing, p: &Project) -> Option<Action> {
             note.vel = note.vel.clamp(1, 127);
         }
         Action::UpdateNotes { notes, .. } => {
-            let sane = |n: &Note| n.bends.iter().chain(&n.expr).all(|p| p.value.is_finite());
+            let sane = |n: &Note| {
+                note_points(n) <= MAX_POINTS
+                    && n.bends.iter().chain(&n.expr).all(|p| p.value.is_finite())
+            };
             (notes.len() <= MAX_BATCH && notes.iter().all(sane)).then_some(())?;
             for note in notes {
                 tick(&mut note.start);
@@ -696,5 +833,391 @@ mod tests {
         );
         let action = Action::DeleteRegion { region: 21 };
         assert!(grant(action, standing(Rights::Play), &p).is_ok());
+    }
+
+    #[test]
+    fn rights_ordering_keeps_listen_play_change_and_fails_closed_for_control() {
+        assert!(Rights::Listen < Rights::Play);
+        assert!(Rights::Play < Rights::Change);
+        assert!(Rights::Control < Rights::Play);
+        assert!(Rights::Control < Rights::Change);
+        assert!(!Rights::Control.plays_notes());
+        assert!(!Rights::Control.can_change_song());
+    }
+
+    #[test]
+    fn a_controller_controls_rig_and_transport_only() {
+        let ctrl = Standing {
+            rights: Rights::Control,
+            muted: false,
+            track: None,
+            transport: false,
+            taken: &[1, 2],
+        };
+        let allowed_transport_and_rig = vec![
+            Action::PlayStop,
+            Action::ToggleRecord,
+            Action::RecordOnFirstNote,
+            Action::Rewind,
+            Action::Seek { tick: 960 },
+            Action::Capture,
+            Action::Panic,
+            Action::SetCycle {
+                cycle: Cycle::default(),
+            },
+            Action::SetMetronome {
+                metronome: Metronome::default(),
+            },
+            Action::SetTempo { bpm: 112.0 },
+            Action::Undo,
+            Action::Redo,
+            Action::EndGesture,
+            Action::SetPreset {
+                track: 1,
+                preset: "velvet-room".into(),
+            },
+            Action::StepPreset {
+                track: 1,
+                offset: 1,
+            },
+            Action::SetMacro {
+                track: 1,
+                index: 2,
+                value: 0.75,
+            },
+            Action::SetSound {
+                track: 1,
+                patch: patch("x"),
+            },
+            Action::ArmTrack { track: 3 },
+            Action::ArmNeighbour { offset: -1 },
+            Action::SetMix {
+                track: 1,
+                mix: Mix {
+                    solo: true,
+                    mute: true,
+                    volume: 0.6,
+                    pan: -0.2,
+                },
+            },
+            Action::SetTuner { open: true },
+            Action::SetSoundRow {
+                presets: vec!["velvet-room".into()],
+            },
+        ];
+        for action in &allowed_transport_and_rig {
+            assert_eq!(
+                grant(action.clone(), ctrl, &project()),
+                Ok(action.clone()),
+                "{action:?}"
+            );
+        }
+
+        // Every RemoteCommand variant is permitted for a controller.
+        let all_remotes = [
+            RemoteCommand::Record,
+            RemoteCommand::PlayStop,
+            RemoteCommand::Undo,
+            RemoteCommand::NextSound,
+            RemoteCommand::PrevSound,
+            RemoteCommand::Capture,
+            RemoteCommand::ToggleCycle,
+            RemoteCommand::ToggleClick,
+            RemoteCommand::Rewind,
+            RemoteCommand::NextTrack,
+            RemoteCommand::PrevTrack,
+            RemoteCommand::Macro1,
+            RemoteCommand::Macro2,
+            RemoteCommand::Macro3,
+            RemoteCommand::Macro4,
+            RemoteCommand::Macro5,
+            RemoteCommand::Macro6,
+            RemoteCommand::TrackVolume,
+            RemoteCommand::Tuner,
+            RemoteCommand::Stomp1,
+            RemoteCommand::Stomp2,
+            RemoteCommand::Stomp3,
+            RemoteCommand::Stomp4,
+            RemoteCommand::Stomp5,
+            RemoteCommand::Stomp6,
+        ];
+        for command in all_remotes {
+            let action = Action::RunRemote { command };
+            assert_eq!(
+                grant(action.clone(), ctrl, &project()),
+                Ok(action),
+                "{command:?}"
+            );
+        }
+
+        // Host-only filesystem, input, learning, and AI-whole-part actions remain refused.
+        let host_only = vec![
+            Action::NewProject {
+                template: Template::Empty,
+            },
+            Action::LoadProject { json: "{}".into() },
+            Action::SaveSound { patch: patch("x") },
+            Action::RenameSound {
+                id: "x".into(),
+                name: "y".into(),
+            },
+            Action::DeleteSound { id: "x".into() },
+            Action::ImportSounds { json: "[]".into() },
+            Action::SetInput {
+                config: InputConfig::default(),
+            },
+            Action::Learn { command: None },
+            Action::RemoveMapping {
+                trigger: Trigger::Cc {
+                    channel: 1,
+                    number: 64,
+                },
+            },
+            Action::PreviewGroove { groove: None },
+            Action::TidyTrack {
+                track: 1,
+                from: 0,
+                to: 9000,
+                tidy: Tidy {
+                    quantize: Quantize::default(),
+                    roll: 0,
+                    behind: 0,
+                    drop_touches: false,
+                },
+                copy: false,
+            },
+            Action::EditNotes {
+                track: 1,
+                edits: vec![NoteEdit {
+                    id: 100,
+                    delete: true,
+                    ..NoteEdit::default()
+                }],
+            },
+            Action::AddPart {
+                name: "Mine".into(),
+                patch: Box::new(patch("x")),
+                notes: vec![],
+                mute: Some(1),
+            },
+            Action::SetTrack {
+                track: 1,
+                name: "Mine".into(),
+                mix: Mix::default(),
+            },
+        ];
+        for action in host_only {
+            assert_eq!(
+                grant(action.clone(), ctrl, &project()),
+                Err(Why::HostOnly),
+                "{action:?}"
+            );
+        }
+
+        // Destructive song, track, region, and note mutations stay refused for controllers.
+        let new_note = NewNote {
+            start: 0,
+            len: 240,
+            key: 60,
+            vel: 90,
+            string: 0,
+        };
+        let forbidden_song_edits = vec![
+            Action::RenameProject {
+                name: "Hijacked".into(),
+            },
+            Action::SetTimeSig {
+                sig: TimeSig::default(),
+            },
+            Action::SetMaster { volume: 0.1 },
+            Action::AddTrack {
+                preset: "velvet-room".into(),
+            },
+            Action::DuplicateTrack { track: 1 },
+            Action::DeleteTrack { track: 1 },
+            Action::RenameTrack {
+                track: 1,
+                name: "Nope".into(),
+            },
+            Action::MoveTrack {
+                track: 1,
+                to_index: 2,
+            },
+            Action::AddRegion {
+                track: 1,
+                start: 0,
+                len: 960,
+            },
+            Action::MoveRegion {
+                region: 11,
+                to_track: 2,
+                start: 0,
+            },
+            Action::ResizeRegion {
+                region: 11,
+                len: 960,
+            },
+            Action::TrimRegionStart {
+                region: 11,
+                start: 480,
+            },
+            Action::SplitRegion {
+                region: 11,
+                at: 480,
+            },
+            Action::DuplicateRegion { region: 11 },
+            Action::DeleteRegion { region: 11 },
+            Action::MuteRegion {
+                region: 11,
+                muted: true,
+            },
+            Action::QuantizeRegion {
+                region: 11,
+                quantize: Quantize::default(),
+            },
+            Action::TransposeRegion {
+                region: 11,
+                semitones: 2,
+            },
+            Action::AddGroove {
+                groove: "slow".into(),
+                start: 0,
+                bars: 4,
+            },
+            Action::AddNote {
+                region: 11,
+                note: new_note,
+            },
+            Action::UpdateNotes {
+                region: 11,
+                notes: vec![note(100, 0)],
+            },
+            Action::DeleteNotes {
+                region: 11,
+                notes: vec![100],
+            },
+        ];
+        for action in forbidden_song_edits {
+            assert_eq!(
+                grant(action.clone(), ctrl, &project()),
+                Err(Why::ChangesTheSong),
+                "{action:?}"
+            );
+        }
+
+        // Muted controller is refused every controller action.
+        let muted = Standing {
+            muted: true,
+            ..ctrl
+        };
+        for action in allowed_transport_and_rig {
+            assert_eq!(
+                grant(action.clone(), muted, &project()),
+                Err(Why::Muted),
+                "{action:?}"
+            );
+        }
+
+        // Bad targets and oversized sound rows are refused cleanly.
+        assert_eq!(
+            grant(Action::ArmTrack { track: 999 }, ctrl, &project()),
+            Err(Why::Pointless)
+        );
+        assert_eq!(
+            grant(
+                Action::SetSoundRow {
+                    presets: vec!["x".into(); 17]
+                },
+                ctrl,
+                &project()
+            ),
+            Err(Why::Pointless)
+        );
+        assert_eq!(
+            grant(Action::ArmNeighbour { offset: 500 }, ctrl, &project()),
+            Ok(Action::ArmNeighbour { offset: 100 })
+        );
+    }
+
+    /// UpdateNotes enforces both the per-note bend/expr point cap and the song-wide point cap.
+    #[test]
+    fn update_notes_caps_bend_and_expression_points() {
+        let mut p = project();
+        let make_points = |count: usize| -> Vec<Point> {
+            (0..count)
+                .map(|i| Point {
+                    at: i as Tick,
+                    value: 0.25,
+                })
+                .collect()
+        };
+
+        // Exactly 10,000 combined points on one note is permitted.
+        let mut at_limit = note(200, 0);
+        at_limit.bends = make_points(6_000);
+        at_limit.expr = make_points(4_000);
+        assert!(grant(
+            Action::UpdateNotes {
+                region: 21,
+                notes: vec![at_limit],
+            },
+            standing(Rights::Play),
+            &p
+        )
+        .is_ok());
+
+        // 10,001 points on a single note is refused cleanly.
+        let mut over_note_limit = note(200, 0);
+        over_note_limit.bends = make_points(6_000);
+        over_note_limit.expr = make_points(4_001);
+        assert_eq!(
+            grant(
+                Action::UpdateNotes {
+                    region: 21,
+                    notes: vec![over_note_limit],
+                },
+                standing(Rights::Play),
+                &p
+            ),
+            Err(Why::Pointless)
+        );
+
+        // Existing notes totalling 195,000 points allow replacing a note in place,
+        // while adding 10,000 new points beyond the 200,000 song-wide cap is refused.
+        let region21 = &mut p.tracks[1].regions[0];
+        region21.notes.clear();
+        for i in 0..20usize {
+            let mut heavy = note(1000 + i as NoteId, (i * 10) as Tick);
+            heavy.bends = make_points(if i == 19 { 5_000 } else { 10_000 });
+            region21.notes.push(heavy);
+        }
+
+        // Replacing note 1019 (5,000 -> 10,000) hits exactly 200,000 and succeeds.
+        let mut exact_replace = note(1019, 190);
+        exact_replace.bends = make_points(10_000);
+        assert!(grant(
+            Action::UpdateNotes {
+                region: 21,
+                notes: vec![exact_replace],
+            },
+            standing(Rights::Play),
+            &p
+        )
+        .is_ok());
+
+        // Adding 6,000 points on a fresh note ID pushes total to 201,000 and is refused.
+        let mut over_song = note(2000, 200);
+        over_song.bends = make_points(6_000);
+        assert_eq!(
+            grant(
+                Action::UpdateNotes {
+                    region: 21,
+                    notes: vec![over_song],
+                },
+                standing(Rights::Play),
+                &p
+            ),
+            Err(Why::Pointless)
+        );
     }
 }

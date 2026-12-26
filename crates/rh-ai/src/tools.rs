@@ -6,7 +6,12 @@
 //! Descriptions are written for a model: when to use a tool, what comes back, and what to do next. Arguments
 //! that make no sense are answered with a sentence that says what would.
 
-use crate::{format, prompt, reply};
+use crate::{
+    cards::{CardKind, PedalSlot, AMP_CARD_URI, RIG_CARD_URI},
+    encyclopedia::{GearKind, GearQuery, MatchQuery},
+    format, prompt, reply,
+    repro::{self, ImportedProfile},
+};
 use rh_model::{Category, EngineStatus, GrooveInfo, Patch, SessionView, Tick, TrackId};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
@@ -33,6 +38,9 @@ pub struct Tool {
     pub description: String,
     pub input_schema: Value,
     pub annotations: Hints,
+    /// Optional MCP Apps / ChatGPT Apps SDK template binding pointing to a `ui://roadie/*` widget.
+    #[serde(rename = "_meta", skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Value>,
 }
 
 /// MCP's hints for the AI app's own permission prompts.
@@ -55,6 +63,27 @@ pub enum ToolCall {
         search: String,
     },
     ListInstruments,
+    /// Search `encyclopedia.json`, locked factory presets, and "My sounds".
+    SearchGear(GearQuery),
+    /// Return the `roadie-derivation/v1` profile for a track or sound id.
+    GetSoundProfile {
+        track: Option<TrackId>,
+        sound_id: Option<String>,
+    },
+    /// Import a verified, sanitized sound profile into "My sounds" and optionally equip it.
+    ImportSoundProfile {
+        profile: Box<ImportedProfile>,
+        equip: bool,
+        track: Option<TrackId>,
+    },
+    /// Rank top 3 locked factory presets and recommend a concrete rig for target metrics/tags.
+    MatchTone(MatchQuery),
+    /// Return an interactive MCP Apps generative UI card (Amp, Pedal, or full Rig).
+    ShowGearCard {
+        kind: CardKind,
+        track: Option<TrackId>,
+        pedal: Option<PedalSlot>,
+    },
     /// `patch` is checked but not levelled: call [`listen::level`](crate::listen::level) before using it.
     SetSound {
         track: Option<TrackId>,
@@ -162,19 +191,24 @@ pub struct PhraseNote {
 /// For MCP's `instructions` field: what this app is and how to design a sound in it.
 pub fn instructions() -> &'static str {
     // Some apps show models only the first 512 characters, so those have to do on their own.
-    "Roadie is the instrument the user is playing right now on a MIDI guitar. Use these tools when they want \
-a sound found, made or changed, or their recording put on time or played with another feel. Call get_studio \
-first, then change_sound with everything in one call, or set_sound for something new; for notes, read_notes. \
-Then tell the user in one short sentence what to listen for. If they do not like it, call undo. Save only when \
-asked.
+    "Roadie is the instrument the user is playing right now on a MIDI keyboard or MIDI guitar. Use these tools \
+when they want a sound found, made, matched or changed, or their recording put on time or played with another \
+feel. Call get_studio first, then change_sound with everything in one call, or set_sound for something new; \
+use search_gear and match_tone to find gear and rigs, show_gear_card to display an interactive amp, pedal, or rig card, \
+get_sound_profile and import_sound_profile for \
+reproducible sound profiles, and read_notes for notes. Then tell the user in one short sentence what to \
+listen for. If they do not like it, call undo. Save only when asked.
 
 After a change of sound the answer says what changed to the ear; if it says about the same, go further.
 
 Knobs run from 0 to 100, with tone and sustain neutral at 50. Values are absolute. Loudness is matched \
 automatically. A sound has one or two layers, each with a voice: recordings (sampled) for real instruments, or \
 the modelled electric, grand, organ, plucked, synth and drums. They run \
-through a pedalboard: squash, dirt (overdrive, distortion, fuzz), amp and tone, width, a motion effect, echo and \
-room; space adds a hall. bypass lists parts the player has switched off.
+through a pedalboard: leveler (optical, fet, stomp) with input gate, dirt (overdrive, distortion, fuzz, boost, \
+transparent, rodent, octaveFuzz), 19 amp heads with ampMod (stock, preampBoost, hotRod), 16 cabs and 6 mics, \
+width, 9 motion effects (tremolo, autoPan, chorus, rotary, phaser, flanger, wah, vibrato, microPitch), 4 echoes \
+(tape, analog, digital, reverse) with preEcho routing, and room; space picks studio, spring, plate, hall or \
+shimmer. bypass lists parts the player has switched off.
 
 Darker: tone, felt, softness, shape.high, cutoff. Warmer: shape.low, mid at 300 Hz, drive, amp tape or suitcase. \
 Softer attack: felt, softness, attackMs. More distant: space and room up, high down. Older: amp tape, shimmer.
@@ -222,14 +256,17 @@ pub fn tools(grooves: &[GrooveInfo]) -> Vec<Tool> {
         .collect();
     let nothing = || inputs([], &[]);
     let mut list = vec![
-        tool(
-            "get_studio",
-            "Look at the studio",
-            "See what the player has in front of them: the tracks and how many notes are on each, the one they are \
-             playing, its sound with every setting, the tempo, whether the song is running, and the guitar that \
-             is connected. Call this before changing anything.",
-            nothing(),
-            Does::Reads,
+        with_ui(
+            tool(
+                "get_studio",
+                "Look at the studio",
+                "See what the player has in front of them: the tracks and how many notes are on each, the one they are \
+                 playing, its sound with every setting, the tempo, whether the song is running, and the MIDI controller \
+                 that is connected. Call this before changing anything.",
+                nothing(),
+                Does::Reads,
+            ),
+            RIG_CARD_URI,
         ),
         tool(
             "list_sounds",
@@ -247,30 +284,116 @@ pub fn tools(grooves: &[GrooveInfo]) -> Vec<Tool> {
             Does::Reads,
         ),
         tool(
-            "choose_sound",
-            "Choose a finished sound",
-            "Put a sound from list_sounds on the track. The player hears it at once. Undo brings the old one back.",
-            inputs([("id", text("id from list_sounds")), track()], &["id"]),
-            Does::Sets,
+            "search_gear",
+            "Search gear and sound profiles",
+            "Search Roadie's local gear encyclopedia (instruments, amps, cabs, mics, pedals), locked factory \
+             presets, and My sounds. Filter by kind, family, tag, id, free-text query, or acoustic bounds.",
+            inputs(
+                [
+                    ("kind", json!({"type": "string", "enum": GearKind::ALL, "description": "only this catalog kind"})),
+                    ("family", text("instrument family, fx group, or preset category")),
+                    ("tag", text("exact tag such as warm, blues, metal, or ribbon")),
+                    ("id", text("exact gear or sound id")),
+                    ("query", text("free-text words to match across names, tags, specs, and history")),
+                    ("minWarmth", json!({"type": "number", "description": "minimum warmth stat, 0 to 100"})),
+                    ("maxBrightnessHz", json!({"type": "number", "description": "maximum measured brightness in Hz, 50 to 20000"})),
+                    ("minSustain", json!({"type": "number", "description": "minimum sustain stat, 0 to 100"})),
+                    ("limit", json!({"type": "integer", "description": "maximum results, 1 to 30; 15 when left out"})),
+                ],
+                &[],
+            ),
+            Does::Reads,
         ),
         tool(
-            "set_sound",
-            "Make a new sound",
-            "Build a complete new sound and put it on the track. The player hears it at once, at the same loudness \
-             as the others. The answer describes how it came out. Use change_sound to adjust a sound that is \
-             already there. It is kept with the song, and in the player's list only after save_sound.",
-            inputs([("sound", prompt::sound_schema().clone()), track()], &["sound"]),
-            Does::Sets,
+            "get_sound_profile",
+            "Get a reproducible sound profile",
+            "Return the full roadie-derivation/v1 profile (config, content hashes, measured metrics, and 0-100 \
+             stats) for the armed track, a given track, or a soundId from factory presets or My sounds.",
+            inputs(
+                [
+                    track(),
+                    ("soundId", text("factory preset or My sounds id; leave out to profile the track")),
+                ],
+                &[],
+            ),
+            Does::Reads,
         ),
         tool(
-            "change_sound",
-            "Change the sound",
-            "Change parts of the sound on the track. Send only the fields that change, all in one call; the rest \
-             stays as it is. Values are absolute, not relative, so read them with get_studio first. The answer \
-             says what changed to the ear: if it says about the same, the change was too small, so go further \
-             before telling the player it is done.",
-            inputs([("change", change_schema()), track()], &["change"]),
-            Does::Sets,
+            "import_sound_profile",
+            "Import a sound profile",
+            "Verify, sanitize, level, and save a roadie-derivation/v1 profile or plain .rhsound.json sound \
+             (max 512 KB) into My sounds, reporting any metric drift. Set equip to true to load it onto a track.",
+            inputs(
+                [
+                    ("profile", json!({"type": "object", "description": "a roadie-derivation/v1 profile or plain .rhsound.json sound object"})),
+                    ("equip", json!({"type": "boolean", "description": "true to put the imported sound on the track right away"})),
+                    track(),
+                ],
+                &["profile"],
+            ),
+            Does::Changes,
+        ),
+        with_ui(
+            tool(
+                "match_tone",
+                "Match a tone to presets and a rig",
+                "Rank the top 3 locked factory presets and recommend a concrete amp, cab, mic, pedal, and pickup \
+                 rig from target acoustic metrics and/or query words and tags.",
+                inputs(
+                    [
+                        ("brightnessHz", json!({"type": "number", "description": "target spectral centroid in Hz, 30 to 20000"})),
+                        ("centroidHz", json!({"type": "number", "description": "alias for brightnessHz, 30 to 20000"})),
+                        ("decaySecs", json!({"type": "number", "description": "target 20 dB decay time in seconds, 0.05 to 60"})),
+                        ("lowDb", json!({"type": "number", "description": "target low-band (<350 Hz) level in dB, -60 to 0"})),
+                        ("midDb", json!({"type": "number", "description": "target mid-band (350-1200 Hz) level in dB, -60 to 0"})),
+                        ("highDb", json!({"type": "number", "description": "target high-band (>1200 Hz) level in dB, -60 to 0"})),
+                        ("attackMs", json!({"type": "number", "description": "target attack rise time in ms, 0 to 5000"})),
+                        ("warmth", json!({"type": "number", "description": "target warmth stat, 0 to 100"})),
+                        ("sustain", json!({"type": "number", "description": "target sustain stat, 0 to 100"})),
+                        ("query", text("descriptive tone words such as warm blues lead or tight modern metal")),
+                        ("tags", json!({"type": "array", "description": "up to 16 style or gear tags", "items": {"type": "string"}})),
+                        ("category", json!({"type": "string", "enum": format::CATEGORIES, "description": "optional preset category filter"})),
+                    ],
+                    &[],
+                ),
+                Does::Reads,
+            ),
+            RIG_CARD_URI,
+        ),
+        with_ui(
+            tool(
+                "choose_sound",
+                "Choose a finished sound",
+                "Put a sound from list_sounds on the track. The player hears it at once. Undo brings the old one back.",
+                inputs([("id", text("id from list_sounds")), track()], &["id"]),
+                Does::Sets,
+            ),
+            RIG_CARD_URI,
+        ),
+        with_ui(
+            tool(
+                "set_sound",
+                "Make a new sound",
+                "Build a complete new sound and put it on the track. The player hears it at once, at the same loudness \
+                 as the others. The answer describes how it came out. Use change_sound to adjust a sound that is \
+                 already there. It is kept with the song, and in the player's list only after save_sound.",
+                inputs([("sound", prompt::sound_schema().clone()), track()], &["sound"]),
+                Does::Sets,
+            ),
+            RIG_CARD_URI,
+        ),
+        with_ui(
+            tool(
+                "change_sound",
+                "Change the sound",
+                "Change parts of the sound on the track. Send only the fields that change, all in one call; the rest \
+                 stays as it is. Values are absolute, not relative, so read them with get_studio first. The answer \
+                 says what changed to the ear: if it says about the same, the change was too small, so go further \
+                 before telling the player it is done.",
+                inputs([("change", change_schema()), track()], &["change"]),
+                Does::Sets,
+            ),
+            RIG_CARD_URI,
         ),
         tool(
             "set_macro",
@@ -302,6 +425,24 @@ pub fn tools(grooves: &[GrooveInfo]) -> Vec<Tool> {
                 &[],
             ),
             Does::Reads,
+        ),
+        with_ui(
+            tool(
+                "show_gear_card",
+                "Show an interactive gear card",
+                "Render an interactive Amp Head, Stompbox Pedal, or full Pedalboard Rig card inside MCP Apps hosts \
+                 such as Claude, ChatGPT, and Antigravity. Use kind 'amp', 'pedal', or 'rig'; pass pedal for a specific slot.",
+                inputs(
+                    [
+                        ("kind", json!({"type": "string", "enum": ["amp", "pedal", "rig"], "description": "which card to show"})),
+                        ("pedal", json!({"type": "string", "enum": ["gate", "comp", "dirt", "motion", "echo", "space"], "description": "optional stompbox slot when kind is pedal"})),
+                        track(),
+                    ],
+                    &["kind"],
+                ),
+                Does::Reads,
+            ),
+            AMP_CARD_URI,
         ),
         tool(
             "save_sound",
@@ -405,7 +546,17 @@ fn tool(
             idempotent_hint: !matches!(does, Does::Changes),
             open_world_hint: false,
         },
+        meta: None,
     }
+}
+
+/// Attach MCP Apps (`io.modelcontextprotocol/ui`) and ChatGPT Apps SDK template metadata to a tool.
+fn with_ui(mut tool: Tool, uri: &str) -> Tool {
+    tool.meta = Some(json!({
+        "ui": { "resourceUri": uri },
+        "openai/outputTemplate": uri,
+    }));
+    tool
 }
 
 fn inputs<const N: usize>(properties: [(&str, Value); N], required: &[&str]) -> Value {
@@ -493,6 +644,74 @@ pub fn parse(name: &str, args: &Value) -> Result<ToolCall, String> {
             }
         }
         "list_instruments" => a.only(&[])?.give(ToolCall::ListInstruments),
+        "search_gear" => {
+            a.only(&[
+                "kind",
+                "family",
+                "tag",
+                "id",
+                "query",
+                "minWarmth",
+                "maxBrightnessHz",
+                "minSustain",
+                "limit",
+            ])?;
+            ToolCall::SearchGear(a.gear_query()?)
+        }
+        "get_sound_profile" => {
+            a.only(&["track", "soundId"])?;
+            ToolCall::GetSoundProfile {
+                track: a.track()?,
+                sound_id: a.text("soundId")?,
+            }
+        }
+        "import_sound_profile" => {
+            a.only(&["profile", "equip", "track"])?;
+            let raw = a
+                .get("profile")
+                .ok_or_else(|| "import_sound_profile needs profile.".to_string())?;
+            let unfolded = a.unfolded(raw)?;
+            let profile = repro::parse_import_profile(&unfolded)?;
+            ToolCall::ImportSoundProfile {
+                profile: Box::new(profile),
+                equip: a.bool_flag("equip")?,
+                track: a.track()?,
+            }
+        }
+        "match_tone" => {
+            a.only(&[
+                "brightnessHz",
+                "centroidHz",
+                "decaySecs",
+                "lowDb",
+                "midDb",
+                "highDb",
+                "attackMs",
+                "warmth",
+                "sustain",
+                "query",
+                "tags",
+                "category",
+            ])?;
+            ToolCall::MatchTone(a.match_query()?)
+        }
+        "show_gear_card" => {
+            a.only(&["kind", "pedal", "track"])?;
+            let raw_kind = a.need_text("kind")?;
+            let kind = CardKind::parse(&raw_kind)
+                .ok_or_else(|| "kind must be amp, pedal, or rig.".to_string())?;
+            let pedal = match a.text("pedal")? {
+                Some(raw) => Some(PedalSlot::parse(&raw).ok_or_else(|| {
+                    "pedal must be gate, comp, dirt, motion, echo, or space.".to_string()
+                })?),
+                None => None,
+            };
+            ToolCall::ShowGearCard {
+                kind,
+                track: a.track()?,
+                pedal,
+            }
+        }
         "set_sound" => {
             // Some models put the sound's fields next to the track.
             let sound = match a.get("sound") {
@@ -797,6 +1016,89 @@ impl Args<'_> {
                 format::CATEGORIES.join(", ")
             )
         })
+    }
+
+    /// Parse an optional boolean flag, rejecting non-boolean inputs with a clear error.
+    fn bool_flag(&self, name: &str) -> Result<bool, String> {
+        match self.get(name) {
+            None => Ok(false),
+            Some(Value::Bool(b)) => Ok(*b),
+            Some(Value::String(s)) if s.eq_ignore_ascii_case("true") => Ok(true),
+            Some(Value::String(s)) if s.eq_ignore_ascii_case("false") => Ok(false),
+            Some(_) => Err(format!("{name} must be true or false.")),
+        }
+    }
+
+    /// Parse and validate `search_gear` filter and metric bound arguments.
+    fn gear_query(&self) -> Result<GearQuery, String> {
+        let kind = match self.text("kind")? {
+            None => None,
+            Some(text) => Some(GearKind::parse(&text).ok_or_else(|| {
+                format!(
+                    "There is no kind {text:?}. Kinds: {}.",
+                    GearKind::ALL.join(", ")
+                )
+            })?),
+        };
+        Ok(GearQuery {
+            kind,
+            family: self.text("family")?,
+            tag: self.text("tag")?,
+            id: self.text("id")?,
+            query: self.text("query")?,
+            min_warmth: self.number("minWarmth", 0.0..=100.0)?.map(|v| v as f32),
+            max_brightness_hz: self
+                .number("maxBrightnessHz", 50.0..=20_000.0)?
+                .map(|v| v as f32),
+            min_sustain: self.number("minSustain", 0.0..=100.0)?.map(|v| v as f32),
+            limit: self.number("limit", 1.0..=30.0)?.map(|v| v as usize),
+        })
+    }
+
+    /// Parse and validate `match_tone` acoustic targets and descriptive hints.
+    fn match_query(&self) -> Result<MatchQuery, String> {
+        let brightness_hz = self
+            .number("brightnessHz", 30.0..=20_000.0)?
+            .or(self.number("centroidHz", 30.0..=20_000.0)?)
+            .map(|v| v as f32);
+        let tags = match self.get("tags") {
+            None => Vec::new(),
+            Some(Value::Array(items)) if items.len() <= 16 => {
+                let mut out = Vec::with_capacity(items.len());
+                for item in items {
+                    let Some(s) = item.as_str() else {
+                        return Err("tags must be a list of strings.".into());
+                    };
+                    let trimmed = s.trim();
+                    if !trimmed.is_empty() {
+                        out.push(trimmed.to_owned());
+                    }
+                }
+                out
+            }
+            Some(Value::Array(_)) => return Err("At most 16 tags, please.".into()),
+            Some(_) => return Err("tags must be a list of strings.".into()),
+        };
+        let query = MatchQuery {
+            brightness_hz,
+            decay_secs: self.number("decaySecs", 0.05..=60.0)?.map(|v| v as f32),
+            low_db: self.number("lowDb", -60.0..=0.0)?.map(|v| v as f32),
+            mid_db: self.number("midDb", -60.0..=0.0)?.map(|v| v as f32),
+            high_db: self.number("highDb", -60.0..=0.0)?.map(|v| v as f32),
+            attack_ms: self.number("attackMs", 0.0..=5_000.0)?.map(|v| v as f32),
+            warmth: self.number("warmth", 0.0..=100.0)?.map(|v| v as f32),
+            sustain: self.number("sustain", 0.0..=100.0)?.map(|v| v as f32),
+            query: self.text("query")?,
+            tags,
+            category: self.category()?,
+        };
+        if !query.has_criteria() {
+            return Err(
+                "match_tone needs at least one target metric (brightnessHz, warmth, decaySecs, ...) or query/tags."
+                    .into(),
+            );
+        }
+        Ok(query)
     }
 
     fn notes(&self) -> Result<Vec<PhraseNote>, String> {

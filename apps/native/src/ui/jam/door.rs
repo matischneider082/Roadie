@@ -76,20 +76,21 @@ impl Door {
         };
         // The button is for the first one only, so the others are never named in one breath with them. A button
         // that does nothing always says why.
-        let wants = format!("{} wants to join", knock.name);
+        let ask = if knock.controller {
+            "wants to connect as a controller"
+        } else {
+            "wants to join"
+        };
+        let wants = format!("{} {ask}", knock.name);
         let below = match waiting.len() - 1 {
             _ if full => "All places are taken".into(),
-            0 => "wants to join".into(),
+            0 => ask.into(),
             1 => "1 more is waiting".into(),
             n => format!("{n} more are waiting"),
         };
         let short = [
             knock.name.clone(),
-            if full {
-                below.clone()
-            } else {
-                "wants to join".into()
-            },
+            if full { below.clone() } else { ask.into() },
         ];
         let long = match waiting.len() {
             1 if !full => short.clone(),

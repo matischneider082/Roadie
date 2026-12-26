@@ -1,55 +1,60 @@
-# Connect a guitar
+# Connect a controller or guitar
 
-Plug it in and play. Roadie finds the guitar by itself, and the first sound is Velvet Room, a soft electric piano.
+Plug in a MIDI keyboard, pad controller or MIDI guitar over USB (or pair it via Bluetooth MIDI in your system) and start playing. Roadie detects it automatically, and opens on **Velvet Room**, a stage electric piano.
 
-## Jamstik Core
+Above the neck or piano keys in the Play view, a small connection light shows your active controller and detected MIDI mode. Tap that status line to open the controller settings (**MIDI controller** in the browser app, **Guitar and sound** in the desktop app, or **Controls -> Guitar and MIDI** on a phone). If more than one MIDI device is connected, pick yours on the first page (behind **Choose input** in the desktop app).
 
-1. Plug the USB-C cable into the guitar and the computer. There is nothing to install, and the cable powers the guitar.
-2. Set the switch on the guitar to **III**.
-3. Play.
+![The controller panel with its four pages: connection status, string/channel activity meters, and the three-position MIDI mode selector](../../site/pictures/guitar.webp)
 
-Above the neck on the screen a small light comes on beside "Jamstik". After a few notes it also says how the switch is set: "Jamstik, mode III". Tap these words to open the guitar panel. In Arrange and Mix they stand at the bottom left, if there is room.
+## MIDI keyboards and MPE controllers
 
-![The guitar panel with its four pages. The first one shows a line for each string that swings when you play, and the guitar's switch with its three positions](../../site/pictures/guitar.webp)
+Standard MIDI keyboards, synth controllers and pad grids work out of the box with **MIDI mode** left on **Auto** (or set explicitly to **I** for single-channel keyboards, and **III** for MPE instruments):
 
-### What the switch does
+- **Sustain pedal (CC64)** holds notes automatically without MIDI learn.
+- **Pitch bend and channel aftertouch** shape pitch and expression across sounding notes.
+- **Polyphonic aftertouch** (per-key pressure, `0xA0`) shapes each held key independently — even when transposed or when several notes share one MIDI channel.
+- **MPE controllers (mode III)** get per-note pitch bend, per-note channel pressure and **CC74** timbre/slide. CC74 modulates brightness without stealing gain from note pressure; outside MPE member channels, CC74 remains available to learn as a knob under **Hands-free**.
 
-| Position | What it does |
+## MIDI guitars
+
+MIDI guitars typically offer three channel modes, and Roadie's **Auto** detector recognises which one is arriving within a few notes:
+
+| Mode | What it does |
 |---|---|
-| **III** | Best for playing. Each string bends by itself, as far as you like, and the sound follows how a note swells and fades. |
-| II | Each string by itself, with bends of up to two frets. |
-| I | All strings together. A bend moves every note. |
+| **III (MPE)** | Best for expressive playing. Each string has its own channel, wide pitch bends, and continuous per-string envelope tracking. |
+| **II (Multi-channel)** | Each string on its own MIDI channel, typically with bends up to two frets. |
+| **I (Single channel)** | All strings share one channel; a bend moves every sounding note together. |
 
-You can change it at any time. Roadie notices.
+Roadie tracks fast legato hammer-ons and pull-offs, recognises palm-muted chug repeats without letting ghost notes open the noise gate, and filters pitch-bend return-to-zero snaps when you release a string so decaying notes stay in tune.
 
-### If it says the guitar is busy
+If strings light up in the wrong order or pitch bends sound sharp or flat, adjust the per-string mapping (under **MIDI guitars** in the browser app, or **Tuning and feel** in the desktop app):
 
-Another program is using it. Close Jamstik Creator, LOON or any music program, and close the other version of Roadie. Then it connects by itself.
+- **String order**: `Automatic`, `High string first`, or `Low string first`.
+- **Bend range** (**Bends** in the desktop app): `Auto` (`Automatic` on desktop), `2`, `12`, `24` or `48` semitones — match your controller's pitch-bend range.
+- **First channel**: `1` to `16`. Required in modes **I** and **II** when your MIDI guitar's first string starts on a channel other than 1.
 
-## Other MIDI guitars
+### Jamstik Core
 
-Plug it in, then open the guitar panel by tapping the words with the small light above the neck. If more than one device is connected, choose yours on the first page. In the app the list is behind **Choose input**.
+1. Connect the guitar to your computer with a USB-C cable (which also powers it; no driver is needed).
+2. Set the hardware switch on the guitar to **III**.
+3. Play — the status bar reports `Jamstik, mode III` once detected, and notices automatically if you flip the switch later.
 
-Roadie works out how the guitar sends its strings from the first notes. If the strings light up in the wrong order, or bends sound out of tune, set the order of the strings and the size of the bends. In the app they are called **String order** and **Bends**, on the page **Tuning and feel**. In the browser they are **String order** and **Bend range**, on the page **Other guitars**. The manual of your guitar calls the second one the pitch bend range.
+If Roadie says the device is busy, another program holds the MIDI port. Close Jamstik Creator, LOON, other DAWs, or the other build of Roadie, and it reconnects on its own.
 
-Roadie is only tested with a Jamstik Core. If yours behaves oddly, [tell us](https://github.com/matischneider082/Roadie/issues): the name of the guitar and what happens is a good start.
+Hands-on MIDI hardware testing so far has used a Jamstik Core on Windows 11. If another keyboard or MIDI guitar behaves unexpectedly, [open an issue](https://github.com/matischneider082/Roadie/issues) with the device name and what happened.
 
-## Keyboards
+## Play without a MIDI controller
 
-A MIDI keyboard should work as well, although Roadie is only tested with a Jamstik Core. Choose it as the input and set the switch in the guitar panel to **I**.
-
-## No MIDI guitar
-
-- **An electric guitar.** In the app you can [play it through the pedalboard](real-guitar.md), with a cable and an audio input.
-- **Touch or mouse.** Tap the neck at the bottom of the Play view, or change it to **Keys**. Slide along a string to bend. On the keys, where you tap sets how loud it is.
-- **Computer keyboard**, in the browser version: press `N`, then `A S D F G H J K` are the white keys and `W E T Y U` the black ones. `Z` and `X` change the octave.
+- **Touch or mouse.** Tap **Neck** or **Keys** along the bottom of the Play view. Slide along a string to bend; on the piano keys, vertical tap position controls velocity. On a phone, tap the expand arrow beside the octave stepper to give the fretboard or keyboard more screen height.
+- **Computer keyboard** (browser app): press `N`, or tap **Type to play** while **Keys** is selected. `A S D F G H J K L ;` play the white keys and `W E T Y U O P` play the black keys up to E above the octave. `Z` and `X` shift the octave from `C1` to `C6`.
+- **An electric guitar on an audio input.** In the desktop app you can [route an audio interface input straight through the pedalboard](real-guitar.md).
 
 ## Make it fit your hands
 
-Open the guitar panel, then the page **Tuning and feel**. Where a name is different in the browser, it stands in brackets.
+Open the controller panel and choose **Tuning & feel** (**Tuning and feel** in the desktop app). Where the browser app uses a different label, it appears in brackets:
 
-- **Tuning**: standard, drop D, half a step down, DADGAD, open G, or one of your own. It tells Roadie how the guitar is tuned, so that the neck on the screen is right.
-- **Capo** (Transpose): moves everything you play up or down.
-- **Feel** (Pick feel): Automatic learns how hard you pick and gives you the whole range from soft to loud.
-- **Clean-up**: takes out notes you did not mean, such as a string that brushes your hand. If soft notes go missing, choose less.
-- **Notes follow the string** (Follow how the strings ring): long notes fade the way your string does. It needs position III.
+- **Tuning**: **Standard**, **Drop D**, **Half step down**, **DADGAD**, **Open G**, or adjust each of the six strings individually so the on-screen neck, chord names and **Learn** shapes match your guitar.
+- **Capo** (**Transpose** in the browser app): shifts everything you play up or down in semitones.
+- **Feel** (**Velocity & pick feel** in the browser app): **Automatic** (**Auto** in the browser app) adapts continuously to your touch so you can reach both soft and full dynamics; or pick **Soft**, **Natural**, **Firm** or **Even**.
+- **Clean-up**: filters accidental string brushes and tracking ghosts (**Off**, **Light**, **Medium**, **Strong**). Lower it to **Light** or **Off** if very soft notes drop out.
+- **Notes follow the string** (**Follow how the strings ring** in the browser app): shapes note swell and decay from per-note MPE pressure (mode **III**).

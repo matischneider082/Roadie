@@ -110,6 +110,10 @@ pub struct Hello {
     /// [`Welcome::ticket`] from before, to come back without asking again.
     #[cfg_attr(feature = "ts", ts(type = "string | null"))]
     pub ticket: Option<Hidden>,
+    /// True when connecting as a companion controller rather than a player.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub controller: bool,
 }
 
 /// One thing that happened to a note, and where in the song its player heard it.

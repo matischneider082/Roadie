@@ -8,8 +8,9 @@ use std::{
 
 /// The full `u32` range is one cycle, so wrapping is free.
 const CYCLE: f64 = 4_294_967_296.0;
-/// Highest pitch in cycles per frame.
+/// Highest pitch in cycles per frame before fading out, and where the oscillator mutes.
 const TOP_STEP: f32 = 0.45;
+const MUTE_STEP: f32 = 0.49;
 
 // ---------------------------------------------------------------- tables
 
@@ -173,7 +174,7 @@ impl Blend {
 // ---------------------------------------------------------------- oscillators
 
 /// A phase that follows a pitch, in straight lines from one look at the controls to the next.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 pub(super) struct Osc {
     phase: u32,
     /// Phase per frame, and how much that grows with every frame.
@@ -183,6 +184,21 @@ pub(super) struct Osc {
     step: f32,
     /// The table to come from and the one to arrive at.
     level: (usize, usize),
+    /// Gain fade from `TOP_STEP` to `MUTE_STEP` so tones above Nyquist stay silent.
+    gain: (f32, f32),
+}
+
+impl Default for Osc {
+    fn default() -> Self {
+        Self {
+            phase: 0,
+            inc: 0,
+            slope: 0,
+            step: 0.0,
+            level: (0, 0),
+            gain: (1.0, 1.0),
+        }
+    }
 }
 
 impl Osc {
@@ -193,20 +209,27 @@ impl Osc {
         }
     }
 
+    fn gain_for(step: f32) -> f32 {
+        ((MUTE_STEP - step) / (MUTE_STEP - TOP_STEP)).clamp(0.0, 1.0)
+    }
+
     /// Be at `step` cycles per frame at once.
     pub fn jump(&mut self, step: f32) {
-        self.step = step.clamp(1e-6, TOP_STEP);
+        self.step = step.clamp(1e-6, MUTE_STEP);
         let level = Waves::level_for(self.step);
         self.level = (level, level);
+        let gain = Self::gain_for(step);
+        self.gain = (gain, gain);
     }
 
     /// Reach `step` cycles per frame in `frames` frames.
     pub fn aim(&mut self, step: f32, frames: usize) {
-        let (from, to) = (self.step, step.clamp(1e-6, TOP_STEP));
+        let (from, to) = (self.step, step.clamp(1e-6, MUTE_STEP));
         self.inc = (from as f64 * CYCLE) as u32;
         self.slope = ((to - from) as f64 * CYCLE / frames as f64) as i32;
         self.step = to;
         self.level = (self.level.1, Waves::level_for(from.max(to)));
+        self.gain = (self.gain.1, Self::gain_for(step));
     }
 
     /// Move on, writing down where every frame is.
@@ -455,20 +478,29 @@ impl Stack {
 
         self.middle.run(phases);
         let shifts = self.middle_loose.shifts();
-        for (shift, weights) in shifts.into_iter().zip(self.middle_weights).take(saws) {
-            let (old, new) = self.middle.level;
-            if old == new {
-                add_wave(&waves.tables[new], phases, shift, weights, to_mid);
-            } else {
-                fade_waves(
-                    waves,
-                    (old, new),
-                    mix,
-                    phases,
-                    shift,
-                    [weights, NONE],
-                    [to_mid, to_side],
-                );
+        let (old, new) = self.middle.level;
+        let (old_g, new_g) = self.middle.gain;
+        if old_g > 0.0 || new_g > 0.0 {
+            for (shift, weights) in shifts.into_iter().zip(self.middle_weights).take(saws) {
+                if old == new && old_g == new_g {
+                    let weights = if new_g == 1.0 {
+                        weights
+                    } else {
+                        weights.map(|w| w * new_g)
+                    };
+                    add_wave(&waves.tables[new], phases, shift, weights, to_mid);
+                } else {
+                    fade_waves(
+                        waves,
+                        (old, new),
+                        (old_g, new_g),
+                        mix,
+                        phases,
+                        shift,
+                        [weights, NONE],
+                        [to_mid, to_side],
+                    );
+                }
             }
         }
         let mut own = [0; MAX_STEP];
@@ -476,13 +508,23 @@ impl Stack {
         for s in &mut self.sides[..self.count] {
             s.osc.run(own);
             let (old, new) = s.osc.level;
+            let (old_g, new_g) = s.osc.gain;
+            if old_g == 0.0 && new_g == 0.0 {
+                continue;
+            }
             for (shift, weights) in s.loose.shifts().into_iter().zip(s.weights).take(saws) {
-                if old == new {
+                if old == new && old_g == new_g {
+                    let weights = if new_g == 1.0 {
+                        weights
+                    } else {
+                        weights.map(|row| row.map(|w| w * new_g))
+                    };
                     add_waves(&waves.tables[new], own, shift, weights, [to_mid, to_side]);
                 } else {
                     fade_waves(
                         waves,
                         (old, new),
+                        (old_g, new_g),
                         mix,
                         own,
                         shift,
@@ -520,9 +562,11 @@ const NONE: Three = [0.0; 4];
 /// [`add_waves`] on the way from one table to another, so the top harmonics never switch abruptly. `mix`
 /// is how much of the new one there is, and what every frame adds to that.
 #[inline(never)]
+#[allow(clippy::too_many_arguments)]
 fn fade_waves(
     waves: &Waves,
     (old, new): (usize, usize),
+    (old_g, new_g): (f32, f32),
     (mut mix, per_frame): (f32, f32),
     phases: &[u32],
     shift: u32,
@@ -531,7 +575,10 @@ fn fade_waves(
 ) {
     for ((phase, mid), side) in phases.iter().zip(mid).zip(side) {
         mix += per_frame;
-        for (table, share) in [(old, 1.0 - mix), (new, mix)] {
+        for (table, share) in [(old, (1.0 - mix) * old_g), (new, mix * new_g)] {
+            if share == 0.0 {
+                continue;
+            }
             let weights = weights.map(|w| w.map(|w| w * share));
             let one = std::slice::from_ref(phase);
             let sums = [std::slice::from_mut(mid), std::slice::from_mut(side)];
@@ -631,5 +678,25 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn fades_out_above_nyquist_instead_of_clamping_pitch() {
+        let waves = Waves::shared();
+        let blend = Blend::of_shape(0.0);
+        let peak_at = |step: f32| {
+            let mut stack = Stack::new(0.0, 60.0, &blend, &mut Rng::new(1));
+            stack.jump(step, (0.0, 0.0));
+            stack.aim(step, (0.0, 0.0), 1.0 / 3_000.0, 16);
+            let (mut phases, mut mid, mut side) = ([0; 16], [0.0; 16], [0.0; 16]);
+            stack.play(waves, (0.0, 1.0 / 16.0), &mut phases, &mut mid, &mut side);
+            mid.iter().fold(0.0f32, |m, x| m.max(x.abs()))
+        };
+        let full = peak_at(TOP_STEP);
+        let mid = peak_at(0.5 * (TOP_STEP + MUTE_STEP));
+        let muted = peak_at(MUTE_STEP);
+        assert!(full > 0.5, "at TOP_STEP: {full}");
+        assert!((mid - 0.5 * full).abs() < 0.08, "mid fade: {mid} vs {full}");
+        assert_eq!(muted, 0.0, "above Nyquist should be muted");
     }
 }

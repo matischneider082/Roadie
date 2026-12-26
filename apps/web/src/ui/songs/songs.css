@@ -173,3 +173,31 @@
   color: var(--quiet);
   font: 400 17px/1.4 var(--read);
 }
+
+/* Phones: stack templates and wrap confirmations/shortcuts cleanly with >= 48px touch targets. */
+@media (max-width: 799px), (max-height: 559px) {
+  .text-field.song-name {
+    height: 54px;
+    font-size: 22px;
+  }
+  .templates {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .confirm {
+    flex-wrap: wrap;
+    padding-block: 8px;
+  }
+  .shortcuts div {
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+  .shortcuts dt {
+    flex: 0 0 118px;
+  }
+}
+@media (max-width: 359px) {
+  .song-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -40,7 +40,7 @@ pub const LIST: [(&str, &str); 15] = [
     ("C", "Cycle on or off"),
     ("K", "Click on or off"),
     ("T", "Tuner"),
-    ("S", "Ask for a sound"),
+    ("S", "Ask Roadie"),
     ("1, 2, 3", "Play, Arrange, Mix"),
     ("1 to 6", "Footswitches, while the pedalboard is open"),
     ("Up, Down", "Previous or next track"),
@@ -137,7 +137,7 @@ pub fn handle(ctx: &Context, studio: &mut Studio, state: &mut UiState) {
 
 /// Whether there is something for Escape to leave. Otherwise the views may use the key.
 fn goes_back(studio: &Studio, state: &UiState) -> bool {
-    let asking = state.ask.is_some() && state.view == View::Play;
+    let asking = state.ask.is_some();
     studio.tuner_is_open() || state.session || asking
 }
 
@@ -195,7 +195,7 @@ fn run(command: Command, studio: &mut Studio, state: &mut UiState) {
             return;
         }
         Command::Tuner => return toggle_tuner(studio),
-        Command::Ask => return ask_for_a_sound(studio, state),
+        Command::Ask => return open_roadie(state),
         Command::Back => {
             if studio.tuner_is_open() {
                 studio.close_tuner();
@@ -226,17 +226,23 @@ pub fn toggle_tuner(studio: &mut Studio) {
     }
 }
 
-/// From anywhere straight to typing a wish.
-pub fn ask_for_a_sound(studio: &mut Studio, state: &mut UiState) {
-    show_view(studio, state, View::Play);
-    state.show_ask(AskPage::Ask);
+/// Keep the musician in their current view. In Sound design, S refocuses the wish.
+pub fn open_roadie(state: &mut UiState) {
+    let page = if !state.session && state.ask == Some(AskPage::Ask) {
+        AskPage::Ask
+    } else {
+        AskPage::Roadie
+    };
+    state.show_ask(page);
     state.type_wish = true;
 }
 
 /// The same with the words already in its field, about a song that is not in the list. A sound that comes of it
 /// is kept under the name of the song. When nobody can answer yet, the panel starts with that and the words wait.
 pub fn ask_for(studio: &mut Studio, state: &mut UiState, about: SongWish) {
-    ask_for_a_sound(studio, state);
+    show_view(studio, state, View::Play);
+    state.show_ask(AskPage::Ask);
+    state.type_wish = true;
     state.wish = Some(about);
 }
 

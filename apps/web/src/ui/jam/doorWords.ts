@@ -13,12 +13,20 @@ export interface DoorWords {
   heat: 'cold' | 'warming' | 'hot';
 }
 
-type Known = Pick<Jam, 'state' | 'message' | 'why' | 'host' | 'name' | 'canAsk'>;
+type Known = Pick<Jam, 'state' | 'message' | 'why' | 'host' | 'name' | 'canAsk'> & { controller?: boolean };
 
 export function doorWords(jam: Known): DoorWords {
-  const { state, host, name } = jam;
+  const { state, host, name, controller } = jam;
   switch (state) {
     case 'naming':
+      if (controller) {
+        return {
+          heading: host ? `Connect to ${host} as a controller` : 'Connect as a controller',
+          text: `Type a name, so that ${host ?? 'the host'} knows which device is at the door. This device stays silent and controls the rig.`,
+          action: null,
+          heat: 'cold',
+        };
+      }
       return {
         heading: host ? `${host} invites you to play` : 'You are invited to play',
         text: `Type a name, so that ${host ?? 'the host'} knows who is at the door.`,
@@ -26,6 +34,14 @@ export function doorWords(jam: Known): DoorWords {
         heat: 'cold',
       };
     case 'waiting':
+      if (controller) {
+        return {
+          heading: host ? `Waiting for ${host} to let this controller in` : 'Knocking as a controller',
+          text: `You asked as ${name}. Once approved, this screen becomes your pedalboard and shortcut deck.`,
+          action: { label: 'Never mind', does: 'cancel' },
+          heat: 'warming',
+        };
+      }
       return {
         heading: host ? `Waiting for ${host} to let you in` : 'Knocking',
         text: `You asked as ${name}. This page opens by itself.`,

@@ -184,7 +184,7 @@ impl JamHost {
         engine: GuestLine,
         waker: Waker,
     ) -> io::Result<Self> {
-        let (news_out, news) = mpsc::channel();
+        let (news_out, news) = mpsc::sync_channel(room::MOST_EVENTS);
         let (orders, orders_in) = orders::unbounded_channel();
         let now = Instant::now();
         let room = Arc::new(Room::new(host, project, news_out, engine, waker, now));

@@ -53,6 +53,9 @@ const SETTLE_MS = 3000;
 /** An event that says it happened longer ago than this is from another clock. */
 const OLDEST_EVENT_MS = 1000;
 
+/** Clocks are rounded, but no sound was heard later than now by more than this. */
+const FUTURE_MS = 50;
+
 const START_TIMEOUT_MS = 10_000;
 const RESUME_TIMEOUT_MS = 3000;
 const WATCH_EVERY_MS = 1000;
@@ -89,6 +92,21 @@ export class AudioHost {
   #module: WebAssembly.Module;
   #handlers: AudioHandlers;
   #live: Live | null = null;
+
+  /** A parallel output tap. Never opens an input device or disturbs the speakers. */
+  captureMix() {
+    const live = this.#live;
+    if (!live || live.context.state !== 'running') throw new Error('Start sound before recording a video.');
+    const tap = live.context.createMediaStreamDestination();
+    live.node.connect(tap);
+    return {
+      stream: tap.stream,
+      close: () => {
+        if (this.#live === live) live.node.disconnect(tap);
+        tap.stream.getTracks().forEach((track) => track.stop());
+      },
+    };
+  }
   #opening: Promise<void> | null = null;
   #restarts: number[] = [];
   #latencyStep = Number(sessionStorage.getItem(LATENCY_KEY)) || 0;
@@ -147,9 +165,12 @@ export class AudioHost {
   heardNow(): { context: number; now: number } | null {
     const context = this.#live?.context;
     if (context?.state !== 'running') return null;
+    const now = performance.now();
     const { contextTime, performanceTime } = context.getOutputTimestamp?.() ?? {};
-    if (contextTime && performanceTime) return { context: contextTime, now: performanceTime };
-    return { context: context.currentTime - latencyOf(context) / 1000, now: performance.now() };
+    // It is about sound that has been heard. In WebKit on Linux it lies in the future, by more every second.
+    const canBe = performanceTime && performanceTime - now < FUTURE_MS;
+    if (contextTime && canBe) return { context: contextTime, now: performanceTime };
+    return { context: context.currentTime - latencyOf(context) / 1000, now };
   }
 
   dispose(): void {
@@ -296,11 +317,12 @@ export class AudioHost {
 
   /**
    * Browsers allow sound from the moment a finger leaves the screen, not when it lands. When that
-   * landing is what started the audio, this is where it gets going.
+   * landing is what started the audio, this is where it gets going. An iPhone calls it interrupted and not
+   * suspended after a call.
    */
   #onGesture = (): void => {
     const live = this.#live;
-    if (live && live.context.state === 'suspended') void live.context.resume();
+    if (live && !['running', 'closed'].includes(live.context.state)) live.context.resume().catch(() => {});
   };
 
   /** The headphones we asked for may just have been plugged in. The browser moves a living context itself. */

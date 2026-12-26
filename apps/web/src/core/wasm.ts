@@ -50,6 +50,7 @@ export interface CoreExports {
   rh_session_new(): number;
   rh_session_free(session: number): void;
   rh_session_dispatch(session: number, len: number): number;
+  rh_session_roadie(session: number, run: number, ready: number, len: number): number;
   rh_session_events(session: number, len: number): number;
   rh_session_status(session: number, len: number): number;
   rh_session_full_sync(session: number): number;

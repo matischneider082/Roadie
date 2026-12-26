@@ -25,6 +25,11 @@ pub(crate) enum Message {
         channel: u8,
         value: u8,
     },
+    PolyPressure {
+        channel: u8,
+        key: u8,
+        value: u8,
+    },
     /// -8192..=8191, 0 being straight.
     Bend {
         channel: u8,
@@ -32,8 +37,9 @@ pub(crate) enum Message {
     },
 }
 
-/// Parse one complete message. Clock, sysex, per-key pressure and anything malformed give `None`.
+/// Parse one complete message. Clock, sysex and malformed messages give `None`.
 pub(crate) fn parse(bytes: &[u8]) -> Option<Message> {
+    // Validate each required data byte before using it as a key, pressure or controller value.
     let (&status, data) = bytes.split_first()?;
     let channel = status & 0x0F;
     let byte = |i: usize| data.get(i).copied().filter(|b| *b < 0x80);
@@ -56,6 +62,11 @@ pub(crate) fn parse(bytes: &[u8]) -> Option<Message> {
                 key: first,
                 vel,
             },
+        },
+        0xA0 => Message::PolyPressure {
+            channel,
+            key: first,
+            value: byte(1)?,
         },
         0xB0 => Message::Control {
             channel,
@@ -195,9 +206,24 @@ mod tests {
         );
     }
 
+    // Check the channel nibble and the full key and pressure ranges independently.
+    #[test]
+    fn reads_poly_pressure() {
+        assert_eq!(
+            parse(&[0xAF, 127, 0]),
+            Some(Message::PolyPressure {
+                channel: 15,
+                key: 127,
+                value: 0
+            })
+        );
+    }
+
+    // Reject truncated messages and status bytes where data should be.
     #[test]
     fn ignores_what_is_not_a_whole_channel_message() {
-        let junk: [&[u8]; 9] = [
+        // Include malformed aftertouch so neither field can bypass validation.
+        let junk: [&[u8]; 11] = [
             &[],
             &[0x90],
             &[0x90, 60],
@@ -206,7 +232,9 @@ mod tests {
             &[0xF8],
             &[0xF0, 1, 2, 0xF7],
             &[0xE0, 1],
-            &[0xA0, 60, 10],
+            &[0xA0, 60],
+            &[0xA0, 128, 10],
+            &[0xA0, 60, 128],
         ];
         for bytes in junk {
             assert_eq!(parse(bytes), None, "{bytes:?}");

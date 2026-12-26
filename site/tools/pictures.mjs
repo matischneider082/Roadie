@@ -132,7 +132,7 @@ export const PICTURES = {
     async show(app) {
       await app.tap('Jamstik');
       await app.tap('Hands-free');
-      await app.tap('Use the two lowest strings as a remote');
+      await app.tap('Use the two lowest guitar strings as a remote');
     },
   },
   tuner: {
@@ -228,14 +228,36 @@ export const PICTURES = {
       await app.write('.door input', 'Ana');
     },
   },
+  layout: {
+    async show(app) {
+      await app.tap('Layout');
+      await app.tap('MIDI controls Left');
+      await app.tap('Neck or keys Top');
+    },
+  },
+  roadie: {
+    async show(app) {
+      await app.tap('Roadie');
+      await app.wait(600);
+      await app.write('.roadie-controls input', 'Play blues backing at 96 bpm');
+      await app.tap('Send');
+      await app.wait(500);
+      await app.strum([0, 2, 0, 0, 0, 2]);
+    },
+  },
   ask: {
     query: 'guitar=jamstik&ai=pretend',
     async show(app) {
-      await app.tap('Ask for a sound');
+      await app.tap('Roadie');
+      await app.tap('Sound design');
       await app.wait(600);
       await app.write('textarea', 'Darker, like a cellar bar');
       await app.tap('Ask');
-      await app.wait(7000);
+      for (let i = 0; i < 100; i++) {
+        if (await app.page.run(() => !!document.querySelector('.ask-answer .idea'))) return;
+        await app.wait(250);
+      }
+      throw new Error('The example sound did not arrive.');
     },
   },
 };

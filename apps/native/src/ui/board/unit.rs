@@ -17,8 +17,8 @@ use eframe::egui::{
 
 /// The head of a unit.
 pub enum Look<'a> {
-    /// Always the same thing.
-    Plain(&'a str),
+    /// Custom header drawn by the caller (e.g. Amp head, cab, and mic pickers).
+    Custom,
     /// The name of the unit, and what stands there now, which can be exchanged.
     Kind(&'a str, &'a str),
     /// The same for two instruments at once: name, the first instrument, and the second one, which is written
@@ -55,28 +55,15 @@ pub fn ring(unit: Rect) -> Pos2 {
     pos2(unit.left() + 24.0, unit.bottom() - FOOT / 2.0)
 }
 
+/// Keep the model picker separate from the footswitch so either can be used independently.
 pub fn show(ui: &Ui, rect: Rect, look: Look, foot: Foot) -> Taps {
+    // Reserve the switch area before placing the model name above it.
     let on = !matches!(foot, Foot::Switch { on: false, .. });
     let low = rect.with_min_y(rect.bottom() - FOOT);
     let (foot, starts) = footer(ui, low, ring(rect), foot);
     let head = rect.with_max_y(rect.top() + HEAD);
     let head = match look {
-        Look::Plain(name) => {
-            let ink = if on { theme::IVORY } else { theme::QUIET };
-            let at = pos2(head.left(), head.top() + NAME);
-            let room = head.width() + 10.0;
-            let font = fitting(ui, name, room);
-            line(
-                ui.painter(),
-                at,
-                Align2::LEFT_CENTER,
-                name,
-                &font,
-                ink,
-                room,
-            );
-            false
-        }
+        Look::Custom => false,
         Look::Kind(name, kind) => kind_button(ui, head, name, name, kind, on),
         Look::Both(name, kind, second) => {
             let says = format!("{name}, with {}", second.to_lowercase());
@@ -108,8 +95,8 @@ fn fitting(ui: &Ui, text: &str, room: f32) -> FontId {
 /// What stands there, under the quiet name of the unit. Opens the menu with everything else that could.
 fn kind_button(ui: &Ui, rect: Rect, name: &str, says: &str, kind: &str, on: bool) -> bool {
     let id = ui.unique_id().with(("kind of", rect.left() as i32));
-    // A narrow unit reaches into the space beside it.
-    let room = rect.width().max(96.0) + 12.0;
+    // Reserve both hit margins inside the 26 px gap between neighbouring pickers.
+    let room = rect.width() + 5.0;
     let painter = ui.painter();
     let font = fitting(ui, kind, room - 20.0);
     let wide = line_width(painter, kind, &font).min(room - 20.0) + 20.0;
@@ -132,6 +119,41 @@ fn kind_button(ui: &Ui, rect: Rect, name: &str, says: &str, kind: &str, on: bool
     let at = pos2(rect.left(), rect.top() + NAME);
     let kind = line(painter, at, from, kind, &font, ink, room - 20.0);
     chevron(ui, pos2(kind.right() + 12.0, at.y), true);
+    response.clicked()
+}
+
+/// A header picker bounded strictly within `rect` so multiple pickers (Amp, Cab, Mic) never overlap.
+pub fn sub_kind(ui: &Ui, rect: Rect, name: &str, kind: &str, on: bool) -> bool {
+    let id = ui.unique_id().with(("sub kind", name, rect.left() as i32));
+    let room = rect.width().max(size::TOUCH);
+    let painter = ui.painter();
+    let text_room = (room - 18.0).max(24.0);
+    let font = fitting(ui, kind, text_room);
+    let response = ui.interact(rect, id, Sense::click());
+    response.widget_info(|| {
+        let words = format!("{name}: {kind}");
+        WidgetInfo::labeled(Role::Button, true, words)
+    });
+    touched(ui, rect, &response);
+    if response.has_focus() {
+        focus_ring(ui, rect);
+    }
+    let from = Align2::LEFT_CENTER;
+    let small = theme::text(size::SMALL);
+    line(
+        painter,
+        pos2(rect.left(), rect.top() + ROLE),
+        from,
+        name,
+        &small,
+        theme::QUIET,
+        room,
+    );
+    let ink = if on { theme::IVORY } else { theme::QUIET };
+    let at = pos2(rect.left(), rect.top() + NAME);
+    let drawn = line(painter, at, from, kind, &font, ink, text_room);
+    let arrow_x = (drawn.right() + 10.0).min(rect.right() - 6.0);
+    chevron(ui, pos2(arrow_x, at.y), true);
     response.clicked()
 }
 

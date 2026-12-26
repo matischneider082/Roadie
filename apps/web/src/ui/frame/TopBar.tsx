@@ -1,6 +1,8 @@
 import { isSilent } from '../../core/jam';
 import { useJam, useStudio, useView } from '../../core/react';
 import { Button, IconButton } from '../controls';
+import { MobileTopBar } from '../mobile/MobileTopBar';
+import { useIsPhone } from '../mobile/viewport';
 import { Master } from './Master';
 import { Position } from './Position';
 import { sheet } from './state';
@@ -8,8 +10,13 @@ import { TempoButton } from './TempoButton';
 import { Transport } from './Transport';
 import { useStatus } from './useStatus';
 
-/** The first line of the window. Each part has a place of its own, so what is left out for a guest moves nothing. */
+/** The first line of the window: compact single-row bar on phones, full 6-column workstation bar on desktop. */
 export function TopBar() {
+  return useIsPhone() ? <MobileTopBar /> : <DesktopTopBar />;
+}
+
+/** Desktop and tablet top bar where each section holds its fixed place even when guest items are omitted. */
+function DesktopTopBar() {
   const recording = useStatus((status) => status.state === 'recording');
   const jam = useJam();
   return (

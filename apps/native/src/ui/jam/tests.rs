@@ -61,10 +61,10 @@ fn the_neck_plays_on_beside_the_panel_and_asking_takes_its_place() {
     s.key(Modifiers::NONE, Key::S);
     assert!(!s.ui.state.session && s.ui.state.ask.is_some());
     s.tap(Role::Button, "Session, 3 people");
-    assert!(!s.has("Google Gemini"), "it is covered");
+    assert!(!s.has("Sound design"), "it is covered");
     s.tap(Role::Button, "Session, 3 people");
-    assert_eq!(s.ui.state.ask, Some(AskPage::Services));
-    assert!(s.has("Google Gemini"), "and there again");
+    assert_eq!(s.ui.state.ask, Some(AskPage::Roadie));
+    assert!(s.has("Sound design"), "and there again");
 }
 
 #[test]
@@ -522,6 +522,7 @@ fn knocks_are_told_apart_by_more_than_their_names() {
         id,
         name: "Ana".into(),
         since: std::time::Instant::now(),
+        controller: false,
     };
     let studio = s.studio.as_mut().unwrap();
     studio.pretend_session(super::staged::wifi(), vec![twin(7), twin(8)], vec![]);
@@ -600,4 +601,49 @@ fn the_touch_keyboard_does_not_hide_the_name_that_is_typed() {
     let field = ctx.read_response(id).unwrap().rect;
     assert!(field.bottom() < 250.0, "behind the keyboard: {field:?}");
     assert!(field.top() > 60.0, "{field:?}");
+}
+
+#[test]
+fn controller_invite_toggle_appends_mode_controller() {
+    let mut s = stage("wifi");
+    s.tap(Role::Switch, "Controller");
+    s.tap(Role::Button, "Copy the link");
+    let copied = desk::copied();
+    assert!(copied.contains("#join="), "{copied}");
+    assert!(copied.ends_with("&mode=controller"), "{copied}");
+}
+
+#[test]
+fn controller_knock_and_role_picker_show_controller_words() {
+    let mut s = Stage::new("jam-controller-knock");
+    let knock = Knock {
+        id: 42,
+        name: "iPad".into(),
+        since: std::time::Instant::now(),
+        controller: true,
+    };
+    s.studio
+        .as_mut()
+        .unwrap()
+        .pretend_session(super::staged::wifi(), vec![knock], vec![]);
+    s.rest(3);
+    assert!(
+        s.has("iPad, wants to connect as a controller"),
+        "{:?}",
+        s.controls
+    );
+
+    // Role picker includes "Control rig" and emits Rights::Control.
+    let mut s = stage("people");
+    s.tap(Role::Button, "Ana, Good");
+    s.tap(Role::MenuItem, "Control rig");
+    assert_eq!(deeds(&mut s), [Deed::May(2, Rights::Control)]);
+
+    // Words helper reports controller state without "One loop later".
+    let mut ana = super::staged::guests(s.studio(), 1).remove(0);
+    ana.rights = Rights::Control;
+    ana.track = None;
+    ana.later = true;
+    assert_eq!(words::doing(&ana), "Controlling your rig");
+    assert_eq!(words::lateness(&ana), "");
 }

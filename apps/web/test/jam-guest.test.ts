@@ -67,6 +67,17 @@ const hostTick = (ahead = 0) => {
 };
 
 describe('joining', () => {
+  test('a long name is not cut in the middle of an emoji', async () => {
+    host = undefined as unknown as PretendHost;
+    await open();
+    jam().join(`Ana ${'🎸'.repeat(30)}`);
+    await pass(100);
+    expect(host.of('hello')[0]!.name).toBe(`Ana ${'🎸'.repeat(20)}`);
+    jam().leave();
+    await open(`${link}&from=${'%F0%9F%8E%B8'.repeat(30)}`);
+    expect(jam().host).toBe('🎸'.repeat(24));
+  });
+
   test('a name, the host\'s yes, and the song is there', async () => {
     host = undefined as unknown as PretendHost;
     openBrowser(link);
@@ -223,6 +234,26 @@ describe('sound', () => {
     expect(Math.abs(late.tick - there) / perMs).toBeLessThan(25);
     await pass(100);
     expect(await strike(24)).toEqual({ run: run + 1, tick: 0 });
+  });
+
+  test('a browser that is wrong about when its sound is heard changes nothing', async () => {
+    // WebKit on Linux adds the age of the sound to the time, so that it lies further and further in the future.
+    await joined({}, () => {
+      Object.assign(FakeContext.prototype, {
+        getOutputTimestamp(this: FakeContext) {
+          return { contextTime: Math.max(1e-9, this.currentTime - LATENCY_SECS), performanceTime: performance.now() + this.currentTime * 1000 };
+        },
+      });
+    });
+    await pass(2000);
+    host.play(0);
+    await pass(800);
+    studio.touchOn(1, 60, 100, 0);
+    await pass(24);
+    const { run, notes } = host.of('notes').at(-1)!;
+    expect(run).toBe(host.transport.run);
+    const perMs = (host.project.tempo * 960) / 60_000;
+    expect(Math.abs(notes[0]!.tick - hostTick(-24)) / perMs).toBeLessThan(25);
   });
 
   test('stopping and starting again follows', async () => {
@@ -794,4 +825,75 @@ test('the interface finds everything a Studio has', async () => {
   await open();
   const guest = studio as unknown as GuestStudio & Record<string, unknown>;
   for (const name of [...names, ...Object.keys(own)]) expect(guest[name], name).toBeDefined();
+});
+
+describe('companion controller mode', () => {
+  test('joins silent with controller flag, forwards rig wishes, and mirrors host armed track and tuner', async () => {
+    const contextsBefore = FakeContext.all.length;
+    browser = openBrowser(`#join=${SECRET}&from=Mira&mode=controller`);
+    host = new PretendHost('slowSoul');
+    host.me = { ...host.me, name: 'iPad', rights: 'control', track: null, makesSound: false };
+    const firstTrack = host.project.tracks[0]!.id;
+    const secondTrack = host.project.tracks[1]!.id;
+    host.letIn = () => {
+      const { canUndo, canRedo, undoLabel, recording, armed, tuner } = host.session.view;
+      host.say({
+        type: 'welcome', protocol: 1, you: 2, ticket: TICKET, players: [host.host, host.me],
+        settings: { rights: 'play', everyoneTransport: false, timing: 'auto' }, seq: host.seq,
+        project: host.project, view: { canUndo, canRedo, undoLabel, recording, armed, tuner }, transport: host.transport,
+      });
+    };
+
+    studio = await Studio.create();
+    expect(jam()).toMatchObject({ state: 'naming', controller: true, sound: 'atTheHost' });
+    jam().join('iPad');
+    await pass(200);
+
+    // Stayed completely silent and created no AudioContext.
+    expect(FakeContext.all.length).toBe(contextsBefore);
+    expect(host.of('hello')[0]).toMatchObject({ name: 'iPad', makesSound: false, controller: true });
+    expect(jam()).toMatchObject({ state: 'joined', rights: 'control', controller: true, sound: 'atTheHost' });
+    expect(jam().granted).toMatchObject({ control: true, play: false, transport: true, record: true, song: false });
+    expect(jam().may.track(firstTrack)).toBe(true);
+    expect(studio.view.armed).toBe(firstTrack);
+    expect(studio.view.tuner).toBe(false);
+
+    // Controller wishes forward directly to the host (including runRemote, capture, armTrack, armNeighbour, setTuner, setSoundRow, setMetronome).
+    studio.dispatch({ type: 'runRemote', command: 'stomp2' });
+    studio.dispatch({ type: 'capture' });
+    studio.dispatch({ type: 'armTrack', track: secondTrack });
+    studio.dispatch({ type: 'armNeighbour', offset: 1 });
+    studio.dispatch({ type: 'setTuner', open: true });
+    studio.dispatch({ type: 'setSoundRow', presets: ['velvet-room'] });
+    studio.dispatch({ type: 'setMetronome', metronome: { ...studio.view.project.metronome, on: true } });
+    await pass(200);
+
+    const wishTypes = host.of('wish').map(({ action }) => action.type);
+    expect(wishTypes).toEqual(
+      expect.arrayContaining(['runRemote', 'capture', 'armTrack', 'armNeighbour', 'setTuner', 'setSoundRow', 'setMetronome']),
+    );
+
+    // Live updates to host's armed track and tuner sync back into GuestStudio.view.
+    host.change([], [
+      { op: 'set', path: ['view', 'armed'], value: secondTrack },
+      { op: 'set', path: ['view', 'tuner'], value: true },
+    ]);
+    await pass(80);
+    expect(studio.view.armed).toBe(secondTrack);
+    expect(studio.view.tuner).toBe(true);
+  });
+
+  test('can toggle controller mode on the door even from a standard invite link', async () => {
+    browser = openBrowser(`#join=${SECRET}`);
+    host = new PretendHost();
+    host.me = { ...host.me, rights: 'control', track: null, makesSound: false };
+    studio = await Studio.create();
+    expect(jam().controller).toBe(false);
+
+    jam().join('Phone', { controller: true });
+    await pass(200);
+    expect(host.of('hello')[0]).toMatchObject({ name: 'Phone', makesSound: false, controller: true });
+    expect(jam().rights).toBe('control');
+    expect(jam().sound).toBe('atTheHost');
+  });
 });

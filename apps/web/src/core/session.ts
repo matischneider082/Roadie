@@ -27,6 +27,17 @@ export function roundWhole(this: unknown, field: string, value: unknown): unknow
   return typeof value === 'number' && WHOLE.has(field) ? Math.round(value) : value;
 }
 
+/** Local AG-UI events from rh_ai::roadie. The panel displays results, never replays arguments. */
+export type RoadieEvent =
+  | { type: 'RUN_STARTED' | 'RUN_FINISHED'; threadId: string; runId: string }
+  | { type: 'TOOL_CALL_START'; toolCallId: string; toolCallName: string }
+  | { type: 'TOOL_CALL_ARGS'; toolCallId: string; delta: string }
+  | { type: 'TOOL_CALL_END'; toolCallId: string }
+  | { type: 'TOOL_CALL_RESULT'; toolCallId: string; messageId: string; role: 'tool'; content: string }
+  | { type: 'TEXT_MESSAGE_START'; messageId: string; role: 'assistant' }
+  | { type: 'TEXT_MESSAGE_CONTENT'; messageId: string; delta: string }
+  | { type: 'TEXT_MESSAGE_END'; messageId: string };
+
 export class SessionCore {
   /** Replaced, never mutated, when something changes. */
   view!: SessionView;
@@ -49,6 +60,14 @@ export class SessionCore {
     const json = encode(JSON.stringify(action, roundWhole));
     return this.#update((fn) => fn.rh_session_dispatch(this.#session, this.core.input(json)));
   }
+  roadie(run: number, request: string, ready: boolean): { events: RoadieEvent[]; commands: Bytes | null } {
+    const [events, delta] = this.core.json<[RoadieEvent[], ViewDelta | null]>((fn) =>
+      fn.rh_session_roadie(this.#session, run, Number(ready), this.core.inputJson(request)),
+    );
+    if (delta) this.view = applyDelta(this.view, delta);
+    return { events, commands: this.core.commands() };
+  }
+
   /** Takes events exactly as the engine encoded them. */
   events(json: Uint8Array): Bytes | null {
     return this.#update((fn) => fn.rh_session_events(this.#session, this.core.input(json)));
