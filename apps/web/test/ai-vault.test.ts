@@ -53,7 +53,8 @@ describe('encrypted browser vault (PBKDF2-SHA256 + AES-256-GCM)', () => {
     expect(vault.get('openAi')).toBe(fakeOpenAi);
 
     const envelope = JSON.parse(rawStored);
-    const flipped = envelope.ciphertext.slice(0, -1) + (envelope.ciphertext.endsWith('A') ? 'B' : 'A');
+    // The first letter and not the last: the last also holds spare bits, so one time in sixteen nothing would change.
+    const flipped = (envelope.ciphertext.startsWith('A') ? 'B' : 'A') + envelope.ciphertext.slice(1);
     await expect(decryptVault({ ...envelope, ciphertext: flipped }, 'studio-passphrase-42')).rejects.toThrow(
       /Wrong passphrase/,
     );
