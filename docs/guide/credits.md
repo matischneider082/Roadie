@@ -25,7 +25,7 @@ The recording of the stage electric piano is not in the downloads or in the brow
 
 All 19 sample packs were edited and packaged for Roadie under CC0, CC BY 3.0 or CC BY 4.0. [`assets/instruments/CREDITS.md`](../../assets/instruments/CREDITS.md) lists the exact licence and source URL for each pack. Both apps display the same credits in the song panel under **About the sounds** (tap **Who made them** there in the desktop app).
 
-All remaining factory sounds — including the physical string/pickup models and the 36 calibrated studio rigs — are synthesised in real time. Historical gear notes in the 97-entry **Showroom** encyclopedia and **About rig** popover carry direct links to their public reference sources.
+All remaining factory sounds — including the physical string/pickup models and the 36 calibrated studio rigs — are synthesised in real time. Historical gear notes in the 102-entry **Showroom** encyclopedia and **About rig** popover carry direct links to their public reference sources.
 
 ## Typeface
 

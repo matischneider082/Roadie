@@ -5,6 +5,7 @@
  *   node site/build.mjs                        everything, as it is published
  *     --play <folder>                          the built browser app, usually apps/web/dist, served under play/
  *     --instruments <folder>                   recorded instruments to put beside it, usually assets/instruments
+ *     --design <folder>                        the pages of the design system, apps/web/dist-site if not said
  *     --lenient                                warn, instead of stopping, when the app or a linked file is missing
  *
  * It stops with a list when a link, a picture or a heading that is linked to does not exist, when a picture
@@ -232,15 +233,34 @@ for (const file of readdirSync(join(site, 'assets'), { recursive: true, withFile
 copy('assets/fonts/OFL.txt', 'assets/fonts/OFL.txt');
 copy('assets/brand/icon.svg', 'icon.svg');
 copy('assets/brand/icon-180.png', 'icon-180.png');
+// The colours and type that the app and this website share.
+copy('apps/web/src/design/theme/roadie.css', 'assets/roadie.css');
 const versioned = (from, to) => `${link(from, to)}?v=${copied.get(to)}`;
 
-function shell({ to, title, description, body, kind, scripts }) {
+/**
+ * What `npm run build` in apps/web makes of the design system (vite.site.config.ts there): pages and parts of pages
+ * without header and footer. Their links are from the top of the website.
+ */
+const design = option('--design') ?? join(root, 'apps/web/dist-site');
+const hasDesign = existsSync(join(design, 'design.html'));
+if (hasDesign) for (const file of ['design.css', 'design.js', 'gear.css', 'front-gear.css']) copy(unixPath(relative(root, join(design, file))), `assets/${file}`);
+else unlessLenient('The gear and design pages are not included. Run npm run site in apps/web first.');
+const drawn = (name, to) =>
+  readFileSync(join(design, `${name}.html`), 'utf8')
+    .replace(/\ssrc="(pictures\/[^"]+)"/g, (_, path) => {
+      if (existsSync(join(site, path))) return ` src="${link(to, copy(`site/${path}`, path))}"`;
+      wrong.push(`${name}: the picture site/${path} does not exist. Run node site/tools/gear.mjs.`);
+      return ' src=""';
+    })
+    .replace(/\shref="(?!https?:|#)([^"#]*)(#[^"]*)?"/g, (_, path, hash = '') => ` href="${link(to, `${path}index.html`)}${hash}"`);
+
+function shell({ to, title, description, body, kind, scripts, styles = [] }) {
   const here = (path) => (path === to ? ' aria-current="page"' : '');
   const inBook = (book) => (to.startsWith(`${book.to}/`) ? ' aria-current="true"' : '');
   const address = HOME + (to === '404.html' ? '' : to.replace(/index\.html$/, ''));
   const picture = existsSync(join(site, 'pictures/social.png')) ? HOME + copy('site/pictures/social.png', 'pictures/social.png') : '';
   return `<!doctype html>
-<html lang="en">
+<html lang="en" data-astryx-theme="roadie">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${POLICY}">
@@ -259,14 +279,14 @@ function shell({ to, title, description, body, kind, scripts }) {
 <link rel="apple-touch-icon" href="${link(to, 'icon-180.png')}">
 <link rel="preload" href="${link(to, 'assets/fonts/barlow-400.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${link(to, 'assets/fonts/barlow-500.woff2')}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${versioned(to, 'assets/style.css')}">
+${['style.css', 'roadie.css', ...styles].map((s) => `<link rel="stylesheet" href="${versioned(to, `assets/${s}`)}">`).join('\n')}
 ${scripts.map((s) => `<script type="module" src="${versioned(to, `assets/${s}`)}"></script>`).join('\n')}
 </head>
 <body class="${kind}">
 <a class="skip" href="#main">Skip to the text</a>
 <header class="bar">
 <a class="home" href="${link(to, 'index.html')}"${here('index.html')}><img src="${link(to, 'icon.svg')}" alt="" width="36" height="36"> Roadie</a>
-<nav aria-label="Website">
+<nav aria-label="Website">${hasDesign ? `\n<a href="${link(to, 'gear/index.html')}"${here('gear/index.html')}>Gear</a>` : ''}
 ${BOOKS.map((b) => `<a href="${link(to, `${b.to}/index.html`)}"${inBook(b)}>${b.name}</a>`).join('\n')}
 <a class="code" href="${REPOSITORY}">GitHub</a>
 <a class="play" href="${link(to, 'play/index.html')}">Play</a>
@@ -339,6 +359,7 @@ function handmade(file, to, scripts) {
     .replace(/^(<!--.*?-->\s*){2}/, '')
     .replace(/<!-- coming ([\w-]+) -->/g, (_, name) => (pages.find((p) => p.file === `${name}.md`)?.coming ? '<small class="soon">coming</small>' : ''))
     .replace(/<!-- drawing (\S+) -->/g, (_, path) => read(path))
+    .replace(/<!-- design ([\w-]+) -->/g, (_, name) => (hasDesign ? drawn(name, to) : ''))
     .replace(/<img src="pictures\/([\w.-]+)"/g, (whole, name) => {
       const path = `site/pictures/${name}`;
       if (!existsSync(join(root, path))) {
@@ -348,10 +369,21 @@ function handmade(file, to, scripts) {
       const [width, height] = pictureSize(path);
       return `<img src="${link(to, copy(path, `pictures/${name}`))}" width="${width}" height="${height}" decoding="async"`;
     });
-  write(to, shell({ to, title, description, body, kind: file.replace('.html', ''), scripts }));
+  const styles = hasDesign ? [...text.matchAll(/<!-- design ([\w-]+) -->/g)].map(([, name]) => `${name}.css`) : [];
+  write(to, shell({ to, title, description, body, kind: file.replace('.html', ''), scripts, styles }));
 }
 handmade('front.html', 'index.html', ['neck.js']);
 handmade('404.html', '404.html', []);
+if (hasDesign) {
+  // One of them can be shown in every finish, so all go along.
+  for (const folder of ['guitars', 'gear']) for (const file of readdirSync(join(site, 'pictures', folder))) copy(`site/pictures/${folder}/${file}`, `pictures/${folder}/${file}`);
+  const page = (name, title, description, scripts) => {
+    const to = `${name}/index.html`;
+    write(to, shell({ to, title, description, body: drawn(name, to), kind: name, scripts, styles: [`${name}.css`] }));
+  };
+  page('gear', 'Instruments and amps: Roadie', 'Every instrument, amplifier and cabinet in Roadie: what each is good at, how it compares, and where it comes from.', []);
+  page('design', 'The parts Roadie is made of', 'Colours, type, controls and gear drawings that the Roadie app and website share.', ['design.js']);
+}
 // GitHub shows 404.html at whatever address was asked for, so its links must not be relative.
 const lost = written.get('404.html').replace(/(href|src)="(?!https?:|#)([^"]*)"/g, (_, a, path) => `${a}="${new URL(path, HOME).pathname}"`);
 writeFileSync(join(dist, '404.html'), lost);
