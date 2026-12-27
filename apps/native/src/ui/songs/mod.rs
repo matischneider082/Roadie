@@ -51,6 +51,7 @@ pub struct Songs {
     later: bool,
     /// The player wants to know who made the sounds.
     wants_credits: bool,
+    pub(super) practice: bool,
     /// The export that is old news: only what was made since the sheet opened is mentioned.
     old_export: Option<PathBuf>,
 }
@@ -86,6 +87,7 @@ impl Songs {
         if open {
             let sheet = Sheet::new("Songs").side(Side::Left).width(WIDTH);
             close |= sheet.show(ctx, |ui| self.content(ui, studio));
+            close |= self.practice;
             if close {
                 self.finish_name(studio);
             }
@@ -115,6 +117,23 @@ impl Songs {
 
     fn content(&mut self, ui: &mut Ui, studio: &mut Studio) {
         self.this_song(ui, studio);
+        let ready = studio.status().state == rh_model::TransportState::Stopped
+            && !studio.tuner_is_open()
+            && !studio.jam().is_live()
+            && studio.clip_remaining().is_none();
+        let row = form::row(ui, size::TOUCH);
+        self.practice = Button::new("Play a song")
+            .icon(Icon::Play)
+            .left()
+            .enabled(ready)
+            .at(ui, row)
+            .clicked();
+        if !ready {
+            form::note(
+                ui,
+                "Stop playback or recording, end any session and close the tuner to practise.",
+            );
+        }
         self.held_back(ui, studio);
         form::heading(ui, "New song", false);
         let row = form::row(ui, 80.0);
