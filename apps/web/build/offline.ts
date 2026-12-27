@@ -113,6 +113,8 @@ function isolateResource(response) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
+  // The session room of a self-hosted studio shows players of others, which cannot load under COEP.
+  if (/^\\/room(\\/|$)/.test(new URL(request.url).pathname)) return;
   event.respondWith(
     request.mode === 'navigate'
       ? fetch(request, { cache: 'no-cache' }).catch(async () => (await cached('./')) ?? Response.error()).then(isolatePage)

@@ -1,0 +1,6 @@
+*
+!app.py
+!assistant_api.py
+!static/
+!static/**
+!requirements.txt

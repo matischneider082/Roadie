@@ -3,7 +3,7 @@ type: Contract
 title: "Interface Rules and Workspace Layout"
 description: "Shared vocabulary, responsive desktop/mobile layout, pedalboard mapping, and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T02:40:21Z" }
+generated: { by: "tool:claude-code", at: "2026-12-27T06:21:18Z" }
 sources:
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
   - { id: "look-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/look.md", title: "The Look" }
@@ -47,7 +47,7 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 
 | Class | Condition | Shell |
 |---|---|---|
-| Phone | width up to 799 px, or height up to 559 px | One top bar and bottom tabs `Play`, `Board`, `Control`, `Arrange`, `Mix`, `Tuner` |
+| Phone | width up to 799 px, or height up to 559 px | One pedal at a time, changed by a swipe or by its name: `Sounds`, `Play`, `Sliders`, `Pedalboard`, `Arrange`, `Mix`, `Tuner`; `Capture`, Play and Record stay at the foot |
 | Tablet | not a phone, and width up to 1179 px | The two desktop rows, tighter |
 | Desktop | from 1180 px | Two rows; the desktop app is designed from 1180 × 720 upwards |
 

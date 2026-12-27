@@ -158,6 +158,19 @@
   font: var(--type-second);
 }
 
+/* The way of the signal in words. */
+.board-path {
+  position: absolute;
+  inset: auto 0 0;
+  overflow: hidden;
+  color: var(--quiet);
+  font: var(--type-dense);
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* ---------------------------------------------------------------- the line */
 .board .footswitch::after {
   right: calc(2px - var(--between));
@@ -545,100 +558,63 @@
   }
 }
 
-/* Phones (portrait <= 799px or landscape <= 559px tall): snap-scrolling pedalboard rail with full-size knobs & 64px footswitches. */
+/*
+ * On a phone the units stand one below the other, in the order of the signal, and scroll with the thumb: sideways is the way
+ * to the next pedal. A unit is what it is and its footswitch in one line, and its knobs below that.
+ */
 @media (max-width: 799px), (max-height: 559px) {
   .board,
   .sound[data-pinned] .board {
-    --between: 20px;
     --share: 64px;
     display: flex;
-    flex: 1;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    gap: var(--between);
+    flex-direction: column;
+    gap: 12px;
     margin: 0 calc(-1 * var(--margin)) 0 calc(-1 * var(--edge));
-    padding: 4px calc(var(--margin) + 28px) 4px var(--edge);
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: var(--edge);
+    padding: 0 var(--margin) 16px var(--edge);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
     scrollbar-width: none;
-    touch-action: pan-x;
-    mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 28px), transparent);
+    touch-action: pan-y;
+  }
+  .board-path {
+    position: static;
+    flex: none;
+    order: 1;
+    overflow: visible;
+    font: var(--type-second);
+    white-space: normal;
   }
   .board-unit,
   .board-empty-place,
   .sound[data-pinned] :is(.board-unit, .board-empty-place) {
-    display: flex;
-    flex: 0 0 min(84vw, 310px);
-    flex-direction: column;
-    justify-content: flex-end;
-    gap: 6px;
-    min-width: 0;
+    display: grid;
+    flex: none;
+    grid-template: var(--tap-large) auto / minmax(0, 1fr) var(--tap-large);
+    align-content: start;
+    gap: 0 8px;
     height: auto;
-    padding-top: 4px;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
+    padding: 6px 10px 12px 14px;
   }
-  /* Keep mobile stompbox chassis plates comfortably inset inside the horizontal snap rail. */
   .board-unit::before,
   .board-empty-place::before {
-    inset: 2px -4px 2px -4px;
+    inset: 0;
   }
-  /* Amp unit uses flexible vertical flow so future Cabinet + Mic selectors stack cleanly without overlapping knobs. */
-  .board-unit[data-unit='amp'] {
-    flex-basis: min(88vw, 336px);
-  }
+  .board-unit > .board-unit-kind.button,
   .board-unit-name {
-    align-self: flex-start;
-    font-size: 20px;
-    line-height: 26px;
-  }
-  .board-unit-kind.button,
-  .sound[data-pinned] .board-unit-kind.button {
-    align-self: flex-start;
-    max-width: calc(100% + var(--pad));
-    height: auto;
-    min-height: var(--tap);
-    margin-top: 0;
+    grid-area: 1 / 1;
+    align-self: center;
+    max-width: 100%;
   }
   .sound[data-pinned] :is(.board-unit-kind, .board-empty-place) small {
     display: block;
   }
-  .board-unit[data-unit='amp'] .board-unit-kind.button {
-    max-width: calc(100% - 56px);
-  }
-  /* Wrap amp pickers clear of the corner valves on narrow phone cards. */
-  .board-amp-header,
-  .sound[data-pinned] .board-amp-header {
-    flex-wrap: wrap;
-    gap: 6px;
-    max-width: calc(100% - 56px);
-    margin-top: 0;
-  }
-  .board-amp-header .board-unit-kind.button {
-    max-width: 100%;
-  }
-  .board-valves {
-    position: absolute;
-    top: 2px;
-    right: 4px;
-    height: 54px;
-    max-width: 50px;
-  }
   .board-knobs,
   .board-unit[data-unit='amp'] .board-knobs {
+    grid-area: 2 / 1 / auto / -1;
     display: flex;
-    flex-wrap: nowrap;
-    align-items: flex-end;
-    justify-content: flex-start;
     gap: 4px;
-    margin-left: -4px;
-  }
-  .board-knobs .knob {
-    flex: 0 0 auto;
-    min-width: 56px;
+    justify-content: start;
+    margin-left: -6px;
   }
   .board .knob-name {
     height: 44px;
@@ -646,20 +622,96 @@
   }
   .board-hear-it,
   .board .footswitch {
-    flex: none;
-    min-height: var(--tap-large);
+    grid-area: 1 / 2;
+    width: var(--tap-large);
+    margin: 0;
   }
-  .board-unit[data-unit='space'] .footswitch::after {
-    right: 0;
+  /* The line went from left to right. Here the order of the units says it. */
+  .board .footswitch::after,
+  .board-hear-it::after,
+  .board-empty-place::after {
+    display: none;
   }
+  /* There are no keys to press. */
+  .board .footswitch kbd {
+    display: none;
+  }
+  .board .footswitch-ring {
+    left: 4px;
+  }
+  .board .footswitch .lamp {
+    left: 27px;
+  }
+  .board-hear-it {
+    justify-content: center;
+    padding: 0;
+    font-size: 0;
+  }
+
+  /* The amplifier has a place for the head, and below it two in a row for what belongs to it. */
+  .board-unit[data-unit='amp'] {
+    grid-template: var(--tap-large) auto auto auto / minmax(0, 1fr) minmax(0, 1fr) var(--tap-large);
+  }
+  .board-unit[data-unit='amp'] .footswitch {
+    grid-area: 1 / 3;
+  }
+  .board-unit[data-unit='amp'] .board-knobs {
+    grid-area: 4 / 1 / auto / -1;
+  }
+  .board-amp-header {
+    display: contents;
+  }
+  .board-amp-header > .button {
+    grid-column: auto / span 1;
+    max-width: 100%;
+  }
+  .board-amp-header > .button:first-child {
+    grid-area: 1 / 1 / auto / 3;
+    align-self: center;
+    max-width: calc(100% - 52px);
+  }
+  /* Their words begin where the name of the amplifier does. */
+  .board-amp-header > .button:not(:first-child) {
+    padding-left: 0;
+  }
+  .board-amp-header > .button:nth-child(3) {
+    grid-column: 2 / -1;
+  }
+  .board-amp-info {
+    grid-column: 2 / -1;
+    align-self: end;
+    justify-self: start;
+  }
+  .board-unit[data-unit='amp'] > .board-valves {
+    grid-area: auto;
+    position: absolute;
+    top: 8px;
+    right: 84px;
+    height: 56px;
+    max-width: 48px;
+  }
+
   .board-empty-place .button,
   .sound[data-pinned] .board-empty-place .button {
-    flex: 1;
-    width: calc(100% + 2 * var(--pad));
-    height: auto;
-    min-height: 150px;
-    margin: 0 calc(-1 * var(--pad));
-    padding: 8px 0 0 var(--pad);
+    grid-area: 1 / 1 / auto / -1;
+    align-items: center;
+    height: var(--tap-large);
+    margin: 0 0 0 calc(-1 * var(--pad));
+    padding: 0 0 0 var(--pad);
+  }
+  .board-empty-place .button > .icon {
+    right: 22px;
+    bottom: auto;
+    left: auto;
+  }
+  .board-empty-place {
+    padding-bottom: 6px;
+  }
+  .board-empty-ring {
+    top: 17px;
+    right: 21px;
+    bottom: auto;
+    left: auto;
   }
   .notice.pedal-notice {
     font-size: 20px;
@@ -668,32 +720,19 @@
     top: calc(var(--top-bar) + 64px);
   }
 }
-
-/* Short landscape phones: full-legibility horizontal units with compact knob dials and 64px footswitches. */
-@media (max-height: 559px) {
-  .board {
-    --knob: 46px;
-    padding-block: 4px;
+/* Low phones have the width for two in a row. */
+@media (max-height: 559px) and (orientation: landscape) {
+  .board,
+  .sound[data-pinned] .board {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: auto;
+    align-content: start;
   }
-  .board-unit,
-  .board-empty-place {
-    flex-basis: min(44vw, 290px);
-    gap: 4px;
-    padding-top: 2px;
+  .board-path {
+    grid-column: 1 / -1;
   }
-  .board-unit[data-unit='amp'] {
-    flex-basis: min(52vw, 324px);
-  }
-  .board-valves {
-    height: 46px;
-    max-width: 44px;
-  }
-  /* Reserve clear corner space for the valves in compact landscape so Info stays uncovered. */
-  .board-unit[data-unit='amp'] .board-amp-header {
-    padding-right: 4px;
-    max-width: calc(100% - 58px);
-  }
-  .board-empty-place .button {
-    min-height: 128px;
+  .board > .board-unit[data-unit='amp'] {
+    grid-row: span 2;
   }
 }

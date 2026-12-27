@@ -1,0 +1,86 @@
+name: ${STUDIO_PROJECT:-roadie-studio}
+services:
+  edge:
+    image: ${CADDY_IMAGE:?pin a tested Caddy 2 image}
+    ports: ["127.0.0.1:${STUDIO_PORT:-18340}:8080"]
+    volumes:
+      - ../room/static:/reference-room:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${STUDIO_DIST:?absolute path to the built play directory}:/studio:ro
+    networks: [backend, public, room_net]
+    mem_limit: 256m
+    cpus: 0.50
+    restart: unless-stopped
+  room:
+    profiles: [room]
+    build: ../room
+    user: "10001:10001"
+    environment:
+      STUDIO_ORIGIN: ${STUDIO_ORIGIN:?required}
+      MONTHLY_ACTIONS: ${MONTHLY_ACTIONS:-0}
+      DAILY_ACTIONS: ${DAILY_ACTIONS:-0}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      GOOGLE_MODEL: ${GOOGLE_MODEL:-}
+      XAI_MODEL: ${XAI_MODEL:-}
+      STT_MODEL: ${STT_MODEL:-gpt-transcribe}
+      TTS_MODEL: ${TTS_MODEL:-gpt-4o-mini-tts}
+      TURN_URL: ${TURN_URL:-}
+    volumes:
+      - ${ROOM_SECRETS:-/etc/roadie/room}:/run/roadie:ro
+      - ${ROOM_DATA:-/var/lib/roadie/room}:/data
+    networks: [room_net]
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 96
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+  api:
+    image: ${NODE_IMAGE:?pin a tested Node 26 image}
+    command: ["node", "/app/services/studio/server.mjs"]
+    user: "1000:1000"
+    environment:
+      STUDIO_ORIGIN: ${STUDIO_ORIGIN:?required}
+      ISSUER: ${OIDC_ISSUER:?required}
+    volumes:
+      - ./server.mjs:/app/services/studio/server.mjs:ro
+      - ../../apps/web/src/core/studioCopy.ts:/app/apps/web/src/core/studioCopy.ts:ro
+      - ${STUDIO_DATA:?private data directory owned by UID 1000}:/data
+    networks: [backend]
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 512m
+    cpus: 0.50
+    restart: unless-stopped
+  identity:
+    image: ${PROXY_IMAGE:?pin a tested oauth2-proxy image}
+    networks: [public]
+    environment:
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${OIDC_ISSUER:?required}
+      OAUTH2_PROXY_CLIENT_ID: ${OIDC_CLIENT_ID:?required}
+      OAUTH2_PROXY_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?required}
+      OAUTH2_PROXY_COOKIE_SECRET: ${COOKIE_SECRET:?required}
+      OAUTH2_PROXY_COOKIE_NAME: __Host-roadie
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+      OAUTH2_PROXY_COOKIE_HTTPONLY: "true"
+      OAUTH2_PROXY_COOKIE_SAMESITE: lax
+      OAUTH2_PROXY_COOKIE_EXPIRE: 8h
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      OAUTH2_PROXY_REDIRECT_URL: ${STUDIO_ORIGIN:?required}/oauth2/callback
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      OAUTH2_PROXY_UPSTREAMS: static://202
+    mem_limit: 256m
+    cpus: 0.25
+    restart: unless-stopped
+networks:
+  room_net: {}
+  public: {}
+  backend:
+    internal: true

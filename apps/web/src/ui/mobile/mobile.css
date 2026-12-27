@@ -1,31 +1,9 @@
 /*
- * Mobile workstation chrome, bottom navigation, More controls sheet, Controller slot, and mobile-scoped
- * overlay adaptations. Uses only tokens.css variables (zero stray hex colours, zero --record here).
+ * A phone is one pedal: the song's line, the pedal in front, the names of all of them, three footswitches. Below that the
+ * Controls sheet, and what lies over the view. Uses only the variables of tokens.css.
  */
 
-/* ---------------------------------------------------------------- controller integration slot */
-.controller-slot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 24px var(--margin) 24px var(--edge);
-}
-.controller-slot-body {
-  max-width: 480px;
-}
-.controller-slot h1 {
-  margin: 0;
-  font: 500 clamp(32px, 8vw, 56px) / 1.05 var(--read);
-  letter-spacing: -0.02em;
-}
-.controller-slot p {
-  margin: 12px 0 24px;
-  color: var(--quiet);
-  font: var(--type-blurb);
-}
-
-/* ---------------------------------------------------------------- compact mobile top bar */
+/* ---------------------------------------------------------------- the first line */
 .top-bar.mobile-top-bar {
   display: flex;
   flex: none;
@@ -33,130 +11,161 @@
   gap: 0;
   height: var(--top-bar);
   padding: var(--safe-top) max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
-  border-bottom: 1px solid var(--hair);
+  border-bottom: 0;
+  background: none;
+  box-shadow: none;
 }
 .mobile-top-bar .mobile-song {
-  flex: 1 1 56px;
-  min-width: 48px;
+  flex: 0 1 auto;
+  min-width: var(--tap);
   height: var(--tap);
   margin: 0;
-  padding: 0 8px;
+  padding: 0 12px;
 }
 .mobile-top-bar .mobile-song b {
   font: var(--type-item);
   line-height: 1.2;
 }
-.mobile-transport {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0;
-}
-.mobile-record-place {
-  display: flex;
-  flex: none;
-}
-.mobile-top-bar .mobile-transport-button {
-  width: var(--tap);
-  height: var(--tap);
-}
-.mobile-top-bar .mobile-transport-button .icon {
-  width: 30px;
-  height: 30px;
-}
-.mobile-top-bar .mobile-capture-button,
-.mobile-top-bar .mobile-undo-button,
-.mobile-top-bar .mobile-more-button {
-  min-width: var(--tap);
-  min-height: var(--tap);
-}
 .mobile-top-bar .position {
   flex: none;
-  min-width: 40px;
-  padding: 0 4px;
+  min-width: 48px;
+  margin-left: auto;
+  padding: 0 8px;
   font: var(--type-bar);
   font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-@media (min-width: 420px) {
-  .mobile-top-bar .mobile-transport-button {
-    width: 52px;
-    height: 52px;
-  }
-  .mobile-top-bar .position {
-    min-width: 50px;
-    padding: 0 6px;
-  }
-}
-/* At 320..359px, Undo moves into the More sheet so every top-bar target stays >= 48px without clipping. */
-@media (max-width: 359px) {
-  .mobile-top-bar {
-    padding-inline: max(4px, var(--safe-left)) max(4px, var(--safe-right));
-  }
-  .mobile-top-bar .mobile-undo-button {
-    display: none;
-  }
-  .mobile-top-bar .position {
-    min-width: 34px;
-    padding: 0 2px;
-    font-size: 18px;
-  }
+  text-align: right;
 }
 
-/* ---------------------------------------------------------------- mobile bottom navigation */
-.mobile-nav {
-  flex: none;
-  height: calc(var(--mobile-nav) + var(--safe-bottom));
-  padding: 0 max(4px, var(--safe-right)) var(--safe-bottom) max(4px, var(--safe-left));
-  border-top: 1px solid var(--hair);
-  background: var(--ground);
+/* ---------------------------------------------------------------- one pedal, and the edges of its neighbours */
+/* Dark, so that the pedals lie on it like on a board. */
+.app[data-phone] {
+  --board: color-mix(in srgb, var(--low) 45%, var(--chassis-well));
+  background: var(--board);
 }
-.mobile-nav-list {
+.phone-shell {
+  --swipe: 0;
   display: flex;
-  align-items: stretch;
-  justify-content: space-between;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.pedal-rail {
+  flex: 1;
+  min-height: 0;
+  padding: 0 max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
+  overflow: hidden;
+}
+.pedal-row {
+  /* The rail keeps clear of the notch already. */
+  --edge: 16px;
+  --margin: 16px;
+  position: relative;
+  display: flex;
+  height: 100%;
+}
+.phone-shell[data-settling] :is(.pedal-row, .mobile-nav > .chooser) {
+  transition: transform var(--open) ease-out;
+}
+.pedal-row > .view,
+.pedal-next {
+  border-radius: var(--pedal-corner);
+  background: var(--chassis-face);
+  box-shadow: var(--chassis-bevel);
+}
+.pedal-next {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 4px);
+  display: grid;
+  place-items: center;
   width: 100%;
+  height: 100%;
+  color: var(--quiet);
+  font: var(--type-title);
+}
+.pedal-next[data-side='after'] {
+  right: auto;
+  left: calc(100% + 4px);
+}
+
+/* ---------------------------------------------------------------- their names, which move with the finger */
+.mobile-nav {
+  --here: 0px;
+  --to-before: 0px;
+  --to-after: 0px;
+  flex: none;
   height: var(--mobile-nav);
+  margin: 0 max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent);
 }
-.mobile-nav-list button {
+.mobile-nav > .chooser {
+  width: max-content;
+  height: 100%;
+  margin: 0;
+  transform: translateX(
+    calc(var(--here) + max(0, var(--swipe)) * var(--to-after) + max(0, -1 * var(--swipe)) * var(--to-before))
+  );
+}
+.mobile-nav > .chooser.large button {
+  --pad: 13px;
+}
+
+/* ---------------------------------------------------------------- the foot: three switches on the signal line */
+.pedal-foot {
   position: relative;
-  display: inline-flex;
-  flex: 1 0 auto;
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  min-width: var(--tap);
-  min-height: var(--tap);
-  padding: 0 4px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--choice);
-  font: 500 16px/1 var(--hand);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color var(--fade), color var(--fade);
+  height: calc(var(--mobile-foot) + var(--safe-bottom));
+  padding: 0 max(20px, var(--safe-right)) calc(8px + var(--safe-bottom)) max(8px, var(--safe-left));
 }
-.mobile-nav-list button span {
+/* It runs from edge to edge and stops short of what stands on it, which has the colour of the window behind it. */
+.pedal-foot::before {
+  position: absolute;
+  top: calc((var(--mobile-foot) - 8px) / 2 - 0.75px);
+  right: 0;
+  left: 0;
+  height: 1.5px;
+  background: var(--engraved);
+  opacity: 0.7;
+  content: '';
+}
+.pedal-foot .pedal-capture {
   position: relative;
-  padding-bottom: 5px;
-  border-bottom: 2px solid transparent;
+  justify-self: start;
+  background-color: var(--board);
 }
-.mobile-nav-list button[aria-checked='true'] {
-  color: var(--ivory);
-}
-.mobile-nav-list button[aria-checked='true'] span {
-  border-bottom-color: var(--ivory);
-}
-.mobile-nav-list button:active {
+.pedal-foot .pedal-capture:enabled:active {
   background-color: var(--touch);
-  color: var(--ivory);
-  transition-duration: 0s;
 }
-@media (max-width: 374px) {
-  .mobile-nav-list button {
-    font-size: 15px;
-    padding: 0 2px;
-  }
+.pedal-foot .pedal-switch {
+  position: relative;
+  width: var(--tap-large);
+  height: var(--tap-large);
+  border: 1.75px solid var(--engraved);
+  border-radius: 50%;
+  outline: 6px solid var(--board);
+  background: radial-gradient(circle at 38% 30%, color-mix(in srgb, var(--anodized-hi) 60%, var(--body)), var(--chassis-well));
+  box-shadow: var(--chassis-bevel);
+}
+.pedal-foot .pedal-switch[data-running],
+.pedal-foot .pedal-switch:is([aria-pressed='true'], [data-armed]) {
+  border-color: currentcolor;
+}
+.pedal-foot .pedal-switch:active {
+  background: var(--touch);
+}
+.pedal-foot .pedal-switch .icon {
+  width: 40px;
+  height: 40px;
+}
+:root[data-keyboard] .pedal-foot .pedal-switch:focus-visible {
+  outline: 2px solid var(--ivory);
+}
+.pedal-record {
+  justify-self: end;
 }
 
 /* ---------------------------------------------------------------- mobile More bottom sheet */
@@ -253,6 +262,8 @@
 
   /* AskPanel becomes a clean full-width overlay over the phone view so Play stays intact behind it. */
   .view > .side-panel {
+    --edge: max(16px, var(--safe-left));
+    --margin: max(16px, var(--safe-right));
     position: fixed;
     z-index: var(--layer-sheet);
     inset: var(--top-bar) 0 0 0;
@@ -304,13 +315,55 @@
   }
 }
 
-/* Landscape phones keep top and bottom bars ultra-compact to maximize playable height. */
-@media (max-height: 559px) {
-  .mobile-top-bar .mobile-transport-button {
-    width: var(--tap);
-    height: var(--tap);
+/* Low and wide: the names stand in the first line, and the switches at the right, under the other thumb. */
+@media (max-height: 559px) and (orientation: landscape) {
+  .app[data-phone] {
+    display: grid;
+    grid-template: 'song names foot' var(--top-bar) 'pedal pedal foot' minmax(0, 1fr) / minmax(0, 260px) minmax(0, 1fr) auto;
   }
-  .mobile-nav-list button {
-    font-size: 15px;
+  .phone-shell {
+    display: contents;
+  }
+  .top-bar.mobile-top-bar {
+    grid-area: song;
+    padding-right: 8px;
+  }
+  .mobile-nav {
+    grid-area: names;
+    height: var(--tap);
+    margin: var(--safe-top) 0 0;
+  }
+  .pedal-rail {
+    grid-area: pedal;
+    padding-right: 8px;
+    padding-bottom: calc(8px + var(--safe-bottom));
+  }
+  .pedal-foot {
+    grid-area: foot;
+    grid-template-columns: auto;
+    align-content: space-evenly;
+    justify-items: center;
+    width: calc(88px + var(--safe-right));
+    height: 100%;
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
+  }
+  .pedal-foot::before {
+    top: 0;
+    right: calc(50% + var(--safe-right) / 2 - 0.75px);
+    bottom: 0;
+    left: auto;
+    width: 1.5px;
+    height: auto;
+  }
+  .pedal-foot .pedal-capture {
+    flex-direction: column;
+    gap: 4px;
+    justify-self: center;
+    min-height: 56px;
+    order: 3;
+    font: var(--type-dense);
+  }
+  .pedal-record {
+    justify-self: center;
   }
 }
