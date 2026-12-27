@@ -34,7 +34,7 @@ Tap **Not in the list. Ask for it**. If other songs were found, it says **Anothe
 
 ## Import a score and practise privately
 
-In the browser app, open **Song → Import and practise**. Choose a locally obtained Guitar Pro
+In the browser app, open **Song → Import a score or tab**. Choose a locally obtained Guitar Pro
 (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`), MusicXML (`.musicxml`, `.xml`, `.mxl`) or MIDI
 (`.mid`, `.midi`) file. Choose which parts to open. Roadie creates a new editable song with
 factory sounds matched by instrument family. Save as a Roadie file to use it in the desktop app.
@@ -49,7 +49,8 @@ be opened or pasted as a reference. Export Apple Pages documents as PDF. For onl
 a file the service permits you to download, or paste text you are entitled to use. Roadie does
 not download, scrape or redistribute tabs.
 
-Reopen Song to practise the current arrangement: change speed, loop the current bar, toggle
+For timing feedback without editing the arrangement, choose [Play a song](play-a-song.md).
+Open **Song → Bar and track controls** to change speed, loop the current bar, toggle
 the metronome, mute or solo a part, and seek to a note. These controls change the local project.
 Use Arrange for its full piano roll and Mix for all channels. The original document is not saved
 with the song; the converted notes are saved locally as part of your project. Do not export or

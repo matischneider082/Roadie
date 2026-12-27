@@ -1,10 +1,11 @@
 ---
 type: Contract
 title: "Interface Rules and Workspace Layout"
-description: "Shared vocabulary, responsive desktop/mobile layout, pedalboard mapping, and identical song search rules."
+description: "Shared vocabulary, responsive desktop/mobile layout, the focused song player, pedalboard mapping and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "tool:claude-code", at: "2026-12-27T06:21:18Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-27T07:19:17Z" }
 sources:
+  - { id: "practice-guide", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/guide/play-a-song.md", title: "Play a song guide" }
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
   - { id: "look-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/look.md", title: "The Look" }
   - { id: "workspace-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/workspace.md", title: "Workspace Layout and Clips" }
@@ -82,6 +83,10 @@ The board has no state of its own. It shows the armed track's `Patch`, which pre
 
 `findSongs.ts`[^web-search] and `search.rs`[^native-search] implement the same rules separately: the same scores, 40 results at most, one slip forgiven per five letters, then a second look with one per three. Each test suite has its own copy of the cases, so one side can drift unnoticed. Change both or neither, and add every new case to `apps/web/test/ui-tones.test.ts` and to the tests in `search.rs`.
 
+## Play a song
+
+Keep a single Songs entry for the focused player. Use the same Rhythm, Notes, Groove and Full part levels in both apps. Setup owns file choice, tempo corrections, loop, speed, guide and opt-in input. Keep the playhead, moving cues, feedback and instrument visible during a run. Results offer a short retry. Catalogue titles are suggestions that require a local file. Practice leaves the open arrangement unchanged[^practice-guide][^interface-doc].
+
 ## Showroom (browser only)
 
 `SHOWCASE_MODELS` lists 33 models: 10 from `outlines`, then `bass`, 6 from `ORCHESTRA` and 16 from `stageModels`[^geometry]. Gear text comes from the encyclopedia (see [Presets, Encyclopedia, and Derivations](./presets-and-derivations.md)).
@@ -107,3 +112,4 @@ Look at Play, Arrange and Mix at 1180 × 720 and 1536 × 864, and at a phone siz
 [^web-search]: Browser Song Search
 [^native-search]: Desktop Song Search
 [^geometry]: Showroom Model Geometry
+[^practice-guide]: Play a song guide

@@ -12,6 +12,7 @@ Roadie is a music workstation for MIDI keyboards, MIDI guitars and MPE controlle
 
 - [Create a song from words](create-a-song.md): describe it, and get tracks you can edit (browser app)
 - [Play and change sounds](play-and-change-sounds.md): the Play view, six sliders, Learn, and keeping or sharing sounds
+- [Play a song](play-a-song.md) with timing feedback, adjustable difficulty and practice loops
 - [Tune](tune.md): with a microphone, an audio input, or a MIDI guitar's own pitch measurement
 - [Record, loop and capture](record-and-loop.md): by MIDI pedal, companion phone controller, guitar fret, or after the fact
 - [Arrange and mix](arrange-and-mix.md): from a few takes to a finished song, with 18 drummers

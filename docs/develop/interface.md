@@ -48,6 +48,12 @@ The inset display shows the patch name, with a description below it and large ar
 - While a recorded instrument pack loads in the background, a thin progress line notes that a modelled stand-in is playing.
 - **Roadie Radio** pairs the **`Which song?`** search trigger and the 23 stations on the left with the station's curated chord, lead and bass sounds (with role, playing hint and **`Add drummer`**) on the right.
 
+### Play a song
+
+Keep one entry in Songs. The chooser offers the current song, saved songs and a local file. Catalogue suggestions require a matching file supplied by the player. Keep part, difficulty, speed, bar range, guide, input and corrections in setup. During play, give the moving cues, fixed playhead and instrument the room. Show count-in, timing, streak and progress near the music. Pause before changing settings. Results offer the weakest phrase and another run.
+
+Use the shared chart and judge for all four levels. Microphone input is opt-in and restricted to Rhythm and Notes. Loading a practice file must leave the open project, recording history and Capture alone. The [player guide](../guide/play-a-song.md) covers supported music and scoring.
+
 ### Which song?
 
 - Opening search claims the area above the neck so on-screen keyboards never hide results. Matches update on every keystroke and tolerate missing accents, case differences, a leading `"the"` and minor typos.

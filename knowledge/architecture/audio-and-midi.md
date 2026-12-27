@@ -1,10 +1,13 @@
 ---
 type: Architecture
 title: "Audio and MIDI Pipeline"
-description: "Real-time lock-free audio thread guarantees, MIDI/MPE handling, live input, and tuner architecture."
+description: "Real-time lock-free audio thread guarantees, MIDI/MPE handling, live input, tuner and practice timing."
 tags: [architecture, audio, midi, mpe, real-time, tuner]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-26T16:31:21Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-27T07:19:17Z" }
 sources:
+  - { id: "judge", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-practice/src/judge.rs", title: "Practice timing and microphone attacks" }
+  - { id: "practice-web", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/songPractice.ts", title: "Browser practice playback" }
+  - { id: "practice-host", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/host/practice.rs", title: "Desktop practice playback" }
   - { id: "engine-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-engine/src/lib.rs", title: "rh-engine Threading Contract" }
   - { id: "engine-realtime", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-engine/tests/realtime.rs", title: "Engine Heap Watch Test" }
   - { id: "host-realtime", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/tests/real_time.rs", title: "Desktop Audio Seam Heap Watch Test" }
@@ -82,7 +85,13 @@ A sound with `VoiceParams::Live` plays what arrives at an audio input. `Feed` ke
 
 `Tuner::hear_guitar` reads pitch from note and bend messages. `PitchFinder` with `Tuner::hear_sound` listens to a microphone or audio input. `Tuner::reading` says what to draw, so both apps only paint it[^tuner-lib]. `Action::SetTuner` silences live playing while the tuner is open[^fits-doc].
 
+## Playing along
+
+Prepare backing audio and charts off the audio thread. Native hands the callback a complete guide through a bounded queue, counts output frames and retires the buffer on the UI side[^practice-host]. The browser schedules an AudioBuffer and maps engine events to the same output clock[^practice-web]. Drive scoring from audio time even if drawing stalls. Practice input stays out of record and Capture. Opt-in microphone scoring confirms one pitch per pluck, keeps its onset time and resets the detector on resume[^judge].
+
 ## Check a change
+
+- `cargo test -p rh-practice -p rh-practice-audio` checks local imports, PCM preparation, pitch, timing and scoring.
 
 - `cargo test -p rh-guitar`, `cargo test -p rh-engine` and `cargo test -p rh-tuner`.
 - `cargo run -p rh-guitar --example replay -- recording.csv light` prints what becomes of each raw message. Commit only made-up captures named `made-<what>.csv` (see [Privacy, Licensing, and Release Policy](../workflows/privacy-and-release.md)).
@@ -103,3 +112,6 @@ A sound with `VoiceParams::Live` plays what arrives at an audio input. `Feed` ke
 [^tuner-lib]: rh-tuner
 [^jamstik-doc]: MIDI Guitars, MPE and Jamstik Core Measurements
 [^fits-doc]: How It Fits Together
+[^practice-host]: Desktop practice playback
+[^practice-web]: Browser practice playback
+[^judge]: Practice timing and microphone attacks

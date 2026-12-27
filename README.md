@@ -13,6 +13,7 @@ A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, 
 - **3D Showroom & Profile Studio:** Browse 33 procedural WebGL2 3D models and a sourced 102-entry gear encyclopedia in the browser app, or measure a 3-second mic clip or audio file locally to match a studio rig and save a `.rhprofile.json` profile.
 - **Which song?** Pick from 398 songs to get [a sound that suits it](docs/guide/song-tones.md), or jam with the 23 stations of [Roadie Radio](docs/guide/play-along.md).
 - **[Create a song from words](docs/guide/create-a-song.md)** in the browser app: describe it and get editable tracks in one of 18 styles, written on your device. No singing or lyrics.
+- **[Play a song](docs/guide/play-a-song.md)** from your takes, a friend’s MIDI file or a recording. Follow the beat or play the full part, then replay the bars that need work.
 - **Learn** [chords, scales and modes](docs/guide/play-and-change-sounds.md#learn-a-chord-or-scale) on the neck, with hints while you play.
 - **Record, loop, arrange and mix**, with 18 drummers, alternate guitar tunings, and a [Capture](docs/guide/record-and-loop.md#capture) button for the last five minutes you played when nothing was recording.
 - **Tune** with a MIDI guitar's own pitch sensors or any microphone and audio input.
