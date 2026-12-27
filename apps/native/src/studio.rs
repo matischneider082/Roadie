@@ -430,6 +430,73 @@ impl Studio {
 
     // ------------------------------------------------------------ sound
 
+    pub(crate) fn isolate_practice(&mut self, active: bool) {
+        self.bridge
+            .practice
+            .isolated
+            .store(active, std::sync::atomic::Ordering::Release);
+        if active {
+            // An already-held pedal or string can no longer send its release to the engine.
+            self.bridge.send([EngineCmd::Panic, EngineCmd::StopGroove]);
+        }
+    }
+
+    pub(crate) fn practice_dialog(&self) -> rfd::FileDialog {
+        self.disk.dialog.clone()
+    }
+
+    pub(crate) fn practice_rate(&self) -> Option<u32> {
+        if matches!(self.audio, AudioState::Failed { .. }) {
+            return None;
+        }
+        self.bridge.engine().map(|engine| engine.sample_rate as u32)
+    }
+
+    pub(crate) fn practice_player(&mut self) -> &mut crate::host::practice::Player {
+        &mut self.bridge.practice
+    }
+
+    pub(crate) fn practice_ear(&self, input: Option<String>) -> crate::host::ear::Ear {
+        crate::host::ear::Ear::open(input, self._wake.waker())
+    }
+
+    pub(crate) fn practice_edits(&self, id: &str) -> Option<&crate::files::Corrections> {
+        self.disk.settings.corrections.iter().find(|c| c.id == id)
+    }
+
+    pub(crate) fn save_practice_edits(
+        &mut self,
+        id: &str,
+        edits: Option<crate::files::Corrections>,
+    ) {
+        let saved = &mut self.disk.settings.corrections;
+        saved.retain(|c| c.id != id);
+        if let Some(edits) = edits {
+            saved.insert(0, edits);
+        }
+        saved.truncate(16);
+    }
+
+    pub(crate) fn practice_best(&mut self, id: &str, accuracy: u8, streak: u32) -> (u8, u32) {
+        let scores = &mut self.disk.settings.practice;
+        let previous = scores
+            .iter()
+            .find(|s| s.0 == id)
+            .map(|s| (s.1.min(100), s.2))
+            .unwrap_or_default();
+        scores.retain(|s| s.0 != id);
+        scores.insert(
+            0,
+            (
+                id.to_owned(),
+                previous.0.max(accuracy),
+                previous.1.max(streak),
+            ),
+        );
+        scores.truncate(256);
+        previous
+    }
+
     pub fn audio(&self) -> &AudioState {
         &self.audio
     }
@@ -549,6 +616,7 @@ impl Studio {
             (*latency_ms, *underruns) = (host.latency_ms(), host.underruns());
         }
         self.bridge.free_garbage();
+        self.bridge.practice.collect();
         while let Some(event) = self.bridge.next_event() {
             self.tell_guests_event(&event);
             let cmds = self.session.on_event(event);

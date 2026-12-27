@@ -23,15 +23,15 @@ const TO_TOUCH = SURFACES.filter(({ value }) => value !== 'learn');
  * The instrument along the bottom: neck or keys. The guitar's status and the chord stand over it. On a phone
  * the status is in the Controls sheet, and the instrument takes all the height its pedal has.
  */
-export function Surface({ children, hasLessons = true }: { children?: ReactNode; hasLessons?: boolean }) {
+export function Surface({ children, hasLessons = true, focused = false }: { children?: ReactNode; hasLessons?: boolean; focused?: boolean }) {
   useIsNeck();
   const chosen = surface.use();
   const shown = chosen === 'learn' && !hasLessons ? 'neck' : chosen;
   const typed = typing.use();
   const octave = keysOctave.use();
   const isPhone = useIsPhone();
-  const closed = folded.use() === 'instrument' && !children && !isPhone;
-  const hasOptions = shown === 'keys' || typed;
+  const closed = folded.use() === 'instrument' && !children && !isPhone && !focused;
+  const hasOptions = shown === 'keys' || (typed && !focused);
   return (
     <section className="surface" data-folded={closed || undefined} aria-label="Play here">
       <div className="surface-bar" data-options={(!isPhone && hasOptions) || undefined}>
@@ -40,12 +40,12 @@ export function Surface({ children, hasLessons = true }: { children?: ReactNode;
             if (closed) folded.set('none');
             surface.set(next);
           }} />
-          {!isPhone && !children && <Fold panel="instrument" />}
-          {!children && <Clip closed={closed} />}
+          {!isPhone && !children && !focused && <Fold panel="instrument" />}
+          {!children && !focused && <Clip closed={closed} />}
         </div>
-        {!isPhone && (typed ? <p className="typing-hint">{TYPING_HINT}</p> : <GuitarState inFull={shown === 'neck'} />)}
+        {!isPhone && (typed && !focused ? <p className="typing-hint">{TYPING_HINT}</p> : <GuitarState inFull={shown === 'neck'} />)}
         <Chord withNotes={!isPhone} />
-        {isPhone ? (
+        {isPhone || focused ? (
           shown === 'keys' && (
             <Stepper label="Octave" value={octave} min={1} max={6} format={(n) => `C${n}`} onChange={keysOctave.set} />
           )

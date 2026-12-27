@@ -43,6 +43,7 @@ export const MAX_FRAMES = 1024;
 export const HEARD_LEN = 4;
 
 export interface EarOptions {
+  timed?: boolean;
   module: WebAssembly.Module;
   lowest: number;
   highest: number;

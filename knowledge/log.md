@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Added the [practice crates](architecture/crate-graph.md), [audio clock and scoring boundaries](architecture/audio-and-midi.md) and [Play a song workflow](domains/interface-and-layout.md) for both apps.
+
 - Described the one-pedal phone layout in [Interface Rules and Workspace Layout](domains/interface-and-layout.md), and the `Session room` workflow of the self-hosted services in [Verification and CI Playbook](workflows/verification-and-ci.md).
 
 ## 2026-12-26

@@ -16,7 +16,9 @@ Roadie searches the built-in guide and runs local commands on your device. The l
 
 Clips contain the instrument view and, for video, the output mix. On desktop FFmpeg runs locally and temporary files are removed after encoding. In a browser, **Share** opens your device’s sharing options. Saving a clip by itself sends nothing.
 
-Score files and PDF pages opened under **Import and practise** are processed locally. The original file and pasted text are not saved; converted notes become a normal locally saved Roadie song. Sharing a sound link puts only a sound configuration after the URL fragment; the recipient explicitly chooses whether to import it. A song exported or shared via a session still contains its notes, so only share songs you have permission to distribute.
+[Play a song](play-a-song.md) reads your chosen file locally. Starting a run does not import the file into your library or add your playing to Capture. The app can keep note corrections and personal bests under a local identifier in your desktop preferences or browser storage. Reopen the original file to practise it again. Microphone scoring is optional. It listens during play and releases the input when you pause or leave.
+
+Score files and PDF pages opened under **Import a score or tab** are processed locally. The original file and pasted text are not saved; converted notes become a normal locally saved Roadie song. Sharing a sound link puts only a sound configuration after the URL fragment; the recipient explicitly chooses whether to import it. A song exported or shared via a session still contains its notes, so only share songs you have permission to distribute.
 
 Clearing site data in your browser removes all songs, custom sounds and profiles stored in that browser profile.
 
@@ -37,7 +39,7 @@ Nothing else leaves your device. Specifically:
 
 - Roadie performs no background update checks and sends no crash reports.
 - Your recorded notes and songs are never sent to a language model unless you explicitly enable **Connect an AI app** and ask that client to read notes on a track.
-- A microphone or audio input opens in three situations only: while the **Tuner** listens to it, while **Profile Studio** records a three-second tone sample to compute local acoustic numbers, and while you switch on **Listen to your guitar** in the desktop app ([Play your real guitar](real-guitar.md)). Raw audio is never stored on disk or transmitted over the network, even during a live session.
+- Roadie uses audio input for the **Tuner**, optional microphone scoring in **Play a song**, a three-second measurement in **Profile Studio**, or **Listen to your guitar** in the desktop app ([Play your real guitar](real-guitar.md)). Raw audio is never stored on disk or transmitted over the network, even during a live session.
 
 ## This website
 

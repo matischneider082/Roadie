@@ -28,6 +28,7 @@ pub mod keys;
 mod layout;
 pub mod mix;
 pub mod play;
+mod practice;
 pub mod songs;
 pub mod state;
 #[cfg(test)]
@@ -52,6 +53,7 @@ pub struct Ui {
     pub ask: ai::AskPanel,
     pub session: jam::SessionPanel,
     pub songs: songs::Songs,
+    practice: Option<practice::Practice>,
     pub guitar: guitar::GuitarSheet,
     pub pretend: Pretend,
     shell: frame::Shell,
@@ -89,6 +91,20 @@ impl Ui {
 
     /// Draw everything and act on what the user touches.
     pub fn show(&mut self, ui: &mut EguiUi, studio: &mut Studio) {
+        if std::mem::take(&mut self.songs.practice) {
+            self.play.leave(studio);
+            studio.stop_demo();
+            studio.isolate_practice(true);
+            self.practice = Some(practice::Practice::default());
+        }
+        if let Some(practice) = &mut self.practice {
+            if practice.show(ui, studio) {
+                studio.isolate_practice(false);
+                self.practice = None;
+                ui.ctx().request_repaint();
+            }
+            return;
+        }
         let ctx = ui.ctx().clone();
         let now = ctx.input(|i| i.time);
         while let Some(notice) = studio.take_notice() {

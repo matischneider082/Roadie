@@ -22,10 +22,12 @@ Everything musical is in one core, written in Rust. The desktop app links it dir
 | `rh-guitar` | MIDI bytes into clean notes, per-string bends, aftertouch and envelopes, chord names | `rh-model` |
 | `rh-engine` | Transport, sequencer and mixer in real time, and faster than real time for offline export | `rh-model`, `rh-dsp`, `rh-guitar` |
 | `rh-session` | The song: editing, undo, recording, capture, drummers, files | `rh-model`, `rh-dsp`, `rh-engine` |
+| `rh-practice-audio` | Offline WAV and MP3 decoding, beat and pitch estimates, pitch-preserving speed changes | None |
+| `rh-practice` | Read-only practice songs, MIDI import, cue generation, rendered backing and timing judgement | `rh-model`, `rh-dsp`, `rh-engine`, `rh-session`, `rh-practice-audio` |
 | `rh-tuner` | Pitch, from a guitar's pitch-bend messages or from audio | `rh-model` |
 | `rh-ai` | Sound design with language models, gear retrieval, reproducible sound derivations and MCP tools, without network code | `rh-model`, `rh-dsp`, `rh-session`, `rh-guitar`, `rh-lab` |
 | `rh-jam` | The rules of live sessions and companion controllers, without network code | `rh-model` |
-| `rh-wasm` | A C/WebAssembly interface for the browser over the seven runtime crates (excluding `rh-jam`, `rh-lab` and `rh-pack`; browser live-session guest logic lives in TypeScript under `apps/web/src/core/jam`) | `rh-model`, `rh-dsp`, `rh-guitar`, `rh-engine`, `rh-session`, `rh-ai`, `rh-tuner` |
+| `rh-wasm` | A C/WebAssembly interface for the browser over the runtime crates (excluding `rh-jam`, `rh-lab` and `rh-pack`; browser live-session guest logic lives in TypeScript under `apps/web/src/core/jam`) | `rh-model`, `rh-dsp`, `rh-guitar`, `rh-engine`, `rh-session`, `rh-ai`, `rh-tuner`, `rh-practice` |
 | `rh-lab` | Measuring and picturing rendered audio, for tests, `rh-ai` and `rh-pack` | |
 | `rh-pack` | A build tool that turns recordings into instrument packs | `rh-model`, `rh-dsp`, `rh-lab` |
 
@@ -63,6 +65,10 @@ Switching a unit off sets its flag in `bypass` (`leveler`, `dirt`, `amp`, `motio
 ## The tuner
 
 [`rh-tuner`](../../crates/rh-tuner) finds the pitch, and both apps draw it. With a Jamstik Core in position II or III (or another per-string MPE guitar sending continuous pitch bends), it reads the string bend messages directly, which carry each string's true pitch. Otherwise it listens to an audio input or microphone, only while the tuner is open. `Action::SetTuner` silences live playing meanwhile and continues displaying notes.
+
+## Play a song
+
+[`rh-practice`](../../crates/rh-practice) builds a transient song from a project snapshot, Standard MIDI File or local recording. Both hosts render a selected range away from the audio thread. The desktop transfers a finished mono buffer through bounded queues and retires it on the UI thread. The browser prepares it in a dedicated worker and uses the output clock for playback and judgement. The judge pairs one attack with one eligible pitch. An optional input uses the tuner's pitch finder and confirms one pitch per pluck. Practice data never enters the saved project format.
 
 ## The way of a tap on the screen
 

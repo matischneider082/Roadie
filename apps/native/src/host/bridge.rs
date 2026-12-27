@@ -178,7 +178,9 @@ pub fn bridge(waker: Waker) -> Ends {
     // At least a second of headroom even at 192 kHz. A slow encoder must never stall audio.
     let (mix_tx, mix_rx) = RingBuffer::new(192_000);
     let tapping = Arc::new(AtomicBool::new(false));
+    let (practice, guide) = super::practice::pair();
     let ui = UiEnd {
+        practice,
         mix: mix_rx,
         tapping: tapping.clone(),
         commands: commands_tx,
@@ -189,6 +191,7 @@ pub fn bridge(waker: Waker) -> Ends {
         engine: None,
     };
     let audio = AudioEnd {
+        guide,
         mix: mix_tx,
         tapping,
         commands: commands_rx,
@@ -237,6 +240,7 @@ pub fn is_moving(s: &EngineStatus) -> bool {
 // ---------------------------------------------------------------- UI thread
 
 pub struct UiEnd {
+    pub practice: super::practice::Player,
     mix: Consumer<i16>,
     tapping: Arc<AtomicBool>,
     commands: Producer<Packet>,
@@ -438,6 +442,7 @@ impl Rig {
 }
 
 pub struct AudioEnd {
+    guide: super::practice::Output,
     mix: Producer<i16>,
     tapping: Arc<AtomicBool>,
     commands: Consumer<Packet>,
@@ -502,6 +507,7 @@ impl AudioEnd {
                 }
             }
         }
+        self.guide.mix(rig.id.sample_rate, self.delay, l, r);
         self.return_garbage(&mut rig.engine);
         let news = self.return_events(&mut rig.engine);
         self.until_status -= l.len() as f32 / rig.id.sample_rate;
@@ -556,6 +562,9 @@ impl AudioEnd {
                 return;
             }
             let _ = self.midi.pop();
+            if self.guide.route(packet) {
+                continue;
+            }
             let waited = now.saturating_duration_since(came);
             as_of(engine, self.delay, waited);
             match packet {

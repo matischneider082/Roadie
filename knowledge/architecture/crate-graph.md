@@ -1,10 +1,12 @@
 ---
 type: Architecture
 title: "Crate Graph and Core Architecture"
-description: "Shared Rust workspace boundaries, wire contracts in `rh-model`, and native/WASM host separation."
+description: "Shared Rust workspace boundaries, wire contracts in `rh-model`, practice playback and native/WASM host separation."
 tags: [architecture, rust, wasm, workspace, contracts]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-26T16:31:21Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-27T07:19:17Z" }
 sources:
+  - { id: "practice-wasm", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-wasm/src/play_song.rs", title: "Practice WASM interface" }
+  - { id: "practice-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-practice/src/lib.rs", title: "Practice song and chart" }
   - { id: "workspace-manifest", resource: "https://github.com/matischneider082/Roadie/blob/main/Cargo.toml", title: "Cargo Workspace Manifest" }
   - { id: "native-manifest", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/Cargo.toml", title: "Desktop App Manifest" }
   - { id: "ai-manifest", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/Cargo.toml", title: "rh-ai Manifest" }
@@ -23,7 +25,7 @@ Everything musical is written once, in Rust. The desktop app links the crates di
 
 ## Members and direct dependencies
 
-The workspace is `crates/*` plus `apps/native`: 11 crates and one app package called `roadie`[^workspace-manifest]. `apps/web` and `site` are npm projects outside it.
+The workspace is `crates/*` plus `apps/native`: 13 crates and one app package called `roadie`[^workspace-manifest]. `apps/web` and `site` are npm projects outside it.
 
 | Crate | Job | Normal dependencies on workspace crates |
 |---|---|---|
@@ -35,14 +37,18 @@ The workspace is `crates/*` plus `apps/native`: 11 crates and one app package ca
 | `rh-jam` | Live-session rules | `rh-model` |
 | `rh-engine` | Transport, sequencer, mixer, offline render | `rh-model`, `rh-dsp`, `rh-guitar` |
 | `rh-session` | Document, undo, recording, files | `rh-model`, `rh-dsp`, `rh-engine` |
+| `rh-practice-audio` | Local audio decoding, analysis and stretching | none |
+| `rh-practice` | Practice charts, MIDI import, guide rendering and judgement | `rh-model`, `rh-dsp`, `rh-engine`, `rh-session`, `rh-practice-audio` |
 | `rh-ai` | Sound design, MCP tools, derivations | `rh-model`, `rh-dsp`, `rh-session`, `rh-guitar`, `rh-lab` |
 | `rh-pack` | Build tool for `.rhpack` files | `rh-model`, `rh-dsp`, `rh-lab` |
-| `rh-wasm` | C interface for the browser | `rh-model`, `rh-dsp`, `rh-guitar`, `rh-engine`, `rh-session`, `rh-ai`, `rh-tuner` |
-| `roadie` | Desktop app | every crate above except `rh-pack` and `rh-wasm` |
+| `rh-wasm` | C interface for the browser | `rh-model`, `rh-dsp`, `rh-guitar`, `rh-engine`, `rh-session`, `rh-ai`, `rh-tuner`, `rh-practice` |
+| `roadie` | Desktop app | every crate above except `rh-pack`, `rh-wasm` and the transitive `rh-practice-audio` |
 
 - `rh-dsp`, `rh-engine` and `rh-session` also use `rh-lab`, but only as a dev-dependency.
 - `rh-lab` calls itself "development only", yet it ships: `rh-ai` measures with it at run time, so it reaches both apps, including through `rh-wasm`[^ai-manifest].
 - `rh-jam` is not in `rh-wasm`[^wasm-manifest]. Browser guests implement their side in TypeScript under `apps/web/src/core/jam`, so a protocol change means two implementations (see [Live Sessions and Companion Controllers](../domains/live-sessions.md)).
+
+The practice crates take a project snapshot or local bytes and never dispatch edits. The shared `Practice*` types describe a transient chart and run, separate from the saved project format. Native links the player directly and the browser uses private worker and scoring instances of the WASM module[^practice-lib][^practice-wasm].
 
 ## Layering rules
 
@@ -99,3 +105,5 @@ $env:TS_RS_EXPORT_DIR = "$PWD/apps/web/src/core/types"; cargo test -p rh-model -
 [^jam-messages]: Live Session Wire Messages
 [^fits-doc]: How It Fits Together
 [^add-instrument-doc]: Add an Instrument
+[^practice-lib]: Practice song and chart
+[^practice-wasm]: Practice WASM interface

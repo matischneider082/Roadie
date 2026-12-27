@@ -71,7 +71,14 @@ fn rendering_uses_no_heap() {
     };
     let mut tap = None;
     let mut heard = 0.0f32;
+    let practice = ends.ui.practice.start(vec![0.01; 48000], 48000).unwrap();
     for round in 0..600u32 {
+        if round == 12 {
+            practice
+                .stop
+                .store(true, std::sync::atomic::Ordering::Release);
+        }
+        ends.ui.practice.collect();
         if round % 100 == 5 {
             // Dropping the one before ends it.
             let rate = if round % 200 == 5 { 44_100.0 } else { 96_000.0 };

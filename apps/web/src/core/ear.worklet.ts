@@ -18,6 +18,7 @@ import { Core } from './wasm';
 
 // The worklet's global scope, which TypeScript's DOM library leaves out.
 declare const sampleRate: number;
+declare const currentTime: number;
 declare class AudioWorkletProcessor {
   readonly port: MessagePort;
 }
@@ -36,6 +37,7 @@ class EarProcessor extends AudioWorkletProcessor {
 
   constructor(options: { processorOptions: EarOptions }) {
     super();
+    if (options.processorOptions.timed) this.#heard = new Float64Array(HEARD_LEN + 1);
     this.port.onmessage = ({ data }: MessageEvent<ToEar>) => this.#guard(() => this.#receive(data));
     this.#guard(() => {
       const { module, lowest, highest } = options.processorOptions;
@@ -68,6 +70,7 @@ class EarProcessor extends AudioWorkletProcessor {
       this.#heardView = new Float64Array(fn.memory.buffer, fn.rh_finder_heard(this.#finder) >>> 0, HEARD_LEN);
     }
     this.#heard.set(this.#heardView);
+    if (this.#heard.length > HEARD_LEN) this.#heard[HEARD_LEN] = currentTime;
     this.#post(this.#heard);
   }
 

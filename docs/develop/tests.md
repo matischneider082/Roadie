@@ -3,6 +3,7 @@
 | What | Command |
 |---|---|
 | Everything in Rust | `cargo test --workspace` |
+| Practice files, note estimates, tempo changes and judgement | `cargo test -p rh-practice -p rh-practice-audio` |
 | One crate | `cargo test -p rh-session` |
 | Formatting | `cargo fmt --all --check` |
 | Clippy lints | `cargo clippy --workspace --all-targets -- -D warnings` |

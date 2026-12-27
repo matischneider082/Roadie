@@ -27,6 +27,7 @@ pub mod jam;
 pub mod keys;
 pub mod llm;
 pub mod midi;
+pub mod practice;
 pub mod signin;
 pub mod signin_server;
 pub mod system;

@@ -10,11 +10,13 @@
 pub mod action;
 pub mod engine_api;
 pub mod patch;
+pub mod practice;
 pub mod project;
 pub mod time;
 
 pub use action::*;
 pub use engine_api::*;
 pub use patch::*;
+pub use practice::*;
 pub use project::*;
 pub use time::*;

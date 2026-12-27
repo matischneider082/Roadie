@@ -14,7 +14,7 @@
 //!
 //! | word | values |
 //! |---|---|
-//! | `view` | `play`, `arrange`, `mix`; the sheets `guitar`, `files`, `credits`; and those of [`Stage`]: `tuner`, `ask`, `ask-setup`, `ai-apps`, `mysounds`, `learn`, `playalong`, `board`, `songs`, `song-pinned`, `session`, `session-live`, `knock` |
+//! | `view` | `play`, `arrange`, `mix`; the sheets `guitar`, `files`, `credits`; and those of [`Stage`]: `tuner`, `ask`, `ask-setup`, `ai-apps`, `mysounds`, `learn`, `playalong`, `practice`, `board`, `songs`, `song-pinned`, `session`, `session-live`, `knock` |
 //! | `state` | what the view shows, for `tuner`, `board`, `songs`, the panels and `knock`; wrong names are answered with the right ones |
 //! | `beside` | `play`, `arrange`, `mix`, `tuner`, `files` or `guitar`: what is shown with the panel "Session" or under a knock |
 //! | `size` | logical pixels, default `1536x864` |
@@ -526,6 +526,7 @@ enum Stage {
     MySounds,
     Learn,
     PlayAlong,
+    Practice,
     /// The pedalboard in Play.
     Board,
     /// "Which song?".
@@ -539,7 +540,7 @@ enum Stage {
 }
 
 impl Stage {
-    const ALL: [(&'static str, Self); 13] = [
+    const ALL: [(&'static str, Self); 14] = [
         ("tuner", Self::Tuner),
         ("ask", Self::Ask),
         ("ask-setup", Self::AskSetup),
@@ -547,6 +548,7 @@ impl Stage {
         ("mysounds", Self::MySounds),
         ("learn", Self::Learn),
         ("playalong", Self::PlayAlong),
+        ("practice", Self::Practice),
         ("board", Self::Board),
         ("songs", Self::Songs),
         ("song-pinned", Self::SongPinned),
@@ -659,6 +661,7 @@ impl Stage {
             Self::SessionLive => sessions(true),
             Self::Knock => KNOCKING.to_vec(),
             Self::Board => BOARDS.to_vec(),
+            Self::Practice => vec!["chooser", "setup", "playing", "results"],
             Self::Songs => SEARCHES.map(|(state, _)| state).to_vec(),
             Self::SongPinned => vec!["sounds", "board", "drummer"],
             Self::Learn => vec![
@@ -977,6 +980,7 @@ impl Photographer {
                 ui.state.board = true;
                 board(studio, ui, &scene.state);
             }
+            Some(Stage::Practice) => ui.picture_practice(studio, &scene.state),
             Some(Stage::Songs) => {
                 ui.play.pretend.songs = songs(studio.catalog());
                 let typed = SEARCHES.iter().find(|(state, _)| *state == scene.state);

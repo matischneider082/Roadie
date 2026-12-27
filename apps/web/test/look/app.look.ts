@@ -70,6 +70,81 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.evaluate(HELP);
   };
 
+  it.each([
+    ['desktop', LARGE], ['phone', [390, 844] as [number, number]], ['landscape phone', [844, 390] as [number, number]],
+  ])('plays a song without changing the project on a %s', async (_, size) => {
+    await home({ size });
+    await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+    const before = await page.evaluate('JSON.stringify(studio.view.project)');
+    await page.tap('.song-button');
+    await page.tap('.song-play-entry');
+    await page.until('document.querySelector("#stage-title")');
+    expect(await page.text('#stage-title')).toBe('Play a song');
+    expect(await page.evaluate(`Boolean(document.querySelector('input[accept*=".mp3"][accept*=".wav"]'))`)).toBe(true);
+    expect(await page.evaluate(`Array.from(document.querySelectorAll('.stage-source-list > .row')).every(
+      (row) => row.getBoundingClientRect().height >= 48)`)).toBe(true);
+    await page.press('Current song');
+    await page.until('document.querySelector(".stage-setup")');
+    await page.evaluate('document.querySelector(".stage-settings [type=submit]")?.scrollIntoView({ block: "center" })');
+    await page.press('Start playing');
+    await page.until('document.querySelector(".stage-highway canvas")');
+    const track = await boxOf(page, '.stage-highway');
+    const instrument = await boxOf(page, '.stage-run .surface');
+    expect(track[3]).toBeLessThanOrEqual(instrument[1] + 1);
+    expect(instrument[3]).toBeLessThanOrEqual(size[1] + 1);
+    await page.key('r');
+    await page.press('Pause');
+    await page.press('Finish this run');
+    await page.until('document.querySelector(".stage-results-score")');
+    await page.press('Next song');
+    await page.press('Back to Song menu');
+    await page.until('document.querySelector(".song-play-entry")');
+    expect(await page.evaluate('JSON.stringify(studio.view.project)')).toBe(before);
+    expect(await page.evaluate('studio.view.recording')).toBeNull();
+  }, 30_000);
+
+  it('imports a local MIDI exercise and saves a best after the full run', async () => {
+    await home({ size: SMALL });
+    const revision = await page.evaluate('studio.view.revision');
+    await page.tap('.song-button');
+    await page.tap('.song-play-entry');
+    await page.until('document.querySelector("#stage-title")');
+    await page.send('Page.setInterceptFileChooserDialog', { enabled: true });
+    const loadExercise = () => page.evaluate(`(() => {
+      // Format 0: one original held note, then the end of the track.
+      const events = [0, 0xc0, 25, 0, 0x90, 64, 90, 0x83, 0x60, 0x80, 64, 0, 0, 0xff, 0x2f, 0];
+      const bytes = new Uint8Array([
+        77, 84, 104, 100, 0, 0, 0, 6, 0, 0, 0, 1, 1, 224,
+        77, 84, 114, 107, 0, 0, 0, events.length, ...events,
+      ]);
+      const picker = document.querySelector('input[aria-label="Song file from this device"]');
+      const picked = new DataTransfer();
+      picked.items.add(new File([bytes], 'One note exercise.mid', { type: 'audio/midi' }));
+      picker.files = picked.files;
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await page.tap('[aria-labelledby=stage-hits] .row:first-child');
+    await loadExercise();
+    await page.until('document.querySelector(".stage-sources [role=alert]")');
+    expect(await page.text('.stage-sources [role=alert]')).toContain('Choose your own copy of Blinding Lights');
+    expect(await page.has('.stage-setup')).toBe(false);
+
+    await page.tap('[aria-labelledby=stage-your-music] .row:nth-child(2)');
+    await loadExercise();
+    await page.until('document.querySelector("#stage-song")');
+    expect(await page.text('#stage-song')).toBe('One note exercise');
+    await page.press('Start playing');
+    await page.until('document.querySelector(".stage-run")');
+    await page.until('document.querySelector(".stage-results-score")', 15_000);
+    expect(await page.text('.stage-results-score small')).toBe('Best run so far');
+    const best = await page.evaluate(`Object.keys(localStorage).filter((key) => key.includes('roadie.play-song.v1/best/')).length`);
+    expect(best).toBe(1);
+    expect(await page.evaluate('studio.view.revision')).toBe(revision);
+  }, 30_000);
+
+  // On smaller screens the Layout footer can sit below the scrollable rows.
+  const showLayoutFooter = () => page.evaluate('document.querySelector(".layout-panel .layout-actions")?.scrollIntoView({ block: "nearest" })');
+
   it('snaps controls and sections, folds either panel, and resets without changing the song', async () => {
     await home({ size: SMALL });
     const revision = await page.evaluate('studio.view.revision');
@@ -82,6 +157,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.press('Layout');
     for (const label of ['Neck or keys Top', 'MIDI controls Left', 'Patch display Bottom', 'Roadie and Session Left',
       'Move Tone', 'Move Echo', 'Transport Bottom', 'Views Bottom', 'MIDI learn', 'Move MIDI Record', 'Move MIDI Undo', 'Done']) {
+      if (label === 'MIDI learn') await showLayoutFooter();
       await page.press(label);
     }
     expect(await page.text('.macro:first-child .slider-name')).toBe('Echo');
@@ -94,6 +170,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect((await boxOf(page, '.ask-panel'))[0]).toBe(0);
     await page.press('Roadie');
     await page.press('Layout');
+    await showLayoutFooter();
     await page.press('Reset layout');
     await page.press('Done');
     expect(await page.text('.macro:first-child .slider-name')).toBe('Tone');
@@ -974,6 +1051,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await page.press('Layout');
       const at = await page.evaluate<number>(`[...document.querySelectorAll('.extra-switches [role=switch]')].findIndex((one) => one.innerText.startsWith('${name}'))`);
       await page.tap(`.extra-switches [role=switch]:nth-child(${at + 1})`);
+      await showLayoutFooter();
       await page.press('Done');
     };
     const ground = () => page.evaluate<string>(`getComputedStyle(document.documentElement).getPropertyValue('--ground')`);

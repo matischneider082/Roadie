@@ -65,6 +65,30 @@ describe('sound', () => {
     expect(studio.status.tick).toBeGreaterThan(0);
   });
 
+  test('late practice messages never enter Capture and the next ordinary note still does', async () => {
+    await open();
+    await studio.start();
+    const context = FakeContext.last;
+    await context.render(0.1);
+    const played: number[] = [];
+    const leave = studio.practice!.begin(undefined, (_, key) => played.push(key), () => {});
+    studio.touchOn(1, 60, 90);
+    await settle(2);
+    await context.render(0.1);
+    expect(played).toEqual([60]);
+    studio.touchOff(1);
+    studio.touchOn(2, 61, 90);
+    // Leave before the worklet posts its next batch of performed notes.
+    leave();
+    await settle(2);
+    await context.render(0.1);
+    expect(studio.view.canCapture).toBe(false);
+    studio.touchOn(3, 64, 90);
+    await settle(2);
+    await context.render(0.1);
+    expect(studio.view.canCapture).toBe(true);
+  });
+
   test('notes typed on the computer keyboard can be captured, unlike what the app plays by itself', async () => {
     await open();
     await studio.start();

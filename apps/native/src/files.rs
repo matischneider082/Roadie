@@ -219,7 +219,7 @@ pub fn free_path(folder: &Path, stem: &str, extension: &str) -> PathBuf {
 
 /// Read a file, but no more than `most` bytes. A larger one is an error of the kind
 /// [`io::ErrorKind::FileTooLarge`], found out before it is in memory.
-fn read_up_to(path: &Path, most: usize) -> io::Result<Vec<u8>> {
+pub(crate) fn read_up_to(path: &Path, most: usize) -> io::Result<Vec<u8>> {
     let too_large = || io::Error::from(io::ErrorKind::FileTooLarge);
     let file = fs::File::open(path)?;
     let size = file.metadata()?.len();
@@ -328,12 +328,26 @@ fn explain(doing: &str, path: &Path, e: &io::Error) -> String {
 
 // ---------------------------------------------------------------- settings and recovery
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Corrections {
+    pub id: String,
+    pub bpm: f32,
+    pub offset: f64,
+    pub notes: Vec<(usize, f64, Option<u8>)>,
+}
+
 /// Remembered between runs, for this computer rather than for a song.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     /// `Session::settings_json`: guitar set-up, learned controls and own sounds.
     pub session: String,
+    /// Recent practice records, scoped to the song, part, difficulty, speed and bars.
+    #[serde(deserialize_with = "or_default", skip_serializing_if = "Vec::is_empty")]
+    pub practice: Vec<(String, u8, u32)>,
+    /// Only the differences from local analysis. No audio, song names or paths.
+    #[serde(deserialize_with = "or_default", skip_serializing_if = "Vec::is_empty")]
+    pub corrections: Vec<Corrections>,
     #[serde(
         deserialize_with = "or_default",
         skip_serializing_if = "Workspace::is_default"

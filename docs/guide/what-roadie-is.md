@@ -29,7 +29,8 @@ Roadie comes as a native desktop app for Windows, macOS and Linux, and as a resp
 | 3D Showroom & Profile Studio | Via browser or `roadie-mcp` tools | Built-in 3D WebGL2 Showroom, 102-entry encyclopedia, and local audio-to-rig Tone Matcher |
 | Companion controller mode | Hosts paired phone/tablet controllers (`Control rig`) | Connects to a desktop host (`&mode=controller`) or runs locally as a stage deck |
 | Live sessions | Hosts and invites guests | Joins from a link or QR code |
-| Your real guitar on an audio input | Yes | No |
+| [Play a song](play-a-song.md) with optional single-note microphone scoring | Yes | Yes |
+| Live guitar through the pedalboard | Yes | No |
 | Let an AI app change sounds and notes (`roadie-mcp`) | Yes (27 tools, 11 resources) | No |
 
 ## What has been tried

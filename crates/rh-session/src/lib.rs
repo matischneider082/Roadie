@@ -54,10 +54,10 @@ mod tuner;
 mod wav;
 
 pub use brief::{understand, Brief, Length, Part, Understood};
-pub use compile::nearest_line;
 use compile::LeftOut;
+pub use compile::{cost, engine_project, nearest_line};
 pub use compose::{compose, styles, StyleInfo};
-pub use files::MAX_FILE_BYTES;
+pub use files::{read_project, MAX_FILE_BYTES};
 use history::{History, MergeKey, Pass, Snapshot};
 pub use notes::{heard, HeardNote};
 pub use record::PREVIEW_TOUCH;

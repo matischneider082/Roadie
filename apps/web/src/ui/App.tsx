@@ -57,6 +57,7 @@ const [MixView, loadMix] = ahead(async () => (await import('./mix/MixView')).Mix
 const [TunerView, loadTuner] = ahead(async () => (await import('./tuner/TunerView')).TunerView);
 const AskPanel = lazy(async () => ({ default: (await import('./ai/AskPanel')).AskPanel }));
 const ControllerView = lazy(async () => ({ default: (await import('./controller')).ControllerView }));
+const PlaySong = lazy(async () => ({ default: (await import('./songs/PlaySong')).PlaySong }));
 const GuitarShowroom = lazy(async () => ({ default: (await import('./showroom')).GuitarShowroom }));
 
 /**
@@ -92,13 +93,14 @@ export function App() {
   const graphite = useExtra('graphite');
   const view = tuning ? 'tuner' : controlling ? 'controller' : chosen;
   const open = sheet.use();
+  const [playingSong, setPlayingSong] = useState(false);
   const moreOpen = mobileMoreOpen.use();
   const shows = playShows.use();
   const isPhone = useIsPhone();
   /** Create has a frame of its own: ways to go at the left, the song along the bottom. Phones keep theirs. */
   const hasOwnFrame = view === 'create' && !isPhone;
   const close = () => sheet.set(null);
-  useShortcuts();
+  useShortcuts(playingSong);
   useNoBrowserGestures();
   useFreshSelection();
   useEffect(() => {
@@ -166,37 +168,49 @@ export function App() {
     </main>
   );
   return (
-    <div className="app" data-phone={isPhone || undefined}
-      data-create={hasOwnFrame || undefined}
-      data-transport-bottom={layout.transportBottom || hasOwnFrame || undefined}
-      data-views-bottom={layout.viewsBottom || undefined}
-      data-instrument-top={layout.instrumentTop || undefined}
-      data-panel-left={layout.panelLeft || undefined}
-      data-controls-left={layout.controlsLeft || undefined}
-      data-patch-bottom={layout.patchBottom || undefined}>
-      <TopBar />
-      {isPhone ? (
-        <PhoneShell>{front}</PhoneShell>
-      ) : (
-        <div className="below" data-behind-sheets>
-          {hasOwnFrame ? <CreateNav /> : <SecondRow />}
-          {front}
-        </div>
-      )}
-      <Notice beside={open} />
-      <PedalNotice beside={open} />
-      <Boundary resetKey={`${open ?? ''}-${moreOpen ? 'more' : ''}`} fallback={null}>
-        {open === 'songs' && !jam && <SongsSheet onClose={close} />}
-        {open === 'guitar' && <GuitarSheet onClose={close} />}
-        {showroom && !jam && (
-          <Suspense fallback={null}>
-            <GuitarShowroom onClose={() => showroomOpen.set(false)} />
-          </Suspense>
+    <>
+      <div className="app" inert={playingSong || undefined} data-phone={isPhone || undefined}
+        data-create={hasOwnFrame || undefined}
+        data-transport-bottom={layout.transportBottom || hasOwnFrame || undefined}
+        data-views-bottom={layout.viewsBottom || undefined}
+        data-instrument-top={layout.instrumentTop || undefined}
+        data-panel-left={layout.panelLeft || undefined}
+        data-controls-left={layout.controlsLeft || undefined}
+        data-patch-bottom={layout.patchBottom || undefined}>
+        <TopBar />
+        {isPhone ? (
+          <PhoneShell>{front}</PhoneShell>
+        ) : (
+          <div className="below" data-behind-sheets>
+            {hasOwnFrame ? <CreateNav /> : <SecondRow />}
+            {front}
+          </div>
         )}
-        {moreOpen && isPhone && <MobileMoreSheet onClose={() => mobileMoreOpen.set(false)} />}
-      </Boundary>
-      {!started && <StartScreen onDone={() => setStarted(true)} />}
-    </div>
+        <Notice beside={open} />
+        <PedalNotice beside={open} />
+        <Boundary resetKey={`${open ?? ''}-${moreOpen ? 'more' : ''}`} fallback={null}>
+          {open === 'songs' && !jam && !playingSong && <SongsSheet onClose={close} onPlaySong={() => setPlayingSong(true)} />}
+          {open === 'guitar' && <GuitarSheet onClose={close} />}
+          {showroom && !jam && (
+            <Suspense fallback={null}>
+              <GuitarShowroom onClose={() => showroomOpen.set(false)} />
+            </Suspense>
+          )}
+          {moreOpen && isPhone && <MobileMoreSheet onClose={() => mobileMoreOpen.set(false)} />}
+        </Boundary>
+        {!started && <StartScreen onDone={() => setStarted(true)} />}
+      </div>
+      {playingSong && !jam && (
+        <Boundary fallback={<button type="button" onClick={() => setPlayingSong(false)}>Back to songs</button>}>
+          <Suspense fallback={<p role="status">Opening Play a song…</p>}>
+            <PlaySong onExit={() => {
+              setPlayingSong(false);
+              requestAnimationFrame(() => document.querySelector<HTMLElement>('.song-play-entry')?.focus());
+            }} />
+          </Suspense>
+        </Boundary>
+      )}
+    </>
   );
 }
 

@@ -99,7 +99,7 @@ export function commandFor(event: Pressed): ((studio: Studio) => void) | null {
 }
 
 /** Keyboard commands, as in Logic. Never while typing in a field. */
-export function useShortcuts(): void {
+export function useShortcuts(playingSong = false): void {
   const studio = useStudio();
   useEffect(() => {
     /** Key codes that are down, with the note each started. */
@@ -122,7 +122,8 @@ export function useShortcuts(): void {
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isField(event.target)) return;
-      if (playNote(event)) return event.preventDefault();
+      if ((!playingSong || document.querySelector('[data-song-typing]')) && playNote(event)) return event.preventDefault();
+      if (playingSong) return;
       if (isKeyboardFocused() && (event.key === 'Enter' || (event.key === ' ' && sheet.get()))) return;
       const run = commandFor(event);
       if (!run) return;
@@ -138,7 +139,7 @@ export function useShortcuts(): void {
     const onKeyUp = (event: KeyboardEvent) => {
       release(event.code);
       // Buttons are pressed when Space comes up, which already meant play or stop.
-      if (event.key === ' ' && !isField(event.target) && !sheet.get()) event.preventDefault();
+      if (event.key === ' ' && !isField(event.target) && !sheet.get() && !playingSong) event.preventDefault();
     };
     const releaseAll = () => [...held.keys()].forEach(release);
 
@@ -151,5 +152,5 @@ export function useShortcuts(): void {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', releaseAll);
     };
-  }, [studio]);
+  }, [studio, playingSong]);
 }
