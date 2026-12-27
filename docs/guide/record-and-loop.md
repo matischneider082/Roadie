@@ -38,7 +38,7 @@ Each of the six [pedalboard footswitches](song-tones.md#the-six-footswitches) ca
 A phone or tablet can act as a full-screen stage controller with large, high-contrast touch targets and screen wake-lock:
 
 - **Paired to the desktop app**: open **Session** on your computer, turn on **Controller** under **Same Wi-Fi** or **Anywhere**, and scan the `&mode=controller` QR code on your phone or tablet (see [Live sessions](live-sessions.md)). Once you let the device in with **Control rig**, it controls your computer's armed track and transport silently without creating an extra guest track.
-- **Locally in the browser app**: tap **Control** in the phone bottom bar, **Controls -> Controller**, or **Open controller** on the first page of the **MIDI controller** panel.
+- **Locally in the browser app**: tap **Controls -> Controller** on a phone, or **Open controller** on the first page of the **MIDI controller** panel.
 
 Switch across three stage decks at the top:
 

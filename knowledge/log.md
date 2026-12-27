@@ -1,5 +1,9 @@
 # Roadie Knowledge Bundle Log
 
+## 2026-12-27
+
+- Described the one-pedal phone layout in [Interface Rules and Workspace Layout](domains/interface-and-layout.md), and the `Session room` workflow of the self-hosted services in [Verification and CI Playbook](workflows/verification-and-ci.md).
+
 ## 2026-12-26
 
 - Created the initial Roadie OKF v0.3 knowledge bundle, root and subdirectory indexes, and repository-wide `AGENTS.md`.

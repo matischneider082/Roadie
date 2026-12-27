@@ -10,8 +10,8 @@ tags:
   - wasm
   - web
 generated:
-  by: "antigravity/gemini-4-neon"
-  at: "2026-12-26T16:32:00Z"
+  by: "tool:claude-code"
+  at: "2026-12-27T06:21:18Z"
 sources:
   - id: test-yml
     resource: "https://github.com/matischneider082/Roadie/blob/main/.github/workflows/test.yml"
@@ -71,6 +71,7 @@ Run the Rust, browser, privacy, licence, and OKF checks matching the surface you
 ## GitHub Actions gates and failure modes
 
 - **`Test` (`.github/workflows/test.yml`):** runs `style` (`nothing-private.mjs`, `100755` executable check on `*.sh`/`*.command`, `cargo fmt`), `core` (Windows, macOS, Linux `clippy` + `test --locked`), `web` (Windows, Linux `licences.mjs --check`, web build/test, `site/build.mjs`), and `guests` (Ubuntu with PulseAudio null sink + Playwright). The `all` job (**All tests**) is the single required branch-protection check[^test-yml].
+- **`Session room` (`.github/workflows/room.yml`):** only on pull requests that touch `services/room` or `services/studio`, the optional self-hosted services. It runs their Node.js and Python tests with mocked providers, and validates the Caddyfile. Merging deploys neither service.
 - **Security and dependency workflows:** `Audit` runs `cargo deny --locked check` and `npm audit` (`--omit=dev`, `--audit-level=high`, and `npm audit signatures`) in `apps/web` and `site`[^audit-yml]; `Dependency review` (**New packages**, failing on moderate+ severity and unapproved licences)[^dep-review-yml] and `CodeQL` (`actions`, `javascript-typescript`, `rust`, with repository Default setup kept off)[^codeql-yml] gate public pull requests.
 - **Common failure modes:**
   - `build-wasm.mjs` fails if `roadie.wasm` has any WebAssembly imports or contains `Instant`/`SystemTime` panic strings; re-run `npm run wasm` whenever browser tests report a stale WASM core[^build-wasm][^tests-doc].

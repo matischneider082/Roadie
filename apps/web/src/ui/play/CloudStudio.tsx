@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { limit, readCopy, type Snapshot } from '../../core/studioCopy';
+import { inParts, limit, readCopy, type Snapshot } from '../../core/studioCopy';
 import { download } from '../../core/download';
 import { useStudio } from '../../core/react';
 import { Button } from '../controls';
@@ -33,10 +33,13 @@ export function CloudStudio() {
 
   function applyCopy(copy: Snapshot) {
     if (!window.confirm('Add these sounds and replace MIDI settings? They will stay on this browser after sign-out.')) return;
-    studio.dispatch({ type: 'importSounds', json: JSON.stringify({ version: 1, sounds: copy.sounds }) });
-    const notice = studio.view.notice;
+    const before = studio.view.mySounds.length;
+    for (const sounds of inParts(copy.sounds)) {
+      studio.dispatch({ type: 'importSounds', json: JSON.stringify({ version: 1, sounds }) });
+    }
+    const added = studio.view.mySounds.length - before;
     studio.dispatch({ type: 'setInput', config: copy.input });
-    say(notice ?? 'MIDI settings applied.');
+    say(`${added} of ${copy.sounds.length} sounds added; any others were already here or did not fit. MIDI settings applied.`);
   }
 
   async function importCopy(file: File) {

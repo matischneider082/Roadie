@@ -319,6 +319,18 @@ button.strip-name:active {
 
 /* Phones: compact channel strips scroll smoothly beside a clearly accessible Main fader. */
 @media (max-width: 799px), (max-height: 559px) {
+  .mix {
+    padding-top: 8px;
+  }
+  /* As long as all strips fit, a finger that goes sideways is on its way to the next pedal. */
+  .desk:not([data-scrolls]) .strips {
+    touch-action: none;
+  }
+  /* Nothing stands over the faders, so they get the height. */
+  .desk[data-knobs='beside'] {
+    --above: 88px;
+    --below: 76px;
+  }
   .desk {
     --first: 34px;
     --lead: 12px;
@@ -420,8 +432,29 @@ button.strip-name:active {
 }
 
 /* Landscape phones: keep vertical fader travel generous without knobs colliding with fader handles. */
-@media (max-height: 559px) {
-  .desk,
+@media (max-height: 559px) and (orientation: landscape) {
+  .desk {
+    --above: 62px;
+    --below: 48px;
+  }
+  .desk[data-knobs='beside'] {
+    --above: 62px;
+    --below: 48px;
+  }
+  /* No height for a column: the knobs in one line, and mute and solo below them. */
+  .desk[data-knobs='beside'] .strip-side {
+    left: calc(var(--lead) + 92px);
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    justify-content: start;
+    width: auto;
+    gap: 12px 20px;
+  }
+  .desk[data-knobs='beside'] .strip-switches {
+    grid-column: 1 / -1;
+    flex-direction: row;
+  }
   .desk:not([data-knobs='beside']),
   .desk[data-knobs='narrow'] {
     --above: 122px;

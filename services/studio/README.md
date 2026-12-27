@@ -1,6 +1,6 @@
 # Run an independent Roadie studio
 
-Roadie uses the repository's PolyForm Noncommercial license. Read the root
+Roadie uses the MIT licence. Read the root
 LICENSE and instrument credits before distributing or hosting a build.
 The free pilot uses the same code as a self-hosted instance. No billing,
 central account directory or connection to a Roadie cloud API is required.

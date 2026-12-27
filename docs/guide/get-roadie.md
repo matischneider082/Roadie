@@ -8,7 +8,7 @@ There are three ways to start. The browser app is the fastest, the desktop app h
 2. **Tap to start.** Browsers keep audio muted until your first tap.
 3. Choose **Allow** when the browser asks to use MIDI devices, so it can receive notes from your MIDI keyboard or MIDI guitar.
 
-The browser app adapts to laptops, tablets and phones. On a phone, a bottom bar switches between **Play**, **Board**, **Control** (stage stomp deck, shortcuts and XY pad), **Arrange**, **Mix** and **Tuner**, and **Controls** opens tempo, recording start, volume, MIDI settings, **Showroom** and song files.
+The browser app adapts to laptops, tablets and phones. On a phone, every part of Roadie is one pedal: **Sounds**, **Play**, **Sliders**, **Pedalboard**, **Arrange**, **Mix** and **Tuner**. Swipe left or right for the next one, or tap its name. **Capture**, Play and Record stay below them. The three dots at the top right open **Controls**, with tempo, recording start, volume, MIDI settings, **Showroom**, the stage **Controller** and song files.
 
 After your first visit the browser app also works offline, except for recorded instruments you have not loaded yet: each instrument pack is fetched the first time a sound uses it. Songs and saved `.rhprofile.json` profiles live in this browser on this device. Clearing site data deletes them, so [export a file copy](arrange-and-mix.md#save-and-share) of anything you want to keep.
 

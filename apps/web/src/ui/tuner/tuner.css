@@ -331,6 +331,16 @@
   }
 }
 
+/* What is in the way comes first: without it there is nothing to see on the strings, and a phone has no room for both. */
+@media (max-width: 799px), (max-height: 559px) {
+  .tuner:has(.tuner-trouble) {
+    grid-template: 52px minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .tuner:has(.tuner-trouble) :is(.tuner-strings, .tuner-foot) {
+    display: none;
+  }
+}
+
 /* Phone portrait (<= 799px): fluid note readout stacked cleanly above cents, guidance, and the 6-string scale. */
 @media (max-width: 799px) {
   .tuner {
@@ -338,7 +348,7 @@
     --size-words: 15px;
     --beside: 0px;
     --size-beside: clamp(20px, 5.5vw, 32px);
-    grid-template: 48px minmax(72px, 1fr) clamp(318px, 52%, 396px) 26px / minmax(0, 1fr);
+    grid-template: 52px minmax(34%, auto) minmax(150px, 1fr) 30px / minmax(0, 1fr);
     padding: 0 var(--margin) 0 var(--edge);
   }
   .tuner-bar > .lamp {
@@ -358,6 +368,7 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
+    min-height: auto;
     margin-right: 0;
   }
   .tuner-note {
@@ -409,7 +420,7 @@
 }
 
 /* Phone landscape (<= 559px tall): compact single-band readout beside the note above the 6-string scale. */
-@media (max-height: 559px) {
+@media (max-height: 559px) and (orientation: landscape) {
   .tuner {
     --words: 88px;
     --size-words: 15px;

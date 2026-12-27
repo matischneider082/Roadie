@@ -207,13 +207,6 @@
   }
 }
 @media (max-width: 799px), (max-height: 559px) {
-  .learning[data-expanded] .lesson {
-    display: none;
-  }
-  .learning[data-expanded] .surface {
-    flex: 1;
-    height: auto;
-  }
   .learning .lesson {
     padding: 4px var(--margin) 8px var(--edge);
   }

@@ -21,6 +21,11 @@ export function valid({ input: i, sounds, version }: Snapshot) {
       Array.isArray(p.macros) && p.macros.length === 6 && p.macros.every(Number.isFinite));
 }
 
+/** The Rust importer takes at most 100 sounds at once, and calls an empty list a mistake. */
+export function inParts(sounds: Patch[], size = 100): Patch[][] {
+  return Array.from({ length: Math.ceil(sounds.length / size) }, (_, i) => sounds.slice(i * size, (i + 1) * size));
+}
+
 /** Strip any envelope metadata. The Rust importer checks individual sound definitions. */
 export function readCopy(text: string): Snapshot {
   if (new TextEncoder().encode(text).byteLength > limit) throw Error('File exceeds 2 MiB');

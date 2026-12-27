@@ -3,7 +3,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 /** Media queries aligned with desktop (1180+), tablet (800..1179), and phone (<800 or landscape <560 high). */
 export const PHONE_QUERY = '(max-width: 799px), (max-height: 559px)';
-export const LANDSCAPE_PHONE_QUERY = '(max-height: 559px)';
+export const LANDSCAPE_PHONE_QUERY = '(max-height: 559px) and (orientation: landscape)';
 export const TABLET_QUERY = '(max-width: 1179px)';
 
 /** Cached MediaQueryList instances when running inside a browser environment. */
