@@ -31,7 +31,7 @@ export type PlayedNote = Checked<typeof playedNote>;
 
 const seqEvents = list<SeqEvent>(object({ tick, ev: perfEvent }) as Check<SeqEvent>, 2 ** 20);
 
-const rights = oneOf('listen', 'play', 'change');
+const rights = oneOf('listen', 'control', 'play', 'change');
 export type Rights = Checked<typeof rights>;
 const timing = oneOf('auto', 'rightAway', 'oneLoopLater');
 export type Timing = Checked<typeof timing>;
@@ -104,8 +104,22 @@ const projectHead = object({
   nextId: whole(),
 });
 
-const guestView = object({ canUndo: bool, canRedo: bool, undoLabel: text(200), recording });
-export type GuestView = Readonly<Checked<typeof guestView>>;
+const guestView = object({
+  canUndo: bool,
+  canRedo: bool,
+  undoLabel: text(200),
+  recording,
+  armed: maybe(id),
+  tuner: maybe(bool),
+});
+export type GuestView = Readonly<{
+  canUndo: boolean;
+  canRedo: boolean;
+  undoLabel: string;
+  recording: RecordingPreview | null;
+  armed?: number | null;
+  tuner?: boolean | null;
+}>;
 
 /** What a guest keeps a copy of. */
 export interface Song {
@@ -250,6 +264,8 @@ export interface Hello {
   app: string;
   makesSound: boolean;
   ticket: string | null;
+  /** True when pairing as a companion controller instead of a player. */
+  controller?: boolean;
 }
 
 export type GuestMsg =

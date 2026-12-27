@@ -14,7 +14,7 @@
 //!
 //! | word | values |
 //! |---|---|
-//! | `view` | `play`, `arrange`, `mix`; the sheets `guitar`, `files`, `credits`; and those of [`Stage`]: `tuner`, `ask`, `ask-setup`, `ai-apps`, `mysounds`, `playalong`, `board`, `songs`, `song-pinned`, `session`, `session-live`, `knock` |
+//! | `view` | `play`, `arrange`, `mix`; the sheets `guitar`, `files`, `credits`; and those of [`Stage`]: `tuner`, `ask`, `ask-setup`, `ai-apps`, `mysounds`, `learn`, `playalong`, `practice`, `board`, `songs`, `song-pinned`, `session`, `session-live`, `knock` |
 //! | `state` | what the view shows, for `tuner`, `board`, `songs`, the panels and `knock`; wrong names are answered with the right ones |
 //! | `beside` | `play`, `arrange`, `mix`, `tuner`, `files` or `guitar`: what is shown with the panel "Session" or under a knock |
 //! | `size` | logical pixels, default `1536x864` |
@@ -524,7 +524,9 @@ enum Stage {
     AskSetup,
     AiApps,
     MySounds,
+    Learn,
     PlayAlong,
+    Practice,
     /// The pedalboard in Play.
     Board,
     /// "Which song?".
@@ -538,13 +540,15 @@ enum Stage {
 }
 
 impl Stage {
-    const ALL: [(&'static str, Self); 12] = [
+    const ALL: [(&'static str, Self); 14] = [
         ("tuner", Self::Tuner),
         ("ask", Self::Ask),
         ("ask-setup", Self::AskSetup),
         ("ai-apps", Self::AiApps),
         ("mysounds", Self::MySounds),
+        ("learn", Self::Learn),
         ("playalong", Self::PlayAlong),
+        ("practice", Self::Practice),
         ("board", Self::Board),
         ("songs", Self::Songs),
         ("song-pinned", Self::SongPinned),
@@ -650,15 +654,25 @@ impl Stage {
         };
         match self {
             Self::Tuner => TUNING.to_vec(),
-            Self::Ask => of(&[AskPage::Ask]),
+            Self::Ask => of(&[AskPage::Ask, AskPage::Roadie]),
             Self::AskSetup => of(&[AskPage::Services, AskPage::Service, AskPage::Models]),
             Self::AiApps => of(&[AskPage::Apps]),
             Self::Session => sessions(false),
             Self::SessionLive => sessions(true),
             Self::Knock => KNOCKING.to_vec(),
             Self::Board => BOARDS.to_vec(),
+            Self::Practice => vec!["chooser", "setup", "playing", "results"],
             Self::Songs => SEARCHES.map(|(state, _)| state).to_vec(),
             Self::SongPinned => vec!["sounds", "board", "drummer"],
+            Self::Learn => vec![
+                "horizontal",
+                "vertical",
+                "scale",
+                "mode",
+                "short",
+                "long",
+                "sounds",
+            ],
             Self::MySounds => vec!["some", "none"],
             _ => vec![],
         }
@@ -966,6 +980,7 @@ impl Photographer {
                 ui.state.board = true;
                 board(studio, ui, &scene.state);
             }
+            Some(Stage::Practice) => ui.picture_practice(studio, &scene.state),
             Some(Stage::Songs) => {
                 ui.play.pretend.songs = songs(studio.catalog());
                 let typed = SEARCHES.iter().find(|(state, _)| *state == scene.state);
@@ -1008,6 +1023,17 @@ impl Photographer {
         }
         ui.play.show_keys = scene.has(Moment::Keys);
         ui.play.learning = scene.has(Moment::Learn);
+        if scene.stage == Some(Stage::Learn) {
+            ui.play.picture_lesson(&scene.state);
+            if matches!(scene.state.as_str(), "short" | "long") {
+                if let Some(track) = studio.view().armed {
+                    studio.dispatch(Action::SetPreset {
+                        track,
+                        preset: "slow-burn-organ".into(),
+                    });
+                }
+            }
+        }
         if scene.has(Moment::Few) {
             let track = studio.view().armed.unwrap_or_default();
             let preset = "steel-front-porch".into();
@@ -1112,6 +1138,9 @@ impl Photographer {
             }
             20 if has(Moment::Chord) => self.pluck(&DM9, 100),
             20 if has(Moment::Six) => self.pluck(&SIX, 127),
+            30 if self.scene.stage == Some(Stage::Learn) && self.scene.state == "sounds" => {
+                ui.play.picture_sounds();
+            }
             30 if has(Moment::Toast) => studio.dispatch(Action::Capture),
             30 if has(Moment::Cursor) => ui.state.type_wish = true,
             _ => {}

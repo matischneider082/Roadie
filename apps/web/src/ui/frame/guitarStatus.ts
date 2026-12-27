@@ -1,6 +1,7 @@
 import type { GuitarMode } from '../../core/model';
 import type { MidiLink } from '../../core/studio';
 
+/** Roman numeral labels for single-channel, multi-channel, and MPE MIDI modes. */
 export const SWITCH_NAMES: Record<GuitarMode, string> = { single: 'I', multi: 'II', mpe: 'III' };
 
 export interface GuitarStatus {
@@ -9,24 +10,26 @@ export interface GuitarStatus {
   kind: 'ok' | 'idle' | 'todo';
 }
 
-/** The guitar in a few words, for the top bar. `mode` is null until the guitar has shown it. */
+/** Formats MIDI controller connection state (keyboard or MIDI guitar) into concise status-bar copy. */
 export function guitarStatus(link: MidiLink, mode: GuitarMode | null): GuitarStatus {
   switch (link.state) {
-    case 'connected':
-      if (!link.isJamstik) return { text: link.name ?? 'Connected', kind: 'ok' };
-      return { text: mode ? `Jamstik, mode ${SWITCH_NAMES[mode]}` : 'Jamstik is ready', kind: 'ok' };
+    case 'connected': {
+      const label = link.name ?? 'MIDI controller';
+      if (!link.isJamstik) return { text: link.name ?? 'MIDI controller ready', kind: 'ok' };
+      return { text: mode ? `${label}, mode ${SWITCH_NAMES[mode]}` : `${label} is ready`, kind: 'ok' };
+    }
     case 'busy':
-      return { text: link.isJamstik ? 'Jamstik is busy' : 'Guitar is busy', kind: 'todo' };
+      return { text: link.name ? `${link.name} is busy` : 'MIDI controller is busy', kind: 'todo' };
     case 'none':
-      return { text: 'Plug in your guitar', kind: 'idle' };
+      return { text: 'Plug in a MIDI controller', kind: 'idle' };
     case 'askPermission':
-      return { text: 'Allow your guitar', kind: 'todo' };
+      return { text: 'Allow MIDI controller', kind: 'todo' };
     case 'denied':
-      return { text: 'Guitar is blocked', kind: 'todo' };
+      return { text: 'MIDI controller is blocked', kind: 'todo' };
     case 'unsupported':
-      // A plain http page has no way to a guitar, not even in Chrome.
+      // A plain http page has no Web MIDI access, even in Chrome.
       return globalThis.isSecureContext === false
-        ? { text: 'No guitar on this page', kind: 'idle' }
-        : { text: 'Guitar needs Chrome', kind: 'todo' };
+        ? { text: 'No MIDI on this page', kind: 'idle' }
+        : { text: 'MIDI needs Chrome', kind: 'todo' };
   }
 }

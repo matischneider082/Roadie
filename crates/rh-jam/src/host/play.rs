@@ -43,9 +43,23 @@ impl Host {
                 }
             }
             GuestMsg::MakesSound { on } => {
-                if let Some(seat) = self.seat_mut(player).filter(|s| s.makes_sound != on) {
-                    seat.makes_sound = on;
-                    self.players_changed();
+                // Controllers always stay silent regardless of what the client sends.
+                let on = on
+                    && self
+                        .seat(player)
+                        .is_some_and(|s| s.rights != Rights::Control);
+                let changed = self.seat(player).is_some_and(|s| s.makes_sound != on);
+                // Charge the wish bucket so a client cannot spam player-list broadcasts for free.
+                let allowed = changed
+                    && self
+                        .lines
+                        .get_mut(&conn)
+                        .is_some_and(|line| line.budget.wishes.take(now, 1.0));
+                if allowed {
+                    if let Some(seat) = self.seat_mut(player) {
+                        seat.makes_sound = on;
+                        self.players_changed();
+                    }
                 }
             }
             GuestMsg::Leave => self.leave(conn, player),
@@ -82,7 +96,7 @@ impl Host {
     ) {
         let allowed = self
             .seat(player)
-            .is_some_and(|s| !s.muted && s.rights >= Rights::Play && s.track == Some(track));
+            .is_some_and(|s| !s.muted && s.rights.plays_notes() && s.track == Some(track));
         // Not an offence: they may not have heard yet that something has changed. Whatever they were
         // holding ended when it did.
         if !allowed || !project.tracks.iter().any(|t| t.id == track) {

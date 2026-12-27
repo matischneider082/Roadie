@@ -65,6 +65,30 @@ describe('sound', () => {
     expect(studio.status.tick).toBeGreaterThan(0);
   });
 
+  test('late practice messages never enter Capture and the next ordinary note still does', async () => {
+    await open();
+    await studio.start();
+    const context = FakeContext.last;
+    await context.render(0.1);
+    const played: number[] = [];
+    const leave = studio.practice!.begin(undefined, (_, key) => played.push(key), () => {});
+    studio.touchOn(1, 60, 90);
+    await settle(2);
+    await context.render(0.1);
+    expect(played).toEqual([60]);
+    studio.touchOff(1);
+    studio.touchOn(2, 61, 90);
+    // Leave before the worklet posts its next batch of performed notes.
+    leave();
+    await settle(2);
+    await context.render(0.1);
+    expect(studio.view.canCapture).toBe(false);
+    studio.touchOn(3, 64, 90);
+    await settle(2);
+    await context.render(0.1);
+    expect(studio.view.canCapture).toBe(true);
+  });
+
   test('notes typed on the computer keyboard can be captured, unlike what the app plays by itself', async () => {
     await open();
     await studio.start();
@@ -133,6 +157,15 @@ describe('sound', () => {
     expect(studio.audio.state).toBe('off');
     expect(studio.audio.message).toMatch(/paused/);
     await studio.start();
+    expect(studio.audio.state).toBe('running');
+    expect(FakeContext.all).toHaveLength(1);
+  });
+
+  test('after a call on an iPhone any tap brings the sound back', async () => {
+    await started();
+    FakeContext.last.suspendedByBrowser('interrupted');
+    expect(studio.audio.state).toBe('off');
+    page.dispatchEvent(new Event('pointerup'));
     expect(studio.audio.state).toBe('running');
     expect(FakeContext.all).toHaveLength(1);
   });
@@ -426,5 +459,64 @@ describe('a song the page did not survive', () => {
     await studio.dispose();
     studio = await Studio.create();
     expect(studio.heldBack?.name).toBe('Too much');
+  });
+});
+
+describe('local Roadie', () => {
+  test('fixes loose playing without losing it, and builds an effect from words', async () => {
+    await started();
+    const track = firstTrack().id;
+    studio.dispatch({ type: 'addRegion', track, start: 0, len: 15_360 });
+    const region = firstTrack().regions[0]!.id;
+    const loose = [0, 55, -48, 20, 61, -35, 44, -52];
+    for (let i = 0; i < 32; i++) {
+      const start = Math.max(0, i * 480 + loose[i % 8]!);
+      studio.dispatch({ type: 'addNote', region, note: { key: 60, vel: 90, start, len: 200, string: 0 } });
+    }
+    const played = firstTrack().regions[0]!.notes;
+    const say = (run: number, request: string) => studio.roadie(run, request).flatMap((e) => (e.type === 'TOOL_CALL_RESULT' ? [e.content] : [])).join();
+    expect(say(1, 'Fix my timing')).toContain('eighths in 1 block');
+    expect(firstTrack().regions[0]).toMatchObject({ quantize: { grid: 480, swing: 0 }, notes: played });
+    // What the button in Tidy timing sends.
+    studio.dispatch({ type: 'fixTiming', track, region, strength: 0 });
+    expect(firstTrack().regions[0]!.quantize.grid).toBe(0);
+
+    expect(say(2, 'Build an effect: reverse echo and heavy fuzz')).toContain('Reverse echo');
+    expect(firstTrack().patch).toMatchObject({ dirt: { kind: 'fuzz' }, shape: { echoKind: 'reverse' } });
+    await settle();
+    studio.dispatch({ type: 'playStop' });
+    await settle();
+    expect(await FakeContext.last.render(1)).toBeGreaterThan(0.01);
+  });
+  test('runs without a designer and reports tool results from the actual engine path', async () => {
+    await started();
+    const before = studio.view;
+    const answer = studio.roadie(1, 'How do I loop?');
+    expect(answer.map((e) => e.type)).toEqual([
+      'RUN_STARTED', 'TEXT_MESSAGE_START', 'TEXT_MESSAGE_CONTENT', 'TEXT_MESSAGE_END', 'RUN_FINISHED',
+    ]);
+    expect(answer[2]).toMatchObject({ delta: expect.stringContaining('Switch Cycle on') });
+    expect(studio.view).toBe(before);
+    const events = studio.roadie(2, 'Play blues backing at 96 bpm');
+    expect(events[0]).toMatchObject({ threadId: 'roadie', runId: '2' });
+    expect(events.filter((e) => e.type === 'TOOL_CALL_START').map((e) => e.toolCallName))
+      .toEqual(['add_drummer', 'set_tempo', 'cue_backing', 'start_playback']);
+    expect(events[2]).toMatchObject({ toolCallId: '2-0', delta: expect.stringContaining('blues-shuffle') });
+    expect(events[4]).toMatchObject({ type: 'TOOL_CALL_RESULT', toolCallId: '2-0', role: 'tool' });
+    expect(studio.view.project.tempo).toBe(96);
+    expect(studio.view.project.tracks).toHaveLength(2);
+    await settle();
+    expect(await FakeContext.last.render(0.4)).toBeGreaterThan(0.01);
+    expect(studio.status.state).toBe('playing');
+    studio.roadie(3, 'Stop');
+    studio.roadie(4, 'Stop');
+    await settle();
+    await FakeContext.last.render(0.1);
+    expect(studio.status.state).toBe('stopped');
+    studio.roadie(5, 'Volume 64');
+    expect(firstTrack().mix.volume).toBeCloseTo(0.64);
+    studio.roadie(6, 'Undo');
+    expect(firstTrack().mix.volume).toBeCloseTo(before.project.tracks[0]!.mix.volume);
+    expect(studio.ai.designer).toBeNull();
   });
 });

@@ -3,6 +3,7 @@
  * Knows nothing about audio, storage or the page: `studio.ts` connects it to those.
  */
 import type { Action, Catalog, Patch, SessionView, TransportState } from './model';
+import type { Brief, StyleInfo, Understood } from './compose';
 import type { Lesson, Study } from './harmony';
 import { STATUS_LEN } from './status';
 import { applyDelta, type ViewDelta } from './view';
@@ -26,6 +27,17 @@ export function roundWhole(this: unknown, field: string, value: unknown): unknow
   if (field === 'drawbars' && Array.isArray(value)) return value.map(Math.round);
   return typeof value === 'number' && WHOLE.has(field) ? Math.round(value) : value;
 }
+
+/** Local AG-UI events from rh_ai::roadie. The panel displays results, never replays arguments. */
+export type RoadieEvent =
+  | { type: 'RUN_STARTED' | 'RUN_FINISHED'; threadId: string; runId: string }
+  | { type: 'TOOL_CALL_START'; toolCallId: string; toolCallName: string }
+  | { type: 'TOOL_CALL_ARGS'; toolCallId: string; delta: string }
+  | { type: 'TOOL_CALL_END'; toolCallId: string }
+  | { type: 'TOOL_CALL_RESULT'; toolCallId: string; messageId: string; role: 'tool'; content: string }
+  | { type: 'TEXT_MESSAGE_START'; messageId: string; role: 'assistant' }
+  | { type: 'TEXT_MESSAGE_CONTENT'; messageId: string; delta: string }
+  | { type: 'TEXT_MESSAGE_END'; messageId: string };
 
 export class SessionCore {
   /** Replaced, never mutated, when something changes. */
@@ -66,6 +78,14 @@ export class SessionCore {
     const json = encode(JSON.stringify(action, roundWhole));
     return this.#update((fn) => fn.rh_session_dispatch(this.#session, this.core.input(json)));
   }
+  roadie(run: number, request: string, ready: boolean): { events: RoadieEvent[]; commands: Bytes | null } {
+    const [events, delta] = this.core.json<[RoadieEvent[], ViewDelta | null]>((fn) =>
+      fn.rh_session_roadie(this.#session, run, Number(ready), this.core.inputJson(request)),
+    );
+    if (delta) this.view = applyDelta(this.view, delta);
+    return { events, commands: this.core.commands() };
+  }
+
   /** Takes events exactly as the engine encoded them. */
   events(json: Uint8Array): Bytes | null {
     return this.#update((fn) => fn.rh_session_events(this.#session, this.core.input(json)));
@@ -124,6 +144,16 @@ export class SessionCore {
   chordName(keys: readonly number[]): string | null {
     const bytes = Uint8Array.from(keys, (key) => Math.min(127, Math.max(0, key)));
     return this.core.text((fn) => fn.rh_chord_name(this.core.input(bytes))) || null;
+  }
+  styles(): StyleInfo[] {
+    return this.core.json<StyleInfo[]>((fn) => fn.rh_styles());
+  }
+  understand(description: string): Understood {
+    return this.core.json<Understood>((fn) => fn.rh_understand(this.core.inputText(description)));
+  }
+  /** A whole song as text, for `loadProject`. The same brief always gives the same one. */
+  compose(brief: Brief): string {
+    return this.core.text((fn) => fn.rh_compose(this.core.inputJson(brief)));
   }
   lesson(study: Study, tuning: readonly number[], transpose: number): Lesson {
     return this.core.json<Lesson>((fn) => fn.rh_lesson(this.core.inputJson([study, tuning, transpose])));

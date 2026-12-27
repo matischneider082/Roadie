@@ -7,10 +7,11 @@ use rh_model::Patch;
 use std::sync::OnceLock;
 
 /// In catalog order.
-const FILES: [(&str, &str); 8] = [
+const FILES: [(&str, &str); 9] = [
     ("recorded", include_str!("../presets/recorded.json")),
     ("keys", include_str!("../presets/keys.json")),
     ("guitar", include_str!("../presets/guitar.json")),
+    ("amps", include_str!("../presets/amps.json")),
     ("bass", include_str!("../presets/bass.json")),
     ("synth", include_str!("../presets/synth.json")),
     ("drums", include_str!("../presets/drums.json")),
@@ -39,6 +40,16 @@ pub fn factory_patches() -> &'static [Patch] {
 
 pub fn find_patch(id: &str) -> Option<&'static Patch> {
     factory_patches().iter().find(|p| p.id == id)
+}
+
+/// Embedded gear encyclopedia JSON (`presets/encyclopedia.json`).
+pub fn encyclopedia_json() -> &'static str {
+    include_str!("../presets/encyclopedia.json")
+}
+
+/// Embedded content-addressed factory preset lockfile (`presets/lock.json`).
+pub fn lock_json() -> &'static str {
+    include_str!("../presets/lock.json")
 }
 
 #[cfg(test)]
@@ -214,6 +225,32 @@ mod tests {
             problems.is_empty(),
             "adjust gainDb of:\n{}",
             problems.join("\n")
+        );
+    }
+
+    // Verify embedded encyclopedia and preset lockfile parse as expected JSON documents.
+    #[test]
+    fn encyclopedia_and_lock_json_parse_cleanly() {
+        let encyclopedia: Value =
+            serde_json::from_str(encyclopedia_json()).expect("encyclopedia.json parses");
+        assert_eq!(encyclopedia["version"], 1);
+        for key in ["instruments", "amps", "cabs", "mics", "fx"] {
+            assert!(
+                encyclopedia[key]
+                    .as_array()
+                    .is_some_and(|items| !items.is_empty()),
+                "encyclopedia.{key} should be a non-empty array"
+            );
+        }
+
+        let lock: Value = serde_json::from_str(lock_json()).expect("lock.json parses");
+        assert_eq!(lock["version"], 1);
+        assert_eq!(lock["stimulus"], "roadie-ref-v1");
+        assert_eq!(lock["sampleRate"], 32_000);
+        assert_eq!(
+            lock["derivations"].as_array().map(Vec::len),
+            Some(factory_patches().len()),
+            "lock.json must cover 100% of factory_patches()"
         );
     }
 }

@@ -16,6 +16,7 @@ const MAX_BAD_ANSWER: usize = 12_000;
 /// Longest wish that is passed on, in characters.
 const MAX_WISH: usize = 2_000;
 
+/// Speaker role for a sound-design conversation turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Role {
@@ -23,6 +24,7 @@ pub enum Role {
     Assistant,
 }
 
+/// Single user or assistant message sent to a language-model provider.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Message {
@@ -30,12 +32,14 @@ pub struct Message {
     pub text: String,
 }
 impl Message {
+    /// Build a user message.
     fn user(text: String) -> Self {
         Self {
             role: Role::User,
             text,
         }
     }
+    /// Build an assistant message.
     fn assistant(text: String) -> Self {
         Self {
             role: Role::Assistant,
@@ -64,34 +68,46 @@ pub fn system(detail: Detail) -> &'static str {
     }
 }
 
+/// Opening role instructions giving MIDI keyboards and MIDI guitars equal standing.
 const ROLE: &str = "\
-You design sounds for Roadie, an instrument that a guitarist plays live through a MIDI guitar. The player \
+You design sounds for Roadie, an instrument played live on a MIDI keyboard or MIDI guitar. The player \
 describes a sound in words; you answer with complete settings, and the app plays them at once. Think like a \
 record producer with good taste: decide which instrument it is, how it was played and recorded and in what \
 room, then set the controls to match. Believable and playable beats spectacular.
 ";
 
+/// Controller-agnostic playing guidance covering MIDI keyboards, MIDI guitars, and MPE.
 const PLAYING: &str = "\
 # How it is played
-- Notes come from guitar strings: keys 40 (low E) to about 88. Full chords have six notes, the lowest at 40 to \
-47. Chord sounds need clear lows, so do not transpose them down and keep shape.low at 0 or below when they get \
-heavy.
-- Bends, slides and finger vibrato arrive on every string separately, so leave wide built-in vibrato to leads.
-- Picking is gentle. velocityCurve 0.6 to 0.85 lets soft notes speak and still leaves room for loud ones.
-- There is no sustain pedal. A note ends when the string is stopped, so ringing sounds need long decay and \
-macros.sustain at 50 or more.
+- Players use MIDI keyboards and MIDI guitars alike (guitar strings span keys 40, low E, to about 88). Full \
+chords can stack five or six notes down to keys 40 to 47. Chord sounds need clear lows, so do not transpose \
+them down and keep shape.low at 0 or below when they get heavy.
+- MIDI guitars and MPE controllers send per-note bends, slides, pressure and finger vibrato, while keyboards \
+use pitch bend and aftertouch; leave wide built-in vibrato to leads.
+- Touch and picking vary widely. velocityCurve 0.6 to 0.85 lets soft playing speak while leaving room for \
+loud accents.
+- Not every setup has a sustain pedal (MIDI guitars stop when a string is muted), so ringing sounds need \
+natural decay and macros.sustain at 50 or more.
 - The six macros are knobs the player turns afterwards. Start them where both directions are useful: tone 40 to \
 65, sustain 45 to 65. Use drive, space and echo as much as the sound needs and no more; 0 is a fine value.
 ";
 
+/// Signal-chain order and tonal guidance for amps, cabinets, mics, dirt, and motion.
 const PATH: &str = "\
 # Signal path
-It is a pedalboard: layers, squash, dirt, amp with low, mid and high, width, motion, echo, room; space sends the \
-result to a hall.
+Signal order is layers, gate, squash, dirt, amp and EQ, width, motion, echo and space. Use preEcho true \
+to drive echo and space into the amp. Keep gate at 0 unless noise needs taming. Choose comp fet for fast \
+attacks or stomp for guitar sustain. Use ampMod preampBoost for bite and hotRod for cascaded gain. \
+Try spring for surf, plate for bright rhythm, hall for ballads or shimmer for rising octaves. \
+Use vibrato for pitch wobble and microPitch for wide doubling.
 Amps: none for acoustic and studio sounds; suitcase round and warm, for electric piano; tweed warm mids with soft \
 break-up; clean glassy and scooped, for clean guitar; chime bright, jangling when pushed; stack thick mids, \
 classic rock, sings when driven; modern tight and scooped, for heavy riffs, closes at once on damped notes; bass \
-deep without top; tape worn, wobbly and soft, for old and lo-fi sounds; radio thin and boxy, as an effect. \
+deep without top; tape worn, wobbly and soft, for old and lo-fi sounds; radio thin and boxy, as an effect; \
+smallStudio five-watt bloom; plexi power-stage crunch; boutique vocal smooth overdrive; jazzSolid clean transistor; \
+california singing compressed lead; britishHigh biting hot gain; rectifier heavy saggy lows; stoner dark doom wall; \
+acoustic wide cedar air. shape.cab chooses the speaker (matched follows amp, direct skips cab and mic) and \
+shape.mic chooses the microphone. \
 macros.drive sets how hard an amp is pushed: above 60 chime, stack and modern sustain for seconds.
 Dirt is a pedal into that amp. Overdrive at 25 to 45 livens a clean, chime or tweed amp and pushes a stack into \
 singing leads; distortion suits a clean or stack amp; fuzz suits a clean or tweed amp. Dirt and drive add up, so \
@@ -104,6 +120,7 @@ softens; rotary is the organ's turning speaker, slow below 50 and fast above; ph
 sweep; wah opens like a mouth on every pluck, for funk, 50 to 80. With motion none, set macros.motion to 0.
 ";
 
+/// Reference voice and pedalboard recipes used as starting points.
 const RECIPES: &str = "\
 # Starting points
 - Felt piano: grand felt 75, noise 45, shimmer 30, width 50, decaySecs 11; room 30, squash 25, high -20; tone \
@@ -150,11 +167,13 @@ vibrato 30; mono, glideMs 50, expression 60; echo 22, space 35.
 - Flute-like lead: synth shape 15, spread 0, noise 60, cutoff 52, attackMs 45, vibrato 40; mono, glideMs 60.
 ";
 
+/// Guidance preferring sampled instruments for acoustic requests.
 const RECORDED: &str = "\
 Prefer a recording when the wish names a real instrument; use modelled voices for everything else, or as the \
 second layer. Softness, swell and size turn one recording into many instruments.
 ";
 
+/// Layering and automatic loudness-matching rules.
 const LAYERS: &str = "\
 # Layers and level
 One good layer is often enough. Add a second only when it does another job: air above, body below, a bloom \
@@ -162,6 +181,7 @@ behind the attack. The main layer has level 100, the second 20 to 55. Loudness i
 automatically, so never try to make a sound louder. Drums are a category of their own and cannot be layered.
 ";
 
+/// Rules for incremental edits versus fresh sound designs.
 const REFINING: &str = "\
 # Changing a sound
 The request holds the sound the player hears now. If the wish builds on it (darker, more of this, keep the \
@@ -177,6 +197,7 @@ When several sounds are asked for, make them clearly different answers to the wi
 era, another room.
 ";
 
+/// Naming, blurb, and plain-spoken reply rules without brand or artist names.
 const STYLE: &str = "\
 # Words
 - name: 2 or 3 evocative words in title case, such as Smoky Cellar or Paper Lanterns. Give a changed sound a new \
@@ -189,12 +210,14 @@ names.
 - If the wish is not about sound, turn its mood into a sound.
 ";
 
+/// Required top-level JSON response envelope.
 const ANSWER: &str = "\
 # Answer
 One JSON object {\"say\": ..., \"sounds\": [...]} with as many sounds as asked for and every field filled in. Whole \
 numbers unless a field says otherwise. Nothing before or after it.
 ";
 
+/// Assemble the full system prompt with field guide, instruments, recipes, and examples.
 fn full() -> String {
     let mut out = String::with_capacity(20_000);
     for part in [ROLE, PLAYING, PATH] {
@@ -223,10 +246,11 @@ fn full() -> String {
     out.trim_end().to_string()
 }
 
+/// Assemble the compact system prompt for smaller local models.
 fn short() -> String {
     let mut out = String::with_capacity(6_000);
-    out += "You design sounds for an instrument that a guitarist plays live. The player describes a sound; you \
-        answer with settings as JSON.\n\nKnobs run from 0 to 100. Fields:\n";
+    out += "You design sounds for Roadie, played live on a MIDI keyboard or MIDI guitar. The player describes a \
+        sound; you answer with settings as JSON.\n\nKnobs run from 0 to 100. Fields:\n";
     out += &format::guide(false);
     if !format::instruments().is_empty() {
         out +=
@@ -234,7 +258,7 @@ fn short() -> String {
         out += &recordings(format::instruments(), false);
     }
     out += "\n\
-        tone 50 and sustain 50 are neutral. space is a hall, echo a rhythmic delay, drive pushes the amp. dirt is a \
+        tone 50 and sustain 50 are neutral. spaceKind colours space, echoKind colours echo. preEcho puts both before the amp. drive pushes the amp. dirt is a \
         pedal before it, kind none for most sounds. cutoff 30 is dark, 60 open. Basses: transpose -12. Leads and \
         synth basses: mono true. Pads: attackMs 300, sustain 85, releaseMs 1500. Old and lo-fi: amp tape. Electric piano: amp suitcase, motion autoPan. Organ: motion \
         rotary. Loudness is matched automatically. A little room and squash, 20 to 30, suit nearly every sound.\n\
@@ -257,6 +281,7 @@ fn short() -> String {
     out
 }
 
+/// Format available sampled instruments for the full or compact system prompt.
 fn recordings(all: &[InstrumentInfo], blurbs: bool) -> String {
     let one = |i: &InstrumentInfo| match blurbs {
         true => format!(
@@ -270,6 +295,7 @@ fn recordings(all: &[InstrumentInfo], blurbs: bool) -> String {
 
 // ---------------------------------------------------------------- examples
 
+/// Paired request and JSON answer example embedded in the system prompt.
 struct Example {
     request: String,
     answer: String,
@@ -321,6 +347,7 @@ fn examples(instruments: &[InstrumentInfo]) -> [Example; 2] {
     ]
 }
 
+/// Canonical JSON example answer for a new upright piano sound.
 const DUSTY_UPRIGHT: &str = r#"{
   "say": "Here is a tired old upright with worn hammers, a little out of tune, in a small wooden room. Dig in on the low strings and it gets honky.",
   "sounds": [{
@@ -332,7 +359,7 @@ const DUSTY_UPRIGHT: &str = r#"{
       "level": 100, "transpose": 0, "pan": 0
     }],
     "dirt": {"kind": "none", "amount": 50, "tone": 50},
-    "shape": {"amp": "tape", "low": -15, "mid": 20, "midHz": 900, "high": -25, "squash": 25, "room": 50, "width": 40},
+    "shape": {"amp": "tape", "ampMod": "stock", "comp": "optical", "echoKind": "tape", "spaceKind": "studio", "gate": 0, "preEcho": false, "cab": "matched", "mic": "dynamic57", "low": -15, "mid": 20, "midHz": 900, "high": -25, "squash": 25, "room": 50, "width": 40},
     "motion": "none",
     "macros": {"tone": 48, "drive": 14, "motion": 0, "space": 12, "echo": 0, "sustain": 50},
     "bypass": [],
@@ -394,11 +421,13 @@ The player's own guitar is plugged into this track and stays there. Design every
 space. As the only layer give a plain plucked steel guitar; it stands in for the real one.
 ";
 
+/// Serialize a past assistant turn back into the prompt's JSON answer format.
 fn answer(turn: &Turn) -> String {
     let sounds: Vec<Value> = turn.reply.sounds.iter().map(reply::write_sound).collect();
     json!({"say": turn.reply.say, "sounds": sounds}).to_string()
 }
 
+/// Format the user turn with chosen prior sound, current patch JSON, and wish.
 fn request(wish: &str, current: Option<&Value>, ideas: usize, picked: Option<&str>) -> String {
     let mut out = String::new();
     if let Some(name) = picked {
@@ -820,7 +849,18 @@ mod tests {
         let read = reply::read_sound(&written).unwrap();
         assert_eq!((read.dirt, read.bypass), (patch.dirt, patch.bypass));
 
+        // Exercise the same partial-edit and round-trip paths used for existing sounds.
         let change = |change: Value| reply::change_sound(&patch, &change);
+        let rig = change(json!({"shape":{"ampMod":"hotRod","comp":"fet","echoKind":"reverse",
+            "spaceKind":"shimmer","preEcho":true,"gate":35}, "motion":"microPitch","dirt":"octaveFuzz"})).unwrap();
+        let copy = reply::read_sound(&reply::write_sound(&rig)).unwrap();
+        assert_eq!(copy.shape.amp_mod, AmpMod::HotRod);
+        assert_eq!(copy.shape.comp, CompKind::Fet);
+        assert_eq!(copy.shape.echo_kind, EchoKind::Reverse);
+        assert_eq!(copy.shape.space_kind, SpaceKind::Shimmer);
+        assert!(copy.shape.pre_echo && (copy.shape.gate - 0.35).abs() < 1e-5);
+        assert_eq!(copy.motion, MotionKind::MicroPitch);
+        assert_eq!(copy.dirt.kind, DirtKind::OctaveFuzz);
         assert!(!change(json!({"bypass": ["space"]})).unwrap().bypass.dirt);
         let echo_too = change(json!({"bypass": {"echo": true}})).unwrap().bypass;
         assert!(echo_too.echo && echo_too.dirt && echo_too.space);

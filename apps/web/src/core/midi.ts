@@ -1,10 +1,9 @@
 /**
- * Finds the guitar among the MIDI inputs, keeps it connected, and passes on what it plays.
- * Messages go straight to `onMessage`, never through React.
+ * Finds connected MIDI controllers (keyboards or MIDI guitars), keeps them open, and forwards messages straight
+ * to `onMessage` without React overhead.
  *
- * A Jamstik shows up as two inputs, and which one carries the strings depends on the system: Windows
- * calls them "Jamstik" and "MIDIIN2 (Jamstik)". So both are opened, and the first to play a note is
- * the one listened to from then on.
+ * Multi-port Jamstik hardware exposes two inputs (e.g. "Jamstik" and "MIDIIN2 (Jamstik)" on Windows), so both
+ * are opened automatically and the first port to send a note becomes the active leader.
  */
 
 export interface MidiPort {
@@ -56,10 +55,11 @@ export function automaticPorts<P extends MidiPort>(ports: readonly P[], current?
   return one ? [one] : [];
 }
 
+/** Actionable recovery copy when another program holds an exclusive lock on a MIDI controller port. */
 function busyMessage(name: string): string {
   return (
-    `${deviceName(name)} is in use by another program, probably LOON, Jamstik Creator or the Roadie desktop app. ` +
-    'Close it, then unplug the guitar and plug it back in.'
+    `${deviceName(name)} is in use by another program, such as a DAW, companion app, or the Roadie desktop app. ` +
+    'Close it, then unplug your MIDI controller and plug it back in.'
   );
 }
 
@@ -220,6 +220,11 @@ async function open(input: MIDIInput): Promise<boolean> {
   }
 }
 
+/** Fallback link state for browsers without Web MIDI support for keyboards or MIDI guitars. */
 function unsupported(): MidiLink {
-  return { state: 'unsupported', message: 'This browser cannot talk to MIDI guitars. Use Chrome or Edge.', ports: [] };
+  return {
+    state: 'unsupported',
+    message: 'This browser cannot talk to MIDI controllers (keyboards or MIDI guitars). Use Chrome or Edge.',
+    ports: [],
+  };
 }

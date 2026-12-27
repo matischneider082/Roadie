@@ -48,6 +48,8 @@ pub struct Tape {
     delay: f32,
     slide: f32,
     left: usize,
+    #[cfg(test)]
+    fixed_delay: bool,
 }
 
 impl Tape {
@@ -72,6 +74,8 @@ impl Tape {
             delay: 0.0,
             slide: 0.0,
             left: 0,
+            #[cfg(test)]
+            fixed_delay: false,
         };
         tape.delay = tape.wobble();
         tape.set_up();
@@ -113,8 +117,19 @@ impl Tape {
         NEAREST + sway * self.per_ms
     }
 
+    #[cfg(test)]
+    /// Freeze wobble phase and delay so aliasing measurements see only static nonlinearities.
+    pub(crate) fn freeze_wobble(&mut self) {
+        self.fixed_delay = true;
+        self.slide = 0.0;
+    }
+
     #[inline]
     fn next_delay(&mut self) -> f32 {
+        #[cfg(test)]
+        if self.fixed_delay {
+            return self.delay;
+        }
         if self.left == 0 {
             self.left = STEP;
             for (phase, turns) in self.phases.iter_mut().zip(self.turns) {

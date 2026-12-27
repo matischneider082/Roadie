@@ -141,6 +141,37 @@ fn random_bytes_never_panic_or_leave_notes_hanging() {
     }
 }
 
+/// Exercise the matching pressure path and interleaved slide explicitly under the heap counter.
+#[test]
+fn expressive_members_never_touch_the_heap() {
+    // Settle the wiring before measuring so only the performance path is under test.
+    let mut input = GuitarInput::new();
+    input.set_config(
+        InputConfig {
+            mode: ModeSetting::Mpe,
+            ..InputConfig::default()
+        },
+        &mut |_| {},
+    );
+    // Sweep all values and verify the sink actually sees every distinct gain.
+    let mut expressions = 0;
+    let before = HEAP_CALLS.get();
+    input.feed(&[0x93, 57, 70], 0.0, &mut |_| {});
+    for value in 0..=127 {
+        // Both controllers arrive in the same packet on the same member.
+        let at = f64::from(value) * 0.001;
+        input.feed(&[0xB3, 74, 127 - value], at, &mut |_| {});
+        input.feed(&[0xA3, 57, value], at, &mut |event| {
+            if matches!(event, rh_guitar::InputEvent::Play(PerfEvent::Expr { .. })) {
+                expressions += 1;
+            }
+        });
+    }
+    input.release_all(&mut |_| {});
+    assert_eq!(HEAP_CALLS.get() - before, 0);
+    assert_eq!(expressions, 128);
+}
+
 #[test]
 fn playing_never_touches_the_heap() {
     let mut input = GuitarInput::new();

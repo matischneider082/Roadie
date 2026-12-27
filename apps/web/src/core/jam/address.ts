@@ -14,10 +14,12 @@
 export interface Invitation {
   secret: string | null;
   from?: string;
+  /** True when the link carries `&mode=controller` for companion pedalboard pairing. */
+  controller?: boolean;
 }
 
 /** What this page came with. */
-export type Entry = Invitation | { ticket: string; name: string; host?: string };
+export type Entry = Invitation | { ticket: string; name: string; host?: string; controller?: boolean };
 
 /** At least 128 bits, as hex or base64 for addresses. */
 const SECRET = /^[A-Za-z0-9_-]{22,128}$/;
@@ -63,8 +65,14 @@ export function takeInvitation({ location, history }: PageAddress = globalThis a
   const [, found, rest] = /^#join=([^&]*)(.*)$/s.exec(location?.hash ?? '') ?? [];
   if (found === undefined) return null;
   history.replaceState(history.state, '', location.pathname + location.search);
-  const from = new URLSearchParams(rest).get('from') ?? undefined;
-  return { secret: SECRET.test(found) ? found : null, ...(from && { from }) };
+  const params = new URLSearchParams(rest);
+  const from = params.get('from') ?? undefined;
+  const controller = params.get('mode') === 'controller';
+  return {
+    secret: SECRET.test(found) ? found : null,
+    ...(from && { from }),
+    ...(controller && { controller: true }),
+  };
 }
 
 export function keepTicket(
@@ -72,9 +80,10 @@ export function keepTicket(
   name: string,
   host: string | null = null,
   { sessionStorage }: PageAddress = globalThis as unknown as PageAddress,
+  controller = false,
 ): void {
   try {
-    sessionStorage.setItem(TICKET_KEY, JSON.stringify({ ticket, name, host }));
+    sessionStorage.setItem(TICKET_KEY, JSON.stringify({ ticket, name, host, ...(controller && { controller: true }) }));
   } catch {
     // A browser without room for it: coming back after a reload needs the link again.
   }
@@ -88,7 +97,12 @@ function readTicket({ sessionStorage }: PageAddress): Entry | null {
   try {
     const kept = JSON.parse(sessionStorage?.getItem(TICKET_KEY) ?? 'null') as Record<string, unknown> | null;
     if (typeof kept?.ticket !== 'string' || typeof kept.name !== 'string') return null;
-    return { ticket: kept.ticket, name: kept.name, ...(typeof kept.host === 'string' && { host: kept.host }) };
+    return {
+      ticket: kept.ticket,
+      name: kept.name,
+      ...(typeof kept.host === 'string' && { host: kept.host }),
+      ...(kept.controller === true && { controller: true }),
+    };
   } catch {
     return null;
   }

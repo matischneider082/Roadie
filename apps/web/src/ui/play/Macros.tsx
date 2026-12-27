@@ -3,18 +3,21 @@ import { MACRO_NAMES } from '../../core/music';
 import type { Track } from '../../core/model';
 import { switchedOff } from '../board/pedals';
 import { Slider } from '../controls';
+import { workspace } from '../frame/workspace';
 import { useUsual } from './useUsual';
 
 /**
- * The same six sliders for every sound. A number with an arrow has been changed; tapping it puts it back. "Off"
- * says that the part of the sound it belongs to is switched off on the pedalboard; a tap switches it on again.
+ * The same six sliders for every sound. They stand upright on a phone too, so that a finger that goes sideways can change the pedal.
+ * A number with an arrow has been changed; tapping it puts it back. "Off" switches the bypassed pedal back on.
  */
 export function Macros({ track }: { track: Track }) {
   const studio = useStudio();
+  const { controls } = workspace.use();
   const usually = useUsual(track.patch)?.macros;
   return (
     <div className="macros" role="group" aria-label="Sound">
-      {MACRO_NAMES.map((name, i) => {
+      {controls.map((i) => {
+        const name = MACRO_NAMES[i]!;
         const off = switchedOff(track.patch, i);
         return (
           <Slider

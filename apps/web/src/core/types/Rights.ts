@@ -3,4 +3,4 @@
 /**
  * What the host allows somebody.
  */
-export type Rights = "listen" | "play" | "change";
+export type Rights = "listen" | "control" | "play" | "change";

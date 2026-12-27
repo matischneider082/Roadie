@@ -3,7 +3,7 @@
 use super::{
     invite::KINDS,
     seen::{Deed, Seen},
-    words::{doing, lateness, quality, RIGHTS},
+    words::{doing, lateness, quality, PERSON_RIGHTS},
     SessionPanel, Tab,
 };
 use crate::{
@@ -118,6 +118,8 @@ impl SessionPanel {
         ui.add_space(18.0);
         let words = if seen.waiting.is_empty() {
             "Nobody else is here yet. Whoever opens the link appears here, and you let them in."
+        } else if seen.waiting.iter().all(|k| k.controller) {
+            "Let them in to control your pedalboard, sounds and transport."
         } else {
             "Let them in, and they get a track of their own."
         };
@@ -175,7 +177,7 @@ impl SessionPanel {
     }
 
     fn rights(&mut self, ui: &Ui, player: &Player, anchor: Rect, deeds: &mut Vec<Deed>) {
-        let mut items: Vec<Item> = RIGHTS
+        let mut items: Vec<Item> = PERSON_RIGHTS
             .iter()
             .map(|(rights, name, about)| {
                 Item::new(name)
@@ -183,19 +185,21 @@ impl SessionPanel {
                     .checked(player.rights == *rights)
             })
             .collect();
+        let mute = items.len();
         items.push(if player.muted {
             Item::new("Unmute").detail("Everybody hears them again")
         } else {
             Item::new("Mute").detail("Nobody hears them, and they can change nothing")
         });
+        let remove = items.len();
         items.push(Item::new("Remove").detail("They go, and may ask to come back"));
         let anchor = beside(ui, anchor, &items);
         let deed = match menu(ui.ctx(), ("person", player.id), anchor, &items) {
             Choice::Open => return,
             Choice::Closed => None,
-            Choice::Picked(3) => Some(Deed::Mute(player.id, !player.muted)),
-            Choice::Picked(4) => Some(Deed::Remove(player.id)),
-            Choice::Picked(i) => RIGHTS.get(i).map(|r| Deed::May(player.id, r.0)),
+            Choice::Picked(i) if i == mute => Some(Deed::Mute(player.id, !player.muted)),
+            Choice::Picked(i) if i == remove => Some(Deed::Remove(player.id)),
+            Choice::Picked(i) => PERSON_RIGHTS.get(i).map(|r| Deed::May(player.id, r.0)),
         };
         deeds.extend(deed);
         self.menu = None;
@@ -265,7 +269,12 @@ fn waits(ui: &mut Ui, knock: &Knock, first: bool, full: bool, deeds: &mut Vec<De
     }
     let left = row.left() + INDENT;
     let right = if below { row.right() } else { place.left() };
-    let words = [knock.name.as_str(), "wants to join"];
+    let ask = if knock.controller {
+        "wants to connect as a controller"
+    } else {
+        "wants to join"
+    };
+    let words = [knock.name.as_str(), ask];
     two_lines(ui, left, row, right, words, false);
     divider(ui.painter(), whole.x_range(), whole.bottom());
 }

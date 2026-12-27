@@ -47,7 +47,7 @@ body:
     attributes:
       label: Versions
       description: Of Roadie and of your system. For the browser app also which browser, for Linux which distribution.
-      placeholder: Roadie 0.1.0, Windows 11
+      placeholder: Roadie 0.1.1, Windows 11
     validations:
       required: true
   - type: input

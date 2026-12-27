@@ -84,6 +84,9 @@ export class Library {
       await Promise.all(writes);
       this.#failing = false;
     } catch (error) {
+      // Keep the dirty flags set so a later flush or pagehide retries the failed save.
+      this.#unsaved.song ||= song;
+      this.#unsaved.settings ||= settings;
       console.error('Could not save', error);
       if (!this.#failing) this.#source.failed();
       this.#failing = true;

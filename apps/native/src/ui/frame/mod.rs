@@ -67,12 +67,12 @@ impl RecordHow {
 #[derive(Default)]
 pub struct Shell {
     pub notices: Notices,
+    pub(super) layout: super::layout::Editor,
     pub heard: Heard,
     /// Whether Play shows the pedalboard instead of the sounds. The words in the second line set it.
     pub board: Cell<bool>,
     pub learning: bool,
-    /// A view asked for the panel "Ask for a sound" during this frame, perhaps with words for its field.
-    ask: Cell<bool>,
+    /// A song that is not in the list, to prefill in Sound design.
     wish: Cell<Option<SongWish>>,
     /// A view was tapped where it shows the state of the guitar.
     guitar: Cell<bool>,
@@ -112,24 +112,12 @@ impl Default for Anchors {
 }
 
 impl Shell {
-    /// Open the panel "Ask for a sound" and put the cursor into its field. For views, which only
-    /// have the shell to look at.
-    pub fn ask_for_a_sound(&self) {
-        self.ask.set(true);
-    }
-
-    /// The same for a song that is not in the list: `wish` stands in the field, for example "The sound of
+    /// Open Sound design for a song that is not in the list: `wish` stands in the field, for example "The sound of
     /// Some Song by Somebody", and what comes of it is kept as `name`, the title of the song. When no service
     /// is set up yet, the panel starts with that and the words wait.
     pub fn ask_for(&self, wish: &str, name: &str) {
         let (wish, name) = (wish.into(), name.into());
         self.wish.set(Some(SongWish { wish, name }));
-        self.ask.set(true);
-    }
-
-    /// Whether [`Shell::ask_for_a_sound`] was called since last time.
-    pub(super) fn wants_to_ask(&self) -> bool {
-        self.ask.take()
     }
 
     /// What [`Shell::ask_for`] was called with since last time.

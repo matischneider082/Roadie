@@ -4,6 +4,7 @@
 //! ```text
 //! dispatch(Action) --> edit.rs        changes the project
 //!                      notes.rs       of whole tracks: timing, single notes, new parts
+//!                      timing.rs      find the rhythm of a track and pull its notes toward it
 //!                  --> transport.rs   play, record, rewind
 //!                  --> tuner.rs       open and close the tuner
 //!                  --> my_sounds.rs   keep, name, delete and import own sounds
@@ -21,7 +22,9 @@
 //!
 //! Sounds from outside pass through [`sanitize`] before anything else sees them.
 
+mod brief;
 mod compile;
+mod compose;
 mod curve;
 mod edit;
 mod files;
@@ -45,13 +48,16 @@ mod stations;
 mod strain;
 mod take;
 mod templates;
+mod timing;
 mod transport;
 mod tuner;
 mod wav;
 
-pub use compile::nearest_line;
+pub use brief::{understand, Brief, Length, Part, Understood};
 use compile::LeftOut;
-pub use files::MAX_FILE_BYTES;
+pub use compile::{cost, engine_project, nearest_line};
+pub use compose::{compose, styles, StyleInfo};
+pub use files::{read_project, MAX_FILE_BYTES};
 use history::{History, MergeKey, Pass, Snapshot};
 pub use notes::{heard, HeardNote};
 pub use record::PREVIEW_TOUCH;
@@ -59,6 +65,7 @@ pub use regions::MAX_TICK;
 use rh_dsp::factory_patches;
 use rh_model::*;
 pub use sanitize::sanitize;
+pub use timing::{find_timing, Timing};
 
 pub struct Session {
     view: SessionView,
@@ -225,6 +232,17 @@ impl Session {
     pub fn dispatch(&mut self, action: Action) -> Vec<EngineCmd> {
         self.take_turns();
         self.view.notice = None;
+        // Identify transport auditioning actions before match moves fields out of `action`.
+        let auditioning = matches!(
+            action,
+            Action::PlayStop
+                | Action::Seek { .. }
+                | Action::Rewind
+                | Action::Panic
+                | Action::RunRemote {
+                    command: RemoteCommand::PlayStop | RemoteCommand::Rewind
+                }
+        );
         let cmds = match action {
             Action::NewProject { template } => self.open(templates::build(template)),
             Action::LoadProject { json } => self.load(&json),
@@ -277,10 +295,28 @@ impl Session {
                 return cmds;
             }
         };
+        // Keep live quantize previews open across transport auditioning so Cancel and 1-step Undo still merge.
+        let keep_quantize_preview = auditioning && self.in_quantize_preview();
         // Doing something else in between ends a drag.
-        self.history.end_gesture();
+        if !keep_quantize_preview {
+            self.history.end_gesture();
+        }
         self.refresh();
         cmds
+    }
+
+    /// True while a live `QuantizeRegion` preview gesture is open for any region.
+    fn in_quantize_preview(&self) -> bool {
+        if self.history.undo_label() != Some("Tidy timing") {
+            return false;
+        }
+        self.view.project.tracks.iter().any(|t| {
+            t.regions.iter().any(|r| {
+                self.history
+                    .gesture_base(&MergeKey::Quantize(r.id))
+                    .is_some()
+            })
+        })
     }
 
     /// Feed every event polled from the engine, in order.
@@ -338,6 +374,11 @@ impl Session {
         self.take.is_some() || self.transport.recording()
     }
 
+    /// Includes a play request that the engine has not yet acknowledged.
+    pub fn is_playing(&self) -> bool {
+        self.transport.rolling()
+    }
+
     /// `.roadie.json` text.
     pub fn to_json(&self) -> String {
         serde_json::to_string(&self.view.project).unwrap_or_default()
@@ -359,6 +400,11 @@ impl Session {
             (self.view.my_sounds, self.unreadable_sounds) = my_sounds::restore(&saved);
         }
         self.change_input(|view| (view.mappings, view.input) = (settings.mappings, settings.input))
+    }
+
+    /// True when `json` can be parsed as session settings; lets hosts preserve unreadable text first.
+    pub fn settings_readable(json: &str) -> bool {
+        files::read_settings(json).is_some()
     }
 
     /// Standard MIDI File, format 1, one track per track, with tempo and per-note bends.
@@ -417,7 +463,12 @@ impl Session {
     }
 
     fn edit(&mut self, action: Action) -> Vec<EngineCmd> {
-        let base = edit::drag_key(&action).and_then(|key| self.history.gesture_base(&key));
+        // Rebase live quantize previews onto the gesture's starting snapshot so explicit apply is one undo step.
+        let preview_key = edit::tidy_region_key(&self.view.project, &action)
+            .filter(|key| self.history.gesture_base(key).is_some());
+        let base = edit::drag_key(&action)
+            .or_else(|| preview_key.clone())
+            .and_then(|key| self.history.gesture_base(&key));
         let rebased = base.map(Snapshot::restore);
         let dragging = rebased.is_some();
         if let Some(project) = rebased {
@@ -426,7 +477,7 @@ impl Session {
         let (armed, mine) = (self.view.armed, &self.view.my_sounds);
         match edit::apply(&mut self.view.project, action, armed, mine) {
             Ok(edit::Done { label, merge, arm }) => {
-                let mut cmds = self.commit(label, merge, None);
+                let mut cmds = self.commit(label, merge.or(preview_key), None);
                 // Adding a track in the middle of a take does not take the guitar away, and nor does
                 // somebody else's.
                 let free = self.take.is_none() && self.author.is_none();
@@ -621,6 +672,11 @@ fn lower_first(label: &str) -> String {
     let mut letters = label.chars();
     let first = letters.next().map(|c| c.to_ascii_lowercase());
     first.into_iter().chain(letters).collect()
+}
+
+/// Look up a drummer without building the full song and instrument catalogue.
+pub fn groove_info(id: &str) -> Option<GrooveInfo> {
+    grooves::find(id).map(grooves::Groove::info)
 }
 
 /// Sounds, drummer patterns, and which of them go with which radio station.

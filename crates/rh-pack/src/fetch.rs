@@ -247,6 +247,32 @@ fn escape(path: &str) -> String {
 
 // ----------------------------------------------------------------------------------------- getting
 
+/// Fallback upper bound when a recipe gives only a checksum and no expected byte count.
+const MAX_UNZIPPED_BYTES: usize = 256 << 20;
+
+/// Write extracted bytes to a `.part` sibling, verify them, and only then move into place.
+fn extract_verified(archive: &[u8], file: &Wanted, folder: &Path) -> Result<()> {
+    let to = folder.join(&file.path);
+    let parent = to.parent().unwrap_or(folder);
+    fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    let mut part = to.clone().into_os_string();
+    part.push(".part");
+    let part = PathBuf::from(part);
+    let limit = file.size.map_or(MAX_UNZIPPED_BYTES, |s| {
+        usize::try_from(s).unwrap_or(MAX_UNZIPPED_BYTES)
+    });
+    let bytes = zip::extract(archive, &file.path, limit)?;
+    fs::write(&part, bytes).map_err(|e| {
+        let _ = fs::remove_file(&part);
+        format!("{}: {e}", part.display())
+    })?;
+    verify(&part, file)?;
+    fs::rename(&part, &to).map_err(|e| {
+        let _ = fs::remove_file(&part);
+        format!("{}: {e}", to.display())
+    })
+}
+
 /// Download each archive once, take out what is wanted, and throw the rest away.
 fn unpack(wanted: &[&Wanted], folder: &Path, say: &dyn Fn(&str)) -> Result<()> {
     let mut left = wanted.to_vec();
@@ -260,12 +286,7 @@ fn unpack(wanted: &[&Wanted], folder: &Path, say: &dyn Fn(&str)) -> Result<()> {
         let archive = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let here: Vec<&Wanted> = here;
         for file in here {
-            let to = folder.join(&file.path);
-            let parent = to.parent().unwrap_or(folder);
-            fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-            fs::write(&to, zip::extract(&archive, &file.path)?)
-                .map_err(|e| format!("{}: {e}", to.display()))?;
-            verify(&to, file)?;
+            extract_verified(&archive, file, folder)?;
         }
         fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     }
@@ -438,5 +459,73 @@ mod tests {
         }
         assert!(safe("Samples/Close mic/C#4 (1).wav").is_ok());
         assert_eq!(escape("a b/C#4.wav"), "a%20b/C%234.wav");
+    }
+
+    #[test]
+    fn extract_verified_uses_part_file_and_leaves_no_partial_target() {
+        let dir = std::env::temp_dir().join(format!("rh-pack-fetch-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let data = b"hello";
+        let mut archive = vec![];
+        let mut table = vec![];
+        let long = |x: usize| (x as u32).to_le_bytes();
+        let short = |x: usize| (x as u16).to_le_bytes();
+        let name = "a.wav";
+        let mut about = vec![20, 0, 0, 0];
+        about.extend(short(0));
+        about.extend([0; 8]);
+        about.extend(long(data.len()));
+        about.extend(long(data.len()));
+        about.extend(short(name.len()));
+        about.extend([0; 2]);
+        archive.extend(b"PK\x03\x04");
+        archive.extend(&about);
+        archive.extend(name.as_bytes());
+        archive.extend(data);
+        table.extend(b"PK\x01\x02");
+        table.extend([20, 0]);
+        table.extend(&about);
+        table.extend([0; 10]);
+        table.extend(long(0));
+        table.extend(name.as_bytes());
+        let start = archive.len();
+        archive.extend(&table);
+        archive.extend(b"PK\x05\x06");
+        archive.extend([0; 4]);
+        archive.extend(short(1));
+        archive.extend(short(1));
+        archive.extend(long(table.len()));
+        archive.extend(long(start));
+        archive.extend([0; 2]);
+
+        let bad_sum = Wanted {
+            url: "https://example.invalid/a.zip".into(),
+            path: "a.wav".into(),
+            size: Some(5),
+            sum: Some(Sum::Sha256("00".repeat(32))),
+            media: None,
+            packed: true,
+        };
+        assert!(extract_verified(&archive, &bad_sum, &dir).is_err());
+        assert!(!dir.join("a.wav").exists());
+        assert!(!dir.join("a.wav.part").exists());
+
+        let too_small_limit = Wanted {
+            size: Some(4),
+            sum: None,
+            ..bad_sum.clone()
+        };
+        assert!(extract_verified(&archive, &too_small_limit, &dir).is_err());
+        assert!(!dir.join("a.wav").exists());
+
+        let good = Wanted {
+            sum: Some(Sum::Sha256(hex(&Sha256::digest(data)))),
+            ..bad_sum
+        };
+        extract_verified(&archive, &good, &dir).unwrap();
+        assert_eq!(fs::read(dir.join("a.wav")).unwrap(), data);
+        assert!(!dir.join("a.wav.part").exists());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

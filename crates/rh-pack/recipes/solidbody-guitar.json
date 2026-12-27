@@ -1,0 +1,46 @@
+{
+  "id": "solidbody-guitar",
+  "name": "Solidbody electric guitar",
+  "category": "guitar",
+  "blurb": "A direct-input solidbody electric guitar on the bridge pickup, snappy and uncoloured. Built to drive Roadie's amplifiers and cabinets cleanly, from surf twang to rock crunch.",
+  "author": "FreePats",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/freepats/electric-guitar-FSBS-direct",
+  "credit": "Electric Guitar FSBS (direct) by FreePats (CC0 1.0), https://github.com/freepats/electric-guitar-FSBS-direct",
+  "sources": [
+    {
+      "github": "freepats/electric-guitar-FSBS-direct",
+      "commit": "4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3",
+      "files": "samples/bridge/*.wav"
+    }
+  ],
+  "maps": [
+    {
+      "files": "bridge/(?<note>[A-G]#?\\d)_s\\d_(?<layer>soft)_(?<round>0[1-4])\\.wav$",
+      "layers": ["soft", "hard"],
+      "splits": [82],
+      "rounds": 3
+    },
+    {
+      "files": "bridge/(?<note>[A-G]#?\\d)_s\\d_(?<layer>0)(?<round>[1-4])\\.wav$",
+      "layers": ["soft", "0"],
+      "splits": [82],
+      "rounds": 3
+    }
+  ],
+  "sound": {
+    "channels": "mono",
+    "longestSecs": 10,
+    "quietBelow": true,
+    "attackDb": 18,
+    "even": 0.95,
+    "lean": -0.5,
+    "rangeDb": 12,
+    "evenTone": 0.75,
+    "evenRing": 0.7,
+    "saveBits": true
+  },
+  "releaseSecs": 0.24,
+  "keys": [36, 86],
+  "sizeMb": 30
+}

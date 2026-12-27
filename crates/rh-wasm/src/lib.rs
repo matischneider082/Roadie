@@ -41,6 +41,7 @@ pub mod ai;
 pub mod delta;
 pub mod engine;
 pub mod io;
+pub mod play_song;
 pub mod samples;
 pub mod session;
 pub mod status;

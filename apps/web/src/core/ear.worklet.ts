@@ -18,6 +18,7 @@ import { Core } from './wasm';
 
 // The worklet's global scope, which TypeScript's DOM library leaves out.
 declare const sampleRate: number;
+declare const currentTime: number;
 declare class AudioWorkletProcessor {
   readonly port: MessagePort;
 }
@@ -29,11 +30,14 @@ class EarProcessor extends AudioWorkletProcessor {
   #core: Core | null = null;
   #finder = 0;
   #input = new Float32Array(0);
+  #heardView = new Float64Array(0);
+  #heard = new Float64Array(HEARD_LEN);
   #picker = new ChannelPicker();
   #zeros = 0;
 
   constructor(options: { processorOptions: EarOptions }) {
     super();
+    if (options.processorOptions.timed) this.#heard = new Float64Array(HEARD_LEN + 1);
     this.port.onmessage = ({ data }: MessageEvent<ToEar>) => this.#guard(() => this.#receive(data));
     this.#guard(() => {
       const { module, lowest, highest } = options.processorOptions;
@@ -62,9 +66,12 @@ class EarProcessor extends AudioWorkletProcessor {
     this.#input.set(samples.length > frames ? samples.subarray(0, frames) : samples);
     this.#watchSilence(samples);
     if (fn.rh_finder_feed(this.#finder, frames) === 0) return;
-    const heard = new Float64Array(HEARD_LEN);
-    heard.set(new Float64Array(fn.memory.buffer, fn.rh_finder_heard(this.#finder) >>> 0, HEARD_LEN));
-    this.#post(heard, [heard.buffer]);
+    if (this.#heardView.buffer !== fn.memory.buffer) {
+      this.#heardView = new Float64Array(fn.memory.buffer, fn.rh_finder_heard(this.#finder) >>> 0, HEARD_LEN);
+    }
+    this.#heard.set(this.#heardView);
+    if (this.#heard.length > HEARD_LEN) this.#heard[HEARD_LEN] = currentTime;
+    this.#post(this.#heard);
   }
 
   /** Not even the quietest room delivers perfect zeros for long. */

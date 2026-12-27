@@ -1,0 +1,46 @@
+{
+  "id": "oboe",
+  "name": "Oboe",
+  "category": "leads",
+  "blurb": "A solo oboe with a clear, reedy attack and a singing upper register. Play gently for quiet lines or lean into the brighter second layer.",
+  "author": "Sam Gossner and Simon Dalzell, Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VSCO-2-CE",
+  "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html",
+  "sources": [
+    {
+      "github": "sgossner/VSCO-2-CE",
+      "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+      "files": "Woodwinds/Oboe/Sus/Oboe_Sus_*_Main.wav"
+    }
+  ],
+  "maps": [
+    {
+      "files": "Oboe_Sus_(?<note>[A-G]#?\\d)_v(?<layer>[13])_Main\\.wav$",
+      "layers": ["1", "3"],
+      "splits": [72],
+      "octave": 1
+    }
+  ],
+  "sound": {
+    "longestSecs": 5.5,
+    "even": 1,
+    "rangeDb": 16,
+    "lean": 0.4,
+    "evenTone": 0.5,
+    "saveBits": true,
+    "held": {
+      "settleSecs": 0.08,
+      "riseSecs": 0.02,
+      "calm": 0.65,
+      "width": 0.55,
+      "evenPartials": 0.55,
+      "lowCut": 0.65,
+      "loopSecs": [1.5, 4.5],
+      "fadeSecs": 0.3
+    }
+  },
+  "releaseSecs": 0.55,
+  "keys": [58, 89],
+  "sizeMb": 25
+}

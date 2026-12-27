@@ -7,7 +7,7 @@ use crate::{
     theme::{self, size},
     ui::{
         jam::{self, Answer},
-        keys::{show_view, toggle_tuner},
+        keys::{close_ask, open_roadie, show_view, toggle_tuner},
         play,
         state::{AskPage, UiState, View},
         widgets::{Button, Icon, Places},
@@ -32,7 +32,7 @@ impl Shell {
     ) {
         let look = theme::measures(ui.ctx());
         let window = ui.ctx().content_rect();
-        let y = look.second_line;
+        let y = super::super::layout::view_line(window, look, studio.workspace());
         let tuning = studio.tuner_is_open();
         // The tuner is shown instead of all three.
         let on = (!tuning).then_some(state.view as usize);
@@ -42,10 +42,11 @@ impl Shell {
         if let Some(i) = views.at(ui, pos2(look.left, y)) {
             show_view(studio, state, [View::Play, View::Arrange, View::Mix][i]);
         }
+        let left = self.layout.button(ui, pos2(left + 24.0, y));
         let right = self.at_the_right(ui, window.right() - look.right, y, studio, state);
         let mut free = Rangef::new(left + APART, right - APART);
         if state.view == View::Play && !tuning && !self.play_is_covered(studio, state) {
-            let taken = self.of_play(ui, room, free, y, state);
+            let taken = self.of_play(ui, room, free, y);
             // Messages take the larger half of what is left.
             let (before, after) = (
                 Rangef::new(free.min, taken.min - APART),
@@ -71,16 +72,10 @@ impl Shell {
         soon || state.searching || self.learning || play::armed_track(studio).is_none()
     }
 
-    /// Sounds, Pedalboard and Ask for a sound. Returns the part of the line that they take.
-    fn of_play(&self, ui: &Ui, room: f32, free: Rangef, y: f32, state: &UiState) -> Rangef {
+    /// Sounds and Pedalboard. Returns the part of the line that they take.
+    fn of_play(&self, ui: &Ui, room: f32, free: Rangef, y: f32) -> Rangef {
         let look = theme::measures(ui.ctx());
         let has_board = play::has_room_for_the_board(room);
-        // While its panel is open there is nothing to open.
-        let ask = (state.ask.is_none() || state.session).then(|| {
-            let button = Button::new("Ask for a sound").icon(Icon::Speech);
-            let wide = button.size(ui).x;
-            (button, wide)
-        });
         let ways = Places::new(
             "shows",
             &["Sounds", "Pedalboard"],
@@ -88,30 +83,13 @@ impl Shell {
         );
         let ways = ways.gap(look.words);
         let words = if has_board { ways.width(ui) } else { 0.0 };
-        let between = look.words / 2.0 + 4.0;
-        let asks = ask
-            .as_ref()
-            .map_or(0.0, |(_, wide)| between + wide - Button::AIR);
         // They begin with the right part of the view, or as far left as they have to.
         let begins = look.column(room.max(1000.0)) + if look.wide { 16.0 } else { -42.0 };
-        let left = begins.min(free.max - words - asks).max(free.min);
+        let left = begins.min(free.max - words).max(free.min);
         if has_board {
             if let Some(i) = ways.at(ui, pos2(left, y)) {
                 self.board.set(i == 1);
             }
-        }
-        if let Some((button, wide)) = ask {
-            let at = if has_board {
-                left + words + between
-            } else {
-                left - Button::AIR
-            };
-            let corner = pos2(at, y - size::TOUCH / 2.0);
-            let rect = Rect::from_min_size(corner, vec2(wide, size::TOUCH));
-            if button.at(ui, rect).clicked() {
-                self.ask_for_a_sound();
-            }
-            return Rangef::new(left, rect.right() - Button::AIR);
         }
         Rangef::new(left, left + words)
     }
@@ -129,6 +107,20 @@ impl Shell {
             let size = button.size(ui);
             Rect::from_min_size(pos2(right - size.x, y - size.y / 2.0), size)
         };
+        let asking = state.ask.is_some() && !state.session;
+        let roadie = Button::new("Roadie")
+            .icon(Icon::Speech)
+            .second()
+            .open(asking);
+        let at = place(&roadie, right);
+        if roadie.at(ui, at).clicked() {
+            if asking {
+                close_ask(studio, state);
+            } else {
+                open_roadie(state);
+            }
+        }
+        let right = at.left() - size::GAP - Button::AIR;
         let people = studio.jam().is_live().then(|| studio.jam().people());
         let label = people.map_or("Session".to_string(), |n| format!("Session  {n}"));
         let says = people.map_or("Session".to_string(), |n| {

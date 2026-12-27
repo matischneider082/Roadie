@@ -153,6 +153,30 @@ const drawings = {
       <circle cx="9.2" cy="14.8" r="1.2" />
     </>
   ),
+  violin: (
+    <>
+      <path d="M12 9.5c-2.2 0-3.5 1-3.5 2.5 0 1.2 1 1.4 1 2.2s-1.8 1.3-1.8 3.2c0 2 1.7 3.1 4.3 3.1s4.3-1.1 4.3-3.1c0-1.9-1.8-2.4-1.8-3.2s1-1 1-2.2c0-1.5-1.3-2.5-3.5-2.5z" />
+      <path d="M12 17.5V3M9.8 5h4.4" />
+    </>
+  ),
+  trumpet: (
+    <>
+      <path d="M3 10.5h11.5c2.6 0 4.7-1.4 6-3.5v8c-1.3-2.6-3.4-4.5-6-4.5" />
+      <path d="M6 10.5v3.5a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2v-3.5M8.5 10.5v-4M10.5 10.5v-4M12.5 10.5v-4" />
+    </>
+  ),
+  saxophone: (
+    <>
+      <path d="m4 6.5 3-1.8c1.4-.7 2.5 0 2.5 1.6v9.9a3.6 3.6 0 0 0 7.2 0V13c0-1.5.8-2.7 2.3-3.5h-5.5" />
+      <path d="M12.5 13v.1M12.5 16v.1" />
+    </>
+  ),
+  flute: (
+    <>
+      <path d="m3.2 8.3 1.2-2.1 16.4 9.5-1.2 2.1z" />
+      <path d="M7.6 9.5v.1M12.4 12.2v.1M15.2 13.8v.1" />
+    </>
+  ),
   keys: (
     <>
       <rect x="3.5" y="5" width="17" height="14" rx="1.5" />
@@ -229,8 +253,24 @@ const drawings = {
       <path d="M4 14v4.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V14" />
     </>
   ),
-  /** Put with your own things. */
+  /** Keep with your own things. */
   keep: <path d="M7 4h10v16l-5-4.2L7 20z" />,
+  /** Stacked speaker cabinet symbol for the showroom picker. */
+  layers: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <circle cx="9.5" cy="9.5" r="2" />
+      <circle cx="14.5" cy="9.5" r="2" />
+      <circle cx="9.5" cy="14.5" r="2" />
+      <circle cx="14.5" cy="14.5" r="2" />
+    </>
+  ),
+  /** Effects pedal sparkle symbol for the showroom picker. */
+  sparkle: (
+    <>
+      <path d="M12 3.5 14.3 9.7 20.5 12l-6.2 2.3L12 20.5l-2.3-6.2L3.5 12l6.2-2.3z" />
+    </>
+  ),
   warning: (
     <>
       <path d="M12 4 2.8 19.5h18.4z" />

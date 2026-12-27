@@ -1,0 +1,10 @@
+[package]
+name = "rh-practice-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nanomp3 = { version = "0.2", default-features = false, features = ["alloc"] }
+rustfft = { version = "6.4", default-features = false }

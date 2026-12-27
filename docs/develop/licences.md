@@ -1,6 +1,6 @@
 # Licences and recordings
 
-The code is under the [PolyForm Noncommercial License 1.0.0](../../LICENSE). Everybody may use, change and pass it on for purposes that are not commercial, with the licence and its "Required Notice". An additional permission at its top lets everybody sell the music they make with Roadie. By sending in a change you agree that it is passed on under the same licence.
+Roadie's code is under the [MIT License](../../LICENSE), which allows commercial use. Include the copyright and permission notices in all copies or substantial portions of the software. Your own [contributions](../../CONTRIBUTING.md#licence) use the same licence. Third-party software, fonts and recordings keep [their own licences](../../THIRD_PARTY.md).
 
 This page is practical advice, not legal advice.
 

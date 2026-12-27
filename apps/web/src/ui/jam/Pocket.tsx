@@ -32,7 +32,7 @@ export function Pocket({ jam }: { jam: Jam }) {
           </>
         )}
       </div>
-      {jam.rights === 'listen' ? <Listening jam={jam} /> : <Surface />}
+      {jam.rights === 'listen' ? <Listening jam={jam} /> : <Surface hasLessons={false} />}
       <Notice beside={null} />
     </div>
   );

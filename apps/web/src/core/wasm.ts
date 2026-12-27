@@ -53,6 +53,7 @@ export interface CoreExports {
   rh_session_live_apply(session: number, len: number): number;
   rh_session_transport(session: number): number;
   rh_session_dispatch(session: number, len: number): number;
+  rh_session_roadie(session: number, run: number, ready: number, len: number): number;
   rh_session_events(session: number, len: number): number;
   rh_session_status(session: number, len: number): number;
   rh_session_full_sync(session: number): number;
@@ -69,6 +70,9 @@ export interface CoreExports {
   rh_preview_touch(): number;
   rh_catalog(): number;
   rh_chord_name(len: number): number;
+  rh_styles(): number;
+  rh_understand(len: number): number;
+  rh_compose(len: number): number;
   rh_lesson(len: number): number;
   rh_practice(len: number): number;
   rh_place_on_neck(session: number, key: number, nearFret: number): number;

@@ -1,4 +1,4 @@
-//! Choosing a sound: its name in large letters, arrows to step, and every sound one tap away.
+//! Choosing a sound: its patch display, arrows to step, and every sound one tap away.
 
 use super::{tiles, Layout, Play};
 use crate::{
@@ -191,10 +191,29 @@ impl Play {
         } else {
             &look.names
         };
-        let room = right - track_room - left - 16.0;
-        let base = pos2(left, place.base);
-        let name = track.patch.name.as_str();
-        headline(painter, base, name, sizes, room, theme::IVORY);
+        let end = right - track_room;
+        let fold_at = square(pos2(end - 24.0, place.arrows), size::TOUCH);
+        super::fold(ui, studio, super::Folded::Sounds, fold_at);
+        let screen = Rect::from_min_max(
+            pos2(left, place.base - 56.0),
+            pos2((fold_at.left() - 8.0).min(left + 480.0), place.base),
+        );
+        painter.rect_filled(screen, 6, theme::LOW);
+        painter.rect_stroke(
+            screen,
+            6,
+            (1.0, theme::HAIR),
+            eframe::egui::StrokeKind::Inside,
+        );
+        let base = pos2(left + 14.0, place.arrows + 12.0);
+        headline(
+            painter,
+            base,
+            &track.patch.name,
+            sizes,
+            screen.width() - 28.0,
+            theme::LAMP,
+        );
         let menu = if place.track_beside {
             pos2(right - 8.0, place.arrows)
         } else {

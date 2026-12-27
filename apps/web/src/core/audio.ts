@@ -25,7 +25,7 @@ export interface AudioHandlers {
   /** A new engine is listening and knows nothing yet. */
   ready(): void;
   /** `at` is when the position in `status` is due, in `AudioContext` time. */
-  tick(events: Bytes | null, status: Float64Array<ArrayBuffer> | null, at: number): void;
+  tick(events: Bytes | null, status: Float64Array<ArrayBuffer> | null, at: number, origin?: number): void;
   /** The engine is gone, with its notes and transport. Another may follow. */
   lost(): void;
   change(state: AudioState): void;
@@ -52,6 +52,9 @@ const SETTLE_MS = 3000;
 
 /** An event that says it happened longer ago than this is from another clock. */
 const OLDEST_EVENT_MS = 1000;
+
+/** Clocks are rounded, but no sound was heard later than now by more than this. */
+const FUTURE_MS = 50;
 
 const START_TIMEOUT_MS = 10_000;
 const RESUME_TIMEOUT_MS = 3000;
@@ -89,6 +92,24 @@ export class AudioHost {
   #module: WebAssembly.Module;
   #handlers: AudioHandlers;
   #live: Live | null = null;
+
+  /** Use the same clock for a practice backing and notes played in the worklet. */
+  get playbackContext(): AudioContext | null { return this.#live?.context ?? null; }
+
+  /** A parallel output tap. Never opens an input device or disturbs the speakers. */
+  captureMix() {
+    const live = this.#live;
+    if (!live || live.context.state !== 'running') throw new Error('Start sound before recording a video.');
+    const tap = live.context.createMediaStreamDestination();
+    live.node.connect(tap);
+    return {
+      stream: tap.stream,
+      close: () => {
+        if (this.#live === live) live.node.disconnect(tap);
+        tap.stream.getTracks().forEach((track) => track.stop());
+      },
+    };
+  }
   #opening: Promise<void> | null = null;
   #restarts: number[] = [];
   #latencyStep = Number(sessionStorage.getItem(LATENCY_KEY)) || 0;
@@ -134,6 +155,11 @@ export class AudioHost {
     if (fencesMidi(answer)) midi?.portMessage();
   }
 
+  /** Use the same smoothed speaker clock for moving practice cues and timestamping input. */
+  practiceTime(): number {
+    return this.#live?.context.state === 'running' ? (this.#heardAt(performance.now()) ?? 0) : 0;
+  }
+
   /** The `AudioContext` time whose sound left the speaker at this moment by `performance.now()`. */
   #heardAt(moment: number): number | null {
     const start = this.#speaker.heardAt(0);
@@ -147,9 +173,14 @@ export class AudioHost {
   heardNow(): { context: number; now: number } | null {
     const context = this.#live?.context;
     if (context?.state !== 'running') return null;
-    const { contextTime, performanceTime } = context.getOutputTimestamp?.() ?? {};
-    if (contextTime && performanceTime) return { context: contextTime, now: performanceTime };
-    return { context: context.currentTime - latencyOf(context) / 1000, now: performance.now() };
+    const now = performance.now();
+    if (!avoidsPulseOutputQuery()) {
+      const { contextTime, performanceTime } = context.getOutputTimestamp?.() ?? {};
+      // It is about sound that has been heard. In WebKit on Linux it lies in the future, by more every second.
+      const canBe = performanceTime && performanceTime - now < FUTURE_MS;
+      if (contextTime && canBe) return { context: contextTime, now: performanceTime };
+    }
+    return { context: context.currentTime - latencyOf(context) / 1000, now };
   }
 
   dispose(): void {
@@ -249,7 +280,7 @@ export class AudioHost {
 
   #tick(tick: Extract<FromEngine, { type: 'tick' }>): void {
     this.#speaker.read(this.heardNow());
-    this.#handlers.tick(tick.events, tick.status, tick.at);
+    this.#handlers.tick(tick.events, tick.status, tick.at, tick.origin);
     if (tick.status) this.send({ type: 'recycle', status: tick.status }, [tick.status.buffer]);
   }
 
@@ -296,11 +327,12 @@ export class AudioHost {
 
   /**
    * Browsers allow sound from the moment a finger leaves the screen, not when it lands. When that
-   * landing is what started the audio, this is where it gets going.
+   * landing is what started the audio, this is where it gets going. An iPhone calls it interrupted and not
+   * suspended after a call.
    */
   #onGesture = (): void => {
     const live = this.#live;
-    if (live && live.context.state === 'suspended') void live.context.resume();
+    if (live && !['running', 'closed'].includes(live.context.state)) live.context.resume().catch(() => {});
   };
 
   /** The headphones we asked for may just have been plugged in. The browser moves a living context itself. */
@@ -370,8 +402,18 @@ export function momentOfEvent(timeStamp?: number): number {
   return at > 0 && at <= now && now - at < OLDEST_EVENT_MS ? at : now;
 }
 
+/**
+ * In Firefox on Linux, asking PulseAudio when sound leaves the speaker (`getOutputTimestamp` or
+ * `outputLatency`) can deadlock its AudioIPC and mainloop threads and freeze the tab.
+ */
+function avoidsPulseOutputQuery(): boolean {
+  const agent = typeof navigator === 'object' ? navigator.userAgent : '';
+  return /\bLinux\b/i.test(agent) && !/\bAndroid\b/i.test(agent) && /\bFirefox\//i.test(agent);
+}
+
 function latencyOf(context: AudioContext): number {
-  return ((context.baseLatency || 0) + (context.outputLatency || 0)) * 1000;
+  const output = avoidsPulseOutputQuery() ? 0 : context.outputLatency || 0;
+  return ((context.baseLatency || 0) + output) * 1000;
 }
 
 function within<T>(ms: number, promise: Promise<T>): Promise<T> {

@@ -13,6 +13,15 @@ pub fn flush(x: f32) -> f32 {
     }
 }
 
+/// Normalize an invalid or out-of-range sample rate off-thread to 48 kHz.
+pub fn valid_rate(sample_rate: f32) -> f32 {
+    if sample_rate.is_finite() && (8_000.0..=192_000.0).contains(&sample_rate) {
+        sample_rate
+    } else {
+        48_000.0
+    }
+}
+
 /// Zero for anything that would poison a feedback loop: NaN, infinity and absurd levels.
 #[inline]
 pub fn sane(x: f32) -> f32 {
@@ -157,7 +166,11 @@ impl Glide {
     pub fn new(from: f32, to: f32, frames: usize) -> Self {
         Self {
             from,
-            step: (to - from) / frames as f32,
+            step: if frames == 0 {
+                0.0
+            } else {
+                (to - from) / frames as f32
+            },
         }
     }
     #[inline]
@@ -169,6 +182,11 @@ impl Glide {
 /// Value of a row of evenly spaced readings at `share` of its length, 0..=1.
 #[inline]
 pub fn between_steps(row: &[f32], share: f32) -> f32 {
+    let share = if share.is_finite() {
+        share.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     let at = share * (row.len() - 1) as f32;
     let i = (at as usize).min(row.len() - 2);
     row[i] + (row[i + 1] - row[i]) * (at - i as f32)
@@ -362,6 +380,16 @@ impl Edge {
         Self { last: [idle; 2] }
     }
 
+    /// Anti-aliased `firm` clipping across two interleaved stereo subframes (2x oversampling).
+    #[inline]
+    pub fn bend_four(&mut self, x: &mut Four) {
+        let was = [self.last[0], self.last[1], x[0], x[1]];
+        self.last = [x[2], x[3]];
+        for (x, was) in x.iter_mut().zip(was) {
+            *x = Self::between(was, *x);
+        }
+    }
+
     #[inline]
     pub fn bend(&mut self, x: &mut Eight) {
         let mut was = [0.0; 8];
@@ -426,7 +454,7 @@ impl Gate {
     }
 
     pub fn clear(&mut self) {
-        (self.fast, self.slow, self.gain) = (0.0, 0.0, 0.0);
+        (self.fast, self.slow, self.age, self.gain) = (0.0, 0.0, 0, 0.0);
     }
 
     /// Gain for the next `n` frames, whose loudest sample is `peak`. `tight` is 0..=1: how firmly it
@@ -435,7 +463,8 @@ impl Gate {
     #[inline]
     pub fn next(&mut self, peak: f32, tight: f32, n: usize) -> Glide {
         self.fast = flush(peak.max(self.fast * (1.0 - self.fast_down[n])));
-        self.age += n;
+        // Saturate age so multi-hour sessions never wrap the hold counter.
+        self.age = self.age.saturating_add(n);
         if self.fast >= self.slow {
             (self.slow, self.age) = (self.fast, 0);
         } else if self.age > self.hold {
@@ -650,5 +679,50 @@ mod tests {
             f.low(0.0, 0.01);
         });
         assert_eq!(f.z, 0.0);
+    }
+
+    // Verify 2x Edge::bend_four matches 4x Edge::bend on the same chronological stereo stream.
+    #[test]
+    fn edge_bend_four_matches_chronological_eight() {
+        let mut four_edge = Edge::at(0.35);
+        let mut eight_edge = Edge::at(0.35);
+        for i in 0..500 {
+            let s = |k: usize| {
+                let t = (4 * i + k) as f32;
+                [
+                    2.5 * (t * 0.017).sin() + 0.35,
+                    -1.9 * (t * 0.029).cos() + 0.35,
+                ]
+            };
+            let [p0, p1, p2, p3] = [s(0), s(1), s(2), s(3)];
+            let mut a: Four = [p0[0], p0[1], p1[0], p1[1]];
+            let mut b: Four = [p2[0], p2[1], p3[0], p3[1]];
+            let mut all: Eight = [p0[0], p0[1], p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]];
+            four_edge.bend_four(&mut a);
+            four_edge.bend_four(&mut b);
+            eight_edge.bend(&mut all);
+            assert_eq!(a, [all[0], all[1], all[2], all[3]]);
+            assert_eq!(b, [all[4], all[5], all[6], all[7]]);
+        }
+        // Zero input at nonzero idle bias stays exact zero after subtracting firm(idle).
+        let mut idle = Edge::at(-0.78);
+        let mut x: Four = [-0.78; 4];
+        idle.bend_four(&mut x);
+        for v in x {
+            assert_eq!(v - firm(-0.78), 0.0);
+        }
+    }
+
+    // Verify Gate::next saturates age without wrapping and Gate::clear resets age.
+    #[test]
+    fn gate_age_saturates_and_clears() {
+        let mut gate = Gate::new(48_000.0);
+        // Prime slow peak above zero so subsequent silent frames advance and saturate age.
+        let _ = gate.next(0.5, 0.5, PART);
+        gate.age = usize::MAX - 2;
+        let _ = gate.next(0.0, 0.5, PART);
+        assert_eq!(gate.age, usize::MAX);
+        gate.clear();
+        assert_eq!(gate.age, 0);
     }
 }

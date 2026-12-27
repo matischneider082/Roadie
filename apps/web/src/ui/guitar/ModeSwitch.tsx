@@ -2,22 +2,24 @@ import type { GuitarMode, ModeSetting } from '../../core/model';
 import { SWITCH_NAMES } from '../frame/guitarStatus';
 import { useStatus } from '../frame/useStatus';
 
+/** Ordered MIDI channel modes matching single-channel keyboards, multi-channel strings, and MPE. */
 const POSITIONS: readonly GuitarMode[] = ['single', 'multi', 'mpe'];
 
+/** Plain descriptions for each MIDI channel mode covering both keyboards and MIDI guitars. */
 const EXPLAINED: Record<GuitarMode, string> = {
-  single: 'I: all strings together. For simple parts; bends move every note at once.',
-  multi: 'II: every string on its own, with bends up to a whole step.',
-  mpe: 'III: every string on its own, with wide bends and the way each string rings. Best with this app.',
+  single: 'I (Single channel): for MIDI keyboards and simple guitar parts; bends move every note at once.',
+  multi: 'II (Multi-channel): every string on its own channel, with bends up to a whole step.',
+  mpe: 'III (MPE): per-note expression with wide bends and string sustain. Best for MIDI guitars and MPE controllers.',
 };
 
-/** Drawn like the three-way switch on the guitar. Auto listens for where the real one is. */
+/** Three-position hardware mode selector with Auto detection for keyboards and MIDI guitars. */
 export function ModeSwitch({ mode, onChange }: { mode: ModeSetting; onChange: (mode: ModeSetting) => void }) {
   const heard = useStatus((status) => (status.modeKnown ? status.mode : 'none'));
   const position = mode === 'auto' ? heard : mode;
   const at = POSITIONS.indexOf(position as GuitarMode);
   return (
     <>
-      <div className="mode-switch" role="radiogroup" aria-label="Switch on the guitar">
+      <div className="mode-switch" role="radiogroup" aria-label="MIDI channel mode">
         <button type="button" role="radio" className="mode-auto" aria-checked={mode === 'auto'} onClick={() => onChange('auto')}>
           Auto
         </button>
@@ -34,7 +36,7 @@ export function ModeSwitch({ mode, onChange }: { mode: ModeSetting; onChange: (m
       <p className="explain">
         {at >= 0
           ? EXPLAINED[POSITIONS[at]!]
-          : 'Auto finds the position as soon as you play. Set the switch on the guitar to III for the best result.'}
+          : 'Auto detects your keyboard or MIDI guitar as soon as you play. Choose MPE (III) for expressive MIDI guitars.'}
       </p>
     </>
   );

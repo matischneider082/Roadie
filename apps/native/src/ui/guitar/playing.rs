@@ -1,4 +1,4 @@
-//! How the guitar's notes are read: tuning, capo, clean-up, feel, bends and the order of its strings.
+//! How notes and strings are read: tuning, capo, clean-up, velocity feel, bends and string mapping.
 
 use super::{choice, set, setup::tuner_button};
 use crate::{
@@ -60,7 +60,7 @@ pub fn show(ui: &mut Ui, studio: &mut Studio) -> bool {
         (
             Cleanup::Off,
             "Off",
-            "You hear everything the guitar sends, stray notes too.",
+            "You hear everything your controller sends, stray notes too.",
         ),
         (
             Cleanup::Light,
@@ -87,11 +87,11 @@ pub fn show(ui: &mut Ui, studio: &mut Studio) -> bool {
         (
             PickFeel::Auto,
             "Automatic",
-            "Learns how hard you pick, and gives you the whole range from soft to loud.",
+            "Learns how hard you play, and gives you the whole range from soft to loud.",
         ),
-        (PickFeel::Soft, "Soft", "Light picking still speaks up."),
+        (PickFeel::Soft, "Soft", "Light playing still speaks up."),
         (PickFeel::Natural, "Natural", "As hard as you play it."),
-        (PickFeel::Firm, "Firm", "Loud notes need a firm pick."),
+        (PickFeel::Firm, "Firm", "Loud notes need a firm touch."),
         (PickFeel::Even, "Even", "Every note is equally loud."),
     ];
     if let Some(feel) = choice(ui, "feel", &options, config.feel) {
@@ -100,7 +100,7 @@ pub fn show(ui: &mut Ui, studio: &mut Studio) -> bool {
     if let Some(envelope) = switch(
         ui,
         "Notes follow the string",
-        "They swell and fade the way your strings ring. Needs mode III.",
+        "Notes swell and fade with each string in MPE mode (III).",
         config.envelope,
     ) {
         set(studio, |c| c.envelope = envelope);
@@ -109,7 +109,7 @@ pub fn show(ui: &mut Ui, studio: &mut Studio) -> bool {
     form::heading(ui, "Bends", false);
     let about = "How many frets a full bend covers. Change it only if bends sound out of tune.";
     let options = [
-        (None, "Automatic", "Set by your guitar."),
+        (None, "Automatic", "Set by your controller."),
         (Some(2.0), "2", about),
         (Some(12.0), "12", about),
         (Some(24.0), "24", about),
@@ -122,9 +122,9 @@ pub fn show(ui: &mut Ui, studio: &mut Studio) -> bool {
     form::heading(ui, "String order", false);
     let status = studio.status();
     let found = match (status.mode_known, status.high_first) {
-        (false, _) => "Found out by itself as soon as you play.",
-        (true, true) => "Found out by itself: your guitar counts from the high string.",
-        (true, false) => "Found out by itself: your guitar counts from the low string.",
+        (false, _) => "Detected automatically as soon as you play.",
+        (true, true) => "Detected automatically: your guitar counts from the high string.",
+        (true, false) => "Detected automatically: your guitar counts from the low string.",
     };
     let about = "Change it only if the strings light up the wrong way round.";
     let options = [
@@ -148,7 +148,7 @@ pub fn show(ui: &mut Ui, studio: &mut Studio) -> bool {
     }
     form::note(
         ui,
-        "Matters in modes I and II only. Leave it at 1 for a Jamstik.",
+        "Used in modes I and II when your controller does not start on channel 1.",
     );
     to_tuner
 }
@@ -159,7 +159,7 @@ fn stepper_place(row: Rect) -> Rect {
     Rect::from_min_size(row.min - vec2(before, 0.0), vec2(300.0, row.height()))
 }
 
-/// Each string by itself, the low E on the left as when you look down at the guitar.
+/// Individual open-string pitch controls, ordered from low E on the left to high e on the right.
 fn strings(ui: &mut Ui, tuning: [u8; STRINGS]) -> Option<[u8; STRINGS]> {
     const RANGE: std::ops::RangeInclusive<u8> = 28..=76;
     let row = form::row(ui, 156.0);

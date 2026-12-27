@@ -4,6 +4,10 @@
 //! a language model, and nothing is drawn from a studio that has already moved on.
 
 use crate::{
+    host::{
+        llm::BridgeSnapshot,
+        signin::{AccountStatus, SignInFlow, SubscriptionChoice, SubscriptionProvider},
+    },
     studio::{
         ai::{about, Designing, Lookup},
         Studio,
@@ -39,6 +43,12 @@ pub struct Seen<'a> {
     pub uses_sign_in: bool,
     pub test: &'a Lookup<String>,
     pub models: &'a Lookup<Vec<ModelInfo>>,
+    pub subscription: Option<&'a SubscriptionChoice>,
+    pub accounts: &'a [AccountStatus],
+    pub flows: &'a [SignInFlow],
+    pub bridge: &'a BridgeSnapshot,
+    pub bridge_enabled: bool,
+    pub signout_note: Option<&'a str>,
     pub apps: Apps<'a>,
 }
 
@@ -117,6 +127,7 @@ pub fn look<R>(
             .clone()
             .unwrap_or_else(|| Service::of(Provider::Claude));
         let kept = |turn, idea| s.kept.contains(&(turn, idea));
+        let empty_bridge = BridgeSnapshot::default();
         let seen = Seen {
             state: &s.state,
             turns: &s.turns,
@@ -134,6 +145,12 @@ pub fn look<R>(
             uses_sign_in: s.uses_sign_in,
             test: &s.test,
             models: &s.models,
+            subscription: None,
+            accounts: &[],
+            flows: &[],
+            bridge: &empty_bridge,
+            bridge_enabled: false,
+            signout_note: None,
             apps: Apps {
                 allowed: s.allowed,
                 failed: s.failed.as_deref(),
@@ -148,6 +165,8 @@ pub fn look<R>(
     let uses_sign_in = service.provider == Provider::Claude && studio.ai_uses_sign_in();
     let ready = studio.ai_is_set_up();
     let has_key = studio.ai_has_key(service.provider);
+    let bridge_enabled = studio.ai_bridge_enabled();
+    let subscription = studio.ai_subscription();
     let studio = &*studio;
     let (ai, agents) = (studio.ai(), studio.agents());
     let kept = |turn, idea| ai.is_kept(turn, idea);
@@ -169,6 +188,12 @@ pub fn look<R>(
         uses_sign_in,
         test: ai.test(),
         models: ai.models(),
+        subscription,
+        accounts: ai.accounts(),
+        flows: ai.flows(),
+        bridge: ai.bridge(),
+        bridge_enabled,
+        signout_note: ai.signout_note(),
         apps: Apps {
             allowed: studio.agents_allowed(),
             failed: match agents.state() {
@@ -211,6 +236,21 @@ pub enum Deed {
     Test,
     LookForModels,
     Allow(bool),
+    RefreshAccounts,
+    StartSubSignIn(SubscriptionProvider),
+    CancelSubSignIn(SubscriptionProvider),
+    SubSignOut(SubscriptionProvider),
+    UseSubscription(Option<(SubscriptionProvider, String)>),
+    SubModel(String),
+    BridgeToggle(bool),
+    BridgeRefresh,
+    BridgeDecide {
+        pair_id: String,
+        approve: bool,
+        remember: bool,
+    },
+    BridgeRevoke(String),
+    ConnectMcp(PathBuf, String),
     /// Open a web page in the browser.
     Page(String),
     ShowFile(PathBuf),

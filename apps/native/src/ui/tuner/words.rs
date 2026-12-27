@@ -16,6 +16,7 @@ pub enum Offer {
 }
 
 impl Offer {
+    /// Button caption for a recovery action when the tuner cannot hear a pitch.
     pub fn label(self) -> &'static str {
         match self {
             Self::UseMicrophone => "Use a microphone",
@@ -27,6 +28,7 @@ impl Offer {
     }
 }
 
+/// Primary instruction, optional detail, and recovery actions for the tuner display.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Words {
     /// The note is shown, and the line beside it. Otherwise the line stands alone in the middle.
@@ -40,6 +42,7 @@ pub struct Words {
 }
 
 impl Words {
+    /// Build a centered message screen without a target note.
     fn page(line: &str, detail: impl Into<String>, offers: &[Offer]) -> Self {
         Self {
             note: false,
@@ -50,6 +53,7 @@ impl Words {
         }
     }
 
+    /// Build a tuning instruction shown beside the active target note.
     fn about_note(line: &str, detail: impl Into<String>) -> Self {
         Self {
             note: true,
@@ -64,6 +68,7 @@ impl Words {
 /// While a song plays, the microphone hears that as well.
 pub const QUIET_PLEASE: &str = "Stop the song, so that the microphone only hears your guitar.";
 
+/// Choose the tuner headline, detail text, and recovery buttons for the current reading.
 pub fn say(reading: &Reading, ears: &Ears, choice: Choice) -> Words {
     if reading.state != State::Waiting {
         return Words::about_note(instruction(reading), detail(reading.hint));
@@ -72,7 +77,7 @@ pub fn say(reading: &Reading, ears: &Ears, choice: Choice) -> Words {
         Ears::NoGuitar => {
             return Words::page(
                 "Plug in your guitar",
-                "Connect the USB-C cable, or let the tuner listen through a microphone.",
+                "Connect your MIDI guitar over USB, or let the tuner listen through a microphone.",
                 &[Offer::UseMicrophone],
             )
         }
@@ -113,7 +118,7 @@ pub fn say(reading: &Reading, ears: &Ears, choice: Choice) -> Words {
         Hint::NoPitch => {
             return Words::page(
                 "The guitar does not send its pitch",
-                "Turn on Pitch Bend Send in the Jamstik app, or use a microphone.",
+                "Turn on pitch bend on your MIDI guitar (Pitch Bend Send in Jamstik Creator), or use a microphone.",
                 &[Offer::UseMicrophone],
             )
         }
@@ -163,6 +168,7 @@ fn instruction(reading: &Reading) -> &'static str {
     }
 }
 
+/// Explain why the heard note did not match the expected open string.
 fn detail(hint: Hint) -> String {
     match hint {
         Hint::Fretted(fret) => format!("That sounds like fret {fret}."),
@@ -231,6 +237,7 @@ pub const TUNINGS: [([u8; STRINGS], &str); 5] = [
     ([62, 59, 55, 50, 43, 38], "Open G"),
 ];
 
+/// Return the preset name for six open-string MIDI pitches, or "Own tuning".
 pub fn tuning(open: [u8; STRINGS]) -> &'static str {
     let known = TUNINGS.iter().find(|(keys, _)| *keys == open);
     known.map_or("Own tuning", |(_, name)| name)

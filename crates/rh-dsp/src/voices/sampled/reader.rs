@@ -17,6 +17,9 @@ const HALF: usize = TAPS / 2;
 const PHASES: usize = 256;
 /// Speeds up to three octaves have a kernel of their own.
 const BANDS: usize = 37;
+/// Above the highest kernel speed, fade out so unattenuated frequencies cannot fold back.
+const ALIAS_START: f32 = 8.0;
+const ALIAS_END: f32 = 16.0;
 /// Shape of the Kaiser window: false tones end up about 75 dB down.
 const BETA: f64 = 7.4;
 /// Cut-off as a share of the sample rate. Slightly below one half, so that images of the very top
@@ -201,20 +204,29 @@ impl Reader {
             None => ([0, count], false),
         };
         let round = if loops { end - start } else { 0 };
+        let fading = self.kernel == (BANDS - 1) as u8;
         for i in 0..frames {
-            let at = self.frame();
-            // Past the first round, what comes before the loop's start is the loop's end.
-            let low = if self.turned { start } else { 0 };
-            let row = blend(kernel, self.at as u32);
-            let near = at + 1 < low + HALF || at + HALF >= end;
-            let value = sides.map(|side| {
-                let window = side.get((at + 1).wrapping_sub(HALF)..);
-                match window.and_then(|w| w.first_chunk()) {
-                    Some(window) if !near => dot(window, &row),
-                    _ => dot(&gather(side, at, [low, end, round]), &row),
-                }
-            });
-            put(i, value.map(|x| x * gain.now));
+            let fade = if fading {
+                let speed = self.step as f32 * (1.0 / ONE as f32);
+                ((ALIAS_END - speed) / (ALIAS_END - ALIAS_START)).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            if fade > 0.0 {
+                let at = self.frame();
+                // Past the first round, what comes before the loop's start is the loop's end.
+                let low = if self.turned { start } else { 0 };
+                let row = blend(kernel, self.at as u32);
+                let near = at + 1 < low + HALF || at + HALF >= end;
+                let value = sides.map(|side| {
+                    let window = side.get((at + 1).wrapping_sub(HALF)..);
+                    match window.and_then(|w| w.first_chunk()) {
+                        Some(window) if !near => dot(window, &row),
+                        _ => dot(&gather(side, at, [low, end, round]), &row),
+                    }
+                });
+                put(i, value.map(|x| x * gain.now * fade));
+            }
             gain.now += gain.step;
             self.at += self.step;
             self.step = self.step.wrapping_add_signed(self.change);
@@ -323,5 +335,48 @@ impl Reader {
         }
         let mean = wave.iter().sum::<f32>() / CYCLE as f32;
         (wave.map(|x| x - mean), period)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Render `frames` of a constant full-scale zone at `semitones` above its root.
+    fn peak_at(semitones: f32) -> f32 {
+        let len = 4096;
+        let zone = Zone {
+            keys: [0, 127],
+            root: 60.0,
+            sample_rate: 48_000.0,
+            channels: 1,
+            frames: vec![16_384; len].into(),
+            looped: Some([0, len as u32]),
+            ..Zone::default()
+        };
+        let step = Reader::speed(&zone, 60.0 + semitones, 48_000.0);
+        let mut reader = Reader::start(0, &zone, 0.01, step);
+        let mut out = [0.0f32; 128];
+        let ramp = Ramp {
+            now: 1.0,
+            step: 0.0,
+        };
+        reader.add(&zone, ramp, &mut out, None);
+        out.iter().fold(0.0f32, |m, v| m.max(v.abs()))
+    }
+
+    #[test]
+    fn fades_out_between_eight_and_sixteen_times_speed() {
+        let full = peak_at(36.0);
+        let mid = peak_at(12.0 * 12.0f32.log2());
+        let muted = peak_at(48.0);
+        let beyond = peak_at(60.0);
+        assert!(full > 0.4, "8x should stay full: {full}");
+        assert!(
+            (mid - 0.5 * full).abs() < 0.05,
+            "12x should be ~half: {mid} vs {full}"
+        );
+        assert_eq!(muted, 0.0, "16x should be muted");
+        assert_eq!(beyond, 0.0, "above 16x should be muted");
     }
 }

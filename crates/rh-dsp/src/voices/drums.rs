@@ -359,7 +359,9 @@ impl<'a> Kitchen<'a> {
         let step = 2.0 * hz * self.tune / self.sr;
         let last = self.hit.hisses.iter_mut().rev().find(|h| h.env.level > 0.0);
         if let Some(hiss) = last {
-            (hiss.chatter, hiss.step) = (depth, step);
+            // Keep the snare-wire chatter decay independent of sample rate (~69 ms time constant).
+            (hiss.chatter, hiss.step, hiss.chatter_decay) =
+                (depth, step, (-1.0 / (0.069 * self.sr)).exp());
         }
     }
 
@@ -956,6 +958,7 @@ struct Hiss {
     wait: usize,
     /// How much the noise comes and goes with the head under it, 0..1, and how often.
     chatter: f32,
+    chatter_decay: f32,
     step: f32,
     phase: f32,
 }
@@ -984,7 +987,7 @@ impl Hiss {
                 self.phase -= self.phase.floor();
                 // Slaps back quickly, lifts off slowly; settles as the head comes to rest.
                 e *= 1.0 + self.chatter * (0.9 - 1.8 * self.phase);
-                self.chatter *= 0.999_7;
+                self.chatter *= self.chatter_decay;
             }
             let centre = rng.bipolar();
             let side = rng.bipolar() * self.width;

@@ -78,8 +78,9 @@ fn models(ids: &[(&str, &str)]) -> Lookup<Vec<ModelInfo>> {
 }
 
 /// Every state there is: its name, and the page it belongs to.
-pub const STATES: [(&str, AskPage); 28] = [
+pub const STATES: [(&str, AskPage); 29] = [
     ("new", AskPage::Ask),
+    ("roadie", AskPage::Roadie),
     ("noTrack", AskPage::Ask),
     ("typing", AskPage::Ask),
     ("waiting", AskPage::Ask),
@@ -120,8 +121,10 @@ impl Staged {
             ..Self::default()
         };
         match page {
+            AskPage::Roadie => {}
             AskPage::Ask => s.conversation(name),
             AskPage::Services => (s.ready, s.has_key) = (name == "inUse", name == "inUse"),
+            AskPage::SignIn => {}
             AskPage::Service => s.one_service(name),
             AskPage::Models => s.list(name),
             AskPage::Apps => s.apps(name),

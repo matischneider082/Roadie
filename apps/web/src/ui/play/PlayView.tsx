@@ -4,9 +4,11 @@ import type { Track } from '../../core/model';
 import { Pedalboard } from '../board/Pedalboard';
 import { playShows } from '../board/pedals';
 import { Button } from '../controls';
-import { surface } from '../frame/state';
+import { folded, surface } from '../frame/state';
+import { useIsPhone } from '../mobile/viewport';
 import { Learn } from './Learn';
 import { Macros } from './Macros';
+import { PhonePlay } from './PhonePlay';
 import { PinnedSong } from './PinnedSong';
 import './play.css';
 import { isSearching, pinnedSong, stopPreview } from './songs';
@@ -16,11 +18,13 @@ import { SoundTitle } from './SoundTitle';
 import { Surface } from './Surface';
 import { useSongNames } from './useSongNames';
 
-/** For playing: the sound, its six sliders or its pedalboard, and an instrument to touch. */
+/** For playing: the sound, its six sliders or its pedalboard, and an instrument to touch. On a phone each is a pedal of its own. */
 export function PlayView() {
   const track = useView((view) => view.project.tracks.find((t) => t.id === view.armed));
   const shown = surface.use();
+  const isPhone = useIsPhone();
   useSongNames();
+  if (track && isPhone) return <PhonePlay track={track} />;
   if (track && shown === 'learn') return <Learn />;
   return (
     <div className="play">
@@ -38,19 +42,20 @@ function Sound({ track }: { track: Track }) {
   const shows = playShows.use();
   const pinned = pinnedSong.use();
   const searching = isSearching.use();
+  const closed = folded.use() === 'sounds';
   if (searching) return <SongSearch />;
   return (
-    <div className="sound" data-shows={shows} data-pinned={pinned ? '' : undefined}>
+    <div className="sound" data-folded={closed || undefined} data-shows={shows} data-pinned={pinned ? '' : undefined}>
       {pinned && <PinnedSong pinned={pinned} sound={track.patch} />}
       <SoundTitle track={track} />
-      {shows === 'board' ? (
+      {!closed && (shows === 'board' ? (
         <Pedalboard track={track} />
       ) : (
         <div className="sound-body">
           <SoundPicker track={track} />
           <Macros track={track} />
         </div>
-      )}
+      ))}
     </div>
   );
 }

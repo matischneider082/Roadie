@@ -5,6 +5,8 @@ import type { SavedSong } from '../../core/studio';
 import { Button, IconButton, Row, Sheet, useDraft } from '../controls';
 import { SHORTCUTS } from '../frame/shortcuts';
 import { AboutSounds } from './AboutSounds';
+import { Practice, PracticeControls } from './Practice';
+import { SharedPreset } from './SharedPreset';
 import { savedWhen } from './savedWhen';
 import './songs.css';
 
@@ -15,15 +17,27 @@ const TEMPLATES: readonly { template: Template; name: string; detail: string }[]
 ];
 
 /** Everything about the song as a whole: its name, new ones, saved ones and files. */
-export function SongsSheet({ onClose }: { onClose: () => void }) {
+export function SongsSheet({ onClose, onPlaySong }: { onClose: () => void; onPlaySong: () => void }) {
   return (
     <Sheet title="Song" side="left" onClose={onClose}>
+      <SharedPreset />
+      <section>
+        <Row icon="play" className="song-play-entry" onClick={onPlaySong} detail="Play along with a song from this device">Play a song</Row>
+      </section>
       <SongName />
       <LiveControl />
       <Files onOpened={onClose} />
+      <details className="song-score-import">
+        <summary>Import a score or tab</summary>
+        <Practice onOpened={onClose} />
+      </details>
       <NewSong onDone={onClose} />
       <SavedSongs onOpened={onClose} />
       <Shortcuts />
+      <details className="song-score-import">
+        <summary>Bar and track controls</summary>
+        <PracticeControls />
+      </details>
       <AboutSounds />
     </Sheet>
   );

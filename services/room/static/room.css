@@ -1,0 +1,160 @@
+:root {
+  color-scheme: dark;
+  font: 16px/1.45 system-ui;
+  background: #161a1d;
+  color: #f3eddf;
+  --accent: #ffd384;
+}
+body {
+  margin: auto;
+  max-width: 1200px;
+  padding: 0 4vw 4rem;
+}
+header,
+.row,
+form {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+header {
+  padding: 1.5rem 0;
+  letter-spacing: 0.13em;
+  font-size: 0.78rem;
+}
+strong {
+  font-size: 1.35rem;
+  color: var(--accent);
+}
+a {
+  color: var(--accent);
+}
+header a {
+  margin-left: auto;
+  letter-spacing: 0;
+}
+main {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 20px;
+}
+section {
+  min-width: 0;
+  background: #22282b;
+  border: 1px solid #394247;
+  border-radius: 14px;
+  padding: clamp(16px, 2vw, 30px);
+}
+.ref {
+  grid-column: 1/-1;
+}
+h1,
+h2 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  margin: 0;
+}
+p,
+label {
+  font-size: 0.92rem;
+  color: #c4cdce;
+}
+input,
+button,
+textarea,
+select {
+  font: inherit;
+  padding: 0.6rem;
+  border-radius: 7px;
+  border: 1px solid #596266;
+  background: #161a1d;
+  color: inherit;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+button {
+  background: #354147;
+  cursor: pointer;
+  font-weight: 550;
+}
+button:hover {
+  border-color: var(--accent);
+}
+button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+#join,
+#submit,
+#send,
+button[aria-pressed='true'] {
+  color: #161a1d;
+  background: var(--accent);
+}
+textarea {
+  width: 100%;
+  min-height: 7rem;
+}
+form input {
+  flex: 1;
+  min-width: 130px;
+}
+form,
+.row,
+audio {
+  margin-top: 14px;
+}
+#videos {
+  position: relative;
+}
+#remote {
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: #101416;
+  border-radius: 8px;
+}
+#local {
+  width: 25%;
+  position: absolute;
+  right: 10px;
+  top: 10px;
+}
+[role='log'] {
+  overflow: auto;
+  max-height: 18rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+[role='log'] p {
+  border-left: 2px solid var(--accent);
+  padding-left: 12px;
+  color: #f3eddf;
+}
+#notice,
+#status,
+#problem {
+  color: var(--accent);
+}
+iframe {
+  display: block;
+  border: 0;
+  width: 100%;
+  max-width: 760px;
+  margin-top: 1rem;
+  border-radius: 10px;
+}
+audio {
+  max-width: 100%;
+}
+@media (max-width: 840px) {
+  main {
+    display: block;
+  }
+  section {
+    margin-bottom: 16px;
+  }
+  header span {
+    display: none;
+  }
+}

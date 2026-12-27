@@ -1,0 +1,48 @@
+{
+  "id": "accordion",
+  "name": "Button accordion",
+  "category": "organ",
+  "blurb": "A button accordion with real key-release clicks: warm, reedy and intimate. For folk waltzes, French ballads, indie chords and lively leads.",
+  "author": "Jeff Stauffer, FreePats",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/freepats/button-accordion-HN",
+  "credit": "Button Accordion HN recorded by Jeff Stauffer for FreePats (CC0 1.0), https://github.com/freepats/button-accordion-HN",
+  "sources": [
+    {
+      "github": "freepats/button-accordion-HN",
+      "commit": "d70d16456fd99305d1c24c612b205ab38846eb0f",
+      "files": [
+        "Button Accordion HN *.flac",
+        "rel/Button Accordion HN *_rel.flac"
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "^Button Accordion HN (?<note>[A-G]#?\\d)\\.flac$",
+      "octave": -1
+    },
+    {
+      "files": "^rel/Button Accordion HN (?<note>[A-G]#?\\d)_rel\\.flac$",
+      "part": "release",
+      "octave": -1,
+      "gainDb": -20
+    }
+  ],
+  "sound": {
+    "even": 0.95,
+    "lean": 0.3,
+    "evenTone": 0.45,
+    "held": {
+      "settleSecs": 0.06,
+      "riseSecs": 0.015,
+      "calm": 0.7,
+      "evenPartials": 0.5,
+      "lowCut": 0.65,
+      "loopSecs": [0.65, 2.5],
+      "fadeSecs": 0.18
+    }
+  },
+  "releaseSecs": 0.2,
+  "sizeMb": 20
+}

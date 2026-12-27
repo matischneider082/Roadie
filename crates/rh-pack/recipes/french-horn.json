@@ -1,0 +1,51 @@
+{
+  "id": "french-horn",
+  "name": "French horn",
+  "category": "leads",
+  "blurb": "A solo orchestral French horn across three dynamic layers: dark and velvety softly, glowing and heroic at full breath. For cinematic melodies and warm counter-lines.",
+  "author": "Sam Gossner and Simon Dalzell, Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VSCO-2-CE",
+  "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html",
+  "sources": [
+    {
+      "github": "sgossner/VSCO-2-CE",
+      "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+      "files": [
+        "Brass/F Horn/sus/MOHorn_sus_*_v1_1.wav",
+        "Brass/F Horn/sus/MOHorn_sus_*_v2_1.wav",
+        "Brass/F Horn/sus/MOHorn_sus_*_v3_1.wav"
+      ]
+    }
+  ],
+  "leaveOut": ["_A0_", "_D4_", "_F4_"],
+  "maps": [
+    {
+      "files": "F Horn/sus/MOHorn_sus_(?<note>[A-G]#?\\d)_(?<layer>v[123])_1\\.wav$",
+      "layers": ["v1", "v2", "v3"],
+      "splits": [46, 90],
+      "octave": 1
+    }
+  ],
+  "sound": {
+    "longestSecs": 5.5,
+    "even": 1,
+    "rangeDb": 16,
+    "lean": 0.4,
+    "evenTone": 0.5,
+    "saveBits": true,
+    "held": {
+      "settleSecs": 0.08,
+      "riseSecs": 0.02,
+      "calm": 0.65,
+      "width": 0.55,
+      "evenPartials": 0.55,
+      "lowCut": 0.65,
+      "loopSecs": [1.5, 4.5],
+      "fadeSecs": 0.3
+    }
+  },
+  "releaseSecs": 0.55,
+  "keys": [36, 65],
+  "sizeMb": 25
+}

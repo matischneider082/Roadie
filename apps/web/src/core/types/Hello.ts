@@ -24,4 +24,8 @@ makesSound: boolean,
 /**
  * [`Welcome::ticket`] from before, to come back without asking again.
  */
-ticket: string | null, };
+ticket: string | null, 
+/**
+ * True when connecting as a companion controller rather than a player.
+ */
+controller?: boolean, };

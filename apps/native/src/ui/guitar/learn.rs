@@ -44,6 +44,14 @@ const SWITCHES: [(RemoteCommand, &str); 6] = [
     (RemoteCommand::Stomp6, "Space on or off"),
 ];
 
+pub(in crate::ui) fn target(index: usize) -> (RemoteCommand, &'static str) {
+    if index < COMMANDS.len() {
+        COMMANDS[index]
+    } else {
+        SWITCHES[index - COMMANDS.len()]
+    }
+}
+
 pub fn show(ui: &mut Ui, studio: &mut Studio) {
     form::heading(ui, "Frets as buttons", true);
     let on = studio.view().input.fret_remote;
@@ -59,6 +67,11 @@ pub fn show(ui: &mut Ui, studio: &mut Studio) {
         ui,
         "Tap Learn, then press the pedal or turn the knob you want to use.",
     );
+    let midi = studio.workspace().midi;
+    if midi != crate::files::Workspace::default().midi {
+        controls(ui, studio, &midi.map(target));
+        return;
+    }
     controls(ui, studio, &COMMANDS);
 
     form::heading(ui, "Footswitches of the pedalboard", false);

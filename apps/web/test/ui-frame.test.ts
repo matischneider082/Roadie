@@ -18,6 +18,7 @@ import type { Studio } from '../src/core/studio';
 import { clearSelection, getSelection, setSelection, subscribeSelection } from '../src/ui/selection';
 import { askPanel, createSavedStore } from '../src/ui/store';
 import { savedWhen } from '../src/ui/songs/savedWhen';
+import { readWorkspace } from '../src/ui/frame/workspace';
 import { TestRig } from './support/core';
 
 describe('fader', () => {
@@ -77,18 +78,22 @@ describe('tempo', () => {
   });
 });
 
-describe('guitar status', () => {
+describe('MIDI controller status', () => {
   const link = (state: MidiLink['state'], more: Partial<MidiLink> = {}): MidiLink => ({ state, ports: [], ...more });
 
-  it('names the switch position the way the guitar does', () => {
-    expect(guitarStatus(link('connected', { isJamstik: true }), 'mpe').text).toBe('Jamstik, mode III');
-    expect(guitarStatus(link('connected', { isJamstik: true }), null).text).toBe('Jamstik is ready');
+  it('uses the hardware name with mode when detected, and falls back to generic controller copy', () => {
+    expect(guitarStatus(link('connected', { name: 'Jamstik', isJamstik: true }), 'mpe').text).toBe('Jamstik, mode III');
+    expect(guitarStatus(link('connected', { isJamstik: true }), 'mpe').text).toBe('MIDI controller, mode III');
+    expect(guitarStatus(link('connected', { isJamstik: true }), null).text).toBe('MIDI controller is ready');
   });
-  it('calls other instruments by their name', () => {
+  it('calls keyboards and other controllers by their name', () => {
     expect(guitarStatus(link('connected', { name: 'Keystation' }), 'single').text).toBe('Keystation');
+    expect(guitarStatus(link('connected'), null).text).toBe('MIDI controller ready');
   });
-  it('says what to do when there is something to do', () => {
-    expect(guitarStatus(link('none'), null)).toEqual({ text: 'Plug in your guitar', kind: 'idle' });
+  it('says what to do generically for keyboards and MIDI guitars', () => {
+    expect(guitarStatus(link('none'), null)).toEqual({ text: 'Plug in a MIDI controller', kind: 'idle' });
+    expect(guitarStatus(link('busy', { name: 'Keystation' }), null)).toEqual({ text: 'Keystation is busy', kind: 'todo' });
+    expect(guitarStatus(link('busy'), null)).toEqual({ text: 'MIDI controller is busy', kind: 'todo' });
     for (const state of ['busy', 'denied', 'askPermission', 'unsupported'] as const) {
       expect(guitarStatus(link(state), null).kind).toBe('todo');
     }
@@ -150,8 +155,8 @@ describe('the tuner and the panel for asking', () => {
     setSelection({ view: 'arrange' });
     toggleTuner(studio);
     goAsk(studio);
-    expect(studio.view.tuner).toBe(false);
-    expect(getSelection().view).toBe('play');
+    expect(studio.view.tuner).toBe(true);
+    expect(getSelection().view).toBe('arrange');
     expect([askPanel.get(), askFocus.get()]).toEqual([true, true]);
   });
   it('Escape closes the tuner first, then the panel', () => {
@@ -277,5 +282,18 @@ describe('saved songs', () => {
     expect(ago(180)).toMatch(/^Today/);
     expect(ago(24 * 60)).toMatch(/^Yesterday/);
     expect(ago(10 * 24 * 60)).toMatch(/2026/);
+  });
+});
+
+
+describe('workspace preferences', () => {
+  it('accepts whole permutations and drops stale or duplicated control positions', () => {
+    const defaults = readWorkspace(null);
+    const swapped = [5, 1, 2, 3, 4, 0];
+    expect(readWorkspace({ controls: swapped, midi: [1, 1], panelLeft: true })).toEqual({
+      ...defaults, controls: swapped, panelLeft: true,
+    });
+    expect(readWorkspace({ controls: [0, 1, 2, 3, 4, 4], viewsBottom: 'true' })).toEqual(defaults);
+    expect(readWorkspace({ controls: [-1, 1, 2, 3, 4, 5], midi: {} })).toEqual(defaults);
   });
 });

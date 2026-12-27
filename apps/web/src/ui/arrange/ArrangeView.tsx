@@ -3,10 +3,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MAX_TRACKS } from '../../core/music';
 import { useJam, useStudio, useView } from '../../core/react';
 import type { Studio } from '../../core/studio';
+import { BandPlace } from '../band/BandPlace';
 import { Button, IconButton } from '../controls';
 import { EditorPanel } from '../editor/EditorPanel';
 import { NeckStrip } from '../frame/NeckStrip';
 import { usePlayerOn } from '../jam/PlayerDot';
+import { arrangeSideCollapsed } from '../mobile/state';
+import { useIsPhone } from '../mobile/viewport';
 import { getSelection, setSelection, useSelection } from '../selection';
 import { ActionBar, barsOf } from './ActionBar';
 import type { TimeAxis } from './axis';
@@ -57,6 +60,9 @@ function createTimeline(studio: Studio): Timeline {
 export function ArrangeView() {
   const studio = useStudio();
   const jam = useJam();
+  const isPhone = useIsPhone();
+  const isSideCollapsed = arrangeSideCollapsed.use();
+  const collapsed = isPhone && isSideCollapsed;
   const maySong = jam?.granted.song ?? true;
   const [timeline] = useState(() => createTimeline(studio));
   const [open, setOpen] = useState<Open>(null);
@@ -208,14 +214,31 @@ export function ArrangeView() {
   const full = trackCount >= MAX_TRACKS;
   return (
     <div className="arrange">
-      <div className="arrange-main">
+      <div className="arrange-main" data-collapsed={collapsed || undefined}>
         <div className="arrange-side">
           <div className="arrange-corner">
-            <IconButton icon="minus" label="Zoom out" onClick={() => timeline.zoomBy(1 / 1.5)} />
-            <IconButton icon="plus" label="Zoom in" onClick={() => timeline.zoomBy(1.5)} />
-            <Button className="show-all" onClick={() => timeline.showAll()}>
-              Show all
-            </Button>
+            {isPhone ? (
+              <>
+                <IconButton
+                  icon={collapsed ? 'right' : 'left'}
+                  label={collapsed ? 'Show track headers' : 'Collapse track headers'}
+                  onClick={() => arrangeSideCollapsed.set(!collapsed)}
+                />
+                {!collapsed && (
+                  <Button className="show-all" onClick={() => timeline.showAll()}>
+                    Fit
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                <IconButton icon="minus" label="Zoom out" onClick={() => timeline.zoomBy(1 / 1.5)} />
+                <IconButton icon="plus" label="Zoom in" onClick={() => timeline.zoomBy(1.5)} />
+                <Button className="show-all" onClick={() => timeline.showAll()}>
+                  Show all
+                </Button>
+              </>
+            )}
           </div>
           <TrackHeaders
             timeline={timeline}
@@ -268,6 +291,12 @@ export function ArrangeView() {
       </div>
       {!edited && (
         <div className="arrange-bar">
+          {isPhone && (
+            <div className="arrange-mobile-zoom">
+              <IconButton icon="minus" label="Zoom out" onClick={() => timeline.zoomBy(1 / 1.5)} />
+              <IconButton icon="plus" label="Zoom in" onClick={() => timeline.zoomBy(1.5)} />
+            </div>
+          )}
           {maySong && (
             <div className="add-buttons">
               <Button
@@ -292,6 +321,7 @@ export function ArrangeView() {
           )}
         </div>
       )}
+      {!edited && <BandPlace />}
       {!edited && <NeckStrip />}
       {edited && <EditorPanel key={edited.region.id} place={edited} tracks={trackCount} keys={editorKeys} />}
       {open?.sheet === 'sound' && <SoundSheet track={open.track} onClose={() => setOpen(null)} />}

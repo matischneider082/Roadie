@@ -77,6 +77,56 @@ pub extern "C" fn rh_session_dispatch(handle: u32, len: usize) -> i32 {
     })
 }
 
+/// Run local tools through the document, batching their engine commands and view delta just
+/// like a regular dispatch. Returning the events with the delta keeps them in the same run.
+#[no_mangle]
+pub extern "C" fn rh_session_roadie(
+    handle: u32,
+    number: u32,
+    audio_ready: bool,
+    len: usize,
+) -> i32 {
+    struct Desk<'a> {
+        session: &'a mut Session,
+        cmds: Vec<EngineCmd>,
+    }
+    impl rh_ai::roadie::Workstation for Desk<'_> {
+        fn session(&self) -> &Session {
+            self.session
+        }
+        fn dispatch(&mut self, action: Action) {
+            self.cmds.extend(self.session.dispatch(action));
+        }
+    }
+    with_commands(|commands| {
+        reply(|out| {
+            let input: String = json_input(len)?;
+            with_session(handle, |host| {
+                let mut desk = Desk {
+                    session: &mut host.session,
+                    cmds: vec![],
+                };
+                let events = rh_ai::roadie::run(&mut desk, number, &input, audio_ready);
+                if !desk.cmds.is_empty() {
+                    serde_json::to_writer(commands, &desk.cmds).map_err(text)?;
+                }
+                out.push(b'[');
+                serde_json::to_writer(&mut *out, &events).map_err(text)?;
+                out.push(b',');
+                if !host
+                    .tracker
+                    .write_changes(host.session.view(), out)
+                    .map_err(text)?
+                {
+                    out.extend_from_slice(b"null");
+                }
+                out.push(b']');
+                Ok(())
+            })
+        })
+    })
+}
+
 /// Expected transport state includes commands that have not reached the worklet yet.
 #[no_mangle]
 pub extern "C" fn rh_session_transport(handle: u32) -> i32 {
@@ -257,6 +307,32 @@ pub extern "C" fn rh_practice(len: usize) -> i32 {
         let (selection, keys, transpose): (_, Vec<u8>, _) = json_input(len)?;
         out.extend_from_slice(rh_guitar::harmony::feedback(selection, &keys, transpose).as_bytes());
         Ok(())
+    })
+}
+
+/// Output: JSON list of `StyleInfo`, for the Create view.
+#[no_mangle]
+pub extern "C" fn rh_styles() -> i32 {
+    reply(|out| serde_json::to_writer(out, &rh_session::styles()).map_err(text))
+}
+
+/// Input: a description in UTF-8. Output: JSON `Understood`.
+#[no_mangle]
+pub extern "C" fn rh_understand(len: usize) -> i32 {
+    reply(|out| {
+        let told = with_input(len, |bytes| {
+            rh_session::understand(&String::from_utf8_lossy(bytes))
+        });
+        serde_json::to_writer(out, &told).map_err(text)
+    })
+}
+
+/// Input: JSON `Brief`. Output: a whole song as JSON `Project`, which `loadProject` opens.
+#[no_mangle]
+pub extern "C" fn rh_compose(len: usize) -> i32 {
+    reply(|out| {
+        let brief = json_input(len)?;
+        serde_json::to_writer(out, &rh_session::compose(&brief)).map_err(text)
     })
 }
 

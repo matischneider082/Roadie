@@ -226,6 +226,14 @@ struct Stage {
 impl Stage {
     /// Not real-time safe while the ring is full of text, so never called from inside a stream.
     fn report(&mut self, report: Report) {
+        // Reserve the last slots so NewEngine and EngineRestarted are never lost during device churn.
+        let droppable = matches!(
+            report,
+            Report::Opened(_) | Report::Failed { .. } | Report::FastRefused(_)
+        );
+        if droppable && self.reports.slots() <= 4 {
+            return;
+        }
         let _ = self.reports.push(report);
         self.waker.wake();
     }
@@ -449,6 +457,25 @@ mod tests {
         });
         let told: Vec<Report> = std::iter::from_fn(|| reports.pop().ok()).collect();
         assert!(told.contains(&Report::EngineRestarted), "{told:?}");
+    }
+
+    #[test]
+    fn droppable_reports_reserve_slots_for_engine_lifecycle() {
+        let (stage, mut reports, _wake) = stage();
+        for _ in 0..100 {
+            lock(&stage).report(Report::Failed {
+                message: "churn".into(),
+            });
+        }
+        let id = EngineId {
+            epoch: 2,
+            sample_rate: 48_000.0,
+        };
+        lock(&stage).report(Report::EngineRestarted);
+        lock(&stage).report(Report::NewEngine(id));
+        let told: Vec<Report> = std::iter::from_fn(|| reports.pop().ok()).collect();
+        assert!(told.contains(&Report::EngineRestarted), "{told:?}");
+        assert!(told.contains(&Report::NewEngine(id)), "{told:?}");
     }
 
     /// The whole way through the system's own sound, in silence. With `--features portable-audio` Windows takes

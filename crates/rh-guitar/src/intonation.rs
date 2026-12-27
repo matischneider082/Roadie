@@ -96,8 +96,9 @@ impl Steadiness {
         pending: None,
     };
 
+    /// Skip the attack and stop accumulating if a stuck note exhausts the sample counter.
     pub fn hear(&mut self, semis: f32, age: f64) {
-        if age < ATTACK_SECS {
+        if age < ATTACK_SECS || self.values == u32::MAX {
             return;
         }
         if let Some(before) = self.pending.replace(semis) {
@@ -153,6 +154,20 @@ mod tests {
             strings.learn(1, &taught);
             assert_eq!(strings.offset(1), 0.0, "{taught:?}");
         }
+    }
+
+    /// An endless pitch stream must never wrap the counter or panic on the audio thread.
+    #[test]
+    fn a_stuck_note_cannot_overflow_the_pitch_counter() {
+        // Start one sample short of saturation to exercise both sides of the limit.
+        let mut held = Steadiness {
+            values: u32::MAX - 1,
+            pending: Some(0.1),
+            ..Steadiness::NEW
+        };
+        held.hear(0.2, 1.0);
+        held.hear(0.3, 1.1);
+        assert_eq!((held.values, held.sum), (u32::MAX, 0.1));
     }
 
     #[test]

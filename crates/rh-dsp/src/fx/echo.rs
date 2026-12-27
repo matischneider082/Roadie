@@ -4,8 +4,9 @@
 //! other, so repeats bounce across and always land on a sixteenth. Every pass through the loop is
 //! darker and slightly saturated, like tape. The macro raises level and number of repeats together.
 
-use super::parts::{flush, soft, Line, OnePole};
+use super::parts::{flush, sin_turn, soft, Line, OnePole, Phase};
 use super::smooth::Smooth;
+use rh_model::EchoKind;
 
 /// Slowest tempo with full-length echoes. Below it they come twice as often, still in time.
 const SLOWEST_BPM: f32 = 40.0;
@@ -15,6 +16,8 @@ const MAX_BEND: f64 = 0.18;
 const SILENCE: f32 = 1e-6;
 
 pub struct Echo {
+    kind: EchoKind,
+    phase: Phase,
     amount: Smooth,
     left: Side,
     right: Side,
@@ -73,13 +76,26 @@ impl Side {
                 self.delay += (gap * echo.glide).clamp(-MAX_BEND, MAX_BEND);
             }
         }
-        let whole = self.delay as usize;
+        // Read each reversed head only inside fresh history, including cubic neighbours.
+        if echo.kind == EchoKind::Reverse {
+            return super::grains(echo.phase, self.delay as f32 - echo.span, echo.span, |d| {
+                if d as usize + 3 > echo.valid {
+                    0.0
+                } else {
+                    self.line.read(d)
+                }
+            });
+        }
+        // Clock drift only shortens a bucket brigade, even at the slowest tempo.
+        let delay = self.delay - echo.drift as f64;
+        let whole = delay as usize;
         if whole + 3 > echo.valid {
             return 0.0;
         }
-        let x = self
-            .line
-            .tap_between(whole, (self.delay - whole as f64) as f32);
+        let x = self.line.tap_between(whole, (delay - whole as f64) as f32);
+        if echo.kind == EchoKind::Digital {
+            return x;
+        }
         self.lean
             .high(self.dark.low(x, echo.high_cut), echo.low_cut)
     }
@@ -87,6 +103,10 @@ impl Side {
 
 /// What both sides need to know for one sample.
 struct Loop {
+    kind: EchoKind,
+    phase: f32,
+    span: f32,
+    drift: f32,
     glide: f64,
     valid: usize,
     high_cut: f32,
@@ -94,8 +114,17 @@ struct Loop {
 }
 
 impl Echo {
+    /// Keep the original tape repeats for patches without a delay type.
     pub fn new(sample_rate: f32, amount: f32, bpm: f32) -> Self {
+        Self::with_kind(sample_rate, amount, bpm, EchoKind::Tape)
+    }
+
+    /// Reserve both lines once, including the entire reverse grain history.
+    pub fn with_kind(sample_rate: f32, amount: f32, bpm: f32, kind: EchoKind) -> Self {
+        // A shared clock keeps the stereo pair in time through tempo changes.
         let mut echo = Self {
+            kind,
+            phase: Phase::default(),
             amount: Smooth::new(sample_rate, 0.04, amount.clamp(0.0, 1.0)),
             left: Side::new(sample_rate, 0.75),
             right: Side::new(sample_rate, 1.0),
@@ -109,7 +138,14 @@ impl Echo {
             dying: false,
             quiet: 0,
             low_cut: OnePole::coef(sample_rate, 160.0),
-            high_cut: OnePole::coef(sample_rate, 3_400.0),
+            high_cut: OnePole::coef(
+                sample_rate,
+                if kind == EchoKind::Analog {
+                    1_650.0
+                } else {
+                    3_400.0
+                },
+            ),
             glide: 1.0 / (0.09 * sample_rate as f64),
             ramp: 1.0 / (0.005 * sample_rate),
             sample_rate,
@@ -176,6 +212,7 @@ impl Echo {
         }
     }
 
+    /// Advance the loop once, keeping the feedback below unity for every clock mode.
     #[inline]
     fn tick(&mut self, l: f32, r: f32, amount: f32) -> (f32, f32) {
         self.deaf = self.deaf.saturating_sub(1);
@@ -185,19 +222,39 @@ impl Echo {
             -self.feed_step
         };
         self.feed = (self.feed + step).clamp(0.0, 1.0);
-        let input = if self.deaf > 0 {
-            0.0
+        // Preserve independent digital inputs, including out-of-phase stereo ambience.
+        let (left, right) = if self.deaf > 0 {
+            (0.0, 0.0)
+        } else if self.kind == EchoKind::Digital {
+            (l * self.feed, r * self.feed)
         } else {
-            0.5 * (l + r) * self.feed
+            let mono = 0.5 * (l + r) * self.feed;
+            (mono, mono)
         };
         if self.valid == 0 {
-            if input.abs() < SILENCE {
+            if left.abs().max(right.abs()) < SILENCE {
                 return (0.0, 0.0);
             }
             self.left.delay = self.left.target;
             self.right.delay = self.right.target;
         }
+        // A delay slope of two reads backwards at real time, even at 1000 BPM.
+        let span = 0.04 * self.sample_rate;
+        let (phase, drift) = match self.kind {
+            EchoKind::Reverse => (self.phase.step(2.0 / span), 0.0),
+            EchoKind::Analog => (
+                0.0,
+                0.0011
+                    * self.sample_rate
+                    * (1.0 + sin_turn(self.phase.step(0.71 / self.sample_rate))),
+            ),
+            _ => (0.0, 0.0),
+        };
         let now = Loop {
+            kind: self.kind,
+            phase,
+            span,
+            drift,
             glide: self.glide,
             valid: self.valid,
             high_cut: self.high_cut,
@@ -207,10 +264,21 @@ impl Echo {
 
         let feedback = 0.2 + 0.52 * amount;
         self.intake = (self.intake + self.ramp).min(1.0);
-        let input = input * self.intake;
-        // The right side speaks a little softer first, so the bounce starts on the left.
-        let to_left = flush(warm(input + feedback * y));
-        let to_right = flush(warm(0.7 * input + feedback * x));
+        // Keep the original tape bounce softer on the right while digital retains stereo balance.
+        let left = left * self.intake;
+        let mut right = right * self.intake;
+        if self.kind != EchoKind::Digital {
+            right *= 0.7;
+        }
+        // Bound the linear clocks without adding saturation at normal levels.
+        let record = |x: f32| {
+            flush(match self.kind {
+                EchoKind::Digital | EchoKind::Reverse => x.clamp(-2.0, 2.0),
+                _ => warm(x),
+            })
+        };
+        let to_left = record(left + feedback * y);
+        let to_right = record(right + feedback * x);
         self.left.line.push(to_left);
         self.right.line.push(to_right);
         self.valid = (self.valid + 1).min(usize::MAX / 2);
@@ -240,7 +308,9 @@ impl Echo {
         }
     }
 
+    /// Invalidate old taps in constant time after a kill or a silent tail.
     fn forget(&mut self) {
+        self.phase = Phase::default();
         self.valid = 0;
         self.intake = 0.0;
         self.quiet = 0;
@@ -250,6 +320,25 @@ impl Echo {
             side.dark = OnePole::default();
             side.lean = OnePole::default();
         }
+    }
+}
+
+impl super::swap::Part for Echo {
+    /// Render a prepared delay while routing or clock mode fades.
+    fn play(&mut self, l: &mut [f32], r: &mut [f32], _: &[f32]) {
+        self.process(l, r);
+    }
+    /// Preserve repeats across ordinary knob and tempo changes.
+    fn follow(&mut self, other: &Self) -> bool {
+        self.kind == other.kind
+    }
+    /// Finish a silent macro change before listening again.
+    fn settle(&mut self) {
+        self.settle();
+    }
+    /// Invalidate ringing audio when the track stops.
+    fn clear(&mut self) {
+        self.forget();
     }
 }
 

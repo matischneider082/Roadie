@@ -1,4 +1,13 @@
-/* The look of the app (docs/develop/look.md): slate enamel on stage, and by day ivory paper with slate ink. */
+/*
+ * The look of the app (docs/develop/look.md): slate enamel on stage, and by day ivory paper with slate ink.
+ *
+ * The colours come from the theme that the app and the gear kit use as well: apps/web/src/design/theme, which
+ * site/build.mjs puts beside this file as roadie.css. Each knows both of its values, and `color-scheme` picks one, so
+ * whatever stands on slate only says so. This file names the order of all layers, and has to be the first in a page:
+ * the parts that Astryx draws (design.css) win over what is here, and what is here over its plain headings and text.
+ */
+@layer reset, site, astryx-base, astryx-theme;
+@layer site {
 
 @font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url('fonts/barlow-400.woff2') format('woff2'); }
 @font-face { font-family: 'Barlow'; font-weight: 500; font-display: swap; src: url('fonts/barlow-500.woff2') format('woff2'); }
@@ -9,69 +18,41 @@
 /* ---------------------------------------------------------------- colours */
 
 :root {
-  /* On stage: the app's own colours. The top of the front page is always like this. */
-  --stage-top: #212726;
-  --stage: #1b201f;
-  --stage-low: #161a1a;
-  --stage-body: #2a3130;
-  --stage-touch: #37403e;
-  --stage-line: #46504d;
-  --stage-engraved: #707a77;
-  --stage-text: #f1ece0;
-  --stage-choice: #c3c9c5;
-  --stage-muted: #a3aaa7;
+  color-scheme: light dark;
+  --page: var(--color-background-body);
+  --panel: var(--color-background-card);
+  --line: var(--color-border);
+  --engraved: var(--color-border-emphasized);
+  --text: var(--color-text-primary);
+  --muted: var(--color-text-secondary);
+  --choice: var(--roadie-choice);
+  --touch: var(--color-background-muted);
+  --careful: var(--color-text-error);
+
+  /* The same by day: the sheet of the stage, lit from above, and what is dark on a bright disc. */
+  --stage-top: var(--roadie-stage-top);
+  --stage: var(--roadie-stage);
+  --stage-low: var(--roadie-stage-low);
   /* A small warm light means "on", and nothing else has this colour. */
-  --lamp: #ffc774;
-  --halo: #ff9a3c;
-
+  --lamp: var(--roadie-lamp);
+  --halo: var(--roadie-halo);
   /* As guitarists count: 1 is the high e, 6 the low E. Only for strings and what they played. */
-  --string-1: #b68bf5;
-  --string-2: #54a8ee;
-  --string-3: #62c684;
-  --string-4: #e9d251;
-  --string-5: #f39b43;
-  --string-6: #f0685b;
+  --string-1: var(--roadie-string-1);
+  --string-2: var(--roadie-string-2);
+  --string-3: var(--roadie-string-3);
+  --string-4: var(--roadie-string-4);
+  --string-5: var(--roadie-string-5);
+  --string-6: var(--roadie-string-6);
 
-  /* By day. */
-  --page: #f5f1e8;
-  --panel: #fffdf8;
-  --line: #d3ccbd;
-  --engraved: #8b8778;
-  --text: #1b201f;
-  --muted: #565f5c;
-  --touch: #e6dfcf;
-  --careful: #a3231a;
-
-  --body: 'Barlow', 'Segoe UI', system-ui, sans-serif;
-  --label: 'Barlow Semi Condensed', 'Barlow', 'Segoe UI', system-ui, sans-serif;
+  --body: var(--font-family-body);
+  --label: var(--roadie-hand);
   --edge: clamp(1.1rem, 4vw, 4rem);
   /* Space beside the text, so that everything on a page starts on one line, however wide the screen is. */
   --wide: 104rem;
   --side: max(var(--edge), calc((100vw - var(--wide)) / 2));
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: var(--stage);
-    --panel: var(--stage-body);
-    --line: var(--stage-line);
-    --engraved: var(--stage-engraved);
-    --text: var(--stage-text);
-    --muted: var(--stage-muted);
-    --touch: var(--stage-touch);
-    --careful: #ff8a80;
-  }
-}
 /* Whatever stands on slate, also by day. */
-.bar, .stage, .wish, .remote, .text pre {
-  --page: var(--stage);
-  --panel: var(--stage-body);
-  --line: var(--stage-line);
-  --engraved: var(--stage-engraved);
-  --text: var(--stage-text);
-  --muted: var(--stage-muted);
-  --touch: var(--stage-touch);
-  color: var(--text);
-}
+.bar, .skip, .stage, .wish, .remote, .text pre { color-scheme: dark; color: var(--text); }
 
 /* ---------------------------------------------------------------- everything */
 
@@ -86,14 +67,16 @@ body {
 }
 h1, h2, h3 { font-family: var(--body); font-weight: 500; letter-spacing: -.012em; line-height: 1.12; margin: 0; text-wrap: balance; }
 p, ul, ol, dl { margin: 0; }
+/* The theme has sizes for bare text, which is right in a part of its own. Here text is as large as what it stands in. */
+:where(p, small) { color: inherit; font: inherit; }
 img, svg { max-width: 100%; height: auto; }
 a { color: inherit; text-underline-offset: .2em; text-decoration-color: var(--engraved); text-decoration-thickness: 1.5px; }
 a:hover { text-decoration-color: currentcolor; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 6px; }
-::selection { background: var(--stage-engraved); color: var(--stage-text); }
+::selection { background: var(--text); color: var(--page); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.skip { position: absolute; left: var(--edge); top: -5rem; z-index: 5; background: var(--stage-text); color: var(--stage-low); padding: .6rem 1rem; }
+.skip { position: absolute; left: var(--edge); top: -5rem; z-index: 5; background: var(--text); color: var(--page); padding: .6rem 1rem; }
 .skip:focus { top: .5rem; }
 
 /* One filled answer on a screen, and the others in outline. */
@@ -127,7 +110,7 @@ a:hover { text-decoration-color: currentcolor; }
 .home { display: flex; align-items: center; gap: .6rem; font: 500 1.45rem/1 var(--body); letter-spacing: -.01em; }
 .home img { display: block; width: 36px; }
 .bar nav { display: flex; align-items: center; gap: clamp(.2rem, 1.6vw, 1.4rem); font: 500 1.15rem/1 var(--label); }
-.bar nav a { position: relative; padding: .9rem .5rem; color: var(--stage-choice); }
+.bar nav a { position: relative; padding: .9rem .5rem; color: var(--choice); }
 .bar nav a:hover, .bar nav a[aria-current] { color: var(--text); }
 /* Where you are: ivory, with a line under the word. */
 .bar nav a[aria-current]::after { content: ''; position: absolute; left: .5rem; right: .5rem; bottom: .5rem; height: 2px; background: currentcolor; }
@@ -256,8 +239,8 @@ a:hover { text-decoration-color: currentcolor; }
   cursor: pointer;
   transition: background-color .12s;
 }
-.strum label span { color: var(--stage-choice); }
-.strum button:hover, .strum label:hover span { background: var(--stage-body); }
+.strum label span { color: var(--choice); }
+.strum button:hover, .strum label:hover span { background: var(--panel); }
 .strum button:active { background: var(--touch); }
 .strum input { position: absolute; opacity: 0; }
 .strum input:checked + span { color: var(--text); }
@@ -314,6 +297,14 @@ a:hover { text-decoration-color: currentcolor; }
 .facts li { break-inside: avoid; padding-left: 2.1rem; position: relative; margin-bottom: 1rem; }
 /* The handle of a slider. */
 .facts li::before { content: ''; position: absolute; left: 0; top: .68em; width: 1.25rem; height: 4px; border-radius: 2px; background: var(--text); }
+
+/* ---------------------------------------------------------------- the pages that apps/web/src/design draws: gear and design */
+
+.opening.shown { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-top: clamp(2rem, 7vh, 6rem); }
+.opening.shown .say h1 { font-size: clamp(2.6rem, 5vw, 5.2rem); }
+.part-body { margin-top: 2.6rem; }
+.part-body:empty { display: none; }
+.part-body > p { max-width: 44rem; }
 
 /* ---------------------------------------------------------------- guide and developer pages */
 
@@ -390,7 +381,7 @@ h2 .soon { font-size: 1.15rem; vertical-align: middle; letter-spacing: 0; }
 @media (max-width: 62rem) {
   .three { grid-template-columns: 1fr 1fr; }
   .three > :first-child { grid-column: 1 / -1; }
-  .pair, .pair.other { grid-template-columns: minmax(0, 1fr); }
+  .pair, .pair.other, .opening.shown { grid-template-columns: minmax(0, 1fr); }
   .ways li { grid-template-columns: 1fr auto; }
   .ways p { grid-column: 1 / -1; grid-row: 2; }
 }
@@ -409,10 +400,10 @@ h2 .soon { font-size: 1.15rem; vertical-align: middle; letter-spacing: 0; }
   .say .go .button { flex: 1 1 auto; text-align: center; }
   .amp { width: 46vw; margin-left: auto; }
   .neck { --zoom: 1.75; }
-  .home { font-size: 1.3rem; gap: .45rem; }
-  .bar nav a { padding-inline: .4rem; font-size: 1.05rem; }
+  .home { font-size: 1.2rem; gap: .45rem; }
+  .bar nav a { padding-inline: .35rem; font-size: 1.02rem; }
   .bar nav a.play { padding-inline: .8rem; }
-  .docs .bar nav a.code { display: none; }
+  body:not(.front) .bar nav a.code { display: none; }
   .strum > p { flex-basis: 100%; }
   .three { grid-template-columns: 1fr; }
   .remote { grid-template-columns: repeat(3, 1fr); }
@@ -432,4 +423,6 @@ h2 .soon { font-size: 1.15rem; vertical-align: middle; letter-spacing: 0; }
 }
 @media (forced-colors: active) {
   .string::before, .board i, .facts li::before, .remote li::before { background: CanvasText; }
+}
+
 }

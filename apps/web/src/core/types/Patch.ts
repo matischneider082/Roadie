@@ -10,32 +10,31 @@ import type { Shape } from "./Shape";
 /**
  * A complete sound: one or two layered voices, a motion effect and the six macro defaults.
  */
-export type Patch = { 
+export type Patch = {
 /**
  * Stable slug, e.g. `velvet-room`. Projects refer to factory sounds by this.
  */
-id: string, name: string, category: Category, 
+id: string, name: string, category: Category,
 /**
  * One short line telling a player when to reach for it.
  */
-blurb: string, 
+blurb: string,
 /**
  * 1 or 2 entries.
  */
-layers: Array<Layer>, 
+layers: Array<Layer>,
 /**
  * The pedal in front of the amplifier.
  */
-dirt: Dirt, 
+dirt: Dirt,
 /**
- * Leveler, amplifier, tone bands, width and room. The order on the way to the ear is: layers, leveler,
- * dirt, amplifier with its bands, width, motion, echo, room, and the hall of the Space macro.
+ * The pedalboard after the layers. Pre-echo moves echo and room between dirt and the head.
  */
-shape: Shape, motion: MotionKind, 
+shape: Shape, motion: MotionKind,
 /**
  * Parts of the pedalboard that are switched off for now, with their settings kept.
  */
-bypass: Bypass, macros: [number, number, number, number, number, number], play: PlayStyle, 
+bypass: Bypass, macros: [number, number, number, number, number, number], play: PlayStyle,
 /**
  * Loudness trim so presets match when switching mid-song.
  */

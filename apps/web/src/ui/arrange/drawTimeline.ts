@@ -1,6 +1,6 @@
 /** Draws the timeline: ruler, cycle strip, lanes and regions with their notes. Reads a scene, changes nothing. */
 import type { Cycle, RecordingPreview, Region, TimeSig, Track } from '../../core/model';
-import { mix, palette, READ, RECORDED, STRING_COLORS } from '../controls/palette';
+import { fromPalette, mix, palette, READ, RECORDED, STRING_COLORS } from '../controls/palette';
 import { gridLines, xOf, type TimeAxis } from './axis';
 import { crisp, drawBubble, fitText, labelFont } from './canvas';
 import { eachHeard, keyRange, keyRanks } from './heard';
@@ -32,10 +32,10 @@ const regionHeight = (rowH: number): number => rowH - 2 * padOf(rowH);
 const NAME_H = 26;
 const CORNER = 3;
 
-const shade = {
+const shade = fromPalette(() => ({
   /** What a loop repeats is a little further back than what was played. */
   repeat: mix(palette.body, palette.ground, 0.45),
-} as const;
+}));
 
 export interface Scene {
   axis: TimeAxis;

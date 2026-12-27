@@ -13,7 +13,7 @@
 
 use rh_dsp::{voices::live::with_stand_in, Reverb, TrackSound, MAX_BLOCK};
 use rh_lab as lab;
-use rh_model::{AmpKind, Category, Patch};
+use rh_model::{AmpKind, CabKind, Category, Patch};
 use serde::{Deserialize, Serialize};
 use std::{ops::Range, sync::OnceLock};
 
@@ -591,6 +591,19 @@ pub fn level(patch: &mut Patch) -> Result<(), String> {
     level_to(patch, house_loudness(patch.category))
 }
 
+/// Set `gain_db` so a changed sound is as loud as it was `before`: what is louder only seems better. Without sound
+/// there is nothing to compare, and it stays as it is.
+pub fn level_like(patch: &mut Patch, before: &Patch) {
+    let was = loudness_and_peak(before);
+    if was.silent() {
+        return;
+    }
+    let gain = patch.gain_db;
+    if level_to(patch, was.loudness).is_err() {
+        patch.gain_db = gain;
+    }
+}
+
 fn level_to(patch: &mut Patch, target: f32) -> Result<(), String> {
     if !patch.gain_db.is_finite() {
         patch.gain_db = 0.0;
@@ -627,8 +640,16 @@ fn level_to(patch: &mut Patch, target: f32) -> Result<(), String> {
 
 /// Whether a dB of gain is a dB of loudness, so there is no need to listen again.
 fn linear(patch: &Patch) -> bool {
+    // Gate, clipping and the octave feedback limiter can change dynamics even with no amp.
     let [_, drive, _, _, echo, _] = patch.macros;
-    drive == 0.0 && echo == 0.0 && patch.shape.amp == AmpKind::None && patch.shape.squash == 0.0
+    drive == 0.0
+        && echo == 0.0
+        && patch.shape.gate == 0.0
+        && (patch.dirt.kind == rh_model::DirtKind::None || patch.bypass.dirt)
+        && patch.shape.space_kind != rh_model::SpaceKind::Shimmer
+        && patch.shape.amp == AmpKind::None
+        && matches!(patch.shape.cab, CabKind::Matched | CabKind::Direct)
+        && patch.shape.squash == 0.0
 }
 
 /// A shorter phrase does for this: a held note, the chord and one hard note.

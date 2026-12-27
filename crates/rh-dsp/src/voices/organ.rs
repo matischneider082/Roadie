@@ -33,6 +33,8 @@ const LOWEST_WHEEL: f32 = 34.0;
 const HIGHEST_WHEEL: f32 = 5920.0;
 /// Peak of the loudest single note.
 const LEVEL: f32 = 0.18;
+/// The swell pedal rolls off the upper drawbars first as it closes.
+const SWELL_OCTAVES: f32 = 1.2;
 
 pub struct OrganVoice {
     sr: f32,
@@ -43,6 +45,8 @@ pub struct OrganVoice {
     ratio: [Quad; QUADS],
     /// Loudness each tone is heading for, and has now.
     level: [Quad; QUADS],
+    /// Zero for tones above Nyquist so they mute cleanly without forgetting their drawbar level.
+    live: [Quad; QUADS],
     now: [Quad; QUADS],
     /// Frames until each contact closes.
     wait: [Quad; QUADS],
@@ -121,8 +125,11 @@ impl OrganVoice {
             let turn = TAU * f0 / self.sr;
             for q in 0..QUADS {
                 let mut angle = [0.0; LANES];
-                for (a, ratio) in angle.iter_mut().zip(self.ratio[q]) {
-                    *a = (turn * ratio).min(2.9);
+                for (i, (a, ratio)) in angle.iter_mut().zip(self.ratio[q]).enumerate() {
+                    let w = turn * ratio;
+                    // Mute tones near/above Nyquist instead of parking them at the top frequency.
+                    self.live[q][i] = if w > 2.8 { 0.0 } else { 1.0 };
+                    *a = w.min(2.8);
                 }
                 (self.turn_cos[q], self.turn_sin[q]) = rotation(&angle);
             }
@@ -147,7 +154,7 @@ impl OrganVoice {
                 } else if self.wait[q][i] > 0.0 {
                     self.wait[q][i] -= n as f32;
                 } else {
-                    *now += (self.level[q][i] - *now) * rise;
+                    *now += (self.level[q][i] * self.live[q][i] - *now) * rise;
                 }
                 let index = q * LANES + i;
                 if (PERCUSSION..LEAKS).contains(&index) {
@@ -214,6 +221,7 @@ impl VoiceCore for OrganVoice {
             turn_sin: [[0.0; LANES]; QUADS],
             ratio: [[1.0; LANES]; QUADS],
             level: [[0.0; LANES]; QUADS],
+            live: [[1.0; LANES]; QUADS],
             now: [[0.0; LANES]; QUADS],
             wait: [[0.0; LANES]; QUADS],
             rise: 100.0,
@@ -302,6 +310,7 @@ impl VoiceCore for OrganVoice {
         );
     }
 
+    /// Play the wheels through a tone filter that follows the swell pedal as the note sounds.
     fn render(&mut self, _p: &OrganParams, m: &VoiceMods, l: &mut [f32], r: &mut [f32]) -> bool {
         let frames = l.len().min(r.len());
         if frames == 0 {
@@ -310,8 +319,8 @@ impl VoiceCore for OrganVoice {
         let (from, to) = pitch_range(m);
         // 12 ms when tight, 60 ms in the middle, a third of a second at full Sustain.
         let release = 3.5 / (0.012 * (4.7 * sane(m.sustain, 0.0, 1.0)).exp2());
-        self.tone
-            .set(1400.0 * (3.6 * sane(m.tone, 0.0, 1.0)).exp2(), self.sr);
+        // Precompute tone cutoff so each chunk only applies the interpolated swell pedal curve.
+        let base_cutoff = 1400.0 * (3.6 * sane(m.tone, 0.0, 1.0)).exp2();
 
         let mut raw = [0.0; CHUNK];
         let mut pace = self.pace(CHUNK, release);
@@ -319,6 +328,9 @@ impl VoiceCore for OrganVoice {
             let n = CHUNK.min(frames - start);
             let middle = (start as f32 + 0.5 * n as f32) / frames as f32;
             self.retune(from + (to - from) * middle);
+            // Update swell cutoff per chunk so block size does not coarsen expression sweeps.
+            let swell = (SWELL_OCTAVES * (m.expr_at(middle) - 1.0)).exp2();
+            self.tone.set(base_cutoff * swell, self.sr);
             if n < CHUNK {
                 pace = self.pace(n, release);
             }
@@ -403,5 +415,23 @@ mod tests {
         assert_eq!(drawbar_gain(0), 0.0);
         assert_eq!(drawbar_gain(8), 1.0);
         assert!((drawbar_gain(6) - 0.501).abs() < 0.001);
+    }
+
+    #[test]
+    fn tones_above_nyquist_are_silenced_instead_of_clamped() {
+        let mut voice = OrganVoice::new(16_000.0);
+        let p = OrganParams {
+            drawbars: [0, 0, 8, 0, 0, 0, 0, 0, 0],
+            click: 0.0,
+            percussion: 0.0,
+            ..OrganParams::default()
+        };
+        voice.start(&p, 108.0, 1.0, 1);
+        voice.retune(key_hz(120.0));
+        // Fundamental is ~8372 Hz at 16 kHz sr (turn > 2.8), so it must be silenced.
+        assert_eq!(voice.live[2 / LANES][2 % LANES], 0.0);
+        // Lowering pitch back below Nyquist re-enables the tone.
+        voice.retune(key_hz(60.0));
+        assert_eq!(voice.live[2 / LANES][2 % LANES], 1.0);
     }
 }

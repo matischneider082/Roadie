@@ -28,7 +28,8 @@ const ROOMS: [(f64, usize, usize); 9] = [
 
 #[derive(Clone, Debug)]
 enum Deed {
-    Press(Action),
+    // Keep frequent note and bend events small even when an action carries a full rig.
+    Press(Box<Action>),
     On(u8),
     Off(u8),
     Bend(u8, f32),
@@ -118,11 +119,13 @@ impl Room {
         self.act(deed);
     }
 
+    // Dispatch each test event at the simulated hearing time.
     fn act(&mut self, deed: Deed) {
+        // Hold playing technique fixed so only the event timing varies.
         let string = 0;
         let vel = 100;
         match deed {
-            Press(action) => self.press(action),
+            Press(action) => self.press(*action),
             On(key) => self.send(vec![EngineCmd::TouchOn {
                 id: key.into(),
                 key,
@@ -171,8 +174,9 @@ impl Room {
     }
 }
 
+/// Schedule a metronome change to exercise count-in latency.
 fn metronome(on: bool, count_in_bars: u8) -> Deed {
-    Press(Action::SetMetronome {
+    press(Action::SetMetronome {
         metronome: Metronome {
             on,
             on_while_recording: on,
@@ -182,14 +186,24 @@ fn metronome(on: bool, count_in_bars: u8) -> Deed {
     })
 }
 
+/// Schedule a loop to exercise playback across the wrap point.
 fn cycle(start: Tick, end: Tick) -> Deed {
+    // Enable the loop immediately so the transport wraps during the take.
     let on = true;
-    Press(Action::SetCycle {
+    press(Action::SetCycle {
         cycle: Cycle { on, start, end },
     })
 }
 
-const RECORD: Deed = Press(Action::ToggleRecord);
+/// Construct the boxed action outside the engine so test events stay compact.
+fn press(action: Action) -> Deed {
+    Press(Box::new(action))
+}
+
+/// Make a fresh record toggle for each scripted transport change.
+fn record() -> Deed {
+    press(Action::ToggleRecord)
+}
 
 /// A note from here to there.
 fn note(key: u8, from: f64, to: f64) -> [(f64, Deed); 2] {
@@ -219,13 +233,13 @@ fn assert_near(room: &Room, have: &[(Tick, Tick, u8)], want: &[(Tick, Tick, u8)]
 fn a_take_stands_where_the_player_heard_the_click() {
     for kind in ROOMS {
         let mut room = Room::new(kind);
-        room.starts_with(RECORD);
+        room.starts_with(record());
         // A bar of count-in, and then a note on every beat.
         let beats =
             (0..8).map(|i| note(60 + i, 2.0 + f64::from(i) * 0.5, 2.25 + f64::from(i) * 0.5));
         room.plays(&sorted(beats));
         // The last one is still held when the recording ends.
-        room.plays(&[(6.0, On(72)), (6.5, RECORD), (6.6, Off(72))]);
+        room.plays(&[(6.0, On(72)), (6.5, record()), (6.6, Off(72))]);
         room.settles();
         let mut expected: Vec<_> = (0..8).map(|i| (Tick::from(i) * 960, 480, 60 + i)).collect();
         expected.push((2 * BAR, 960, 72));
@@ -242,7 +256,7 @@ fn passes_of_a_cycle_get_what_was_played_in_them() {
         let mut room = Room::new(kind);
         room.act(metronome(true, 0));
         room.act(cycle(0, 2 * BAR));
-        room.starts_with(RECORD);
+        room.starts_with(record());
         // Two bars are four seconds.
         let deeds = sorted([
             note(40, 0.0, 0.5),
@@ -263,7 +277,7 @@ fn passes_of_a_cycle_get_what_was_played_in_them() {
         room.plays(&deeds);
         // Stopped before the pass is over, with a note held that never gets to its loop point.
         room.at(11.97, On(55));
-        room.at(11.985, RECORD);
+        room.at(11.985, record());
         room.at(12.2, Off(55));
         room.settles();
         let first = [
@@ -305,7 +319,7 @@ fn the_preview_shows_notes_where_they_were_heard() {
         let mut room = Room::new(kind);
         room.act(metronome(true, 0));
         room.act(cycle(0, BAR));
-        room.starts_with(RECORD);
+        room.starts_with(record());
         let shown = |room: &mut Room| -> Vec<(Tick, u8)> {
             room.look();
             let preview = room.s.view().recording.as_ref().expect("a recording");
@@ -330,7 +344,7 @@ fn bends_keep_their_place_on_the_note_and_across_the_loop_point() {
         let mut room = Room::new(kind);
         room.act(metronome(true, 0));
         room.act(cycle(0, BAR));
-        room.starts_with(RECORD);
+        room.starts_with(record());
         room.plays(&[
             (1.5, On(60)),
             (1.75, Bend(60, 0.5)),
@@ -339,7 +353,7 @@ fn bends_keep_their_place_on_the_note_and_across_the_loop_point() {
             (1.99, Bend(60, 2.0)),
             (2.1, Bend(60, 0.0)),
             (2.2, Off(60)),
-            (2.5, RECORD),
+            (2.5, record()),
         ]);
         room.settles();
         let project = &room.s.view().project;
@@ -364,10 +378,15 @@ fn starting_with_the_first_note() {
         // With the click, the player joins in with what they hear.
         let mut room = Room::new(kind);
         room.act(metronome(true, 1));
-        room.act(Press(Action::RecordOnFirstNote));
+        room.act(press(Action::RecordOnFirstNote));
         room.settles();
         room.starts_with(On(60));
-        room.plays(&[(0.4, Off(60)), (0.5, On(62)), (1.0, Off(62)), (2.0, RECORD)]);
+        room.plays(&[
+            (0.4, Off(60)),
+            (0.5, On(62)),
+            (1.0, Off(62)),
+            (2.0, record()),
+        ]);
         room.settles();
         let notes = room.notes();
         assert_eq!(notes.len(), 2);
@@ -377,11 +396,16 @@ fn starting_with_the_first_note() {
         // Alone they are their own clock: nothing is heard at the time of another thing, only later.
         let mut room = Room::new(kind);
         room.act(metronome(false, 1));
-        room.act(Press(Action::RecordOnFirstNote));
+        room.act(press(Action::RecordOnFirstNote));
         room.settles();
         room.starts_with(On(60));
         let late = room.late;
-        for (secs, deed) in [(0.4, Off(60)), (0.5, On(62)), (1.0, Off(62)), (2.0, RECORD)] {
+        for (secs, deed) in [
+            (0.4, Off(60)),
+            (0.5, On(62)),
+            (1.0, Off(62)),
+            (2.0, record()),
+        ] {
             room.at(secs - late, deed);
         }
         room.settles();
@@ -394,10 +418,10 @@ fn a_new_tempo_in_the_middle_of_a_take() {
     for kind in ROOMS {
         let mut room = Room::new(kind);
         room.act(metronome(true, 0));
-        room.starts_with(RECORD);
+        room.starts_with(record());
         room.at(1.0, On(60));
         room.at(1.25, Off(60));
-        room.at(1.5, Press(Action::SetTempo { bpm: 60.0 }));
+        room.at(1.5, press(Action::SetTempo { bpm: 60.0 }));
         // The change is made now, and heard a while later.
         let heard = (room.frames - room.began) as f64 / RATE;
         let place = |secs: f64| secs.min(heard) * 1920.0 + (secs - heard).max(0.0) * 960.0;
@@ -405,7 +429,7 @@ fn a_new_tempo_in_the_middle_of_a_take() {
         room.at(heard + 0.5, Off(62));
         room.at(heard + 1.0, On(64));
         room.at(heard + 1.5, Off(64));
-        room.at(heard + 2.0, RECORD);
+        room.at(heard + 2.0, record());
         room.settles();
         let from_to = |from: f64, to: f64, key: u8| {
             let (from, to) = (place(from), place(to));
@@ -426,7 +450,7 @@ fn capture_puts_a_phrase_where_it_was_heard() {
         let mut room = Room::new(kind);
         room.act(metronome(true, 1));
         room.act(cycle(0, 2 * BAR));
-        room.starts_with(Press(Action::PlayStop));
+        room.starts_with(press(Action::PlayStop));
         room.plays(&sorted([
             note(60, 2.0, 2.4),
             note(62, 3.5, 3.9),
@@ -434,7 +458,7 @@ fn capture_puts_a_phrase_where_it_was_heard() {
             note(64, 3.96, 3.99),
             note(65, 4.5, 5.0),
         ]));
-        room.at(5.5, Press(Action::Capture));
+        room.at(5.5, press(Action::Capture));
         room.settles();
         let expected = [
             (960, 960, 65),
@@ -457,7 +481,7 @@ fn capture_of_free_playing_keeps_its_rhythm() {
             note(62, 0.513, 1.0),
             note(64, 1.263, 1.5),
         ]));
-        room.at(2.0, Press(Action::Capture));
+        room.at(2.0, press(Action::Capture));
         assert_near(
             &room,
             &room.notes(),
@@ -472,14 +496,14 @@ fn punching_in_and_out_around_the_loop_point() {
         let mut room = Room::new(kind);
         room.act(metronome(true, 1));
         room.act(cycle(0, BAR));
-        room.starts_with(Press(Action::PlayStop));
+        room.starts_with(press(Action::PlayStop));
         room.at(0.5, On(50));
         room.at(1.0, Off(50));
-        room.at(1.96, RECORD);
+        room.at(1.96, record());
         // In the pass that is all but over, and in the next one.
         room.plays(&sorted([note(60, 1.965, 1.975), note(62, 2.5, 2.75)]));
         room.at(3.9, On(64));
-        room.at(3.95, RECORD);
+        room.at(3.95, record());
         room.at(3.97, Off(64));
         room.at(4.2, On(66));
         room.at(4.4, Off(66));
@@ -500,18 +524,18 @@ fn a_note_from_just_before_the_recording_is_part_of_it_and_ends_where_it_ended()
         let mut room = Room::new(kind);
         room.act(metronome(true, 1));
         room.act(cycle(0, BAR));
-        room.starts_with(Press(Action::PlayStop));
+        room.starts_with(press(Action::PlayStop));
         room.at(0.3, On(50)); // long before, so it is none
         room.at(0.98, On(60));
         room.at(0.985, On(62));
-        room.at(1.0, RECORD);
+        room.at(1.0, record());
         room.at(1.25, Off(62));
         // The next thing that happens is in the last moment of the pass.
         room.at(1.97, Off(60));
         room.at(1.98, Off(50));
         room.at(2.5, On(64));
         room.at(3.0, Off(64));
-        room.at(3.5, RECORD);
+        room.at(3.5, record());
         room.settles();
         let expected = [(960, 960, 64), (1920, 480, 62), (1920, 1862, 60)];
         assert_near(&room, &room.notes(), &expected);
@@ -579,14 +603,14 @@ fn how_late_the_player_hears_makes_no_difference_to_the_song() {
             room.press(Action::Seek { tick: from });
             let lead = if punch || count_in == 0 { 0.0 } else { 2.0 };
             if punch {
-                room.starts_with(Press(Action::PlayStop));
+                room.starts_with(press(Action::PlayStop));
             } else {
-                room.starts_with(RECORD);
+                room.starts_with(record());
             }
             let (start, stop) = (0.3 * length, 0.8 * length);
             let mut waiting = vec![];
             if punch {
-                waiting = vec![(stop, RECORD), (start, RECORD)];
+                waiting = vec![(stop, record()), (start, record())];
             }
             for (secs, deed) in &deeds {
                 while let Some((at, record)) = waiting.pop_if(|(at, _)| *at < *secs) {
@@ -594,7 +618,7 @@ fn how_late_the_player_hears_makes_no_difference_to_the_song() {
                 }
                 room.at(lead + secs, deed.clone());
             }
-            room.at(lead + length, Press(Action::PlayStop));
+            room.at(lead + length, press(Action::PlayStop));
             room.settles();
             room
         };

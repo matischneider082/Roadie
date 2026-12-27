@@ -341,8 +341,8 @@ function asText(heading, parts) {
   return `${heading}
 
 These parts were made by others. The numbers behind each name lead to the texts below. Roadie itself is under the
-PolyForm Noncommercial License 1.0.0, which is text [1]. The source code of a Rust package is also at https://crates.io/crates/<name>/<version>, and that
-of a JavaScript package at https://www.npmjs.com/package/<name>.
+MIT License, which is text [1]. The source code of a Rust package is also at https://crates.io/crates/<name>/<version>,
+and that of a JavaScript package at https://www.npmjs.com/package/<name>.
 
 * This package names its licence but does not bring the text along. It is the usual text, with the authors the
   package names.

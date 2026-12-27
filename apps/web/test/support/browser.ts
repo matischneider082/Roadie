@@ -82,8 +82,8 @@ export class FakeContext extends EventTarget {
   async close(): Promise<void> {
     this.#become('closed');
   }
-  suspendedByBrowser(): void {
-    this.#become('suspended');
+  suspendedByBrowser(how: AudioContextState = 'suspended'): void {
+    this.#become(how);
   }
   /** Play for a while, letting the page react 60 times a second. Returns the loudest sample. */
   async render(seconds: number): Promise<number> {

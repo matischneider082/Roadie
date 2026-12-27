@@ -3,9 +3,10 @@ import { useJam, useStudio, useView } from '../../core/react';
 import type { Action, Patch, Track } from '../../core/model';
 import { playShows } from '../board/pedals';
 import { Button, Chooser, LargeGlyph } from '../controls';
+import { Fold } from './Fold';
+import { folded } from '../frame/state';
 import { TrackMenu } from '../frame/TrackMenu';
 import { ViewLine } from '../frame/ViewLine';
-import { askPanel } from '../store';
 import { recordingsIn } from './shelves';
 import { useStationPart } from './SoundPicker';
 import { currentPart, hasSteps, isDrummer, partAfter, pinnedSong, playPart } from './songs';
@@ -19,7 +20,7 @@ const SHOWS = [
 
 const THE_DRUMMER = 'The drummer. Choose another track to play a part.';
 
-/** The current sound in big letters. It stays where it is, whatever is shown below it. */
+/** The patch display. It stays where it is, whatever is shown below it. */
 export function SoundTitle({ track }: { track: Track }) {
   const studio = useStudio();
   const pinned = pinnedSong.use();
@@ -35,7 +36,10 @@ export function SoundTitle({ track }: { track: Track }) {
   const stationPart = useStationPart(track.patch);
   return (
     <div className="sound-title">
-      <h1 ref={heading}>{name}</h1>
+      <div className="patch-display">
+        <h1 ref={heading} title={name}>{name}</h1>
+        <Fold panel="sounds" />
+      </div>
       <div className="sound-steps">
         <button type="button" aria-label={`Previous ${thing}`} title={`Previous ${thing}`} onClick={() => step(-1)}>
           <LargeGlyph name="previous" />
@@ -53,19 +57,15 @@ export function SoundTitle({ track }: { track: Track }) {
   );
 }
 
-/** What to show below the name, and asking for another sound: in the second line of the frame. */
+/** What to show below the name: in the second line of the frame. */
 function Ways() {
-  const jam = useJam();
-  const asking = askPanel.use();
   const shows = playShows.use();
   return (
     <ViewLine>
-      <Chooser label="What to show" options={SHOWS} value={shows} onChange={playShows.set} />
-      {!jam && (
-        <Button className="ask-button" icon="speech" here={asking} aria-pressed={asking} onClick={() => askPanel.set(!asking)}>
-          Ask for a sound
-        </Button>
-      )}
+      <Chooser label="What to show" options={SHOWS} value={shows} onChange={(next) => {
+        if (folded.get() === 'sounds') folded.set('none');
+        playShows.set(next);
+      }} />
     </ViewLine>
   );
 }

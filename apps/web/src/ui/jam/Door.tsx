@@ -1,8 +1,8 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { Jam } from '../../core/jam';
 import { LONGEST_NAME } from '../../core/jam/visit';
 import { useJam } from '../../core/react';
-import { Button, Field } from '../controls';
+import { Button, Field, Switch } from '../controls';
 import { RestingStrings } from '../frame/StartScreen';
 import '../tokens.css';
 import '../App.css';
@@ -14,8 +14,13 @@ import { PLAY_HERE } from './links';
 /** What somebody sees who opened an invitation, until they are in, and once it is over. */
 export function Door() {
   const jam = useJam();
+  const [asController, setAsController] = useState(() => jam?.controller ?? false);
+  useEffect(() => {
+    if (jam) setAsController(jam.controller);
+  }, [jam?.controller]);
   if (!jam) return null;
-  const words = doorWords(jam);
+  const controller = jam.state === 'naming' ? asController : jam.controller;
+  const words = doorWords({ ...jam, controller });
   return (
     <main className="door">
       <RestingStrings />
@@ -26,25 +31,35 @@ export function Door() {
           <p>{words.text}</p>
         </div>
         <div className="door-answer">
-          {jam.state === 'naming' ? <NameForm jam={jam} /> : words.action && <Way jam={jam} action={words.action} />}
+          {jam.state === 'naming' ? (
+            <NameForm jam={jam} asController={asController} onControllerChange={setAsController} />
+          ) : (
+            words.action && <Way jam={jam} action={words.action} />
+          )}
         </div>
       </div>
     </main>
   );
 }
 
-/** Joining is a tap, so it starts the sound as well, and nobody has to tap twice. */
-function NameForm({ jam }: { jam: Jam }) {
+interface NameFormProps {
+  jam: Jam;
+  asController: boolean;
+  onControllerChange: (on: boolean) => void;
+}
+
+/** Joining is a tap, so it starts the sound as well unless pairing as a silent companion controller. */
+function NameForm({ jam, asController, onControllerChange }: NameFormProps) {
   const id = useId();
   const [name, setName] = useState(jam.name);
   const isEmpty = !name.trim();
   const join = (event: FormEvent) => {
     event.preventDefault();
-    if (!isEmpty) jam.join(name);
+    if (!isEmpty) jam.join(name, { controller: asController });
   };
   return (
     <form onSubmit={join}>
-      <label htmlFor={id}>Your name</label>
+      <label htmlFor={id}>{asController ? 'Device or name' : 'Your name'}</label>
       <div className="door-row">
         <Field
           id={id}
@@ -59,10 +74,20 @@ function NameForm({ jam }: { jam: Jam }) {
           onChange={(event) => setName(event.currentTarget.value)}
         />
         <Button type="submit" size="large" variant="answer" disabled={isEmpty}>
-          Join
+          {asController ? 'Connect' : 'Join'}
         </Button>
       </div>
-      {jam.sound === 'here' && <p className="door-hint">You hear everybody in this browser. Headphones are best.</p>}
+      <div className="door-controller">
+        <Switch
+          label="Connect as a controller"
+          detail="Silent pedalboard and shortcut deck for the host's rig"
+          on={asController}
+          onChange={onControllerChange}
+        />
+      </div>
+      {!asController && jam.sound === 'here' && (
+        <p className="door-hint">You hear everybody in this browser. Headphones are best.</p>
+      )}
     </form>
   );
 }
@@ -76,7 +101,7 @@ function Way({ jam, action }: { jam: Jam; action: NonNullable<DoorWords['action'
     );
   }
   const act = () => {
-    if (action.does === 'join') jam.join(jam.name);
+    if (action.does === 'join') jam.join(jam.name, { controller: jam.controller });
     else if (action.does === 'cancel') jam.leave();
     else location.reload();
   };

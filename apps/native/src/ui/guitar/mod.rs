@@ -2,7 +2,7 @@
 //! sound device.
 
 mod drawings;
-mod learn;
+pub(super) mod learn;
 mod playing;
 mod setup;
 mod sound;

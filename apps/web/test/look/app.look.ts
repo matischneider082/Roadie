@@ -70,6 +70,241 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.evaluate(HELP);
   };
 
+  it.each([
+    ['desktop', LARGE], ['phone', [390, 844] as [number, number]], ['landscape phone', [844, 390] as [number, number]],
+  ])('plays a song without changing the project on a %s', async (_, size) => {
+    await home({ size });
+    await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+    const before = await page.evaluate('JSON.stringify(studio.view.project)');
+    await page.tap('.song-button');
+    await page.tap('.song-play-entry');
+    await page.until('document.querySelector("#stage-title")');
+    expect(await page.text('#stage-title')).toBe('Play a song');
+    expect(await page.evaluate(`Boolean(document.querySelector('input[accept*=".mp3"][accept*=".wav"]'))`)).toBe(true);
+    expect(await page.evaluate(`Array.from(document.querySelectorAll('.stage-source-list > .row')).every(
+      (row) => row.getBoundingClientRect().height >= 48)`)).toBe(true);
+    await page.press('Current song');
+    await page.until('document.querySelector(".stage-setup")');
+    await page.evaluate('document.querySelector(".stage-settings [type=submit]")?.scrollIntoView({ block: "center" })');
+    await page.press('Start playing');
+    await page.until('document.querySelector(".stage-highway canvas")');
+    const track = await boxOf(page, '.stage-highway');
+    const instrument = await boxOf(page, '.stage-run .surface');
+    expect(track[3]).toBeLessThanOrEqual(instrument[1] + 1);
+    expect(instrument[3]).toBeLessThanOrEqual(size[1] + 1);
+    await page.key('r');
+    await page.press('Pause');
+    await page.press('Finish this run');
+    await page.until('document.querySelector(".stage-results-score")');
+    await page.press('Next song');
+    await page.press('Back to Song menu');
+    await page.until('document.querySelector(".song-play-entry")');
+    expect(await page.evaluate('JSON.stringify(studio.view.project)')).toBe(before);
+    expect(await page.evaluate('studio.view.recording')).toBeNull();
+  }, 30_000);
+
+  it('imports a local MIDI exercise and saves a best after the full run', async () => {
+    await home({ size: SMALL });
+    const revision = await page.evaluate('studio.view.revision');
+    await page.tap('.song-button');
+    await page.tap('.song-play-entry');
+    await page.until('document.querySelector("#stage-title")');
+    await page.send('Page.setInterceptFileChooserDialog', { enabled: true });
+    const loadExercise = () => page.evaluate(`(() => {
+      // Format 0: one original held note, then the end of the track.
+      const events = [0, 0xc0, 25, 0, 0x90, 64, 90, 0x83, 0x60, 0x80, 64, 0, 0, 0xff, 0x2f, 0];
+      const bytes = new Uint8Array([
+        77, 84, 104, 100, 0, 0, 0, 6, 0, 0, 0, 1, 1, 224,
+        77, 84, 114, 107, 0, 0, 0, events.length, ...events,
+      ]);
+      const picker = document.querySelector('input[aria-label="Song file from this device"]');
+      const picked = new DataTransfer();
+      picked.items.add(new File([bytes], 'One note exercise.mid', { type: 'audio/midi' }));
+      picker.files = picked.files;
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await page.tap('[aria-labelledby=stage-hits] .row:first-child');
+    await loadExercise();
+    await page.until('document.querySelector(".stage-sources [role=alert]")');
+    expect(await page.text('.stage-sources [role=alert]')).toContain('Choose your own copy of Blinding Lights');
+    expect(await page.has('.stage-setup')).toBe(false);
+
+    await page.tap('[aria-labelledby=stage-your-music] .row:nth-child(2)');
+    await loadExercise();
+    await page.until('document.querySelector("#stage-song")');
+    expect(await page.text('#stage-song')).toBe('One note exercise');
+    await page.press('Start playing');
+    await page.until('document.querySelector(".stage-run")');
+    await page.until('document.querySelector(".stage-results-score")', 15_000);
+    expect(await page.text('.stage-results-score small')).toBe('Best run so far');
+    const best = await page.evaluate(`Object.keys(localStorage).filter((key) => key.includes('roadie.play-song.v1/best/')).length`);
+    expect(best).toBe(1);
+    expect(await page.evaluate('studio.view.revision')).toBe(revision);
+  }, 30_000);
+
+  // On smaller screens the Layout footer can sit below the scrollable rows.
+  const showLayoutFooter = () => page.evaluate('document.querySelector(".layout-panel .layout-actions")?.scrollIntoView({ block: "nearest" })');
+
+  it('snaps controls and sections, folds either panel, and resets without changing the song', async () => {
+    await home({ size: SMALL });
+    const revision = await page.evaluate('studio.view.revision');
+    await page.press('Collapse sounds');
+    expect(await page.has('.macros')).toBe(false);
+    await page.press('Collapse instrument');
+    expect(await page.has('canvas.neck')).toBe(false);
+    expect(await page.has('.macros')).toBe(true);
+    await page.press('Show instrument');
+    await page.press('Layout');
+    for (const label of ['Neck or keys Top', 'MIDI controls Left', 'Patch display Bottom', 'Roadie and Session Left',
+      'Move Tone', 'Move Echo', 'Transport Bottom', 'Views Bottom', 'MIDI learn', 'Move MIDI Record', 'Move MIDI Undo', 'Done']) {
+      if (label === 'MIDI learn') await showLayoutFooter();
+      await page.press(label);
+    }
+    expect(await page.text('.macro:first-child .slider-name')).toBe('Echo');
+    expect((await boxOf(page, '.top-bar'))[1]).toBeGreaterThan(600);
+    expect((await boxOf(page, '.surface'))[1]).toBeLessThan(50);
+    expect(await page.evaluate('overlap(".sound-title", ".macros")')).toBe(false);
+    expect(await page.evaluate('JSON.parse(localStorage.getItem("roadie.workspace.v1")).midi[0]')).toBe(3);
+    await page.press('Roadie');
+    await page.until('document.querySelector(".roadie-talk")');
+    expect((await boxOf(page, '.ask-panel'))[0]).toBe(0);
+    await page.press('Roadie');
+    await page.press('Layout');
+    await showLayoutFooter();
+    await page.press('Reset layout');
+    await page.press('Done');
+    expect(await page.text('.macro:first-child .slider-name')).toBe('Tone');
+    expect((await boxOf(page, '.top-bar'))[1]).toBe(0);
+    expect(await page.evaluate('studio.view.revision')).toBe(revision);
+  }, 30_000);
+
+  it.each(SIZES)('writes a song from words, plays it and opens it in the arranger, on the %s screen', async (_, size) => {
+    await home({ size });
+    await page.tap('.second-row [data-value=create]');
+    await page.until('document.querySelector(".create-words")');
+    // The song that plays stays in sight along the bottom, under the three columns.
+    const [, top, , bottom] = await boxOf(page, '.top-bar');
+    expect([top > size[1] / 2, bottom]).toEqual([true, size[1]]);
+    for (const [a, b] of [['.create-nav', '.create-main'], ['.create-main', '.create-songs'], ['.create-songs', '.top-bar']] as const) {
+      expect(await page.evaluate(`overlap('${a}', '${b}')`), `${a} and ${b}`).toBe(false);
+    }
+    await page.tap('.create-words');
+    await page.type('Slow blues in E with harmonica and lyrics');
+    expect(await page.text('.create-heard ul')).toContain('E major');
+    expect(await page.text('.create-missing')).toContain('cannot sing');
+    await page.tap('.create-go');
+    await page.until('studio.status.state === "playing" && studio.status.tick > 0');
+    expect(await page.text('.create-news')).toContain('5 tracks');
+    expect(await page.evaluate('studio.view.project.tracks.map((t) => t.patch.id).includes("reed-harp")')).toBe(true);
+    await page.tap('.create-cover-button');
+    await page.until('studio.status.state === "stopped"');
+
+    // Another song would lose the undo steps, so it asks first, and Escape is a no.
+    await dispatch(page, { type: 'setTempo', bpm: 77 });
+    await page.tap('.create-go');
+    expect(await page.text('.create-ask')).toContain('undo steps are lost');
+    await page.key('Escape');
+    expect(await page.has('.create-ask')).toBe(false);
+    expect(await page.evaluate('studio.view.project.tempo')).toBe(77);
+
+    await page.press('Edit the tracks');
+    await page.until('document.querySelector(".arrange, .timeline, canvas")');
+    expect(await page.has('.create')).toBe(false);
+    expect((await boxOf(page, '.top-bar'))[1]).toBe(0);
+  }, 40_000);
+
+  it('Create keeps the ways to the rest of the app, and everything in it is large enough to touch', async () => {
+    await home({ size: SMALL });
+    await page.tap('.second-row [data-value=create]');
+    await page.until('document.querySelector(".create-words")');
+    await page.press('Advanced');
+    const small = await page.evaluate<string[]>(`[...document.querySelectorAll('.create button, .create-nav button, .create select')]
+      .filter(isThere).filter((e) => { const { width, height } = e.getBoundingClientRect(); return width < 48 || height < 48; })
+      .map((e) => e.className + ' ' + e.textContent)`);
+    expect(small).toEqual([]);
+    await page.press('Showroom');
+    await page.until('document.querySelector(".guitar-showroom[open]")');
+    await page.key('Escape');
+    await page.press('Ask Roadie');
+    await page.until('document.querySelector(".roadie-talk")');
+    expect(await page.has('.create')).toBe(true);
+    await page.press('Ask Roadie');
+    await page.tap('.create-nav [title=Mix]');
+    await page.until('document.querySelector(".second-row")');
+    expect(await page.has('.create-nav')).toBe(false);
+  }, 40_000);
+
+  it.each(SIZES)('has Roadie as a pick in the corner that reacts and can be changed, on the %s screen', async (_, size) => {
+    await home({ size });
+    const face = () => page.evaluate<string>('document.querySelector(".roadie-button .pick").dataset.face');
+    const [left, top, right, bottom] = await boxOf(page, '.roadie-button .pick');
+    expect([left > size[0] - 180, right <= size[0], top > 0, bottom < 160]).toEqual([true, true, true, true]);
+    expect(await face()).toBe('rests');
+    await page.press('Roadie');
+    await page.until('document.querySelector(".roadie-look")');
+    await page.press('Change how Roadie looks');
+    await page.tap('.pick-choice input[aria-label="Violet"]');
+    await page.tap('.pick-choice input[aria-label="Teardrop"]');
+    expect(await page.evaluate('document.querySelector(".roadie-button .pick").dataset.colour')).toBe('violet');
+    await page.press('Change how Roadie looks');
+    expect(await page.has('.pick-chooser')).toBe(false);
+    await page.tap('.roadie-talk .ask-welcome button:nth-of-type(4)');
+    await page.until('document.querySelector(".roadie-button .pick").dataset.face === "glad"');
+    await page.until('document.querySelector(".roadie-button .pick").dataset.face === "rests"');
+    // The next visit finds it as it was left.
+    expect(await page.evaluate('[localStorage.getItem("roadie.pick-colour"), localStorage.getItem("roadie.pick-shape")]')).toEqual(['violet', 'drop']);
+  }, 30_000);
+
+  it.each(SIZES)('fixes the timing of a block from Arrange, and Undo brings it back, on the %s screen', async (_, size) => {
+    await home({ size });
+    await page.evaluate(`(() => {
+      const track = studio.view.project.tracks[0].id;
+      studio.dispatch({ type: 'addRegion', track, start: 0, len: 15360 });
+      const region = studio.view.project.tracks[0].regions[0].id;
+      const loose = [0, 55, -48, 20, 61, -35, 44, -52];
+      for (let i = 0; i < 24; i++) studio.dispatch({ type: 'addNote', region, note: { key: 60, vel: 90, start: Math.max(0, i * 640 + loose[i % 8]), len: 200, string: 0 } });
+      studio.dispatch({ type: 'endGesture' });
+    })()`);
+    const grid = () => page.evaluate('studio.view.project.tracks[0].regions[0].quantize.grid');
+    await showView(page, 'arrange');
+    await page.until('document.querySelector(".track")');
+    await page.evaluate(`import('/src/ui/selection.ts').then((m) => m.setSelection({ region: studio.view.project.tracks[0].regions[0].id }))`);
+    await page.until('document.querySelector(".action-bar")');
+    const undo = () => page.evaluate<string | null>('studio.view.undoLabel');
+    const before = await undo();
+    await page.press('MIDI rhythm');
+    await page.press('Fix it');
+    // Every second triplet.
+    expect(await grid()).toBe(320);
+    expect(await page.text('.panel-bar [data-value="320"]')).toBe('1/8 triplet');
+    // So far it is a preview: Cancel leaves the notes and the undo steps as they were.
+    await page.press('Cancel');
+    expect([await grid(), await undo()]).toEqual([0, before]);
+
+    await page.press('MIDI rhythm');
+    await page.press('Fix it');
+    await page.press('Apply MIDI rhythm fix');
+    expect(await page.has('.panel-bar')).toBe(false);
+    expect(await undo()).not.toBe(before);
+    await page.tap('[aria-label^="Undo"]');
+    expect([await grid(), await undo()]).toEqual([0, before]);
+  }, 30_000);
+
+  it('records a looping GIF of the keys without opening an input device', async () => {
+    await home({ size: SMALL });
+    await page.tap('.surface [data-value=keys]');
+    await page.press('Clip');
+    await page.press('Silent GIF');
+    await page.tap('.surface canvas');
+    await page.tap('.capturing');
+    await page.until('document.querySelector(".clip-panel img")?.naturalWidth');
+    expect(await page.evaluate('document.querySelector(".clip-panel img").naturalWidth')).toBe(480);
+    expect(await page.text('.clip-panel')).toContain('.gif');
+    await page.press('New clip');
+    await page.key('Escape');
+    await page.tap('.surface [data-value=neck]');
+  }, 15_000);
+
   it('Roadie Radio previews a result by tap or Enter without writing drums into the song', async () => {
     await home({ size: SMALL });
     await page.press('Roadie Radio');
@@ -616,8 +851,13 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await page.press('Sounds');
       expect(await faults(), 'the sliders under a pinned song').toEqual([]);
       await page.key('s');
+      await page.until('document.querySelector(".roadie-talk")');
+      expect(await faults(), 'beside Roadie').toEqual([]);
+      await page.press('Change how Roadie looks');
+      expect(await faults(), 'while choosing a pick').toEqual([]);
+      await page.press('Sound design');
       await page.until('document.querySelector(".ask-panel .row")');
-      expect(await faults(), 'beside the panel for asking').toEqual([]);
+      expect(await faults(), 'beside Sound design').toEqual([]);
     });
     it('is so on every shelf of sounds, with keys, and while looking for a song', async () => {
       await start();
@@ -663,7 +903,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await faults(), 'the note editor').toEqual([]);
       await page.press('Full height');
       expect(await faults(), 'the note editor over all of the view').toEqual([]);
-      await page.press('Tidy timing');
+      await page.press('MIDI rhythm');
       expect(await faults(), 'tidying in the note editor').toEqual([]);
       await showView(page, 'mix');
       await page.until('document.querySelector(".strip")');
@@ -801,6 +1041,199 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       const position = edges.find(([one]) => one === '.position')!;
       position[2] = position[1] + width;
       edges.slice(1).forEach(([one, left], i) => expect(left, `${edges[i]![0]} and ${one}`).toBeGreaterThanOrEqual(edges[i]![2]));
+    });
+  });
+
+  describe('extras', { timeout: 60_000 }, () => {
+    const PHONE = [390, 844] as [number, number];
+    /** Taps one of the switches in the Layout panel. */
+    const flip = async (name: string) => {
+      await page.press('Layout');
+      const at = await page.evaluate<number>(`[...document.querySelectorAll('.extra-switches [role=switch]')].findIndex((one) => one.innerText.startsWith('${name}'))`);
+      await page.tap(`.extra-switches [role=switch]:nth-child(${at + 1})`);
+      await showLayoutFooter();
+      await page.press('Done');
+    };
+    const ground = () => page.evaluate<string>(`getComputedStyle(document.documentElement).getPropertyValue('--ground')`);
+
+    it('are not there until somebody turns them on, and gone without a trace afterwards', async () => {
+      await home({ size: LARGE });
+      await showView(page, 'arrange');
+      await page.until('document.querySelector(".neck-strip")');
+      const room = await boxOf(page, '.arrange-main');
+      expect([await page.has('.band'), await ground()]).toEqual([false, '#1b201f']);
+      expect(await page.evaluate('performance.getEntriesByType("resource").some(({ name }) => name.includes("/pictures/"))')).toBe(false);
+      const revision = await page.evaluate('studio.view.revision');
+
+      await flip('The band');
+      await page.until('document.querySelector(".band-member")');
+      expect((await boxOf(page, '.arrange-main'))[3]).toBeLessThan(room[3]);
+      await flip('Graphite');
+      expect(await ground()).toBe('#14171c');
+      await page.until('document.querySelector(".band-member")');
+
+      await flip('Graphite');
+      await flip('The band');
+      expect([await page.has('.band'), await ground()]).toEqual([false, '#1b201f']);
+      expect(await boxOf(page, '.arrange-main')).toEqual(room);
+      expect(await page.evaluate('studio.view.revision')).toBe(revision);
+    });
+
+    it.each(SIZES)('has a roadie for each track, who takes you there, on the %s screen', async (_, size) => {
+      await home({ size });
+      await page.evaluate(`['bass', 'drums', 'guitar'].forEach((kind) =>
+        studio.dispatch({ type: 'addTrack', preset: studio.catalog.patches.find(({ category }) => category === kind).id }))`);
+      await flip('The band');
+      for (const view of ['arrange', 'mix']) {
+        await showView(page, view);
+        await page.until(`isThere(document.querySelector('.${view} .band-member:nth-child(4)'))`);
+        await page.tap('.band-member:nth-child(3)');
+        expect(await page.evaluate('trackNow().patch.category')).toBe('drums');
+        expect(await page.evaluate('document.querySelector(".band-member[aria-pressed=true]").ariaLabel')).toMatch(/, (snare|pads)$/);
+        await page.tap('.band-member:nth-child(1)');
+        expect(await page.has('.band-member:nth-child(1)[aria-pressed=true]')).toBe(true);
+        // Nothing of the view lies under the stage.
+        expect(await page.evaluate(`overlap('.band', '${view === 'mix' ? '.desk' : '.arrange-main'}')`)).toBe(false);
+      }
+    });
+
+    it('plays along, but only whoever is heard', async () => {
+      await home({ size: LARGE });
+      await flip('The band');
+      await page.tap('.second-row [data-value=create]');
+      await page.until('document.querySelector(".create-words")');
+      await page.tap('.create-words');
+      // Its drummer and bassist come in after the intro.
+      await page.type('Slow blues in E with harmonica');
+      await page.tap('.create-go');
+      await page.until('studio.status.state === "playing" && studio.status.tick > 0');
+      await page.press('Edit the tracks');
+      const heard = `[...document.querySelectorAll('.band-member')].map((one) => Number(one.style.getPropertyValue('--loud')) > 0)`;
+      await page.until(`${heard}.includes(true)`);
+      expect(await page.evaluate(heard)).toContain(false);
+      expect(await page.has('.band[data-playing]')).toBe(true);
+      await page.press('Stop');
+      await page.until('studio.status.state === "stopped"');
+      await page.rest();
+      expect(await page.has('.band[data-playing]')).toBe(false);
+    }, 40_000);
+
+    it('lets you change how you look, and keeps it', async () => {
+      await home({ size: SMALL });
+      await flip('The band');
+      await showView(page, 'mix');
+      await page.until('document.querySelector(".band-you")');
+      await page.tap('.band-you');
+      await page.press('Punk');
+      expect(await page.evaluate('localStorage.getItem("roadie.band-hair")')).toBe('mohawk');
+      for (const small of await page.evaluate<number[]>(`[...document.querySelectorAll('.band-maker :is(button, input)')].map((one) => {
+        const { width, height } = one.getBoundingClientRect();
+        return Math.min(width, height);
+      })`)) expect(small).toBeGreaterThanOrEqual(48);
+      await page.key('Escape');
+      expect(await page.has('.band-maker')).toBe(false);
+    });
+
+    it('fits a phone, and scrolls to where you are', async () => {
+      await home({ size: PHONE });
+      await page.evaluate(`['bass', 'drums', 'guitar', 'organ', 'keys'].forEach((kind) =>
+        studio.dispatch({ type: 'addTrack', preset: studio.catalog.patches.find(({ category }) => category === kind).id }))`);
+      await page.press('Arrange');
+      await page.tap('.mobile-more-button');
+      await page.until('document.querySelector(".extra-switches")');
+      await page.evaluate('document.querySelectorAll(".extra-switches [role=switch]")[1].click()');
+      await page.key('Escape');
+      await page.until('document.querySelector(".band-member[aria-pressed=true]")');
+      await page.rest();
+      const [left, , right] = await boxOf(page, '.band-member[aria-pressed=true]');
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(390);
+      expect(await page.evaluate('document.documentElement.scrollWidth')).toBe(390);
+      // A mouse wheel goes along the stage as well.
+      const at = await page.evaluate<number>('document.querySelector(".band-stage").scrollLeft');
+      expect(at).toBeGreaterThan(0);
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 150, y: (await middleOf(page, '.band-stage'))[1], deltaX: 0, deltaY: -900 });
+      await page.until('document.querySelector(".band-stage").scrollLeft === 0');
+    });
+  });
+
+  describe('a phone', { timeout: 120_000 }, () => {
+    const PANES = ['sounds', 'play', 'sliders', 'board', 'arrange', 'mix', 'tuner'];
+    const pane = () => page.evaluate<string>('document.querySelector(".mobile-nav [aria-checked=true]").dataset.value');
+    const show = (name: string) => page.evaluate(`document.querySelector('.mobile-nav [data-value=${name}]').click()`).then(page.rest);
+    const swipe = async ([x, y]: [number, number], dx: number) => {
+      const mouse = (type: string, at: number, buttons: number) =>
+        page.send('Input.dispatchMouseEvent', { type, x: at, y, button: 'left', buttons, clickCount: 1 });
+      await mouse('mousePressed', x, 1);
+      for (let i = 1; i <= 6; i++) await mouse('mouseMoved', x + (dx * i) / 6, 1);
+      await mouse('mouseReleased', x + dx, 0);
+      // The pedal takes 160 ms to its place.
+      await page.evaluate('new Promise((done) => setTimeout(done, 220))').then(page.rest);
+    };
+
+    it.each<[string, [number, number]]>([['large', [430, 932]], ['usual', [393, 660]], ['small', [320, 568]], ['wide', [852, 340]]])(
+      'has no words over other words on any pedal, on a %s one',
+      async (_, size) => {
+        await home({ size });
+        for (const name of PANES) {
+          await show(name);
+          await page.until(`document.querySelector('.view-main > *')`);
+          const found = await page.evaluate<string[]>(`(() => {
+            const texts = [];
+            const walk = document.createTreeWalker(document.querySelector('.app'), NodeFilter.SHOW_TEXT);
+            for (let node; (node = walk.nextNode()); ) {
+              const holder = node.parentElement;
+              if (!node.data.trim() || !isThere(holder) || holder.closest('.pedal-next')) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              let { left, right, top, bottom } = range.getBoundingClientRect();
+              // Only what is not cut off by a list that scrolls, say.
+              for (let around = holder; around; around = around.parentElement) {
+                if (getComputedStyle(around).overflow === 'visible') continue;
+                const box = around.getBoundingClientRect();
+                [left, right] = [Math.max(left, box.left), Math.min(right, box.right)];
+                [top, bottom] = [Math.max(top, box.top), Math.min(bottom, box.bottom)];
+              }
+              if (right - left > 2 && bottom - top > 4) texts.push({ words: node.data.trim(), left, right, top, bottom });
+            }
+            const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
+            return texts.flatMap((a, i) => texts.slice(i + 1).filter((b) => over(a, b)).map((b) => a.words + ' / ' + b.words));
+          })()`);
+          expect(found, name).toEqual([]);
+          expect(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), name).toBe(true);
+        }
+      },
+    );
+    it('brings the next pedal with a swipe, unless the finger plays or turns something', async () => {
+      await home({ size: [393, 660] });
+      const seen = [await pane()];
+      // On their names it works from every one of them.
+      for (let i = 0; i < 6; i++) {
+        await swipe([200, 556], -180);
+        seen.push(await pane());
+      }
+      expect(seen).toEqual(['play', 'sliders', 'board', 'arrange', 'mix', 'tuner', 'tuner']);
+      await show('play');
+      await swipe([200, 75], -180);
+      expect(await pane()).toBe('sliders');
+      // The neck, and the timeline with its ruler, which is there as soon as the pedal is.
+      await show('play');
+      await swipe([300, 380], -180);
+      expect(await pane()).toBe('play');
+      await swipe([200, 556], -180);
+      await swipe([200, 556], -180);
+      await swipe([200, 556], -180);
+      await swipe([300, 75], -180);
+      expect(await pane()).toBe('arrange');
+      await show('sliders');
+      const tone = () => page.evaluate<number>('trackNow().patch.macros[0]');
+      const before = await tone();
+      await swipe(await middleOf(page, '.slider-column .fader'), 180);
+      expect([await pane(), await tone()]).toEqual(['play', before]);
+      await show('sliders');
+      await drag(page, await middleOf(page, '.slider-column .fader'), -60);
+      expect(await pane()).toBe('sliders');
+      expect(await tone()).toBeGreaterThan(before);
     });
   });
 

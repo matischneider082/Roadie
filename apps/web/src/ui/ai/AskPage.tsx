@@ -3,6 +3,7 @@ import type { DesignerState, Turn } from '../../core/ai';
 import { useAi, useStudio, useView } from '../../core/react';
 import { Button } from '../controls';
 import { askFocus } from '../frame/state';
+import { GearCard } from './GearCard';
 import { Idea } from './Idea';
 import { askedBefore, askPage, ideaCount, wishDraft } from './state';
 import { EXAMPLES, helpFor, phaseLine, STARTERS, waitedFor } from './words';
@@ -39,7 +40,7 @@ export function AskPage({ designer }: { designer: DesignerState }) {
             <EarlierTurn key={i} turn={turn} index={i} />
           ) : (
             <div key={i} ref={newest} className="ask-answer">
-              <Answer turn={turn} index={i} />
+              <Answer turn={turn} index={i} designer={designer} />
             </div>
           ),
         )}
@@ -113,9 +114,13 @@ function EarlierTurn({ turn, index }: { turn: Turn; index: number }) {
   );
 }
 
-function Answer({ turn, index }: { turn: Turn; index: number }) {
+function Answer({ turn, index, designer }: { turn: Turn; index: number; designer: DesignerState }) {
   const { trying } = useAi();
   const several = turn.reply.sounds.length > 1;
+  const shown =
+    trying && trying.turn === index
+      ? (turn.reply.sounds[trying.idea] ?? turn.reply.sounds[0])
+      : turn.reply.sounds[0];
   return (
     <>
       <p className="ask-wish">{turn.wish}</p>
@@ -127,6 +132,7 @@ function Answer({ turn, index }: { turn: Turn; index: number }) {
           <Idea key={sound.id} sound={sound} turn={index} idea={i} current={trying?.turn === index && trying.idea === i} />
         ))}
       </div>
+      {shown && <GearCard sound={shown} cards={designer.cards} deltas={designer.lastDeltas} />}
       {!trying && <p className="hint">{several ? 'Tap one to put it on your track.' : 'Tap it to put it on your track.'}</p>}
     </>
   );
@@ -144,7 +150,9 @@ function Waiting({ designer }: { designer: DesignerState }) {
     <div className="ask-waiting">
       <p className="ask-wish">{designer.wish}</p>
       <p className="ask-phase">
-        <span role="status">{phaseLine(designer.phase, designer.provider)}</span>
+        <span role="status">
+          {designer.aguiStep ? `AG-UI: ${designer.aguiStep.replace(/_/g, ' ')}` : phaseLine(designer.phase, designer.provider)}
+        </span>
         <span className="ask-waited">{waitedFor(waited)}</span>
       </p>
       <div className="ask-progress" role="progressbar" aria-label="Waiting for the answer" />

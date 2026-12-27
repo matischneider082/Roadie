@@ -58,6 +58,12 @@ pub struct Answer {
     pub text: String,
     /// A PNG in base64.
     pub picture: Option<String>,
+    /// Structured JSON payload rendered by MCP Apps and ChatGPT Apps SDK widgets.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub structured: Option<Value>,
+    /// `ui://roadie/*` template URI binding this result to an interactive card.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub card_uri: Option<String>,
     pub error: bool,
 }
 

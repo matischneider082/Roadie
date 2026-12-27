@@ -22,8 +22,8 @@ export function useCanvas(onResize?: () => void): { ref: RefObject<HTMLCanvasEle
   useEffect(() => {
     const canvas = ref.current!;
     const fit = () => {
-      // It may have gone while a font was on its way.
-      if (!canvas.isConnected) return;
+      // It may have gone while a font was on its way, or be hidden while the next view is being fetched.
+      if (!ref.current || !canvas.isConnected) return;
       const { clientWidth: width, clientHeight: height } = canvas;
       size.current = { width, height };
       canvas.width = Math.round(width * devicePixelRatio);

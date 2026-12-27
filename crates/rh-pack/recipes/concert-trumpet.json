@@ -1,0 +1,44 @@
+{
+  "id": "concert-trumpet",
+  "name": "Concert trumpet",
+  "category": "leads",
+  "blurb": "An open concert trumpet without a mute: round and lyrical softly, bright and brassy when pushed. For jazz themes, fanfares and soaring top lines.",
+  "author": "Sam Gossner and Simon Dalzell, Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VSCO-2-CE",
+  "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html",
+  "sources": [
+    {
+      "github": "sgossner/VSCO-2-CE",
+      "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+      "files": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_*.wav"
+    }
+  ],
+  "maps": [
+    {
+      "files": "Trumpet/sus/Sum_SHTrumpet_sus_(?<note>[A-G]#?\\d)_(?<layer>v1|v3)_rr1\\.wav$",
+      "layers": ["v1", "v3"],
+      "splits": [74],
+      "octave": 1
+    }
+  ],
+  "sound": {
+    "even": 0.95,
+    "rangeDb": 12,
+    "lean": 0.5,
+    "evenTone": 0.5,
+    "held": {
+      "settleSecs": 0.06,
+      "riseSecs": 0.01,
+      "calm": 0.6,
+      "width": 0.55,
+      "evenPartials": 0.55,
+      "lowCut": 0.7,
+      "loopSecs": [1.5, 5.0],
+      "fadeSecs": 0.25
+    }
+  },
+  "releaseSecs": 0.45,
+  "keys": [53, 86],
+  "sizeMb": 25
+}

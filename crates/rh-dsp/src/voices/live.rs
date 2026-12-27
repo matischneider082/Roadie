@@ -317,6 +317,7 @@ pub fn with_stand_in(patch: &Patch) -> Patch {
                 body: 0.0,
                 decay_secs: 7.0,
                 attack: 0.6,
+                ..PluckedParams::default()
             });
         }
     }

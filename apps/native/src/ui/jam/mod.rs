@@ -36,7 +36,7 @@ use super::{
 };
 use crate::{
     studio::{
-        jam::{LinkKind, LinkState},
+        jam::{Invitation, LinkKind, LinkState},
         Studio,
     },
     theme::{self, size},
@@ -69,6 +69,10 @@ pub struct SessionPanel {
     pub tab: Tab,
     /// When a link was copied, to say so for a moment.
     copied: Option<f64>,
+    /// Show and copy links with `&mode=controller` for companion pedalboard pairing.
+    controller_link: bool,
+    /// Cached controller QR code derived from the base invitation address.
+    controller_qr: Option<(String, Invitation)>,
     /// The host's name while it is typed.
     name: Option<String>,
     /// How much the touch keyboard covered in the last frame, and for how many more frames the field that is

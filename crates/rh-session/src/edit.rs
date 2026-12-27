@@ -10,7 +10,7 @@ use crate::{
     regions::{self, *},
     repair,
     sanitize::sanitize,
-    sounds,
+    sounds, timing,
 };
 use rh_model::*;
 use std::{collections::HashMap, ops::Range};
@@ -58,6 +58,25 @@ pub fn drag_key(action: &Action) -> Option<MergeKey> {
         Action::TrimRegionStart { region, .. } => Some(MergeKey::Trim(region)),
         _ => None,
     }
+}
+
+/// Return the quantize merge key when a non-copy `TidyTrack` targets one region's exact span.
+pub fn tidy_region_key(project: &Project, action: &Action) -> Option<MergeKey> {
+    let Action::TidyTrack {
+        track,
+        from,
+        to,
+        copy: false,
+        ..
+    } = *action
+    else {
+        return None;
+    };
+    let track = project.tracks.iter().find(|t| t.id == track)?;
+    let mut hits = track.regions.iter().filter(|r| overlaps(r, from, to));
+    let region = hits.next()?;
+    (hits.next().is_none() && region.start == from && end(region) == to)
+        .then_some(MergeKey::Quantize(region.id))
 }
 
 /// `armed` is the track the player is on; drummer patterns prefer it when it is a drum track.
@@ -208,6 +227,11 @@ pub fn apply(p: &mut Project, action: Action, armed: Option<TrackId>, mine: &[Pa
             tidy,
             copy,
         } => tidy_track(p, track, from..to, repair::tidy(tidy), copy, armed),
+        Action::FixTiming {
+            track,
+            region,
+            strength,
+        } => fix_timing(p, track, region, repair::within(strength, 0.0, 1.0, 1.0)),
         Action::EditNotes { track, edits } => {
             let i = track_index(p, track)?;
             // One wrong edit takes back all of them.
@@ -547,6 +571,33 @@ fn tidy_track(
         merge: None,
         arm,
     })
+}
+
+fn fix_timing(p: &mut Project, track: TrackId, region: Option<RegionId>, strength: f32) -> Outcome {
+    let i = track_index(p, track)?;
+    let found = timing::find_timing(&p.tracks[i], region, p.tempo, strength);
+    let Some(found) = found else {
+        return Err(Refusal::Because(
+            match strength > 0.0 {
+                true => {
+                    "There is no steady rhythm to find here. You can choose one in Tidy timing."
+                }
+                false => "This already plays the way you played it.",
+            }
+            .into(),
+        ));
+    };
+    for region in &mut p.tracks[i].regions {
+        let change = found.changes.iter().find(|(id, _)| *id == region.id);
+        if let Some((_, quantize)) = change {
+            region.quantize = *quantize;
+        }
+    }
+    match region {
+        // One block is tidied like by hand, so this is a part of trying values out until one is kept.
+        Some(id) => merging("Tidy timing", MergeKey::Quantize(id)),
+        None => done("Fix timing"),
+    }
 }
 
 /// Far more than anybody writes at once, and few enough to play.

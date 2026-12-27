@@ -1,0 +1,43 @@
+{
+  "id": "marimba",
+  "name": "Concert marimba",
+  "category": "keys",
+  "blurb": "Rosewood bars struck with yarn mallets: woody and warm below, crisp and resonant up high. For acoustic grooves, film cues and gentle melodies.",
+  "author": "Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VCSL",
+  "credit": "Marimba from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited.",
+  "sources": [
+    {
+      "github": "sgossner/VCSL",
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "files": "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_*.wav"
+    }
+  ],
+  "leaveOut": ["_F1_"],
+  "maps": [
+    {
+      "files": "Marimba_hit_Outrigger_(?<note>[A-G]#?\\d)_(?<layer>soft|med|loud)_01\\.wav$",
+      "layers": ["soft", "med", "loud"],
+      "splits": [42, 82],
+      "octave": 1
+    }
+  ],
+  "fixes": [
+    { "files": "C2_loud", "tone": [{ "kind": "high", "hz": 1000, "db": -4 }] }
+  ],
+  "sound": {
+    "looping": "none",
+    "longestSecs": 10,
+    "rangeDb": 22,
+    "even": 1,
+    "evenReach": 24,
+    "evenTone": 0.5,
+    "evenRing": 0.6,
+    "saveBits": true,
+    "balance": 0.75
+  },
+  "releaseSecs": 0.8,
+  "keys": [45, 96],
+  "sizeMb": 20
+}

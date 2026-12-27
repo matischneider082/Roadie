@@ -106,7 +106,8 @@ impl JamTransport {
     pub fn ms_between(&self, from: f64, to: f64) -> Ms {
         let straight = to - from;
         let ticks = match self.lap() {
-            Some((start, len)) if from >= start && to >= start => {
+            // Behind the end there is no way round: the playhead plays on from there.
+            Some((start, len)) if from.min(to) >= start && from.max(to) < start + len => {
                 (straight + len / 2.0).rem_euclid(len) - len / 2.0
             }
             _ => straight,
@@ -170,6 +171,9 @@ const LATE_MS: Ms = 5_000.0;
 const DOWNBEAT_MS: Ms = 250.0;
 /// Further off than any audio block, but not yet noticeable.
 const JUMP_MS: Ms = 45.0;
+/// A computer that is too busy for a moment makes its sound stumble this far at most. Nobody has moved the playhead
+/// then, so the run goes on, and with it the notes that are on their way.
+const STUMBLE_MS: Ms = 250.0;
 /// A playhead being dragged is announced at most this often.
 const DRAG_MS: Ms = 50.0;
 
@@ -287,7 +291,11 @@ impl Follower {
             if self.astray < 2 {
                 return false;
             }
-            self.start_from(time, sight, sight.tick, before.run.wrapping_add(1));
+            let run = match error.abs() > STUMBLE_MS {
+                true => before.run.wrapping_add(1),
+                false => before.run,
+            };
+            self.start_from(time, sight, sight.tick, run);
             return true;
         }
         self.astray = 0;
@@ -417,6 +425,18 @@ mod tests {
     }
 
     #[test]
+    fn a_jump_out_of_the_loop_by_one_loop_is_a_jump() {
+        let inside = rolling(4800.0, LOOP);
+        let behind = rolling(4800.0 + 7680.0, LOOP);
+        let mut follower = Follower::default();
+        assert!(follower.observe(1000.0, sight(&inside, 1000.0, 0.0)));
+        assert!(!follower.observe(1016.0, sight(&behind, 1016.0, 0.0)));
+        assert!(follower.observe(1032.0, sight(&behind, 1032.0, 0.0)));
+        assert_eq!(follower.now().run, 1);
+        assert_eq!(follower.now().tick, behind.tick_at(1032.0));
+    }
+
+    #[test]
     fn a_jump_is_announced_at_once_and_counted() {
         let mut follower = Follower::default();
         let t = rolling(0.0, Cycle::default());
@@ -427,6 +447,20 @@ mod tests {
         assert!(follower.observe(1050.0, sight(&there, 1050.0, 0.0)));
         assert_eq!(follower.now().run, 1);
         assert!((follower.now().tick_at(2000.0) - there.tick_at(2000.0)).abs() < 1.0);
+    }
+
+    #[test]
+    fn sound_that_stumbles_is_announced_at_once_and_does_not_end_the_run() {
+        for stumble in [60.0, 200.0, -60.0, -200.0] {
+            let mut follower = Follower::default();
+            let t = rolling(3840.0, LOOP);
+            follower.observe(2000.0, sight(&t, 2000.0, 0.0));
+            assert!(!follower.observe(2500.0, sight(&t, 2500.0, stumble)));
+            assert!(follower.observe(2516.0, sight(&t, 2516.0, stumble)));
+            assert_eq!(follower.now().tick, t.tick_at(2516.0 - stumble));
+            assert_eq!(follower.now().run, 0);
+            assert_eq!(follower.place_of(Some(0), 2520.0), Place::Now);
+        }
     }
 
     #[test]

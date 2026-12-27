@@ -17,7 +17,8 @@ enum Stage {
 #[derive(Clone, Copy, Default)]
 pub(super) struct Adsr {
     stage: Stage,
-    level: f32,
+    /// Kept in f64 so long decays at high sample rates never stall above sustain.
+    level: f64,
     sustain: f32,
     /// How gently a slow attack sets in, see [`Adsr::heard`].
     ease: f32,
@@ -34,9 +35,9 @@ pub(super) struct Touch {
 /// How far a level moves with every tick.
 #[derive(Clone, Copy, Default)]
 pub(super) struct Times {
-    attack: f32,
-    decay: f32,
-    release: f32,
+    attack: f64,
+    decay: f64,
+    release: f64,
     ease: f32,
 }
 
@@ -45,9 +46,9 @@ impl Times {
     /// either way.
     pub fn new(p: &SynthParams, touch: Touch, sustain_macro: f32, rate: f32) -> Self {
         let stretch = (4.0 * (unit(sustain_macro) - 0.5)).exp2();
-        let ease = |ms: f32, lowest: f32, scale: f32, highest: f32, constants: f32| {
+        let ease = |ms: f32, lowest: f32, scale: f32, highest: f32, constants: f64| {
             let secs = (or(ms, lowest).clamp(lowest, 60_000.0) * scale / 1000.0).min(highest);
-            1.0 - (-constants / (secs.max(lowest / 1000.0) * rate)).exp()
+            -(-constants / (secs.max(lowest / 1000.0) as f64 * rate as f64)).exp_m1()
         };
         Self {
             // Reaches full level (80 % of the way to `ATTACK_AIM`) after `attack_ms`.
@@ -62,7 +63,7 @@ impl Times {
 
 impl Adsr {
     /// Aiming past full level gives the attack a natural, slightly rounded rise.
-    const ATTACK_AIM: f32 = 1.25;
+    const ATTACK_AIM: f64 = 1.25;
 
     #[inline]
     pub fn tick(&mut self, t: &Times, sustain: f32) -> f32 {
@@ -78,12 +79,12 @@ impl Adsr {
                 self.heard()
             }
             Stage::Hold => {
-                self.level += (sustain - self.level) * t.decay;
-                self.level
+                self.level += (sustain as f64 - self.level) * t.decay;
+                self.level as f32
             }
             Stage::Release => {
                 self.level -= self.level * t.release;
-                self.level
+                self.level as f32
             }
         }
     }
@@ -92,19 +93,20 @@ impl Adsr {
     /// pad, so slow attacks bend into an S.
     #[inline]
     fn heard(&self) -> f32 {
-        self.level * (1.0 - self.ease * (1.0 - self.level))
+        let level = self.level as f32;
+        level * (1.0 - self.ease * (1.0 - level))
     }
 
     pub fn release(&mut self) {
         if self.stage == Stage::Attack {
-            self.level = self.heard();
+            self.level = self.heard() as f64;
         }
         self.stage = Stage::Release;
     }
 
     /// Silent for good: released, or a percussive sound that has decayed to nothing.
     pub fn finished(&self) -> bool {
-        self.level < SILENCE
+        self.level < SILENCE as f64
             && match self.stage {
                 Stage::Attack => false,
                 Stage::Hold => self.sustain < SILENCE,
@@ -176,5 +178,39 @@ mod tests {
         let x = run(&p, 300, 500);
         let step = x.windows(2).fold(0.0f32, |m, w| m.max((w[1] - w[0]).abs()));
         assert!(step < 0.01, "{step}");
+    }
+
+    #[test]
+    fn long_decay_reaches_sustain_at_high_sample_rates() {
+        let p = SynthParams {
+            attack_ms: 0.8,
+            decay_ms: 60_000.0,
+            sustain: 0.5,
+            release_ms: 200.0,
+            ..Default::default()
+        };
+        let touch = Touch {
+            attack: 1.0,
+            decay: 1.0,
+        };
+        for rate in [192_000.0f32, 384_000.0f32] {
+            let times = Times::new(&p, touch, 1.0, rate);
+            let mut env = Adsr {
+                stage: Stage::Hold,
+                level: 1.0,
+                sustain: p.sustain,
+                ease: 0.0,
+            };
+            // After 60 s (3 time constants), level should be within 5% of sustain (~0.525).
+            let frames = (60.0 * rate) as usize;
+            let mut level = 1.0;
+            for _ in 0..frames {
+                level = env.tick(&times, p.sustain);
+            }
+            assert!(
+                (level - 0.525).abs() < 0.01,
+                "rate {rate}: stalled at {level}"
+            );
+        }
     }
 }

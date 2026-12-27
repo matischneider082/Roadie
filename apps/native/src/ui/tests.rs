@@ -972,14 +972,17 @@ fn a_pedal_learns_a_command_and_forgets_it() {
 
 impl Stage {
     /// Pluck a string in position III and let it ring for a while, this many cents off. The tuner listens
-    /// to real time.
+    /// to real time and the words change with the frames, so a slow computer takes longer to draw enough of them.
     fn ring(&mut self, string: u8, key: u8, cents: f32, seconds: f32) {
         let bend = (8192.0 + cents / 4800.0 * 8192.0).round() as u16;
         let bend = [0xE0 | string, (bend & 127) as u8, (bend >> 7) as u8];
         self.rig.engine.midi(&bend);
         self.rig.engine.midi(&[0x90 | string, key, 60]);
         let start = std::time::Instant::now();
-        while start.elapsed().as_secs_f32() < seconds {
+        let enough = (seconds * 60.0) as usize;
+        let mut frames = 0;
+        while start.elapsed().as_secs_f32() < seconds || frames < enough {
+            frames += 1;
             self.rig.engine.midi(&bend);
             self.rest(1);
             std::thread::sleep(std::time::Duration::from_millis(8));
@@ -1190,9 +1193,9 @@ fn neck_and_knobs_stay_when_a_sound_is_asked_for() {
         s.screen = screen;
         s.rest(3);
         let first = s.preset();
-        s.tap(Role::Button, "Ask for a sound");
+        s.tap(Role::Button, "Roadie");
         assert!(s.ui.state.ask.is_some());
-        assert!(!s.has("Ask for a sound"), "it is open already");
+        assert!(s.has("Sound design"), "the local panel opened");
         assert!(!s.has("Organ"), "the panel takes the place of the tiles");
         s.tap(Role::Button, "Next sound");
         assert_ne!(s.preset(), first);
@@ -1258,13 +1261,13 @@ fn the_pedalboard_takes_the_place_of_tiles_and_sliders() {
         s.rest(3);
         let (name, ask) = (
             s.find(Role::Button, "Next sound"),
-            s.find(Role::Button, "Ask for a sound"),
+            s.find(Role::Button, "Roadie"),
         );
         s.tap(Role::RadioButton, "Pedalboard");
         assert!(s.ui.state.board);
         assert!(!s.has("Organ") && !s.has("Drive"), "{:?}", s.controls);
         assert_eq!(s.find(Role::Button, "Next sound"), name, "the name stays");
-        assert_eq!(s.find(Role::Button, "Ask for a sound"), ask);
+        assert_eq!(s.find(Role::Button, "Roadie"), ask);
         for unit in ["Leveler", "Amp", "Echo", "Space"] {
             let foot = s.find(Role::Switch, unit);
             assert!(foot.height() >= 64.0, "{unit}: {foot:?}");
@@ -1418,6 +1421,34 @@ fn places_on_the_board_are_filled_exchanged_and_emptied() {
     s.tap(Role::Button, "Amp: Add an amp");
     s.tap(Role::MenuItem, "Tweed");
     assert_eq!(sound(&mut s).shape.amp, AmpKind::Tweed);
+    assert_eq!(sound(&mut s).shape.cab, CabKind::Matched);
+
+    // Pick a historic head, explicit cabinet, and microphone; verify hidden mic survives Direct and undo.
+    s.tap(Role::Button, "Amp: Tweed");
+    s.tap(Role::MenuItem, "Amber hall");
+    assert_eq!(sound(&mut s).shape.amp, AmpKind::Plexi);
+    assert_eq!(sound(&mut s).shape.cab, CabKind::Matched);
+
+    s.tap(Role::Button, "Cab: Matched cab");
+    s.tap(Role::MenuItem, "4x12 bright stack");
+    assert_eq!(sound(&mut s).shape.cab, CabKind::Cab4x12Vintage);
+
+    s.tap(Role::Button, "Mic: Close dynamic");
+    s.tap(Role::MenuItem, "Soft ribbon");
+    assert_eq!(sound(&mut s).shape.mic, MicKind::Ribbon121);
+
+    s.tap(Role::Button, "Cab: 4x12 bright stack");
+    s.tap(Role::MenuItem, "Direct");
+    assert_eq!(sound(&mut s).shape.cab, CabKind::Direct);
+    assert_eq!(sound(&mut s).shape.mic, MicKind::Ribbon121);
+
+    s.tap(Role::Button, "Undo");
+    assert_eq!(sound(&mut s).shape.cab, CabKind::Cab4x12Vintage);
+    assert_eq!(sound(&mut s).shape.mic, MicKind::Ribbon121);
+
+    s.tap(Role::Button, "Amp: Amber hall");
+    s.tap(Role::MenuItem, "Tweed");
+    assert_eq!(sound(&mut s).shape.amp, AmpKind::Tweed);
 
     s.tap(Role::Button, "Instrument: Piano");
     s.pick("Nylon strings");
@@ -1458,8 +1489,8 @@ fn learned_footswitches_work_everywhere_and_say_what_they_did() {
 fn the_board_stays_open_beside_a_panel_when_there_is_room() {
     let mut s = Stage::new("board and panel");
     s.tap(Role::RadioButton, "Pedalboard");
-    s.tap(Role::Button, "Ask for a sound");
-    assert!(s.has("Leveler amount") && !s.has("Ask for a sound"));
+    s.tap(Role::Button, "Roadie");
+    assert!(s.has("Leveler amount") && s.has("Sound design"));
     let panel = s.screen.x - ai::width(s.screen.x);
     let last = s.find(Role::Switch, "Space");
     assert!(last.right() <= panel, "{last:?}");
@@ -2040,6 +2071,152 @@ fn check_touch_areas(s: &Stage, what: &str) {
 }
 
 #[test]
+fn learn_turns_the_same_notes_and_hit_boxes_with_the_neck() {
+    for screen in [SCREEN, vec2(1140.0, 660.0)] {
+        let mut s = Stage::new(&format!("learn neck {}", screen.x));
+        s.screen = screen;
+        s.rest(3);
+        s.tap(Role::RadioButton, "Learn");
+        let notes = |s: &Stage| {
+            s.controls
+                .iter()
+                .filter(|(_, name, _)| name.starts_with("String ") && name.contains(", fret "))
+                .map(|(_, name, _)| name.clone())
+                .collect::<Vec<_>>()
+        };
+        for kind in ["Chords", "Scales", "Modes"] {
+            s.tap(Role::RadioButton, kind);
+            if kind == "Chords" {
+                s.tap(Role::Button, "Root (C)");
+                s.pick("1st (E)");
+                s.tap(Role::Button, "Fingering, more");
+            } else {
+                s.tap(Role::RadioButton, "Degrees");
+            }
+            let before = notes(&s);
+            assert!(!before.is_empty());
+            s.tap(Role::RadioButton, "Vertical");
+            assert_eq!(notes(&s), before);
+            if kind == "Chords" {
+                assert!(s.has("1st (E)"));
+            } else {
+                let high = s.find(Role::Button, "String 1, fret 0, E");
+                let low = s.find(Role::Button, "String 6, fret 0, E");
+                let octave = s.find(Role::Button, "String 6, fret 12, E");
+                assert!(low.right() < high.left() && octave.top() > low.bottom());
+                s.tap_at(octave.center());
+                assert_eq!(s.sounding(), [52]);
+            }
+            s.tap(Role::RadioButton, "Horizontal");
+            assert_eq!(notes(&s), before);
+            if kind != "Chords" {
+                let high = s.find(Role::Button, "String 1, fret 0, E");
+                let low = s.find(Role::Button, "String 6, fret 0, E");
+                let octave = s.find(Role::Button, "String 6, fret 12, E");
+                assert!(high.bottom() < low.top() && octave.left() > low.right());
+            }
+        }
+    }
+}
+
+#[test]
+fn learn_keyboard_plays_the_focused_fret_with_a_panel_open() {
+    let mut s = Stage::new("learn focus");
+    s.screen = vec2(1140.0, 660.0);
+    s.rest(3);
+    s.tap(Role::RadioButton, "Learn");
+    s.tap(Role::RadioButton, "Scales");
+    s.tap(Role::Button, "Session");
+    let activate = |s: &mut Stage, role, label| {
+        let rect = s.find(role, label);
+        let id = s.ctx.viewport(|view| {
+            view.prev_pass
+                .widgets
+                .layers()
+                .flat_map(|(_, layer)| layer)
+                .find(|w| w.rect == rect)
+                .unwrap()
+                .id
+        });
+        s.ctx.memory_mut(|m| m.request_focus(id));
+        s.key(Modifiers::NONE, Key::Enter);
+    };
+    activate(&mut s, Role::RadioButton, "Vertical");
+    let low = s.find(Role::Button, "String 6, fret 0, E");
+    let high = s.find(Role::Button, "String 1, fret 0, E");
+    assert!(low.right() < high.left());
+    activate(&mut s, Role::Button, "String 6, fret 0, E");
+    assert_eq!(s.sounding(), [40]);
+}
+
+#[test]
+fn learn_switches_the_armed_sound_in_two_taps_and_stops_the_example() {
+    let mut s = Stage::new("learn sound");
+    s.tap(Role::RadioButton, "Learn");
+    s.tap(Role::RadioButton, "Vertical");
+    s.tap(Role::RadioButton, "Modes");
+    s.tap(Role::Button, "Ionian");
+    s.pick("Dorian");
+    s.tap(Role::Button, "Long sustain");
+    s.tap(Role::Button, "Listen");
+    assert!(s.studio().demo_is_playing());
+    let current = s.studio().view().project.tracks[0].patch.name.clone();
+    let (name, id) = if current == "Velvet Room" {
+        ("Velvet Lounge", "velvet-lounge")
+    } else {
+        ("Velvet Room", "velvet-room")
+    };
+    s.tap(Role::Button, &format!("Choose sound, now {current}"));
+    s.tap(Role::MenuItem, name);
+    assert_eq!(s.preset(), id);
+    assert!(!s.studio().demo_is_playing());
+    assert!(s.has("Dorian") && s.has(&format!("Choose sound, now {name}")));
+    s.tap(Role::Button, "Listen");
+    s.tap(Role::Button, "Stop example");
+    assert!(!s.studio().demo_is_playing());
+}
+
+/// Capture the real Listen scheduler and engine without opening an audio device.
+#[test]
+#[ignore = "real-time audio for the Learn demo, requires ROADIE_LEARN_AUDIO output directory"]
+fn render_learn_examples() {
+    use std::time::{Duration, Instant};
+    let folder = PathBuf::from(std::env::var_os("ROADIE_LEARN_AUDIO").unwrap());
+    let mut s = Stage::new("learn audio");
+    let track = s.studio().view().armed.unwrap();
+    s.studio().dispatch(Action::SetPreset {
+        track,
+        preset: "slow-burn-organ".into(),
+    });
+    s.tap(Role::RadioButton, "Learn");
+    for (name, seconds) in [("long", 7), ("short", 4)] {
+        if name == "short" {
+            s.tap(Role::Button, "Long sustain");
+        }
+        let mut left = vec![0.0; seconds * 48_000];
+        let mut right = left.clone();
+        s.tap(Role::Button, "Listen");
+        let start = Instant::now();
+        let mut released = None;
+        for (i, (l, r)) in left.chunks_mut(128).zip(right.chunks_mut(128)).enumerate() {
+            let at = Duration::from_secs_f64(i as f64 * 128.0 / 48_000.0);
+            std::thread::sleep(at.saturating_sub(start.elapsed()));
+            s.studio().tick();
+            if !s.studio().demo_is_playing() && released.is_none() {
+                released = Some(at);
+            }
+            s.end.render(&mut s.rig, l, r);
+        }
+        let release = released.unwrap().as_secs_f32();
+        println!("{name} release at {release:.3}s");
+        let expected = if name == "long" { 5.2 } else { 1.7 };
+        assert!((release - expected).abs() < 0.2);
+        assert!(left.iter().any(|x| x.abs() > 0.01));
+        rh_lab::write_wav(folder.join(format!("{name}.wav")), &left, &right, 48_000).unwrap();
+    }
+}
+
+#[test]
 fn exploring_chords_and_modes_keeps_the_song_intact() {
     let mut s = Stage::new("study");
     let before = s.preset();
@@ -2087,7 +2264,7 @@ fn every_touch_area_is_large_enough_and_on_its_own() {
         s.tap(Role::Button, "Session");
         check(&s, "session");
         s.tap(Role::Button, "Close");
-        s.tap(Role::Button, "Ask for a sound");
+        s.tap(Role::Button, "Roadie");
         check(&s, "ask");
         s.tap(Role::Button, "Close");
         s.tap(Role::Button, "Tuner");
@@ -2172,4 +2349,73 @@ fn a_song_that_was_held_back_is_asked_about_and_waits_in_the_sheet() {
     s.tap(Role::Button, "Don't save");
     s.rest(3);
     assert!(s.studio().held_back().is_none());
+}
+
+#[test]
+fn workspace_moves_the_live_controls_and_resets_without_editing_the_project() {
+    let mut s = Stage::new("workspace");
+    s.screen = vec2(1180.0, 720.0);
+    s.rest(2);
+    let revision = s.studio().view().revision;
+    let before = s.find(Role::Slider, "Tone");
+    s.tap(Role::Button, "Layout");
+    for what in [
+        "Neck or keys Top",
+        "MIDI controls Left",
+        "Patch display Bottom",
+        "Roadie and Session Left",
+        "Move Tone",
+        "Move Echo",
+        "Transport Bottom",
+        "Views Bottom",
+        "MIDI learn",
+        "Move MIDI Record",
+        "Move MIDI Undo",
+        "Done",
+    ] {
+        s.tap(Role::Button, what);
+    }
+    assert_eq!(s.studio().workspace().midi[0], 6);
+    assert!(s.find(Role::Button, "Record").top() > 600.0);
+    assert!(s.find(Role::Slider, "Echo").left() < 80.0);
+    assert!(s.find(Role::Slider, "Tone").left() > s.find(Role::Slider, "Drive").left());
+    assert!(s.find(Role::Button, "Clip").top() < 50.0);
+    assert!(s.find(Role::Button, "Next sound").top() > 400.0);
+    s.tap(Role::Button, "Roadie");
+    assert!(s.find(Role::Button, "Sound design").right() < 450.0);
+    s.tap(Role::Button, "Roadie");
+    s.tap(Role::Button, "Collapse sounds");
+    assert!(!s.has("Tone"));
+    s.tap(Role::Button, "Show sounds");
+    s.tap(Role::Button, "Collapse instrument");
+    assert!(s.ui.play.shown().instrument.is_none());
+    s.tap(Role::Button, "Layout");
+    s.tap(Role::Button, "Reset layout");
+    s.tap(Role::Button, "Done");
+    assert_eq!(s.find(Role::Slider, "Tone"), before);
+    assert_eq!(s.studio().view().revision, revision);
+    assert!(s.ui.play.shown().instrument.is_some());
+}
+
+#[test]
+fn clip_picker_and_screenshot_only_run_while_the_instrument_is_visible() {
+    let mut s = Stage::new("clip-picker");
+    s.tap(Role::Button, "Clip");
+    s.pick("Record video");
+    assert!(s.studio().clip_remaining().is_some());
+    let input = RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, s.screen)),
+        ..RawInput::default()
+    };
+    std::thread::sleep(std::time::Duration::from_millis(75));
+    let output = s
+        .ctx
+        .run_ui(input, |ui| s.ui.show(ui, s.studio.as_mut().unwrap()));
+    assert!(output
+        .viewport_output
+        .values()
+        .flat_map(|v| &v.commands)
+        .any(|command| matches!(command, eframe::egui::ViewportCommand::Screenshot(_))));
+    s.tap(Role::RadioButton, "Mix");
+    assert!(s.studio().clip_remaining().is_none());
 }

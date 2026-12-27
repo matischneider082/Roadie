@@ -35,6 +35,7 @@ import { fileURLToPath } from 'node:url';
 import { crc32, createGzip, deflateRawSync } from 'node:zlib';
 import { findCargo, writeLicences } from './licences.mjs';
 
+/** Canonical app and binary names used across packaged archives and metadata. */
 const NAME = 'Roadie';
 const PROGRAM = 'roadie';
 const LINK = 'roadie-mcp';
@@ -43,10 +44,12 @@ const PACK = '.rhpack';
 const IDENTIFIER = 'roadie.desktop';
 const HOME_PAGE = 'https://github.com/matischneider082/Roadie';
 
+/** Workspace paths and CLI flag lookup for packaging options. */
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const option = (name) => { const at = args.indexOf(name); return at < 0 ? undefined : args[at + 1]; };
 
+/** Print a fatal packaging error and exit with non-zero status. */
 function stop(message) {
   console.error(`\n${message}\n`);
   process.exit(1);
@@ -63,6 +66,7 @@ function orStop(work) {
 
 // ---------------------------------------------------------------- what to make
 
+/** Target triple mapping and resolved output archive metadata for this build. */
 const KINDS = {
   'x86_64-pc-windows-msvc': ['windows', 'x64'],
   'aarch64-pc-windows-msvc': ['windows', 'arm64'],
@@ -90,6 +94,7 @@ function find(name) {
   return (process.env.PATH ?? '').split(delimiter).filter(isAbsolute).map((folder) => join(folder, file)).find((f) => existsSync(f));
 }
 
+/** Unix timestamp of HEAD commit for reproducible archive mtimes. */
 function lastCommit() {
   const git = find('git');
   const asked = git && spawnSync(git, ['log', '-1', '--format=%ct'], { cwd: root, encoding: 'utf8' });
@@ -189,6 +194,7 @@ function webApp() {
 
 // ---------------------------------------------------------------- texts and pictures
 
+/** Platform-specific launch and unsigned-binary instructions for Read me first.txt. */
 const FIRST_STEPS = {
   windows: `Double-click ${PROGRAM}.exe. Keep it in this folder, together with the others.
 
@@ -204,8 +210,9 @@ It needs what a desktop brings along: ALSA (libasound.so.2), OpenSSL 3 (libssl.s
 On an X11 desktop also libxkbcommon-x11.so.0.`,
 };
 
+/** Plain-text quick-start and non-affiliation notice written to Read me first.txt. */
 const readMe = () => `${NAME} ${version}
-A music workstation for MIDI guitars. Made for the Jamstik Core.
+A music workstation for MIDI keyboards and MIDI guitars.
 
 ${FIRST_STEPS[system]}
 
@@ -214,10 +221,12 @@ ${FIRST_STEPS[system]}
 How everything works: ${HOME_PAGE}
 Licences and credits: ${system === 'macos' ? `right-click ${NAME}, choose "Show Package Contents", then Contents, Resources and` : 'in the folder'} "${LICENCES}".
 
-${NAME} is not made, supported or approved by Anthropic, the maker of the Jamstik, Rockstar Games or
-Take-Two Interactive. Their names are used only to say what it works with.
+This ${NAME} has nothing to do with the Roadie tuners by Band Industries, which only share the name.
+${NAME} is not made, supported or approved by Band Industries, Anthropic, Zivix and its Jamstik guitars,
+Rockstar Games or Take-Two Interactive. Other names are used only to say what it works with.
 `;
 
+/** macOS bundle Info.plist XML with local-network and microphone usage descriptions. */
 const infoPlist = () => {
   const values = {
     CFBundleDevelopmentRegion: 'en',
@@ -249,6 +258,7 @@ ${Object.entries(values).map(entry).join('\n')}
 `;
 };
 
+/** Read a square PNG brand icon at the requested pixel size. */
 const picture = (size) => readFileSync(join(root, 'assets', 'brand', `icon-${size}.png`));
 
 /** An icon file for macOS: the pictures as they are, each with a four-letter name for its size. */
@@ -268,10 +278,11 @@ function icns() {
   return Buffer.concat([head, ...parts]);
 }
 
+/** Linux freedesktop.org .desktop entry content for application menus. */
 const desktopEntry = (program, icon) => `[Desktop Entry]
 Type=Application
 Name=${NAME}
-Comment=A music workstation for MIDI guitars
+Comment=A music workstation for MIDI keyboards and MIDI guitars
 Exec=${program} %f
 Icon=${icon}
 Terminal=false
@@ -279,6 +290,7 @@ Categories=AudioVideo;Audio;Midi;Sequencer;
 StartupWMClass=${PROGRAM}
 `;
 
+/** User-local installer script that registers the Linux .desktop entry and icons. */
 const ADD_TO_MENU = `#!/bin/sh
 # Puts ${NAME} into the menu of apps, for this user only. Run it again after moving the folder.
 #   ./add-to-menu.sh            add it
@@ -318,6 +330,7 @@ function filesIn(folder, below = '') {
   return entries.flatMap((e) => (e.isDirectory() ? filesIn(folder, `${below}${e.name}/`) : [`${below}${e.name}`]));
 }
 
+/** Recursively copy matching files from one directory into another in deterministic order. */
 function copyFolder(from, to, wanted = () => true) {
   const files = filesIn(from).filter(wanted);
   for (const file of files) {
@@ -533,16 +546,19 @@ async function writeTar(stage, files, runnable, file) {
   await pipeline(Readable.from(parts()), createGzip({ level: 9 }), createWriteStream(file));
 }
 
+/** Compute the hex-encoded SHA-256 digest of an archive file. */
 async function sumOf(file) {
   const hash = createHash('sha256');
   await pipeline(createReadStream(file), hash);
   return hash.digest('hex');
 }
 
+/** Format a byte count in decimal megabytes with one fractional digit. */
 const megabytes = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;
 
 // ---------------------------------------------------------------- all of it
 
+/** Stage files, verify privacy hygiene, pack the platform archive, and print its SHA-256. */
 const stage = join(out, title);
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });

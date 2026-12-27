@@ -73,6 +73,9 @@ class EngineProcessor extends AudioWorkletProcessor {
   #eager = false;
   /** The end of the sound made so far, in context time. */
   #made = contextTime();
+  #practice = false;
+  #renderedFrames = 0;
+  #origin: number | undefined;
   readonly #midi: MidiQueue | null;
   readonly #playMidi = (midi: number, heard: number) => {
     if (!this.#eager && Number.isFinite(heard)) this.#hearsLate(this.#core!, this.#made - heard);
@@ -107,10 +110,13 @@ class EngineProcessor extends AudioWorkletProcessor {
     const started = clock();
     try {
       this.#made = contextTime();
+      // The browser clock can advance without a callback, for example after a device stall.
+      this.#origin = this.#practice ? this.#made - this.#renderedFrames / sampleRate : undefined;
       this.#midi?.drain(this.#playMidi);
       if (this.#lean && (this.#follow || contextTime() >= this.#lean.until)) this.#standUpright(core, this.#lean.bpm);
       if (this.#follow) this.#catchUp(core, this.#follow);
       this.#render(core, left, outputs[0]?.[1] ?? left);
+      this.#renderedFrames += left.length;
       this.#made = contextTime() + left.length / sampleRate;
       this.#framesToTick -= left.length;
       if (this.#framesToTick <= 0) {
@@ -128,13 +134,23 @@ class EngineProcessor extends AudioWorkletProcessor {
   }
 
   #render(core: Core, left: Float32Array, right: Float32Array): void {
-    core.fn.rh_engine_process(this.#engine, left.length);
-    // Loading a sound may have grown the memory, or the browser changed its block size.
-    if (this.#left.buffer !== core.fn.memory.buffer || this.#left.length !== left.length) {
-      this.#findBuffers(core, left.length);
+    // Render in chunks of at most what the core produced (1024 frames per call).
+    let at = 0;
+    while (at < left.length) {
+      const n = core.fn.rh_engine_process(this.#engine, left.length - at);
+      if (n === 0) {
+        left.fill(0, at);
+        right.fill(0, at);
+        return;
+      }
+      // Loading a sound may have grown the memory, or the browser changed its block size.
+      if (this.#left.buffer !== core.fn.memory.buffer || this.#left.length !== n) {
+        this.#findBuffers(core, n);
+      }
+      left.set(this.#left, at);
+      right.set(this.#right, at);
+      at += n;
     }
-    left.set(this.#left);
-    right.set(this.#right);
   }
 
   #findBuffers(core: Core, frames: number): void {
@@ -158,7 +174,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     const moved: Transferable[] = [];
     if (events) moved.push(events.buffer);
     if (status) moved.push(status.buffer);
-    this.#post({ type: 'tick', events, status, at }, moved);
+    this.#post({ type: 'tick', events, status, at, origin: this.#origin }, moved);
   }
 
   #events(core: Core): Bytes | null {
@@ -168,7 +184,7 @@ class EngineProcessor extends AudioWorkletProcessor {
 
   #tellEvents(core: Core, at: number): void {
     const events = this.#events(core);
-    if (events) this.#post({ type: 'tick', events, status: null, at }, [events.buffer]);
+    if (events) this.#post({ type: 'tick', events, status: null, at, origin: this.#origin }, [events.buffer]);
   }
 
   /** Jump to where the position to follow is by now, and play from there. */
@@ -263,6 +279,11 @@ class EngineProcessor extends AudioWorkletProcessor {
       case 'eager':
         this.#eager = true;
         this.#hearsLate(core, 0);
+        break;
+      case 'practice':
+        this.#tellEvents(core, this.#made);
+        this.#practice = message.active;
+        this.#origin = message.active ? this.#made - this.#renderedFrames / sampleRate : undefined;
         break;
       case 'midiLost':
         core.fn.rh_engine_midi_disconnected(this.#engine);

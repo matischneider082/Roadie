@@ -108,6 +108,9 @@ impl Bend {
         let tidied = semis == 0.0 && self.semis != 0.0;
         if tidied || (semis - self.semis).abs() > Self::JUMP {
             (self.jumped_from, self.jumped_at) = (self.semis, now);
+        } else if semis != self.semis {
+            // Continued motion through center was vibrato. A duplicate reset still counts.
+            self.jumped_at = f64::NEG_INFINITY;
         }
         self.semis = semis;
         self.send()

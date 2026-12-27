@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { useStudio, useView } from '../../core/react';
 import type { Patch, Track } from '../../core/model';
 import { Button, MenuButton, Popover, Row, useDraft, type IconName } from '../controls';
+import { askPage } from '../ai/state';
 import { askPanel } from '../store';
 import { isChanged } from './shelves';
+import { presetLink } from '../../core/presetShare';
 import { SoundTile } from './SoundTile';
 
 /** The sounds the player kept: play, rename, share, delete, and get more. */
@@ -44,8 +46,8 @@ export function MySounds({ track, onChoose }: { track: Track; onChoose: (id: str
           <Button icon="keep" onClick={() => save(patch)}>
             Keep this sound
           </Button>
-          <Button icon="speech" onClick={() => askPanel.set(true)}>
-            Ask for a sound
+          <Button icon="speech" onClick={() => { askPage.set('ask'); askPanel.set(true); }}>
+            Sound design
           </Button>
           <ImportButton />
         </div>
@@ -102,6 +104,15 @@ interface OwnTileProps {
 function OwnTile({ sound, isCurrent, isNaming, onChoose, onName, onCopy, onDelete }: OwnTileProps) {
   const studio = useStudio();
   const tile = useRef<HTMLDivElement>(null);
+  const [shareNotice, setShareNotice] = useState('');
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(presetLink(sound, location.href));
+      setShareNotice('Sound settings link copied.');
+    } catch {
+      setShareNotice('Could not copy a link. Share as a file instead.');
+    }
+  };
   useEffect(() => {
     if (isNaming) void tile.current?.scrollIntoView({ block: 'nearest' });
   }, [isNaming]);
@@ -115,9 +126,11 @@ function OwnTile({ sound, isCurrent, isNaming, onChoose, onName, onCopy, onDelet
           { label: 'Rename', icon: 'pencil', onSelect: () => onName(true) },
           { label: 'Make a copy', icon: 'duplicate', onSelect: onCopy },
           { label: 'Share as a file', icon: 'share', onSelect: () => studio.shareSounds([sound.id]) },
+          { label: 'Copy sound link', icon: 'share', onSelect: () => void copyLink() },
           { label: 'Delete', icon: 'trash', danger: true, onSelect: onDelete },
         ]}
       />
+      {shareNotice && <span role="status" className="hint">{shareNotice}</span>}
       {isNaming && <Naming sound={sound} anchor={tile} onClose={() => onName(false)} />}
     </div>
   );

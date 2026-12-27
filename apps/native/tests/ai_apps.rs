@@ -819,3 +819,139 @@ fn too_much_at_once_is_explained_and_the_link_holds() {
         "it takes the place of the solo track: {text}"
     );
 }
+
+// End-to-end check of MCP resources, local gear retrieval, tone matching, and sound profile import.
+#[test]
+fn retrieval_tools_derivation_import_and_resources_work_end_to_end() {
+    let mut b = Bench::new("repro-mcp", true);
+    b.introduce();
+
+    // 1. Static MCP resources work directly in roadie-mcp (8 JSON + 3 MCP Apps HTML cards) and reject unknown URIs.
+    let res_list = b.ask("resources/list", json!({}));
+    let resources = res_list["result"]["resources"].as_array().unwrap();
+    assert_eq!(resources.len(), 11, "{res_list}");
+    for uri in [
+        "roadie://encyclopedia",
+        "roadie://encyclopedia/amps",
+        "roadie://lock",
+        "roadie://profiles/schema",
+    ] {
+        let got = b.ask("resources/read", json!({"uri": uri}));
+        let text = got["result"]["contents"][0]["text"].as_str().unwrap();
+        let parsed: Value = serde_json::from_str(text).expect("valid JSON resource");
+        assert!(parsed.is_object() || parsed.is_array(), "{uri}");
+    }
+    for uri in [
+        "ui://roadie/amp-card",
+        "ui://roadie/pedal-card",
+        "ui://roadie/rig-card",
+    ] {
+        let got = b.ask("resources/read", json!({"uri": uri}));
+        let content = &got["result"]["contents"][0];
+        assert_eq!(content["mimeType"], "text/html;profile=mcp-app", "{uri}");
+        assert!(
+            content["text"].as_str().unwrap().contains("ui/initialize"),
+            "{uri}"
+        );
+    }
+    let missing = b.ask("resources/read", json!({"uri": "roadie://unknown"}));
+    assert_eq!(missing["error"]["code"], -32002, "{missing}");
+
+    // 2. `search_gear` finds encyclopedia entries, locked factory presets, and respects metric bounds.
+    let amps: Value =
+        serde_json::from_str(&b.done("search_gear", json!({"kind": "amp", "query": "tweed"})))
+            .unwrap();
+    assert_eq!(amps["results"][0]["id"], "tweed", "{amps}");
+
+    let profiles: Value = serde_json::from_str(&b.done(
+        "search_gear",
+        json!({"kind": "profile", "minWarmth": 60, "maxBrightnessHz": 800, "limit": 5}),
+    ))
+    .unwrap();
+    let profile_rows = profiles["results"].as_array().unwrap();
+    assert!(!profile_rows.is_empty(), "{profiles}");
+    for row in profile_rows {
+        assert!(row["stats"]["warmth"].as_f64().unwrap() >= 60.0);
+        assert!(row["metrics"]["brightnessHz"].as_f64().unwrap() <= 800.0);
+    }
+
+    // 3. `get_sound_profile` returns the locked derivation for an untouched factory preset and live-derives edits.
+    let active_profile: Value =
+        serde_json::from_str(&b.done("get_sound_profile", json!({}))).unwrap();
+    assert_eq!(active_profile["format"], "roadie-derivation/v1");
+    assert_eq!(active_profile["id"], b.sound().id);
+    let factory_hash = active_profile["configHash"].as_str().unwrap().to_owned();
+    assert!(factory_hash.starts_with("sha256:"));
+
+    let by_id: Value =
+        serde_json::from_str(&b.done("get_sound_profile", json!({"soundId": "copper-attic"})))
+            .unwrap();
+    assert_eq!(by_id["id"], "copper-attic");
+    assert_eq!(by_id["stimulus"], "roadie-ref-v1");
+
+    // 4. `match_tone` ranks top 3 factory presets and returns a concrete recommended rig.
+    let matched: Value = serde_json::from_str(&b.done(
+        "match_tone",
+        json!({"brightnessHz": 650, "warmth": 80, "tags": ["blues", "warm"]}),
+    ))
+    .unwrap();
+    assert_eq!(matched["presets"].as_array().unwrap().len(), 3, "{matched}");
+    assert!(matched["recommendedRig"]["amp"].is_string());
+    assert!(matched["recommendedRig"]["cab"].is_string());
+    assert!(
+        matched["recommendedRig"]["rationale"]
+            .as_str()
+            .unwrap()
+            .len()
+            > 10
+    );
+
+    // 5. `import_sound_profile` verifies, saves, equips, and reports drift on a valid derivation.
+    let mut custom_derivation = by_id.clone();
+    custom_derivation["source"] = json!({
+        "label": "Studio Reference",
+        "url": "https://example.com/tones/copper-attic"
+    });
+    let imported: Value = serde_json::from_str(&b.done(
+        "import_sound_profile",
+        json!({"profile": custom_derivation, "equip": true}),
+    ))
+    .unwrap();
+    assert_eq!(imported["equipped"], true, "{imported}");
+    assert_eq!(imported["drift"]["passed"], true, "{imported}");
+    assert_eq!(
+        imported["source"]["url"],
+        "https://example.com/tones/copper-attic"
+    );
+    let saved_id = imported["saved"]["id"].as_str().unwrap().to_owned();
+    assert!(saved_id.starts_with("my-"), "{saved_id}");
+    assert_eq!(b.sound().id, saved_id);
+
+    // Saved imported sound is now searchable as a `profile` in `search_gear` under `mySounds`.
+    let own_search: Value =
+        serde_json::from_str(&b.done("search_gear", json!({"kind": "profile", "id": saved_id})))
+            .unwrap();
+    assert_eq!(own_search["results"][0]["origin"], "mySounds");
+
+    // 6. `import_sound_profile` rejects bad URLs, hash mismatches, and >512 KB payloads without mutating state.
+    let rev_before = b.studio().view().revision;
+    let own_before = b.studio().view().my_sounds.len();
+
+    let mut bad_url = by_id.clone();
+    bad_url["source"] = json!({"label": "Bad", "url": "javascript:alert(1)"});
+    let (msg, err) = b.call("import_sound_profile", json!({"profile": bad_url}));
+    assert!(err && msg.contains("http://"), "{msg}");
+
+    let mut bad_hash = by_id.clone();
+    bad_hash["configHash"] = json!(format!("sha256:{}", "f".repeat(64)));
+    let (msg, err) = b.call("import_sound_profile", json!({"profile": bad_hash}));
+    assert!(err && msg.contains("configHash"), "{msg}");
+
+    let mut oversized = by_id;
+    oversized["config"]["blurb"] = json!("a".repeat(600_000));
+    let (msg, err) = b.call("import_sound_profile", json!({"profile": oversized}));
+    assert!(err && msg.contains("exceeding"), "{msg}");
+
+    assert_eq!(b.studio().view().revision, rev_before);
+    assert_eq!(b.studio().view().my_sounds.len(), own_before);
+}

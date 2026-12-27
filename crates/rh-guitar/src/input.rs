@@ -61,8 +61,8 @@ pub struct GuitarInput {
     intonation: Intonation,
     /// The tuner is open: hear every pluck, however soft.
     tuner: bool,
-    /// The last few bends of a guitar that sends all strings on one channel.
-    shared_bends: SharedBends,
+    /// Every Single-mode channel has an independent wheel, even on a shared port.
+    shared_bends: [SharedBends; 16],
     pedal: bool,
     next_note: NoteId,
     now: f64,
@@ -84,7 +84,9 @@ impl GuitarInput {
     /// After this one, ids start over.
     const LAST_NOTE_ID: NoteId = 0x7fff_ffff;
 
+    /// Prepare all channel and note storage before MIDI starts arriving.
     pub fn new() -> Self {
+        // Give the detector the same wiring and tuning as the player.
         let config = InputConfig::default();
         let detector = Detector::new(config.first_channel, config.tuning);
         Self {
@@ -101,7 +103,7 @@ impl GuitarInput {
             picking: Picking::new(),
             intonation: Intonation::NEW,
             tuner: false,
-            shared_bends: SharedBends::NEW,
+            shared_bends: [SharedBends::NEW; 16],
             pedal: false,
             next_note: Self::FIRST_NOTE_ID,
             now: 0.0,
@@ -147,7 +149,11 @@ impl GuitarInput {
     }
 
     /// Feed one complete MIDI message. `time` is seconds on a steady clock.
+    /// Poly pressure addresses the original key, even on a single-channel keyboard. CC74 is
+    /// reserved for timbre on MPE strings (2..=7) and envelope-enabled Multi strings. Everywhere
+    /// else, including the manager and Single mode, CC74 is available to MIDI learn.
     pub fn feed(&mut self, bytes: &[u8], time: f64, out: &mut dyn FnMut(InputEvent)) {
+        // Reject malformed input before advancing the clock or touching channel state.
         let Some(message) = midi::parse(bytes) else {
             return;
         };
@@ -160,6 +166,13 @@ impl GuitarInput {
             Message::Bend { channel, raw } => self.bend(channel, raw, out),
             Message::Pressure { channel, value } => {
                 self.envelope(channel, value, out);
+            }
+            Message::PolyPressure {
+                channel,
+                key,
+                value,
+            } => {
+                self.poly_pressure(channel, key, value, out);
             }
             Message::Control {
                 channel,
@@ -188,7 +201,7 @@ impl GuitarInput {
         }
         self.cleaner = Cleaner::new();
         self.remote = FretRemote::new();
-        self.shared_bends = SharedBends::NEW;
+        self.shared_bends = [SharedBends::NEW; 16];
         self.detector.doubt();
     }
 
@@ -256,20 +269,24 @@ impl GuitarInput {
 
     // ------------------------------------------------------------------------------- notes
 
+    /// Classify the pluck immediately so cleanup never holds back an attack.
     fn note_on(&mut self, channel: u8, key: u8, vel: u8, out: &mut Out) {
         if self.now - self.last_pluck_at > PAUSE_SECS {
             self.plucks_before_pause = self.plucks;
         }
         self.last_pluck_at = self.now;
+        // Give deliberate notes more weight in mode detection.
         let trust = f32::from(vel) / self.picking.usual(0);
         self.detector.note_on(channel, key, trust, self.now);
         self.follow_layout(out);
         self.plucks = self.plucks.saturating_add(1);
 
+        // Resolve the string after detection, since this pluck may have changed the layout.
         let string = self.string_of(channel);
         if self.regains_its_name(channel, key, vel) {
             return;
         }
+        // Check the fret remote before cleanup so command notes never sound.
         let pluck = Pluck {
             channel,
             string: string.unwrap_or(0),
@@ -282,6 +299,7 @@ impl GuitarInput {
         if self.is_for_the_remote(&pluck, out) {
             return;
         }
+        // Judge this attack against the player's ordinary pluck on this string.
         let usual = self.picking.usual(pluck.string);
         let verdict = self
             .cleaner
@@ -297,9 +315,10 @@ impl GuitarInput {
             Verdict::Note if !self.tuner => self.picking.learn(vel, pluck.string),
             Verdict::Note | Verdict::Slide => {}
         }
-        self.cleaner.remember(pluck);
+        // A legato transition needs the old loudness before we end the note.
         let loud = self.loudness(verdict, channel, vel, pluck.string);
 
+        // Real notes regain expression even after a rejected attack.
         let state = &mut self.channels[usize::from(channel)];
         state.muted &= !(1 << key);
         state.muffled = false;
@@ -310,6 +329,8 @@ impl GuitarInput {
         if self.held.is_full() {
             self.end_oldest(|_| true, out);
         }
+        // Ending a repeated key releases every matching pluck, so record its replacement last.
+        self.cleaner.remember(pluck);
         self.start(channel, key, (vel, loud), string, out);
     }
 
@@ -531,14 +552,22 @@ impl GuitarInput {
 
     // ------------------------------------------------------------------ bends and envelopes
 
+    /// Only chords on a shared channel need to separate wheel movement from string wobble.
     fn bend(&mut self, channel: u8, raw: i16, out: &mut Out) {
         self.detector.bend(channel, raw, self.now);
         self.follow_layout(out);
+        // Keep history during solos so adding a note preserves wheel movement.
         let single = self.layout.mode == GuitarMode::Single;
-        let common = self.shared_bends.common(raw);
+        let index = usize::from(channel);
+        let common = if single {
+            self.shared_bends[index].common(raw)
+        } else {
+            raw
+        };
         let sounding = self.held.iter().filter(|note| note.channel == channel);
         let chord = single && sounding.count() > 1;
-        let state = &mut self.channels[usize::from(channel)];
+        // Retain pitch for the next note even if the current one is muffled.
+        let state = &mut self.channels[index];
         state.bend = if chord { common } else { raw };
         let muffled = state.muffled;
         if channel == MANAGER && self.layout.mode == GuitarMode::Mpe {
@@ -597,28 +626,36 @@ impl GuitarInput {
         if self.channels[usize::from(channel)].muffled {
             return true;
         }
-        let Self {
-            held, config, now, ..
-        } = self;
-        for note in held.iter_mut().filter(|note| note.channel == channel) {
-            let level = note.env.follow(value, *now - note.since);
-            let reached_end = (level == 0.0 || level == 1.0) && level != note.expr;
-            if config.envelope && ((level - note.expr).abs() >= EXPR_STEP || reached_end) {
-                note.expr = level;
-                out(InputEvent::Play(PerfEvent::Expr {
-                    note: note.id,
-                    value: level,
-                }));
+        for note in self.held.iter_mut().filter(|note| note.channel == channel) {
+            // Keep the meter moving even when envelope playback is disabled.
+            note.env.follow(value, self.now - note.since);
+            if self.config.envelope {
+                send_expression(note, out);
             }
         }
         true
     }
 
+    /// Key pressure is absolute, independent of the pickup's measured attack peak.
+    fn poly_pressure(&mut self, channel: u8, key: u8, value: u8, out: &mut Out) {
+        if !self.config.envelope || self.channels[usize::from(channel)].muffled {
+            return;
+        }
+        for note in self.held.iter_mut() {
+            if note.channel == channel && note.key == key {
+                note.env.level = f32::from(value) / 127.0;
+                send_expression(note, out);
+            }
+        }
+    }
+
     // ------------------------------------------------------------------------- controllers
 
+    /// Keep performance data and parameter selection out of controller learning.
     fn control(&mut self, channel: u8, number: u8, value: u8, out: &mut Out) {
         match number {
             64 => {
+                // Always expose the footswitch to learn, even when sustain is disabled.
                 let down = value >= 64;
                 out(control_event(channel, number, value));
                 if self.config.sustain_pedal && down != self.pedal {
@@ -629,6 +666,12 @@ impl GuitarInput {
             }
             7 | 11 | 71 => {
                 if self.envelope(channel, value, out) || self.may_be_string(channel) {
+                    return;
+                }
+            }
+            // Expr is gain only. Consume slide without overwriting pressure or its peak.
+            74 if self.string_of(channel).is_some() => {
+                if self.layout.mode == GuitarMode::Mpe || self.config.envelope {
                     return;
                 }
             }
@@ -669,6 +712,7 @@ impl GuitarInput {
     fn channel_mode(&mut self, channel: u8, number: u8, out: &mut Out) {
         match number {
             121 => {
+                self.shared_bends[usize::from(channel)] = SharedBends::NEW;
                 self.channels[usize::from(channel)].bend = 0;
                 self.update_bends(None, out);
                 self.lift_pedal(out);
@@ -693,7 +737,7 @@ impl GuitarInput {
                 ..Channel::NEW
             };
         }
-        self.shared_bends = SharedBends::NEW;
+        self.shared_bends = [SharedBends::NEW; 16];
         self.follow_layout(out);
     }
 
@@ -701,13 +745,16 @@ impl GuitarInput {
 
     /// Adopt the reading that the settings or the detector now call for.
     fn follow_layout(&mut self, out: &mut Out) {
+        // Compare the layouts before reassigning notes so old wheel history cannot leak.
         let (layout, known) = (self.detector.layout(), self.detector.known());
         let old = self.layout;
         if layout != old {
             self.layout = layout;
-            let auto = self.config.mode == ModeSetting::Auto;
-            if auto && self.known && layout.mode != old.mode {
-                self.forget_old_mode(out);
+            if layout.mode != old.mode {
+                self.shared_bends = [SharedBends::NEW; 16];
+                if self.config.mode == ModeSetting::Auto && self.known {
+                    self.forget_old_mode(out);
+                }
             }
             if layout.high_first != old.high_first {
                 self.intonation = Intonation::NEW;
@@ -761,6 +808,7 @@ impl GuitarInput {
 
 /// In mode I all strings send their bends on one channel, taking turns. Applied as they come, a
 /// chord would warble between the cents its strings are off by.
+#[derive(Clone, Copy)]
 struct SharedBends([i16; STRINGS]);
 
 impl SharedBends {
@@ -791,6 +839,21 @@ impl SharedBends {
     }
 }
 
+/// Thin both pressure sources against the last audible value, preserving the endpoints.
+fn send_expression(note: &mut Held, out: &mut Out) {
+    // A fraction of a step can still be the end of a measured decay.
+    let value = note.env.level;
+    let reached_end = (value == 0.0 || value == 1.0) && value != note.expr;
+    if (value - note.expr).abs() >= EXPR_STEP || reached_end {
+        note.expr = value;
+        out(InputEvent::Play(PerfEvent::Expr {
+            note: note.id,
+            value,
+        }));
+    }
+}
+
+/// Translate a MIDI knob to the public channel numbering and normalized learn value.
 fn control_event(channel: u8, number: u8, value: u8) -> InputEvent {
     InputEvent::Control {
         trigger: Trigger::Cc {

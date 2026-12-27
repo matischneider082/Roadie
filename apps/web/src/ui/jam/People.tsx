@@ -115,6 +115,7 @@ function useRoom(row: { readonly current: HTMLElement | null }, people: readonly
 function PeopleList({ jam }: { jam: Jam }) {
   const tracks = useView((view) => view.project.tracks);
   const about = (player: JamPlayer): string => {
+    if (player.rights === 'control') return player.muted ? 'Control rig, muted' : 'Control rig';
     const sound = tracks.find(({ id }) => id === player.track)?.patch.name;
     if (player.rights === 'listen' || !sound) return 'Listening';
     return player.muted ? `${sound}, muted` : sound;

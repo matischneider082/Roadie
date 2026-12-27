@@ -7,6 +7,7 @@
 mod chorus;
 mod flanger;
 mod phaser;
+mod pitch;
 mod rotary;
 mod tremolo;
 mod wah;
@@ -15,6 +16,7 @@ use super::{smooth::Smooth, swap::Part};
 use chorus::Chorus;
 use flanger::Flanger;
 use phaser::Phaser;
+use pitch::Pitch;
 use rh_model::MotionKind;
 use rotary::Rotary;
 use tremolo::{AutoPan, Tremolo};
@@ -61,6 +63,7 @@ pub struct Motion {
 impl Motion {
     /// `None` for a sound that stands still.
     pub fn new(sample_rate: f32, kind: MotionKind, amount: f32) -> Option<Self> {
+        // Allocate the selected voice and any delay lines before the audio thread receives it.
         let amount = amount.clamp(0.0, 1.0);
         let effect: Box<dyn Modulator> = match kind {
             MotionKind::None => return None,
@@ -71,6 +74,9 @@ impl Motion {
             MotionKind::Phaser => Box::new(Phaser::new(sample_rate)),
             MotionKind::Flanger => Box::new(Flanger::new(sample_rate)),
             MotionKind::Wah => Box::new(Wah::new(sample_rate)),
+            MotionKind::Vibrato | MotionKind::MicroPitch => {
+                Box::new(Pitch::new(sample_rate, kind == MotionKind::MicroPitch))
+            }
         };
         Some(Self {
             kind,
@@ -132,7 +138,8 @@ mod tests {
     use crate::fx::level;
     use rh_lab as lab;
     const SR: f32 = 48_000.0;
-    const ALL: [MotionKind; 7] = [
+    // Exercise every installed modulation effect with the same guitar and automation tests.
+    const ALL: [MotionKind; 9] = [
         MotionKind::Tremolo,
         MotionKind::AutoPan,
         MotionKind::Chorus,
@@ -140,6 +147,8 @@ mod tests {
         MotionKind::Phaser,
         MotionKind::Flanger,
         MotionKind::Wah,
+        MotionKind::Vibrato,
+        MotionKind::MicroPitch,
     ];
 
     fn tone(hz: f32, secs: f32) -> Vec<f32> {
