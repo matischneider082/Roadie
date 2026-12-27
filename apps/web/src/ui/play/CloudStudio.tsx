@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { inParts, limit, readCopy, type Snapshot } from '../../core/studioCopy';
 import { download } from '../../core/download';
 import { useStudio } from '../../core/react';
@@ -10,6 +10,7 @@ type Profile = { revision: string; profile: string; snapshot: Snapshot | null };
 export function CloudStudio() {
   const studio = useStudio();
   const [account, setAccount] = useState<Profile>();
+  const picker = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [message, say] = useState('');
   const [login, setLogin] = useState(false);
@@ -103,13 +104,12 @@ export function CloudStudio() {
         <a href="/room/" target="_blank" rel="noopener noreferrer">Session room ↗</a>
       )}
       <Button disabled={busy} onClick={exportCopy}>Export studio</Button>
-      <label>Import studio
-        <input type="file" accept=".json,application/json" disabled={busy} onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = '';
-          if (file) void importCopy(file);
-        }} />
-      </label>
+      <Button disabled={busy} onClick={() => picker.current!.click()}>Import studio</Button>
+      <input ref={picker} type="file" accept=".json,application/json" aria-label="Import studio" hidden onChange={(event) => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = '';
+        if (file) void importCopy(file);
+      }} />
       {sync && (login ? <a href="/oauth2/start?rd=/">Sign in to your studio</a> : account ? (
         <>
           <span>{account.profile} · {account.snapshot?.sounds.length ?? 0} cloud sounds</span>
