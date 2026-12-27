@@ -37,7 +37,13 @@ for (const id of ids) {
     wrong.push(`${id} has no recipe, so nobody can tell where it came from.`);
     continue;
   }
-  const { licence = '', credit = '' } = JSON.parse(readFileSync(recipe, 'utf8'));
+  const { licence = '', credit = '', sources = [] } = JSON.parse(readFileSync(recipe, 'utf8'));
+  // The SFZ port names DRSKit v1.0. Its original archive carries an NC notice.
+  // See docs/develop/licences.md before clearing or replacing this source.
+  if (sources.some((source) => source.github?.toLowerCase() === 'sfzinstruments/drumgizmo.drskit'
+    && source.commit === 'b01448990a31f722542f1812e56159a97a6a2a82')) {
+    wrong.push(`${id}: DRSKit v1.0 has conflicting recording licences. Resolve the source before distribution.`);
+  }
   if (!/\bCC0\b|public domain|\bCC BY \d/i.test(licence) || /\b(NC|ND|SA)\b|non-?commercial/i.test(licence)) wrong.push(`${id}: "${licence}" does not allow this.`);
   if (credit && !credits.includes(credit)) wrong.push(`${id}: CREDITS.md has another credit than the recipe. Run "rh-pack list".`);
   // This licence wants to be linked to, not only named.

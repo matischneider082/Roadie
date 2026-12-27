@@ -137,6 +137,7 @@ jobs:
         working-directory: apps/web
       - name: Everything of others needs the text of its licence
         run: node scripts/licences.mjs --check
+      - run: node --test scripts/instrument-sums.test.mjs
       # Exercise the actual Pages files on Linux, even when the source-only Rust suite skips them.
       - name: Fetch published recordings
         if: runner.os == 'Linux' && github.repository == 'matischneider082/Roadie'
