@@ -3,7 +3,7 @@ type: Architecture
 title: "Crate Graph and Core Architecture"
 description: "Shared Rust workspace boundaries, wire contracts in `rh-model`, practice playback and native/WASM host separation."
 tags: [architecture, rust, wasm, workspace, contracts]
-generated: { by: "codex/gpt-6", at: "2026-12-27T07:19:17Z" }
+generated: { by: "antigravity/gemini-3-pro", at: "2026-12-27T22:43:04Z" }
 sources:
   - { id: "practice-wasm", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-wasm/src/play_song.rs", title: "Practice WASM interface" }
   - { id: "practice-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-practice/src/lib.rs", title: "Practice song and chart" }
@@ -39,7 +39,7 @@ The workspace is `crates/*` plus `apps/native`: 13 crates and one app package ca
 | `rh-session` | Document, undo, recording, files | `rh-model`, `rh-dsp`, `rh-engine` |
 | `rh-practice-audio` | Local audio decoding, analysis and stretching | none |
 | `rh-practice` | Practice charts, MIDI import, guide rendering and judgement | `rh-model`, `rh-dsp`, `rh-engine`, `rh-session`, `rh-practice-audio` |
-| `rh-ai` | Sound design, MCP tools, derivations | `rh-model`, `rh-dsp`, `rh-session`, `rh-guitar`, `rh-lab` |
+| `rh-ai` | Sound design, MCP tools, derivations, `roadie-tones` worker | `rh-model`, `rh-dsp`, `rh-session`, `rh-guitar`, `rh-lab` |
 | `rh-pack` | Build tool for `.rhpack` files | `rh-model`, `rh-dsp`, `rh-lab` |
 | `rh-wasm` | C interface for the browser | `rh-model`, `rh-dsp`, `rh-guitar`, `rh-engine`, `rh-session`, `rh-ai`, `rh-tuner`, `rh-practice` |
 | `roadie` | Desktop app | every crate above except `rh-pack`, `rh-wasm` and the transitive `rh-practice-audio` |
@@ -78,6 +78,7 @@ $env:TS_RS_EXPORT_DIR = "$PWD/apps/web/src/core/types"; cargo test -p rh-model -
 ## The WebAssembly boundary
 
 - `rh-wasm` exposes plain C functions without wasm-bindgen, because one `roadie.wasm` has to run both on the page (session) and inside an AudioWorklet (engine). Only `apps/web/src/core/wasm.ts` calls them[^wasm-lib].
+- Session exports also cover live MCP validation/application (`rh_session_transport`, `rh_session_live_plan`, `rh_session_live_apply`), on-demand factory/song sound lookup (`rh_sound`), local Roadie commands (`rh_session_roadie`), and on-device composition (`rh_styles`, `rh_understand`, `rh_compose`)[^wasm-lib].
 - Any call may grow the memory and detach JavaScript views. Read `memory.buffer` again after every call[^wasm-lib].
 - Handles count from 1; 0 is never valid. An unknown handle is reported, not followed[^wasm-lib].
 - A panic is a trap. That instance is finished, apart from `rh_panic_ptr` and `rh_panic_len`, which need `rh_init` to have run first[^wasm-lib].

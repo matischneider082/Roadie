@@ -43,7 +43,7 @@ mod repair;
 mod sanitize;
 mod smf;
 pub mod songs;
-mod sounds;
+pub mod sounds;
 mod stations;
 mod strain;
 mod take;

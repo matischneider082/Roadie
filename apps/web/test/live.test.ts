@@ -1,8 +1,10 @@
 /** Drive the actual Studio, Rust session, worklet and browser persistence through the tab protocol. */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import * as brains from '../src/core/ai/brain';
+import { LivePlayer } from '../src/core/live';
 import { Studio } from '../src/core/studio';
 import { FakeContext, fakeBrowser, settle } from './support/browser';
+import { coreModule } from './support/core';
 
 let studio: Studio;
 let socket: Socket;
@@ -146,4 +148,48 @@ test('server loss is visible and a new connection cannot undo a prior session', 
   await socket.receive({ project: 'web-' + 'b'.repeat(24), now: Date.now() });
   expect((await call('get')).data.can_undo).toBe(false);
   expect((await call('undo')).error).toContain('No uninterrupted');
+});
+
+test('live MCP and practice are mutually exclusive and never mutate or audition during a run', async () => {
+  await studio.start();
+  await settle();
+  expect(() => studio.practice!.begin(undefined, null, () => {})).toThrow(/live session/i);
+
+  studio.live!.disconnect();
+  const leave = studio.practice!.begin(undefined, null, () => {});
+  const beforeSocket = socket;
+  studio.live!.connect();
+  expect(socket).toBe(beforeSocket);
+  expect(studio.live!.state.status).toBe('off');
+
+  studio.playDemo();
+  expect(studio.demoIsPlaying).toBe(false);
+
+  // Even a pre-existing connected LivePlayer socket refuses mutating or transport calls while practising.
+  let practising = false;
+  const apply = vi.fn();
+  const guarded = new LivePlayer(studio, coreModule, () => {
+    throw new Error('session should not be read during practice check');
+  }, apply, () => {}, () => practising);
+  guarded.connect();
+  const guardedSocket = socket;
+  await guardedSocket.receive({ project: 'web-' + 'c'.repeat(24), now: Date.now() });
+  expect(guarded.state.status).toBe('live');
+
+  practising = true;
+  const beforeProject = studio.view.project;
+  for (const [op, args] of [['tempo', { bpm: 95 }], ['transport', { action: 'demo' }]] as const) {
+    const index = guardedSocket.sent.length;
+    await guardedSocket.receive({ id: op, op, expires: Date.now() + 10000, revision: studio.view.revision, ...args });
+    expect(JSON.parse(guardedSocket.sent[index]!).error).toContain('practising');
+  }
+  expect(apply).not.toHaveBeenCalled();
+  expect(studio.demoIsPlaying).toBe(false);
+  expect(studio.view.project).toBe(beforeProject);
+  practising = false;
+  guarded.disconnect();
+
+  leave();
+  studio.live!.connect();
+  expect(studio.live!.state.status).toBe('connecting');
 });

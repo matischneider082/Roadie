@@ -78,11 +78,14 @@ if RELAY:
     bridge = os.getenv("ROADIE_BRIDGE") or shutil.which("roadie-mcp")
     if not bridge:
         raise RuntimeError("ROADIE_RELAY needs the roadie-mcp companion")
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR", "")
+    if not runtime_dir:
+        raise RuntimeError("ROADIE_RELAY requires XDG_RUNTIME_DIR")
     transport = StdioTransport(
         command=bridge,
         args=[],
         keep_alive=False,
-        env={"ROADIE_APP": "", "XDG_RUNTIME_DIR": os.environ["XDG_RUNTIME_DIR"]},
+        env={"ROADIE_APP": "", "XDG_RUNTIME_DIR": runtime_dir},
     )
     mcp.mount(create_proxy(transport, name="Roadie desktop", mask_error_details=True))
 

@@ -9,8 +9,8 @@ tags:
   - security
   - governance
 generated:
-  by: "antigravity/gemini-4-neon"
-  at: "2026-12-26T16:17:36Z"
+  by: "antigravity/gemini-3-pro"
+  at: "2026-12-27T22:43:04Z"
 sources:
   - id: nothing-private
     resource: "https://github.com/matischneider082/Roadie/blob/main/.github/scripts/nothing-private.mjs"
@@ -18,6 +18,9 @@ sources:
   - id: deny-toml
     resource: "https://github.com/matischneider082/Roadie/blob/main/deny.toml"
     title: "Cargo Deny Policy"
+  - id: dep-review-yml
+    resource: "https://github.com/matischneider082/Roadie/blob/main/.github/workflows/dependency-review.yml"
+    title: "Dependency Review Workflow"
   - id: licences-script
     resource: "https://github.com/matischneider082/Roadie/blob/main/scripts/licences.mjs"
     title: "Third-Party Licence Inventory Script"
@@ -60,6 +63,7 @@ Roadie is public and open source under the MIT License; every commit, dependency
 ## Dependencies, licences, and recordings
 
 - **Rust and JS dependencies:** `deny.toml` governs the five target triples (Windows x64, macOS arm64/x64, Linux x64, `wasm32-unknown-unknown`), denying yanked crates, wildcards, `openssl-src`, unknown registries/git sources, and unapproved licences[^deny-toml]. Permitted licences are `0BSD`, `Apache-2.0` (with or without `LLVM-exception`), `BSD-2-Clause`, `BSD-3-Clause`, `BSL-1.0`, `ISC`, `MIT`, `Unicode-3.0`, `Unlicense`, and `Zlib`, with scoped exceptions for `option-ext` (`MPL-2.0`, unchanged) and `epaint_default_fonts` (`OFL-1.1`, `Ubuntu-font-1.0`)[^deny-toml].
+- **Pull request dependency review (`services/tones` and build tools):** `.github/workflows/dependency-review.yml` additionally permits `MIT-0`, `MPL-2.0`, `PSF-2.0`, `Python-2.0`, and `Python-2.0.1` alongside the `deny.toml` licences for build tools and Python dependencies in `services/tones/uv.lock`[^dep-review-yml].
 - **Full licence texts:** `node scripts/licences.mjs --check` must pass with zero missing texts across desktop crates, Rust stdlib, web JS packages (plus `rolldown` and `vite`), and bundled typefaces; builds embed the generated notices in every download and `apps/web/public/licences.txt`[^licences-script].
 - **Recorded instruments:** packs are built from recipes in `crates/rh-pack/recipes` and never committed to Git. Only CC0, public domain, or CC BY 3.0/4.0 recordings directly from the original recordist are allowed (never NC, ND, SA, commercial libraries, or unverified "royalty-free" sources)[^contributing][^instrument-sums]. Every pack must match `instruments.json`, `assets/instruments/CREDITS.md` (including CC BY links and edit notices), and `assets/instruments/SHA256SUMS` validated by `node scripts/instrument-sums.mjs`[^instrument-sums] (see [Presets, Encyclopedia, and Derivations](../domains/presets-and-derivations.md)).
 
@@ -78,6 +82,7 @@ Roadie is public and open source under the MIT License; every commit, dependency
 
 [^nothing-private]: Repository Privacy Scanner
 [^deny-toml]: Cargo Deny Policy
+[^dep-review-yml]: Dependency Review Workflow
 [^licences-script]: Third-Party Licence Inventory Script
 [^release-checklist]: Roadie Release Checklist
 [^release-yml]: Release GitHub Actions Workflow

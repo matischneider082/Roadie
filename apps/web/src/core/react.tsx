@@ -76,6 +76,7 @@ export function useAudio(): AudioState {
   return useSyncExternalStore(studio.subscribe, () => studio.audio);
 }
 
+/** Subscribe to the current tab's live MCP connection state for status badges and controls. */
 export function useLivePlayer() {
   const studio = useStudio();
   return useSyncExternalStore(studio.subscribe, () => studio.live?.state ?? null);

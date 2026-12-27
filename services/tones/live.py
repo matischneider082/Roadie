@@ -51,7 +51,7 @@ async def connect(socket: WebSocket, origin: str):
             tab.pending.set_result(message)
     except (WebSocketDisconnect, OSError):
         pass
-    except (ValueError, KeyError, RecursionError):
+    except (ValueError, KeyError, RecursionError, TypeError):
         await socket.close(code=1003)
     finally:
         tabs.pop(project, None)

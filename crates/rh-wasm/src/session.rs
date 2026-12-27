@@ -275,6 +275,18 @@ pub extern "C" fn rh_catalog() -> i32 {
     reply(|out| serde_json::to_writer(out, &rh_session::catalog()).map_err(text))
 }
 
+/// Input: sound id in UTF-8. Output: JSON `Patch`, or `null` when no factory or song sound matches.
+#[no_mangle]
+pub extern "C" fn rh_sound(len: usize) -> i32 {
+    reply(|out| {
+        let patch = with_input(len, |bytes| {
+            let id = std::str::from_utf8(bytes).ok()?;
+            rh_session::sounds::find(&[], id)
+        });
+        serde_json::to_writer(out, &patch).map_err(text)
+    })
+}
+
 /// Input: JSON `Patch`. Output: the same sound with every number in range.
 #[no_mangle]
 pub extern "C" fn rh_sanitize_sound(len: usize) -> i32 {
@@ -424,5 +436,20 @@ mod tests {
         rh_session_free(first);
         assert_eq!(rh_session_full_sync(first), FAILED);
         assert_eq!(rh_session_new(), first);
+    }
+
+    #[test]
+    fn sound_lookup_resolves_factory_and_song_tones() {
+        assert_eq!(rh_sound(input("soft-electric")), OK);
+        let factory: Patch = serde_json::from_str(&output()).unwrap();
+        assert_eq!(factory.id, "soft-electric");
+
+        assert_eq!(rh_sound(input("song-001-1")), OK);
+        let tone: Patch = serde_json::from_str(&output()).unwrap();
+        assert_eq!(tone.id, "song-001-1");
+        assert_eq!(tone, *rh_session::songs::tone("song-001-1").unwrap());
+
+        assert_eq!(rh_sound(input("no-such-sound")), OK);
+        assert_eq!(output(), "null");
     }
 }

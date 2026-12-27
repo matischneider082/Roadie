@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Documented `roadie-tones`, `rh_ai::arrange`, `services/tones`, `LivePlayer` practice mutual exclusion, `song-*` tone variations (`rh_sound`), `.agents/skills` CI checks, and `dependency-review.yml` Python licences across [AI Sound Design and MCP Integration](architecture/ai-and-mcp.md), [Crate Graph and Core Architecture](architecture/crate-graph.md), [Presets, Encyclopedia, and Derivations](domains/presets-and-derivations.md), [Verification and CI Playbook](workflows/verification-and-ci.md), and [Privacy, Licensing, and Release Policy](workflows/privacy-and-release.md).
+
 - Added the [practice crates](architecture/crate-graph.md), [audio clock and scoring boundaries](architecture/audio-and-midi.md) and [Play a song workflow](domains/interface-and-layout.md) for both apps.
 
 - Described the one-pedal phone layout in [Interface Rules and Workspace Layout](domains/interface-and-layout.md), and the `Session room` workflow of the self-hosted services in [Verification and CI Playbook](workflows/verification-and-ci.md).

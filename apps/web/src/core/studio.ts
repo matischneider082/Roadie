@@ -154,8 +154,10 @@ export class Studio {
     this.#module = module;
     this.#session = new SessionCore(module);
     this.live = globalThis.location?.pathname.startsWith('/app/') ? new LivePlayer(
-      this, module, () => this.#session, (actions) => this.#update((session) => session.applyEdits(actions)),
+      this, module, () => this.#session,
+      (actions) => { if (!this.#practice) this.#update((session) => session.applyEdits(actions)); },
       () => this.#changed(),
+      () => this.#practice !== null,
     ) : null;
     this.#settings = this.#session.settingsJson();
     this.view = this.#session.view;
@@ -260,13 +262,15 @@ export class Studio {
     };
   }
 
+  /** Switch the engine to a clean practice track while keeping live sessions, recording, and live MCP out. */
   #beginPractice(preset: string | undefined, key: ((at: number, key: number) => void) | null, lost: () => void): () => void {
-    if (this.#practice || this.jam || this.view.tuner || this.status.state !== 'stopped' || this.view.recording) {
+    if (this.#practice || this.jam || this.view.tuner || this.status.state !== 'stopped' || this.view.recording
+      || this.live?.state.status === 'live' || this.live?.state.status === 'connecting') {
       throw new Error('Stop playback, recording, the tuner or the live session before practising.');
     }
     this.stopDemo();
     const { project, armed, input } = this.view;
-    const patch = this.catalog.patches.find(p => p.id === preset)
+    const patch = (preset ? this.catalog.patches.find(p => p.id === preset) ?? this.#try((session) => session.sound(preset)) : undefined)
       ?? project.tracks.find(t => t.id === armed)?.patch ?? this.catalog.patches[0]!;
     const send = (commands: EngineCmd[]) => {
       const json = new TextEncoder().encode(JSON.stringify(commands));
@@ -324,8 +328,9 @@ export class Studio {
     if (this.#touches.delete(id)) this.#audio.send({ type: 'touchOff', id });
   }
 
-  /** Hear the armed track's sound without picking up the guitar. */
+  /** Hear the armed track's sound without picking up the guitar; blocked while practising. */
   playDemo(): void {
+    if (this.#practice) return;
     this.stopDemo();
     if (this.audio.state === 'off') void this.start();
     const after = (secs: number, act: () => void) => {

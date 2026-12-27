@@ -10,8 +10,8 @@ tags:
   - wasm
   - web
 generated:
-  by: "tool:claude-code"
-  at: "2026-12-27T06:21:18Z"
+  by: "antigravity/gemini-3-pro"
+  at: "2026-12-27T22:43:04Z"
 sources:
   - id: test-yml
     resource: "https://github.com/matischneider082/Roadie/blob/main/.github/workflows/test.yml"
@@ -67,12 +67,13 @@ Run the Rust, browser, privacy, licence, and OKF checks matching the surface you
 - **Live sessions (`test:guests`):** run `cd apps/web && npm run build && npm run test:guests` (requiring Playwright Chromium, Firefox, and WebKit when `GUEST_BROWSERS=chromium,firefox,webkit` is set) after live-session edits[^test-yml][^tests-doc] (see [Live Sessions and Companion Controllers](../domains/live-sessions.md)).
 - **Desktop smoke and screenshots:** run `cargo run --release -p roadie -- --offline-check` (no audio device) or `--smoke 3` (real window and low-volume audio). Off-screen PNG capture supports `--smoke 1 --shot <file.png> key=value ...` (forwards all scene keys to `checks.rs`) or `--shot <file.png> --view ...` (only the eight top-level picture flags)[^tests-doc].
 - **Full-load stress:** after modifying `rh-engine`, `rh-dsp`, or `rh-wasm`, run `cargo run --release -p rh-engine --example stress -- 10` and `node crates/rh-wasm/examples/stress.mjs 5` to catch audio-thread allocations, panics, clipping, or WASM memory growth[^tests-doc] (see [Audio and MIDI Pipeline](../architecture/audio-and-midi.md)).
+- **Self-hosted tones MCP (`services/tones`):** build `cargo build --release --locked -p rh-ai --bin roadie-tones`, then run `uv run --project services/tones --locked python services/tones/test_projects.py` (and `test_server.py` against a running `server.py` instance with `ROADIE_TOKEN_FILE`) after editing `services/tones/` or `rh_ai::arrange`.
 
 ## GitHub Actions gates and failure modes
 
-- **`Test` (`.github/workflows/test.yml`):** runs `style` (`nothing-private.mjs`, `100755` executable check on `*.sh`/`*.command`, `cargo fmt`), `core` (Windows, macOS, Linux `clippy` + `test --locked`), `web` (Windows, Linux `licences.mjs --check`, web build/test, `site/build.mjs`), and `guests` (Ubuntu with PulseAudio null sink + Playwright). The `all` job (**All tests**) is the single required branch-protection check[^test-yml].
+- **`Test` (`.github/workflows/test.yml`):** runs `style` (`nothing-private.mjs`, `.agents/skills` English/no-Han check, `100755` executable check on `*.sh`/`*.command`, `cargo fmt`, `okf.mjs check --strict`, `CLAUDE.md` symlink check), `core` (Windows, macOS, Linux `clippy` + `test --locked`), `web` (Windows, Linux `licences.mjs --check`, web build/test, `site/build.mjs`), and `guests` (Ubuntu with PulseAudio null sink + Playwright). The `all` job (**All tests**) is the single required branch-protection check[^test-yml].
 - **`Session room` (`.github/workflows/room.yml`):** only on pull requests that touch `services/room` or `services/studio`, the optional self-hosted services. It runs their Node.js and Python tests with mocked providers, and validates the Caddyfile. Merging deploys neither service.
-- **Security and dependency workflows:** `Audit` runs `cargo deny --locked check` and `npm audit` (`--omit=dev`, `--audit-level=high`, and `npm audit signatures`) in `apps/web` and `site`[^audit-yml]; `Dependency review` (**New packages**, failing on moderate+ severity and unapproved licences)[^dep-review-yml] and `CodeQL` (`actions`, `javascript-typescript`, `rust`, with repository Default setup kept off)[^codeql-yml] gate public pull requests.
+- **Security and dependency workflows:** `Audit` runs `cargo deny --locked check` and `npm audit` (`--omit=dev`, `--audit-level=high`, and `npm audit signatures`) in `apps/web` and `site`[^audit-yml]; `Dependency review` (**New packages**, failing on moderate+ severity and unapproved licences across Rust, npm, and `services/tones/uv.lock`)[^dep-review-yml] and `CodeQL` (`actions`, `javascript-typescript`, `rust`, with repository Default setup kept off)[^codeql-yml] gate public pull requests.
 - **Common failure modes:**
   - `build-wasm.mjs` fails if `roadie.wasm` has any WebAssembly imports or contains `Instant`/`SystemTime` panic strings; re-run `npm run wasm` whenever browser tests report a stale WASM core[^build-wasm][^tests-doc].
   - `site/build.mjs` fails if any `docs/guide/` or `docs/develop/` page omits a leading `# Title` (including YAML frontmatter), is unlisted in its `README.md`, breaks a link/anchor/image, violates the strict CSP, or drifts from `crates/rh-session/data/stations.json`[^site-build].

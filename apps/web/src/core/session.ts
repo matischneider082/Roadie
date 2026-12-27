@@ -55,12 +55,14 @@ export class SessionCore {
     this.fullSync();
   }
 
+  /** Validate a live MCP operation against the open song without mutating it, returning read data or planned edits. */
   livePlan(operation: object) {
     return this.core.json<{ data: object } | { actions: Action[]; level: boolean }>(
       (fn) => fn.rh_session_live_plan(this.#session, this.core.inputJson(operation)),
     );
   }
 
+  /** Read expected transport position and recording state so live MCP sees queued commands. */
   transport() {
     const [[state, tick], recording] = this.core.json<[[TransportState, number], boolean]>(
       (fn) => fn.rh_session_transport(this.#session),
@@ -68,6 +70,7 @@ export class SessionCore {
     return { state, tick, recording };
   }
 
+  /** Commit pre-validated live MCP edits as a single undo step and return engine commands. */
   applyEdits(actions: Action[]): Bytes | null {
     return this.#update((fn) => fn.rh_session_live_apply(this.#session, this.core.inputJson(actions)));
   }
@@ -135,6 +138,10 @@ export class SessionCore {
 
   catalog(): Catalog {
     return this.core.json<Catalog>((fn) => fn.rh_catalog());
+  }
+  /** Resolve a factory sound or song-tuned variation by id so practice loads the exact patch. */
+  sound(id: string): Patch | null {
+    return this.core.json<Patch | null>((fn) => fn.rh_sound(this.core.inputText(id)));
   }
   /** The sound with every number in range, as it would be after `setSound`. */
   sanitize(patch: Patch): Patch {

@@ -139,7 +139,7 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
             <ControllerView onExit={() => controllerOpen.set(false)} />
           </Suspense>
         </Boundary>
-        {!started && <StartScreen onDone={() => setStarted(true)} />}
+        {!started && <StartScreen projectLink={jam ? null : projectLink} onDone={() => setStarted(true)} />}
       </>
     );
   }

@@ -69,6 +69,7 @@ export interface CoreExports {
   rh_sanitize_sound(len: number): number;
   rh_preview_touch(): number;
   rh_catalog(): number;
+  rh_sound(len: number): number;
   rh_chord_name(len: number): number;
   rh_styles(): number;
   rh_understand(len: number): number;

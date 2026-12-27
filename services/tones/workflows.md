@@ -164,6 +164,7 @@ offer to work in a server project. Never silently switch destinations.
 
 | Task | Native tools |
 |---|---|
+| Gear, profiles and cards | `search_gear`, `match_tone`, `get_sound_profile`, `import_sound_profile`, `show_gear_card` |
 | Find or design a sound | `list_sounds`, `list_instruments`, `choose_sound`, `set_sound`, `change_sound`, `set_macro`, `listen_to_sound` |
 | Manage My sounds on request | `save_sound`, `rename_sound`, `delete_sound` |
 | Arrange | `read_notes`, `write_part`, `change_notes`, `tidy_timing`, `change_track`, `add_drummer`, `set_tempo` |

@@ -27,10 +27,12 @@ export class LivePlayer {
     private session: () => SessionCore,
     private apply: (actions: Action[]) => void,
     private changed: () => void,
+    private practising: () => boolean = () => false,
   ) {}
 
+  /** Open the opt-in `/live` WebSocket unless already connected or a practice run owns the engine. */
   connect(): void {
-    if (this.#socket) return;
+    if (this.#socket || this.practising()) return;
     const url = new URL('/live', location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = new WebSocket(url);
@@ -80,6 +82,7 @@ export class LivePlayer {
     this.changed();
   }
 
+  /** Re-verify socket identity, expiry, revision, practice, and recording state around async edits. */
   #check(socket: WebSocket, call: Call): void {
     if (this.#socket !== socket || socket.readyState !== WebSocket.OPEN ||
         !Number.isFinite(call.expires) || Date.now() + this.#offset >= call.expires) {
@@ -87,6 +90,7 @@ export class LivePlayer {
     }
     if (call.op === 'read' || call.op === 'get') return;
     if (call.revision !== this.studio.view.revision) throw new Error('Song changed. Read get_project again.');
+    if (this.practising()) throw new Error('Finish practising in the web player first.');
     if (this.session().transport().recording) throw new Error('Finish recording in the web player first.');
   }
 
