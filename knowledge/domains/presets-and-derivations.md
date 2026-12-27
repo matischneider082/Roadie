@@ -3,7 +3,7 @@ type: Contract
 title: "Presets, Encyclopedia, and Derivations"
 description: "Factory preset schema, loudness calibration, sourced gear encyclopedia, and `roadie-derivation/v1` lockfile parity."
 tags: [presets, sounds, encyclopedia, derivations, lockfile]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-26T16:31:21Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T02:40:21Z" }
 sources:
   - { id: "presets-rs", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-dsp/src/presets.rs", title: "Factory Preset Loader and Tests" }
   - { id: "patch-rs", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-model/src/patch.rs", title: "Patch Schema" }
@@ -31,13 +31,13 @@ Counted from the JSON on 2026-12-26. Count again before quoting a number, becaus
 
 | Data | Count |
 |---|---|
-| Factory presets, in nine files under `crates/rh-dsp/presets` | 130, of which 36 are rigs in `amps.json`[^presets-rs] |
-| Presets with at least one recorded (`sampled`) layer | 46 |
-| Recorded instruments, one recipe each in `crates/rh-pack/recipes` | 19[^instruments-json] |
-| Encyclopedia entries | 97: 28 instruments, 19 amps, 16 cabs, 6 mics, 28 fx[^encyclopedia-json] |
+| Factory presets, in nine files under `crates/rh-dsp/presets` | 167, of which 36 are rigs in `amps.json`[^presets-rs] |
+| Presets with at least one recorded (`sampled`) layer | 76 |
+| Recorded instruments, one recipe each in `crates/rh-pack/recipes` | 45[^instruments-json] |
+| Encyclopedia entries | 102: 33 instruments, 19 amps, 16 cabs, 6 mics, 28 fx[^encyclopedia-json] |
 | Songs, stations and drummers in `crates/rh-session/data` | 398, 23 and 18 |
 
-`README.md` and the player guide still say 45 sounds from 18 instruments.
+`docs/guide/get-roadie.md` still says 18 recorded instrument packs.
 
 ## Rules for a preset
 

@@ -3,7 +3,7 @@ type: Contract
 title: "Interface Rules and Workspace Layout"
 description: "Shared vocabulary, responsive desktop/mobile layout, pedalboard mapping, and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-26T16:31:21Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T02:40:21Z" }
 sources:
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
   - { id: "look-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/look.md", title: "The Look" }
@@ -84,7 +84,7 @@ The board has no state of its own. It shows the armed track's `Patch`, which pre
 
 ## Showroom (browser only)
 
-`SHOWCASE_MODELS` lists 26 models: 10 from `outlines`, then `bass`, `uprightBass` and 14 from `stageModels`[^geometry]. `README.md`, the guide and `docs/develop/interface.md` still say 22. Gear text comes from the encyclopedia (see [Presets, Encyclopedia, and Derivations](./presets-and-derivations.md)).
+`SHOWCASE_MODELS` lists 33 models: 10 from `outlines`, then `bass`, 6 from `ORCHESTRA` and 16 from `stageModels`[^geometry]. Gear text comes from the encyclopedia (see [Presets, Encyclopedia, and Derivations](./presets-and-derivations.md)).
 
 ## Desktop only
 
