@@ -17,7 +17,7 @@
       ]
     }
   ],
-  "leaveOut": ["_F#1_vl2", "_F#1_vl3", "_A#6_", "_G#6_", "_G#7_vl3", "_G#7_vl4"],
+  "leaveOut": ["_F#1_vl2", "_F#1_vl3", "_A#6_", "_G#6_", "_D7_vl4", "_G#7_vl3", "_G#7_vl4"],
   "maps": [
     {
       "files": "NoSus/JHPiano_NoSus_Close_(?<note>[A-G]#?\\d)_vl(?<layer>[234])_rr1\\.wav$",
