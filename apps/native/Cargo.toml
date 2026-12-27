@@ -30,6 +30,7 @@ rh-dsp.workspace = true
 rh-guitar.workspace = true
 rh-engine.workspace = true
 rh-session.workspace = true
+rh-practice = { path = "../../crates/rh-practice" }
 rh-tuner.workspace = true
 rh-jam.workspace = true
 # Only for writing the PNG of `--shot`.
