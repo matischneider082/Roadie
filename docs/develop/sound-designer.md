@@ -8,6 +8,8 @@ The Roadie button opens a local command and guide panel. The shared Rust module 
 
 To add a command, match the whole request in `roadie/commands.rs`, validate all arguments before the first edit and return steps using existing session actions. Test a valid request, a question and an invalid request against the session. To improve a guide answer, edit the matching guide heading and its first paragraph, then rebuild both apps.
 
+Two commands do more than set a value. `roadie/timing.rs` asks `find_timing` in `rh-session` for the rhythm of a track and dispatches `FixTiming`, which only sets `Region::quantize`. `roadie/effects.rs` holds the words an effect can be described with: to teach it one, add a line to `WORDS`. Its result is an ordinary `Patch` for `SetSound`, matched in loudness to the sound before. `crates/rh-ai/tests/roadie_core.rs` and `crates/rh-session/tests/timing.rs` listen to what comes out of both.
+
 ## Sound design
 
 The app sends a player's prompt to the service they configured, and parses one to three playable sounds from the reply.

@@ -1,0 +1,463 @@
+/*
+ * Create has a frame of its own: ways to go at the left, the form, the songs, and the song that plays along the bottom.
+ * It is almost black, so that covers and the one warm button stand out. Colours are the --night, --spark and --cover
+ * tokens; everything that can be touched is as large as elsewhere.
+ */
+.app[data-create] {
+  background: var(--night);
+}
+.app[data-create] > .below {
+  flex-direction: row;
+}
+.app[data-create] .top-bar {
+  padding-top: 0;
+  border-top: 1px solid var(--night-line);
+  background: var(--night-raised);
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------------------- the ways to go */
+.create-nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 18px;
+  width: 232px;
+  padding: 24px 14px;
+  overflow-y: auto;
+  border-right: 1px solid var(--night-line);
+}
+.create-ways {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.create-ways h2 {
+  margin: 0;
+  padding: 0 14px 4px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.create-way,
+.create-nav .session-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  min-height: var(--tap);
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--choice);
+  font: var(--type-control);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+.create-way:is(:hover, [aria-expanded='true']),
+.create-nav .session-button:hover {
+  background: var(--night-raised);
+}
+.create-way[aria-current] {
+  background: var(--body);
+  color: var(--ivory);
+}
+:is(.create-way, .create-go, .create-ideas button, .create-cover-button, .create-song):focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: 2px;
+}
+.create-nav > :last-child {
+  margin-top: auto;
+}
+
+/* ---------------------------------------------------------------- the form and the songs */
+.create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  height: 100%;
+  background: var(--night);
+  color: var(--ivory);
+  font: var(--type-text);
+}
+.create-main {
+  min-height: 0;
+  padding: 28px var(--margin) 40px;
+}
+.create-main form {
+  max-width: 680px;
+  margin: 0 auto;
+}
+.create-songs {
+  min-height: 0;
+  padding: 28px 24px 40px;
+  border-left: 1px solid var(--night-line);
+}
+.create-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--tap);
+  margin-bottom: 20px;
+}
+.create-head :is(h1, h2) {
+  margin: 0;
+  font: var(--type-title);
+}
+.create-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 10px;
+  color: var(--ivory);
+  font: 500 18px/1.3 var(--read);
+}
+.create-label output {
+  color: var(--choice);
+  font-variant-numeric: tabular-nums;
+}
+.create .text-field {
+  border-color: var(--engraved);
+  background: var(--night-raised);
+}
+.create-words {
+  min-height: 128px;
+  padding: 14px 16px;
+  font: 400 20px/1.45 var(--read);
+  resize: vertical;
+}
+/* Always as high as one line of words, so that the button under it does not jump while somebody types. */
+.create-heard {
+  min-height: 60px;
+  padding: 12px 0 14px;
+  color: var(--quiet);
+}
+.create-heard p {
+  margin: 0;
+}
+.create-heard > span {
+  margin-right: 12px;
+}
+.create-heard ul {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.create-heard li {
+  display: inline;
+  color: var(--ivory);
+}
+.create-heard li:not(:last-child)::after {
+  color: var(--quiet);
+  content: ', ';
+}
+.create-heard .create-missing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  color: var(--ivory);
+}
+.create-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 26px;
+  padding: 0;
+  list-style: none;
+}
+.create-ideas button,
+.create .create-chips button {
+  min-height: var(--tap);
+  padding: 8px 18px;
+  border: 1px solid var(--night-line);
+  border-radius: 24px;
+  background: var(--night-raised);
+  color: var(--choice);
+  font: 400 16px/1.25 var(--read);
+  text-align: left;
+  cursor: pointer;
+}
+.create-ideas button:hover,
+.create .create-chips button:hover {
+  border-color: var(--engraved);
+  color: var(--ivory);
+}
+/* What is chosen is told by more than its colour: the edge gets heavier too. */
+.create-ideas button[aria-pressed='true'],
+.create .create-chips button[aria-checked='true'] {
+  border-color: var(--ivory);
+  box-shadow: inset 0 0 0 1px var(--ivory);
+  background: var(--body);
+  color: var(--ivory);
+}
+.create .create-chips {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline: 0;
+}
+.create .create-chips button::after {
+  display: none;
+}
+
+.create-fields {
+  display: grid;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+.create-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.create-fields input[type='range'] {
+  width: 100%;
+  height: var(--tap);
+  margin: 0;
+  accent-color: var(--ivory);
+  cursor: pointer;
+}
+.create-players {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.create-players li {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  align-items: center;
+  min-height: 52px;
+}
+.create-players label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap);
+  cursor: pointer;
+}
+.create-players input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--ivory);
+}
+
+/* The one warm thing on the screen. Dark words on it can be read at either end of the colours. */
+.create-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  border: 0;
+  border-radius: 30px;
+  background: var(--spark);
+  color: var(--night);
+  font: 500 21px/1 var(--hand);
+  cursor: pointer;
+  transition: filter var(--fade);
+}
+.create-go:hover {
+  filter: brightness(1.08);
+}
+.create-go:active {
+  filter: brightness(0.92);
+}
+.create-go:disabled {
+  background: var(--body);
+  color: var(--quiet);
+  cursor: default;
+  filter: none;
+}
+.create-finish {
+  /* The long form scrolls behind it, so that Create is always in reach. */
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  margin: 0 -8px;
+  padding: 12px 8px;
+  background: linear-gradient(transparent, var(--night) 12px);
+}
+.create-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+}
+.create-ask p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+.create-ask b {
+  font-weight: 500;
+}
+.create-news {
+  min-height: 27px;
+  margin: 2px 0 0;
+  text-align: center;
+}
+.create-note {
+  margin: 14px 0 0;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+
+/* ---------------------------------------------------------------- songs */
+.create-open {
+  padding: 0 0 18px;
+  border-bottom: 1px solid var(--night-line);
+}
+.create-song {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ivory);
+  text-align: left;
+}
+.create-song > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+button.create-song {
+  cursor: pointer;
+}
+button.create-song:hover {
+  background: var(--night-raised);
+}
+.create-song :is(h3, b) {
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  font: 500 18px/1.3 var(--read);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.create-song :is(p, small) {
+  display: block;
+  margin: 2px 0 0;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.create-cover-button {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+.create-cover {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  background: var(--cover-1);
+  color: var(--ivory);
+}
+/* The glyph has to be seen on the light corner of a cover too. */
+.create-cover .icon {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--night) 62%, transparent);
+}
+.create-cover[data-cover='2'] {
+  background: var(--cover-2);
+}
+.create-cover[data-cover='3'] {
+  background: var(--cover-3);
+}
+.create-cover[data-cover='4'] {
+  background: var(--cover-4);
+}
+.create-cover[data-cover='5'] {
+  background: var(--cover-5);
+}
+.create-cover[data-cover='6'] {
+  background: var(--cover-6);
+}
+.create-tracks {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 8px;
+  padding: 0 6px;
+  color: var(--choice);
+  font: 400 16px/1.3 var(--read);
+  list-style: none;
+}
+.create-tracks li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.create-deeds {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 -6px;
+}
+.create-others {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Beside the Roadie panel, or on a phone, the songs stand under the form. */
+@container view (max-width: 880px) {
+  .create {
+    display: block;
+    overflow-y: auto;
+  }
+  .create-main,
+  .create-songs {
+    overflow: visible;
+  }
+  .create-songs {
+    border-top: 1px solid var(--night-line);
+    border-left: 0;
+  }
+}
+@container view (max-width: 520px) {
+  .create-main,
+  .create-songs {
+    padding: 16px var(--margin) 28px var(--edge);
+  }
+  .create-pair {
+    gap: 12px;
+  }
+  .create-players li {
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
+}
+/* A tablet has no room for the words. */
+@media (max-width: 1179px) {
+  .create-nav {
+    width: 76px;
+    padding-inline: 12px;
+  }
+  .create-ways h2,
+  .create-way span,
+  .create-nav .session-button .button-label {
+    display: none;
+  }
+  .create-way,
+  .create-nav .session-button {
+    justify-content: center;
+    padding: 0;
+  }
+}

@@ -35,6 +35,10 @@ What a sound for a station has to be:
 - Good beside music that comes from a television.
 - As loud as all other sounds.
 
+## Styles that Create knows
+
+[`crates/rh-session/data/styles.json`](../../crates/rh-session/data/styles.json) has the 18 styles behind [Create](../guide/create-a-song.md): the words that name them, chord sequences, patterns for chords and bass, rhythms for the tune, and the sounds and drummers that fit. The table at the top of `crates/rh-session/src/compose.rs` explains the format. `brief.rs` beside it finds the words in a description. Write patterns that belong to a kind of music, never the ones of a song. `cargo test -p rh-session --test compose` makes a song in every style and checks its shape, its range and its loudness.
+
 ## Drummers
 
 [`crates/rh-session/data/grooves.json`](../../crates/rh-session/data/grooves.json) has the patterns, all of them written for Roadie. They follow the kind of beat a style uses, never the beat of one recording. The type at the top of `crates/rh-session/src/grooves.rs` explains the format.

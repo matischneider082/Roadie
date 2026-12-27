@@ -2,6 +2,8 @@
 
 Tap **Roadie** in the corner of Play, Arrange or Mix, or press `S`. Ask a question such as “How do I loop?” to search this guide on your device. This works without a model, account or key. On desktop screens, tap **Float** (or double-click the header) to drag Roadie freely, resize it from the bottom-right grip, or snap it near the left or right edge to dock; the desktop app also offers a pop-out OS window. Close the panel with Escape or tap Roadie again.
 
+Roadie is the guitar pick beside that word. It looks glad when it has changed something, and nods while your song plays. In the browser app, tap the large pick in the panel to choose its shape and colour. Your choice stays on this device.
+
 ![Roadie beside the fretboard after adding a blues shuffle and setting the tempo to 96 bpm](../../site/pictures/roadie.webp)
 
 ## Local commands
@@ -10,6 +12,10 @@ Try **Play blues backing at 96 bpm**. If there is no drum part, Roadie adds eigh
 
 - **Tempo 110**, **Click on**, **Cycle on** and **Rewind** control playback.
 - **More space**, **Less echo**, **Brighter**, **Drive 25** or **Warmer** shape the selected sound.
+- **Fix my timing** finds the rhythm you played on the selected track, eighths, triplets, a shuffle and so on, and pulls your notes toward it. It tells you how far off they were. Your playing is kept: **Timing as I played it** brings it back. **Tighten the rhythm a little** or **completely** does less or more.
+- **Build an effect: warm tape echo with a little spring reverb** sets up units on the pedalboard from your description. **Add heavy tremolo to the drums**, **Remove the echo** and words like **lo-fi**, **dreamy**, **underwater** or **telephone** work too. The sound stays about as loud as it was, every part can be changed on the **Pedalboard**, and Roadie says which words it did not know.
+
+Both work on notes and on Roadie's own sounds. Roadie does not record audio clips, so it cannot chop, reverse or separate them.
 - **Volume 65**, **Pan left 20**, **Louder** and **Quieter** change the selected track. **Main 75** sets the output.
 - **Mute drums**, **Unmute track 2**, **Solo track 1** and **Unsolo track 1** work across tracks.
 

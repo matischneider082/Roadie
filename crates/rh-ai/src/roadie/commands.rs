@@ -1,10 +1,11 @@
 //! A deliberately small command language. Match the entire request before touching the song.
 //! Everything else, including questions about the same controls, goes to the guide.
-use super::{guide, Step};
-use rh_model::{Action, Category, SessionView, Track, MACRO_NAMES, MAX_TRACKS};
+use super::{effects, guide, timing, Step};
+use crate::listen;
+use rh_model::{Action, Category, Project, SessionView, Track, MACRO_NAMES, MAX_TRACKS};
 use rh_session::Session;
 
-const HELP: &str = "Ask about Capture, looping or MIDI. To change the song, try “Play blues backing at 96 bpm”, “Click on”, “Volume 65”, “Pan left 20”, “More space” or “Mute drums”. Use Stop to end playback.";
+const HELP: &str = "Ask about Capture, looping or MIDI. To change the song, try “Play blues backing at 96 bpm”, “Click on”, “Volume 65”, “Pan left 20”, “More space” or “Mute drums”. “Fix my timing” tidies what you played, and “Build an effect: warm tape echo” sets up the pedalboard. Use Stop to end playback.";
 type Plan = Result<Vec<Step>, String>;
 
 pub(super) fn plan(session: &Session, input: &str) -> Plan {
@@ -71,7 +72,9 @@ pub(super) fn plan(session: &Session, input: &str) -> Plan {
         ["play", rest @ ..] | ["add", rest @ ..]
             if rest
                 .iter()
-                .any(|w| matches!(*w, "backing" | "drums" | "drummer" | "beat")) =>
+                .any(|w| matches!(*w, "backing" | "drums" | "drummer" | "beat"))
+                // "Add reverb to the drums" is about their sound.
+                && matches!(whose(p, &parts).1, Whose::Nobody) =>
         {
             return backing(v, playing, parts[0] == "play", rest)
         }
@@ -88,16 +91,7 @@ pub(super) fn plan(session: &Session, input: &str) -> Plan {
         ["mute" | "unmute" | "solo" | "unsolo", ..] if parts.len() <= 3 && !s.contains('?') => {
             let track = match &parts[1..] {
                 [] | ["track"] | ["this", "track"] => current,
-                ["drums" | "drummer" | "backing"] => p
-                    .tracks
-                    .iter()
-                    .find(|t| t.patch.category == Category::Drums),
-                ["track", n] => n
-                    .parse::<usize>()
-                    .ok()
-                    .and_then(|n| n.checked_sub(1))
-                    .and_then(|i| p.tracks.get(i)),
-                _ => None,
+                words => named(p, words),
             }
             .ok_or("Choose a track, or give its number, like “Mute track 2”.")?;
             let mut mix = track.mix;
@@ -129,10 +123,26 @@ pub(super) fn plan(session: &Session, input: &str) -> Plan {
             )
         }
         _ => {
-            let Some(track) = current else {
+            let (words, whose) = whose(p, &parts);
+            let track = match whose {
+                Whose::Named(track) => Some(track),
+                Whose::Nobody | Whose::Missing => current,
+            };
+            let is_missing = matches!(whose, Whose::Missing);
+            if let Some(strength) = timing::wanted(words) {
+                let track = track.filter(|_| !is_missing).ok_or(NO_TRACK)?;
+                return Ok(vec![timing::fix(track, p.tempo, strength)?]);
+            }
+            let Some(track) = track else {
                 return Err(guide::answer(s).unwrap_or_else(|| HELP.into()));
             };
-            match adjust(track, &parts)? {
+            // Small steps first: "more space" is a little more than there is, not a new effect.
+            let step = match adjust(track, words)? {
+                None => effect(track, &words.join(" "))?,
+                step => step,
+            };
+            match step {
+                Some(_) if is_missing => return Err(NO_TRACK.into()),
                 Some(step) => step,
                 None => {
                     return Err(guide::answer(s)
@@ -142,6 +152,77 @@ pub(super) fn plan(session: &Session, input: &str) -> Plan {
         }
     };
     Ok(vec![step])
+}
+
+/// A track by what somebody calls it: the drums, or its number.
+fn named<'a>(p: &'a Project, words: &[&str]) -> Option<&'a Track> {
+    match words {
+        ["drums" | "drummer" | "backing"] => p
+            .tracks
+            .iter()
+            .find(|t| t.patch.category == Category::Drums),
+        ["track", n] => p.tracks.get(n.parse::<usize>().ok()?.checked_sub(1)?),
+        _ => None,
+    }
+}
+
+const NO_TRACK: &str = "There is no such track. Choose one, or give its number, like “on track 2”.";
+
+/// Whether a request says which track it is for.
+enum Whose<'a> {
+    Named(&'a Track),
+    /// It names one that is not there.
+    Missing,
+    Nobody,
+}
+
+/// Split "…on the drums" and "…on track 2" from a request.
+fn whose<'a, 'b>(p: &'a Project, words: &'b [&'b str]) -> (&'b [&'b str], Whose<'a>) {
+    let at = words
+        .iter()
+        .rposition(|w| matches!(*w, "on" | "to" | "of" | "for"));
+    let Some(at) = at else {
+        return (words, Whose::Nobody);
+    };
+    let rest = &words[at + 1..];
+    let rest = rest.strip_prefix(&["the"]).unwrap_or(rest);
+    match (named(p, rest), rest) {
+        (Some(track), _) => (&words[..at], Whose::Named(track)),
+        (None, ["drums" | "drummer"] | ["track", _]) => (&words[..at], Whose::Missing),
+        _ => (words, Whose::Nobody),
+    }
+}
+
+/// `None` when this is not about an effect.
+fn effect(track: &Track, request: &str) -> Result<Option<Step>, String> {
+    let mut built = match effects::build(request, &track.patch) {
+        effects::Outcome::Built(built) => built,
+        effects::Outcome::NotAnEffect => return Ok(None),
+        effects::Outcome::Unknown => {
+            return Err("I don’t know that effect. I know kinds of dirt, motion, echo and space, and words like “warm”, “lo-fi”, “dreamy” or “telephone”. Try “Build an effect: warm tape echo with a little spring reverb”.".into())
+        }
+    };
+    listen::level_like(&mut built.patch, &track.patch);
+    let mut result = match built.units.as_slice() {
+        [] => format!("{}:", track.name),
+        units => format!("Built on {}: {}.", track.name, units.join(" → ")),
+    };
+    if !built.gone.is_empty() {
+        result += &format!(" No more {}.", built.gone.join(", ").to_lowercase());
+    }
+    if !built.missed.is_empty() {
+        result += &format!(
+            " I left out what I don’t know: {}.",
+            built.missed.join(", ")
+        );
+    }
+    result += " The rest of the sound is as it was. Every part is on the Pedalboard, and Undo brings back what was there.";
+    let (track, patch) = (track.id, built.patch);
+    Ok(Some(Step::new(
+        "build_effect",
+        Action::SetSound { track, patch },
+        result,
+    )))
 }
 
 fn percent(n: &str) -> Result<f32, String> {

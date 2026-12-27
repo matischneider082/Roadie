@@ -117,6 +117,15 @@ impl Groove {
         }
     }
 
+    /// How far every second sixteenth is delayed, for others who play along. Grooves in triplets have none.
+    pub fn sixteenth_swing(&self) -> f32 {
+        if self.steps == 16 {
+            self.swing
+        } else {
+            0.0
+        }
+    }
+
     /// The sound of a track made for this groove.
     pub fn patch(&self) -> Patch {
         let mut patch = sounds::drums(self.kit);

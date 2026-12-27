@@ -4,6 +4,7 @@
 //! ```text
 //! dispatch(Action) --> edit.rs        changes the project
 //!                      notes.rs       of whole tracks: timing, single notes, new parts
+//!                      timing.rs      find the rhythm of a track and pull its notes toward it
 //!                  --> transport.rs   play, record, rewind
 //!                  --> tuner.rs       open and close the tuner
 //!                  --> my_sounds.rs   keep, name, delete and import own sounds
@@ -21,7 +22,9 @@
 //!
 //! Sounds from outside pass through [`sanitize`] before anything else sees them.
 
+mod brief;
 mod compile;
+mod compose;
 mod curve;
 mod edit;
 mod files;
@@ -45,12 +48,15 @@ mod stations;
 mod strain;
 mod take;
 mod templates;
+mod timing;
 mod transport;
 mod tuner;
 mod wav;
 
+pub use brief::{understand, Brief, Length, Part, Understood};
 pub use compile::nearest_line;
 use compile::LeftOut;
+pub use compose::{compose, styles, StyleInfo};
 pub use files::MAX_FILE_BYTES;
 use history::{History, MergeKey, Pass, Snapshot};
 pub use notes::{heard, HeardNote};
@@ -59,6 +65,7 @@ pub use regions::MAX_TICK;
 use rh_dsp::factory_patches;
 use rh_model::*;
 pub use sanitize::sanitize;
+pub use timing::{find_timing, Timing};
 
 pub struct Session {
     view: SessionView,

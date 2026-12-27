@@ -90,6 +90,54 @@
     0 4px 22px color-mix(in srgb, var(--halo) 24%, transparent);
   --shadow: 0 12px 30px color-mix(in srgb, var(--chassis-well) 72%, transparent);
 
+  /* The Create view only: almost black, so that the covers of the songs and the one warm button are what is seen. */
+  --night: #0d0f0f;
+  --night-raised: #171a1a;
+  --night-line: #2b3130;
+  --spark-from: #ff9a4a;
+  --spark-to: #ff6f91;
+  --spark: linear-gradient(100deg, var(--spark-from), var(--spark-to));
+  --cover-1: linear-gradient(140deg, #ff9a4a, #8a2f52);
+  --cover-2: linear-gradient(140deg, #6bd3c8, #1f4a63);
+  --cover-3: linear-gradient(140deg, #b07cff, #35246b);
+  --cover-4: linear-gradient(140deg, #ffd36b, #9a4a24);
+  --cover-5: linear-gradient(140deg, #ff7fb0, #4b2a7a);
+  --cover-6: linear-gradient(140deg, #8fd36b, #1f5a4c);
+
+  /* Roadie, the pick: what it is made of, the window its eyes are in, and their light. */
+  --pick-tortoise: #4a2415;
+  --pick-coral: #ff8f73;
+  --pick-sea: #35d3bd;
+  --pick-violet: #a58cff;
+  --pick-sky: #6cb8ff;
+  --pick-pearl: #ece6d8;
+  --pick-grain: #b5652a;
+  --pick-window: #14100f;
+  --pick-eyes: #fff3dc;
+
+  /* The band (ui/band): what its roadies are made of, their hair, and what they hold. */
+  --band-orange: #ff7a42;
+  --band-teal: #2fcfb8;
+  --band-yellow: #f6bf45;
+  --band-violet: #8f7dff;
+  --band-blue: #4ea6ff;
+  --band-green: #a9d34a;
+  --band-slate: #56607a;
+  --band-silver: #c9d0db;
+  --dye-brown: #6a3b22;
+  --dye-night: #39415a;
+  --dye-blond: #ffd34d;
+  --dye-white: #eef1f4;
+  --dye-grey: #a9b0bb;
+  --dye-red: #e5532f;
+  --dye-navy: #2f4675;
+  --dye-teal: #2fcfb8;
+  --band-window: #0a0c11;
+  --band-eyes: #eceef0;
+  --band-ink: #04060c;
+  --band-stick: #d9b27a;
+  --band-plectrum: #e9b949;
+
   /* AskPanel dedicated elevation and quiet luminous signal indicator. */
   --ai-panel-bg:
     radial-gradient(115% 42% at 100% 0%, color-mix(in srgb, var(--ai-signal) 9%, transparent), transparent 64%),
@@ -171,6 +219,46 @@
   --layer-popover: 40;
   --layer-toast: 50;
   --layer-start: 60;
+}
+/*
+ * The graphite look, while it is switched on in ui/extras: the same tokens with other values, and nothing else. The
+ * canvas has the same colours from controls/palette.ts.
+ */
+:root[data-graphite] {
+  --top: #23282f;
+  --ground: #14171c;
+  --low: #0e1014;
+  --ivory: #eceef0;
+  --choice: #c6cdd6;
+  --quiet: #9aa4b1;
+  --engraved: #717c8b;
+  --hair: #3d4652;
+  --body: #22272f;
+  --touch: #2e353f;
+  --lamp: #f6bf45;
+  --halo: #e0a12e;
+
+  /* No wood and no brass: the undertones are greys of the same metal. */
+  --walnut: #1a1e24;
+  --walnut-edge: #2e353f;
+  --anodized: #22272f;
+  --anodized-hi: #2e353f;
+  --chassis-well: #090b0e;
+  --brass: #9aa4b1;
+
+  --ai-surface: #191d23;
+  --ai-surface-deep: #14171c;
+  --ai-hair: #3d4652;
+
+  --night: #0e1014;
+  --night-raised: #191d23;
+  --night-line: #2e353f;
+  --spark-from: #ff9a5a;
+  --spark-to: #ff7a42;
+  --cover-1: linear-gradient(140deg, #ff9a5a, #6e3418);
+  --cover-5: linear-gradient(140deg, #c9d0db, #333b4a);
+
+  --radius: 4px;
 }
 @media (max-width: 1399px) {
   :root {

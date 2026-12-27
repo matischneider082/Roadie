@@ -30,13 +30,16 @@ export function MobileNav() {
   const shows = playShows.use();
 
   const tabs = isWithoutInputs(jam) ? ALL_TABS.filter(({ value }) => value !== 'tuner') : ALL_TABS;
-  const active: MobileTab = tuning
+  // Create is opened from the sheet of controls, so while it is open none of these is where you are.
+  const active: MobileTab | null = tuning
     ? 'tuner'
     : controlling
       ? 'controller'
       : chosen === 'play' && shows === 'board'
         ? 'board'
-        : chosen;
+        : chosen === 'create'
+          ? null
+          : chosen;
 
   /** Navigates cleanly to the selected destination and dismisses transient sheets or expanded overlays. */
   const choose = (tab: MobileTab) => {

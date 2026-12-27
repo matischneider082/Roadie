@@ -42,6 +42,7 @@ directly on a tablet or phone. Hands-free control works through any learned MIDI
 tablet in Companion Controller Mode (`Pedals`, `Shortcuts`, `XY Pad`), or optional high-fret buttons on a MIDI
 guitar. Essential tasks never depend on guitar-specific gestures.
 
+In the browser app, somebody without an idea yet can describe a song and get editable tracks to play with (`Create`).
 Players can pick a sound by song title, radio station, 3D Showroom search or audio tone match, shape it with six
 sliders or the full mix-and-match pedalboard, record layers and loops, then arrange and mix a song.
 
@@ -56,6 +57,8 @@ sliders or the full mix-and-match pedalboard, record layers and loops, then arra
   track and transport.
 - Chrome and Edge are the documented choices for Web MIDI. Touch neck, piano keys, chord/scale learning (`Learn`)
   and computer-keyboard typing let anyone play without hardware.
+- `Create` writes songs on the device from Roadie's own patterns (`rh-session`). It has no singing, lyrics or generated
+  audio, and says so. The desktop app has no screen for it yet.
 - Songs and `.rhprofile.json` sound profiles stay on the player's device. Desktop songs are files; browser songs and
   saved profiles live in browser storage and can be exported as files. Profile Studio measures audio locally and
   stores only numeric metrics and sound settings, never raw audio. Explain clearly whenever a feature sends data
@@ -66,7 +69,7 @@ sliders or the full mix-and-match pedalboard, record layers and loops, then arra
 ## Brand Commitments
 
 Use plain words, short sentences, sentence case and British English. Name actions by what happens. Use one shared
-vocabulary across the desktop app, browser app, site and guide, including Play, Arrange, Mix, Capture, Hands-free,
+vocabulary across the desktop app, browser app, site and guide, including Create, Play, Arrange, Mix, Capture, Hands-free,
 Main, Sounds, Pedalboard, Showroom, Session, Control rig and Which song?. Describe what works today and state what
 remains untested where it affects a user's choice.
 

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, Ref } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { Icon, type IconName } from './icons';
 import { Lamp } from './Lamp';
 
@@ -24,11 +24,13 @@ interface Look {
 
 export interface ButtonProps extends Look, ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: IconName;
+  /** Something drawn, where the glyph would be. */
+  picture?: ReactNode;
 }
 
 /** A word that can be touched, on 48 px of height and 12 px to each side. */
 export function Button(props: ButtonProps) {
-  const { variant = 'deed', on, size = 'normal', opens, here, edge, icon, className, children, ...rest } = props;
+  const { variant = 'deed', on, size = 'normal', opens, here, edge, icon, picture, className, children, ...rest } = props;
   const classes = ['button', variant, size === 'large' && 'large', edge && `at-${edge}`, className].filter(Boolean).join(' ');
   const isIcon = children === undefined;
   return (
@@ -42,6 +44,7 @@ export function Button(props: ButtonProps) {
     >
       {variant === 'switch' && !isIcon && <Lamp on={Boolean(on)} />}
       {icon && <Icon name={icon} />}
+      {picture}
       {!isIcon && <span className="button-label">{children}</span>}
       {opens && <Caret />}
     </button>

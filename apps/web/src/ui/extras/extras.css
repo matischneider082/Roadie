@@ -1,0 +1,8 @@
+/* Two beside each other where there is room. The lamps hang in the margin that `Row` leaves for them. */
+.extra-switches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0 24px;
+  margin-top: 12px;
+  padding-left: 16px;
+}

@@ -20,6 +20,7 @@
  *   chordName(keys), placeOnNeck(key, nearFret)
  *   openTuner(source?), closeTuner()               `tuner` has the rest: reading, state, settings
  *   playDemo(), stopDemo()                         a few notes, to hear a sound without the guitar
+ *   styles(), understand(text), create(brief)      writing a new song on this device, see `compose.ts`
  *   ai                                             asking a language model for sounds, see `ideas.ts`
  *   instruments                                    how far each recorded instrument is, by id
  *   shareSounds(ids?), importSounds(file)          My sounds as a file
@@ -47,6 +48,7 @@ import { Opening } from './opening';
 import { packMidi } from './protocol';
 import { CoreCrash, PREVIEW_TOUCH, SessionCore, type RoadieEvent } from './session';
 import type { Study } from './harmony';
+import type { Brief, StyleInfo, Understood } from './compose';
 import { emptyStatus, readStatus, STATUS_LEN } from './status';
 import type { SavedSong } from './storage';
 import { TunerHost, type TunerSource, type TunerState } from './tuner';
@@ -310,6 +312,29 @@ export class Studio {
   }
   feedback(study: Study, keys: number[]): string {
     return this.#try((session) => session.feedback(study, keys, this.view.input.transpose)) ?? '';
+  }
+
+  // ------------------------------------------------------------------ writing a song
+
+  /** The kinds of music `create` knows. */
+  styles(): StyleInfo[] {
+    return this.#try((session) => session.styles()) ?? [];
+  }
+  /** What the words mean to Roadie. Worked out on this device, quickly enough to do while somebody types. */
+  understand(description: string): Understood | null {
+    return this.#try((session) => session.understand(description)) ?? null;
+  }
+  /**
+   * Write a new song and open it. The one that was open stays under Your songs, but its undo steps are lost.
+   * False while something is being recorded, which would be lost as well.
+   */
+  create(brief: Brief): boolean {
+    if (this.view.recording) return false;
+    const json = this.#try((session) => session.compose(brief));
+    if (!json) return false;
+    const { revision } = this.view;
+    this.#dispatch({ type: 'loadProject', json });
+    return this.view.revision !== revision;
   }
 
   chordName(keys: readonly number[]): string | null {

@@ -11,7 +11,7 @@
 import { useMemo, useRef, useSyncExternalStore } from 'react';
 import { memoizeSelector, shallowEqual } from '../core/select';
 
-export type ViewName = 'play' | 'arrange' | 'mix';
+export type ViewName = 'create' | 'play' | 'arrange' | 'mix';
 
 export interface Selection {
   view: ViewName;
@@ -22,7 +22,7 @@ export interface Selection {
 }
 
 const VIEW_KEY = 'roadie.view';
-const VIEWS: readonly ViewName[] = ['play', 'arrange', 'mix'];
+const VIEWS: readonly ViewName[] = ['create', 'play', 'arrange', 'mix'];
 
 const nothing = { region: null, notes: [], editor: null };
 let current: Selection = { view: VIEWS.find((v) => v === globalThis.localStorage?.getItem(VIEW_KEY)) ?? 'play', ...nothing };
