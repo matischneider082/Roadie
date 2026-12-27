@@ -136,6 +136,88 @@ export function guestCommands(
 }
 const STALE_MS = 700;
 
+interface HeldGuestNote {
+  track: number;
+  tick: number;
+  later: boolean;
+  key: number;
+  vel: number;
+  string: number;
+  semis: number;
+  expr?: number;
+}
+
+/**
+ * Remembers notes other players are still holding, so they can be played again if this browser's
+ * engine restarts while they are held.
+ */
+export class HeldGuestNotes {
+  #notes = new Map<number, Map<number, HeldGuestNote>>();
+
+  /** Filters stale beginnings, updates held state, and returns the commands to send now. */
+  hear(
+    player: number,
+    track: number,
+    notes: readonly PlayedNote[],
+    later: boolean,
+    age: (tick: number) => number | null,
+  ): EngineCmd[] {
+    const commands = guestCommands(player, track, notes, later, age);
+    for (const command of commands) {
+      if (command.type !== 'guest') continue;
+      const { tick, ev } = command;
+      if (ev.type === 'on') {
+        let held = this.#notes.get(player);
+        if (!held) {
+          held = new Map();
+          this.#notes.set(player, held);
+        }
+        held.set(ev.note, { track, tick, later, key: ev.key, vel: ev.vel, string: ev.string, semis: 0 });
+      } else if (ev.type === 'bend') {
+        const note = this.#notes.get(player)?.get(ev.note);
+        if (note) note.semis = ev.semis;
+      } else if (ev.type === 'expr') {
+        const note = this.#notes.get(player)?.get(ev.note);
+        if (note) note.expr = ev.value;
+      } else if (ev.type === 'off') {
+        const held = this.#notes.get(player);
+        if (held) {
+          held.delete(ev.note);
+          if (held.size === 0) this.#notes.delete(player);
+        }
+      }
+    }
+    return commands;
+  }
+
+  silence(player: number): void {
+    this.#notes.delete(player);
+  }
+
+  keepOnly(playerIds: ReadonlySet<number>): void {
+    for (const player of this.#notes.keys()) {
+      if (!playerIds.has(player)) this.#notes.delete(player);
+    }
+  }
+
+  clear(): void {
+    this.#notes.clear();
+  }
+
+  /** Commands to bring a freshly started engine back up to every note still held. */
+  commands(): EngineCmd[] {
+    const out: EngineCmd[] = [];
+    for (const [player, held] of this.#notes) {
+      for (const [note, { track, tick, later, key, vel, string, semis, expr }] of held) {
+        out.push({ type: 'guest', player, track, tick, later, ev: { type: 'on', note, key, vel, string } });
+        if (semis !== 0) out.push({ type: 'guest', player, track, tick, later, ev: { type: 'bend', note, semis } });
+        if (expr !== undefined) out.push({ type: 'guest', player, track, tick, later, ev: { type: 'expr', note, value: expr } });
+      }
+    }
+    return out;
+  }
+}
+
 interface Finger {
   note: number;
   key: number;

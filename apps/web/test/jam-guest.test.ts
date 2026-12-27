@@ -1,7 +1,9 @@
 /** A guest in somebody else's song: the whole browser side against a pretend host. */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { GuestStudio } from '../src/core/jam/guest';
+import { HeldGuestNotes } from '../src/core/jam/playing';
 import { advance } from '../src/core/jam/position';
+import type { EngineCmd } from '../src/core/model';
 import { heldKeys } from '../src/core/status';
 import { Studio } from '../src/core/studio';
 import { LATENCY_SECS, openBrowser, PretendHost, SECRET, TICKET } from './jam-host';
@@ -22,6 +24,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await studio?.dispose();
+  studio = undefined as unknown as Studio;
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -321,6 +324,230 @@ describe('sound', () => {
     await pass(1500);
     expect(await pass(100)).toBeLessThan(0.003);
     expect(host.lines).toBe(1);
+  });
+
+  /** Trigger AudioHost.#checkUnderruns() and pause the new engine in `starting` until released. */
+  async function restartForUnderruns(
+    options: { holdAt?: 'addModule' | 'ready'; capture?: (commands: EngineCmd[]) => void } = {},
+  ): Promise<() => Promise<void>> {
+    const { holdAt = 'addModule', capture } = options;
+    const first = FakeContext.last;
+    // Wait past AudioHost's 3 s warm-up window, then record 2 bad seconds.
+    await pass(3200);
+    first.playbackStats.underrunEvents = 1;
+    await pass(1000);
+    first.playbackStats.underrunEvents = 2;
+    await pass(1000);
+
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    const OriginalContext = globalThis.AudioContext;
+    const OriginalNode = globalThis.AudioWorkletNode;
+    vi.stubGlobal(
+      'AudioContext',
+      class extends FakeContext {
+        constructor(opts: { latencyHint: number }) {
+          super(opts);
+          if (holdAt === 'addModule') {
+            const addModule = this.audioWorklet.addModule;
+            this.audioWorklet.addModule = async () => {
+              await addModule();
+              await hold;
+            };
+          }
+        }
+      },
+    );
+
+    if (holdAt === 'ready' || capture) {
+      const decoder = new TextDecoder();
+      vi.stubGlobal(
+        'AudioWorkletNode',
+        class extends (OriginalNode as unknown as new (...args: unknown[]) => { port: MessagePort }) {
+          constructor(...args: unknown[]) {
+            super(...args);
+            const real = this.port;
+            if (capture) {
+              const post = real.postMessage.bind(real) as (message: unknown, transfer?: Transferable[]) => void;
+              real.postMessage = ((message: unknown, transfer?: Transferable[]) => {
+                if (
+                  message &&
+                  typeof message === 'object' &&
+                  'type' in message &&
+                  message.type === 'foreignCommands' &&
+                  'json' in message
+                ) {
+                  capture(JSON.parse(decoder.decode(message.json as Uint8Array)) as EngineCmd[]);
+                }
+                if (transfer) post(message, transfer);
+                else post(message);
+              }) as MessagePort['postMessage'];
+            }
+            if (holdAt === 'ready') {
+              let handler: ((event: MessageEvent) => void) | null = null;
+              Object.defineProperty(real, 'onmessage', {
+                configurable: true,
+                get: () => handler,
+                set: (fn: ((event: MessageEvent) => void) | null) => {
+                  handler =
+                    fn &&
+                    ((event: MessageEvent) => {
+                      const data = event.data as { type?: string };
+                      if (data?.type === 'ready') void hold.then(() => fn(event));
+                      else fn(event);
+                    });
+                },
+              });
+            }
+          }
+        },
+      );
+    }
+
+    // Third bad second steps latency up, closes the old context and starts opening the next.
+    first.playbackStats.underrunEvents = 3;
+    await pass(1000);
+    expect(FakeContext.all.length).toBeGreaterThan(1);
+    expect(FakeContext.last).not.toBe(first);
+    expect(FakeContext.last.hint).toBe(0.02);
+    expect(studio.audio.state).toBe('starting');
+
+    return async () => {
+      release();
+      await engineLoaded();
+      vi.stubGlobal('AudioContext', OriginalContext);
+      vi.stubGlobal('AudioWorkletNode', OriginalNode);
+    };
+  }
+
+  test('a host note sent while the engine restarts for underruns still sounds, and stops on note-off', async () => {
+    await joined();
+    const finish = await restartForUnderruns();
+    const track = host.project.tracks[0]!.id;
+    host.say({
+      type: 'notes',
+      player: 1,
+      track,
+      later: false,
+      notes: [{ tick: 0, ev: { type: 'on', note: 11, key: 60, vel: 110, string: 0 } }],
+    });
+    await pass(50);
+    expect(studio.audio.state).toBe('starting');
+    await finish();
+    expect(await pass(250)).toBeGreaterThan(0.003);
+    host.say({ type: 'notes', player: 1, track, later: false, notes: [{ tick: 0, ev: { type: 'off', note: 11 } }] });
+    await pass(1500);
+    expect(await pass(100)).toBeLessThan(0.003);
+  });
+
+  test('remote notes ended or silenced during a restart stay silent after it', async () => {
+    await joined();
+    const finish = await restartForUnderruns();
+    const track = host.project.tracks[0]!.id;
+    host.say({
+      type: 'notes',
+      player: 1,
+      track,
+      later: false,
+      notes: [
+        { tick: 0, ev: { type: 'on', note: 12, key: 60, vel: 110, string: 0 } },
+        { tick: 0, ev: { type: 'off', note: 12 } },
+      ],
+    });
+    host.say({
+      type: 'notes',
+      player: 3,
+      track,
+      later: false,
+      notes: [{ tick: 0, ev: { type: 'on', note: 13, key: 48, vel: 110, string: 0 } }],
+    });
+    host.say({ type: 'silence', player: 3 });
+    await pass(50);
+    expect(studio.audio.state).toBe('starting');
+    await finish();
+    expect(await pass(250)).toBeLessThan(0.003);
+  });
+
+  test('held remote note bend and expression survive a restart between live and ready', async () => {
+    await joined();
+    const captured: EngineCmd[] = [];
+    const finish = await restartForUnderruns({ holdAt: 'ready', capture: (cmds) => captured.push(...cmds) });
+    const track = host.project.tracks[0]!.id;
+    host.say({
+      type: 'notes',
+      player: 1,
+      track,
+      later: false,
+      notes: [
+        { tick: 0, ev: { type: 'on', note: 14, key: 60, vel: 100, string: 1 } },
+        { tick: 0, ev: { type: 'bend', note: 14, semis: 2 } },
+        { tick: 0, ev: { type: 'expr', note: 14, value: 0.7 } },
+      ],
+    });
+    await pass(50);
+    expect(studio.audio.state).toBe('starting');
+    expect(captured.filter((cmd) => cmd.type === 'guest')).toEqual([]);
+    await finish();
+    const loadIndex = captured.findIndex((cmd) => cmd.type === 'load');
+    expect(loadIndex).toBeGreaterThanOrEqual(0);
+    expect(captured.slice(loadIndex + 1).filter((cmd) => cmd.type === 'guest')).toEqual([
+      { type: 'guest', player: 1, track, tick: 0, later: false, ev: { type: 'on', note: 14, key: 60, vel: 100, string: 1 } },
+      { type: 'guest', player: 1, track, tick: 0, later: false, ev: { type: 'bend', note: 14, semis: 2 } },
+      { type: 'guest', player: 1, track, tick: 0, later: false, ev: { type: 'expr', note: 14, value: 0.7 } },
+    ]);
+    expect(await pass(250)).toBeGreaterThan(0.003);
+  });
+
+  test('departed players, welcome, and leaving clear held remote notes during a restart', async () => {
+    await joined();
+    const track = host.project.tracks[0]!.id;
+    const settings = { rights: 'play', everyoneTransport: false, timing: 'auto' } as const;
+    const guest3 = { ...host.me, id: 3, name: 'Bo', track };
+    host.say({ type: 'players', players: [host.host, host.me, guest3], settings });
+    await pass(50);
+
+    const captured: EngineCmd[] = [];
+    const finish = await restartForUnderruns({ capture: (cmds) => captured.push(...cmds) });
+    host.say({ type: 'notes', player: 1, track, later: false, notes: [{ tick: 0, ev: { type: 'on', note: 21, key: 60, vel: 110, string: 0 } }] });
+    host.say({ type: 'notes', player: 3, track, later: false, notes: [{ tick: 0, ev: { type: 'on', note: 20, key: 48, vel: 110, string: 0 } }] });
+    await pass(50);
+    // Player 3 leaves; host remains (even when omitted from the players list).
+    host.say({ type: 'players', players: [host.me], settings });
+    await pass(50);
+    await finish();
+    const guests = captured.filter((cmd) => cmd.type === 'guest');
+    expect(guests).toEqual([
+      { type: 'guest', player: 1, track, tick: 0, later: false, ev: { type: 'on', note: 21, key: 60, vel: 110, string: 0 } },
+    ]);
+    expect(await pass(250)).toBeGreaterThan(0.003);
+
+    // Reconnecting (welcome) clears held remote notes before the next restart finishes.
+    await studio.dispose();
+    await joined();
+    const capturedWelcome: EngineCmd[] = [];
+    const finishWelcome = await restartForUnderruns({ capture: (cmds) => capturedWelcome.push(...cmds) });
+    host.say({ type: 'notes', player: 1, track, later: false, notes: [{ tick: 0, ev: { type: 'on', note: 22, key: 60, vel: 110, string: 0 } }] });
+    await pass(50);
+    host.line!.cut();
+    await pass(600);
+    expect(jam().state).toBe('joined');
+    await finishWelcome();
+    expect(capturedWelcome.filter((cmd) => cmd.type === 'guest')).toEqual([]);
+    expect(await pass(250)).toBeLessThan(0.003);
+
+    // Leaving clears held remote notes before the next restart finishes.
+    await studio.dispose();
+    await joined();
+    const capturedLeave: EngineCmd[] = [];
+    const finishLeave = await restartForUnderruns({ capture: (cmds) => capturedLeave.push(...cmds) });
+    host.say({ type: 'notes', player: 1, track, later: false, notes: [{ tick: 0, ev: { type: 'on', note: 23, key: 60, vel: 110, string: 0 } }] });
+    await pass(50);
+    jam().leave();
+    await pass(50);
+    expect(jam().state).toBe('ended');
+    await finishLeave();
+    expect(capturedLeave.filter((cmd) => cmd.type === 'guest')).toEqual([]);
+    expect(await pass(250)).toBeLessThan(0.003);
   });
 
   test('a guitar plays through this browser\'s engine to the host', async () => {
@@ -897,3 +1124,48 @@ describe('companion controller mode', () => {
     expect(jam().sound).toBe('atTheHost');
   });
 });
+
+describe('HeldGuestNotes', () => {
+  test('filters stale beginnings, omits default bend/expr, and forwards offs', () => {
+    const held = new HeldGuestNotes();
+    // Stale note-on (!later, age > 700 ms) is dropped from both immediate commands and held state.
+    expect(
+      held.hear(1, 2, [{ tick: 0, ev: { type: 'on', note: 1, key: 60, vel: 90, string: 0 } }], false, () => 800),
+    ).toEqual([]);
+    // Non-stale later note-on is kept even with age > 700 ms.
+    held.hear(1, 2, [{ tick: 10, ev: { type: 'on', note: 2, key: 62, vel: 95, string: 1 } }], true, () => 800);
+    // Bend and expr for an unheld note are ignored; expr=0 is kept while semis=0 is omitted.
+    held.hear(
+      1,
+      2,
+      [
+        { tick: 10, ev: { type: 'bend', note: 99, semis: 3 } },
+        { tick: 10, ev: { type: 'expr', note: 99, value: 0.5 } },
+        { tick: 10, ev: { type: 'expr', note: 2, value: 0 } },
+      ],
+      true,
+      () => 0,
+    );
+    expect(held.commands()).toEqual([
+      { type: 'guest', player: 1, track: 2, tick: 10, later: true, ev: { type: 'on', note: 2, key: 62, vel: 95, string: 1 } },
+      { type: 'guest', player: 1, track: 2, tick: 10, later: true, ev: { type: 'expr', note: 2, value: 0 } },
+    ]);
+    // Off is still forwarded even for an unheld note, and removes a held note.
+    expect(held.hear(1, 2, [{ tick: 20, ev: { type: 'off', note: 2 } }], true, () => 0)).toEqual([
+      { type: 'guest', player: 1, track: 2, tick: 20, later: true, ev: { type: 'off', note: 2 } },
+    ]);
+    expect(held.commands()).toEqual([]);
+
+    // keepOnly prunes players absent from the set, silence removes one player, clear removes all.
+    held.hear(1, 2, [{ tick: 0, ev: { type: 'on', note: 3, key: 64, vel: 80, string: 0 } }], false, () => 0);
+    held.hear(3, 2, [{ tick: 0, ev: { type: 'on', note: 4, key: 65, vel: 80, string: 0 } }], false, () => 0);
+    held.keepOnly(new Set([3]));
+    expect(held.commands().map((cmd) => (cmd.type === 'guest' ? cmd.player : null))).toEqual([3]);
+    held.silence(3);
+    expect(held.commands()).toEqual([]);
+    held.hear(1, 2, [{ tick: 0, ev: { type: 'on', note: 5, key: 67, vel: 80, string: 0 } }], false, () => 0);
+    held.clear();
+    expect(held.commands()).toEqual([]);
+  });
+});
+
