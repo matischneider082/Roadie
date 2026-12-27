@@ -142,6 +142,9 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate('studio.view.revision')).toBe(revision);
   }, 30_000);
 
+  // On smaller screens the Layout footer can sit below the scrollable rows.
+  const showLayoutFooter = () => page.evaluate('document.querySelector(".layout-panel .layout-actions")?.scrollIntoView({ block: "nearest" })');
+
   it('snaps controls and sections, folds either panel, and resets without changing the song', async () => {
     await home({ size: SMALL });
     const revision = await page.evaluate('studio.view.revision');
@@ -154,6 +157,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.press('Layout');
     for (const label of ['Neck or keys Top', 'MIDI controls Left', 'Patch display Bottom', 'Roadie and Session Left',
       'Move Tone', 'Move Echo', 'Transport Bottom', 'Views Bottom', 'MIDI learn', 'Move MIDI Record', 'Move MIDI Undo', 'Done']) {
+      if (label === 'MIDI learn') await showLayoutFooter();
       await page.press(label);
     }
     expect(await page.text('.macro:first-child .slider-name')).toBe('Echo');
@@ -166,6 +170,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect((await boxOf(page, '.ask-panel'))[0]).toBe(0);
     await page.press('Roadie');
     await page.press('Layout');
+    await showLayoutFooter();
     await page.press('Reset layout');
     await page.press('Done');
     expect(await page.text('.macro:first-child .slider-name')).toBe('Tone');
@@ -1046,6 +1051,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await page.press('Layout');
       const at = await page.evaluate<number>(`[...document.querySelectorAll('.extra-switches [role=switch]')].findIndex((one) => one.innerText.startsWith('${name}'))`);
       await page.tap(`.extra-switches [role=switch]:nth-child(${at + 1})`);
+      await showLayoutFooter();
       await page.press('Done');
     };
     const ground = () => page.evaluate<string>(`getComputedStyle(document.documentElement).getPropertyValue('--ground')`);
