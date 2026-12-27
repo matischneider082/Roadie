@@ -41,8 +41,10 @@ const EARS = `(() => {
   window.speaker = () => {
     const context = contexts.at(-1);
     if (!context) return 'none';
-    const { state, currentTime, baseLatency, outputLatency, sampleRate } = context;
-    const { contextTime, performanceTime } = context.getOutputTimestamp?.() ?? {};
+    const skipPulse = /\\bLinux\\b/i.test(navigator.userAgent) && !/\\bAndroid\\b/i.test(navigator.userAgent) && /\\bFirefox\\//i.test(navigator.userAgent);
+    const { state, currentTime, baseLatency, sampleRate } = context;
+    const outputLatency = skipPulse ? undefined : context.outputLatency;
+    const { contextTime, performanceTime } = skipPulse ? {} : (context.getOutputTimestamp?.() ?? {});
     return JSON.stringify({ state, now: performance.now(), currentTime, contextTime, performanceTime, baseLatency, outputLatency, sampleRate });
   };
   const touches = [];
