@@ -1,0 +1,106 @@
+{
+  "id": "timpani",
+  "name": "Timpani",
+  "category": "keys",
+  "blurb": "Pitched orchestral kettledrums with a rounded mallet attack and a deep, ringing tail. Alternate strokes for rolls or let single notes ring out.",
+  "author": "Versilian Studios, assembled by Roberto at FreePats",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/freepats/timpani",
+  "credit": "Timpani from the Versilian Community Sample Library by Versilian Studios, assembled by FreePats (https://github.com/freepats/timpani), CC0 1.0. Edited and re-encoded.",
+  "sources": [
+    {
+      "github": "freepats/timpani",
+      "commit": "21e505407fc6c43bdaa801ce57ff6a3a16dbe8b0",
+      "files": [
+        "samples/1C_v5_rr*.flac",
+        "samples/1D_v5_rr*.flac",
+        "samples/2A_v5_rr*.flac",
+        "samples/2B_v5_rr*.flac",
+        "samples/3A_v5_rr*.flac",
+        "samples/3B_v5_rr*.flac",
+        "samples/3C_v5_rr*.flac",
+        "samples/4A_v5_rr*.flac"
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "samples/(?<drum>\\d[A-D])_v5_rr(?<round>[12])\\.flac$",
+      "drums": { "1C": 40, "1D": 42, "2A": 43, "2B": 45, "3A": 46, "3B": 48, "3C": 50, "4A": 53 }
+    }
+  ],
+  "keys": [36, 57],
+  "sound": {
+    "looping": "none",
+    "longestSecs": 8,
+    "rangeDb": 20,
+    "even": 1,
+    "evenTone": 0.5,
+    "evenRing": 0.8,
+    "attackDb": 25,
+    "saveBits": true,
+    "lean": 0,
+    "quietBelow": true,
+    "evenReach": 10
+  },
+  "releaseSecs": 4,
+  "sizeMb": 18,
+  "fixes": [
+    {
+      "files": "1C_v5",
+      "tone": [
+        { "kind": "bell", "hz": 82.41, "db": 17, "octaves": 0.35 },
+        { "kind": "lowCut", "hz": 40 }
+      ]
+    },
+    {
+      "files": "1D_v5",
+      "tone": [
+        { "kind": "bell", "hz": 92.5, "db": 17, "octaves": 0.35 },
+        { "kind": "lowCut", "hz": 40 }
+      ]
+    },
+    {
+      "files": "2A_v5",
+      "tone": [
+        { "kind": "bell", "hz": 98.0, "db": 17, "octaves": 0.35 },
+        { "kind": "lowCut", "hz": 40 }
+      ]
+    },
+    {
+      "files": "2B_v5",
+      "tone": [
+        { "kind": "bell", "hz": 110.0, "db": 17, "octaves": 0.35 },
+        { "kind": "lowCut", "hz": 40 }
+      ]
+    },
+    {
+      "files": "3A_v5",
+      "tone": [
+        { "kind": "bell", "hz": 116.54, "db": 17, "octaves": 0.35 },
+        { "kind": "lowCut", "hz": 40 }
+      ]
+    },
+    {
+      "files": "3B_v5",
+      "tone": [
+        { "kind": "bell", "hz": 130.81, "db": 17, "octaves": 0.35 },
+        { "kind": "lowCut", "hz": 40 }
+      ]
+    },
+    {
+      "files": "3C_v5",
+      "tone": [
+        { "kind": "bell", "hz": 146.83, "db": 17, "octaves": 0.35 },
+        { "kind": "lowCut", "hz": 40 }
+      ]
+    },
+    {
+      "files": "4A_v5",
+      "tone": [
+        { "kind": "bell", "hz": 174.61, "db": 18, "octaves": 0.35 },
+        { "kind": "lowCut", "hz": 40 }
+      ]
+    }
+  ]
+}

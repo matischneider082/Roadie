@@ -1,0 +1,273 @@
+{
+  "id": "rock-kit",
+  "name": "Rock drum kit",
+  "category": "drums",
+  "blurb": "A punchy rock drum kit recorded with close mics, overheads and ribbon room mics. For driving rock grooves, heavy choruses and big backbeats.",
+  "author": "Lars Muldjord (DrumGizmo.org), FreePats",
+  "licence": "CC BY 4.0",
+  "home": "https://github.com/freepats/muldjordkit",
+  "credit": "Drum samples provided by DrumGizmo.org — MuldjordKit by Lars Muldjord (https://www.drumgizmo.org/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); FreePats version (https://github.com/freepats/muldjordkit), trimmed and edited; tambourine and shaker from FreePats World Percussion (CC0 1.0), https://github.com/freepats/world-percussion; cowbell from Versilian Community Sample Library (CC0 1.0), https://github.com/sgossner/VCSL.",
+  "sources": [
+    {
+      "github": "freepats/muldjordkit",
+      "commit": "719fe72bc6693b94f1229674e202881145ab44ed",
+      "files": [
+        "samples/KdrumL/*.flac",
+        "samples/SnareRest1/*.flac",
+        "samples/Snare1/*.flac",
+        "samples/Snare2/*.flac",
+        "samples/HihatClosed/*.flac",
+        "samples/HihatOpen/*.flac",
+        "samples/Tom1/*.flac",
+        "samples/Tom2/*.flac",
+        "samples/Tom3/*.flac",
+        "samples/Tom4/*.flac",
+        "samples/CrashL/*.flac",
+        "samples/CrashR/*.flac",
+        "samples/RideR/*.flac",
+        "samples/RideRBell/*.flac",
+        "samples/China/*.flac"
+      ]
+    },
+    {
+      "github": "freepats/world-percussion",
+      "commit": "e54eb2912a0d6d4444ab205d52f778e27da0fc96",
+      "files": [
+        "samples/Tambourine/0*.flac",
+        "samples/EggShaker/soft_0*.wav"
+      ]
+    },
+    {
+      "github": "sgossner/VCSL",
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "files": "Idiophones/Struck Idiophones/Cowbells/Cowbell1_Hit_v*_rr1_Mid.wav"
+    }
+  ],
+  "maps": [
+    {
+      "files": "KdrumL/(?<layer>3|7|11|15|19|23)-(?<drum>KdrumL)\\.flac$",
+      "layers": ["3", "7", "11", "15", "19", "23"],
+      "drums": { "KdrumL": 36 },
+      "mix": { "loudness": [-47, -25.5], "longestSecs": 1.2 }
+    },
+    {
+      "files": "KdrumL/(?<layer>4|8|12|16|20|24)-(?<drum>KdrumL)\\.flac$",
+      "layers": ["4", "8", "12", "16", "20", "24"],
+      "drums": { "KdrumL": 36 },
+      "mix": { "loudness": [-47, -25.5], "longestSecs": 1.2 }
+    },
+    {
+      "files": "KdrumL/(?<layer>5|9|13|17|21|25)-(?<drum>KdrumL)\\.flac$",
+      "layers": ["5", "9", "13", "17", "21", "25"],
+      "drums": { "KdrumL": 36 },
+      "mix": { "loudness": [-47, -25.5], "longestSecs": 1.2 }
+    },
+    {
+      "files": "SnareRest1/(?<layer>3|7|11)-(?<drum>SnareRest)\\.flac$",
+      "layers": ["3", "7", "11"],
+      "drums": { "SnareRest": 37 },
+      "mix": { "loudness": [-54, -32], "longestSecs": 0.9 }
+    },
+    {
+      "files": "SnareRest1/(?<layer>5|9|13)-(?<drum>SnareRest)\\.flac$",
+      "layers": ["5", "9", "13"],
+      "drums": { "SnareRest": 37 },
+      "mix": { "loudness": [-54, -32], "longestSecs": 0.9 }
+    },
+    {
+      "files": "Snare1/(?<layer>4|11|18|25|32|39|46|53)-(?<drum>Snare)\\.flac$",
+      "layers": ["4", "11", "18", "25", "32", "39", "46", "53"],
+      "drums": { "Snare": 38 },
+      "mix": { "loudness": [-53, -28.5], "longestSecs": 1.4 }
+    },
+    {
+      "files": "Snare1/(?<layer>5|12|19|26|33|40|47|54)-(?<drum>Snare)\\.flac$",
+      "layers": ["5", "12", "19", "26", "33", "40", "47", "54"],
+      "drums": { "Snare": 38 },
+      "mix": { "loudness": [-53, -28.5], "longestSecs": 1.4 }
+    },
+    {
+      "files": "Snare1/(?<layer>6|13|20|27|34|41|48|55)-(?<drum>Snare)\\.flac$",
+      "layers": ["6", "13", "20", "27", "34", "41", "48", "55"],
+      "drums": { "Snare": 38 },
+      "mix": { "loudness": [-53, -28.5], "longestSecs": 1.4 }
+    },
+    {
+      "files": "Snare1/(?<layer>7|14|21|28|35|42|49|56)-(?<drum>Snare)\\.flac$",
+      "layers": ["7", "14", "21", "28", "35", "42", "49", "56"],
+      "drums": { "Snare": 38 },
+      "mix": { "loudness": [-53, -28.5], "longestSecs": 1.4 }
+    },
+    {
+      "files": "Snare2/(?<layer>12|26|40|54)-(?<drum>Snare)\\.flac$",
+      "layers": ["12", "26", "40", "54"],
+      "drums": { "Snare": 40 },
+      "mix": { "loudness": [-51, -26.5], "longestSecs": 1.4 }
+    },
+    {
+      "files": "Snare2/(?<layer>16|30|44|56)-(?<drum>Snare)\\.flac$",
+      "layers": ["16", "30", "44", "56"],
+      "drums": { "Snare": 40 },
+      "mix": { "loudness": [-51, -26.5], "longestSecs": 1.4 }
+    },
+    {
+      "files": "Tom4/(?<layer>4|9|14|19)-(?<drum>Tom4)\\.flac$",
+      "layers": ["4", "9", "14", "19"],
+      "drums": { "Tom4": 41 },
+      "mix": { "loudness": [-45, -23.5], "pan": 0.25, "longestSecs": 2.2 }
+    },
+    {
+      "files": "Tom4/(?<layer>6|11|16|20)-(?<drum>Tom4)\\.flac$",
+      "layers": ["6", "11", "16", "20"],
+      "drums": { "Tom4": 41 },
+      "mix": { "loudness": [-45, -23.5], "pan": 0.25, "longestSecs": 2.2 }
+    },
+    {
+      "files": "HihatClosed/(?<layer>3|8|13|18|23|27)-(?<drum>HihatClosed)\\.flac$",
+      "layers": ["3", "8", "13", "18", "23", "27"],
+      "drums": { "HihatClosed": 42 },
+      "mix": { "loudness": [-58, -37.5], "tone": [{"kind": "lowCut", "hz": 180}], "longestSecs": 0.7 }
+    },
+    {
+      "files": "HihatClosed/(?<layer>4|9|14|19|24|28)-(?<drum>HihatClosed)\\.flac$",
+      "layers": ["4", "9", "14", "19", "24", "28"],
+      "drums": { "HihatClosed": 42 },
+      "mix": { "loudness": [-58, -37.5], "tone": [{"kind": "lowCut", "hz": 180}], "longestSecs": 0.7 }
+    },
+    {
+      "files": "HihatClosed/(?<layer>5|10|15|20|25|29)-(?<drum>HihatClosed)\\.flac$",
+      "layers": ["5", "10", "15", "20", "25", "29"],
+      "drums": { "HihatClosed": 42 },
+      "mix": { "loudness": [-58, -37.5], "tone": [{"kind": "lowCut", "hz": 180}], "longestSecs": 0.7 }
+    },
+    {
+      "files": "HihatClosed/(?<layer>5|15|26)-(?<drum>HihatClosed)\\.flac$",
+      "layers": ["5", "15", "26"],
+      "drums": { "HihatClosed": 44 },
+      "mix": { "loudness": [-57, -38], "cut": [0, 0.22], "fallSecs": 0.16, "tone": [{"kind": "lowCut", "hz": 220}] }
+    },
+    {
+      "files": "Tom3/(?<layer>3|7|11|14)-(?<drum>Tom3)\\.flac$",
+      "layers": ["3", "7", "11", "14"],
+      "drums": { "Tom3": 45 },
+      "mix": { "loudness": [-45, -23.5], "pan": 0.1, "longestSecs": 2.0 }
+    },
+    {
+      "files": "Tom3/(?<layer>5|9|13|15)-(?<drum>Tom3)\\.flac$",
+      "layers": ["5", "9", "13", "15"],
+      "drums": { "Tom3": 45 },
+      "mix": { "loudness": [-45, -23.5], "pan": 0.1, "longestSecs": 2.0 }
+    },
+    {
+      "files": "HihatOpen/(?<layer>3|8|13|18|23|27)-(?<drum>HihatOpen)\\.flac$",
+      "layers": ["3", "8", "13", "18", "23", "27"],
+      "drums": { "HihatOpen": 46 },
+      "mix": { "loudness": [-51, -27.5], "tone": [{"kind": "lowCut", "hz": 180}], "longestSecs": 2.5 }
+    },
+    {
+      "files": "HihatOpen/(?<layer>4|9|14|19|24|28)-(?<drum>HihatOpen)\\.flac$",
+      "layers": ["4", "9", "14", "19", "24", "28"],
+      "drums": { "HihatOpen": 46 },
+      "mix": { "loudness": [-51, -27.5], "tone": [{"kind": "lowCut", "hz": 180}], "longestSecs": 2.5 }
+    },
+    {
+      "files": "HihatOpen/(?<layer>5|10|15|20|25|29)-(?<drum>HihatOpen)\\.flac$",
+      "layers": ["5", "10", "15", "20", "25", "29"],
+      "drums": { "HihatOpen": 46 },
+      "mix": { "loudness": [-51, -27.5], "tone": [{"kind": "lowCut", "hz": 180}], "longestSecs": 2.5 }
+    },
+    {
+      "files": "Tom2/(?<layer>3|6|9|12)-(?<drum>Tom2)\\.flac$",
+      "layers": ["3", "6", "9", "12"],
+      "drums": { "Tom2": 47 },
+      "mix": { "loudness": [-45, -23.5], "pan": -0.05, "longestSecs": 1.8 }
+    },
+    {
+      "files": "Tom2/(?<layer>4|7|10|13)-(?<drum>Tom2)\\.flac$",
+      "layers": ["4", "7", "10", "13"],
+      "drums": { "Tom2": 47 },
+      "mix": { "loudness": [-45, -23.5], "pan": -0.05, "longestSecs": 1.8 }
+    },
+    {
+      "files": "Tom1/(?<layer>2|5|8|10)-(?<drum>Tom1)\\.flac$",
+      "layers": ["2", "5", "8", "10"],
+      "drums": { "Tom1": 48 },
+      "mix": { "loudness": [-45, -23.5], "pan": -0.18, "longestSecs": 1.6 }
+    },
+    {
+      "files": "Tom1/(?<layer>3|6|9|11)-(?<drum>Tom1)\\.flac$",
+      "layers": ["3", "6", "9", "11"],
+      "drums": { "Tom1": 48 },
+      "mix": { "loudness": [-45, -23.5], "pan": -0.18, "longestSecs": 1.6 }
+    },
+    {
+      "files": "CrashL/(?<layer>3|6|9)-(?<drum>CrashL)\\.flac$",
+      "layers": ["3", "6", "9"],
+      "drums": { "CrashL": 49 },
+      "mix": { "loudness": [-44.5, -23.5], "tone": [{"kind": "lowCut", "hz": 120}], "longestSecs": 4.5 }
+    },
+    {
+      "files": "RideR/(?<layer>3|6|9)-(?<drum>RideR)\\.flac$",
+      "layers": ["3", "6", "9"],
+      "drums": { "RideR": 51 },
+      "mix": { "loudness": [-49.5, -31.5], "tone": [{"kind": "lowCut", "hz": 150}], "longestSecs": 3.5 }
+    },
+    {
+      "files": "RideR/(?<layer>4|7|10)-(?<drum>RideR)\\.flac$",
+      "layers": ["4", "7", "10"],
+      "drums": { "RideR": 51 },
+      "mix": { "loudness": [-49.5, -31.5], "tone": [{"kind": "lowCut", "hz": 150}], "longestSecs": 3.5 }
+    },
+    {
+      "files": "China/(?<layer>4|8|12)-(?<drum>China)\\.flac$",
+      "layers": ["4", "8", "12"],
+      "drums": { "China": 52 },
+      "mix": { "loudness": [-45, -24], "tone": [{"kind": "lowCut", "hz": 140}], "longestSecs": 3.5 }
+    },
+    {
+      "files": "RideRBell/(?<layer>3|6|8)-(?<drum>RideRBell)\\.flac$",
+      "layers": ["3", "6", "8"],
+      "drums": { "RideRBell": 53 },
+      "mix": { "loudness": [-48.5, -28], "tone": [{"kind": "lowCut", "hz": 150}], "longestSecs": 3.0 }
+    },
+    {
+      "files": "CrashR/(?<layer>4|8|12)-(?<drum>CrashR)\\.flac$",
+      "layers": ["4", "8", "12"],
+      "drums": { "CrashR": 57 },
+      "mix": { "loudness": [-44.5, -23.5], "tone": [{"kind": "lowCut", "hz": 120}], "longestSecs": 4.5 }
+    },
+    {
+      "files": "(?<drum>Tambourine)/0(?<round>[5-9])\\.flac$",
+      "drums": { "Tambourine": 54 },
+      "mix": { "loudness": [-55, -34], "pan": 0.22, "tone": [{"kind": "lowCut", "hz": 600}] }
+    },
+    {
+      "files": "CrashL/(?<layer>3|6|9)-(?<drum>CrashL)\\.flac$",
+      "layers": ["3", "6", "9"],
+      "drums": { "CrashL": 55 },
+      "mix": {
+        "loudness": [-49, -29],
+        "semitones": 4,
+        "cut": [0, 1.4],
+        "fallSecs": 1.1,
+        "tone": [
+          { "kind": "lowCut", "hz": 200 }
+        ]
+      }
+    },
+    {
+      "files": "Cowbells/(?<drum>Cowbell1)_Hit_v(?<layer>[234])_rr1_Mid\\.wav$",
+      "layers": ["2", "3", "4"],
+      "drums": { "Cowbell1": 56 },
+      "mix": { "loudness": [-50, -31], "pan": 0.14, "tone": [{"kind": "lowCut", "hz": 180}], "longestSecs": 1.2 }
+    },
+    {
+      "files": "EggShaker/(?<drum>soft)_0(?<round>[1-4])\\.wav$",
+      "drums": { "soft": 70 },
+      "mix": { "loudness": [-53, -34], "pan": 0.25, "tone": [{"kind": "lowCut", "hz": 1200}] }
+    }
+  ],
+  "sound": { "longestSecs": 5, "saveBits": true },
+  "chokes": [[42, 44, 46]],
+  "sizeMb": 38
+}

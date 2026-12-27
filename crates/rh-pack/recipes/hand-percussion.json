@@ -1,0 +1,195 @@
+{
+  "id": "hand-percussion",
+  "name": "Hand percussion",
+  "category": "drums",
+  "blurb": "Real acoustic percussion: flamenco cajón, congas, bongos, darbuka, cowbell, woodblocks, cymbal swells, tambourine, shakers, claves and claps. For unplugged and Latin grooves.",
+  "author": "Xavimart, Gonzalo, Roberto and Versilian Studios, FreePats",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/freepats/world-percussion",
+  "credit": "World percussion by FreePats (Xavimart, Gonzalo, Roberto) (CC0 1.0), https://github.com/freepats/world-percussion; congas, claves, cowbell, woodblock and suspended cymbal from Versilian Community Sample Library (CC0 1.0), https://github.com/sgossner/VCSL",
+  "sources": [
+    {
+      "github": "freepats/world-percussion",
+      "commit": "e54eb2912a0d6d4444ab205d52f778e27da0fc96",
+      "files": [
+        "samples/CajonFlamenco/10*.flac",
+        "samples/CajonFlamenco/20*.flac",
+        "samples/Claves/*.flac",
+        "samples/HandClap/01_*.flac",
+        "samples/Darbuka/*.flac",
+        "samples/LowConga/*.flac",
+        "samples/Conga/*.flac",
+        "samples/HighConga/*.flac",
+        "samples/MutedConga/*.flac",
+        "samples/Bongos/1_0*.flac",
+        "samples/Bongos/2_0*.flac",
+        "samples/EggShaker/soft_0*.wav",
+        "samples/EggShaker/slow_0*.wav",
+        "samples/Castanets/0*.flac",
+        "samples/Tambourine/0*.flac",
+        "samples/Maracas/01_0*.flac"
+      ]
+    },
+    {
+      "github": "sgossner/VCSL",
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "files": [
+        "Idiophones/Struck Idiophones/Cowbells/Cowbell1_Hit_v*_rr1_Mid.wav",
+        "Idiophones/Struck Idiophones/Woodblock/wood_click_*.wav",
+        "Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_hit_*1.wav"
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "(?<drum>CajonFlamenco)/10(?<round>[1-5])\\.flac$",
+      "drums": { "CajonFlamenco": 36 },
+      "mix": { "loudness": [-46, -26] }
+    },
+    {
+      "files": "(?<drum>Claves)/0(?<round>[1-4])\\.flac$",
+      "drums": { "Claves": 37 },
+      "mix": { "loudness": [-54, -34], "pan": -0.15 }
+    },
+    {
+      "files": "(?<drum>CajonFlamenco)/20(?<round>[1-5])\\.flac$",
+      "drums": { "CajonFlamenco": 38 },
+      "mix": { "loudness": [-50, -28], "crestDb": 15 }
+    },
+    {
+      "files": "(?<drum>HandClap)/01_0(?<round>[23567])\\.flac$",
+      "drums": { "HandClap": 39 },
+      "mix": { "loudness": [-50, -30], "crestDb": 15 }
+    },
+    {
+      "files": "Darbuka/(?<drum>pa)_03_0(?<round>[1-5])\\.flac$",
+      "drums": { "pa": 40 },
+      "mix": { "loudness": [-50, -29], "pan": 0.1 }
+    },
+    {
+      "files": "(?<drum>LowConga)/v(?<layer>[34])_01_0(?<round>[12])\\.flac$",
+      "layers": ["3", "4"],
+      "drums": { "LowConga": 41 },
+      "mix": { "loudness": [-46, -26], "pan": 0.2 }
+    },
+    {
+      "files": "EggShaker/(?<drum>soft)_0(?<round>[1-4])\\.wav$",
+      "drums": { "soft": 42 },
+      "mix": { "loudness": [-56, -37], "pan": -0.2, "tone": [{ "kind": "lowCut", "hz": 1200 }] }
+    },
+    {
+      "files": "Darbuka/(?<drum>doom)_01_0(?<round>[1-4])\\.flac$",
+      "drums": { "doom": 43 },
+      "mix": { "loudness": [-46, -26], "pan": 0.15 }
+    },
+    {
+      "files": "(?<drum>Castanets)/0(?<round>[1-4])\\.flac$",
+      "drums": { "Castanets": 44 },
+      "mix": { "loudness": [-54, -35], "pan": -0.25, "crestDb": 15 }
+    },
+    {
+      "files": "(?<drum>Conga)/v(?<layer>[23])_01_0(?<round>[12])\\.flac$",
+      "layers": ["2", "3"],
+      "drums": { "Conga": 45 },
+      "mix": { "loudness": [-47, -27], "pan": 0.05 }
+    },
+    {
+      "files": "EggShaker/(?<drum>slow)_0(?<round>[1-4])\\.wav$",
+      "drums": { "slow": 46 },
+      "mix": { "loudness": [-53, -34], "pan": -0.2, "tone": [{ "kind": "lowCut", "hz": 1200 }] }
+    },
+    {
+      "files": "(?<drum>MutedConga)/High_v2_01_0(?<round>[12])\\.flac$",
+      "drums": { "MutedConga": 47 },
+      "mix": { "loudness": [-49, -29], "pan": -0.1 }
+    },
+    {
+      "files": "(?<drum>HighConga)/v(?<layer>[23])_01_0(?<round>[12])\\.flac$",
+      "layers": ["2", "3"],
+      "drums": { "HighConga": 48 },
+      "mix": { "loudness": [-48, -28], "pan": -0.15 }
+    },
+    {
+      "files": "Suspended Cymbal 1/(?<drum>susCymb1)_hit_(?<layer>pp|mp|f|fff)1\\.wav$",
+      "layers": ["pp", "mp", "f", "fff"],
+      "drums": { "susCymb1": 49 },
+      "mix": { "loudness": [-46, -26], "pan": -0.15, "tone": [{ "kind": "lowCut", "hz": 140 }], "longestSecs": 4.0 }
+    },
+    {
+      "files": "Suspended Cymbal 1/(?<drum>susCymb1)_hit_stick_(?<layer>pp|mp|f)1\\.wav$",
+      "layers": ["pp", "mp", "f"],
+      "drums": { "susCymb1": 51 },
+      "mix": { "loudness": [-51, -33], "pan": 0.18, "tone": [{ "kind": "lowCut", "hz": 180 }], "longestSecs": 3.0 }
+    },
+    {
+      "files": "Suspended Cymbal 1/(?<drum>susCymb1)_hit_bell_(?<layer>pp|mf|fff)1\\.wav$",
+      "layers": ["pp", "mf", "fff"],
+      "drums": { "susCymb1": 53 },
+      "mix": { "loudness": [-49, -30], "pan": 0.18, "tone": [{ "kind": "lowCut", "hz": 200 }], "longestSecs": 2.4 }
+    },
+    {
+      "files": "(?<drum>Tambourine)/0(?<round>[5-9])\\.flac$",
+      "drums": { "Tambourine": 54 },
+      "mix": { "loudness": [-52, -32], "pan": 0.25, "tone": [{ "kind": "lowCut", "hz": 600 }] }
+    },
+    {
+      "files": "Cowbells/(?<drum>Cowbell1)_Hit_v(?<layer>[234])_rr1_Mid\\.wav$",
+      "layers": ["2", "3", "4"],
+      "drums": { "Cowbell1": 56 },
+      "mix": { "loudness": [-51, -32], "pan": 0.12, "tone": [{ "kind": "lowCut", "hz": 180 }], "longestSecs": 1.2 }
+    },
+    {
+      "files": "Suspended Cymbal 1/(?<drum>susCymb1)_hit_(?<layer>pp|mp|f|fff)1\\.wav$",
+      "layers": ["pp", "mp", "f", "fff"],
+      "drums": { "susCymb1": 57 },
+      "mix": { "loudness": [-46, -26], "pan": 0.15, "semitones": -2, "tone": [{ "kind": "lowCut", "hz": 140 }], "longestSecs": 4.0 }
+    },
+    {
+      "files": "(?<drum>Bongos)/1_0(?<round>[1-4])\\.flac$",
+      "drums": { "Bongos": 60 },
+      "mix": { "loudness": [-49, -29], "pan": -0.2 }
+    },
+    {
+      "files": "(?<drum>Bongos)/2_0(?<round>[1-4])\\.flac$",
+      "drums": { "Bongos": 61 },
+      "mix": { "loudness": [-48, -28], "pan": 0.2 }
+    },
+    {
+      "files": "(?<drum>MutedConga)/High_v2_01_0(?<round>[12])\\.flac$",
+      "drums": { "MutedConga": 62 },
+      "mix": { "loudness": [-49, -29], "pan": -0.1 }
+    },
+    {
+      "files": "(?<drum>HighConga)/v(?<layer>[23])_01_0(?<round>[12])\\.flac$",
+      "layers": ["2", "3"],
+      "drums": { "HighConga": 63 },
+      "mix": { "loudness": [-48, -28], "pan": -0.15 }
+    },
+    {
+      "files": "(?<drum>LowConga)/v(?<layer>[34])_01_0(?<round>[12])\\.flac$",
+      "layers": ["3", "4"],
+      "drums": { "LowConga": 64 },
+      "mix": { "loudness": [-46, -26], "pan": 0.2 }
+    },
+    {
+      "files": "(?<drum>Maracas)/01_0(?<round>[1-4])\\.flac$",
+      "drums": { "Maracas": 70 },
+      "mix": { "loudness": [-54, -35], "pan": 0.2, "tone": [{ "kind": "lowCut", "hz": 1200 }] }
+    },
+    {
+      "files": "Woodblock/(?<drum>wood_click)_(?<layer>pp|f)_rr(?<round>[12])\\.wav$",
+      "layers": ["pp", "f"],
+      "drums": { "wood_click": 76 },
+      "mix": { "loudness": [-53, -34], "pan": -0.18, "semitones": 3, "crestDb": 15 }
+    },
+    {
+      "files": "Woodblock/(?<drum>wood_click)_(?<layer>pp|f)_rr(?<round>[12])\\.wav$",
+      "layers": ["pp", "f"],
+      "drums": { "wood_click": 77 },
+      "mix": { "loudness": [-53, -34], "pan": -0.12, "crestDb": 15 }
+    }
+  ],
+  "sound": { "longestSecs": 4, "saveBits": true },
+  "chokes": [[42, 46]],
+  "sizeMb": 20
+}

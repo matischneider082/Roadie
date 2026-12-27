@@ -3,50 +3,36 @@
   "name": "Upright bass",
   "category": "bass",
   "blurb": "A double bass plucked with the fingers, with a woody thump and a growl when you dig in. For jazz walking lines, acoustic ballads and anything with brushes.",
-  "author": "Karoryfer Lecolds, played by D. Smolken, recorded by Ludwik Zamenhof",
+  "author": "D. Smolken",
   "licence": "CC0 1.0",
-  "home": "https://github.com/sfzinstruments/karoryfer.meatbass",
-  "credit": "Karoryfer Samples, Meatbass, played by D. Smolken, recorded by Ludwik Zamenhof (CC0). https://github.com/sfzinstruments/karoryfer.meatbass",
+  "home": "https://github.com/sfzinstruments/dsmolken.double-bass",
+  "credit": "1958 Otto Rubner double bass, played and recorded by D. Smolken (https://github.com/sfzinstruments/dsmolken.double-bass), CC0 1.0. Pizzicato recordings edited and re-encoded.",
   "sources": [
     {
-      "github": "sfzinstruments/karoryfer.meatbass",
-      "commit": "ac9e859564bda286ab5ec672d00ff1aa2fef2895",
-      "files": [
-        "Samples/pizz/a1_vl1_rr1.wav", "Samples/pizz/a1_vl1_rr2.wav", "Samples/pizz/a1_vl2_rr1.wav", "Samples/pizz/a1_vl2_rr2.wav", "Samples/pizz/a1_vl4_rr1.wav", "Samples/pizz/a1_vl4_rr2.wav",
-        "Samples/pizz/a2_vl1_rr1.wav", "Samples/pizz/a2_vl1_rr2.wav", "Samples/pizz/a2_vl2_rr1.wav", "Samples/pizz/a2_vl2_rr2.wav", "Samples/pizz/a2_vl4_rr1.wav", "Samples/pizz/a2_vl4_rr2.wav",
-        "Samples/pizz/a3_vl1_rr1.wav", "Samples/pizz/a3_vl1_rr2.wav", "Samples/pizz/a3_vl2_rr1.wav", "Samples/pizz/a3_vl2_rr2.wav", "Samples/pizz/a3_vl4_rr1.wav", "Samples/pizz/a3_vl4_rr2.wav",
-        "Samples/pizz/c2_vl1_rr1.wav", "Samples/pizz/c2_vl1_rr2.wav", "Samples/pizz/c2_vl2_rr1.wav", "Samples/pizz/c2_vl2_rr2.wav", "Samples/pizz/c2_vl4_rr1.wav", "Samples/pizz/c2_vl4_rr2.wav",
-        "Samples/pizz/c3_vl1_rr1.wav", "Samples/pizz/c3_vl1_rr2.wav", "Samples/pizz/c3_vl2_rr1.wav", "Samples/pizz/c3_vl2_rr2.wav", "Samples/pizz/c3_vl4_rr1.wav", "Samples/pizz/c3_vl4_rr2.wav",
-        "Samples/pizz/c4_vl1_rr1.wav", "Samples/pizz/c4_vl1_rr2.wav", "Samples/pizz/c4_vl2_rr1.wav", "Samples/pizz/c4_vl2_rr2.wav", "Samples/pizz/c4_vl4_rr1.wav", "Samples/pizz/c4_vl4_rr2.wav",
-        "Samples/pizz/eb1_vl1_rr1.wav", "Samples/pizz/eb1_vl1_rr2.wav", "Samples/pizz/eb1_vl2_rr1.wav", "Samples/pizz/eb1_vl2_rr2.wav", "Samples/pizz/eb1_vl4_rr1.wav", "Samples/pizz/eb1_vl4_rr2.wav",
-        "Samples/pizz/eb2_vl1_rr1.wav", "Samples/pizz/eb2_vl1_rr2.wav", "Samples/pizz/eb2_vl2_rr1.wav", "Samples/pizz/eb2_vl2_rr2.wav", "Samples/pizz/eb2_vl4_rr1.wav", "Samples/pizz/eb2_vl4_rr2.wav",
-        "Samples/pizz/eb3_vl1_rr1.wav", "Samples/pizz/eb3_vl1_rr2.wav", "Samples/pizz/eb3_vl2_rr1.wav", "Samples/pizz/eb3_vl2_rr2.wav", "Samples/pizz/eb3_vl4_rr1.wav", "Samples/pizz/eb3_vl4_rr2.wav",
-        "Samples/pizz/gb1_vl1_rr1.wav", "Samples/pizz/gb1_vl1_rr2.wav", "Samples/pizz/gb1_vl2_rr1.wav", "Samples/pizz/gb1_vl2_rr2.wav", "Samples/pizz/gb1_vl4_rr1.wav", "Samples/pizz/gb1_vl4_rr2.wav",
-        "Samples/pizz/gb2_vl1_rr1.wav", "Samples/pizz/gb2_vl1_rr2.wav", "Samples/pizz/gb2_vl2_rr1.wav", "Samples/pizz/gb2_vl2_rr2.wav", "Samples/pizz/gb2_vl4_rr1.wav", "Samples/pizz/gb2_vl4_rr2.wav",
-        "Samples/pizz/gb3_vl1_rr1.wav", "Samples/pizz/gb3_vl1_rr2.wav", "Samples/pizz/gb3_vl2_rr1.wav", "Samples/pizz/gb3_vl2_rr2.wav", "Samples/pizz/gb3_vl4_rr1.wav", "Samples/pizz/gb3_vl4_rr2.wav",
-        "Samples/pizz/perc2_rr1.wav", "Samples/pizz/perc2_rr2.wav", "Samples/pizz/perc3_rr1.wav", "Samples/pizz/perc3_rr2.wav", "Samples/pizz/perc4_rr1.wav", "Samples/pizz/perc4_rr2.wav"
-      ]
+      "github": "sfzinstruments/dsmolken.double-bass",
+      "commit": "c2985eb647109d2a8f30a70071e3e163339d7396",
+      "files": "pizz/pizz_*.wav"
     }
   ],
   "maps": [
     {
-      "files": "pizz/(?<note>[a-g]b?\\d)_vl(?<layer>[124])_rr(?<round>[12])\\.wav$",
-      "layers": ["1", "2", "4"],
+      "files": "pizz/pizz_(?<note>[a-g]b?\\d)_(?<layer>[pmf])(?<round>[a-d])\\.wav$",
+      "layers": ["p", "m", "f"],
       "splits": [48, 92]
-    },
-    {
-      "files": "pizz/perc[234]_rr[12]\\.wav$",
-      "part": "noise",
-      "gainDb": -17,
-      "mix": {
-        "tone": [{ "kind": "lowCut", "hz": 300 }, { "kind": "lowCut", "hz": 300 }],
-        "longestSecs": 0.3
-      }
     }
   ],
-  "leaveOut": ["c4_vl4"],
-  "sound": { "quietBelow": true, "attackDb": 30, "even": 0.95, "lean": 0, "rangeDb": 11, "evenTone": 0.8, "evenRing": 0.75 },
+  "sound": {
+    "quietBelow": true,
+    "attackDb": 30,
+    "even": 0.95,
+    "lean": 0,
+    "rangeDb": 11,
+    "evenTone": 0.8,
+    "evenRing": 0.75,
+    "longestSecs": 9,
+    "saveBits": true
+  },
   "releaseSecs": 0.3,
-  "keys": [24, 67],
-  "sizeMb": 40
+  "keys": [24, 63],
+  "sizeMb": 58
 }
