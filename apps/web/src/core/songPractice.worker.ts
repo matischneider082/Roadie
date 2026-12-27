@@ -26,7 +26,8 @@ export type SongResult = { song: PracticeSong } | { chart: PracticeChart; pcm: F
 let core: Core | undefined;
 if (typeof window !== 'undefined') throw new Error('Song analysis requires a dedicated worker.');
 self.onmessage = async (event: MessageEvent<SongRequest>) => {
-  if (event.origin || event.source || event.ports.length || !event.isTrusted) return;
+  // Only browser-delivered messages on this dedicated worker's private port.
+  if (event.origin !== '' || event.source !== null || !event.isTrusted || event.ports.length !== 0) return;
   try {
     const request = event.data;
     if (request.type === 'open') {

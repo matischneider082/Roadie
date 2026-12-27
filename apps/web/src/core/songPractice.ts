@@ -35,6 +35,7 @@ export class SongPractice {
   #offset = 0;
   #leave?: () => void;
   #mic = false;
+  #silent = false;
   #closeMic?: () => void;
   #error = '';
 
@@ -187,6 +188,10 @@ export class SongPractice {
     if (this.#source && this.#cache?.chart.level === 0) this.#hit(this.#access.time(), 60);
   }
 
+  get inputHint() {
+    return this.#mic && this.#silent ? 'No input signal' : '';
+  }
+
   get error() {
     if (this.#source && this.#context?.state !== 'running') return 'Sound paused. Resume when your device is ready.';
     return this.#error;
@@ -234,6 +239,7 @@ export class SongPractice {
     } });
     const release = () => stream.getTracks().forEach(track => track.stop());
     if (turn !== this.#generation) { release(); throw cancelled(); }
+    this.#silent = false;
     this.#closeMic = release;
     try {
       if (!loaded.has(context)) {
@@ -260,7 +266,8 @@ export class SongPractice {
           if (time < this.#position) return;
           this.#core?.fn.rh_song_hear(time - this.#offset, data[1]!, data[2]!, data[3]!);
         } else if (data.type === 'crash') lost();
-        else if (data.type === 'silent' && data.silent) this.#error = 'No input signal. Check the microphone or audio interface.';
+        // A gated interface may deliver exact zeros during the count-in or a rest.
+        else if (data.type === 'silent') this.#silent = data.silent;
       };
       this.#closeMic = () => {
         for (const track of stream.getTracks()) track.onended = null;

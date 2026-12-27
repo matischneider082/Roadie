@@ -361,7 +361,7 @@ function Performance({ song, artist, run, practice, paused, busy, error, onBack,
       <ProgressBar value={fraction} />
       <div className="stage-run-status">
         <b className="stage-run-position" aria-label={`Bar ${bar}, beat ${beat}`}>{bar}.{beat}</b>
-        <span className="stage-subtle">{paused ? 'Paused' : count > 0 ? 'Get ready' : progress.feedback || 'Play along'}</span>
+        <span className="stage-subtle">{paused ? 'Paused' : count > 0 ? 'Get ready' : practice.inputHint || progress.feedback || 'Play along'}</span>
         <span className="stage-streak">{progress.streak} <span className="stage-subtle">in a row</span></span>
       </div>
       <div className="stage-highway">
