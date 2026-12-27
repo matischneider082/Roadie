@@ -13,7 +13,21 @@ updates:
     groups:
       rust:
         patterns: ["*"]
+        exclude-patterns: ["sha1", "sha2", "windows", "windows-core"]
         update-types: [minor, patch]
+      hashes:
+        patterns: ["sha1", "sha2"]
+      windows:
+        patterns: ["windows", "windows-core"]
+    # apps/native/Cargo.toml pins these to the major versions eframe, keyring, and midir already build,
+    # so only one copy is compiled.
+    ignore:
+      - dependency-name: zbus
+        update-types: [version-update:semver-major]
+      - dependency-name: windows
+        update-types: [version-update:semver-major]
+      - dependency-name: windows-core
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: npm
     directories: [/apps/web, /site]
