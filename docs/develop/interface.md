@@ -35,7 +35,7 @@ Small intentional label differences between the desktop app and browser app are 
 The inset display shows the patch name, with a description below it and large arrows beside it. See [workspace layout and clips](workspace.md). Below sit the sound list by category, the six macro sliders, and the playable surface chooser **`Neck | Keys | Learn`** along the bottom.
 
 - **Neck and Keys** support multi-touch. On `Keys`, vertical touch position sets velocity, and in the browser **`Type to play`** toggles computer-keyboard note entry. On `Neck`, sliding along a string bends pitch smoothly, drawn as a sideways string deflection.
-- **Learn** teaches chords and scales on the neck or keys, with root and quality pickers, a **`Shape 1 of N`** fingering stepper (`Fingering`), and **`Listen`** (which becomes **`Stop example`** while playing).
+- **Learn** teaches chords, scales and modes. On desktop, **Horizontal** and **Vertical** share a lesson, fingering and note targets. The sound menu changes the armed track via `SetPreset`. **Listen** becomes **Stop example** during playback. **Long sustain** defaults to on and extends the chord or final tonic by 3.5 seconds. Individual fret taps stay at 0.32 seconds.
 - A moved slider displays a reset arrow beside its readout and a small ring at the preset's saved position; tapping the readout resets it.
 - A slider whose pedalboard unit is bypassed is dimmed and reads **`Off`** in place of its number; tapping `Off` re-engages the unit.
 - While a recorded instrument pack loads in the background, a thin progress line notes that a modelled stand-in is playing.

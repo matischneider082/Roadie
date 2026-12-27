@@ -71,7 +71,15 @@ The chord you hold is named live above the playing surface.
 
 ## Learn a chord or scale
 
-Beside **Neck** and **Keys**, choose **Learn**. Pick a root and a pattern, then tap **Listen** to hear it through your current sound (while playing, the button reads **Stop example**). Tap any marked fret or degree chip to audition a single note. Preview notes are never recorded or captured.
+Beside **Neck** and **Keys**, choose **Learn**. Pick a root and a pattern, then tap **Listen** to hear it through your current sound. Tap **Stop example** to cut it short. Tap any marked fret to hear just that note. Preview notes are never recorded or captured.
+
+In the desktop app you can also do the following without leaving the lesson.
+
+- Choose **Vertical** to read the neck like a chord diagram. The low E is on the left in standard tuning, the high E on the right, and fret numbers increase down the neck. Choose **Horizontal** to put the high E back on top. The same shape stays selected.
+- **Long sustain** starts on. It adds 3.5 seconds to the chord or the last note of a scale or mode. Turn it off before tapping **Listen** for the original timing. Some sounds fade naturally while you hold a note.
+- Tap the current sound name beside **Long sustain**, then choose a sound. This changes the armed track and stops any running example. Tap **Listen** again to compare the same lesson.
+
+### Practise a pattern
 
 - **Chords** displays fingerings adapted to your active tuning. Read frets from lowest string to highest: `x` mutes a string, `0` leaves it open, and numbered dots (`1` index to `4` little finger) show finger placement, including barres.
 - Change the **Inversion** menu to put another chord tone in the bass (for example **1st (E)** on C major for C/E), and step through **`Shape 1 of N`** to try alternate neck positions. Play the chord on your MIDI guitar or keyboard for live hints about missing notes, extra notes or the bass note.

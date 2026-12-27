@@ -16,6 +16,8 @@
 
 GitHub Actions runs every check except `test:look` on each pull request and push, compiling and testing the Rust workspace across Windows, macOS and Linux, and `test:guests` on Linux.
 
+For the desktop Learn view, run `cargo test -p roadie --lib learn`. To check the layout without an audio device, run `cargo run -p roadie -- --shot lesson.png --view learn --state vertical --size 1140x660 --scale 1`. Repeat at `1536x864` and with `--state horizontal`, `scale`, `mode`, `short`, `long` or `sounds` for the other views. The mode example shows Dorian with degrees. The short and long examples use Slow Burn Organ. To capture those two WAVs, set `ROADIE_LEARN_AUDIO` to an existing empty folder and run `cargo test -p roadie --lib render_learn_examples -- --ignored --nocapture`.
+
 Browser tests load the most recently compiled WebAssembly core. If a test reports that the WASM bundle is older than the Rust crates, run `npm run wasm` inside `apps/web`.
 
 ## Browser, mobile viewports and real-browser layout
