@@ -70,16 +70,28 @@ describe.skipIf(!browsers.length)('a host and seven guests in real browsers', ()
   }, 60_000);
 
   let failed = false;
+  const within = <T>(ms: number, label: string, work: Promise<T>): Promise<T | string> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return Promise.race([
+      work.catch(String),
+      new Promise<string>((resolve) => {
+        timer = setTimeout(() => resolve(`${label} timed out after ${ms} ms`), ms);
+      }),
+    ]).finally(() => clearTimeout(timer));
+  };
   beforeEach(({ onTestFailed, skip }) => {
     // Each goes on from the one before, so after the first failure the others say nothing.
     if (failed) skip();
     onTestFailed(async () => {
       failed = true;
       for (const guest of guests) {
-        console.error(guest.name, guest.kind, guest.shape, guest.errors, await guest.page.evaluate('speaker()').catch(String), await guest.page.evaluate('touches()').catch(String), await guest.page.locator('body').innerText().catch(String));
-        await guest.picture(`failed-${guest.name.slice(0, 3)}`);
+        const speaker = await within(1500, 'speaker()', guest.page.evaluate('speaker()'));
+        const touches = await within(1500, 'touches()', guest.page.evaluate('touches()'));
+        const text = await within(1500, 'innerText()', guest.page.locator('body').innerText({ timeout: 1500 }));
+        console.error(guest.name, guest.kind, guest.shape, guest.errors, speaker, touches, text);
+        await within(2500, 'picture()', guest.picture(`failed-${guest.name.slice(0, 3)}`));
       }
-    });
+    }, 30_000);
   });
 
   it('they knock, are let in, and see each other', async () => {

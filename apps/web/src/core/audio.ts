@@ -166,10 +166,12 @@ export class AudioHost {
     const context = this.#live?.context;
     if (context?.state !== 'running') return null;
     const now = performance.now();
-    const { contextTime, performanceTime } = context.getOutputTimestamp?.() ?? {};
-    // It is about sound that has been heard. In WebKit on Linux it lies in the future, by more every second.
-    const canBe = performanceTime && performanceTime - now < FUTURE_MS;
-    if (contextTime && canBe) return { context: contextTime, now: performanceTime };
+    if (!avoidsPulseOutputQuery()) {
+      const { contextTime, performanceTime } = context.getOutputTimestamp?.() ?? {};
+      // It is about sound that has been heard. In WebKit on Linux it lies in the future, by more every second.
+      const canBe = performanceTime && performanceTime - now < FUTURE_MS;
+      if (contextTime && canBe) return { context: contextTime, now: performanceTime };
+    }
     return { context: context.currentTime - latencyOf(context) / 1000, now };
   }
 
@@ -392,8 +394,18 @@ export function momentOfEvent(timeStamp?: number): number {
   return at > 0 && at <= now && now - at < OLDEST_EVENT_MS ? at : now;
 }
 
+/**
+ * In Firefox on Linux, asking PulseAudio when sound leaves the speaker (`getOutputTimestamp` or
+ * `outputLatency`) can deadlock its AudioIPC and mainloop threads and freeze the tab.
+ */
+function avoidsPulseOutputQuery(): boolean {
+  const agent = typeof navigator === 'object' ? navigator.userAgent : '';
+  return /\bLinux\b/i.test(agent) && !/\bAndroid\b/i.test(agent) && /\bFirefox\//i.test(agent);
+}
+
 function latencyOf(context: AudioContext): number {
-  return ((context.baseLatency || 0) + (context.outputLatency || 0)) * 1000;
+  const output = avoidsPulseOutputQuery() ? 0 : context.outputLatency || 0;
+  return ((context.baseLatency || 0) + output) * 1000;
 }
 
 function within<T>(ms: number, promise: Promise<T>): Promise<T> {

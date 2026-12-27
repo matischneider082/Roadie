@@ -31,7 +31,7 @@ import { Follower } from './follower';
 import { granted, mayDo, type Jam } from './index';
 import { borrowStorage } from './isolate';
 import { HOST_ID, readCommands, songCheck, type Change, type JamPlayer, type PlayedNote, type Song, type Welcome } from './messages';
-import { essential, guestCommands, NoteSender, performed, SilentInstrument, Strokes } from './playing';
+import { essential, HeldGuestNotes, NoteSender, performed, SilentInstrument, Strokes } from './playing';
 import { isSame, SongPlayer, type OwnChoices } from './player';
 import { advance, ticksBetween, ticksPerMs } from './position';
 import { SpeakerClock } from './speaker';
@@ -133,6 +133,7 @@ export class GuestStudio implements StudioShape {
   #midi: MidiInputs | null = null;
   #playhead = new Playhead();
   #touches = new Map<number, Touch>();
+  #heldGuests = new HeldGuestNotes();
   #listeners = new Set<() => void>();
   #ticker: ReturnType<typeof setInterval>;
   #giveBackStorage: () => void;
@@ -243,10 +244,13 @@ export class GuestStudio implements StudioShape {
           this.#player.hostRecords(transport.state === 'recording');
         },
         notes: (player, track, notes, later) => {
-          const age = (tick: number) => this.#age(tick);
-          this.#player.tell(guestCommands(player, track, notes, later, age));
+          const commands = this.#heldGuests.hear(player, track, notes, later, (tick) => this.#age(tick));
+          if (this.#hasEngine) this.#player.tell(commands);
         },
-        silence: (player) => this.#player.tell([{ type: 'guestLeft', player }]),
+        silence: (player) => {
+          this.#heldGuests.silence(player);
+          if (this.#hasEngine) this.#player.tell([{ type: 'guestLeft', player }]);
+        },
         answer: (id, refused) => this.#answered(id, refused),
         changed: () => this.#visitChanged(),
         introduction: () => ({ makesSound: this.#soundsHere, controller: this.#visit.controller }),
@@ -627,6 +631,7 @@ export class GuestStudio implements StudioShape {
     this.#visit.dispose();
     this.tuner.dispose();
     this.ai.dispose();
+    this.#heldGuests.clear();
     this.#midi?.dispose();
     this.#audio?.dispose();
     this.#listeners.clear();
@@ -651,6 +656,7 @@ export class GuestStudio implements StudioShape {
     }
     this.#player.tell(this.#wishes.forget(song.project));
     // Whatever others were holding when the connection broke has ended long ago.
+    this.#heldGuests.clear();
     this.#player.tell(this.#visit.players.map(({ id }): EngineCmd => ({ type: 'guestLeft', player: id })));
     this.#follower.hostSays(transport);
     this.#player.hostRecords(transport.state === 'recording');
@@ -707,6 +713,7 @@ export class GuestStudio implements StudioShape {
     this.#hasEngine = true;
     this.#audio?.send({ type: 'eager' });
     this.#loadEngine();
+    this.#player.tell(this.#heldGuests.commands());
     for (const [id, { key, vel, string, semis }] of this.#touches) {
       this.#audio?.send({ type: 'touchOn', id, key, vel, string });
       if (semis !== 0) this.#audio?.send({ type: 'touchBend', id, semis });
@@ -842,8 +849,15 @@ export class GuestStudio implements StudioShape {
       this.#audio = null;
     }
     if (this.#visit.state === 'ended' || this.#visit.state === 'refused') this.#goSilent();
-    if (this.#visit.state === 'joined') this.#tellAboutSound();
-    else this.#soundTold = null;
+    if (this.#visit.state === 'joined') {
+      const present = new Set(this.#visit.players.map(({ id }) => id));
+      present.add(HOST_ID);
+      this.#heldGuests.keepOnly(present);
+      this.#tellAboutSound();
+    } else {
+      this.#heldGuests.clear();
+      this.#soundTold = null;
+    }
     this.#refresh();
     this.#jamChanged();
   }

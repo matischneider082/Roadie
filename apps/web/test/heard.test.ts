@@ -3,6 +3,7 @@
  * ears: some milliseconds on a wire, a good part of a second with wireless headphones.
  */
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { AudioHost } from '../src/core/audio';
 import type { Action, EngineEvent } from '../src/core/model';
 import { packMidi, type Deed, type FromEngine, type ToEngine } from '../src/core/protocol';
 import { SessionCore } from '../src/core/session';
@@ -283,6 +284,118 @@ describe('on the page', () => {
     } finally {
       await studio.dispose();
       Reflect.deleteProperty(FakeContext.prototype, 'getOutputTimestamp');
+    }
+  });
+
+  test('skips getOutputTimestamp and outputLatency on Linux desktop Firefox', async () => {
+    let outputReads = 0;
+    let timestampCalls = 0;
+    const savedDescriptor = Object.getOwnPropertyDescriptor(FakeContext.prototype, 'outputLatency');
+    const savedTimestamp = Object.getOwnPropertyDescriptor(FakeContext.prototype, 'getOutputTimestamp');
+    class GuardedContext extends FakeContext {
+      constructor(opts: { latencyHint: number }) {
+        super(opts);
+        Reflect.deleteProperty(this, 'outputLatency');
+        Object.defineProperty(this, 'outputLatency', {
+          configurable: true,
+          get: () => {
+            outputReads++;
+            return 0.01;
+          },
+        });
+      }
+      getOutputTimestamp() {
+        timestampCalls++;
+        return { contextTime: Math.max(1e-9, this.currentTime - 0.12), performanceTime: 5000 };
+      }
+    }
+
+    fakeBrowser();
+    vi.stubGlobal('AudioContext', GuardedContext);
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0',
+    });
+    vi.spyOn(performance, 'now').mockReturnValue(5000);
+
+    const host = new AudioHost(coreModule, {
+      ready() {},
+      tick() {},
+      lost() {},
+      change() {},
+      idle: () => true,
+    });
+    try {
+      await host.start();
+      await settle();
+      const context = FakeContext.last;
+      await context.render(0.1);
+      const heard = host.heardNow();
+      expect(host.state.state).toBe('running');
+      expect(host.state.latencyMs).toBe(5);
+      expect(heard).toEqual({ context: context.currentTime - 0.005, now: 5000 });
+      expect(outputReads).toBe(0);
+      expect(timestampCalls).toBe(0);
+    } finally {
+      host.dispose();
+      if (savedDescriptor) Object.defineProperty(FakeContext.prototype, 'outputLatency', savedDescriptor);
+      else Reflect.deleteProperty(FakeContext.prototype, 'outputLatency');
+      if (savedTimestamp) Object.defineProperty(FakeContext.prototype, 'getOutputTimestamp', savedTimestamp);
+      else Reflect.deleteProperty(FakeContext.prototype, 'getOutputTimestamp');
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test.each([
+    ['Linux Chromium', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.0.0 Safari/537.36'],
+    ['macOS Firefox', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14.0; rv:162.0) Gecko/20100101 Firefox/162.0'],
+    ['Android Firefox', 'Mozilla/5.0 (Android 15; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0'],
+  ])('still queries getOutputTimestamp and outputLatency on %s', async (_label, userAgent) => {
+    let outputReads = 0;
+    let timestampCalls = 0;
+    class GuardedContext extends FakeContext {
+      constructor(opts: { latencyHint: number }) {
+        super(opts);
+        Reflect.deleteProperty(this, 'outputLatency');
+        Object.defineProperty(this, 'outputLatency', {
+          configurable: true,
+          get: () => {
+            outputReads++;
+            return 0.01;
+          },
+        });
+      }
+      getOutputTimestamp() {
+        timestampCalls++;
+        return { contextTime: Math.max(1e-9, this.currentTime - 0.12), performanceTime: 5000 };
+      }
+    }
+
+    fakeBrowser();
+    vi.stubGlobal('AudioContext', GuardedContext);
+    vi.stubGlobal('navigator', { userAgent });
+    vi.spyOn(performance, 'now').mockReturnValue(5000);
+
+    const host = new AudioHost(coreModule, {
+      ready() {},
+      tick() {},
+      lost() {},
+      change() {},
+      idle: () => true,
+    });
+    try {
+      await host.start();
+      await settle();
+      const context = FakeContext.last;
+      await context.render(0.2);
+      const heard = host.heardNow();
+      expect(host.state.state).toBe('running');
+      expect(host.state.latencyMs).toBe(15);
+      expect(heard).toEqual({ context: context.currentTime - 0.12, now: 5000 });
+      expect(outputReads).toBeGreaterThan(0);
+      expect(timestampCalls).toBeGreaterThan(0);
+    } finally {
+      host.dispose();
+      vi.unstubAllGlobals();
     }
   });
 });
