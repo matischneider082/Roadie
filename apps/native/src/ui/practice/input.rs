@@ -188,6 +188,14 @@ impl Input {
         self.bottom = (self.bottom + 12).min(115);
     }
 
+    pub fn judgement_time(&self, time: f64) -> f64 {
+        if self.microphone {
+            time - f64::from(self.delay.max(0)) / 1000.0
+        } else {
+            time
+        }
+    }
+
     pub fn collect(&mut self, ui: &Ui, studio: &mut Studio, run: &mut Run, time: f64) {
         let now = Instant::now();
         self.voices.retain(|(id, _, start)| {

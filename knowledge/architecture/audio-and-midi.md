@@ -3,7 +3,7 @@ type: Architecture
 title: "Audio and MIDI Pipeline"
 description: "Real-time lock-free audio thread guarantees, MIDI/MPE handling, live input, tuner and practice timing."
 tags: [architecture, audio, midi, mpe, real-time, tuner]
-generated: { by: "codex/gpt-6", at: "2026-12-27T07:19:17Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-27T07:29:21Z" }
 sources:
   - { id: "judge", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-practice/src/judge.rs", title: "Practice timing and microphone attacks" }
   - { id: "practice-web", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/songPractice.ts", title: "Browser practice playback" }
@@ -87,7 +87,7 @@ A sound with `VoiceParams::Live` plays what arrives at an audio input. `Feed` ke
 
 ## Playing along
 
-Prepare backing audio and charts off the audio thread. Native hands the callback a complete guide through a bounded queue, counts output frames and retires the buffer on the UI side[^practice-host]. The browser schedules an AudioBuffer and maps engine events to the same output clock[^practice-web]. Drive scoring from audio time even if drawing stalls. Practice input stays out of record and Capture. Opt-in microphone scoring confirms one pitch per pluck, keeps its onset time and resets the detector on resume[^judge].
+Prepare backing audio and charts off the audio thread. Native hands the callback a complete guide through a bounded queue, counts output frames and retires the buffer on the UI side[^practice-host]. The browser schedules an AudioBuffer and uses the same smoothed speaker clock for both cues and input. Only practice batches carry the engine origin, so late events still stay out of Capture after exit[^practice-web][^worklet]. Drive scoring from audio time even if drawing stalls. Practice input stays out of record and Capture. Opt-in microphone scoring confirms one pitch per pluck, keeps its onset time and resets the detector on resume[^judge].
 
 ## Check a change
 

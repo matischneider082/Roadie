@@ -155,6 +155,11 @@ export class AudioHost {
     if (fencesMidi(answer)) midi?.portMessage();
   }
 
+  /** Use the same smoothed speaker clock for moving practice cues and timestamping input. */
+  practiceTime(): number {
+    return this.#live?.context.state === 'running' ? (this.#heardAt(performance.now()) ?? 0) : 0;
+  }
+
   /** The `AudioContext` time whose sound left the speaker at this moment by `performance.now()`. */
   #heardAt(moment: number): number | null {
     const start = this.#speaker.heardAt(0);

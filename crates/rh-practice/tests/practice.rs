@@ -276,6 +276,17 @@ fn timing_chart(level: u8, events: &[(f64, &[u8])]) -> Chart {
 }
 
 #[test]
+fn the_first_attack_has_an_early_window_but_the_count_in_is_free() {
+    let mut judge = Judge::new(timing_chart(1, &[(2.0, &[60])]));
+    judge.hit(1.7, 60);
+    judge.hit(1.9, 61);
+    assert_eq!(judge.advance(1.91).feedback, "");
+    judge.hit(1.93, 60);
+    let score = judge.advance(2.0);
+    assert_eq!((score.accuracy, score.feedback.as_str()), (100, "Early"));
+}
+
+#[test]
 fn judges_strummed_chords_by_pitch_and_time_with_one_hit_per_key() {
     let mut judge = Judge::new(timing_chart(3, &[(3.0, &[57, 60, 64]), (4.0, &[76])]));
     judge.hit(2.93, 57);

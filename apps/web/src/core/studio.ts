@@ -247,10 +247,7 @@ export class Studio {
       module: this.#module,
       startAudio: () => this.#audio.start(),
       context: () => this.#audio.playbackContext,
-      time: () => {
-        const clock = this.#audio.heardNow();
-        return clock ? clock.context + (performance.now() - clock.now) / 1000 : 0;
-      },
+      time: () => this.#audio.practiceTime(),
       file: id => this.#library.load(id),
       begin: (preset, key, lost) => this.#beginPractice(preset, key, lost),
     };
@@ -269,6 +266,7 @@ export class Studio {
       this.#audio.send({ type: 'commands', json }, [json.buffer]);
     };
     const run = this.#practice = { key, lost, tick: Math.round(this.status.tick) };
+    this.#audio.send({ type: 'practice', active: true });
     send([{ type: 'stopGroove' }, { type: 'panic' }, { type: 'load', project: {
       tempo: project.tempo, cycle: { ...project.cycle, on: false }, timeSig: project.timeSig,
       metronome: { ...project.metronome, on: false }, masterVolume: project.masterVolume, input, armed: key ? 1 : null,
@@ -279,6 +277,7 @@ export class Studio {
       this.#practice = null;
       this.#touches.clear();
       send([{ type: 'panic' }]);
+      this.#audio.send({ type: 'practice', active: false });
       this.#update(session => session.fullSync());
       send([{ type: 'seek', tick: run.tick }]);
     };
@@ -605,9 +604,11 @@ export class Studio {
     }
   }
 
-  #engineTick(events: Bytes | null, status: Float64Array | null, origin = 0): void {
+  #engineTick(events: Bytes | null, status: Float64Array | null, origin?: number): void {
+    // A final worklet message can arrive after leaving. Never feed it into Capture.
+    if (origin !== undefined && !this.#practice) return;
     if (this.#practice) {
-      if (events) {
+      if (events && origin !== undefined) {
         const batch: EngineEvent[] = JSON.parse(new TextDecoder().decode(events));
         for (const e of batch) {
           if (e.type === 'performed' && e.ev.type === 'on' &&

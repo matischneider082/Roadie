@@ -30,6 +30,8 @@ export type ToEngine =
    * asks for this works out by themselves what was heard.
    */
   | { type: 'eager' }
+  /** Fence practice events off from ordinary recording and Capture. */
+  | { type: 'practice'; active: boolean }
   | Touch
   | { type: 'midiLost' }
   /** An instrument is about to arrive through this port, as `InstrumentPiece`s. */
@@ -63,7 +65,7 @@ export type FromEngine =
       status: Float64Array<ArrayBuffer> | null;
       /** The `AudioContext` time at which the position in `status` is due. */
       at: number;
-      /** Context time corresponding to engine frame zero. */
+      /** Only for practice batches. Context time corresponding to engine frame zero. */
       origin?: number;
     }
   /** Foreign commands were not understood, and none of them was carried out. UTF-8. */

@@ -78,7 +78,7 @@ impl Judge {
     pub fn hit(&mut self, time: f64, key: u8) {
         if !time.is_finite()
             || key > 127
-            || time < self.chart.count_in
+            || time < self.chart.count_in - self.window
             || time >= self.chart.duration
         {
             return;
@@ -102,6 +102,11 @@ impl Judge {
             }
         }
         let Some(i) = found else {
+            // The first cue has the same early window as the others. Unrelated notes
+            // played while counting in still have no effect on the score.
+            if time < self.chart.count_in {
+                return;
+            }
             self.progress.streak = 0;
             self.wrong += 1;
             self.feedback(
@@ -133,7 +138,7 @@ impl Judge {
     }
 
     pub fn advance(&mut self, time: f64) -> Progress {
-        // Leave time for microphone pitch confirmation and Queued MIDI events.
+        // Leave time for microphone pitch confirmation and queued MIDI events.
         let finished = time >= self.chart.duration;
         self.expire(if finished { f64::INFINITY } else { time - 0.18 });
         if time - self.last_feedback > 0.7 {

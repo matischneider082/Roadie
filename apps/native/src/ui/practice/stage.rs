@@ -33,7 +33,7 @@ pub(super) fn play(
     if time >= run.judge.chart.duration {
         return Move::Finish;
     }
-    let progress = run.judge.advance(time);
+    let progress = run.judge.advance(input.judgement_time(time));
     let chart = &run.judge.chart;
     let beat = chart.bar / f64::from(song.beats);
     if Button::new("Songs")

@@ -173,7 +173,9 @@ export class SongPractice {
 
   progress(): PracticeProgress {
     const now = this.time();
-    return this.#core?.json<PracticeProgress>(fn => fn.rh_song_progress(now)) ?? silent;
+    // Positive microphone compensation also delays when an unplayed cue expires.
+    const judging = now >= (this.#cache?.chart.duration ?? 0) ? now : now - Math.max(0, this.#offset);
+    return this.#core?.json<PracticeProgress>(fn => fn.rh_song_progress(judging)) ?? silent;
   }
 
   #hit(at: number, key: number) {
