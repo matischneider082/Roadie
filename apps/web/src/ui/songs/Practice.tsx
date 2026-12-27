@@ -64,7 +64,6 @@ export function Practice({ onOpened }: { onOpened: () => void }) {
   const tuner = useView(v => v.tuner);
   return (
     <section className="practice">
-      <h3>Import and practise</h3>
       <p className="hint">Open a file you have permission to use. Import runs on this device. Keep imported songs private unless you have rights to share them.</p>
       <div className="practice-row">
         <Button icon="folder" disabled={busy} onClick={() => picker.current?.click()}>Choose a score</Button>
@@ -94,12 +93,11 @@ export function Practice({ onOpened }: { onOpened: () => void }) {
         <Button variant="answer" disabled={!selected.length || !stopped || tuner || !!studio.jam} onClick={apply}>Open {selected.length} selected parts in Arrange</Button>
         <Button onClick={() => setScore(null)}>Discard import</Button>
       </div>}
-      <PracticeControls />
     </section>
   );
 }
 
-function PracticeControls() {
+export function PracticeControls() {
   const studio = useStudio();
   const project = useView(v => v.project);
   const playing = useStatus(s => s.state);
@@ -127,7 +125,6 @@ function PracticeControls() {
     return result;
   }).sort((a,b) => a.at-b.at).slice(0,64);
   return <div className="practice-controls">
-    <h3>Practise this song</h3>
     <div className="practice-row">
       <Button icon={playing === 'stopped' ? 'play' : 'stop'} onClick={() => studio.dispatch({ type: 'playStop' })}>{playing === 'stopped' ? 'Play' : 'Stop'}</Button>
       <Button disabled={tick <= 0} onClick={() => studio.dispatch({ type: 'seek', tick: Math.max(0, start - bar) })}>Previous bar</Button>

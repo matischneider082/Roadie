@@ -156,6 +156,7 @@ for (const kind of browsers) {
       expect(download.suggestedFilename()).toMatch(/\.wav$/i);
 
       // Import MIDI via practice.worker (verifies module worker load and event.origin === '').
+      await page.getByText('Import a score or tab', { exact: true }).click();
       const scoreInput = page.locator('input[aria-label="Local score file"]');
       await scoreInput.setInputFiles({ name: 'test.mid', mimeType: 'audio/midi', buffer: SAMPLE_MIDI });
       await page.getByRole('button', { name: /Open 1 selected parts in Arrange/i }).waitFor();
@@ -163,6 +164,17 @@ for (const kind of browsers) {
       // Import PDF via pdf.worker.min.mjs (verifies worker load without falling back to fake worker).
       await scoreInput.setInputFiles({ name: 'test.pdf', mimeType: 'application/pdf', buffer: SAMPLE_PDF });
       await page.getByText('Page 1 of 1').waitFor();
+
+      // The separate play-along worker must accept local files under the same isolation policy.
+      await page.getByRole('button', { name: /^Play a song/ }).click();
+      await page.getByLabel('Song file from this device').setInputFiles({
+        name: 'Exercise.mid', mimeType: 'audio/midi', buffer: SAMPLE_MIDI,
+      });
+      await page.getByRole('button', { name: 'Start playing' }).click();
+      await page.locator('.stage-highway canvas').waitFor();
+      await page.getByRole('button', { name: 'Pause' }).click();
+      await page.getByRole('button', { name: 'Finish this run' }).click();
+      await page.locator('.stage-results-score').waitFor();
 
       expect(fakePdfWorker).toBe(false);
       expect(failedRequests).toEqual([]);
