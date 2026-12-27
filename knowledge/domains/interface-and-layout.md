@@ -1,0 +1,109 @@
+---
+type: Contract
+title: "Interface Rules and Workspace Layout"
+description: "Shared vocabulary, responsive desktop/mobile layout, pedalboard mapping, and identical song search rules."
+tags: [interface, layout, accessibility, pedalboard, search, showroom]
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-26T16:31:21Z" }
+sources:
+  - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
+  - { id: "look-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/look.md", title: "The Look" }
+  - { id: "workspace-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/workspace.md", title: "Workspace Layout and Clips" }
+  - { id: "fits-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/how-it-fits-together.md", title: "How It Fits Together" }
+  - { id: "viewport", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/mobile/viewport.ts", title: "Browser Viewport Classes" }
+  - { id: "tokens", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/tokens.css", title: "Browser Design Tokens" }
+  - { id: "theme", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/theme.rs", title: "Desktop Theme" }
+  - { id: "look-test", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/test/ui-look.test.ts", title: "Browser Colour Tests" }
+  - { id: "web-workspace", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/frame/workspace.ts", title: "Browser Workspace Layout" }
+  - { id: "native-files", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/files.rs", title: "Desktop Files and Settings" }
+  - { id: "web-search", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/play/findSongs.ts", title: "Browser Song Search" }
+  - { id: "native-search", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/ui/play/search.rs", title: "Desktop Song Search" }
+  - { id: "geometry", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/showroom/geometry.ts", title: "Showroom Model Geometry" }
+---
+
+# Interface Rules and Workspace Layout
+
+Both apps follow one specification. When an app disagrees with it, one of the two is wrong[^interface-doc]. The desktop app is egui in `apps/native/src/ui`; the browser app is React in `apps/web/src/ui`. They share no interface code, so most changes are made twice.
+
+## Words
+
+- Plain British English in sentence case. A control says what happens: `Capture`, `Keep this sound`, `Which song?`, `Hands-free`, `Main`[^interface-doc].
+- Three views: `Play | Arrange | Mix`. Timeline clips are `regions` in code and `blocks` in the player guide[^interface-doc].
+- Reuse an existing term before inventing one. Where a prompt offers yes and no, yes stands on the right[^interface-doc].
+- When something fails, say what happened and then what to do next. No error codes, no blame[^interface-doc].
+
+## Touch and access
+
+- Targets are at least 48 px, or 64 px for transport, footswitches and sound arrows, with 8 px between them[^look-doc]. The desktop constants are `TOUCH`, `TRANSPORT` and `GAP` in `theme.rs`[^theme].
+- Nothing depends on hover, right-click or double-click[^interface-doc].
+- Every control has an accessible name, works from the keyboard and shows a 2 px ivory focus ring. Colour is never the only sign[^interface-doc].
+- Amber lamp colour means "on" and record red means recording. String colours belong to strings and their notes. Use them for nothing else[^look-doc].
+
+## Colours live in one place per app
+
+- Browser colours are in `tokens.css`[^tokens]. Canvas code reads `controls/palette.ts`; a test keeps the two equal, checks contrast, and rejects stray hex colours elsewhere in `apps/web/src/ui`[^look-test].
+- Desktop colours are in `theme.rs`[^theme]. No test compares them with the browser, so change `theme.rs`, `tokens.css`, `palette.ts` and `docs/develop/look.md` together.
+
+## Sizes
+
+| Class | Condition | Shell |
+|---|---|---|
+| Phone | width up to 799 px, or height up to 559 px | One top bar and bottom tabs `Play`, `Board`, `Control`, `Arrange`, `Mix`, `Tuner` |
+| Tablet | not a phone, and width up to 1179 px | The two desktop rows, tighter |
+| Desktop | from 1180 px | Two rows; the desktop app is designed from 1180 × 720 upwards |
+
+`viewport.ts` defines the phone and tablet queries[^viewport], but the CSS files repeat the same numbers in their own `@media` rules. A breakpoint change has to reach all of them. A wide but short window counts as a phone.
+
+## The pedalboard is the `Patch`
+
+The board has no state of its own. It shows the armed track's `Patch`, which presets, songs and language models write too[^fits-doc].
+
+| Unit | Fields | Macro | Footswitch |
+|---|---|---|---|
+| Instrument | `layers` | Tone (0), Sustain (5) | none |
+| Leveler | `shape.comp`, `shape.gate`, `shape.squash` | | `Stomp1` |
+| Dirt | `dirt` | | `Stomp2` |
+| Amp | `shape.amp`, `ampMod`, `cab`, `mic`, `low`, `mid`, `midHz`, `high` | Drive (1) | `Stomp3` |
+| Motion | `motion` | Motion (2) | `Stomp4` |
+| Echo | `shape.echoKind`, `shape.preEcho` | Echo (4) | `Stomp5` |
+| Space | `shape.spaceKind`, `shape.room` | Space (3) | `Stomp6` |
+
+- Switching a unit off sets its `bypass` flag and keeps its settings. The input gate works even while the Leveler is bypassed[^fits-doc].
+- `preEcho` moves both Echo and Space in front of the amp[^interface-doc].
+- Fingers, keys 1 to 6, learned pedals, controllers and frets all send the same `RemoteCommand`[^fits-doc]. Add behaviour there, not in one input.
+- Beware the order: macro 3 is Space and macro 4 is Echo, while the board shows Echo before Space.
+
+## Layout the player can change
+
+- Moving a slider or a row changes only where it is drawn. Each slider keeps its macro index, and layout never touches the song or creates an Undo step[^workspace-doc].
+- The browser stores `roadie.workspace.v1` and `roadie.folded` on the device. An order with missing or repeated entries falls back to the default[^web-workspace]. The desktop counterpart is `Workspace` in `files.rs`[^native-files].
+- Keep identifiers stable and make the first option of a new dock today's arrangement, so old settings still load[^workspace-doc].
+
+## Song search must match
+
+`findSongs.ts`[^web-search] and `search.rs`[^native-search] implement the same rules separately: the same scores, 40 results at most, one slip forgiven per five letters, then a second look with one per three. Each test suite has its own copy of the cases, so one side can drift unnoticed. Change both or neither, and add every new case to `apps/web/test/ui-tones.test.ts` and to the tests in `search.rs`.
+
+## Showroom (browser only)
+
+`SHOWCASE_MODELS` lists 26 models: 10 from `outlines`, then `bass`, `uprightBass` and 14 from `stageModels`[^geometry]. `README.md`, the guide and `docs/develop/interface.md` still say 22. Gear text comes from the encyclopedia (see [Presets, Encyclopedia, and Derivations](./presets-and-derivations.md)).
+
+## Desktop only
+
+**Your guitar** (`VoiceParams::Live`) starts switched off at every launch, so opening a song can never turn on a microphone[^interface-doc]. Hosting a live session also needs the desktop app (see [Live Sessions and Companion Controllers](./live-sessions.md)).
+
+## Check a change
+
+Look at Play, Arrange and Mix at 1180 × 720 and 1536 × 864, and at a phone size. Run `npm test`, then `npm run test:look`, which GitHub Actions does not run. For the desktop app, take pictures with `roadie --smoke 1 --shot` (see [Verification and CI Playbook](../workflows/verification-and-ci.md)).
+
+[^interface-doc]: Interface Rules
+[^look-doc]: The Look
+[^workspace-doc]: Workspace Layout and Clips
+[^fits-doc]: How It Fits Together
+[^viewport]: Browser Viewport Classes
+[^tokens]: Browser Design Tokens
+[^theme]: Desktop Theme
+[^look-test]: Browser Colour Tests
+[^web-workspace]: Browser Workspace Layout
+[^native-files]: Desktop Files and Settings
+[^web-search]: Browser Song Search
+[^native-search]: Desktop Song Search
+[^geometry]: Showroom Model Geometry

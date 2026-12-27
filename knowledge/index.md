@@ -1,0 +1,29 @@
+---
+okf_version: "0.3"
+title: "Roadie Knowledge Bundle"
+description: "Architecture, contracts, invariants, and verification playbooks for Roadie; use this bundle before modifying crates, apps, presets, live sessions, or CI."
+license: MIT
+---
+
+# Directories
+
+* [architecture/](architecture/) - Core crate layering, real-time audio and MIDI pipeline, and AI/MCP sound design boundaries.
+* [domains/](domains/) - Factory presets and derivations, live sessions and companion controllers, and cross-app UI contracts.
+* [workflows/](workflows/) - Verification commands, CI quality gates, privacy hygiene, licensing, and release policies.
+
+# Architecture
+
+* [Crate Graph and Core Architecture](architecture/crate-graph.md) - Shared Rust workspace boundaries, wire contracts in `rh-model`, and native/WASM host separation.
+* [Audio and MIDI Pipeline](architecture/audio-and-midi.md) - Real-time lock-free audio thread guarantees, MIDI/MPE handling, live input, and tuner architecture.
+* [AI Sound Design and MCP Integration](architecture/ai-and-mcp.md) - Stateless sound-designer prompts, provider bridges, input validation, and MCP tool boundaries.
+
+# Domains
+
+* [Presets, Encyclopedia, and Derivations](domains/presets-and-derivations.md) - Factory preset schema, loudness calibration, sourced gear encyclopedia, and `roadie-derivation/v1` lockfile parity.
+* [Live Sessions and Companion Controllers](domains/live-sessions.md) - Host/guest live-session protocol, role permissions, timing sync, and Companion Controller mode.
+* [Interface Rules and Workspace Layout](domains/interface-and-layout.md) - Shared vocabulary, responsive desktop/mobile layout, pedalboard mapping, and identical song search rules.
+
+# Workflows
+
+* [Verification and CI Playbook](workflows/verification-and-ci.md) - Local test commands, binding and lockfile regeneration steps, and GitHub Actions workflow gates for Roadie.
+* [Privacy, Licensing, and Release Policy](workflows/privacy-and-release.md) - Privacy scanning rules, dependency and recording licence policies, naming boundaries, and release governance for Roadie.

@@ -13,6 +13,7 @@
 | Website build, relative links, anchors and image checks | `node site/build.mjs --play apps/web/dist` |
 | Privacy check on tracked files | `node .github/scripts/nothing-private.mjs` |
 | Third-party licence inventory | `node scripts/licences.mjs --check` |
+| OKF knowledge bundle conformance | `node scripts/okf.mjs check --strict` |
 
 GitHub Actions runs every check except `test:look` on each pull request and push, compiling and testing the Rust workspace across Windows, macOS and Linux, and `test:guests` on Linux.
 
