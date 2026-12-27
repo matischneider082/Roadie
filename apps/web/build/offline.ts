@@ -44,11 +44,19 @@ function filesIn(folder: string): string[] {
     .map((entry) => relative(folder, join(entry.parentPath, entry.name)).replaceAll('\\', '/'));
 }
 
+// COOP and COEP isolate top-level HTML pages so SharedArrayBuffer MIDI queues work on static hosts.
 export const isolationHeaders = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 
+// COEP and CORP allow same-origin dedicated workers, worklets, and assets to load inside isolated pages.
+const resourceIsolationHeaders = {
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+};
+
+// Build the generated service worker script with pre-cached asset list and isolation policies.
 export function serviceWorker(version: string, files: string[]): string {
   return `const CACHE = 'roadie-${version}';
 const FILES = ${JSON.stringify(files)};
@@ -83,13 +91,32 @@ function isolatePage(response) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+// Attach COEP and CORP to same-origin subresources on serve so workers and worklets load under COEP.
+function isolateResource(response) {
+  if (!response.ok || response.redirected || (response.type !== 'basic' && response.type !== 'default')) return response;
+  if (response.url && new URL(response.url).origin !== location.origin) return response;
+  const coep = response.headers.get('Cross-Origin-Embedder-Policy');
+  if (coep && coep.trim().toLowerCase() !== 'require-corp') return response;
+  const policy = ${JSON.stringify(resourceIsolationHeaders)};
+  const headers = new Headers(response.headers);
+  let changed = false;
+  for (const [key, value] of Object.entries(policy)) {
+    if (!headers.has(key)) {
+      headers.set(key, value);
+      changed = true;
+    }
+  }
+  return changed ? new Response(response.body, { status: response.status, statusText: response.statusText, headers }) : response;
+}
+
+// Intercept same-origin GET requests and apply page or subresource isolation headers on serve.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   event.respondWith(
     request.mode === 'navigate'
       ? fetch(request, { cache: 'no-cache' }).catch(async () => (await cached('./')) ?? Response.error()).then(isolatePage)
-      : cached(request).then(async (hit) => hit ?? (await caches.match(request)) ?? fetch(request)),
+      : cached(request).then(async (hit) => hit ?? (await caches.match(request)) ?? fetch(request)).then(isolateResource),
   );
 });
 `;

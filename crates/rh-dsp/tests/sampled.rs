@@ -530,6 +530,127 @@ fn letting_go_rings_out_in_two_stages() {
     assert!(pedal[200] > pedal[45] - 6.0, "the pedal keeps it ringing");
 }
 
+/// Give each instrument the same finite A3 recording so any later sound must come from its body.
+fn sympathetic_take(id: &str, category: Category, undamped: Option<u8>, pedal: bool) -> Rig {
+    // Stop the recording itself well before the first tail measurement.
+    let frames = record(0.5, 1, string(57.0, 0.5, -8.0, 5.0, 0.0));
+    let note = zone(57.0, [0, 127], [0, 127], frames);
+    let mut pack = set(id, category, vec![note]);
+    pack.habits.undamped_from = undamped;
+    // Lift the finger before the recording ends so the bank sees the note-off.
+    let patch = sound(pack, Default::default(), plain());
+    let mut rig = Rig::new(&patch);
+    rig.sound.pedal(pedal);
+    rig.on(1, 57, 100).run(0.4).off(1).run(1.6);
+    assert!(lab::finite(&rig.l) && lab::finite(&rig.r));
+    rig
+}
+
+/// Listen beyond the recording to distinguish the pedal tail from a longer sample release.
+#[test]
+fn the_pedal_lets_the_other_strings_of_a_piano_ring_on() {
+    // A single held key should add only a little colour to the recorded attack.
+    let dry = sympathetic_take("sympathy-dry", Category::Keys, None, false);
+    let damped = sympathetic_take("sympathy-damped", Category::Keys, Some(90), false);
+    let open = sympathetic_take("sympathy-open", Category::Keys, Some(90), true);
+    // Include both channels so a string's pan cannot bias its measured level.
+    let attack = |rig: &Rig| {
+        // Stop at key-up so the dry release cannot mask the sympathetic response.
+        let n = (0.4 * SR) as usize;
+        [&rig.l[..n], &rig.r[..n]].concat()
+    };
+    // Subtract the dry take to hear just what the held string added.
+    let original = attack(&dry);
+    let added: Vec<_> = attack(&damped)
+        .iter()
+        .zip(&original)
+        .map(|(a, b)| a - b)
+        .collect();
+    let touched = lab::db(lab::rms(&added) / lab::rms(&original));
+    assert!(
+        touched < -20.0,
+        "held string at {touched:.1} dB relative to dry"
+    );
+    assert!(lab::peak(damped.part(0.8, 2.0)) < 1e-5);
+    // The pedal tail should remain audible while losing energy over the next second.
+    let none = lab::db(lab::rms(damped.part(0.8, 1.0)));
+    let bloom = lab::db(lab::rms(open.part(0.8, 1.0)));
+    let later = lab::db(lab::rms(open.part(1.8, 2.0)));
+    println!("held {touched:.1} dB relative to dry, damped {none:.1} dB, pedal {bloom:.1} then {later:.1} dB");
+    assert!(
+        bloom > -75.0 && bloom > none + 30.0,
+        "{bloom:.1} vs {none:.1} dB"
+    );
+    assert!(
+        later < bloom && later > bloom - 20.0,
+        "{bloom:.1} then {later:.1} dB"
+    );
+    // The shorter upright should still ring but lose energy faster than the grand.
+    let upright = sympathetic_take("sympathy-upright", Category::Keys, Some(90), true);
+    let early = lab::db(lab::rms(upright.part(0.8, 1.0)));
+    let late = lab::db(lab::rms(upright.part(1.8, 2.0)));
+    assert!(
+        early > -75.0 && early - late > bloom - later,
+        "{early:.1} then {late:.1} dB"
+    );
+}
+
+/// Check the harp's free strings without giving other plucked instruments the same tail.
+#[test]
+fn only_the_harp_rings_freely_among_plucked_recordings() {
+    // The same pluck should leave a tail only on the harp, even with no pedal.
+    let harp = sympathetic_take("concert-harp", Category::Guitar, None, false);
+    let guitar = sympathetic_take("concert-guitar", Category::Guitar, None, false);
+    let harpsichord = sympathetic_take("harpsichord", Category::Keys, None, false);
+    assert!(lab::db(lab::rms(harp.part(0.8, 1.0))) > -75.0);
+    for dry in [guitar, harpsichord] {
+        assert!(lab::peak(dry.part(0.8, 2.0)) < 1e-5);
+    }
+}
+
+/// Separate the change in spectral balance from the gain ramp shared by every instrument.
+#[test]
+fn expression_opens_a_held_sound_and_leaves_a_struck_one_alone() {
+    // Use identical audio in both categories so only the instrument's response differs.
+    for (id, category) in [("breath", Category::Leads), ("strike", Category::Keys)] {
+        // Enable full expression depth to measure both gain and timbre on the same note.
+        let pack = set(id, category, vec![held(57.0, [0.3, 0.6], 0.1)]);
+        let patch = sound(
+            pack,
+            Default::default(),
+            PlayStyle {
+                expression: 1.0,
+                ..plain()
+            },
+        );
+        // Change expression after the attack to exercise a sounding voice.
+        let listen = |expr| {
+            // Measure the held tone after the expression ramp has settled.
+            let mut rig = Rig::new(&patch);
+            rig.on(1, 57, 100).run(0.2);
+            rig.sound.expression(1, expr);
+            rig.run(0.8);
+            // Use the same steady interval for both spectral and level measurements.
+            let body = rig.part(0.4, 0.9);
+            (highs(body), lab::db(lab::rms(body)))
+        };
+        // Compare level-normalised highs as well as the absolute level.
+        let (bright, full) = listen(1.0);
+        let (dark, soft) = listen(0.3);
+        println!(
+            "{id} gains {:.1} dB of highs and {:.1} dB overall",
+            bright - dark,
+            full - soft
+        );
+        assert!(full > soft + 6.0, "{id}: {full:.1} vs {soft:.1} dB");
+        if category == Category::Leads {
+            assert!(bright > dark + 4.0, "{bright:.1} vs {dark:.1} dB");
+        } else {
+            assert!((bright - dark).abs() < 0.5, "{bright:.1} vs {dark:.1} dB");
+        }
+    }
+}
+
 #[test]
 fn release_recordings_follow_how_the_note_ended() {
     let build = |id: &str| {
@@ -925,25 +1046,42 @@ fn softness_swell_size_and_tone_do_what_they_say() {
     );
 }
 
+/// Repeat identical events across device block sizes to catch buffer-dependent playback.
 #[test]
 fn the_block_size_changes_nothing() {
-    for (id, play) in [("blocks", plain()), ("blocks-mono", mono())] {
+    for (id, play, piano) in [
+        ("blocks", plain(), false),
+        ("blocks-mono", mono(), false),
+        ("blocks-piano", plain(), true),
+    ] {
+        // Split the keyboard so each note drives the bank from a different recording.
         let mut zones = vec![held(57.0, [0.3, 0.6], 0.1), held(64.0, [0.3, 0.6], 0.6)];
         zones[0].keys = [0, 60];
         zones[1].keys = [61, 127];
-        let patch = sound(set(id, Category::Leads, zones), Default::default(), play);
+        // Keep expression constant so the comparison isolates playback and damper timing.
+        let category = if piano {
+            Category::Keys
+        } else {
+            Category::Leads
+        };
+        let mut pack = set(id, category, zones);
+        pack.habits.undamped_from = piano.then_some(90);
+        let patch = sound(pack, Default::default(), play);
+        // Keep every event at an exact block boundary to compare just the rendering.
         let play = |block: usize| {
+            // Repeat both pedal edges at exactly the same frames in every take.
             let mut rig = Rig::new(&patch);
             rig.block = block;
-            // Events fall on whole multiples of every block size used.
+            rig.sound.pedal(piano);
             rig.on(1, 57, 90)
                 .run(0.4)
                 .on(2, 64, 70)
                 .run(0.4)
                 .off(2)
                 .run(0.4)
-                .off(1)
-                .run(0.4);
+                .off(1);
+            rig.sound.pedal(false);
+            rig.run(0.4);
             rig.l
         };
         let whole = play(128);
@@ -953,11 +1091,15 @@ fn the_block_size_changes_nothing() {
                 .iter()
                 .zip(&other)
                 .fold(0.0f32, |m, (a, b)| m.max((a - b).abs()));
-            println!("{id}, blocks of {block}: {:.0} dB apart", lab::db(worst));
+            println!(
+                "{id}, blocks of {block}: {:.0} dB apart (peak {worst:.3e})",
+                lab::db(worst)
+            );
             if patch.play.mono {
                 // The bank eases pitch once per block, so waves drift apart; the level does not.
                 let apart = envelope(&whole).into_iter().zip(envelope(&other)).take(155);
                 let apart = apart.fold(0.0f32, |m, (a, b)| m.max((a - b).abs()));
+                println!("{id}, blocks of {block}: envelope differs by {apart:.3} dB");
                 assert!(apart < 1.0, "{id} at {block}: {apart} dB");
             } else {
                 assert!(worst < 1e-5, "{id} at {block}: {worst}");
@@ -965,9 +1107,28 @@ fn the_block_size_changes_nothing() {
         }
     }
 }
+
+/// Count allocations through changes of expression, legato handovers and sympathetic resonance.
 #[test]
 fn playing_never_touches_the_heap() {
-    for (id, play) in [("heap", plain()), ("heap-mono", mono())] {
+    // Use partial depth so both the gain and tone ramps must track each pressure change.
+    let expressive = PlayStyle {
+        expression: 0.7,
+        ..plain()
+    };
+    for (id, play, piano) in [
+        ("heap", expressive, false),
+        (
+            "heap-mono",
+            PlayStyle {
+                mono: true,
+                ..expressive
+            },
+            false,
+        ),
+        ("heap-piano", plain(), true),
+    ] {
+        // Exercise recording changes across a wide enough range to steal voices.
         let zones: Vec<Zone> = (0..6)
             .map(|i| {
                 let mut z = held(45.0 + 6.0 * i as f32, [0.3, 0.6], 0.1 * i as f64);
@@ -975,7 +1136,15 @@ fn playing_never_touches_the_heap() {
                 z
             })
             .collect();
-        let patch = sound(set(id, Category::Leads, zones), Default::default(), play);
+        // Construct the sympathetic body before tracking real-time heap traffic.
+        let category = if piano {
+            Category::Keys
+        } else {
+            Category::Leads
+        };
+        let mut pack = set(id, category, zones);
+        pack.habits.undamped_from = piano.then_some(90);
+        let patch = sound(pack, Default::default(), play);
         let mut sound = TrackSound::new(SR, &patch);
         let before = TRAFFIC.get();
         let [mut a, mut b, mut c, mut d] = [[0.0; MAX_BLOCK]; 4];
@@ -998,6 +1167,7 @@ fn playing_never_touches_the_heap() {
     }
 }
 
+/// Exercise malformed pack data under moving controls so bad samples cannot poison later audio.
 #[test]
 fn nonsense_does_no_harm() {
     let mut z = zone(
@@ -1029,11 +1199,22 @@ fn nonsense_does_no_harm() {
         chokes: vec![vec![200; 40]; 40],
         undamped_from: Some(255),
     };
-    let patch = sound(broken, params, plain());
+    // Enable expression so finite extremes reach the gain ramp alongside pedal changes.
+    let patch = sound(
+        broken,
+        params,
+        PlayStyle {
+            expression: 1.0,
+            ..plain()
+        },
+    );
     let mut rig = Rig::new(&patch);
     for (i, key) in [0u8, 60, 70, 127].into_iter().enumerate() {
+        rig.sound.pedal(i % 2 == 0);
         rig.on(i as u32, key, 127).run(0.2);
         rig.sound.bend(i as u32, 48.0);
+        rig.sound
+            .expression(i as u32, [f32::NAN, -2.0, f32::INFINITY, 3.0][i]);
         rig.run(0.2).off(i as u32);
     }
     assert!(lab::finite(&rig.l) && lab::peak(&rig.l) < 200.0);
@@ -1119,45 +1300,75 @@ fn damaged_packs_are_refused_and_never_a_panic() {
     }
 }
 
-/// Not a promise, a measurement: `cargo test -p rh-dsp --release --test sampled -- --ignored --nocapture`
+/// Keep the 24-voice baseline for comparing the cost of mono and stereo playback.
 #[test]
 #[ignore = "measures speed"]
 fn speed_of_24_voices() {
+    measure_speed("speed", 40..=63, false);
+}
+
+/// Measure a full piano bank held by the pedal so sympathetic processing is included.
+#[test]
+#[ignore = "measures speed"]
+fn speed_of_48_pedalled_piano_voices() {
+    measure_speed("speed-piano", 36..=83, true);
+}
+
+/// Time the same steady passage in each configuration so recording setup is excluded.
+fn measure_speed(id: &str, keys: std::ops::RangeInclusive<u8>, piano: bool) {
+    // Count the notes to ensure voice stealing cannot make the benchmark appear faster.
+    let voices = keys.len();
     for channels in [1u8, 2] {
-        let zones: Vec<Zone> = (0..24)
+        // Use a separate, slightly detuned recording per key to exercise interpolation.
+        let zones: Vec<Zone> = keys
+            .clone()
             .map(|i| {
-                let key = 40.0 + i as f32 + 0.3;
+                // Keep each recording longer than the warm-up and the entire timed passage.
+                let key = i as f32 + 0.3;
                 let mut z = Zone {
                     channels,
-                    ..zone(key, [40 + i, 40 + i], [0, 127], Box::default())
+                    ..zone(key, [i, i], [0, 127], Box::default())
                 };
                 z.frames = record(8.0, channels, string(key, 8.0, -6.0, 20.0, 0.0));
                 z.measure();
                 z
             })
             .collect();
-        let patch = sound(
-            set("speed", Category::Keys, zones),
-            Default::default(),
-            plain(),
-        );
+        // Enable sympathetic strings only for the pedalled piano measurement.
+        let mut pack = set(id, Category::Keys, zones);
+        pack.habits.undamped_from = piano.then_some(90);
+        let patch = sound(pack, Default::default(), plain());
         let mut rig = Rig::new(&patch);
         rig.block = 128;
-        (0..24).for_each(|i| _ = rig.on(i, 40 + i as u8, 100));
+        rig.sound.pedal(piano);
+        for (i, key) in keys.clone().enumerate() {
+            rig.on(i as u32, key, 100);
+            if piano {
+                rig.off(i as u32);
+            }
+        }
         rig.run(0.5);
-        assert_eq!(rig.sound.active_voices(), 24);
+        assert_eq!(rig.sound.active_voices(), voices);
         rig.l.reserve(480_000);
         rig.r.reserve(480_000);
         // The best of many short stretches, as other programs get in the way.
         let share = (0..600)
             .map(|_| {
+                // Express elapsed time as a fraction of the audio duration on one core.
                 let start = std::time::Instant::now();
                 rig.run(0.008);
                 start.elapsed().as_secs_f32() / 0.008
             })
             .fold(f32::MAX, f32::min);
+        assert_eq!(rig.sound.active_voices(), voices);
+        // Distinguish the two configurations when the test runner interleaves their output.
+        let kind = if piano {
+            "pedalled piano voices"
+        } else {
+            "voices"
+        };
         println!(
-            "24 voices, {channels} channel(s): {:.2} % of one core",
+            "{voices} {kind}, {channels} channel(s): {:.2} % of one core",
             share * 100.0
         );
     }

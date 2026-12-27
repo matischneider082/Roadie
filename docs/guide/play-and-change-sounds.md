@@ -37,7 +37,7 @@ In the browser, review the take and choose **Save clip** or **Share** if availab
 
 ## Recorded and modelled instruments
 
-Roadie includes **130 factory sounds** — **45** built with recordings from 18 real instruments (pianos, guitars, basses, strings, winds, vibraphone and two drum kits), plus **85** modelled patches including **36 calibrated studio rigs**. Many sounds layer a recording with a physical or synth model, and modelled plucked guitars include **9 pickup voicings** (`Auto`, `Neck single`, `Bridge single`, `Two singles`, `Fat single`, `Neck double`, `Bridge double`, `Active`, `Piezo`) and bridge **palm mute** damping. [Credits](credits.md) names everyone who recorded the samples.
+Roadie includes **167 factory sounds** — **76** built with recordings from 45 real instruments (pianos, keyboards, organs, accordion, guitars, harp, basses, orchestral strings, brass, choir, woodwinds, pitched percussion and four drum kits), plus **91** modelled patches including **36 calibrated studio rigs**. Many sounds layer a recording with a physical or synth model, and modelled plucked guitars include **9 pickup voicings** (`Auto`, `Neck single`, `Bridge single`, `Two singles`, `Fat single`, `Neck double`, `Bridge double`, `Active`, `Piezo`) and bridge **palm mute** damping. [Credits](credits.md) names everyone who recorded the samples.
 
 The first time you pick a recorded sound in the browser app, a thin bar under the title shows that its sample pack is loading. Keep playing while it loads: a modelled stand-in plays until the samples are ready.
 

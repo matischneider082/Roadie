@@ -148,6 +148,7 @@ fn listen(voice: &VoiceParams, category: Category, key: u8) -> Row {
 }
 
 impl Report {
+    // Flag tuning, dynamic order, attack, loudness step, coverage, and held-sustain problems.
     fn judge(&mut self, drums: bool, holds: bool) {
         let mut warn = vec![];
         for row in &self.rows {
@@ -170,7 +171,12 @@ impl Report {
             if row.attack_ms > 120.0 && !holds {
                 warn.push(format!("key {key}: takes {:.0} ms to speak", row.attack_ms));
             }
-            if !drums && !holds && row.ring_secs.is_some_and(|s| s < 0.5) {
+            // Warn when a held instrument stops sustaining within the 5 s check window.
+            if !drums && holds {
+                if let Some(secs) = row.ring_secs {
+                    warn.push(format!("key {key}: stops holding after {secs:.1} s"));
+                }
+            } else if !drums && row.ring_secs.is_some_and(|s| s < 0.5) {
                 warn.push(format!(
                     "key {key}: ends after {:.1} s",
                     row.ring_secs.unwrap_or(0.0)
@@ -301,4 +307,54 @@ fn heat_colour(x: f32) -> [u8; 3] {
         part(0.35, 0.95),
         part(0.0, 0.25).min(90).max(part(0.8, 1.0)),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Verify held instruments emit a warning when any key drops out before 5 s.
+    #[test]
+    fn judge_warns_when_held_key_stops_early() {
+        // One key drops out at 3.2 s while its neighbour sustains across the full 5 s window.
+        let mut report = Report {
+            text: String::new(),
+            warnings: vec![],
+            rows: vec![
+                Row {
+                    key: 60,
+                    loud: vec![
+                        -40.0, -35.0, -30.0, -27.0, -24.0, -22.0, -20.0, -18.0, -16.0,
+                    ],
+                    cents: Some(0.0),
+                    attack_ms: 20.0,
+                    ring_secs: Some(3.2),
+                },
+                Row {
+                    key: 61,
+                    loud: vec![
+                        -40.0, -35.0, -30.0, -27.0, -24.0, -22.0, -20.0, -18.0, -16.0,
+                    ],
+                    cents: Some(0.0),
+                    attack_ms: 20.0,
+                    ring_secs: None,
+                },
+            ],
+            roots: vec![(60.0, 127), (61.0, 127)],
+        };
+        report.judge(false, true);
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|w| w.contains("key 60: stops holding after 3.2 s")),
+            "{:?}",
+            report.warnings
+        );
+        assert!(
+            !report.warnings.iter().any(|w| w.contains("key 61:")),
+            "{:?}",
+            report.warnings
+        );
+    }
 }

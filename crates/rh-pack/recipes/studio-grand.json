@@ -1,0 +1,67 @@
+{
+  "id": "studio-grand",
+  "name": "Headroom Piano",
+  "category": "keys",
+  "blurb": "A studio grand piano with the detail of close microphones and the space of an overhead room array. Five levels of touch bring out quiet chords and bright, percussive lines.",
+  "author": "Bengt Nilsson, SFZ version by kinwie",
+  "licence": "CC BY 4.0",
+  "home": "https://github.com/sfzinstruments/BengtNilsson.HeadroomPiano",
+  "credit": "Headroom Piano by Bengt Nilsson, SFZ version by kinwie (https://github.com/sfzinstruments/BengtNilsson.HeadroomPiano), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Close and Decca Tree recordings mixed, edited and re-encoded.",
+  "sources": [
+    {
+      "github": "sfzinstruments/BengtNilsson.HeadroomPiano",
+      "commit": "2a7df3f7252227a3484202c1d61bc1bfe352a971",
+      "files": "Samples/HEADROOM PIANO LEVEL*.flac"
+    }
+  ],
+  "maps": [
+    {
+      "files": "LEVEL(?<layer>[1-5]) CLOSE (?<key>\\d+)\\.flac$",
+      "layers": ["1", "2", "3", "4", "5"],
+      "splits": [37, 62, 86, 108],
+      "mix": { "mics": [{"swap": [" CLOSE ", " DECCA "], "gainDb": -8}] }
+    }
+  ],
+  "keys": [21, 108],
+  "sound": {
+    "rate": 44100,
+    "longestSecs": 9,
+    "gainDb": 1,
+    "rangeDb": 17,
+    "lean": 0.2,
+    "even": 0.78,
+    "evenTone": 0.5,
+    "evenRing": 1,
+    "attackDb": 22,
+    "quietBelow": true,
+    "saveBits": true,
+    "balance": 1,
+    "width": 0.5,
+    "tone": [
+      { "kind": "lowCut", "hz": 30 },
+      { "kind": "low", "hz": 110, "db": -1.5 },
+      { "kind": "high", "hz": 3500, "db": -1 }
+    ]
+  },
+  "releaseSecs": 0.34,
+  "undampedFrom": 90,
+  "sizeMb": 60,
+  "fixes": [
+    {
+      "files": "CLOSE 45.flac",
+      "gainDb": 5
+    },
+    {
+      "files": "CLOSE 60.flac",
+      "gainDb": 10
+    },
+    {
+      "files": "CLOSE 66.flac",
+      "gainDb": 14
+    },
+    {
+      "files": "CLOSE 72.flac",
+      "gainDb": 5
+    }
+  ]
+}

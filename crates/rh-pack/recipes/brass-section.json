@@ -1,0 +1,78 @@
+{
+  "id": "brass-section",
+  "name": "Brass section",
+  "category": "pads",
+  "blurb": "Tuba, trombones, horns and trumpets joined into one orchestral brass section: warm and hushed when played softly, bold and bright when you dig in. For film cues, big choruses and soulful swells.",
+  "author": "Sam Gossner and Simon Dalzell, Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VSCO-2-CE",
+  "credit": "Recorded by Sam Gossner and Simon Dalzell, Versilian Studios: VS Chamber Orchestra, Community Edition (CC0 1.0), http://vis.versilstudios.net/vsco-community.html",
+  "sources": [
+    {
+      "github": "sgossner/VSCO-2-CE",
+      "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+      "files": [
+        "Brass/Tuba/sus/Tuba3_sus_*_v1_rr1_Mid.wav",
+        "Brass/Tuba/sus/Tuba3_sus_*_v3_rr1_Mid.wav",
+        "Brass/Tenor Trombone/sus/tenortbn_sus_*_v1_1.wav",
+        "Brass/Tenor Trombone/sus/tenortbn_sus_*_v3_1.wav",
+        "Brass/F Horn/sus/MOHorn_sus_*_v1_1.wav",
+        "Brass/F Horn/sus/MOHorn_sus_*_v3_1.wav",
+        "Brass/Trumpet/sus/Sum_SHTrumpet_sus_*_v1_rr1.wav",
+        "Brass/Trumpet/sus/Sum_SHTrumpet_sus_*_v3_rr1.wav"
+      ]
+    }
+  ],
+  "leaveOut": ["MOHorn_sus_G1", "MOHorn_sus_A0", "MOHorn_sus_D4", "MOHorn_sus_F4", "Tuba3_sus_D3", "Tuba3_sus_F0", "tenortbn_sus_A#0", "tenortbn_sus_C#1"],
+  "maps": [
+    {
+      "files": "Tuba/sus/Tuba3_sus_(?<note>[A-G]#?\\d)_(?<layer>v1|v3)_rr1_Mid\\.wav$",
+      "layers": ["v1", "v3"],
+      "splits": [74],
+      "octave": 1,
+      "keys": [34, 53]
+    },
+    {
+      "files": "Tenor Trombone/sus/tenortbn_sus_(?<note>[A-G]#?\\d)_(?<layer>v1|v3)_1\\.wav$",
+      "layers": ["v1", "v3"],
+      "splits": [74],
+      "octave": 1,
+      "keys": [39, 65]
+    },
+    {
+      "files": "F Horn/sus/MOHorn_sus_(?<note>[A-G]#?\\d)_(?<layer>v1|v3)_1\\.wav$",
+      "layers": ["v1", "v3"],
+      "splits": [74],
+      "octave": 1,
+      "keys": [43, 60]
+    },
+    {
+      "files": "Trumpet/sus/Sum_SHTrumpet_sus_(?<note>[A-G]#?\\d)_(?<layer>v1|v3)_rr1\\.wav$",
+      "layers": ["v1", "v3"],
+      "splits": [74],
+      "octave": 1,
+      "keys": [53, 84]
+    }
+  ],
+  "sound": {
+    "even": 1,
+    "rangeDb": 17,
+    "lean": 0.4,
+    "evenTone": 0.5,
+    "saveBits": true,
+    "held": {
+      "settleSecs": 0.08,
+      "riseSecs": 0.025,
+      "calm": 0.55,
+      "width": 0.9,
+      "evenPartials": 0.6,
+      "lowCut": 0.65,
+      "loopSecs": [0.9, 4.5],
+      "fadeSecs": 0.3,
+      "sections": true
+    }
+  },
+  "releaseSecs": 0.9,
+  "keys": [33, 86],
+  "sizeMb": 40
+}
