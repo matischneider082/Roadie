@@ -25,7 +25,7 @@ export interface AudioHandlers {
   /** A new engine is listening and knows nothing yet. */
   ready(): void;
   /** `at` is when the position in `status` is due, in `AudioContext` time. */
-  tick(events: Bytes | null, status: Float64Array<ArrayBuffer> | null, at: number): void;
+  tick(events: Bytes | null, status: Float64Array<ArrayBuffer> | null, at: number, origin?: number): void;
   /** The engine is gone, with its notes and transport. Another may follow. */
   lost(): void;
   change(state: AudioState): void;
@@ -92,6 +92,9 @@ export class AudioHost {
   #module: WebAssembly.Module;
   #handlers: AudioHandlers;
   #live: Live | null = null;
+
+  /** Use the same clock for a practice backing and notes played in the worklet. */
+  get playbackContext(): AudioContext | null { return this.#live?.context ?? null; }
 
   /** A parallel output tap. Never opens an input device or disturbs the speakers. */
   captureMix() {
@@ -272,7 +275,7 @@ export class AudioHost {
 
   #tick(tick: Extract<FromEngine, { type: 'tick' }>): void {
     this.#speaker.read(this.heardNow());
-    this.#handlers.tick(tick.events, tick.status, tick.at);
+    this.#handlers.tick(tick.events, tick.status, tick.at, tick.origin);
     if (tick.status) this.send({ type: 'recycle', status: tick.status }, [tick.status.buffer]);
   }
 

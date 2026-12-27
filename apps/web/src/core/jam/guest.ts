@@ -85,6 +85,7 @@ interface Touch {
 }
 
 export class GuestStudio implements StudioShape {
+  readonly practice = null;
   readonly catalog: Catalog;
   view: SessionView;
   readonly status: EngineStatus = emptyStatus();

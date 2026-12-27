@@ -42,7 +42,7 @@ import { Ai, type AiState } from './ideas';
 import type { InstrumentState } from './instruments';
 import type { Jam } from './jam';
 import { isAtAHost, takeEntry, type Entry } from './jam/address';
-import type { Action, Catalog, EngineStatus, SessionView } from './model';
+import type { Action, Catalog, EngineCmd, EngineEvent, EngineStatus, SessionView } from './model';
 import { Playhead } from './playhead';
 import { Opening } from './opening';
 import { packMidi } from './protocol';
@@ -87,6 +87,15 @@ interface Touch {
   semis: number;
 }
 
+export interface PracticeAccess {
+  module: WebAssembly.Module;
+  startAudio(): Promise<void>;
+  context(): AudioContext | null;
+  time(): number;
+  file(id: string): Promise<string | undefined>;
+  begin(preset: string | undefined, key: ((at: number, key: number) => void) | null, lost: () => void): () => void;
+}
+
 export class Studio {
   readonly catalog: Catalog;
   view: SessionView;
@@ -105,6 +114,7 @@ export class Studio {
   heldBack: SavedSong | null = null;
 
   #module: WebAssembly.Module;
+  #practice: { key: ((at: number, key: number) => void) | null; lost: () => void; tick: number } | null = null;
   #session: SessionCore;
   #settings: string;
   #audio: AudioHost;
@@ -152,15 +162,15 @@ export class Studio {
     });
     this.#audio = new AudioHost(module, {
       ready: () => this.#engineReady(),
-      tick: (events, status) => this.#engineTick(events, status),
+      tick: (events, status, _at, origin) => this.#engineTick(events, status, origin),
       lost: () => this.#engineLost(),
       change: (audio) => {
         this.audio = audio;
         this.#changed();
       },
-      instrumentReady: (id) => this.#update((session) => session.refreshInstrument(id)),
+      instrumentReady: (id) => { if (!this.#practice) this.#update((session) => session.refreshInstrument(id)); },
       instrumentsChanged: () => this.#changed(),
-      idle: () => this.status.state === 'stopped' && this.status.voices === 0 && this.#touches.size === 0,
+      idle: () => !this.#practice && this.status.state === 'stopped' && this.status.voices === 0 && this.#touches.size === 0,
     });
     this.#midi = new MidiInputs(
       {
@@ -210,7 +220,7 @@ export class Studio {
 
   /** Guests may only edit through the host's permission checks. */
   roadie(run: number, request: string): RoadieEvent[] {
-    if (this.jam) return [];
+    if (this.jam || this.#practice) return [];
     let events: RoadieEvent[] = [];
     this.#update((session) => {
       const reply = session.roadie(run, request, this.audio.state === 'running');
@@ -228,6 +238,50 @@ export class Studio {
     } else {
       this.#dispatch(action);
     }
+  }
+
+  // A private backing never replaces the editable Session. Only this temporary, empty
+  // performance track reaches the live engine. Record, Capture and remote control stay out.
+  get practice(): PracticeAccess | null {
+    return {
+      module: this.#module,
+      startAudio: () => this.#audio.start(),
+      context: () => this.#audio.playbackContext,
+      time: () => {
+        const clock = this.#audio.heardNow();
+        return clock ? clock.context + (performance.now() - clock.now) / 1000 : 0;
+      },
+      file: id => this.#library.load(id),
+      begin: (preset, key, lost) => this.#beginPractice(preset, key, lost),
+    };
+  }
+
+  #beginPractice(preset: string | undefined, key: ((at: number, key: number) => void) | null, lost: () => void): () => void {
+    if (this.#practice || this.jam || this.view.tuner || this.status.state !== 'stopped' || this.view.recording) {
+      throw new Error('Stop playback, recording, the tuner or the live session before practising.');
+    }
+    this.stopDemo();
+    const { project, armed, input } = this.view;
+    const patch = this.catalog.patches.find(p => p.id === preset)
+      ?? project.tracks.find(t => t.id === armed)?.patch ?? this.catalog.patches[0]!;
+    const send = (commands: EngineCmd[]) => {
+      const json = new TextEncoder().encode(JSON.stringify(commands));
+      this.#audio.send({ type: 'commands', json }, [json.buffer]);
+    };
+    const run = this.#practice = { key, lost, tick: Math.round(this.status.tick) };
+    send([{ type: 'stopGroove' }, { type: 'panic' }, { type: 'load', project: {
+      tempo: project.tempo, cycle: { ...project.cycle, on: false }, timeSig: project.timeSig,
+      metronome: { ...project.metronome, on: false }, masterVolume: project.masterVolume, input, armed: key ? 1 : null,
+      tracks: [{ id: 1, events: [], patch, mix: { volume: 0.72, pan: 0, mute: false, solo: false } }],
+    } }]);
+    return () => {
+      if (this.#practice !== run) return;
+      this.#practice = null;
+      this.#touches.clear();
+      send([{ type: 'panic' }]);
+      this.#update(session => session.fullSync());
+      send([{ type: 'seek', tick: run.tick }]);
+    };
   }
 
   // ------------------------------------------------------------------ sound and guitar
@@ -441,6 +495,7 @@ export class Studio {
 
   /** `songId` is given when the action opens a song that is already saved under that id. */
   #dispatch(action: Action, songId?: string): void {
+    if (this.#practice) return;
     const replacesSong = action.type === 'newProject' || action.type === 'loadProject';
     if (replacesSong) void this.#library.flush();
     if (this.#ownNotice) this.#notify(null);
@@ -550,13 +605,27 @@ export class Studio {
     }
   }
 
-  #engineTick(events: Bytes | null, status: Float64Array | null): void {
+  #engineTick(events: Bytes | null, status: Float64Array | null, origin = 0): void {
+    if (this.#practice) {
+      if (events) {
+        const batch: EngineEvent[] = JSON.parse(new TextDecoder().decode(events));
+        for (const e of batch) {
+          if (e.type === 'performed' && e.ev.type === 'on' &&
+              (e.ev.note < 0x8000_0000 + PREVIEW_TOUCH || e.ev.note >= 0xc000_0000)) {
+            this.#practice.key?.(origin + e.time, e.ev.key);
+          }
+        }
+      }
+      if (status) readStatus(status, this.status);
+      return;
+    }
     if (events) this.#update((session) => session.events(events));
     if (status) this.#setStatus(status);
   }
 
   /** The session learns that the transport stopped, and keeps what was recorded so far. */
   #engineLost(): void {
+    this.#practice?.lost();
     const { tick } = this.status;
     if (this.view.recording) {
       const stopped = new TextEncoder().encode(JSON.stringify([{ type: 'recordStopped', tick: Math.round(tick) }]));

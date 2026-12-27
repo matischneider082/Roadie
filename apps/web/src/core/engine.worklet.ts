@@ -73,6 +73,7 @@ class EngineProcessor extends AudioWorkletProcessor {
   #eager = false;
   /** The end of the sound made so far, in context time. */
   #made = contextTime();
+  #origin: number | undefined;
   readonly #midi: MidiQueue | null;
   readonly #playMidi = (midi: number, heard: number) => {
     if (!this.#eager && Number.isFinite(heard)) this.#hearsLate(this.#core!, this.#made - heard);
@@ -107,6 +108,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     const started = clock();
     try {
       this.#made = contextTime();
+      this.#origin ??= this.#made;
       this.#midi?.drain(this.#playMidi);
       if (this.#lean && (this.#follow || contextTime() >= this.#lean.until)) this.#standUpright(core, this.#lean.bpm);
       if (this.#follow) this.#catchUp(core, this.#follow);
@@ -168,7 +170,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     const moved: Transferable[] = [];
     if (events) moved.push(events.buffer);
     if (status) moved.push(status.buffer);
-    this.#post({ type: 'tick', events, status, at }, moved);
+    this.#post({ type: 'tick', events, status, at, origin: this.#origin }, moved);
   }
 
   #events(core: Core): Bytes | null {
