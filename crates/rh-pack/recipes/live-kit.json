@@ -1,0 +1,720 @@
+{
+  "id": "live-kit",
+  "name": "Live drum kit",
+  "category": "drums",
+  "blurb": "An acoustic kit with close microphones, stereo overheads and room ambience. Light ghost notes, open cymbals and full backbeats suit a live band.",
+  "author": "Lars Muldjord, Bent Bisballe Nyeng, Jes Eiler, kinwie, FreePats and Versilian Studios",
+  "licence": "CC BY 4.0",
+  "home": "https://github.com/sfzinstruments/DrumGizmo.DRSKit",
+  "credit": "Drum samples provided by DrumGizmo.org — DRSKit by Lars Muldjord and Bent Bisballe Nyeng of DrumGizmo with Jes Eiler of DRSDrums, SFZ version by kinwie (https://github.com/sfzinstruments/DrumGizmo.DRSKit), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Microphones mixed, edited and re-encoded. Tambourine, shaker, handclaps and congas from FreePats World Percussion (https://github.com/freepats/world-percussion), CC0 1.0. Cowbell from the Versilian Community Sample Library (https://github.com/sgossner/VCSL), CC0 1.0.",
+  "sources": [
+    {
+      "github": "sfzinstruments/DrumGizmo.DRSKit",
+      "commit": "b01448990a31f722542f1812e56159a97a6a2a82",
+      "files": [
+        "DrumGizmo/DRSKit/Samples/Kdrum_without_contact/*.flac",
+        "DrumGizmo/DRSKit/Samples/Snare_rest/*.flac",
+        "DrumGizmo/DRSKit/Samples/Snare/*.flac",
+        "DrumGizmo/DRSKit/Samples/Snare_rim/*.flac",
+        "DrumGizmo/DRSKit/Samples/Tom3/*.flac",
+        "DrumGizmo/DRSKit/Samples/Hihat_closed/*.flac",
+        "DrumGizmo/DRSKit/Samples/Hihat_foot/*.flac",
+        "DrumGizmo/DRSKit/Samples/Tom2/*.flac",
+        "DrumGizmo/DRSKit/Samples/Hihat_open/*.flac",
+        "DrumGizmo/DRSKit/Samples/Tom1/*.flac",
+        "DrumGizmo/DRSKit/Samples/Crash_left_shank/*.flac",
+        "DrumGizmo/DRSKit/Samples/Ride_tip/*.flac",
+        "DrumGizmo/DRSKit/Samples/Crash_right_tip/*.flac",
+        "DrumGizmo/DRSKit/Samples/Ride_tip_bell/*.flac",
+        "DrumGizmo/DRSKit/Samples/Crash_left_tip/*.flac",
+        "DrumGizmo/DRSKit/Samples/Crash_right_shank/*.flac",
+        "DrumGizmo/DRSKit/Samples/Ride_shank/*.flac"
+      ]
+    },
+    {
+      "github": "freepats/world-percussion",
+      "commit": "e54eb2912a0d6d4444ab205d52f778e27da0fc96",
+      "files": [
+        "samples/Tambourine/0*.flac",
+        "samples/EggShaker/soft_0*.wav",
+        "samples/HandClap/01_*.flac",
+        "samples/LowConga/*.flac",
+        "samples/HighConga/*.flac",
+        "samples/MutedConga/*.flac"
+      ]
+    },
+    {
+      "github": "sgossner/VCSL",
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "files": "Idiophones/Struck Idiophones/Cowbells/Cowbell1_Hit_v*_rr1_Mid.wav"
+    }
+  ],
+  "maps": [
+    {
+      "files": "Kdrum_without_contact/(?<layer>1|5|9|13|17|21)-(?<drum>Kdrum_without_contact)-OHL\\.flac$",
+      "layers": ["1", "5", "9", "13", "17", "21"],
+      "drums": { "Kdrum_without_contact": 36 },
+      "mix": {
+        "loudness": [-47, -25.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Kdrum_front.flac"], "pan": 0, "gainDb": -5, "laterMs": 3.76 },
+          { "swap": ["-OHL.flac", "-Kdrum_back.flac"], "pan": 0, "gainDb": -9, "laterMs": 0.88, "inverted": true }
+        ],
+        "longestSecs": 1.2
+      }
+    },
+    {
+      "files": "Kdrum_without_contact/(?<layer>3|7|11|15|19|23)-(?<drum>Kdrum_without_contact)-OHL\\.flac$",
+      "layers": ["3", "7", "11", "15", "19", "23"],
+      "drums": { "Kdrum_without_contact": 36 },
+      "mix": {
+        "loudness": [-47, -25.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Kdrum_front.flac"], "pan": 0, "gainDb": -5, "laterMs": 3.76 },
+          { "swap": ["-OHL.flac", "-Kdrum_back.flac"], "pan": 0, "gainDb": -9, "laterMs": 0.88, "inverted": true }
+        ],
+        "longestSecs": 1.2
+      }
+    },
+    {
+      "files": "Kdrum_without_contact/(?<layer>4|8|12|16|20|24)-(?<drum>Kdrum_without_contact)-OHL\\.flac$",
+      "layers": ["4", "8", "12", "16", "20", "24"],
+      "drums": { "Kdrum_without_contact": 36 },
+      "mix": {
+        "loudness": [-47, -25.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Kdrum_front.flac"], "pan": 0, "gainDb": -5, "laterMs": 3.76 },
+          { "swap": ["-OHL.flac", "-Kdrum_back.flac"], "pan": 0, "gainDb": -9, "laterMs": 0.88, "inverted": true }
+        ],
+        "longestSecs": 1.2
+      }
+    },
+    {
+      "files": "Snare_rest/(?<layer>1|3|5|7)-(?<drum>Snare_rest)-OHL\\.flac$",
+      "layers": ["1", "3", "5", "7"],
+      "drums": { "Snare_rest": 37 },
+      "mix": {
+        "loudness": [-54, -32],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Snare_top.flac"], "pan": -0.08, "gainDb": 1, "laterMs": 3.06 },
+          { "swap": ["-OHL.flac", "-Snare_bottom.flac"], "pan": -0.08, "gainDb": -4, "laterMs": 2.61, "inverted": true }
+        ],
+        "longestSecs": 0.9
+      }
+    },
+    {
+      "files": "Snare_rest/(?<layer>2|4|6|9)-(?<drum>Snare_rest)-OHL\\.flac$",
+      "layers": ["2", "4", "6", "9"],
+      "drums": { "Snare_rest": 37 },
+      "mix": {
+        "loudness": [-54, -32],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Snare_top.flac"], "pan": -0.08, "gainDb": 1, "laterMs": 3.06 },
+          { "swap": ["-OHL.flac", "-Snare_bottom.flac"], "pan": -0.08, "gainDb": -4, "laterMs": 2.61, "inverted": true }
+        ],
+        "longestSecs": 0.9
+      }
+    },
+    {
+      "files": "Snare/(?<layer>2|8|15|23|26|31|38|44)-(?<drum>Snare)-OHL\\.flac$",
+      "layers": ["2", "8", "15", "23", "26", "31", "38", "44"],
+      "drums": { "Snare": 38 },
+      "mix": {
+        "loudness": [-53, -28.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Snare_top.flac"], "pan": -0.08, "gainDb": 1, "laterMs": 3.06 },
+          { "swap": ["-OHL.flac", "-Snare_bottom.flac"], "pan": -0.08, "gainDb": -4, "laterMs": 2.61, "inverted": true }
+        ],
+        "longestSecs": 1.4
+      }
+    },
+    {
+      "files": "Snare/(?<layer>4|10|18|24|28|33|40|46)-(?<drum>Snare)-OHL\\.flac$",
+      "layers": ["4", "10", "18", "24", "28", "33", "40", "46"],
+      "drums": { "Snare": 38 },
+      "mix": {
+        "loudness": [-53, -28.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Snare_top.flac"], "pan": -0.08, "gainDb": 1, "laterMs": 3.06 },
+          { "swap": ["-OHL.flac", "-Snare_bottom.flac"], "pan": -0.08, "gainDb": -4, "laterMs": 2.61, "inverted": true }
+        ],
+        "longestSecs": 1.4
+      }
+    },
+    {
+      "files": "Snare/(?<layer>6|12|21|25|29|35|42|48)-(?<drum>Snare)-OHL\\.flac$",
+      "layers": ["6", "12", "21", "25", "29", "35", "42", "48"],
+      "drums": { "Snare": 38 },
+      "mix": {
+        "loudness": [-53, -28.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Snare_top.flac"], "pan": -0.08, "gainDb": 1, "laterMs": 3.06 },
+          { "swap": ["-OHL.flac", "-Snare_bottom.flac"], "pan": -0.08, "gainDb": -4, "laterMs": 2.61, "inverted": true }
+        ],
+        "longestSecs": 1.4
+      }
+    },
+    {
+      "files": "Snare_rim/(?<layer>1|3|5|7|9)-(?<drum>Snare_rim)-OHL\\.flac$",
+      "layers": ["1", "3", "5", "7", "9"],
+      "drums": { "Snare_rim": 40 },
+      "mix": {
+        "loudness": [-51, -26.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Snare_top.flac"], "pan": -0.08, "gainDb": 1, "laterMs": 3.06 },
+          { "swap": ["-OHL.flac", "-Snare_bottom.flac"], "pan": -0.08, "gainDb": -4, "laterMs": 2.61, "inverted": true }
+        ],
+        "longestSecs": 1.4
+      }
+    },
+    {
+      "files": "Snare_rim/(?<layer>2|4|6|8|10)-(?<drum>Snare_rim)-OHL\\.flac$",
+      "layers": ["2", "4", "6", "8", "10"],
+      "drums": { "Snare_rim": 40 },
+      "mix": {
+        "loudness": [-51, -26.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Snare_top.flac"], "pan": -0.08, "gainDb": 1, "laterMs": 3.06 },
+          { "swap": ["-OHL.flac", "-Snare_bottom.flac"], "pan": -0.08, "gainDb": -4, "laterMs": 2.61, "inverted": true }
+        ],
+        "longestSecs": 1.4
+      }
+    },
+    {
+      "files": "Tom3/(?<layer>1|4|7|10|13|16)-(?<drum>Tom3)-OHL\\.flac$",
+      "layers": ["1", "4", "7", "10", "13", "16"],
+      "drums": { "Tom3": 41 },
+      "mix": {
+        "loudness": [-45, -23.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Tom3.flac"], "pan": 0.26, "gainDb": -5, "laterMs": 3.49 }
+        ],
+        "longestSecs": 2.2
+      }
+    },
+    {
+      "files": "Tom3/(?<layer>3|6|9|12|15|18)-(?<drum>Tom3)-OHL\\.flac$",
+      "layers": ["3", "6", "9", "12", "15", "18"],
+      "drums": { "Tom3": 41 },
+      "mix": {
+        "loudness": [-45, -23.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Tom3.flac"], "pan": 0.26, "gainDb": -5, "laterMs": 3.49 }
+        ],
+        "longestSecs": 2.2
+      }
+    },
+    {
+      "files": "Hihat_closed/(?<layer>1|4|7|10|13|16)-(?<drum>Hihat_closed)-OHL\\.flac$",
+      "layers": ["1", "4", "7", "10", "13", "16"],
+      "drums": { "Hihat_closed": 42 },
+      "mix": {
+        "loudness": [-59, -36],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Hihat.flac"], "pan": -0.34, "gainDb": -8, "laterMs": 1.18, "inverted": true }
+        ],
+        "longestSecs": 0.7,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ],
+        "crestDb": 12
+      }
+    },
+    {
+      "files": "Hihat_closed/(?<layer>2|5|8|11|14|17)-(?<drum>Hihat_closed)-OHL\\.flac$",
+      "layers": ["2", "5", "8", "11", "14", "17"],
+      "drums": { "Hihat_closed": 42 },
+      "mix": {
+        "loudness": [-59, -36],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Hihat.flac"], "pan": -0.34, "gainDb": -8, "laterMs": 1.18, "inverted": true }
+        ],
+        "longestSecs": 0.7,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ],
+        "crestDb": 12
+      }
+    },
+    {
+      "files": "Hihat_closed/(?<layer>3|6|9|12|15|18)-(?<drum>Hihat_closed)-OHL\\.flac$",
+      "layers": ["3", "6", "9", "12", "15", "18"],
+      "drums": { "Hihat_closed": 42 },
+      "mix": {
+        "loudness": [-59, -36],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Hihat.flac"], "pan": -0.34, "gainDb": -8, "laterMs": 1.18, "inverted": true }
+        ],
+        "longestSecs": 0.7,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ],
+        "crestDb": 12
+      }
+    },
+    {
+      "files": "Hihat_foot/(?<layer>2|3|5|7|8)-(?<drum>Hihat_foot)-OHL\\.flac$",
+      "layers": ["2", "3", "5", "7", "8"],
+      "drums": { "Hihat_foot": 44 },
+      "mix": {
+        "loudness": [-57, -38],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Hihat.flac"], "pan": -0.34, "gainDb": -8, "laterMs": 1.18, "inverted": true }
+        ],
+        "longestSecs": 1.6,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ]
+      }
+    },
+    {
+      "files": "Tom2/(?<layer>1|4|7|10|13|16)-(?<drum>Tom2)-OHL\\.flac$",
+      "layers": ["1", "4", "7", "10", "13", "16"],
+      "drums": { "Tom2": 45 },
+      "mix": {
+        "loudness": [-45, -23.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Tom2.flac"], "pan": 0.1, "gainDb": -5, "laterMs": 5.78, "inverted": true }
+        ],
+        "longestSecs": 2.0
+      }
+    },
+    {
+      "files": "Tom2/(?<layer>3|6|9|12|15|18)-(?<drum>Tom2)-OHL\\.flac$",
+      "layers": ["3", "6", "9", "12", "15", "18"],
+      "drums": { "Tom2": 45 },
+      "mix": {
+        "loudness": [-45, -23.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Tom2.flac"], "pan": 0.1, "gainDb": -5, "laterMs": 5.78, "inverted": true }
+        ],
+        "longestSecs": 2.0
+      }
+    },
+    {
+      "files": "Hihat_open/(?<layer>1|3|6|9|12)-(?<drum>Hihat_open)-OHL\\.flac$",
+      "layers": ["1", "3", "6", "9", "12"],
+      "drums": { "Hihat_open": 46 },
+      "mix": {
+        "loudness": [-51, -27.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Hihat.flac"], "pan": -0.34, "gainDb": -8, "laterMs": 1.18, "inverted": true }
+        ],
+        "longestSecs": 2.5,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ]
+      }
+    },
+    {
+      "files": "Hihat_open/(?<layer>2|5|8|11|14)-(?<drum>Hihat_open)-OHL\\.flac$",
+      "layers": ["2", "5", "8", "11", "14"],
+      "drums": { "Hihat_open": 46 },
+      "mix": {
+        "loudness": [-51, -27.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Hihat.flac"], "pan": -0.34, "gainDb": -8, "laterMs": 1.18, "inverted": true }
+        ],
+        "longestSecs": 2.5,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ]
+      }
+    },
+    {
+      "files": "Tom1/(?<layer>2|6|10|14|18|22)-(?<drum>Tom1)-OHL\\.flac$",
+      "layers": ["2", "6", "10", "14", "18", "22"],
+      "drums": { "Tom1": 47 },
+      "mix": {
+        "loudness": [-45, -23.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Tom1.flac"], "pan": -0.19, "gainDb": -2, "laterMs": 4.83, "inverted": true }
+        ],
+        "longestSecs": 1.8,
+        "semitones": -2
+      }
+    },
+    {
+      "files": "Tom1/(?<layer>4|8|12|16|20|24)-(?<drum>Tom1)-OHL\\.flac$",
+      "layers": ["4", "8", "12", "16", "20", "24"],
+      "drums": { "Tom1": 47 },
+      "mix": {
+        "loudness": [-45, -23.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Tom1.flac"], "pan": -0.19, "gainDb": -2, "laterMs": 4.83, "inverted": true }
+        ],
+        "longestSecs": 1.8,
+        "semitones": -2
+      }
+    },
+    {
+      "files": "Tom1/(?<layer>2|6|10|14|18|22)-(?<drum>Tom1)-OHL\\.flac$",
+      "layers": ["2", "6", "10", "14", "18", "22"],
+      "drums": { "Tom1": 48 },
+      "mix": {
+        "loudness": [-45, -23.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Tom1.flac"], "pan": -0.19, "gainDb": -2, "laterMs": 4.83, "inverted": true }
+        ],
+        "longestSecs": 1.6
+      }
+    },
+    {
+      "files": "Tom1/(?<layer>4|8|12|16|20|24)-(?<drum>Tom1)-OHL\\.flac$",
+      "layers": ["4", "8", "12", "16", "20", "24"],
+      "drums": { "Tom1": 48 },
+      "mix": {
+        "loudness": [-45, -23.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Tom1.flac"], "pan": -0.19, "gainDb": -2, "laterMs": 4.83, "inverted": true }
+        ],
+        "longestSecs": 1.6
+      }
+    },
+    {
+      "files": "Crash_left_shank/(?<layer>1|4|7|9)-(?<drum>Crash_left_shank)-OHL\\.flac$",
+      "layers": ["1", "4", "7", "9"],
+      "drums": { "Crash_left_shank": 49 },
+      "mix": {
+        "loudness": [-44.5, -23.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 }
+        ],
+        "longestSecs": 4.5,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ]
+      }
+    },
+    {
+      "files": "Crash_left_shank/(?<layer>3|6|8|11)-(?<drum>Crash_left_shank)-OHL\\.flac$",
+      "layers": ["3", "6", "8", "11"],
+      "drums": { "Crash_left_shank": 49 },
+      "mix": {
+        "loudness": [-44.5, -23.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 }
+        ],
+        "longestSecs": 4.5,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ]
+      }
+    },
+    {
+      "files": "Ride_tip/(?<layer>1|3|5|7|10)-(?<drum>Ride_tip)-OHL\\.flac$",
+      "layers": ["1", "3", "5", "7", "10"],
+      "drums": { "Ride_tip": 51 },
+      "mix": {
+        "loudness": [-49.5, -31.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Ride.flac"], "pan": 0.32, "gainDb": -8, "laterMs": 2.47 }
+        ],
+        "longestSecs": 3.5,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ]
+      }
+    },
+    {
+      "files": "Crash_right_tip/(?<layer>2|4|6|8|9)-(?<drum>Crash_right_tip)-OHL\\.flac$",
+      "layers": ["2", "4", "6", "8", "9"],
+      "drums": { "Crash_right_tip": 52 },
+      "mix": {
+        "loudness": [-45, -24],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 }
+        ],
+        "longestSecs": 3,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ],
+        "semitones": -3
+      }
+    },
+    {
+      "files": "Ride_tip_bell/(?<layer>1|3|5|7|9)-(?<drum>Ride_tip_bell)-OHL\\.flac$",
+      "layers": ["1", "3", "5", "7", "9"],
+      "drums": { "Ride_tip_bell": 53 },
+      "mix": {
+        "loudness": [-48.5, -28],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Ride.flac"], "pan": 0.32, "gainDb": -8, "laterMs": 2.47 }
+        ],
+        "longestSecs": 3.0,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ]
+      }
+    },
+    {
+      "files": "Ride_tip_bell/(?<layer>2|4|6|8|10)-(?<drum>Ride_tip_bell)-OHL\\.flac$",
+      "layers": ["2", "4", "6", "8", "10"],
+      "drums": { "Ride_tip_bell": 53 },
+      "mix": {
+        "loudness": [-48.5, -28],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Ride.flac"], "pan": 0.32, "gainDb": -8, "laterMs": 2.47 }
+        ],
+        "longestSecs": 3.0,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ]
+      }
+    },
+    {
+      "files": "Crash_left_tip/(?<layer>2|4|6|8|9)-(?<drum>Crash_left_tip)-OHL\\.flac$",
+      "layers": ["2", "4", "6", "8", "9"],
+      "drums": { "Crash_left_tip": 55 },
+      "mix": {
+        "loudness": [-49, -29],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 }
+        ],
+        "longestSecs": 1.4,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ],
+        "semitones": 4
+      }
+    },
+    {
+      "files": "Crash_right_shank/(?<layer>1|3|5|7|9)-(?<drum>Crash_right_shank)-OHL\\.flac$",
+      "layers": ["1", "3", "5", "7", "9"],
+      "drums": { "Crash_right_shank": 57 },
+      "mix": {
+        "loudness": [-44.5, -23.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 }
+        ],
+        "longestSecs": 4.5,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ]
+      }
+    },
+    {
+      "files": "Crash_right_shank/(?<layer>2|4|6|8|10)-(?<drum>Crash_right_shank)-OHL\\.flac$",
+      "layers": ["2", "4", "6", "8", "10"],
+      "drums": { "Crash_right_shank": 57 },
+      "mix": {
+        "loudness": [-44.5, -23.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 }
+        ],
+        "longestSecs": 4.5,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ]
+      }
+    },
+    {
+      "files": "Ride_shank/(?<layer>1|3|6|9|11)-(?<drum>Ride_shank)-OHL\\.flac$",
+      "layers": ["1", "3", "6", "9", "11"],
+      "drums": { "Ride_shank": 59 },
+      "mix": {
+        "loudness": [-49.5, -31.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Ride.flac"], "pan": 0.32, "gainDb": -8, "laterMs": 2.47 }
+        ],
+        "longestSecs": 3.5,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ]
+      }
+    },
+    {
+      "files": "Ride_shank/(?<layer>2|5|8|10|12)-(?<drum>Ride_shank)-OHL\\.flac$",
+      "layers": ["2", "5", "8", "10", "12"],
+      "drums": { "Ride_shank": 59 },
+      "mix": {
+        "loudness": [-49.5, -31.5],
+        "pan": -1,
+        "mics": [
+          { "swap": ["-OHL.flac", "-OHR.flac"], "pan": 1 },
+          { "swap": ["-OHL.flac", "-AmbL.flac"], "pan": -1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-AmbR.flac"], "pan": 1, "gainDb": -7 },
+          { "swap": ["-OHL.flac", "-Ride.flac"], "pan": 0.32, "gainDb": -8, "laterMs": 2.47 }
+        ],
+        "longestSecs": 3.5,
+        "tone": [
+          { "kind": "lowCut", "hz": 140 }
+        ]
+      }
+    },
+    {
+      "files": "(?<drum>Tambourine)/0(?<round>[5-9])\\.flac$",
+      "drums": { "Tambourine": 54 },
+      "mix": { "loudness": [-55, -34], "pan": 0.22, "tone": [{"kind": "lowCut", "hz": 600}] }
+    },
+    {
+      "files": "Cowbells/(?<drum>Cowbell1)_Hit_v(?<layer>[234])_rr1_Mid\\.wav$",
+      "layers": ["2", "3", "4"],
+      "drums": { "Cowbell1": 56 },
+      "mix": { "loudness": [-50, -31], "pan": 0.14, "tone": [{"kind": "lowCut", "hz": 180}], "longestSecs": 1.2 }
+    },
+    {
+      "files": "EggShaker/(?<drum>soft)_0(?<round>[1-4])\\.wav$",
+      "drums": { "soft": 70 },
+      "mix": { "loudness": [-53, -34], "pan": 0.25, "tone": [{"kind": "lowCut", "hz": 1200}] }
+    },
+    {
+      "files": "(?<drum>HandClap)/01_0(?<round>[23567])\\.flac$",
+      "drums": { "HandClap": 39 },
+      "mix": { "loudness": [-50, -30], "crestDb": 15 }
+    },
+    {
+      "files": "(?<drum>MutedConga)/High_v2_01_0(?<round>[12])\\.flac$",
+      "drums": { "MutedConga": 62 },
+      "mix": { "loudness": [-49, -29], "pan": -0.1 }
+    },
+    {
+      "files": "(?<drum>HighConga)/v(?<layer>[23])_01_0(?<round>[12])\\.flac$",
+      "layers": ["2", "3"],
+      "drums": { "HighConga": 63 },
+      "mix": { "loudness": [-48, -28], "pan": -0.15 }
+    },
+    {
+      "files": "(?<drum>LowConga)/v(?<layer>[34])_01_0(?<round>[12])\\.flac$",
+      "layers": ["3", "4"],
+      "drums": { "LowConga": 64 },
+      "mix": { "loudness": [-46, -26], "pan": 0.2 }
+    }
+  ],
+  "sound": {
+    "longestSecs": 5,
+    "saveBits": true
+  },
+  "chokes": [[42, 44, 46]],
+  "sizeMb": 52
+}

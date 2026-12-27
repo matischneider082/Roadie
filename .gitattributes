@@ -26,3 +26,5 @@
 # Not counted as code of ours, and folded up when somebody looks at a change.
 Cargo.lock linguist-generated=true
 package-lock.json linguist-generated=true
+# Made by npm run theme.
+apps/web/src/design/theme/roadie.css linguist-generated=true

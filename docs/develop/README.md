@@ -21,6 +21,7 @@ Roadie is one core in Rust with two apps around it: a desktop app and a browser 
 
 - [Interface rules](interface.md): how both apps behave, and the words they use
 - [The look](look.md): colours, type, sizes and how each part is drawn
+- [The design system](design-system.md): the theme and the parts that the website and the amps and guitars are built from
 - [MIDI guitars, MPE and Jamstik Core](jamstik-core.md): empirical MIDI measurements, polyphonic aftertouch and MPE handling
 - [The sound designer and AI apps](sound-designer.md): how language models reach a sound, and what they cannot reach
 - [Subscription bridge, AG-UI and MCP Apps cards](subscription-bridge.md): local CLI sign-in, Keychain API vault, browser AES-256-GCM vault and interactive cards

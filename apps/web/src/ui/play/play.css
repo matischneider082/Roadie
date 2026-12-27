@@ -143,7 +143,8 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 32px;
+  /* Tighter 16px gap leaves room for pinned-share without clipping tips or artist names. */
+  gap: 16px;
   height: 56px;
   /* Whisper-thin walnut-console seam separating the pinned song bar from the sound header. */
   box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--walnut-edge) 40%, var(--hair));
@@ -210,7 +211,8 @@
   flex: none;
 }
 .pinned > .button + .button {
-  margin-left: -20px;
+  /* Keep an 8px clearance between adjacent action buttons alongside the 16px row gap. */
+  margin-left: -8px;
 }
 .sound[data-pinned] {
   --size-name: 76px;
@@ -810,6 +812,10 @@
     gap: 16px;
     height: var(--tap);
   }
+  /* Hide secondary tone export on narrower viewports so tips and artist names stay whole. */
+  .pinned-share {
+    display: none;
+  }
   .pinned p {
     font-size: 16px;
     line-height: 1.2;
@@ -866,6 +872,10 @@
   }
   .pinned p + .button {
     margin-left: auto;
+  }
+  /* Hide secondary tone export beside AskPanel to preserve artist text width. */
+  .pinned-share {
+    display: none;
   }
   .sound-blurb:has(+ .sound-hint) {
     display: none;

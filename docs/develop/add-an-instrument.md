@@ -31,7 +31,7 @@ TS_RS_EXPORT_DIR="$PWD/apps/web/src/core/types" cargo test -p rh-model --feature
 
 - **Allocate in `new`**, and nowhere else. Everything after construction runs on the real-time audio thread.
 - **Follow the pitch it is given.** `VoiceMods` provides the pitch at the start and end of each block, with bends and glide already folded in. Interpolate smoothly between them.
-- **Honour the macros and expression.** Tone, Sustain and per-note expression reach the voice; the pedalboard (`Leveler`, `Dirt`, `Amp`, `Motion`, `Echo`, `Space`) runs after it.
+- **Honour Tone, Sustain and per-note expression.** `VoiceMods` gives you `expr` and `expr_end` at the start and end of each block, with the patch's expression depth already applied. Use `VoiceMods::expr_at` with the fraction of the block played to shape timbre. It returns a value from 0 to 1, with 1 leaving the original tone unchanged. The bank already applies expression to gain. The pedalboard (`Leveler`, `Dirt`, `Amp`, `Motion`, `Echo`, `Space`) runs after the voice.
 - **Vary subtly.** `seed` differs per note so repeated notes never sound identical.
 - **Fall silent cleanly**, and report when finished so the voice slot can be reused.
 

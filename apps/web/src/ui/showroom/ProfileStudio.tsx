@@ -16,6 +16,8 @@ import {
 } from '../../core/measureProfile';
 import type { Patch } from '../../core/model';
 import { AMPS, AMP_MODS, CABS, COMPS, DIRTS, ECHOES, kindOf, MICS, PICKUPS, SPACES } from '../board/kinds';
+import { inWords, SpecList, ToneBars } from '../../design/gear/facts';
+import { Room } from '../../design/Room';
 import { Button, Field } from '../controls';
 import { SHOWCASE_MODELS } from './geometry';
 import { GUITARS } from './guitars';
@@ -36,7 +38,7 @@ function Readout({ profile }: { profile: SoundProfile }) {
   // Display levels at the same precision in single and grouped readings.
   const db = (value: number) => value.toFixed(1);
   return (
-    <>
+    <Room on="stage">
       <div className="showroom-price">
         <strong>{profile.name}</strong>
         <code title={configHash}>{configHash.slice(0, 19)}…</code>
@@ -45,92 +47,40 @@ function Readout({ profile }: { profile: SoundProfile }) {
         <p>Imported sound · no audio measurements</p>
       ) : (
         <>
-          <dl className="profile-metrics">
-            <div>
-              <dt>Centroid</dt>
-              <dd>{Math.round(m.centroidHz)} Hz</dd>
-            </div>
-            <div>
-              <dt>T60 sustain</dt>
-              <dd>{m.decayT60Secs ? m.decayT60Secs.toFixed(2) + ' s' : 'No measurable decay'}</dd>
-            </div>
-            <div>
-              <dt>Attack</dt>
-              <dd>{m.attackMs.toFixed(2)} ms</dd>
-            </div>
-            <div>
-              <dt>Peak / RMS</dt>
-              <dd>
-                {db(m.peakDbfs)} / {db(m.rmsDbfs)} dBFS
-              </dd>
-            </div>
-            <div>
-              <dt>Low / Mid / High</dt>
-              <dd>{[m.lowDb, m.midDb, m.highDb].map(db).join(' / ')} dB</dd>
-            </div>
-            <div>
-              <dt>Fundamental</dt>
-              <dd>
-                {m.fundamentalHz
-                  ? m.nearestNote +
-                    ' · ' +
-                    m.fundamentalHz.toFixed(1) +
-                    ' Hz · ' +
-                    (m.centsOff > 0 ? '+' : '') +
-                    m.centsOff.toFixed(1) +
-                    ' cents'
-                  : 'No stable pitch'}
-              </dd>
-            </div>
-          </dl>
-          <div className="showroom-stats" role="group" aria-label="Measured tone">
-            {Object.entries(profile.stats).map(([key, value]) => (
-              <div key={key}>
-                <span>{key[0]!.toUpperCase() + key.slice(1)}</span>
-                <span className="showroom-bar" aria-hidden="true">
-                  <i style={{ transform: 'scaleX(' + value / 100 + ')' }} />
-                </span>
-                <strong>{value}</strong>
-              </div>
-            ))}
-          </div>
+          <SpecList
+            label="Measurements"
+            rows={[
+              ['Centroid', `${Math.round(m.centroidHz)} Hz`],
+              ['T60 sustain', m.decayT60Secs ? `${m.decayT60Secs.toFixed(2)} s` : 'No measurable decay'],
+              ['Attack', `${m.attackMs.toFixed(2)} ms`],
+              ['Peak / RMS', `${db(m.peakDbfs)} / ${db(m.rmsDbfs)} dBFS`],
+              ['Low / Mid / High', `${[m.lowDb, m.midDb, m.highDb].map(db).join(' / ')} dB`],
+              [
+                'Fundamental',
+                m.fundamentalHz
+                  ? `${m.nearestNote} · ${m.fundamentalHz.toFixed(1)} Hz · ${m.centsOff > 0 ? '+' : ''}${m.centsOff.toFixed(1)} cents`
+                  : 'No stable pitch',
+              ],
+            ]}
+          />
+          <ToneBars label="Measured tone" stats={Object.entries(profile.stats).map(([key, value]) => [inWords(key), value])} />
           <section className="profile-rig" aria-label="Matched Studio Rig">
             <h3>Matched Studio Rig</h3>
             <p>{rig.rationale}</p>
-            <dl>
-              <div>
-                <dt>Pickup</dt>
-                <dd>{kindOf(PICKUPS, rig.pickup).name}</dd>
-              </div>
-              <div>
-                <dt>Head</dt>
-                <dd>
-                  {kindOf(AMPS, rig.amp).name} · {kindOf(AMP_MODS, rig.ampMod).name}
-                </dd>
-              </div>
-              <div>
-                <dt>Cab / mic</dt>
-                <dd>
-                  {kindOf(CABS, rig.cab).name} · {kindOf(MICS, rig.mic).name}
-                </dd>
-              </div>
-              <div>
-                <dt>Drive / comp</dt>
-                <dd>
-                  {kindOf(DIRTS, rig.dirt).name} · {kindOf(COMPS, rig.comp).name}
-                </dd>
-              </div>
-              <div>
-                <dt>Echo / space</dt>
-                <dd>
-                  {kindOf(ECHOES, rig.echoKind).name} · {kindOf(SPACES, rig.spaceKind).name}
-                </dd>
-              </div>
-            </dl>
+            <SpecList
+              label="Rig"
+              rows={[
+                ['Pickup', kindOf(PICKUPS, rig.pickup).name],
+                ['Head', `${kindOf(AMPS, rig.amp).name} · ${kindOf(AMP_MODS, rig.ampMod).name}`],
+                ['Cab / mic', `${kindOf(CABS, rig.cab).name} · ${kindOf(MICS, rig.mic).name}`],
+                ['Drive / comp', `${kindOf(DIRTS, rig.dirt).name} · ${kindOf(COMPS, rig.comp).name}`],
+                ['Echo / space', `${kindOf(ECHOES, rig.echoKind).name} · ${kindOf(SPACES, rig.spaceKind).name}`],
+              ]}
+            />
           </section>
         </>
       )}
-    </>
+    </Room>
   );
 }
 

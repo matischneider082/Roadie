@@ -106,9 +106,9 @@ fn guess(words: &str) -> Category {
         Category::Bass
     } else if named(&["guitar", "ukulele", "harp", "banjo", "mandolin"]) {
         Category::Guitar
-    } else if named(&["string", "choir", "pad", "ensemble", "voice"]) {
+    } else if named(&["string", "choir", "pad", "ensemble", "voice", "brass"]) {
         Category::Pads
-    } else if named(&["organ", "harmonium"]) {
+    } else if named(&["organ", "harmonium", "accordion"]) {
         Category::Organ
     } else if named(&[
         "flute",
@@ -131,12 +131,27 @@ fn guess(words: &str) -> Category {
     }
 }
 
+// Pick a modelled keyboard stand-in matching the recorded instrument's timbre before its pack loads.
 fn keys(named: &dyn Fn(&[&str]) -> bool, soft: f32, wanted: &SampledParams) -> VoiceParams {
+    // A padded mallet needs a low, short ring without the beats of detuned piano strings.
+    if named(&["timpani", "kettle"]) {
+        return VoiceParams::Grand(GrandParams {
+            felt: 1.0,
+            noise: 0.25,
+            shimmer: 0.0,
+            width: 0.2,
+            decay_secs: 2.4,
+        });
+    }
+
+    // Classify electric reed, tine, and struck-bar instruments to choose electric vs grand synthesis.
     let reed = named(&["reed"]);
     let tine = named(&["tine", "electric", "suitcase", "stage", "e-piano", "ep-"]);
     let bell = named(&[
         "celesta",
         "vibraphone",
+        "marimba",
+        "xylophone",
         "glocken",
         "music box",
         "bell",
@@ -152,7 +167,10 @@ fn keys(named: &dyn Fn(&[&str]) -> bool, soft: f32, wanted: &SampledParams) -> V
             ..ElectricParams::default()
         })
     } else {
-        let felt: f32 = if named(&["felt", "upright", "soft"]) {
+        // Harpsichord uses minimal hammer felt so the modelled stand-in stays crisp and bright.
+        let felt: f32 = if named(&["harpsichord"]) {
+            0.05
+        } else if named(&["felt", "upright", "soft"]) {
             0.7
         } else {
             0.35
@@ -165,9 +183,12 @@ fn keys(named: &dyn Fn(&[&str]) -> bool, soft: f32, wanted: &SampledParams) -> V
     }
 }
 
+// Pick an acoustic nylon, acoustic steel, or electric guitar stand-in before the pack loads.
 fn guitar(named: &dyn Fn(&[&str]) -> bool, soft: f32) -> VoiceParams {
     let nylon = named(&["nylon", "classical", "spanish", "ukulele", "harp"]);
-    let electric = named(&["electric", "clean", "jazz", "hollow"]);
+    // Explicit acoustic/archtop labels prevent words like "jazz" in a blurb from picking an electric voice.
+    let acoustic = named(&["acoustic", "archtop", "steel-string"]);
+    let electric = !acoustic && named(&["electric", "clean", "jazz", "hollow", "solidbody"]);
     VoiceParams::Plucked(PluckedParams {
         material: if nylon {
             StringMaterial::Nylon
@@ -186,8 +207,10 @@ fn guitar(named: &dyn Fn(&[&str]) -> bool, soft: f32) -> VoiceParams {
 mod tests {
     use super::*;
 
+    // Check both catalogued and unfamiliar names so the fallback still fits without a pack.
     #[test]
     fn unknown_names_still_find_a_fitting_voice() {
+        // Use the normal lookup so the tests exercise classification alongside voicing.
         let voice = |id: &str| {
             stand_in(&SampledParams {
                 instrument: id.into(),
@@ -212,6 +235,23 @@ mod tests {
         assert!(matches!(voice("string-ensemble"), VoiceParams::Synth(p) if p.attack_ms > 50.0));
         assert!(matches!(voice("alto-flute"), VoiceParams::Synth(p) if p.shape < 0.3));
         assert!(matches!(voice("brush-kit"), VoiceParams::Drums(p) if p.kit == Kit::Brushes));
+        assert!(matches!(voice("accordion"), VoiceParams::Organ(_)));
+        assert!(matches!(voice("brass-section"), VoiceParams::Synth(p) if p.attack_ms > 50.0));
+        assert!(matches!(voice("concert-choir"), VoiceParams::Synth(p) if p.shape < 0.5));
+        assert!(matches!(voice("marimba"), VoiceParams::Electric(p) if p.bell > 0.6));
+        // A kettle drum should have a muted strike and stop ringing well before a grand.
+        for id in ["timpani", "kettle"] {
+            assert!(matches!(
+                voice(id),
+                VoiceParams::Grand(p) if p.felt == 1.0 && p.shimmer == 0.0 && p.decay_secs < 3.0
+            ));
+        }
+        assert!(matches!(voice("harpsichord"), VoiceParams::Grand(p) if p.felt < 0.2));
+        // Acoustic archtop mentioning "jazz" in its blurb must still stand in with an acoustic body.
+        assert!(matches!(
+            voice("archtop-guitar"),
+            VoiceParams::Plucked(p) if p.material == StringMaterial::Steel && p.body >= 0.5
+        ));
         assert!(matches!(voice(""), VoiceParams::Grand(_)));
     }
 }

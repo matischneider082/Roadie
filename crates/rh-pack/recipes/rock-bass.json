@@ -1,0 +1,53 @@
+{
+  "id": "rock-bass",
+  "name": "Extended-range rock bass",
+  "category": "bass",
+  "blurb": "A five-string roundwound electric bass down to low B: punchy, tight and full of growl. For rock, metal, modern R&B and heavy low-end grooves.",
+  "author": "Karoryfer Samples",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses",
+  "credit": "Karoryfer Samples, Black And Blue Basses (CC0 1.0), https://github.com/sfzinstruments/karoryfer.black-and-blue-basses",
+  "sources": [
+    {
+      "github": "sfzinstruments/karoryfer.black-and-blue-basses",
+      "commit": "6e7d674cdb41be7a54dbccb15472401ad01099b9",
+      "files": [
+        "Samples/darkblack/reg/darkblack_*_rr1.wav",
+        "Samples/darkblack/reg/darkblack_*_rr2.wav",
+        "Samples/darkblack/rel/darkblack_*_rel_rr1.wav"
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "reg/darkblack_(?<note>[a-g]b?\\d)_(?<layer>p|mp|mf|f)_rr(?<round>[12])\\.wav$",
+      "layers": ["p", "mp", "mf", "f"],
+      "splits": [36, 68, 100],
+      "octave": -1,
+      "every": 2
+    },
+    {
+      "files": "rel/darkblack_(?<note>[a-g]b?\\d)_rel_rr1\\.wav$",
+      "part": "release",
+      "octave": -1,
+      "every": 3,
+      "gainDb": -14
+    }
+  ],
+  "sound": {
+    "channels": "mono",
+    "longestSecs": 10,
+    "quietBelow": true,
+    "attackDb": 24,
+    "faded": true,
+    "even": 0.95,
+    "lean": 0,
+    "rangeDb": 13,
+    "evenTone": 0.75,
+    "evenRing": 0.75,
+    "saveBits": true
+  },
+  "releaseSecs": 0.22,
+  "keys": [23, 66],
+  "sizeMb": 35
+}

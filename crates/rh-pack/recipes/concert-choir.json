@@ -1,0 +1,437 @@
+{
+  "id": "concert-choir",
+  "name": "Concert choir",
+  "category": "pads",
+  "blurb": "Real soprano, alto, tenor and bass singers joined into one seamless vowel choir. For hymns, film scores and lush ambient pads.",
+  "author": "J. Wilkins, P. Seetharaman, A. Wahl, B. Pardo (VocalSet) and epic-choir",
+  "licence": "CC BY 4.0",
+  "home": "https://github.com/thepok/epic-choir",
+  "credit": "SATB choir derived from VocalSet by J. Wilkins, P. Seetharaman, A. Wahl & B. Pardo (https://doi.org/10.5281/zenodo.1442513) and epic-choir (https://github.com/thepok/epic-choir), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), looped and edited.",
+  "sources": [
+    {
+      "zip": "https://github.com/thepok/epic-choir/releases/download/v1.0/epic-choir-v1.0-B.zip",
+      "files": [
+        {
+          "path": "B_ah_mf_As2.wav",
+          "sha256": "f349ad680c7db8d1d7d1e665a3924ec275f8ffe2edef24a464f5cf91e26eff40"
+        },
+        {
+          "path": "B_ah_mf_As3.wav",
+          "sha256": "febfe1ee6916414cab471300fbb74bb5a6225d839cff535a9dc48df1650d4704"
+        },
+        {
+          "path": "B_ah_mf_C3.wav",
+          "sha256": "f32b6c596125d8f617a65d7c5f0abc5e50adc490bbcc6d620cb1ac6822d2ee8f"
+        },
+        {
+          "path": "B_ah_mf_C4.wav",
+          "sha256": "246386d62070d55769444b9e59368bf055dd9d1a08f1eb570dddc7f9fb2e63fe"
+        },
+        {
+          "path": "B_ah_mf_D3.wav",
+          "sha256": "23cff10535f27b438bee3c72de63ba2eed62248d479e03816e679e18e3e078c1"
+        },
+        {
+          "path": "B_ah_mf_D4.wav",
+          "sha256": "970814572f69f19732d4b3ae12d1a489f5a523b127d060c5ca9568d758eed4d3"
+        },
+        {
+          "path": "B_ah_mf_E3.wav",
+          "sha256": "176264a55650cfcd843f6817834e2d5b0e06464a8dc42fbbba25e8f67224d8bf"
+        },
+        {
+          "path": "B_ah_mf_E4.wav",
+          "sha256": "e7173bb9e467af2e4185d749f79f710f4b748ab6f1b4641d8fa4987c02726725"
+        },
+        {
+          "path": "B_ah_mf_Fs3.wav",
+          "sha256": "688504cdd1a2a1c7a65241452b3eaa452093be3630fff06c80139077545b9410"
+        },
+        {
+          "path": "B_ah_mf_Gs3.wav",
+          "sha256": "bc725211c6556a2e5728656d3a65d8211713b3243d45ba19ec71e2c4c0058a18"
+        },
+        {
+          "path": "B_ah_p_As2.wav",
+          "sha256": "aadde305f17a24ad176f2956c8be3ce7adb929b445be4b8453dbb6ba4d57a8b6"
+        },
+        {
+          "path": "B_ah_p_As3.wav",
+          "sha256": "4d8c81e0730a0885c9470a5d2ceeea98fdc5471153ff8d79714a731ad12de312"
+        },
+        {
+          "path": "B_ah_p_C3.wav",
+          "sha256": "6d97ae74c8780ecc345de57451e2621c916d4d6e3bf6e19f30f0edf3a82a1f03"
+        },
+        {
+          "path": "B_ah_p_C4.wav",
+          "sha256": "169df537061794afa145c2a668674f3179ec91c3504268e81b77ebb088a9ff0b"
+        },
+        {
+          "path": "B_ah_p_D3.wav",
+          "sha256": "ee59cf07b0adf00d10feceb3607c43ef3cea4bd8ebe690446a1cddde6440fa50"
+        },
+        {
+          "path": "B_ah_p_D4.wav",
+          "sha256": "acf785cf869a7201ffecff5c86eacd00141c72dda60463c000f400eb7505970a"
+        },
+        {
+          "path": "B_ah_p_E3.wav",
+          "sha256": "e02cdd2aa7e14809f618cbf83e30968ff630d42ac345b928d2b0f2432b7fbc13"
+        },
+        {
+          "path": "B_ah_p_E4.wav",
+          "sha256": "039e7dd5ddc27b3302811a853fbdabbcc878df8c1b78601f0a85b160d72156bd"
+        },
+        {
+          "path": "B_ah_p_Fs3.wav",
+          "sha256": "cae1e5a7d6faebb8b1348d29236873a3fef53fc6a350d5aa25604f4d86d682d2"
+        },
+        {
+          "path": "B_ah_p_Gs3.wav",
+          "sha256": "a9d341b42549128737cf1f8e0624df85f584a6b801faf36d392381c881901804"
+        }
+      ]
+    },
+    {
+      "zip": "https://github.com/thepok/epic-choir/releases/download/v1.0/epic-choir-v1.0-T.zip",
+      "files": [
+        {
+          "path": "T_ah_mf_As3.wav",
+          "sha256": "e97f89aebe9f78ad59e9746dfca5b275a681191ed90b90ed2e53855b107fe355"
+        },
+        {
+          "path": "T_ah_mf_C3.wav",
+          "sha256": "3d8dcfddc08c1eccf68adf01769d7e1cbccbf8803db56340be4065b3ff30f096"
+        },
+        {
+          "path": "T_ah_mf_C4.wav",
+          "sha256": "bdcd692c2420004f72944240011ebc2925096b6b5c528af3e6e0c1fb826354df"
+        },
+        {
+          "path": "T_ah_mf_D3.wav",
+          "sha256": "4355c1f5b46ab09738ffa1ea8a0673e9787840904b23e425b5b5688f247c4f3a"
+        },
+        {
+          "path": "T_ah_mf_D4.wav",
+          "sha256": "c95374db508d8da676931eb59c6f6f2bdc34cfa1484750e4032409663e5f9f90"
+        },
+        {
+          "path": "T_ah_mf_E3.wav",
+          "sha256": "f5cab3c1a0d8eba31209644b887d3fc4eea03b063c48f71b39b678c843836d7e"
+        },
+        {
+          "path": "T_ah_mf_E4.wav",
+          "sha256": "9fba6359489e4d0f713d3519e4df97a9eba2722cadb13a7f9cb2b2b09d6ce486"
+        },
+        {
+          "path": "T_ah_mf_Fs3.wav",
+          "sha256": "0a9425b72d823a3f504ed8fe2ea85042c552daff60e02b036bbd1156a3fa7731"
+        },
+        {
+          "path": "T_ah_mf_Fs4.wav",
+          "sha256": "3a50de4d4e28ba915e145de1006ff37bcc899dc57a6086ac078b9023e0f56738"
+        },
+        {
+          "path": "T_ah_mf_Gs3.wav",
+          "sha256": "95ffb609d62eb311d6b8e086f5c41efc5af087e9ecf63a1a43a1cf780e9e856a"
+        },
+        {
+          "path": "T_ah_p_As3.wav",
+          "sha256": "cb832f3411756228d9031ea1d983faf36f677001afc4642c7f6d59220e18e321"
+        },
+        {
+          "path": "T_ah_p_C3.wav",
+          "sha256": "2fe4c60383a88a4dfc621105c1b17acf2e502a69ca6398973007e6256b23d562"
+        },
+        {
+          "path": "T_ah_p_C4.wav",
+          "sha256": "c0c92a02c6b25e63fd48e2acee339897e5dd6716d72108178c5af5d734d292cc"
+        },
+        {
+          "path": "T_ah_p_D3.wav",
+          "sha256": "68e144cc0647612dea23c71069af45ed9c5af934036b82bde82cdca93b9558b1"
+        },
+        {
+          "path": "T_ah_p_D4.wav",
+          "sha256": "66aff4e98f6370526f26dd615e6a119da5d64ee03d22dbf4578204940af5a7fa"
+        },
+        {
+          "path": "T_ah_p_E3.wav",
+          "sha256": "5434f7e716384cbd160b9135e83bf1db0272e4839ee1d693d2b0f25b0fce9063"
+        },
+        {
+          "path": "T_ah_p_E4.wav",
+          "sha256": "411c7a837419992ecb5ce00e6a6577b22c988d0fe1e3769ded784cf9b3dd3bda"
+        },
+        {
+          "path": "T_ah_p_Fs3.wav",
+          "sha256": "065ea5d81d2eb99d3b09cf89e676b044c54ba24b28be742fd8962070aecbe2f0"
+        },
+        {
+          "path": "T_ah_p_Fs4.wav",
+          "sha256": "de202f755608da37a4936e71ad6d5457fbd3332717aca4d2e1bd819f2b595d2f"
+        },
+        {
+          "path": "T_ah_p_Gs3.wav",
+          "sha256": "6b735304868f4072463ce0f842ed173cbf4e0269bfb2ccefc28d40d63dc4ead5"
+        }
+      ]
+    },
+    {
+      "zip": "https://github.com/thepok/epic-choir/releases/download/v1.0/epic-choir-v1.0-A.zip",
+      "files": [
+        {
+          "path": "A_ah_mf_As3.wav",
+          "sha256": "0001df7bf644db49136e6c9f4a635dc796420a887245793118668dfde27bfb41"
+        },
+        {
+          "path": "A_ah_mf_As4.wav",
+          "sha256": "8a352f86aa9c30435ebac40029d3f436ddbb3f81f9680397a6d2eb414ebdd884"
+        },
+        {
+          "path": "A_ah_mf_C4.wav",
+          "sha256": "75fec5c4cf01b727a723a79c50f8a6a2c504c8b64613292e39ec0868a4fbe5f2"
+        },
+        {
+          "path": "A_ah_mf_C5.wav",
+          "sha256": "8058968b4c3738fce861f98f7be19ae84f6da581f09db48904415d13b41ea827"
+        },
+        {
+          "path": "A_ah_mf_D4.wav",
+          "sha256": "b4382c7d2601ffc3567385a6ab1ded2b997415f7f8deba0ef0f0554ffad6e076"
+        },
+        {
+          "path": "A_ah_mf_D5.wav",
+          "sha256": "925408d68855fe785cbe34490f836ef66f6bbab7880ba9cededf5328eddfebbc"
+        },
+        {
+          "path": "A_ah_mf_E4.wav",
+          "sha256": "102dd85e9013f43d94b9bd85130d00b6c3ab6f9b338cd647b437e529a8361d00"
+        },
+        {
+          "path": "A_ah_mf_E5.wav",
+          "sha256": "9d6290952347f33bbf25ffc653a8e54c786a90e8869e073cce15a4ad6a99a0c5"
+        },
+        {
+          "path": "A_ah_mf_Fs4.wav",
+          "sha256": "dd2a08a8212d06d7e88a7dd0f9d6dc8f7face7bb118e02f119f133f479ce4a13"
+        },
+        {
+          "path": "A_ah_mf_Gs4.wav",
+          "sha256": "319cbbe22122d21c0e95bc0bf92580dfe9068fc3126d3e6f9f29777757ea75fa"
+        },
+        {
+          "path": "A_ah_p_As3.wav",
+          "sha256": "d77572145f3f6bd19963c38d148a0aa173faecbfc48961a6e671ddcc38e2bc98"
+        },
+        {
+          "path": "A_ah_p_As4.wav",
+          "sha256": "7941d9617a6b700ef543ae38c8c4119f6897876a98257c31d57e8e48cca87d4d"
+        },
+        {
+          "path": "A_ah_p_C4.wav",
+          "sha256": "b8eb7c03fd572d570a70dd41bb1724fb32ec799849a8d911b82268b62444774f"
+        },
+        {
+          "path": "A_ah_p_C5.wav",
+          "sha256": "d506b3f47002d190216719ff2af87f0f7c6802a9d4e3af1eab3e02af76496231"
+        },
+        {
+          "path": "A_ah_p_D4.wav",
+          "sha256": "c508686e927eaf786d1288b87d1adadc6b99e99fa5cd5bfa060846a9b289fbf6"
+        },
+        {
+          "path": "A_ah_p_D5.wav",
+          "sha256": "47a091c918161b8ce339e388ff440bd88e515dc7606470388d0239720feb1996"
+        },
+        {
+          "path": "A_ah_p_E4.wav",
+          "sha256": "12774cb9ee83abb844a57348c4c90a2e0b22e28197096881ab4857e4c890c2db"
+        },
+        {
+          "path": "A_ah_p_E5.wav",
+          "sha256": "69727d8266e3a4fb907a9791b5f54a67e5a1746e267d3f2e3832b96990a178d0"
+        },
+        {
+          "path": "A_ah_p_Fs4.wav",
+          "sha256": "3fc058653060f580c6d736993346e3aa6171bcac4b9e13bf75244fdda4a831af"
+        },
+        {
+          "path": "A_ah_p_Gs4.wav",
+          "sha256": "174bb9e0ca6d23d9d72ecf92f5da8aabd16450224e578087bd92b786d5ef83fd"
+        }
+      ]
+    },
+    {
+      "zip": "https://github.com/thepok/epic-choir/releases/download/v1.0/epic-choir-v1.0-S.zip",
+      "files": [
+        {
+          "path": "S_ah_mf_As4.wav",
+          "sha256": "5a31ad084352e5d4190fd1425a2e9add555e9dfb717dee5f261553ece85e600b"
+        },
+        {
+          "path": "S_ah_mf_C4.wav",
+          "sha256": "449f64eb982f147d904cd8006a58a2f013c2a5eb37475af7660b208833b7d27e"
+        },
+        {
+          "path": "S_ah_mf_C5.wav",
+          "sha256": "9e5bae89580a364bdeaca7b7b69cc3f470b9b2a7d1e98ce4fe2ed9f329fc2f53"
+        },
+        {
+          "path": "S_ah_mf_D4.wav",
+          "sha256": "703311b2af37f586674fdc02968848917524a523d67296f9cf73c10e3a05af32"
+        },
+        {
+          "path": "S_ah_mf_D5.wav",
+          "sha256": "004bab91275064a57be86a96ff784df94c08a05051511fdb2b27c92a16d88fb6"
+        },
+        {
+          "path": "S_ah_mf_E4.wav",
+          "sha256": "1902034b595ed121dc670237feeb92a5cf0b00d0679001dedbc8ee5666c6cf7c"
+        },
+        {
+          "path": "S_ah_mf_E5.wav",
+          "sha256": "0afa20914135112c88ddb3932a5238067fb1de08fd4cdb2112d3cb4fc0d40ee7"
+        },
+        {
+          "path": "S_ah_mf_Fs4.wav",
+          "sha256": "cec3aeb4989dc6aa951ff3170e9b8b918adb81cdcef2ed3ef6b70f4dbd9603e2"
+        },
+        {
+          "path": "S_ah_mf_Fs5.wav",
+          "sha256": "f2211102b4d1a250396335ce788b6ad7c6f959b0d2d382ffa5f66a0a7c4cb2c9"
+        },
+        {
+          "path": "S_ah_mf_Gs4.wav",
+          "sha256": "4e11bf0b1685977135a4911bb0a51b8da179a42ef250c7a7cefaaa390980dd5b"
+        },
+        {
+          "path": "S_ah_p_As4.wav",
+          "sha256": "4ec768988d2c27d8363d6b20ac87a8d45c32388cadaaf7640ae28e8f1be18e6d"
+        },
+        {
+          "path": "S_ah_p_C4.wav",
+          "sha256": "f10e88f149e2a1afbc960e9d8f320fce7e8ea4a0568722c373579ae12986a7ae"
+        },
+        {
+          "path": "S_ah_p_C5.wav",
+          "sha256": "ea6b04fcecf90f9325d00f8462edb32255258fde7c673613a13a9d7c63958b56"
+        },
+        {
+          "path": "S_ah_p_D4.wav",
+          "sha256": "b9ecdcc9f9db66ea12d204801d8222c49b83d4b34c700fea142eb51864e4b7c2"
+        },
+        {
+          "path": "S_ah_p_D5.wav",
+          "sha256": "b8204a2c6233758155dce97921cfa2a2f517186aa2ced0bd76444a1fcf050ff4"
+        },
+        {
+          "path": "S_ah_p_E4.wav",
+          "sha256": "2973a90c268f5a19cac4815a512761e5a594c591e4c6bd8e12bd7627ffae647e"
+        },
+        {
+          "path": "S_ah_p_E5.wav",
+          "sha256": "a284863d46a12b0e50ce2dc5c87b3312df5198d34e829d677af596d2c110c25d"
+        },
+        {
+          "path": "S_ah_p_Fs4.wav",
+          "sha256": "812b0b58f53b281b6f2a3dd21ff67c98ba2386deb6378c8d6810afb27f392bbc"
+        },
+        {
+          "path": "S_ah_p_Fs5.wav",
+          "sha256": "717bd8caa2bb3693cb0c5b95236dc527acfe0f7776481f7ce6768ff4ebc47e23"
+        },
+        {
+          "path": "S_ah_p_Gs4.wav",
+          "sha256": "55a0b5d9c27427da08df3ed34c328e55e6dd0cea8f2f82d4d5e9db2517c8657c"
+        }
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "^B_ah_(?<layer>p|mf)_(?<note>[A-G]s?\\d)\\.wav$",
+      "layers": [
+        "p",
+        "mf"
+      ],
+      "splits": [
+        74
+      ],
+      "keys": [
+        46,
+        56
+      ]
+    },
+    {
+      "files": "^T_ah_(?<layer>p|mf)_(?<note>[A-G]s?\\d)\\.wav$",
+      "layers": [
+        "p",
+        "mf"
+      ],
+      "splits": [
+        74
+      ],
+      "keys": [
+        50,
+        62
+      ]
+    },
+    {
+      "files": "^A_ah_(?<layer>p|mf)_(?<note>[A-G]s?\\d)\\.wav$",
+      "layers": [
+        "p",
+        "mf"
+      ],
+      "splits": [
+        74
+      ],
+      "keys": [
+        58,
+        70
+      ]
+    },
+    {
+      "files": "^S_ah_(?<layer>p|mf)_(?<note>[A-G]s?\\d)\\.wav$",
+      "layers": [
+        "p",
+        "mf"
+      ],
+      "splits": [
+        74
+      ],
+      "keys": [
+        62,
+        78
+      ]
+    }
+  ],
+  "sound": {
+    "even": 1,
+    "rangeDb": 16,
+    "lean": 0.2,
+    "evenTone": 0.5,
+    "saveBits": true,
+    "held": {
+      "settleSecs": 0.12,
+      "riseSecs": 0.04,
+      "calm": 0.75,
+      "width": 0.9,
+      "evenPartials": 0.6,
+      "lowCut": 0.65,
+      "loopSecs": [
+        1.5,
+        4.2
+      ],
+      "fadeSecs": 0.45,
+      "sections": true
+    }
+  },
+  "releaseSecs": 0.95,
+  "keys": [
+    43,
+    81
+  ],
+  "sizeMb": 28
+}

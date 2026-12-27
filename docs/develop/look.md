@@ -8,7 +8,7 @@ Both apps are drawn by these rules. What each control does and how it is worded 
 
 The window is one sheet of deep slate enamel, like the faceplate of a studio amplifier. Nothing sits inside decorative cards. Elements align to one shared left text edge by space and typography. Only music has a filled body: regions (called `blocks` in the player guide), notes and played strings. Controls are lines, words and glyphs.
 
-Tokens live in one place per app: [`apps/native/src/theme.rs`](../../apps/native/src/theme.rs) and [`apps/web/src/ui/tokens.css`](../../apps/web/src/ui/tokens.css). The public website defines its counterpart in [`site/assets/style.css`](../../site/assets/style.css).
+Tokens live in one place per app: [`apps/native/src/theme.rs`](../../apps/native/src/theme.rs) and [`apps/web/src/ui/tokens.css`](../../apps/web/src/ui/tokens.css). The website and the gear kit take theirs from [the design system](design-system.md), whose colours for the stage are the same ones.
 
 ## Rules
 

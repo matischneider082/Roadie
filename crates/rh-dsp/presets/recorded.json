@@ -176,7 +176,7 @@
     "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
     "macros": [0.68, 0.44, 0, 0.06, 0, 0.6],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.7, "expression": 0.15 },
-    "gainDb": 1.5
+    "gainDb": -0.2
   },
   {
     "id": "molasses-bass",
@@ -207,8 +207,8 @@
     "motion": "chorus",
     "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
     "macros": [0.42, 0.12, 0, 0.5, 0, 0.56],
-    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.65, "expression": 0.45 },
-    "gainDb": -2.4
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.65, "expression": 0.62 },
+    "gainDb": -3.1
   },
   {
     "id": "closing-credits",
@@ -224,7 +224,7 @@
     "motion": "chorus",
     "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
     "macros": [0.52, 0.1, 0, 0.46, 0, 0.6],
-    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.7, "expression": 0.12 },
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.7, "expression": 0.38 },
     "gainDb": -0.8
   },
   {
@@ -322,5 +322,497 @@
     "macros": [0.5, 0, 0, 0.12, 0, 0.5],
     "play": { "mono": false, "glideMs": 0, "velocityCurve": 1, "expression": 0 },
     "gainDb": 2.7
+  },
+  {
+    "id": "recital-hall-grand",
+    "name": "Recital Hall Grand",
+    "category": "keys",
+    "blurb": "Full-bodied concert grand in a wood hall, for classical pieces and big ballads.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "concert-grand", "softness": 0.04, "swell": 0, "noise": 0.4, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "optical", "spaceKind": "hall", "low": 0.04, "mid": -0.08, "midHz": 380, "high": 0.08, "squash": 0.24, "room": 0.32, "width": 0.56 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.56, 0.08, 0, 0.42, 0, 0.66],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.72, "expression": 0 },
+    "gainDb": 0.4
+  },
+  {
+    "id": "parlour-upright",
+    "name": "Parlour Upright",
+    "category": "keys",
+    "blurb": "Woody studio upright with close hammers, for indie songs and cosy chords.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "upright-piano", "softness": 0.08, "swell": 0, "noise": 0.55, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "comp": "optical", "spaceKind": "studio", "low": 0.06, "mid": 0.1, "midHz": 1100, "high": -0.06, "squash": 0.3, "room": 0.34, "width": 0.48 },
+    "motion": "vibrato",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.5, 0.18, 0.08, 0.28, 0, 0.58],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.7, "expression": 0 },
+    "gainDb": 0.5
+  },
+  {
+    "id": "baroque-parlour",
+    "name": "Baroque Parlour",
+    "category": "keys",
+    "blurb": "Crisp plucked strings with delicate jack releases, for counter-melodies and chamber pop.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "harpsichord", "softness": 0.14, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "optical", "spaceKind": "hall", "low": -0.06, "mid": -0.06, "midHz": 2400, "high": 0, "squash": 0.18, "room": 0.34, "width": 0.54 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.52, 0, 0, 0.36, 0, 0.54],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.65, "expression": 0 },
+    "gainDb": 0.8
+  },
+  {
+    "id": "rosewood-marimba",
+    "name": "Rosewood Marimba",
+    "category": "keys",
+    "blurb": "Warm rosewood bars struck with soft mallets, for pulsing arpeggios and gentle hooks.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "marimba", "softness": 0.1, "swell": 0, "noise": 0.4, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "optical", "spaceKind": "studio", "low": 0.08, "mid": -0.06, "midHz": 600, "high": 0.12, "squash": 0.24, "room": 0.32, "width": 0.58 },
+    "motion": "autoPan",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.54, 0, 0.18, 0.36, 0.12, 0.58],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.72, "expression": 0 },
+    "gainDb": -1.0
+  },
+  {
+    "id": "stone-nave-organ",
+    "name": "Stone Nave Organ",
+    "category": "organ",
+    "blurb": "Real pipes swelling in a tall stone hall, for solemn chords and dramatic builds.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "pipe-organ", "softness": 0.06, "swell": 0.08, "noise": 0.45, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "optical", "spaceKind": "hall", "low": 0.1, "mid": -0.06, "midHz": 520, "high": 0.08, "squash": 0.18, "room": 0.38, "width": 0.62 },
+    "motion": "rotary",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.54, 0.06, 0, 0.52, 0, 0.68],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.65, "expression": 0.5 },
+    "gainDb": -8.2
+  },
+  {
+    "id": "cobblestone-accordion",
+    "name": "Cobblestone Accordion",
+    "category": "organ",
+    "blurb": "Free-reed button accordion with lively bellows air, for waltzes and folk hooks.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "accordion", "softness": 0.04, "swell": 0.04, "noise": 0.55, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "comp": "optical", "spaceKind": "studio", "low": 0.04, "mid": 0.1, "midHz": 1400, "high": 0.04, "squash": 0.24, "room": 0.32, "width": 0.52 },
+    "motion": "vibrato",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.52, 0.14, 0, 0.3, 0, 0.55],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.68, "expression": 0.55 },
+    "gainDb": -5.7
+  },
+  {
+    "id": "sunlit-solidbody",
+    "name": "Sunlit Solidbody",
+    "category": "guitar",
+    "blurb": "Bright bridge-pickup electric guitar through a clean combo and spring reverb.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "solidbody-guitar", "softness": 0.04, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "clean", "cab": "combo2x12Open", "mic": "condenser87", "comp": "optical", "spaceKind": "spring", "low": -0.04, "mid": 0.06, "midHz": 1200, "high": 0.08, "squash": 0.24, "room": 0.28, "width": 0.58 },
+    "motion": "tremolo",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.56, 0.22, 0.14, 0.32, 0.08, 0.56],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.78, "expression": 0.15 },
+    "gainDb": -1.3
+  },
+  {
+    "id": "overdrive-solidbody",
+    "name": "Overdrive Solidbody",
+    "category": "guitar",
+    "blurb": "Direct solidbody guitar pushing a classic British stack with tape echo, for rock riffs.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "solidbody-guitar", "softness": 0, "swell": 0, "noise": 0.45, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "overdrive", "amount": 0.32, "tone": 0.56 },
+    "shape": { "amp": "plexi", "cab": "cab4x12Green", "mic": "blend57121", "comp": "fet", "echoKind": "tape", "spaceKind": "plate", "low": 0.04, "mid": 0.12, "midHz": 950, "high": 0.04, "squash": 0.18, "room": 0.24, "width": 0.56 },
+    "motion": "phaser",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.54, 0.56, 0, 0.22, 0.14, 0.58],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.15 },
+    "gainDb": -2.6
+  },
+  {
+    "id": "swing-box-archtop",
+    "name": "Swing Box Archtop",
+    "category": "guitar",
+    "blurb": "Woody acoustic archtop guitar with a punchy midrange, for swing comping and blues.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "archtop-guitar", "softness": 0.12, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "acoustic", "comp": "fet", "spaceKind": "studio", "low": -0.04, "mid": 0.12, "midHz": 850, "high": 0.04, "squash": 0.22, "room": 0.34, "width": 0.62 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.54, 0.12, 0, 0.26, 0, 0.54],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.78, "expression": 0.15 },
+    "gainDb": -0.6
+  },
+  {
+    "id": "gilded-harp",
+    "name": "Gilded Harp",
+    "category": "guitar",
+    "blurb": "Shimmering concert harp in a warm hall, for sweeping arpeggios and film cues.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "concert-harp", "softness": 0.08, "swell": 0, "noise": 0.4, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "optical", "spaceKind": "hall", "low": -0.06, "mid": 0.04, "midHz": 1800, "high": 0.12, "squash": 0.37, "room": 0.36, "width": 0.61 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.58, 0, 0.12, 0.48, 0.1, 0.44],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.63, "expression": 0.1 },
+    "gainDb": -0.9
+  },
+  {
+    "id": "studio-finger-bass",
+    "name": "Studio Finger Bass",
+    "category": "bass",
+    "blurb": "Tight, articulate electric bass through a studio bass head, for funk and pop grooves.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "jazz-bass", "softness": 0.04, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": -12, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "bass", "cab": "cab4x10Bass", "mic": "dynamic57", "comp": "optical", "spaceKind": "studio", "low": 0.05, "mid": 0.18, "midHz": 1350, "high": 0.08, "squash": 0.62, "room": 0.08, "width": 0.5 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.54, 0.32, 0, 0, 0, 0.54],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.75, "expression": 0.15 },
+    "gainDb": -0.1
+  },
+  {
+    "id": "low-b-drive-bass",
+    "name": "Low B Drive Bass",
+    "category": "bass",
+    "blurb": "Growling extended-range bass through an eight-ten stack, for heavy rock lines.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "rock-bass", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": -12, "pan": 0 }
+    ],
+    "dirt": { "kind": "overdrive", "amount": 0.24, "tone": 0.52 },
+    "shape": { "amp": "bass", "cab": "cab8x10Fridge", "mic": "blend57121", "comp": "fet", "spaceKind": "studio", "low": 0.1, "mid": 0.22, "midHz": 900, "high": 0.12, "squash": 0.34, "room": 0.06, "width": 0.5 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.62, 0.46, 0, 0, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.8, "expression": 0.15 },
+    "gainDb": 3.8
+  },
+  {
+    "id": "golden-horn-section",
+    "name": "Golden Horn Section",
+    "category": "pads",
+    "blurb": "Tuba, trombones, horns and trumpets in one wide hall, for regal chords and swells.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "brass-section", "softness": 0.06, "swell": 0.22, "noise": 0.45, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "comp": "optical", "spaceKind": "hall", "low": 0.08, "mid": 0.06, "midHz": 600, "high": 0.06, "squash": 0.2, "room": 0.34, "width": 0.54 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.5, 0.14, 0, 0.46, 0, 0.58],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.68, "expression": 0.65 },
+    "gainDb": -4.5
+  },
+  {
+    "id": "cathedral-choir",
+    "name": "Cathedral Choir",
+    "category": "pads",
+    "blurb": "Full SATB choir of real singers swelling in a stone hall, for film scores and hymns.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "concert-choir", "softness": 0.08, "swell": 0.26, "noise": 0.4, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "comp": "optical", "spaceKind": "hall", "low": 0.06, "mid": 0.08, "midHz": 850, "high": 0.04, "squash": 0.22, "room": 0.42, "width": 0.55 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.5, 0.1, 0, 0.54, 0, 0.64],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.68, "expression": 0.58 },
+    "gainDb": -5.2
+  },
+  {
+    "id": "candlelit-violin",
+    "name": "Candlelit Violin",
+    "category": "leads",
+    "blurb": "Singing solo violin with natural vibrato, for expressive melodies and film themes.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "solo-violin", "softness": 0.04, "swell": 0.08, "noise": 0.45, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "comp": "optical", "spaceKind": "hall", "low": -0.1, "mid": 0.08, "midHz": 1200, "high": 0.04, "squash": 0.24, "room": 0.36, "width": 0.56 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.5, 0.1, 0, 0.46, 0.08, 0.54],
+    "play": { "mono": true, "glideMs": 50, "velocityCurve": 0.68, "expression": 0.52 },
+    "gainDb": 0.3
+  },
+  {
+    "id": "open-bell-trumpet",
+    "name": "Open Bell Trumpet",
+    "category": "leads",
+    "blurb": "Bold open concert trumpet that sings over a band, for brass hooks and solo lines.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "concert-trumpet", "softness": 0.04, "swell": 0, "noise": 0.45, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "comp": "optical", "spaceKind": "plate", "low": -0.18, "mid": 0.1, "midHz": 1100, "high": 0.06, "squash": 0.26, "room": 0.32, "width": 0.54 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.52, 0.16, 0, 0.4, 0.1, 0.52],
+    "play": { "mono": true, "glideMs": 45, "velocityCurve": 0.72, "expression": 0.48 },
+    "gainDb": -0.6
+  },
+  {
+    "id": "highland-horn",
+    "name": "Highland Horn",
+    "category": "leads",
+    "blurb": "Warm orchestral French horn, velvety softly and heroic when pushed.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "french-horn", "softness": 0.06, "swell": 0.06, "noise": 0.45, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "comp": "optical", "spaceKind": "hall", "low": 0.08, "mid": 0.06, "midHz": 550, "high": -0.04, "squash": 0.24, "room": 0.38, "width": 0.56 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.48, 0.12, 0, 0.48, 0, 0.56],
+    "play": { "mono": true, "glideMs": 55, "velocityCurve": 0.68, "expression": 0.5 },
+    "gainDb": -0.3
+  },
+  {
+    "id": "midnight-clarinet",
+    "name": "Midnight Clarinet",
+    "category": "leads",
+    "blurb": "Woody orchestral clarinet from dark chalumeau lows to clear, singing high notes.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "clarinet", "softness": 0.04, "swell": 0, "noise": 0.45, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "comp": "optical", "spaceKind": "studio", "low": -0.06, "mid": 0.1, "midHz": 950, "high": 0.04, "squash": 0.24, "room": 0.34, "width": 0.52 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.5, 0.1, 0, 0.4, 0.1, 0.52],
+    "play": { "mono": true, "glideMs": 45, "velocityCurve": 0.68, "expression": 0.5 },
+    "gainDb": 0.7
+  },
+  {
+    "id": "velvet-alto-sax",
+    "name": "Velvet Alto Sax",
+    "category": "leads",
+    "blurb": "Sweet, vocal alto sax with close reed detail, for jazz solos and pop hooks.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "alto-sax", "softness": 0.04, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "comp": "optical", "spaceKind": "plate", "low": -0.04, "mid": 0.12, "midHz": 900, "high": 0.04, "squash": 0.28, "room": 0.34, "width": 0.56 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.5, 0.18, 0, 0.4, 0.12, 0.5],
+    "play": { "mono": true, "glideMs": 50, "velocityCurve": 0.7, "expression": 0.5 },
+    "gainDb": -0.5
+  },
+  {
+    "id": "big-room-rock-kit",
+    "name": "Big Room Rock Kit",
+    "category": "drums",
+    "blurb": "Punchy rock drum kit with fast compression, for driving choruses and heavy grooves.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "rock-kit", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "fet", "spaceKind": "studio", "low": 0.12, "mid": -0.06, "midHz": 500, "high": 0.1, "squash": 0.34, "room": 0.26, "width": 0.56 },
+    "motion": "phaser",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.54, 0.1, 0, 0.18, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 1, "expression": 0 },
+    "gainDb": 2.9
+  },
+  {
+    "id": "acoustic-percussion",
+    "name": "Acoustic Percussion",
+    "category": "drums",
+    "blurb": "Hand drums, congas, bongos, shakers, cowbell and woodblocks in an intimate room.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "hand-percussion", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "optical", "spaceKind": "studio", "low": 0.06, "mid": 0.06, "midHz": 1100, "high": 0.08, "squash": 0.26, "room": 0.3, "width": 0.62 },
+    "motion": "phaser",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.52, 0, 0, 0.24, 0.08, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 1, "expression": 0 },
+    "gainDb": 2.0
+  },
+
+  {
+    "id": "cedar-studio-grand",
+    "name": "Cedar Studio Grand",
+    "category": "keys",
+    "blurb": "Close, woody chords with a little air around the hammers.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "studio-grand", "softness": 0.09, "swell": 0, "noise": 0.46, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "optical", "spaceKind": "studio", "low": 0.04, "mid": -0.1, "midHz": 355, "high": 0.05, "squash": 0.27, "room": 0.23, "width": 0.55 },
+    "motion": "none",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.53, 0.06, 0, 0.23, 0, 0.62],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.77, "expression": 0 },
+    "gainDb": 1.8
+  },
+
+  {
+    "id": "wooden-room-kit",
+    "name": "Wooden Room Kit",
+    "category": "drums",
+    "blurb": "Airy cymbals and a firm backbeat for live takes.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "live-kit", "softness": 0, "swell": 0, "noise": 0.5, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "fet", "spaceKind": "studio", "low": 0.07, "mid": -0.08, "midHz": 410, "high": 0.07, "squash": 0.28, "room": 0.16, "width": 0.63 },
+    "motion": "none",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.53, 0, 0, 0.13, 0, 0.5],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.93, "expression": 0 },
+    "gainDb": 3
+  },
+
+  {
+    "id": "chamber-oboe",
+    "name": "Chamber Oboe",
+    "category": "leads",
+    "blurb": "A clear reed that opens up as you lean into the phrase.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "oboe", "softness": 0.05, "swell": 0.02, "noise": 0.46, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "optical", "spaceKind": "hall", "low": 0.01, "mid": -0.07, "midHz": 2350, "high": 0.04, "squash": 0.16, "room": 0.21, "width": 0.54 },
+    "motion": "none",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.53, 0, 0, 0.26, 0, 0.55],
+    "play": { "mono": true, "glideMs": 18, "velocityCurve": 0.78, "expression": 0.7 },
+    "gainDb": 3
+  },
+
+  {
+    "id": "oak-bassoon",
+    "name": "Oak Bassoon",
+    "category": "leads",
+    "blurb": "Round low notes with a grainy edge for winding solo lines.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "bassoon", "softness": 0.04, "swell": 0.02, "noise": 0.48, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "optical", "spaceKind": "studio", "low": 0.07, "mid": 0.08, "midHz": 880, "high": 0.03, "squash": 0.19, "room": 0.22, "width": 0.52 },
+    "motion": "none",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.54, 0, 0, 0.23, 0, 0.53],
+    "play": { "mono": true, "glideMs": 24, "velocityCurve": 0.78, "expression": 0.7 },
+    "gainDb": 3.1
+  },
+
+  {
+    "id": "music-room-celesta",
+    "name": "Music Room Celesta",
+    "category": "keys",
+    "blurb": "Bright little chimes that hang in the air between phrases.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "celesta", "softness": 0.04, "swell": 0, "noise": 0.4, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "optical", "spaceKind": "shimmer", "low": -0.1, "mid": 0.04, "midHz": 1900, "high": 0.08, "squash": 0.17, "room": 0.28, "width": 0.66 },
+    "motion": "none",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.56, 0, 0, 0.34, 0, 0.63],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.78, "expression": 0 },
+    "gainDb": 0.3
+  },
+
+  {
+    "id": "concert-kettle-drums",
+    "name": "Concert Kettle Drums",
+    "category": "keys",
+    "blurb": "Padded mallets roll from a soft tap to a deep hall rumble.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "timpani", "softness": 0.02, "swell": 0, "noise": 0.48, "size": 0.5 }, "level": 1, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "optical", "spaceKind": "hall", "low": 0.06, "mid": -0.12, "midHz": 290, "high": 0.07, "squash": 0.21, "room": 0.27, "width": 0.6 },
+    "motion": "none",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.51, 0, 0, 0.35, 0, 0.57],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.57, "expression": 0 },
+    "gainDb": 1.4
+  },
+
+  {
+    "id": "cinema-grand-strings",
+    "name": "Cinema Grand Strings",
+    "category": "keys",
+    "blurb": "Warm grand with bowed strings that rise behind held chords.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "studio-grand", "softness": 0.08, "swell": 0, "noise": 0.44, "size": 0.5 }, "level": 0.92, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "sampled", "instrument": "string-section", "softness": 0.19, "swell": 0.44, "noise": 0.38, "size": 0.5 }, "level": 0.29, "transpose": 0, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "optical", "spaceKind": "hall", "low": 0.01, "mid": -0.13, "midHz": 365, "high": 0.07, "squash": 0.28, "room": 0.26, "width": 0.64 },
+    "motion": "none",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.52, 0, 0, 0.38, 0, 0.63],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.74, "expression": 0.46 },
+    "gainDb": 0.9
+  },
+
+  {
+    "id": "horizon-brass-pad",
+    "name": "Horizon Brass Pad",
+    "category": "pads",
+    "blurb": "Broad brass swells over a soft octave of analog warmth.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "brass-section", "softness": 0.07, "swell": 0.23, "noise": 0.42, "size": 0.5 }, "level": 0.86, "transpose": 0, "pan": 0 },
+      { "voice": { "type": "synth", "shape": 0.52, "spread": 0.49, "sub": 0.04, "noise": 0.01, "cutoff": 0.34, "resonance": 0.07, "envAmount": 0.13, "attackMs": 310, "decayMs": 1400, "sustain": 0.7, "releaseMs": 1050, "vibrato": 0.08 }, "level": 0.26, "transpose": -12, "pan": 0 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "tape", "comp": "optical", "spaceKind": "hall", "low": -0.06, "mid": -0.09, "midHz": 380, "high": 0.06, "squash": 0.21, "room": 0.29, "width": 0.59 },
+    "motion": "chorus",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.51, 0.11, 0.11, 0.4, 0, 0.58],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.73, "expression": 0.75 },
+    "gainDb": -3.1
+  },
+
+  {
+    "id": "starlight-celesta",
+    "name": "Starlight Celesta",
+    "category": "keys",
+    "blurb": "Celesta over low harp strings for sparkling broken chords.",
+    "layers": [
+      { "voice": { "type": "sampled", "instrument": "celesta", "softness": 0.04, "swell": 0, "noise": 0.38, "size": 0.5 }, "level": 0.86, "transpose": 0, "pan": 0.12 },
+      { "voice": { "type": "sampled", "instrument": "concert-harp", "softness": 0.11, "swell": 0, "noise": 0.36, "size": 0.5 }, "level": 0.39, "transpose": -12, "pan": -0.19 }
+    ],
+    "dirt": { "kind": "none", "amount": 0.5, "tone": 0.5 },
+    "shape": { "amp": "none", "comp": "optical", "spaceKind": "hall", "low": -0.09, "mid": -0.06, "midHz": 460, "high": 0.1, "squash": 0.17, "room": 0.31, "width": 0.68 },
+    "motion": "none",
+    "bypass": { "leveler": false, "dirt": false, "amp": false, "motion": false, "echo": false, "space": false },
+    "macros": [0.57, 0, 0, 0.4, 0, 0.64],
+    "play": { "mono": false, "glideMs": 0, "velocityCurve": 0.76, "expression": 0 },
+    "gainDb": -0.2
   }
 ]

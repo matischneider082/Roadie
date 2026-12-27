@@ -427,8 +427,10 @@ export const PROFILE_FAMILIES = [
   'bass',
   'drums',
   'keyboard',
+  'strings',
   'trumpet',
   'saxophone',
+  'flute',
 ] as const satisfies readonly InstrumentFamily[];
 export interface ProfileMeta {
   name: string;
@@ -750,8 +752,10 @@ export function buildDerivation(patch: Patch, m: SoundMeasurement, meta: Partial
     bass: 'bass',
     drums: 'drumKit',
     keyboard: patch.category === 'organ' ? 'organ' : 'stagePiano',
+    strings: 'violin',
     trumpet: 'trumpet',
     saxophone: 'saxophone',
+    flute: 'flute',
   };
   // Bind local identity to the playable settings so metadata changes update the same entry.
   const configHash = hashConfig(patch),

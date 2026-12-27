@@ -1,0 +1,47 @@
+{
+  "id": "pipe-organ",
+  "name": "Cathedral pipe organ",
+  "category": "organ",
+  "blurb": "Real church organ pipes, from a quiet chapel flute stop to a full open principal chorus. For hymns, cinematic chords and grand finales.",
+  "author": "Versilian Studios",
+  "licence": "CC0 1.0",
+  "home": "https://github.com/sgossner/VCSL",
+  "credit": "Pipe organ from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited.",
+  "sources": [
+    {
+      "github": "sgossner/VCSL",
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "files": [
+        "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_*.wav",
+        "Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_*.wav"
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "files": "/(?<layer>Quiet|Loud)/(?:NT5_Man3Quiet|Rode_Man3Open)_(?<note>[A-G]#?\\d)(?:_rr1)?\\.wav$",
+      "layers": ["Quiet", "Loud"],
+      "splits": [70],
+      "octave": 1
+    }
+  ],
+  "sound": {
+    "even": 1,
+    "rangeDb": 21,
+    "lean": 0.0,
+    "evenTone": 0.7,
+    "saveBits": true,
+    "held": {
+      "settleSecs": 0.08,
+      "riseSecs": 0.02,
+      "calm": 0.75,
+      "width": 0.8,
+      "evenPartials": 0.5,
+      "lowCut": 0.4,
+      "loopSecs": [1.5, 4.0],
+      "fadeSecs": 0.35
+    }
+  },
+  "releaseSecs": 0.7,
+  "sizeMb": 28
+}

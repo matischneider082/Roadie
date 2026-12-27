@@ -16,6 +16,8 @@ Roadie searches the built-in guide and runs local commands on your device. The l
 
 Clips contain the instrument view and, for video, the output mix. On desktop FFmpeg runs locally and temporary files are removed after encoding. In a browser, **Share** opens your device’s sharing options. Saving a clip by itself sends nothing.
 
+Score files and PDF pages opened under **Import and practise** are processed locally. The original file and pasted text are not saved; converted notes become a normal locally saved Roadie song. Sharing a sound link puts only a sound configuration after the URL fragment; the recipient explicitly chooses whether to import it. A song exported or shared via a session still contains its notes, so only share songs you have permission to distribute.
+
 Clearing site data in your browser removes all songs, custom sounds and profiles stored in that browser profile.
 
 ## What is sent, when, and to whom

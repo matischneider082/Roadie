@@ -1,10 +1,10 @@
 # The website
 
-This folder makes [matischneider082.github.io/Roadie](https://matischneider082.github.io/Roadie/): the front page, the user guide from `docs/guide`, the developer pages from `docs/develop`, and the browser app under `play/`. The result is plain HTML and CSS with two small scripts. It loads nothing from anywhere else, and works without the scripts too.
+This folder makes [matischneider082.github.io/Roadie](https://matischneider082.github.io/Roadie/): the front page, the user guide from `docs/guide`, the developer pages from `docs/develop`, and the browser app under `play/`. The result is plain HTML and CSS with two small scripts, and one more on the page about the design system. It loads nothing from anywhere else, and works without the scripts too.
 
 ```
 npm ci
-npm run preview      builds it and shows it at http://127.0.0.1:5198/Roadie/
+npm run preview      builds it and shows it at http://127.0.0.1:5198/Roadie/ (gear/ and design/ need npm run site in apps/web first)
 npm run look -- some-folder      pictures of every page, on phone, laptop and wide screen, light and dark
 ```
 
@@ -33,7 +33,7 @@ Most are taken from the browser version, with a pretend guitar and a pretend lan
 
 ## The neck on the front page
 
-Neck, amp and colours follow [the look of the apps](../docs/develop/look.md). By day the pages below are ivory paper with slate ink. After a change to the look, change `assets/style.css` as well.
+Neck, amp and colours follow [the look of the apps](../docs/develop/look.md). By day the pages below are ivory paper with slate ink. The colours come from [the design system](../docs/develop/design-system.md), so a change to the look changes them here too. The pages `gear/` and `design/` are drawn by `npm run site` in `apps/web`, and pictures of the instruments by `node site/tools/gear.mjs`.
 
 The neck plays six open strings that the app rendered. After a change to those sounds: `node site/tools/sounds.mjs`.
 
