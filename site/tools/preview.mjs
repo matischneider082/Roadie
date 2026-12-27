@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-/** Shows site/dist as GitHub will, on this computer only: http://127.0.0.1:5198/Roadie/ */
+/** Shows site/dist as GitHub will, on this computer only: http://127.0.0.1:5198/ */
 import { createServer } from 'node:http';
 import { readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BASE = '/Roadie';
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -17,7 +16,7 @@ const TYPES = {
 export function serve(port = 5198) {
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url, 'http://x').pathname);
-    let file = normalize(join(dist, path.startsWith(`${BASE}/`) ? path.slice(BASE.length) : '?'));
+    let file = normalize(join(dist, path));
     if (file !== dist && !file.startsWith(dist + sep)) file = '?';
     const about = statSync(file, { throwIfNoEntry: false });
     if (about?.isDirectory()) {
@@ -34,5 +33,5 @@ export function serve(port = 5198) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await serve();
-  console.log(`http://127.0.0.1:5198${BASE}/   (Ctrl + C stops it)`);
+  console.log('http://127.0.0.1:5198/   (Ctrl + C stops it)');
 }

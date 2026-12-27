@@ -437,6 +437,8 @@ describe('settings', () => {
   it.each([
     ['matischneider082.github.io', '/Roadie/play/', true],
     ['matischneider082.github.io', '/', true],
+    ['getroadie.studio', '/', false],
+    ['getroadie.cloud', '/play/', true],
     ['someone.pages.dev', '/', true],
     ['music.example', '/play/', true],
     ['music.example', '/index.html', false],

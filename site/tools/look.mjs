@@ -23,9 +23,9 @@ if (!folder) throw new Error('Say in which folder to put the pictures.');
 mkdirSync(folder, { recursive: true });
 
 const server = await serve(0);
-const home = `http://127.0.0.1:${server.address().port}/Roadie/`;
+const home = `http://127.0.0.1:${server.address().port}/`;
 const map = readFileSync(new URL('../dist/sitemap.xml', import.meta.url), 'utf8');
-const all = [...map.matchAll(/<loc>https:\/\/[^/]+\/Roadie\/(.*?)<\/loc>/g)].map((m) => m[1]);
+const all = [...map.matchAll(/<loc>https:\/\/[^/]+\/(.*?)<\/loc>/g)].map((m) => m[1]);
 const pages = wanted.length ? wanted.map((p) => (p === 'front' ? '' : p)) : all;
 
 const browser = await openBrowser();
