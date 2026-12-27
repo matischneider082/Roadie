@@ -1,0 +1,9 @@
+# Roadie Knowledge Bundle Log
+
+## 2026-12-26
+
+- Created the initial Roadie OKF v0.3 knowledge bundle, root and subdirectory indexes, and repository-wide `AGENTS.md`.
+- Added architecture concepts: [Crate Graph and Core Architecture](architecture/crate-graph.md), [Audio and MIDI Pipeline](architecture/audio-and-midi.md), and [AI Sound Design and MCP Integration](architecture/ai-and-mcp.md).
+- Added domain concepts: [Presets, Encyclopedia, and Derivations](domains/presets-and-derivations.md), [Live Sessions and Companion Controllers](domains/live-sessions.md), and [Interface Rules and Workspace Layout](domains/interface-and-layout.md).
+- Added workflow concepts: [Verification and CI Playbook](workflows/verification-and-ci.md) and [Privacy, Licensing, and Release Policy](workflows/privacy-and-release.md).
+- Recounted presets, recorded instruments, encyclopedia entries and Showroom models after 37 presets and the new Showroom models reached `main`.

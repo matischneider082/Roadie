@@ -1,0 +1,88 @@
+---
+type: Playbook
+title: "Verification and CI Playbook"
+description: "Local test commands, binding and lockfile regeneration steps, and GitHub Actions workflow gates for Roadie."
+tags:
+  - ci
+  - testing
+  - verification
+  - rust
+  - wasm
+  - web
+generated:
+  by: "antigravity/gemini-4-neon"
+  at: "2026-12-26T16:32:00Z"
+sources:
+  - id: test-yml
+    resource: "https://github.com/matischneider082/Roadie/blob/main/.github/workflows/test.yml"
+    title: "Test GitHub Actions Workflow"
+  - id: audit-yml
+    resource: "https://github.com/matischneider082/Roadie/blob/main/.github/workflows/audit.yml"
+    title: "Audit GitHub Actions Workflow"
+  - id: dep-review-yml
+    resource: "https://github.com/matischneider082/Roadie/blob/main/.github/workflows/dependency-review.yml"
+    title: "Dependency Review Workflow"
+  - id: codeql-yml
+    resource: "https://github.com/matischneider082/Roadie/blob/main/.github/workflows/codeql.yml"
+    title: "CodeQL Analysis Workflow"
+  - id: tests-doc
+    resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/tests.md"
+    title: "Roadie Developer Tests Guide"
+  - id: contributing
+    resource: "https://github.com/matischneider082/Roadie/blob/main/CONTRIBUTING.md"
+    title: "Roadie Contributing Guide"
+  - id: web-pkg
+    resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/package.json"
+    title: "Browser App Package Manifest"
+  - id: site-build
+    resource: "https://github.com/matischneider082/Roadie/blob/main/site/build.mjs"
+    title: "Static Website Build and Validator"
+  - id: build-wasm
+    resource: "https://github.com/matischneider082/Roadie/blob/main/scripts/build-wasm.mjs"
+    title: "WebAssembly Core Build Script"
+---
+
+# Verification and CI Playbook
+
+Use this playbook to select the exact local checks required before finishing a change and to understand every CI gate that blocks merges on `main`[^test-yml][^contributing].
+
+## Core local checks
+
+Run the Rust, browser, privacy, licence, and OKF checks matching the surface you touched (the stable toolchain in `rust-toolchain.toml` provides `clippy`, `rustfmt`, and `wasm32-unknown-unknown`; CI runs Node.js 26 and `npm ci --ignore-scripts`)[^test-yml][^contributing]:
+
+- **Rust workspace:** `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` (CI adds `--locked`)[^test-yml][^tests-doc].
+- **Browser app:** `cd apps/web && npm run build && npm test`. `npm run build` chains `npm run wasm` (`scripts/build-wasm.mjs`), `npm run typecheck` (`apps/web/build/typecheck.mjs`), and `vite build`; `npm test` runs `vitest run --project core`[^web-pkg][^tests-doc].
+- **Website:** after `npm ci --ignore-scripts` in `site/`, run `node site/build.mjs --play apps/web/dist`[^test-yml][^site-build].
+- **Privacy, licences, and OKF:** run `node .github/scripts/nothing-private.mjs`, `node scripts/licences.mjs --check`, and `node scripts/okf.mjs check --strict` (see [Privacy, Licensing, and Release Policy](./privacy-and-release.md))[^contributing][^test-yml].
+
+## Regeneration and parity workflows
+
+- **Wire contract (`rh-model`):** after editing types in `crates/rh-model`, regenerate TypeScript bindings from the repository root with an absolute path (`ts-rs` resolves relative paths against `crates/rh-model`): `TS_RS_EXPORT_DIR="$PWD/apps/web/src/core/types" cargo test -p rh-model --features ts` (PowerShell: `$env:TS_RS_EXPORT_DIR = "$PWD/apps/web/src/core/types"; cargo test -p rh-model --features ts`)[^tests-doc] (see [Crate Graph and Core Architecture](../architecture/crate-graph.md)).
+- **Factory presets and derivations:** after editing `crates/rh-dsp/presets/`, regenerate `crates/rh-dsp/presets/lock.json` via `cargo test -p rh-ai write_preset_lock -- --ignored`, then verify with `cargo test -p rh-dsp` and `cargo test -p rh-ai`[^tests-doc] (see [Presets, Encyclopedia, and Derivations](../domains/presets-and-derivations.md)).
+- **Profiler parity:** `cargo test -p rh-lab` (`profiler_parity_vectors`) and `apps/web/test/measure-profile.test.ts` assert identical acoustic stats and SHA-256 hashes across Rust and TypeScript[^tests-doc].
+
+## Targeted suites and stress tests
+
+- **Browser geometry (`test:look`):** run `cd apps/web && npm run test:look` after UI, pedalboard, search, or layout CSS changes; it runs headless Chrome/Edge locally and is not part of GitHub Actions (`BROWSER_PATH` and `LOOK_PORT` override defaults)[^tests-doc][^contributing] (see [Interface Rules and Workspace Layout](../domains/interface-and-layout.md)).
+- **Live sessions (`test:guests`):** run `cd apps/web && npm run build && npm run test:guests` (requiring Playwright Chromium, Firefox, and WebKit when `GUEST_BROWSERS=chromium,firefox,webkit` is set) after live-session edits[^test-yml][^tests-doc] (see [Live Sessions and Companion Controllers](../domains/live-sessions.md)).
+- **Desktop smoke and screenshots:** run `cargo run --release -p roadie -- --offline-check` (no audio device) or `--smoke 3` (real window and low-volume audio). Off-screen PNG capture supports `--smoke 1 --shot <file.png> key=value ...` (forwards all scene keys to `checks.rs`) or `--shot <file.png> --view ...` (only the eight top-level picture flags)[^tests-doc].
+- **Full-load stress:** after modifying `rh-engine`, `rh-dsp`, or `rh-wasm`, run `cargo run --release -p rh-engine --example stress -- 10` and `node crates/rh-wasm/examples/stress.mjs 5` to catch audio-thread allocations, panics, clipping, or WASM memory growth[^tests-doc] (see [Audio and MIDI Pipeline](../architecture/audio-and-midi.md)).
+
+## GitHub Actions gates and failure modes
+
+- **`Test` (`.github/workflows/test.yml`):** runs `style` (`nothing-private.mjs`, `100755` executable check on `*.sh`/`*.command`, `cargo fmt`), `core` (Windows, macOS, Linux `clippy` + `test --locked`), `web` (Windows, Linux `licences.mjs --check`, web build/test, `site/build.mjs`), and `guests` (Ubuntu with PulseAudio null sink + Playwright). The `all` job (**All tests**) is the single required branch-protection check[^test-yml].
+- **Security and dependency workflows:** `Audit` runs `cargo deny --locked check` and `npm audit` (`--omit=dev`, `--audit-level=high`, and `npm audit signatures`) in `apps/web` and `site`[^audit-yml]; `Dependency review` (**New packages**, failing on moderate+ severity and unapproved licences)[^dep-review-yml] and `CodeQL` (`actions`, `javascript-typescript`, `rust`, with repository Default setup kept off)[^codeql-yml] gate public pull requests.
+- **Common failure modes:**
+  - `build-wasm.mjs` fails if `roadie.wasm` has any WebAssembly imports or contains `Instant`/`SystemTime` panic strings; re-run `npm run wasm` whenever browser tests report a stale WASM core[^build-wasm][^tests-doc].
+  - `site/build.mjs` fails if any `docs/guide/` or `docs/develop/` page omits a leading `# Title` (including YAML frontmatter), is unlisted in its `README.md`, breaks a link/anchor/image, violates the strict CSP, or drifts from `crates/rh-session/data/stations.json`[^site-build].
+  - Windows commits can drop executable bits on `*.sh`/`*.command`; restore with `git update-index --chmod=+x`[^test-yml].
+
+[^test-yml]: Test GitHub Actions Workflow
+[^audit-yml]: Audit GitHub Actions Workflow
+[^dep-review-yml]: Dependency Review Workflow
+[^codeql-yml]: CodeQL Analysis Workflow
+[^tests-doc]: Roadie Developer Tests Guide
+[^contributing]: Roadie Contributing Guide
+[^web-pkg]: Browser App Package Manifest
+[^site-build]: Static Website Build and Validator
+[^build-wasm]: WebAssembly Core Build Script

@@ -45,6 +45,20 @@ jobs:
       # rust-toolchain.toml says which one and which parts.
       - run: rustup toolchain install --no-self-update
       - run: cargo fmt --all --check
+      - name: Check the OKF knowledge bundle
+        run: node scripts/okf.mjs check --strict
+      - name: Keep CLAUDE.md symlinked to AGENTS.md
+        run: |
+          stage=$(git ls-files --stage -- CLAUDE.md)
+          if [[ "$stage" != 120000* ]]; then
+            echo "::error::CLAUDE.md must be tracked as a git symlink (mode 120000) to AGENTS.md."
+            exit 1
+          fi
+          target=$(readlink CLAUDE.md)
+          if [[ "$target" != "AGENTS.md" ]]; then
+            echo "::error::CLAUDE.md must link to AGENTS.md (found: $target)."
+            exit 1
+          fi
 
   core:
     name: Core and desktop app (${{ matrix.system }})

@@ -1,0 +1,101 @@
+---
+type: Architecture
+title: "Crate Graph and Core Architecture"
+description: "Shared Rust workspace boundaries, wire contracts in `rh-model`, and native/WASM host separation."
+tags: [architecture, rust, wasm, workspace, contracts]
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-26T16:31:21Z" }
+sources:
+  - { id: "workspace-manifest", resource: "https://github.com/matischneider082/Roadie/blob/main/Cargo.toml", title: "Cargo Workspace Manifest" }
+  - { id: "native-manifest", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/Cargo.toml", title: "Desktop App Manifest" }
+  - { id: "ai-manifest", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/Cargo.toml", title: "rh-ai Manifest" }
+  - { id: "wasm-manifest", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-wasm/Cargo.toml", title: "rh-wasm Manifest" }
+  - { id: "model-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-model/src/lib.rs", title: "rh-model Shared Vocabulary" }
+  - { id: "session-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-session/src/lib.rs", title: "rh-session Document Layer" }
+  - { id: "wasm-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-wasm/src/lib.rs", title: "rh-wasm C Interface" }
+  - { id: "jam-messages", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-jam/src/messages.rs", title: "Live Session Wire Messages" }
+  - { id: "fits-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/how-it-fits-together.md", title: "How It Fits Together" }
+  - { id: "add-instrument-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/add-an-instrument.md", title: "Add an Instrument" }
+---
+
+# Crate Graph and Core Architecture
+
+Everything musical is written once, in Rust. The desktop app links the crates directly and the browser app runs the same code as WebAssembly, which is why both sound the same and open each other's songs[^fits-doc].
+
+## Members and direct dependencies
+
+The workspace is `crates/*` plus `apps/native`: 11 crates and one app package called `roadie`[^workspace-manifest]. `apps/web` and `site` are npm projects outside it.
+
+| Crate | Job | Normal dependencies on workspace crates |
+|---|---|---|
+| `rh-model` | Types only: song, sound, actions, engine messages | none |
+| `rh-lab` | Measures and pictures rendered audio | none |
+| `rh-dsp` | Voices, effects, factory presets, encyclopedia, lockfile | `rh-model` |
+| `rh-guitar` | MIDI bytes into clean notes, chord names | `rh-model` |
+| `rh-tuner` | Pitch from bend messages or from sound | `rh-model` |
+| `rh-jam` | Live-session rules | `rh-model` |
+| `rh-engine` | Transport, sequencer, mixer, offline render | `rh-model`, `rh-dsp`, `rh-guitar` |
+| `rh-session` | Document, undo, recording, files | `rh-model`, `rh-dsp`, `rh-engine` |
+| `rh-ai` | Sound design, MCP tools, derivations | `rh-model`, `rh-dsp`, `rh-session`, `rh-guitar`, `rh-lab` |
+| `rh-pack` | Build tool for `.rhpack` files | `rh-model`, `rh-dsp`, `rh-lab` |
+| `rh-wasm` | C interface for the browser | `rh-model`, `rh-dsp`, `rh-guitar`, `rh-engine`, `rh-session`, `rh-ai`, `rh-tuner` |
+| `roadie` | Desktop app | every crate above except `rh-pack` and `rh-wasm` |
+
+- `rh-dsp`, `rh-engine` and `rh-session` also use `rh-lab`, but only as a dev-dependency.
+- `rh-lab` calls itself "development only", yet it ships: `rh-ai` measures with it at run time, so it reaches both apps, including through `rh-wasm`[^ai-manifest].
+- `rh-jam` is not in `rh-wasm`[^wasm-manifest]. Browser guests implement their side in TypeScript under `apps/web/src/core/jam`, so a protocol change means two implementations (see [Live Sessions and Companion Controllers](../domains/live-sessions.md)).
+
+## Layering rules
+
+- **Interfaces hold no musical logic.** They dispatch an `Action` and draw `SessionView` and `EngineStatus`. When both apps need the same `if`, it belongs in `rh-session`[^fits-doc].
+- **Deciding crates own no network, files or clock.** The host passes in bytes, time and randomness, and gets back what to do[^fits-doc]. Keep new I/O in `apps/native/src/host` or `apps/web/src/core`.
+- **One way from edit to engine.** Every change ends in `Session::commit`, which compares the project with the last snapshot, stores an undo step and derives the fewest `EngineCmd`s. Undo and redo use the same comparison[^session-lib]. Never send an engine command beside an edit; document and engine would drift apart.
+- **Untrusted sounds** pass through `rh_session::sanitize` before anything else sees them[^session-lib].
+
+## `rh-model` is the wire contract
+
+- JSON is camelCase, and enums that carry data have a `type` tag[^model-lib]. Songs, both apps, language models and live sessions share these types.
+- `apps/web/src/core/types` is generated by `ts-rs`. Do not edit it by hand.
+- **Give `TS_RS_EXPORT_DIR` an absolute path.** `ts-rs` resolves a relative one against the crate being tested, so `apps/web/src/core/types` on its own silently writes to `crates/rh-model/apps/web/src/core/types` and leaves the real bindings stale. From the repository root[^add-instrument-doc]:
+
+```bash
+TS_RS_EXPORT_DIR="$PWD/apps/web/src/core/types" cargo test -p rh-model --features ts
+```
+
+```powershell
+$env:TS_RS_EXPORT_DIR = "$PWD/apps/web/src/core/types"; cargo test -p rh-model --features ts
+```
+
+- Fresh output has trailing spaces that the checked-in files lack. A diff of only those is not drift.
+- Live-session types share the folder but come from `cargo test -p rh-jam --features ts`. That run writes the `rh-model` types too, so export to an empty folder and copy the new files[^jam-messages].
+- No GitHub Actions step regenerates or compares bindings, so check the diff yourself.
+
+## The WebAssembly boundary
+
+- `rh-wasm` exposes plain C functions without wasm-bindgen, because one `roadie.wasm` has to run both on the page (session) and inside an AudioWorklet (engine). Only `apps/web/src/core/wasm.ts` calls them[^wasm-lib].
+- Any call may grow the memory and detach JavaScript views. Read `memory.buffer` again after every call[^wasm-lib].
+- Handles count from 1; 0 is never valid. An unknown handle is reported, not followed[^wasm-lib].
+- A panic is a trap. That instance is finished, apart from `rh_panic_ptr` and `rh_panic_len`, which need `rh_init` to have run first[^wasm-lib].
+
+## The desktop package
+
+- `roadie` builds two programs: `roadie` (the default) and `roadie-mcp`, which AI apps start[^native-manifest] (see [AI Sound Design and MCP Integration](./ai-and-mcp.md)).
+- Windows has its own audio code. The feature `portable-audio` swaps in the `cpal` path that macOS and Linux use, to try it on Windows[^native-manifest].
+- `rh-dsp` and `rh-engine` are optimised in debug builds so audio keeps up. The `anthropic` crate is deliberately not optimised, even in release builds[^workspace-manifest].
+
+## Before you change a shared type
+
+1. A new `Action` is host-only in live sessions until `crates/rh-jam/src/rights.rs` says otherwise. Decide on purpose.
+2. A new `Patch` field needs a neutral `#[serde(default)]`, a row in `crates/rh-ai/src/format.rs`, and a new lockfile (see [Presets, Encyclopedia, and Derivations](../domains/presets-and-derivations.md)).
+3. A new `EngineCmd` must stay free of allocation on the audio thread (see [Audio and MIDI Pipeline](./audio-and-midi.md)).
+4. Regenerate bindings, rebuild the core with `npm run wasm`, then run the checks in [Verification and CI Playbook](../workflows/verification-and-ci.md).
+
+[^workspace-manifest]: Cargo Workspace Manifest
+[^native-manifest]: Desktop App Manifest
+[^ai-manifest]: rh-ai Manifest
+[^wasm-manifest]: rh-wasm Manifest
+[^model-lib]: rh-model Shared Vocabulary
+[^session-lib]: rh-session Document Layer
+[^wasm-lib]: rh-wasm C Interface
+[^jam-messages]: Live Session Wire Messages
+[^fits-doc]: How It Fits Together
+[^add-instrument-doc]: Add an Instrument
