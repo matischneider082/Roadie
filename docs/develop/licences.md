@@ -18,9 +18,11 @@ An app that contains recordings passes them on to everybody who gets the app. Ma
 | "Royalty-free", "free for your music" | No, unless it also says that the recordings may be passed on by themselves or in software |
 | No licence at all | No. Ask the author, and keep the answer |
 
-**Live drum kit is on hold.** The [pinned SFZ port](https://github.com/sfzinstruments/DrumGizmo.DRSKit/blob/b01448990a31f722542f1812e56159a97a6a2a82/README.md) names DRSKit v1.0 and CC BY 4.0. In the [original archive](https://drumgizmo.org/kits/DRSKit/DRSKit.zip), `DRSKit/README.TXT` names CC BY-NC 3.0. The [current kit page](https://www.drumgizmo.org/wiki/doku.php?id=kits:drskit) lists CC BY 4.0. The [v2.1 archive](https://drumgizmo.org/kits/DRSKit/DRSKit2_1.zip) describes a rebuild from raw recordings in `DRSKit/README.md`.
+**Live drum kit source.** The live and rock kits use the [FreePats stereo version of MuldjordKit](https://github.com/freepats/muldjordkit/blob/719fe72bc6693b94f1229674e202881145ab44ed/README.txt). Keep the DrumGizmo credit with both kits.
 
-`instrument-sums.mjs` rejects the affected pin. Obtain evidence covering the v1 recordings before removing the check, or replace them with a verified source and rebuild the kit. Check microphone routing, dynamics and credits again.
+**Excluded source.** The [pinned SFZ port](https://github.com/sfzinstruments/DrumGizmo.DRSKit/blob/b01448990a31f722542f1812e56159a97a6a2a82/README.md) names DRSKit v1.0 and CC BY 4.0. In the [original archive](https://drumgizmo.org/kits/DRSKit/DRSKit.zip), `DRSKit/README.TXT` names CC BY-NC 3.0. The [current kit page](https://www.drumgizmo.org/wiki/doku.php?id=kits:drskit) lists CC BY 4.0. The [v2.1 archive](https://drumgizmo.org/kits/DRSKit/DRSKit2_1.zip) describes a rebuild from raw recordings in `DRSKit/README.md`.
+
+`instrument-sums.mjs` rejects the affected pin. Obtain evidence covering the v1 recordings before removing the check, if you ever reintroduce them. Check microphone routing, dynamics and credits again.
 
 Before using a set of recordings, follow these steps.
 

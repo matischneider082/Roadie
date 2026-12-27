@@ -32,7 +32,7 @@ If something is wrong with a published release, make a new one. Do not replace f
 
 They are too large for the repository, so they are files of a release of their own, for example `instruments-1`.
 
-1. In a clean checkout, build every pack and review the warnings from `rh-pack check`. Check source licences, edit notices and music credit requests, including the [DRSKit release hold](licences.md).
+1. In a clean checkout, build every pack and review the warnings from `rh-pack check`. Check source licences, edit notices and music credit requests, including the [drum kit source restrictions](licences.md).
 2. Run `rh-pack list` on the complete set. Review the catalogue, key ranges and credits against the recipes. Keep recordings out of Git.
 3. Choose an unused tag, for example `instruments-2`. Run `node scripts/instrument-sums.mjs instruments-2` and then `node scripts/verify-instruments.mjs`. This checks hashes, whole-file sizes against decimal MB targets, recipe and credit agreement, and decoding of every recording.
 4. After approval, publish the packs, `CREDITS.md` and `SHA256SUMS` together as a non-latest release. Keep earlier releases intact. Land the matching manifest, catalogue and credits together once the files are available.

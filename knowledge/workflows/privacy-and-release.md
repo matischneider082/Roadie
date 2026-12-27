@@ -10,7 +10,7 @@ tags:
   - governance
 generated:
   by: "openai/gpt-6"
-  at: "2026-12-27T22:38:24Z"
+  at: "2026-12-27T22:49:49Z"
 sources:
   - id: verify-instruments
     resource: "https://github.com/matischneider082/Roadie/blob/main/scripts/verify-instruments.mjs"
@@ -75,7 +75,7 @@ Roadie is public and open source under the MIT License; every commit, dependency
 ## Release governance and immutability
 
 - **Instrument releases first:** publish `.rhpack` files, `CREDITS.md`, and `SHA256SUMS` in a non-latest release (`instruments-N`, `--latest=false`) and commit `assets/instruments/SHA256SUMS`; pack updates require a new release number[^release-checklist][^instrument-sums].
-- **Recording hold:** the DRSKit v1.0 SFZ pin in `live-kit` has conflicting licence notices. The manifest tool blocks that pin until the rights to those recordings are documented or the source is replaced[^instrument-sums].
+- **Recording hold:** the manifest tool blocks the previous DRSKit v1.0 SFZ pin due to conflicting licence notices. The live and rock kits use credited FreePats MuldjordKit recordings[^instrument-sums].
 - **Distribution checks:** run `node scripts/verify-instruments.mjs` with the complete library before packaging on each OS. Only the exact original `instruments-1` manifest can use the Pages transition. In a disposable checkout, `--stage-pages` verifies all 18 files and the original credit digest, stages their metadata and labels unavailable instruments as modelled before the WASM build. Keep those temporary edits out of Git[^verify-instruments].
 - **Tagged app releases:** bump `[workspace.package].version` in `Cargo.toml`, sync `Cargo.lock`, and push tag `v<version>`. `.github/workflows/release.yml` checks tag/version parity, runs [Verification and CI Playbook](./verification-and-ci.md) (`test.yml`), builds clean uncached archives (requiring instrument packs) for Windows, macOS universal, and Linux, writes `SHA256SUMS`, signs build provenance via `actions/attest-build-provenance`, and creates a draft release[^release-yml].
 - **Verification and immutability:** never upload locally built binaries (`scripts/package.mjs` is for local rehearsal only)[^release-checklist][^package-mjs]. Verify draft archives with `gh attestation verify <file> --repo matischneider082/Roadie` before publishing; never delete or replace published release assets — ship a newer release (and a security advisory if unsafe)[^release-checklist][^security-md].

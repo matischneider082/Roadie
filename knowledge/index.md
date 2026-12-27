@@ -19,7 +19,7 @@ license: MIT
 
 # Domains
 
-* [Presets, Encyclopedia, and Derivations](domains/presets-and-derivations.md) - Factory preset schema, loudness calibration, sourced gear encyclopedia, and `roadie-derivation/v1` lockfile parity.
+* [Presets, Encyclopedia, and Derivations](domains/presets-and-derivations.md) - Factory preset schema, recording maps, loudness calibration, sourced gear encyclopedia, and `roadie-derivation/v1` lockfile parity.
 * [Live Sessions and Companion Controllers](domains/live-sessions.md) - Host/guest live-session protocol, role permissions, timing sync, and Companion Controller mode.
 * [Interface Rules and Workspace Layout](domains/interface-and-layout.md) - Shared vocabulary, responsive desktop/mobile layout, the focused song player, pedalboard mapping and identical song search rules.
 

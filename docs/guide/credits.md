@@ -29,14 +29,13 @@ The full library credits the following musicians and sample makers.
 | Alto sax, tenor sax | MTG, prepared by kinwie |
 | Brushed kit, studio kit | Karoryfer Samples and Versilian Studios, played in part by Austin McMahon |
 | Hand percussion | FreePats (Xavimart, Gonzalo, Roberto) and Versilian Studios (VCSL) |
-| Live drum kit (withheld pending licence review) | DrumGizmo.org (Lars Muldjord, Bent Bisballe Nyeng, Jes Eiler; SFZ by kinwie), FreePats World Percussion and Versilian Studios (VCSL) |
-| Rock drum kit | DrumGizmo.org (Lars Muldjord; FreePats version), FreePats World Percussion and Versilian Studios (VCSL) |
+| Live and rock drum kits | Lars Muldjord (DrumGizmo.org), stereo version by Roberto for FreePats, FreePats World Percussion and Versilian Studios (VCSL) |
 
 All 45 sample packs were edited and packaged for Roadie under CC0, CC BY 3.0 or CC BY 4.0. [`assets/instruments/CREDITS.md`](../../assets/instruments/CREDITS.md) lists the exact licence and source URL for each pack. Both apps display recording credits in the song panel under **About the sounds** (tap **Who made them** there in the desktop app).
 
 If you publish music with these recordings, include the relevant credits. You can copy these lines and add any changes you made.
 
-- **Rock drum kit** — Drum samples provided by DrumGizmo.org. Use the full credit for [MuldjordKit](https://github.com/freepats/muldjordkit) from the pack credits, including contributors, edits and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Live or rock drum kit** — Drum samples provided by DrumGizmo.org. Use the full credit for [MuldjordKit](https://github.com/freepats/muldjordkit) from the pack credits, including contributors, edits and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Concert choir** — Choir samples derived from [VocalSet](https://doi.org/10.5281/zenodo.1442513) by J. Wilkins, P. Seetharaman, A. Wahl and B. Pardo (2018) and [epic-choir](https://github.com/thepok/epic-choir), looped and edited for Roadie, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 All remaining factory sounds — including the physical string/pickup models and the 36 calibrated studio rigs — are synthesised in real time. Historical gear notes in the 102-entry **Showroom** encyclopedia and **About rig** popover carry direct links to their public reference sources.

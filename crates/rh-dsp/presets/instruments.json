@@ -423,11 +423,11 @@
     "id": "live-kit",
     "name": "Live drum kit",
     "category": "drums",
-    "blurb": "An acoustic kit with close microphones, stereo overheads and room ambience. Light ghost notes, open cymbals and full backbeats suit a live band.",
+    "blurb": "An acoustic kit with two ride cymbals, handclaps and congas. Light snare strokes and open cymbals suit a live band.",
     "lowKey": 36,
     "highKey": 70,
-    "sizeMb": 21.4,
-    "credit": "Drum samples provided by DrumGizmo.org — DRSKit by Lars Muldjord and Bent Bisballe Nyeng of DrumGizmo with Jes Eiler of DRSDrums, SFZ version by kinwie (https://github.com/sfzinstruments/DrumGizmo.DRSKit), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Microphones mixed, edited and re-encoded. Tambourine, shaker, handclaps and congas from FreePats World Percussion (https://github.com/freepats/world-percussion), CC0 1.0. Cowbell from the Versilian Community Sample Library (https://github.com/sgossner/VCSL), CC0 1.0."
+    "sizeMb": 15.9,
+    "credit": "Drum samples provided by DrumGizmo.org. MuldjordKit by Lars Muldjord (https://www.drumgizmo.org/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). FreePats stereo version assembled by Roberto (https://github.com/freepats/muldjordkit), trimmed, levelled and re-encoded for Roadie. Tambourine, shaker, handclaps and congas from FreePats World Percussion (https://github.com/freepats/world-percussion), CC0 1.0. Cowbell from the Versilian Community Sample Library (https://github.com/sgossner/VCSL), CC0 1.0."
   },
   {
     "id": "rock-kit",

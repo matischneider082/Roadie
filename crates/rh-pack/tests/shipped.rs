@@ -6,7 +6,7 @@ use rh_dsp::samples::needed_by;
 use rh_model::InstrumentInfo;
 use rh_pack::{catalogue, recipe::Recipe};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -88,6 +88,26 @@ fn factory_sounds_only_ask_for_what_there_is() {
             assert!(known, "{} wants {id}, which is not listed", patch.id);
         }
     }
+}
+
+/// Songs using Wooden Room Kit must keep the same articulations when recordings change.
+#[test]
+fn live_kit_keeps_its_drum_keys_and_hi_hat_choke() {
+    let recipes = recipes();
+    let kit = &recipes["live-kit"];
+    let keys: BTreeSet<_> = kit
+        .maps
+        .iter()
+        .flat_map(|m| m.drums.values().copied())
+        .collect();
+    assert_eq!(
+        keys,
+        BTreeSet::from([
+            36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49, 51, 52, 53, 54, 55, 56, 57, 59, 62,
+            63, 64, 70,
+        ])
+    );
+    assert_eq!(kit.chokes, [vec![42, 44, 46]]);
 }
 
 #[test]
