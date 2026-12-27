@@ -46,6 +46,11 @@ const HINT: &str = "run `rh-pack label` if only words have changed, then `rh-pac
 fn the_list_says_what_the_recipes_say() {
     let (listed, recipes) = (listed(), recipes());
     let ids: Vec<&str> = listed.iter().map(|i| i.id.as_str()).collect();
+    assert_eq!(
+        listed.len(),
+        recipes.len(),
+        "catalogue and recipe counts differ"
+    );
     for id in recipes.keys() {
         assert!(ids.contains(&id.as_str()), "{id} is not listed; {HINT}");
     }
@@ -91,10 +96,19 @@ fn the_packs_are_what_the_list_says() {
     // Opening a pack checks its size and that every recording lies inside the file.
     let packs = catalogue::packs(&folder).unwrap();
     let listed = listed();
+    let recipes = recipes();
     for pack in &packs {
         let info = pack.info();
         let entry = listed.iter().find(|i| i.id == info.id);
         assert_eq!(entry, Some(info), "{HINT}");
+        let path = folder.join(format!("{}.rhpack", info.id));
+        let bytes = fs::metadata(path).unwrap().len();
+        let budget = (recipes[&info.id].size_mb * 1e6) as u64;
+        assert!(
+            bytes <= budget,
+            "{}: {bytes} bytes exceeds {budget}",
+            info.id
+        );
         assert!(pack.zones() > 0 && pack.decoded_bytes() > 0, "{}", info.id);
     }
     let missing: Vec<&str> = listed
@@ -106,6 +120,6 @@ fn the_packs_are_what_the_list_says() {
         say("SKIPPED: no instrument packs in assets/instruments, so they were not compared.");
     } else if !missing.is_empty() {
         let missing = missing.join(", ");
-        say(&format!("SKIPPED: not in assets/instruments: {missing}."));
+        panic!("missing from assets/instruments: {missing}");
     }
 }

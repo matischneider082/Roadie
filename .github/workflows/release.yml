@@ -96,6 +96,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/fetch-instruments.sh assets/instruments needed
+      - run: node scripts/verify-instruments.mjs
       # Builds the browser app and both programs, and packs them with the instruments and all licences.
       # It stops when a program names a folder of this computer or needs something others may not have.
       - run: node scripts/package.mjs

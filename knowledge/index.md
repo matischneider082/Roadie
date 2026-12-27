@@ -25,5 +25,5 @@ license: MIT
 
 # Workflows
 
-* [Verification and CI Playbook](workflows/verification-and-ci.md) - Local test commands, binding and lockfile regeneration steps, and GitHub Actions workflow gates for Roadie.
-* [Privacy, Licensing, and Release Policy](workflows/privacy-and-release.md) - Privacy scanning rules, dependency and recording licence policies, naming boundaries, and release governance for Roadie.
+* [Verification and CI Playbook](workflows/verification-and-ci.md) - Local tests, binding and lockfile regeneration, published instrument checks and CI gates.
+* [Privacy, Licensing, and Release Policy](workflows/privacy-and-release.md) - Privacy scans, licences, naming, instrument distribution and release governance.

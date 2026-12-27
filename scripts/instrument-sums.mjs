@@ -51,7 +51,10 @@ const sums = packs.map((name) => `${createHash('sha256').update(readFileSync(joi
 
 if (process.argv.includes('--check')) {
   if (!existsSync(file)) wrong.push('SHA256SUMS does not exist yet.');
-  const listed = existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line && !line.startsWith('#')) : [];
+  const lines = existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/) : [];
+  if (!/^# release: [A-Za-z0-9][\w.-]{0,63}$/.test(lines[0])) wrong.push('Missing or invalid release tag.');
+  const listed = lines.filter((line) => line && !line.startsWith('#'));
+  if (listed.length !== sums.length) wrong.push('Expected one checksum per pack.');
   for (const line of sums) if (!listed.includes(line)) wrong.push(`${line.slice(66)} is not the one in SHA256SUMS.`);
   for (const line of listed) if (!packs.includes(line.slice(66))) wrong.push(`${line.slice(66)} is in SHA256SUMS, but not here.`);
 } else if (!/^[A-Za-z0-9][\w.-]{0,63}$/.test(release ?? '')) {

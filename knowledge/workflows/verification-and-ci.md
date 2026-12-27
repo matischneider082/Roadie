@@ -10,9 +10,12 @@ tags:
   - wasm
   - web
 generated:
-  by: "tool:claude-code"
-  at: "2026-12-27T06:21:18Z"
+  by: "openai/gpt-6"
+  at: "2026-12-27T22:31:52Z"
 sources:
+  - id: verify-instruments
+    resource: "https://github.com/matischneider082/Roadie/blob/main/scripts/verify-instruments.mjs"
+    title: "Instrument Distribution Checks"
   - id: test-yml
     resource: "https://github.com/matischneider082/Roadie/blob/main/.github/workflows/test.yml"
     title: "Test GitHub Actions Workflow"
@@ -48,7 +51,8 @@ Use this playbook to select the exact local checks required before finishing a c
 
 ## Core local checks
 
-Run the Rust, browser, privacy, licence, and OKF checks matching the surface you touched (the stable toolchain in `rust-toolchain.toml` provides `clippy`, `rustfmt`, and `wasm32-unknown-unknown`; CI runs Node.js 26 and `npm ci --ignore-scripts`)[^test-yml][^contributing]:
+Run the Rust, browser, privacy, licence, and OKF checks matching the surface you touched (the stable toolchain in `rust-toolchain.toml` provides `clippy`, `rustfmt`, and `wasm32-unknown-unknown`; CI runs Node.js 26 and `npm ci --ignore-scripts`)[^test-yml][^verify-instruments]: Instrument Distribution Checks
+[^contributing]:
 
 - **Rust workspace:** `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` (CI adds `--locked`)[^test-yml][^tests-doc].
 - **Browser app:** `cd apps/web && npm run build && npm test`. `npm run build` chains `npm run wasm` (`scripts/build-wasm.mjs`), `npm run typecheck` (`apps/web/build/typecheck.mjs`), and `vite build`; `npm test` runs `vitest run --project core`[^web-pkg][^tests-doc].
@@ -71,6 +75,7 @@ Run the Rust, browser, privacy, licence, and OKF checks matching the surface you
 ## GitHub Actions gates and failure modes
 
 - **`Test` (`.github/workflows/test.yml`):** runs `style` (`nothing-private.mjs`, `100755` executable check on `*.sh`/`*.command`, `cargo fmt`), `core` (Windows, macOS, Linux `clippy` + `test --locked`), `web` (Windows, Linux `licences.mjs --check`, web build/test, `site/build.mjs`), and `guests` (Ubuntu with PulseAudio null sink + Playwright). The `all` job (**All tests**) is the single required branch-protection check[^test-yml].
+- **Recordings:** the upstream Linux web job fetches the published set and runs `node scripts/verify-instruments.mjs --stage-pages` before building the site. This explicitly runs the ignored DSP limits test, which needs real packs and decodes every zone. Source-only `cargo test --locked -p rh-pack --test shipped` checks the recipes and credits, skips binary comparison on an empty directory and rejects partial sets. Verify the full release with `node scripts/verify-instruments.mjs`[^verify-instruments].
 - **`Session room` (`.github/workflows/room.yml`):** only on pull requests that touch `services/room` or `services/studio`, the optional self-hosted services. It runs their Node.js and Python tests with mocked providers, and validates the Caddyfile. Merging deploys neither service.
 - **Security and dependency workflows:** `Audit` runs `cargo deny --locked check` and `npm audit` (`--omit=dev`, `--audit-level=high`, and `npm audit signatures`) in `apps/web` and `site`[^audit-yml]; `Dependency review` (**New packages**, failing on moderate+ severity and unapproved licences)[^dep-review-yml] and `CodeQL` (`actions`, `javascript-typescript`, `rust`, with repository Default setup kept off)[^codeql-yml] gate public pull requests.
 - **Common failure modes:**
