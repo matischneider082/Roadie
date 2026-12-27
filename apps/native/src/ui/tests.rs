@@ -2068,6 +2068,152 @@ fn check_touch_areas(s: &Stage, what: &str) {
 }
 
 #[test]
+fn learn_turns_the_same_notes_and_hit_boxes_with_the_neck() {
+    for screen in [SCREEN, vec2(1140.0, 660.0)] {
+        let mut s = Stage::new(&format!("learn neck {}", screen.x));
+        s.screen = screen;
+        s.rest(3);
+        s.tap(Role::RadioButton, "Learn");
+        let notes = |s: &Stage| {
+            s.controls
+                .iter()
+                .filter(|(_, name, _)| name.starts_with("String ") && name.contains(", fret "))
+                .map(|(_, name, _)| name.clone())
+                .collect::<Vec<_>>()
+        };
+        for kind in ["Chords", "Scales", "Modes"] {
+            s.tap(Role::RadioButton, kind);
+            if kind == "Chords" {
+                s.tap(Role::Button, "Root (C)");
+                s.pick("1st (E)");
+                s.tap(Role::Button, "Fingering, more");
+            } else {
+                s.tap(Role::RadioButton, "Degrees");
+            }
+            let before = notes(&s);
+            assert!(!before.is_empty());
+            s.tap(Role::RadioButton, "Vertical");
+            assert_eq!(notes(&s), before);
+            if kind == "Chords" {
+                assert!(s.has("1st (E)"));
+            } else {
+                let high = s.find(Role::Button, "String 1, fret 0, E");
+                let low = s.find(Role::Button, "String 6, fret 0, E");
+                let octave = s.find(Role::Button, "String 6, fret 12, E");
+                assert!(low.right() < high.left() && octave.top() > low.bottom());
+                s.tap_at(octave.center());
+                assert_eq!(s.sounding(), [52]);
+            }
+            s.tap(Role::RadioButton, "Horizontal");
+            assert_eq!(notes(&s), before);
+            if kind != "Chords" {
+                let high = s.find(Role::Button, "String 1, fret 0, E");
+                let low = s.find(Role::Button, "String 6, fret 0, E");
+                let octave = s.find(Role::Button, "String 6, fret 12, E");
+                assert!(high.bottom() < low.top() && octave.left() > low.right());
+            }
+        }
+    }
+}
+
+#[test]
+fn learn_keyboard_plays_the_focused_fret_with_a_panel_open() {
+    let mut s = Stage::new("learn focus");
+    s.screen = vec2(1140.0, 660.0);
+    s.rest(3);
+    s.tap(Role::RadioButton, "Learn");
+    s.tap(Role::RadioButton, "Scales");
+    s.tap(Role::Button, "Session");
+    let activate = |s: &mut Stage, role, label| {
+        let rect = s.find(role, label);
+        let id = s.ctx.viewport(|view| {
+            view.prev_pass
+                .widgets
+                .layers()
+                .flat_map(|(_, layer)| layer)
+                .find(|w| w.rect == rect)
+                .unwrap()
+                .id
+        });
+        s.ctx.memory_mut(|m| m.request_focus(id));
+        s.key(Modifiers::NONE, Key::Enter);
+    };
+    activate(&mut s, Role::RadioButton, "Vertical");
+    let low = s.find(Role::Button, "String 6, fret 0, E");
+    let high = s.find(Role::Button, "String 1, fret 0, E");
+    assert!(low.right() < high.left());
+    activate(&mut s, Role::Button, "String 6, fret 0, E");
+    assert_eq!(s.sounding(), [40]);
+}
+
+#[test]
+fn learn_switches_the_armed_sound_in_two_taps_and_stops_the_example() {
+    let mut s = Stage::new("learn sound");
+    s.tap(Role::RadioButton, "Learn");
+    s.tap(Role::RadioButton, "Vertical");
+    s.tap(Role::RadioButton, "Modes");
+    s.tap(Role::Button, "Ionian");
+    s.pick("Dorian");
+    s.tap(Role::Button, "Long sustain");
+    s.tap(Role::Button, "Listen");
+    assert!(s.studio().demo_is_playing());
+    let current = s.studio().view().project.tracks[0].patch.name.clone();
+    let (name, id) = if current == "Velvet Room" {
+        ("Velvet Lounge", "velvet-lounge")
+    } else {
+        ("Velvet Room", "velvet-room")
+    };
+    s.tap(Role::Button, &format!("Choose sound, now {current}"));
+    s.tap(Role::MenuItem, name);
+    assert_eq!(s.preset(), id);
+    assert!(!s.studio().demo_is_playing());
+    assert!(s.has("Dorian") && s.has(&format!("Choose sound, now {name}")));
+    s.tap(Role::Button, "Listen");
+    s.tap(Role::Button, "Stop example");
+    assert!(!s.studio().demo_is_playing());
+}
+
+/// Capture the real Listen scheduler and engine without opening an audio device.
+#[test]
+#[ignore = "real-time audio for the Learn demo, requires ROADIE_LEARN_AUDIO output directory"]
+fn render_learn_examples() {
+    use std::time::{Duration, Instant};
+    let folder = PathBuf::from(std::env::var_os("ROADIE_LEARN_AUDIO").unwrap());
+    let mut s = Stage::new("learn audio");
+    let track = s.studio().view().armed.unwrap();
+    s.studio().dispatch(Action::SetPreset {
+        track,
+        preset: "slow-burn-organ".into(),
+    });
+    s.tap(Role::RadioButton, "Learn");
+    for (name, seconds) in [("long", 7), ("short", 4)] {
+        if name == "short" {
+            s.tap(Role::Button, "Long sustain");
+        }
+        let mut left = vec![0.0; seconds * 48_000];
+        let mut right = left.clone();
+        s.tap(Role::Button, "Listen");
+        let start = Instant::now();
+        let mut released = None;
+        for (i, (l, r)) in left.chunks_mut(128).zip(right.chunks_mut(128)).enumerate() {
+            let at = Duration::from_secs_f64(i as f64 * 128.0 / 48_000.0);
+            std::thread::sleep(at.saturating_sub(start.elapsed()));
+            s.studio().tick();
+            if !s.studio().demo_is_playing() && released.is_none() {
+                released = Some(at);
+            }
+            s.end.render(&mut s.rig, l, r);
+        }
+        let release = released.unwrap().as_secs_f32();
+        println!("{name} release at {release:.3}s");
+        let expected = if name == "long" { 5.2 } else { 1.7 };
+        assert!((release - expected).abs() < 0.2);
+        assert!(left.iter().any(|x| x.abs() > 0.01));
+        rh_lab::write_wav(folder.join(format!("{name}.wav")), &left, &right, 48_000).unwrap();
+    }
+}
+
+#[test]
 fn exploring_chords_and_modes_keeps_the_song_intact() {
     let mut s = Stage::new("study");
     let before = s.preset();

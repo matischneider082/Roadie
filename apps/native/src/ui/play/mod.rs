@@ -326,6 +326,9 @@ impl Play {
             Workspace::default()
         };
         let instrument = layout.place(ui.max_rect(), workspace);
+        if learning {
+            self.learn.layout(&mut layout);
+        }
         let folded = workspace.folded;
         if !normal || folded == Folded::Instrument {
             self.clip_menu = false;
