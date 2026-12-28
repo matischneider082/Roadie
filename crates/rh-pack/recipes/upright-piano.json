@@ -446,6 +446,7 @@
       ]
     }
   ],
+  "leaveOut": ["INSPiano_Vel03_C5_01.wav"],
   "maps": [
     {
       "files": "INSPiano_(?<layer>Vel0[1-4])_(?<note>[A-G]s?\\d)_01\\.wav$",

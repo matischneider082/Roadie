@@ -137,6 +137,16 @@ jobs:
         working-directory: apps/web
       - name: Everything of others needs the text of its licence
         run: node scripts/licences.mjs --check
+      - run: node --test scripts/instrument-sums.test.mjs
+      # Exercise the actual Pages files on Linux, even when the source-only Rust suite skips them.
+      - name: Fetch published recordings
+        if: runner.os == 'Linux' && github.repository == 'matischneider082/Roadie'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/fetch-instruments.sh assets/instruments needed
+      - name: Verify recordings and stage browser credits
+        if: runner.os == 'Linux' && github.repository == 'matischneider082/Roadie'
+        run: node scripts/verify-instruments.mjs --stage-pages
       # Builds the core for the browser, checks the types and makes the page.
       - run: npm run build
         working-directory: apps/web
@@ -145,7 +155,7 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: site
       # Stops when a link, a heading or a picture in the documentation does not exist.
-      - run: node site/build.mjs --play apps/web/dist
+      - run: node site/build.mjs --play apps/web/dist --instruments assets/instruments
 
   guests:
     name: Eight people in real browsers

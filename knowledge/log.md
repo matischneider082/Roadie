@@ -2,6 +2,10 @@
 
 ## 2026-12-27
 
+- Replaced the disputed live kit source with FreePats MuldjordKit and documented its [drum mapping](domains/presets-and-derivations.md).
+
+- Added [published pack checks](workflows/verification-and-ci.md) and documented [the DRSKit hold, Pages credits and desktop release requirements](workflows/privacy-and-release.md).
+
 - Added the [practice crates](architecture/crate-graph.md), [audio clock and scoring boundaries](architecture/audio-and-midi.md) and [Play a song workflow](domains/interface-and-layout.md) for both apps.
 
 - Described the one-pedal phone layout in [Interface Rules and Workspace Layout](domains/interface-and-layout.md), and the `Session room` workflow of the self-hosted services in [Verification and CI Playbook](workflows/verification-and-ci.md).

@@ -32,16 +32,13 @@ If something is wrong with a published release, make a new one. Do not replace f
 
 They are too large for the repository, so they are files of a release of their own, for example `instruments-1`.
 
-1. Build the packs and run `rh-pack list`.
-2. Make a release with the `.rhpack` files and `CREDITS.md`. It must not be the latest release, or people who want the app land there.
-3. Run `node scripts/instrument-sums.mjs instruments-1`. It compares the packs with the catalogue and the credits, and writes `assets/instruments/SHA256SUMS`. The first line names the release, and one line for each pack follows:
+1. In a clean checkout, build every pack and review the warnings from `rh-pack check`. Check source licences, edit notices and music credit requests, including the [drum kit source restrictions](licences.md).
+2. Run `rh-pack list` on the complete set. Review the catalogue, key ranges and credits against the recipes. Keep recordings out of Git.
+3. Choose an unused tag, for example `instruments-2`. Run `node scripts/instrument-sums.mjs instruments-2` and then `node scripts/verify-instruments.mjs`. This checks hashes, whole-file sizes against decimal MB targets, recipe and credit agreement, and decoding of every recording.
+4. After approval, publish the packs, `CREDITS.md` and `SHA256SUMS` together as a non-latest release. Keep earlier releases intact. Land the matching manifest, catalogue and credits together once the files are available.
+5. Compare the packs and credits in the website and each desktop archive against that release. Check first load, offline playback and cached replacements for grand piano, string section and upright bass.
 
-```
-# release: instruments-1
-<sha-256 of the file>  pianet.rhpack
-```
-
-4. Commit it. The workflows fetch the packs from that release, and refuse any whose sum is different.
+Desktop release builds require the complete set on every platform. While Pages uses the original `instruments-1` manifest, it verifies those exact 18 packs, derives their credits and marks the remaining instruments as modelled before compiling the browser app. Run `node scripts/verify-instruments.mjs --stage-pages` only in a disposable checkout. It replaces the local catalogue and credits for this build. Any other manifest requires the complete set.
 
 ## The website
 
