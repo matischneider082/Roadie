@@ -9,12 +9,14 @@ use crate::engine::read_status;
 use crate::io::{json_input, reply, text, with_commands, with_input, BAD_HANDLE};
 use crate::Slab;
 use rh_model::{Action, EngineCmd, EngineEvent, Patch};
-use rh_session::Session;
+use rh_session::{Made, Session, TrackFiles};
 use std::cell::RefCell;
 
 struct SessionHost {
     session: Session,
     tracker: ViewTracker,
+    /// The export of separate tracks under way.
+    tracks: Option<TrackFiles>,
 }
 
 thread_local! {
@@ -60,6 +62,7 @@ pub extern "C" fn rh_session_new() -> u32 {
     let host = SessionHost {
         session: Session::new(),
         tracker: ViewTracker::default(),
+        tracks: None,
     };
     SESSIONS.with_borrow_mut(|sessions| sessions.insert(host))
 }
@@ -212,10 +215,86 @@ pub extern "C" fn rh_session_export_sounds(handle: u32, len: usize) -> i32 {
 pub extern "C" fn rh_session_export_midi(handle: u32) -> i32 {
     write_bytes(handle, |session| session.export_midi())
 }
-/// Output: a WAV file of the whole song. Slow; run it in a worker.
+/// Output: a WAV file of the whole song, or nothing if the song is empty. Slow; run it in a worker.
 #[no_mangle]
 pub extern "C" fn rh_session_export_wav(handle: u32, sample_rate: u32) -> i32 {
     write_bytes(handle, |session| session.export_wav(sample_rate))
+}
+
+/// Begin to make one WAV file for each track that can be heard, of the song as it is now. Output: JSON,
+/// `{"folder", "names", "fileBytes"}` or `{"refused"}` with a reason to show the player.
+///
+/// Then, until `rh_session_track_now` says `null`, call `rh_session_track_make`. See
+/// [`rh_session::TrackFiles`].
+#[no_mangle]
+pub extern "C" fn rh_session_track_files(handle: u32, sample_rate: u32) -> i32 {
+    #[derive(serde::Serialize)]
+    #[serde(untagged, rename_all_fields = "camelCase")]
+    enum Begun<'a> {
+        Files {
+            folder: &'a str,
+            names: Vec<&'a str>,
+            file_bytes: u64,
+        },
+        Not {
+            refused: &'a str,
+        },
+    }
+    reply(|out| {
+        with_session(handle, |host| {
+            host.tracks = None;
+            let begun = match host.session.track_files(sample_rate) {
+                Ok(files) => {
+                    let files = &*host.tracks.insert(files);
+                    Begun::Files {
+                        folder: files.folder(),
+                        names: files.names().collect(),
+                        file_bytes: files.file_bytes(),
+                    }
+                }
+                Err(refused) => Begun::Not { refused },
+            };
+            serde_json::to_writer(out, &begun).map_err(text)
+        })
+    })
+}
+
+/// Output: JSON `TrackNow` about the file that is made next, or `null` when there are no more.
+#[no_mangle]
+pub extern "C" fn rh_session_track_now(handle: u32) -> i32 {
+    reply(|out| {
+        with_session(handle, |host| {
+            let now = host.tracks.as_ref().and_then(TrackFiles::now);
+            serde_json::to_writer(out, &now).map_err(text)
+        })
+    })
+}
+
+/// Output: the next WAV file. Nothing means that a track is too loud and that none of the files so far can
+/// be used. Slow; run it in a worker.
+#[no_mangle]
+pub extern "C" fn rh_session_track_make(handle: u32) -> i32 {
+    reply(|out| {
+        with_session(handle, |host| {
+            let files = host.tracks.as_mut().ok_or("no export has begun")?;
+            match files.make(out, || true) {
+                Made::File | Made::TooLoud => Ok(()),
+                Made::Stopped => Err("every file is made".into()),
+            }
+        })
+    })
+}
+
+/// Output: what to tell the player when all files are made.
+#[no_mangle]
+pub extern "C" fn rh_session_track_summary(handle: u32) -> i32 {
+    reply(|out| {
+        with_session(handle, |host| {
+            let files = host.tracks.take().ok_or("no export has begun")?;
+            out.extend_from_slice(files.summary().as_bytes());
+            Ok(())
+        })
+    })
 }
 
 fn write_bytes(handle: u32, f: impl FnOnce(&Session) -> Vec<u8>) -> i32 {
@@ -384,6 +463,37 @@ mod tests {
         assert_eq!(rh_commands_len(), 0);
         assert_eq!(rh_session_refresh_instrument(handle, input("grand")), OK);
         assert!(rh_commands_len() > 0);
+    }
+
+    #[test]
+    fn tracks_become_files_one_after_the_other() {
+        let handle = rh_session_new();
+        assert_eq!(rh_session_track_make(handle), FAILED);
+        assert_eq!(rh_session_track_files(handle, 8_000), OK);
+        let refused = r#"{"refused":"There is nothing in this song to export yet."}"#;
+        assert_eq!(output(), refused);
+        assert_eq!(rh_session_track_now(handle), OK);
+        assert_eq!(output(), "null");
+
+        let song = r#"{"type":"newProject","template":"slowSoul"}"#;
+        assert_eq!(rh_session_dispatch(handle, input(song)), OK);
+        assert_eq!(rh_session_track_files(handle, 8_000), OK);
+        let begun: serde_json::Value = serde_json::from_str(&output()).unwrap();
+        assert_eq!(begun["folder"], "Slow soul tracks");
+        let names = begun["names"].as_array().unwrap().clone();
+        for (i, name) in names.iter().enumerate() {
+            assert_eq!(rh_session_track_now(handle), OK);
+            let now: serde_json::Value = serde_json::from_str(&output()).unwrap();
+            assert_eq!((&now["number"], &now["file"]), (&(i + 1).into(), name));
+            assert!(now["words"].as_str().unwrap().starts_with("Track "));
+            assert_eq!(rh_session_track_make(handle), OK);
+            assert_eq!(rh_out_len() as u64, begun["fileBytes"].as_u64().unwrap());
+        }
+        assert_eq!(rh_session_track_now(handle), OK);
+        assert_eq!(output(), "null");
+        assert_eq!(rh_session_track_summary(handle), OK);
+        assert!(output().starts_with(&format!("Made {} audio files.", names.len())));
+        assert_eq!(rh_session_track_summary(handle), FAILED, "that was all");
     }
 
     #[test]

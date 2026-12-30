@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { useStudio, useView } from '../../core/react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useExporting, useStudio, useView } from '../../core/react';
 import type { Template } from '../../core/model';
 import type { SavedSong } from '../../core/studio';
+import type { TrackNow } from '../../core/tracks';
 import { Button, IconButton, Row, Sheet, useDraft } from '../controls';
 import { SHORTCUTS } from '../frame/shortcuts';
 import { AboutSounds } from './AboutSounds';
@@ -57,15 +58,18 @@ function SongName() {
 function Files({ onOpened }: { onOpened: () => void }) {
   const studio = useStudio();
   const picker = useRef<HTMLInputElement>(null);
-  const [wav, setWav] = useState<'idle' | 'working' | { failed: string }>('idle');
+  const tracksButton = useRef<HTMLButtonElement>(null);
+  const exporting = useExporting();
+  /** Of the last export since this opened. */
+  const [outcome, setOutcome] = useState<{ made: string } | { failed: string } | null>(null);
 
-  const exportWav = async () => {
-    setWav('working');
+  const run = async (make: () => Promise<string | null | void>) => {
+    setOutcome(null);
     try {
-      await studio.exportWav();
-      setWav('idle');
+      const made = await make();
+      setOutcome(made ? { made } : null);
     } catch (error) {
-      setWav({ failed: error instanceof Error ? error.message : String(error) });
+      setOutcome({ failed: error instanceof Error ? error.message : String(error) });
     }
   };
   const open = async (file: File | undefined) => {
@@ -88,14 +92,24 @@ function Files({ onOpened }: { onOpened: () => void }) {
         <Button icon="note" onClick={() => studio.exportMidi()}>
           Export MIDI
         </Button>
-        <Button icon="wave" disabled={wav === 'working'} onClick={() => void exportWav()}>
-          {wav === 'working' ? 'Making the WAV' : 'Export WAV'}
+        <Button icon="wave" disabled={exporting !== null} onClick={() => void run(() => studio.exportWav())}>
+          {exporting?.what === 'mix' ? 'Making the WAV' : 'Export WAV'}
+        </Button>
+        <Button
+          ref={tracksButton}
+          icon="layers"
+          disabled={exporting !== null}
+          onClick={() => void run(() => studio.exportTracks())}
+        >
+          Export separate tracks
         </Button>
       </div>
-      {wav === 'working' && <div className="busy-bar" role="progressbar" aria-label="Making the WAV file" />}
-      {typeof wav === 'object' && (
+      {exporting?.what === 'mix' && <div className="busy-bar" role="progressbar" aria-label="Making the WAV file" />}
+      {exporting?.what === 'tracks' && <MakingTracks now={exporting.now} back={tracksButton} />}
+      {outcome && 'made' in outcome && <p className="hint made">{outcome.made}</p>}
+      {outcome && 'failed' in outcome && (
         <p className="problem" role="alert">
-          {wav.failed}
+          {outcome.failed}
         </p>
       )}
       <input
@@ -109,6 +123,40 @@ function Files({ onOpened }: { onOpened: () => void }) {
         }}
       />
     </section>
+  );
+}
+
+/** Which track it is making, and the way out. `back` is where the keyboard goes on afterwards. */
+function MakingTracks({ now, back }: { now: TrackNow | null; back: RefObject<HTMLButtonElement | null> }) {
+  const studio = useStudio();
+  const cancel = useRef<HTMLButtonElement>(null);
+  const words = now?.words ?? 'Getting ready';
+  // The button that began this is disabled now, which would leave the keyboard nowhere. So would Cancel when it
+  // is gone.
+  useEffect(() => {
+    const nowhere = () => (document.activeElement ?? document.body).matches('body, :disabled');
+    if (nowhere()) cancel.current?.focus();
+    return () => void setTimeout(() => nowhere() && back.current?.focus());
+  }, [back]);
+  return (
+    <div className="making-tracks">
+      <div className="making-now">
+        <p>{words}</p>
+        <Button ref={cancel} edge="end" onClick={() => studio.cancelExport()}>
+          Cancel
+        </Button>
+      </div>
+      <div
+        className="busy-bar"
+        role="progressbar"
+        aria-label="Making separate tracks"
+        aria-valuemin={0}
+        aria-valuemax={now?.of}
+        aria-valuenow={now ? now.number - 1 : undefined}
+        aria-valuetext={words}
+      />
+      {now?.note && <p className="hint">{now.note}</p>}
+    </div>
   );
 }
 

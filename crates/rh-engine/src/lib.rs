@@ -56,7 +56,7 @@ use rh_guitar::{GuitarInput, InputEvent};
 use rh_model::*;
 
 pub use message::{prepare, EngineMsg, Garbage, Preparer};
-pub use offline::render_project;
+pub use offline::{render_project, render_track, track_frames};
 
 pub struct Engine {
     input: GuitarInput,

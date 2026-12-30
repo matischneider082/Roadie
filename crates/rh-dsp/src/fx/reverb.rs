@@ -15,7 +15,7 @@
 //!   middle and a little bass too, and drifts slowly in length. That spreads the resonances so
 //!   thickly that none can be heard ringing.
 
-use super::parts::{add_echo, cubic, flush, sane, OnePole, Phase};
+use super::parts::{add_echo, cubic, flush, sane, OnePole};
 use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 
 const LINES: usize = 16;
@@ -113,6 +113,7 @@ impl Reverb {
         for ((l, r), (out_l, out_r)) in input.zip(output) {
             let loud = l.iter().chain(r).any(|x| sane(*x).abs() > SILENCE);
             if self.asleep && !loud {
+                self.pass(l.len());
                 continue;
             }
             if self.asleep && self.clearing.is_some() {
@@ -130,6 +131,12 @@ impl Reverb {
                 self.sleep();
             }
         }
+    }
+
+    /// Let `frames` go by in silence. Call it instead of [`process_add`](Self::process_add) for as long as
+    /// nothing goes in and nothing rings, so that the drift is where it would be anyway.
+    pub fn pass(&mut self, frames: usize) {
+        self.room.drift.pass(frames);
     }
 
     /// Returns the loudest sample of what it added.
@@ -490,13 +497,19 @@ fn damping(ratio: f32, turn: f32) -> f32 {
     1.0 - pole.clamp(0.0, 0.99) as f32
 }
 
-/// Sixteen slow, unrelated wobbles.
+/// Sixteen slow, unrelated wobbles. Where they are depends on nothing but the number of the frame, not on how
+/// much of the time the room was asleep. A track that is rendered alone then meets the same room as in the mix.
 struct Drift {
-    phase: [Phase; LINES],
-    turns: [f32; LINES],
+    /// Where each begins and how far it gets in [`CONTROL`] frames, in turns.
+    from: [f64; LINES],
+    turns: [f64; LINES],
     now: [f32; LINES],
+    goal: [f32; LINES],
     step: [f32; LINES],
-    left: usize,
+    /// Frames since the start, heard or not.
+    frame: u64,
+    /// False when frames went by, so that `now`, `goal` and `step` are out of date.
+    aimed: bool,
     depth: f32,
     /// Largest offset in whole samples.
     reach: usize,
@@ -505,35 +518,62 @@ struct Drift {
 impl Drift {
     fn new(sample_rate: f32) -> Self {
         let depth = DRIFT_MS * 0.001 * sample_rate;
-        let mut drift = Self {
-            phase: std::array::from_fn(|i| Phase((i as f32 * 0.618_034).fract())),
+        Self {
+            from: std::array::from_fn(|i| (i as f64 * 0.618_034).fract()),
             turns: std::array::from_fn(|i| {
-                (0.31 + 0.83 * (i as f32 * 0.381_966).fract()) * CONTROL as f32 / sample_rate
+                let hz = 0.31 + 0.83 * (i as f64 * 0.381_966).fract();
+                hz * CONTROL as f64 / f64::from(sample_rate)
             }),
             now: [0.0; LINES],
+            goal: [0.0; LINES],
             step: [0.0; LINES],
-            left: 0,
+            frame: 0,
+            aimed: false,
             depth,
             reach: depth.ceil() as usize + 1,
-        };
-        drift.now = std::array::from_fn(|i| depth * (TAU * drift.phase[i].0).sin());
-        drift
+        }
+    }
+
+    /// Offsets of the lines after `steps` times [`CONTROL`] frames.
+    fn after(&self, steps: u64) -> [f32; LINES] {
+        std::array::from_fn(|i| {
+            let turn = (self.from[i] + self.turns[i] * steps as f64).fract();
+            self.depth * (TAU * turn as f32).sin()
+        })
+    }
+
+    fn pass(&mut self, frames: usize) {
+        self.frame += frames as u64;
+        self.aimed = false;
     }
 
     #[inline]
     fn tick(&mut self) -> &[f32; LINES] {
-        if self.left == 0 {
-            self.left = CONTROL;
-            for i in 0..LINES {
-                let goal = self.depth * (TAU * self.phase[i].step(self.turns[i])).sin();
-                self.step[i] = (goal - self.now[i]) / CONTROL as f32;
-            }
+        let into = self.frame % CONTROL as u64;
+        if into == 0 || !self.aimed {
+            self.aim(into);
         }
-        self.left -= 1;
+        self.frame += 1;
         for (now, step) in self.now.iter_mut().zip(&self.step) {
             *now += step;
         }
         &self.now
+    }
+
+    /// Head for the next goal in a straight line, `into` frames of which are over.
+    fn aim(&mut self, into: u64) {
+        let steps = self.frame / CONTROL as u64;
+        let from = if self.aimed {
+            self.goal
+        } else {
+            self.after(steps)
+        };
+        self.goal = self.after(steps + 1);
+        for i in 0..LINES {
+            self.step[i] = (self.goal[i] - from[i]) / CONTROL as f32;
+            self.now[i] = from[i] + self.step[i] * into as f32;
+        }
+        self.aimed = true;
     }
 }
 
@@ -625,5 +665,68 @@ mod tests {
         rev.process_add(&send, &send, &mut l, &mut r);
         assert!(!rev.asleep);
         assert!(l.iter().all(|x| x.is_finite()));
+    }
+
+    /// Tracks are exported one by one, and each wakes the room at another time. Together they only make the
+    /// mix again if the room does not care.
+    #[test]
+    fn a_late_note_meets_the_same_room_whether_it_was_awake_or_not() {
+        const SR: f32 = 48_000.0;
+        const NOTE: usize = 700;
+        // Ten seconds, of which the note is in the last three.
+        let blocks = 3_750;
+        let play = |early: bool, skip: bool| {
+            let mut rev = Reverb::new(SR);
+            let mut heard = vec![];
+            for block in 0..blocks {
+                let mut send = [0.0f32; 128];
+                let first = block * 128;
+                for (i, x) in send.iter_mut().enumerate() {
+                    let at = first + i;
+                    let sounds = |from: usize| (from..from + NOTE).contains(&at);
+                    if (early && sounds(1_000)) || sounds(336_050) {
+                        *x = 0.5 * (at as f32 * 0.07).sin();
+                    }
+                }
+                let (mut l, mut r) = ([0.0f32; 128], [0.0f32; 128]);
+                // The mixer stops asking altogether once everything has died away.
+                if skip && rev.asleep && send.iter().all(|x| *x == 0.0) {
+                    rev.pass(128);
+                } else {
+                    rev.process_add(&send, &send, &mut l, &mut r);
+                }
+                if first >= 336_000 {
+                    heard.extend(l.into_iter().chain(r));
+                }
+            }
+            heard
+        };
+        let alone = play(false, false);
+        assert!(rh_lab::peak(&alone) > 0.01, "it is heard");
+        for (early, skip) in [(true, false), (true, true), (false, true)] {
+            let other = play(early, skip);
+            let left_over: Vec<f32> = alone.iter().zip(&other).map(|(a, b)| a - b).collect();
+            let worst = rh_lab::db(rh_lab::peak(&left_over));
+            assert!(worst < -100.0, "{worst} dB, early {early}, skip {skip}");
+        }
+    }
+
+    #[test]
+    fn the_drift_only_depends_on_the_frame() {
+        let mut awake = Drift::new(48_000.0);
+        let offsets: Vec<_> = (0..10_000).map(|_| *awake.tick()).collect();
+        for slept in [1, 31, 32, 33, 500, 9_000] {
+            let mut drift = Drift::new(48_000.0);
+            drift.pass(slept);
+            for expected in &offsets[slept..slept + 100] {
+                for (a, b) in drift.tick().iter().zip(expected) {
+                    assert!((a - b).abs() < 1e-4, "{a} and {b} after {slept}");
+                }
+            }
+        }
+        // It moves at all, and never further than the lines have room for.
+        let reach = awake.reach as f32;
+        assert!(offsets.iter().flatten().all(|x| x.abs() < reach));
+        assert!((offsets[0][3] - offsets[9_999][3]).abs() > 0.1);
     }
 }
