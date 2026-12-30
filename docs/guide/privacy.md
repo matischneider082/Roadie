@@ -39,7 +39,7 @@ Nothing else leaves your device. Specifically:
 
 - Roadie performs no background update checks and sends no crash reports.
 - Your recorded notes and songs are never sent to a language model unless you explicitly enable **Connect an AI app** and ask that client to read notes on a track.
-- Roadie uses audio input for the **Tuner**, optional microphone scoring in **Play a song**, a three-second measurement in **Profile Studio**, or **Listen to your guitar** in the desktop app ([Play your real guitar](real-guitar.md)). Raw audio is never stored on disk or transmitted over the network, even during a live session.
+- Roadie uses audio input for the **Tuner**, optional microphone scoring in **Play a song**, a three-second measurement in **Profile Studio**, or **Listen to your guitar** in the desktop app ([Play your real guitar](real-guitar.md)). Raw audio is never transmitted over the network, even during a live session. It is not stored on disk either, with one exception: in the desktop app, a [video clip](play-and-change-sounds.md#share-a-video-or-gif) records Roadie's output, including a guitar you hear through Roadie. That sound is written to a temporary file, which is removed after encoding, and to the clip you choose to save.
 
 ## This website
 

@@ -1,5 +1,9 @@
 # Roadie Knowledge Bundle Log
 
+## 2026-12-30
+
+- Noted in [Audio and MIDI Pipeline](architecture/audio-and-midi.md) that a desktop video clip saves live guitar input to disk as part of the output mix.
+
 ## 2026-12-27
 
 - Replaced the disputed live kit source with FreePats MuldjordKit and documented its [drum mapping](domains/presets-and-derivations.md).

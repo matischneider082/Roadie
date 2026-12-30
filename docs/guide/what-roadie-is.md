@@ -51,6 +51,6 @@ Roadie is free and open source under the [MIT License](credits.md#licence). You 
 
 ## What it is not
 
-Roadie does not record audio tracks. It records expressive notes: pitch, velocity, timing, pitch bends, polyphonic or channel aftertouch, MPE slide, and string/fret position when played on a guitar. That is why you can swap instruments, pickups, amps and cabinets after a take, and why it does not record vocals.
+Roadie does not record audio tracks. It records expressive notes: pitch, velocity, timing, pitch bends, polyphonic or channel aftertouch, and string/fret position when played on a guitar. That is why you can swap instruments, pickups, amps and cabinets after a take, and why it does not record vocals.
 
 It has nothing to do with the Roadie tuners by Band Industries, which only share the name, and it is not affiliated with Zivix (makers of the Jamstik), Rockstar Games, Take-Two Interactive, Anthropic or any artist. [Credits](credits.md#names) explains the names you meet in the app.
