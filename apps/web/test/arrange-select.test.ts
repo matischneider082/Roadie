@@ -201,6 +201,22 @@ describe('several selected blocks', () => {
     expect(desk.moves.length).toBeGreaterThan(0);
     expect(desk.moves.every(({ toTrack }) => toTrack === desk.tracks[1]!.id)).toBe(true);
   });
+  it('are all picked up by a finger that is held on one of them, and one that is not selected goes alone', () => {
+    some(desk.id(1, 0), desk.id(2, 0));
+    const hold = (spot: Spot) => {
+      const [x, y] = desk.at(spot);
+      expect(desk.timeline.hold({ id: 1, x, y, kind: 'touch', shift: false, ctrl: false })).toBe(true);
+      const [there] = desk.at([spot[0] + 2, spot[1]]);
+      desk.timeline.drag({ x: there, y });
+      desk.timeline.dragEnd({ x: 0, y: 0 }, false);
+    };
+    hold([1, 1]);
+    expect(desk.moves.at(-1)).toMatchObject({ regions: [desk.id(1, 0), desk.id(2, 0)], start: 2 * BAR });
+    const alone = desk.id(3, 1);
+    hold([5, 3]);
+    expect(chosen()).toEqual([alone]);
+    expect(desk.actions.at(-2)).toMatchObject({ type: 'moveRegion', region: alone });
+  });
   it('of one track can go to another', () => {
     some(desk.id(1, 0), desk.id(1, 1));
     desk.drag([1, 1], [1, 0]);
