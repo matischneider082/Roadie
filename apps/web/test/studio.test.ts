@@ -387,6 +387,37 @@ describe('when the core crashes', () => {
     expect(await FakeContext.last.render(0.2)).toBeGreaterThan(0.005);
   });
 
+  // Force a real initial panic, then fail the separate rebuild by either of its failure paths.
+  test.each(['refusal', 'panic'])('a rebuild %s never saves an empty session over the song', async (failure) => {
+    await open();
+    studio.dispatch({ type: 'renameProject', name: 'Saved take' });
+    const [original] = await studio.listSaved();
+    const storage = new Storage();
+    const bytes = await storage.loadSong(original!.id);
+    // The first panic interrupts an edit. The second call is the recovery load into a new core.
+    const dispatch = SessionCore.prototype.dispatch;
+    vi.spyOn(SessionCore.prototype, 'dispatch')
+      .mockImplementationOnce(function (this: SessionCore) {
+        this.crash();
+        return null;
+      })
+      .mockImplementationOnce(function (this: SessionCore) {
+        if (failure === 'panic') this.crash();
+        return dispatch.call(this, { type: 'loadProject', json: 'damaged' });
+      });
+    studio.dispatch({ type: 'setTempo', bpm: 112 });
+    const notice = studio.view.notice;
+    studio.dispatch({ type: 'stepPreset', track: firstTrack().id, offset: 1 });
+    const saved = await studio.listSaved();
+    expect(await storage.loadSong(original!.id)).toBe(bytes);
+    expect(saved).toContainEqual(original);
+    expect(saved).toHaveLength(2);
+    expect(notice).toMatch(/could not restore/);
+    await studio.openSaved(original!.id);
+    expect(studio.view.project.name).toBe('Saved take');
+    await storage.close();
+  });
+
   test('an action the core cannot read is reported and ignored', async () => {
     await open();
     const { view } = studio;

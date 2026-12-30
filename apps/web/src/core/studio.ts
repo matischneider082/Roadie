@@ -63,6 +63,8 @@ const WAV_SAMPLE_RATE = 48_000;
 /** These do nothing without an engine, so they start one. */
 const NEED_SOUND: ReadonlySet<Action['type']> = new Set(['playStop', 'toggleRecord', 'recordOnFirstNote']);
 
+// Distinguish a successful recovery from a new session so the player knows what was lost.
+const RECOVERY_FAILED = 'Roadie could not restore the open song. Any previous save is still in your songs. Recent edits may be lost.';
 const RESTORED = 'Something went wrong with that, so your song was put back as it was. Earlier steps cannot be undone.';
 /** Songs and sounds are text, and far smaller. Reading something huge would only make the page give up. */
 const LARGEST_FILE = 50 * 2 ** 20;
@@ -95,6 +97,13 @@ export interface PracticeAccess {
   time(): number;
   file(id: string): Promise<string | undefined>;
   begin(preset: string | undefined, key: ((at: number, key: number) => void) | null, lost: () => void): () => void;
+}
+
+// Loading can return a notice without opening a song, so confirm the revision in the same core.
+function loadSnapshot(session: SessionCore, json: string): boolean {
+  const { revision } = session.view;
+  session.dispatch({ type: 'loadProject', json });
+  return session.view.revision !== revision;
 }
 
 export class Studio {
@@ -568,7 +577,7 @@ export class Studio {
     this.#audio.instruments.need([...new Set(needed)]);
   }
 
-  /** A call the core refuses is a bug in the caller: log it. A crash costs only the undo history. */
+  /** Log rejected calls and try to restore the latest visible state after a crash. */
   #try<T>(f: (session: SessionCore) => T): T | undefined {
     try {
       return f(this.#session);
@@ -579,20 +588,23 @@ export class Studio {
     }
   }
 
+  // Detach a blank recovery session before an engine update or pending save can replace the old song.
   #recover(): void {
     this.live?.disconnect();
-    const song = JSON.stringify(this.view.project);
-    this.#session = this.#rebuild(song) ?? new SessionCore(this.#module);
+    const rebuilt = this.#rebuild();
+    if (!rebuilt) this.#library.startNew();
+    this.#session = rebuilt ?? new SessionCore(this.#module);
     this.view = this.#session.view;
     this.#engineReady();
-    this.#notify(RESTORED);
+    this.#notify(rebuilt ? RESTORED : RECOVERY_FAILED);
   }
 
-  #rebuild(song: string): SessionCore | null {
+  // Treat both a refused snapshot and a second panic as failed recovery.
+  #rebuild(): SessionCore | null {
     try {
       const session = new SessionCore(this.#module);
       session.loadSettings(this.#settings);
-      session.dispatch({ type: 'loadProject', json: song });
+      if (!loadSnapshot(session, JSON.stringify(this.view.project))) return null;
       if (this.#soundRow) session.dispatch(this.#soundRow);
       return session;
     } catch (error) {
@@ -608,12 +620,8 @@ export class Studio {
     if (settings) this.#try((session) => session.loadSettings(settings));
     if (id && project) {
       this.#opening.begin(id);
-      // Only a successful load advances the revision. A refusal can still return a notice.
-      const opened = this.#try((session) => {
-        const { revision } = session.view;
-        session.dispatch({ type: 'loadProject', json: project });
-        return session.view.revision !== revision;
-      });
+      // Keep crash tracking active during the load without granting permission to overwrite it.
+      const opened = this.#try((session) => loadSnapshot(session, project));
       if (opened) this.#library.startNew(id);
       else this.#opening.forget();
     }
