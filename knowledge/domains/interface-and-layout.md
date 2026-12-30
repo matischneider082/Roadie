@@ -3,7 +3,7 @@ type: Contract
 title: "Interface Rules and Workspace Layout"
 description: "Shared vocabulary, responsive desktop/mobile layout, the focused song player, pedalboard mapping and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T20:40:18Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T22:56:47Z" }
 sources:
   - { id: "practice-guide", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/guide/play-a-song.md", title: "Play a song guide" }
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
@@ -12,6 +12,7 @@ sources:
   - { id: "fits-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/how-it-fits-together.md", title: "How It Fits Together" }
   - { id: "viewport", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/mobile/viewport.ts", title: "Browser Viewport Classes" }
   - { id: "web-bar", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/arrange/ArrangeBar.tsx", title: "Browser Actions of Arrange" }
+  - { id: "web-room", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/arrange/room.ts", title: "Room at the Foot of Arrange" }
   - { id: "web-selection", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/selection.ts", title: "Browser Selection" }
   - { id: "tokens", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/tokens.css", title: "Browser Design Tokens" }
   - { id: "theme", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/theme.rs", title: "Desktop Theme" }
@@ -58,8 +59,10 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 
 ## The foot of Arrange (browser)
 
-- `ArrangeBar.tsx` decides what the foot shows, and `ActionBar.tsx` holds the actions of one block and of several[^web-bar]. Each action has a `cell`, and below 1180 px that is a place in a CSS grid, so nothing moves when an action is missing. The places of `Copy` and `Paste` are free.
-- Three more breakpoints, 1179, 599 and 374 px, are in `viewport.ts`[^viewport] and again in `arrange.css`.
+- `ArrangeBar.tsx` decides what the foot shows, and `ActionBar.tsx` holds the actions of a block, of several and of a section[^web-bar]. Each action has a `cell`, a place in a CSS grid, so nothing moves when an action is missing. Only `Paste` makes itself room in a wide view, when something was copied.
+- How much room there is depends on the width of the view and not of the window, because Roadie's panel takes some of it. `room.ts` measures it and sets `data-room`, which `arrange.css` reads[^web-room]. Its thresholds are nowhere else.
+- What a section is, what was copied and what an edit has made come from `SessionView.sections`, `clip` and `made`. A section without a name only says that none goes on there, and is not shown. After `Paste` and `Duplicate` select `made`, but only if `revision` has changed: after a refusal `made` still holds the last one.
+- `SectionRow.tsx` holds the names above the timeline. On phones it is in the list of places that do not swipe to the next pedal, in `PhoneShell.tsx`. A lower phone hides the neck strip for it, see `SHORT_PHONE_QUERY`[^viewport].
 - `selection.ts` holds a list of blocks or one section, never both. `region` is the only selected block, or null[^web-selection].
 - One selected block sends the single Actions (`moveRegion`, `duplicateRegion`), several send the group ones (`moveRegions`, `duplicate`). Guests get no group Actions, so `Timeline` ignores Shift, Ctrl and `Select` for them.
 
@@ -114,6 +117,7 @@ Look at Play, Arrange and Mix at 1180 × 720 and 1536 × 864, and at a phone siz
 [^fits-doc]: How It Fits Together
 [^viewport]: Browser Viewport Classes
 [^web-bar]: Browser Actions of Arrange
+[^web-room]: Room at the Foot of Arrange
 [^web-selection]: Browser Selection
 [^tokens]: Browser Design Tokens
 [^theme]: Desktop Theme

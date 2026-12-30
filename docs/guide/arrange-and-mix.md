@@ -8,10 +8,33 @@ The **Arrange** view shows the whole song: one row per track, and blocks of note
 
 - **Move** a block by dragging it along the timeline or onto another track.
 - **Shorten or loop** it by dragging its right edge.
-- **Tap a block** to show its actions along the bottom: **Edit**, **Duplicate**, **More** and, at the far right, **Delete**. **More** holds **Split at playhead**, **Tidy timing**, **Transpose** and **Mute**.
+- **Tap a block** to show its actions along the bottom: **Edit**, **Copy**, **Duplicate**, **More** and, at the far right, **Delete**. **More** holds **Cut**, **Split at playhead**, **Tidy timing**, **Transpose** and **Mute**.
+- **Take several blocks** with **Select**: tap the ones you want, or draw a box around them. Drag one of them and all move together. With a mouse, hold Shift or Ctrl (Command on a Mac) and click instead.
 - **Zoom** with a two-finger pinch or the plus and minus buttons. **Show all** fits the entire song on screen.
 
 **Tidy timing** pulls notes toward the beat grid by the strength you set, while keeping your original performance so you can loosen or undo it later. In the browser app, listen to a change while the song plays, then keep it with **Apply** or drop it with **Cancel**. **Fix it** finds the grid and the swing you played in and shows you those. When there is no steady rhythm to find, it says so and changes nothing.
+
+## Copy and paste blocks
+
+Tap **Copy**, then tap the bar numbers where the copy should go. The button beside it now reads **Paste at bar 29**, or whichever bar the playhead is in. The blocks return to the tracks they came from and replace what is there. If they covered something, Roadie tells you, and Undo brings it back.
+
+On a keyboard, Ctrl + C, X, V and D copy, cut, paste and duplicate (Command on a Mac).
+
+## Work with verse and chorus
+
+Songs from **Create** in the browser app already know where their verse and chorus are. Their names stand in a row above the timeline. In your own songs, move the playhead to the first bar of a section and tap **Section** (under **Add** on a phone), or press M. Then tap a name, or type your own.
+
+**Tap a name** to go there and to select everything in those bars on every track. You can now copy, duplicate or delete the whole section. Sections make room: whatever comes after a pasted chorus moves later, and deleting a verse closes the gap.
+
+To play the chorus once more before the ending:
+
+1. Tap **Chorus**, then **Copy**.
+2. Tap **Ending**. The button reads **Paste at bar 49**.
+3. Tap **Paste**.
+
+**Rename** changes the name and the bar where a section starts. **Remove name** takes only the name away and leaves the music. A section lasts until the next one begins. To end it earlier, open **Section** where it should stop and tap **Section ends here**.
+
+A note that rings on past the edge of a section ends there when you copy or cut it. Undo brings everything back as it was. While you record, whatever would move the rest of the song has to wait until you have finished.
 
 ## Add tracks and a drummer
 

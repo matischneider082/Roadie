@@ -3,6 +3,7 @@
 ## 2026-12-30
 
 - Described the actions at the foot of Arrange, selecting several blocks and the words `block` and `section` in [Interface Rules and Workspace Layout](domains/interface-and-layout.md).
+- Added copy and paste, the row of sections and where the browser gets both from to [Interface Rules and Workspace Layout](domains/interface-and-layout.md).
 
 ## 2026-12-27
 
