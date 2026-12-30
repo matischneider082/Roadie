@@ -51,7 +51,7 @@ pub fn sort_notes(notes: &mut [Note]) {
 
 /// Most that is written out of one loop, in notes and in points of their bends. A loop with more than
 /// this could not be played to its end anyway; see `compile.rs`.
-const MAX_WRITTEN: (usize, usize) = (120_000, 600_000);
+pub const MAX_WRITTEN: (usize, usize) = (120_000, 600_000);
 
 /// An empty region that loops nothing.
 pub fn blank(id: RegionId, name: &str, start: Tick, len: Tick) -> Region {
@@ -92,26 +92,40 @@ pub fn carve(
     touch: impl Fn(&Region) -> bool,
 ) {
     let old = std::mem::take(regions);
-    for mut region in old {
+    for region in old {
         if !overlaps(&region, from, to) || !touch(&region) {
             regions.push(region);
             continue;
         }
-        let (start, stop) = (region.start, end(&region));
-        let keep_left = from - start >= MIN_REGION;
-        let keep_right = stop - to >= MIN_REGION;
-        if keep_left && keep_right {
+        let (left, right) = without(region, from, to, ids);
+        regions.extend(left.into_iter().chain(right));
+    }
+}
+
+/// What is left of a region on either side of `from..to`, which it overlaps.
+pub fn without(
+    mut region: Region,
+    from: Tick,
+    to: Tick,
+    ids: &mut Ids,
+) -> (Option<Region>, Option<Region>) {
+    let (start, stop) = (region.start, end(&region));
+    match (from - start >= MIN_REGION, stop - to >= MIN_REGION) {
+        (true, true) => {
             let right = split(&mut region, to - start, ids);
             region.len = from - start;
-            regions.extend([region, right]);
-        } else if keep_left {
+            (Some(region), Some(right))
+        }
+        (true, false) => {
             // What is hidden stays reachable by dragging the edge back out.
             region.len = from - start;
-            regions.push(region);
-        } else if keep_right {
-            cut_start(&mut region, to - start, ids);
-            regions.push(region);
+            (Some(region), None)
         }
+        (false, true) => {
+            cut_start(&mut region, to - start, ids);
+            (None, Some(region))
+        }
+        (false, false) => (None, None),
     }
 }
 

@@ -192,6 +192,17 @@ fn regions(regions: &mut Vec<Region>) {
     regions.retain(|r| r.len > 0);
 }
 
+/// Marks inside the song, in order and no two at one place. They need not be on bar lines: whoever reads them
+/// takes the nearest one, as the time signature can change.
+pub fn sections(marks: &mut Vec<Section>) {
+    marks.retain(|s| (0..MAX_TICK).contains(&s.start));
+    marks.iter_mut().for_each(|s| s.name = name(&s.name, ""));
+    // The later one in the file counts.
+    marks.reverse();
+    marks.sort_by_key(|s| s.start);
+    marks.dedup_by_key(|s| s.start);
+}
+
 /// Restore every promise [`Project`]'s documentation makes. Healthy projects are left untouched.
 pub fn project(p: &mut Project) {
     let standard = Metronome::default();
@@ -209,6 +220,8 @@ pub fn project(p: &mut Project) {
         track.mix = mix(track.mix, Mix::default());
         regions(&mut track.regions);
     }
+    sections(&mut p.sections);
+    p.sections.truncate(MAX_SECTIONS);
     ids(p);
     let notes = p.tracks.iter_mut().flat_map(|t| &mut t.regions);
     notes.for_each(|r| sort_notes(&mut r.notes));
@@ -224,6 +237,7 @@ fn ids(p: &mut Project) {
                 region.notes.iter_mut().for_each(|n| f(&mut n.id));
             }
         }
+        p.sections.iter_mut().for_each(|s| f(&mut s.id));
     }
     let mut seen = HashSet::new();
     let mut max = 0;

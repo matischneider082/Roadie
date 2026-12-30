@@ -202,6 +202,14 @@ fn a_song_has_a_shape_and_its_blocks_say_so() {
         names,
         ["Intro", "Verse", "Chorus", "Verse", "Chorus", "Break", "Chorus", "Ending"]
     );
+    // The sections of the song are the same ones, from the first bar to the last.
+    let session = load(&song);
+    let marked = session.view().sections.iter();
+    let marked: Vec<_> = marked.map(|s| (s.name.as_str(), s.start, s.end)).collect();
+    let chords = chords
+        .iter()
+        .map(|r| (r.name.as_str(), r.start, r.start + r.len));
+    assert_eq!(marked, chords.collect::<Vec<_>>());
     // It grows: more is going on in a chorus than in the intro.
     let playing = |bar: Tick| {
         song.tracks
@@ -215,14 +223,17 @@ fn a_song_has_a_shape_and_its_blocks_say_so() {
     };
     assert!(playing(0) < playing(4) && playing(4) < playing(12));
     assert!(!song.cycle.on);
-    assert!(
-        compose(&Brief {
-            length: Length::Loop,
-            ..brief("house")
-        })
-        .cycle
-        .on
-    );
+    let one_loop = compose(&Brief {
+        length: Length::Loop,
+        ..brief("house")
+    });
+    assert!(one_loop.cycle.on);
+    assert!(one_loop.sections.is_empty(), "a loop has no form");
+    let short = compose(&Brief {
+        length: Length::Short,
+        ..brief("house")
+    });
+    assert_eq!(short.sections.len(), 4);
 }
 
 #[test]

@@ -406,7 +406,7 @@ fn one_wrong_edit_changes_nothing() {
     ];
     p.act(Action::EditNotes { track, edits });
     assert_eq!(p.project(), &before);
-    assert!(p.notice().contains("out of its region"), "{}", p.notice());
+    assert!(p.notice().contains("out of its block"), "{}", p.notice());
     let edits = vec![NoteEdit {
         id: ids[1],
         vel: Some(99),
@@ -875,5 +875,5 @@ fn transport_auditioning_during_quantize_preview_preserves_cancel_and_single_und
         semitones: 0,
     });
     assert!(p.s.view().can_undo);
-    assert_eq!(p.s.view().undo_label, "Transpose region");
+    assert_eq!(p.s.view().undo_label, "Transpose block");
 }
