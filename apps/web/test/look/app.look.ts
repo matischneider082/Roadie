@@ -1587,6 +1587,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await startFull([390, 844]);
       const [left, top, right, bottom] = await boxOf(page, '.section-row');
       expect([right - left > 360, bottom - top]).toEqual([true, 48]);
+      expect(await page.evaluate(`[...document.querySelectorAll('.section-row span')].every(isWhole)`)).toBe(true);
       const scrolled = () => page.evaluate<number>(`document.querySelector('.section-row').scrollLeft`);
       expect(await scrolled()).toBe(0);
       const y = (top + bottom) / 2;

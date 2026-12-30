@@ -54,6 +54,8 @@
 .section-row span {
   max-width: 220px;
   overflow: hidden;
+  /* Room for the tail of a g. */
+  line-height: 1.4;
   text-overflow: ellipsis;
 }
 
