@@ -1,6 +1,7 @@
 /** The whole app below the interface: page, worklet, core and storage, in a fake browser. */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { PREVIEW_TOUCH, SessionCore } from '../src/core/session';
+import { Storage } from '../src/core/storage';
 import { Studio } from '../src/core/studio';
 import { TYPED_ID } from '../src/ui/frame/shortcuts';
 import { FakeContext, fakeBrowser, FakeInput, FakeMidi, settle, type FakeDocument } from './support/browser';
@@ -437,6 +438,62 @@ describe('a song the page did not survive', () => {
     expect(studio.heldBack).toBeNull();
     expect(studio.view.project.name).not.toBe('Too much');
     expect((await studio.listSaved()).map((song) => song.id)).toEqual([id]);
+  });
+
+  // Use a real saved song so the same record can be checked after a rejected restore and a new edit.
+  test.each([
+    ['future version', '{"version":999999,"name":"Later"}', /newer version/],
+    ['damaged file', '{"version":', /could not be read/],
+  ] as const)('a %s keeps its original data when Next sound saves a fresh song', async (_, json, warning) => {
+    await open();
+    studio.dispatch({ type: 'renameProject', name: 'Keep this take' });
+    const id = studio.currentSong;
+    await studio.dispose();
+
+    // Replace only the bytes the older player cannot understand, retaining the last-song pointer.
+    const storage = new Storage();
+    const original = { id, name: 'Keep this take', savedAt: 123 };
+    await storage.saveSong(original, json);
+    studio = await Studio.create();
+    expect(studio.view.notice).toMatch(warning);
+    studio.dispatch({ type: 'stepPreset', track: firstTrack().id, offset: 1 });
+    // Flush the edit the same way a page closing would before inspecting both records.
+    const saved = await studio.listSaved();
+    expect(await storage.loadSong(id)).toBe(json);
+    expect(saved).toContainEqual(original);
+    expect(saved).toHaveLength(2);
+    expect(studio.currentSong).not.toBe(id);
+    expect(await storage.getValue('last-song')).toBe(studio.currentSong);
+
+    // Trying the rejected song explicitly must also leave the new autosave destination intact.
+    const fresh = studio.currentSong;
+    await studio.openSaved(id);
+    expect(studio.currentSong).toBe(fresh);
+    await studio.dispose();
+    studio = await Studio.create();
+    expect(studio.currentSong).toBe(fresh);
+    expect(await storage.loadSong(id)).toBe(json);
+    await storage.close();
+  });
+
+  // A recovery session has its own revision counter and must never claim the refused song.
+  test('a core crash during restore also keeps the saved song separate', async () => {
+    await open();
+    studio.dispatch({ type: 'renameProject', name: 'Before the crash' });
+    const id = studio.currentSong;
+    await studio.dispose();
+    // Fail just the initial load so rebuilding the empty session can succeed.
+    vi.spyOn(SessionCore.prototype, 'dispatch').mockImplementationOnce(function (this: SessionCore) {
+      this.crash();
+      return null;
+    });
+    studio = await Studio.create();
+    expect(studio.currentSong).not.toBe(id);
+    studio.dispatch({ type: 'stepPreset', track: firstTrack().id, offset: 1 });
+    expect(await studio.listSaved()).toHaveLength(2);
+    await studio.openSaved(id);
+    expect(studio.view.project.name).toBe('Before the crash');
+    expect(studio.currentSong).toBe(id);
   });
 
   test('a page that was closed in the ordinary way opens its song as always', async () => {

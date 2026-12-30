@@ -6,6 +6,7 @@
  */
 import { Storage, type SavedSong } from './storage';
 
+// Batch edits and remember the last successful save across restarts.
 const SAVE_AFTER_MS = 1000;
 const LAST_SONG = 'last-song';
 const SETTINGS = 'settings';
@@ -28,16 +29,18 @@ export class Library {
   #failing = false;
   #askedToKeep = false;
 
+  // Read the active song at save time so a delayed write captures the latest edits.
   constructor(source: LibrarySource) {
     this.#source = source;
   }
 
   /**
    * The song open last time, and the settings of this device. The song `except` is only named, as `held`:
-   * the page did not survive it last time.
+   * the page did not survive it last time. Keep the fresh autosave id until the core accepts the song.
    */
-  async restore(except: string | null = null): Promise<{ project?: string; settings?: string; held?: SavedSong }> {
+  async restore(except: string | null = null): Promise<{ project?: string; id?: string; settings?: string; held?: SavedSong }> {
     try {
+      // Load the pointer alongside settings without committing to a save destination.
       const [settings, last] = await Promise.all([
         this.#storage.getValue(SETTINGS),
         this.#storage.getValue(LAST_SONG),
@@ -46,9 +49,9 @@ export class Library {
         const held = (await this.#storage.listSongs()).find(({ id }) => id === last);
         return { ...(settings && { settings }), ...(held && { held }) };
       }
+      // Reading a record only proves it exists. Its version and contents still need checking.
       const project = last && (await this.#storage.loadSong(last));
-      if (last && project) this.current = last;
-      return { ...(settings && { settings }), ...(project && { project }) };
+      return { ...(settings && { settings }), ...(last && project && { project, id: last }) };
     } catch (error) {
       console.warn('Saved songs could not be read', error);
       return {};

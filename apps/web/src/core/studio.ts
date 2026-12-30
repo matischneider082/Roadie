@@ -515,9 +515,11 @@ export class Studio {
     if (replacesSong) void this.#library.flush();
     if (this.#ownNotice) this.#notify(null);
     if (action.type === 'setSoundRow') this.#soundRow = action;
+    // Recovery can replace the core and reset its revision without opening the requested song.
+    const before = this.#session;
     const { revision } = this.view;
     this.#update((session) => session.dispatch(action));
-    if (!replacesSong || this.view.revision === revision) return;
+    if (!replacesSong || before !== this.#session || this.view.revision === revision) return;
     this.live?.disconnect();
     this.#library.startNew(songId);
     this.heldBack = null;
@@ -599,13 +601,21 @@ export class Studio {
     }
   }
 
+  // Restore into a fresh save slot so a rejected song survives the first edit.
   async #restore(): Promise<void> {
-    const { settings, project, held } = await this.#library.restore(this.#opening.suspect);
+    const { settings, project, id, held } = await this.#library.restore(this.#opening.suspect);
     this.heldBack = held ?? null;
     if (settings) this.#try((session) => session.loadSettings(settings));
-    if (project) {
-      this.#opening.begin(this.#library.current);
-      this.#try((session) => session.dispatch({ type: 'loadProject', json: project }));
+    if (id && project) {
+      this.#opening.begin(id);
+      // Only a successful load advances the revision. A refusal can still return a notice.
+      const opened = this.#try((session) => {
+        const { revision } = session.view;
+        session.dispatch({ type: 'loadProject', json: project });
+        return session.view.revision !== revision;
+      });
+      if (opened) this.#library.startNew(id);
+      else this.#opening.forget();
     }
     this.view = this.#session.view;
     this.#settings = this.#session.settingsJson();
