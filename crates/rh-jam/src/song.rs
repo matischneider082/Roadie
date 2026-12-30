@@ -405,6 +405,56 @@ mod tests {
         assert!(text.contains("0.31}"), "short numbers: {text}");
     }
 
+    /// Somebody who joined before the first section was named follows all of it, and so does the way back.
+    #[test]
+    fn sections_come_and_go() {
+        let bare = fixtures::view();
+        let mut song = Song::new(&bare);
+        let mark = |id: SectionId, start: Tick, name: &str| Section {
+            id,
+            start,
+            name: name.into(),
+        };
+        let steps = [
+            vec![mark(31, 0, "Verse")],
+            vec![mark(31, 0, "Verse"), mark(32, 3840, "Chorus")],
+            vec![mark(31, 0, "Strophe"), mark(32, 7680, "Chorus")],
+            vec![mark(33, 0, ""), mark(32, 7680, "Chorus")],
+            vec![],
+        ];
+        let mut before = bare.clone();
+        for (i, sections) in steps.into_iter().enumerate() {
+            let mut after = before.clone();
+            after.project.sections = sections;
+            after.revision += 1;
+            let change = told(&mut song, i as f64, &before, &after);
+            let text = serde_json::to_string(&change).unwrap();
+            assert!(!text.contains("tracks"), "{text}");
+            before = after;
+        }
+        assert_eq!(document(&before), document(&bare));
+    }
+
+    /// What the host has copied, and what they will go on with, is their own business.
+    #[test]
+    fn the_clipboard_stays_with_the_host() {
+        let mut view = fixtures::view();
+        let mut song = Song::new(&view);
+        view.clip = Some(ClipInfo {
+            name: "Private".into(),
+            section: false,
+            regions: 1,
+            len: 3840,
+        });
+        view.made = Some(Chosen::Regions { ids: vec![11] });
+        assert_eq!(song.follow(0.0, 1, &[], &view), None);
+        let text = compact(&GuestView::of(&view)).to_string();
+        assert!(
+            !text.contains("Private") && !text.contains("made"),
+            "{text}"
+        );
+    }
+
     #[test]
     fn any_edit_of_the_song_arrives() {
         let mut dice = Dice::new(11);

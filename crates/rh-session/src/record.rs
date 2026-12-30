@@ -342,7 +342,7 @@ impl Session {
         }
         let first = p.next_id;
         if write(p, parts, &[]) {
-            self.view.notice = Some("The new notes replaced a muted region.".into());
+            self.view.notice = Some("The new notes replaced a muted block.".into());
         }
         let ids = first..p.next_id;
         let pass = lap.map(|lap| Pass {

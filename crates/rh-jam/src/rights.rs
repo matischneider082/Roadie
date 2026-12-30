@@ -132,6 +132,20 @@ fn touches(action: &Action, p: &Project) -> Touches {
         | Action::AddPart { .. }
         | Action::SetTrack { .. } => Touches::Host,
 
+        // Several regions and whole sections. There is one clipboard, and it is the host's. Most of the others
+        // touch every track, or move the song under everybody. Guests edit region by region.
+        Action::Copy { .. }
+        | Action::Cut { .. }
+        | Action::Paste { .. }
+        | Action::Duplicate { .. }
+        | Action::Delete { .. }
+        | Action::MuteRegions { .. }
+        | Action::MoveRegions { .. }
+        | Action::AddSection { .. }
+        | Action::RenameSection { .. }
+        | Action::MoveSection { .. }
+        | Action::RemoveSection { .. } => Touches::Host,
+
         // Other songs, files, settings, the host's guitar and own sounds. Whatever is added to the
         // list of actions later is the host's alone until somebody decides otherwise here.
         _ => Touches::Host,
@@ -661,6 +675,46 @@ mod tests {
         ]
     }
 
+    /// Several blocks or a section, aimed at the player's own track where that is possible.
+    fn on_several() -> Vec<Action> {
+        let own = || Chosen::Regions { ids: vec![21] };
+        let section = || Chosen::Section { id: 31 };
+        vec![
+            Action::Copy { what: own() },
+            Action::Copy { what: section() },
+            Action::Cut { what: own() },
+            Action::Cut { what: section() },
+            Action::Paste { at: 0 },
+            Action::Duplicate { what: own() },
+            Action::Duplicate { what: section() },
+            Action::Delete { what: own() },
+            Action::Delete { what: section() },
+            Action::MuteRegions {
+                regions: vec![21],
+                muted: true,
+            },
+            Action::MoveRegions {
+                regions: vec![21],
+                lead: 21,
+                to_track: 2,
+                start: 0,
+            },
+            Action::AddSection {
+                at: 0,
+                name: "Verse".into(),
+            },
+            Action::RenameSection {
+                section: 31,
+                name: "Verse".into(),
+            },
+            Action::MoveSection {
+                section: 31,
+                start: 0,
+            },
+            Action::RemoveSection { section: 31 },
+        ]
+    }
+
     fn transport() -> Vec<Action> {
         vec![
             Action::PlayStop,
@@ -690,6 +744,28 @@ mod tests {
     fn what_belongs_to_the_host_is_never_granted() {
         for rights in [Rights::Listen, Rights::Play, Rights::Change] {
             all_refused(on_the_host(), rights, Why::HostOnly);
+        }
+    }
+
+    #[test]
+    fn several_blocks_and_sections_are_the_hosts() {
+        use Rights::*;
+        for rights in [Listen, Control, Play, Change] {
+            all_refused(on_several(), rights, Why::HostOnly);
+            let anywhere = Standing {
+                transport: true,
+                taken: &[],
+                ..standing(rights)
+            };
+            let mut project = project();
+            project.sections = vec![Section {
+                id: 31,
+                start: 0,
+                name: "Verse".into(),
+            }];
+            for action in on_several() {
+                assert_eq!(grant(action, anywhere, &project), Err(Why::HostOnly));
+            }
         }
     }
 
