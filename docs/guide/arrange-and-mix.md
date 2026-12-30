@@ -36,6 +36,8 @@ To play the chorus once more before the ending:
 
 A note that rings on past the edge of a section ends there when you copy or cut it. Undo brings everything back as it was. While you record, whatever would move the rest of the song has to wait until you have finished.
 
+An older version of Roadie still opens and plays a song with sections, but the names are gone if you save it there. In a [live session](live-sessions.md), only the host works with sections and with several blocks.
+
 ## Add tracks and a drummer
 
 **Track**, below the track headers, adds a new instrument track. **Drummer** beside it adds a drum track preloaded with one of **18 grooves** — from slow ballad brushes to a blues shuffle, one-drop reggae and dembow. Drag the block's right edge to extend the beat for as many bars as you need.

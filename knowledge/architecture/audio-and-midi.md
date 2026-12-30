@@ -3,7 +3,7 @@ type: Architecture
 title: "Audio and MIDI Pipeline"
 description: "Real-time lock-free audio thread guarantees, MIDI/MPE handling, live input, tuner, practice timing and export of separate tracks."
 tags: [architecture, audio, midi, mpe, real-time, tuner]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T22:07:12Z" }
+generated: { by: "claude-code/claude", at: "2026-12-30T22:07:12Z" }
 sources:
   - { id: "judge", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-practice/src/judge.rs", title: "Practice timing and microphone attacks" }
   - { id: "practice-web", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/songPractice.ts", title: "Browser practice playback" }
