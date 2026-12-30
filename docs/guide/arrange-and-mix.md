@@ -60,5 +60,6 @@ To mix a song in another program, or to give someone only your drums, tap **Sepa
 - Fader, pan, **Main** and **Space** are in the files. The click is not, and neither is the limiter that keeps the finished mix from distorting. Several loud tracks together may need turning down in the other program.
 - Tracks that are muted, empty or silenced by **Solo** get no file, and neither does [your real guitar](real-guitar.md). Roadie names them when it is done, so a forgotten **Solo** does not go unnoticed.
 - If one track is too loud for a file, all of them are made again, quieter by the same amount. The message at the end says by how much.
+- A private browser window has less room for files than a normal one. If Roadie says there is no room for that much audio, use a normal window, mute some tracks or use the desktop app.
 
 A long song with many tracks takes a few minutes. Roadie counts the tracks as it goes, you can play on meanwhile, and **Cancel** leaves nothing behind.

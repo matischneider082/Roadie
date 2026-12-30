@@ -3,6 +3,7 @@
 ## 2026-12-30
 
 - Added the rules for [exporting separate tracks](architecture/audio-and-midi.md) that add up to the mix.
+- The exported mix now begins on the first beat and fades out like the [separate tracks](architecture/audio-and-midi.md). Documented how each app copes when the files cannot be kept, renamed or deleted.
 
 ## 2026-12-27
 

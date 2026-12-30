@@ -3,7 +3,7 @@ type: Architecture
 title: "Audio and MIDI Pipeline"
 description: "Real-time lock-free audio thread guarantees, MIDI/MPE handling, live input, tuner, practice timing and export of separate tracks."
 tags: [architecture, audio, midi, mpe, real-time, tuner]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T20:31:55Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T22:07:12Z" }
 sources:
   - { id: "judge", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-practice/src/judge.rs", title: "Practice timing and microphone attacks" }
   - { id: "practice-web", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/songPractice.ts", title: "Browser practice playback" }
@@ -23,6 +23,8 @@ sources:
   - { id: "offline", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-engine/src/offline.rs", title: "Bouncing the Mix and Single Tracks" }
   - { id: "tracks-test", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-engine/tests/tracks.rs", title: "Tracks Add Up to the Mix" }
   - { id: "track-files", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-session/src/track_files.rs", title: "One Audio File for Each Track" }
+  - { id: "native-files", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/files.rs", title: "Desktop Files and Exports" }
+  - { id: "web-tracks", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/tracks.ts", title: "Browser Export of Separate Tracks" }
   - { id: "jamstik-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/jamstik-core.md", title: "MIDI Guitars, MPE and Jamstik Core Measurements" }
   - { id: "fits-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/how-it-fits-together.md", title: "How It Fits Together" }
 ---
@@ -98,9 +100,13 @@ Prepare backing audio and charts off the audio thread. Native hands the callback
 
 - **Load the whole song, sound one track.** Blocks end where any track's notes begin and end, and noise and bends depend on that. `Core::process` and `Core::process_track` must cut blocks alike: change one, change both.
 - **Everything in the shared reverb depends on the frame alone.** Its drift counts frames, asleep or not. Tell it with `Reverb::pass` whenever `process_add` is skipped.
-- **No click, no limiter, one length.** Every track is the song plus eight seconds. The mix comes out of its limiter 48 frames late; the tracks do not.
+- **No click, no limiter, one length.** Every track is the song plus eight seconds. `render_project` leaves out the delay of its limiter (48 frames at 48 kHz), so the mix begins on the first beat as well.
+- **One fade at the end.** The last half second of those eight fades out in the mix and in every track, whether or not anything still sounds.
 
-`Session::track_files` decides who gets a file (exactly the tracks that can be heard), the names, and one gain for all. When a track is too loud it returns `Made::TooLoud`, and the host throws away what it has and goes on[^track-files]. The desktop app collects the files in a hidden folder and renames it at the end. The browser's worker hands one file at a time to the page, which joins them into an uncompressed ZIP of at most 4 GB.
+`Session::track_files` decides who gets a file (exactly the tracks that can be heard), the names, and one gain for all. When a track is too loud it returns `Made::TooLoud`, and the host throws away what it has and goes on[^track-files].
+
+- **Desktop:** the files are made in `.tracks-<process>-<n>.tmp` in the songs folder, which gets its name at the end. Beside it, `.tracks-<process>-<n>.lock` is locked while the export is alive. A lock file that nobody holds means the program died, and the next start or export deletes both. Windows renames no folder while a file in it is open, so the app waits up to 30 seconds, and after that keeps the files under the working name and says so[^native-files].
+- **Browser:** the worker hands one file at a time to the page, which joins them into an uncompressed ZIP of at most 4 GB. A browser without room for a blob drops it silently, so the page reads a few bytes of each one back before it counts it as made[^web-tracks].
 
 ## Check a change
 
@@ -126,6 +132,8 @@ Prepare backing audio and charts off the audio thread. Native hands the callback
 [^offline]: Bouncing the Mix and Single Tracks
 [^tracks-test]: Tracks Add Up to the Mix
 [^track-files]: One Audio File for Each Track
+[^native-files]: Desktop Files and Exports
+[^web-tracks]: Browser Export of Separate Tracks
 [^jamstik-doc]: MIDI Guitars, MPE and Jamstik Core Measurements
 [^fits-doc]: How It Fits Together
 [^practice-host]: Desktop practice playback

@@ -104,7 +104,7 @@ Guest tracks show the guest's name and a thin initial ring in their assigned ses
 
 ### Export
 
-`Separate tracks` in the desktop app and `Export separate tracks` in the browser app follow one set of words, which come from the core: `Track 2 of 5: Molasses Bass` while it works, and at the end how many files there are, which tracks were left out and whether all were turned down. `Cancel` is beside the count, at least 48 px high, and the keyboard reaches it. The result is all or nothing: no folder and no download before the last track is done. An empty song says `There is nothing in this song to export yet`, for the mix as well.
+`Separate tracks` in the desktop app and `Export separate tracks` in the browser app follow one set of words, which come from the core: `Track 2 of 5: Molasses Bass` while it works, and at the end how many files there are, which tracks were left out and whether all were turned down. `Cancel` is beside the count, at least 48 px high, and the keyboard reaches it. The result is all or nothing: no folder and no download before the last track is done. If another program keeps the finished folder from getting its name, the files stay where they were made and the notice says where. An empty song says `There is nothing in this song to export yet`, for the mix as well.
 
 ## Tuner
 
