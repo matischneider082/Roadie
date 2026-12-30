@@ -730,7 +730,7 @@ impl Arrange {
         dashed(painter, rect, theme::QUIET);
         let see = rect.intersect(scene.lanes);
         let font = theme::label(size::LABEL);
-        let text = "Add an empty region";
+        let text = "Add an empty block";
         let wide = crate::ui::widgets::line_width(painter, text, &font);
         let room = see.width() - 24.0;
         let with_text = room > wide + 30.0;

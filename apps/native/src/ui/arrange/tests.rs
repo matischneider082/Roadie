@@ -692,7 +692,7 @@ fn an_empty_lane_offers_a_new_region() {
     assert!(b.says("Press record, or play something and tap Capture."));
     let place = b.at(4.5, 0);
     b.tap(place);
-    assert!(b.says("Add an empty region"));
+    assert!(b.says("Add an empty block"));
     let before = b.project().clone();
     b.tap(place);
     let region = b.region(0);
