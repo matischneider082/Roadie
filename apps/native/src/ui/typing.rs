@@ -23,14 +23,14 @@ pub struct Typing {
 }
 
 impl Typing {
-    /// Give a text field that is pasted into the text the system has.
+    /// Give a text field that is pasted into the text the system has, and tell everybody else about Ctrl+V.
     pub fn before(&mut self, ctx: &Context) {
         if !system::STANDS_IN {
             return;
         }
         let typing = ctx.egui_wants_keyboard_input();
         ctx.input_mut(|input| {
-            let mut missed = false;
+            let mut missed = None;
             for event in &mut input.events {
                 match event {
                     Event::Paste(text) => {
@@ -48,16 +48,24 @@ impl Typing {
                         } else if self.down.contains(key) {
                             self.down.retain(|k| k != key);
                         } else {
-                            missed = true;
+                            missed = Some(*key);
                         }
                     }
                     _ => {}
                 }
             }
             let pasted = |e: &Event| matches!(e, Event::Paste(_));
-            if missed && typing && !input.events.iter().any(pasted) {
-                input.events.extend(clipboard_text().map(Event::Paste));
+            if input.events.iter().any(pasted) {
+                return;
             }
+            let text = match missed {
+                Some(_) if typing => clipboard_text(),
+                // For blocks in Arrange, which Roadie itself remembers, whatever the system has. Insert may have been
+                // pressed to copy.
+                Some(Key::V) => Some(clipboard_text().unwrap_or_default()),
+                _ => None,
+            };
+            input.events.extend(text.map(Event::Paste));
         });
         self.look_for_keyboard(ctx, typing);
     }
