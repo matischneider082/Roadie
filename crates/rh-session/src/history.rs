@@ -1,14 +1,21 @@
 //! Undo and redo.
 //!
 //! Every step keeps the whole project as it was, but as a [`Snapshot`] whose tracks and regions are
-//! shared with its neighbours. Dragging one region in a big song costs one region per step.
+//! shared with its neighbours. Dragging one region in a big song costs one region per step. Putting a section in
+//! moves everything after it, and in a very long song that is many megabytes per step.
 
 use crate::compile::{self, Cost};
 use rh_model::*;
-use std::{collections::VecDeque, ops::Range, sync::Arc};
+use std::{
+    collections::{HashSet, VecDeque},
+    ops::Range,
+    sync::Arc,
+};
 
 /// Older steps are forgotten beyond this.
 const MAX_STEPS: usize = 300;
+/// And when all of them together keep more than this, in bytes. A page in a browser does not get much memory.
+const MAX_KEPT: usize = 256 << 20;
 
 /// Everything in a [`Project`] except its tracks.
 #[derive(Clone, Debug, PartialEq)]
@@ -92,6 +99,30 @@ impl Snapshot {
                 .iter()
                 .zip(&other.tracks)
                 .all(|(a, b)| Arc::ptr_eq(a, b) || a == b)
+    }
+
+    /// About how many bytes of regions are here that `other` does not share.
+    fn apart_from(&self, other: &Self) -> usize {
+        let regions = |t: &TrackShot| -> HashSet<*const Region> {
+            t.regions.iter().map(Arc::as_ptr).collect()
+        };
+        let size = |r: &Region| {
+            let points = |n: &Note| (n.bends.len() + n.expr.len()) * size_of::<Point>();
+            let notes = r.notes.iter().map(|n| size_of::<Note>() + points(n));
+            size_of::<Region>() + notes.sum::<usize>()
+        };
+        let mut sum = 0;
+        for track in &self.tracks {
+            let twin = other.track(track.id);
+            if twin.is_some_and(|t| Arc::ptr_eq(t, track)) {
+                continue;
+            }
+            let shared = twin.map_or(HashSet::new(), |t| regions(t));
+            let own = track.regions.iter();
+            let own = own.filter(|r| !shared.contains(&Arc::as_ptr(r)));
+            sum += own.map(|r| size(r)).sum::<usize>();
+        }
+        sum
     }
 
     pub fn restore(&self) -> Project {
@@ -215,6 +246,8 @@ struct Step {
     pass: Option<Pass>,
     /// Time was put in or taken out, so whatever was played later in the song is somewhere else now.
     moves_time: bool,
+    /// Bytes that are kept for this step alone. Not counted before there is a newer one, as this one may still grow.
+    keeps: usize,
 }
 
 pub struct History {
@@ -222,6 +255,7 @@ pub struct History {
     undo: VecDeque<Step>,
     redo: Vec<Step>,
     open: Option<MergeKey>,
+    most_kept: usize,
 }
 
 impl History {
@@ -231,6 +265,7 @@ impl History {
             undo: VecDeque::new(),
             redo: vec![],
             open: None,
+            most_kept: MAX_KEPT,
         }
     }
 
@@ -268,14 +303,20 @@ impl History {
         let before = std::mem::replace(&mut self.now, next);
         self.redo.clear();
         if !merging {
+            if let Some(last) = self.undo.back_mut() {
+                last.keeps = last.other.apart_from(&before);
+            }
             self.undo.push_back(Step {
                 label: label.to_owned(),
                 other: before.clone(),
                 pass,
                 moves_time: false,
+                keeps: 0,
             });
-            if self.undo.len() > MAX_STEPS {
-                self.undo.pop_front();
+            let mut kept: usize = self.undo.iter().map(|s| s.keeps).sum();
+            // The step that was just made keeps nothing yet, so it stays whatever happens.
+            while self.undo.len() > MAX_STEPS || kept > self.most_kept {
+                kept -= self.undo.pop_front().map_or(0, |s| s.keeps);
             }
         } else if self.undo.back().is_some_and(|s| s.other.same(&self.now)) {
             // Dragged back to where it started: nothing left to undo.
@@ -439,5 +480,69 @@ impl History {
 impl Step {
     fn is_from(&self, lap: Lap) -> bool {
         self.pass.as_ref().is_some_and(|p| p.lap == lap)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::regions::blank;
+
+    /// A song of about 100 kB, and a history that may keep 1 MB of it.
+    fn long_note() -> (Project, History) {
+        let mut p = crate::Session::new().view().project.clone();
+        let mut region = blank(1000, "Long", 0, PPQ * 4);
+        let point = Point { at: 0, value: 0.0 };
+        region.notes = vec![Note {
+            id: 1001,
+            start: 0,
+            len: PPQ,
+            key: 60,
+            vel: 90,
+            string: 0,
+            bends: vec![point; 100_000 / size_of::<Point>()],
+            expr: vec![],
+        }];
+        p.tracks[0].regions = vec![region];
+        let mut h = History::new(&p);
+        h.most_kept = 1_010_000;
+        (p, h)
+    }
+
+    /// Everything that can be undone, and where that leads.
+    fn undo_all(h: &mut History) -> (usize, Project) {
+        let steps = std::iter::from_fn(|| h.undo()).count();
+        (steps, h.now().restore())
+    }
+
+    #[test]
+    fn a_history_keeps_as_much_as_there_is_room_for() {
+        let (mut p, mut h) = long_note();
+        for i in 1..=40 {
+            p.tracks[0].regions[0].start = i;
+            h.commit(&p, "Move block", None, None);
+        }
+        // Ten versions, and the one before the last step, which always stays.
+        let (steps, first) = undo_all(&mut h);
+        assert_eq!((steps, first.tracks[0].regions[0].start), (11, 29));
+        // Steps that leave it where it is cost nothing, however large it is.
+        let (mut p, mut h) = long_note();
+        for i in 1..=40 {
+            p.tempo = 60.0 + i as f32;
+            h.commit(&p, "Change tempo", None, None);
+        }
+        assert_eq!(undo_all(&mut h).0, 40);
+    }
+
+    #[test]
+    fn the_last_step_can_always_be_undone() {
+        let (mut p, mut h) = long_note();
+        h.most_kept = 1000;
+        for i in 1..=3 {
+            p.tracks[0].regions[0].start = i;
+            h.commit(&p, "Move block", None, None);
+        }
+        let (steps, first) = undo_all(&mut h);
+        assert_eq!((steps, first.tracks[0].regions[0].start), (1, 2));
     }
 }
