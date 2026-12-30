@@ -53,9 +53,11 @@ impl Lane {
 
     /// Undo can give the id of a track away again, so the id alone does not make it the same one.
     fn is_from(&self, track: &Track) -> bool {
+        // A sound that was made up on the way may have no id.
+        let same_sound = track.patch.id == self.sound && !self.sound.is_empty();
         track.id == self.track
             && (track.patch.category == Category::Drums) == self.drums
-            && (track.name == self.name || track.patch.id == self.sound)
+            && (track.name == self.name || same_sound)
     }
 }
 
