@@ -176,6 +176,66 @@ pub enum Action {
         region: RegionId,
         semitones: i8,
     },
+
+    // Several regions or a whole section, each as one step. Ids that are gone are passed over.
+    /// Remember what is chosen, for [`Action::Paste`]. Not a change to the song.
+    Copy {
+        what: Chosen,
+    },
+    /// [`Action::Copy`] and [`Action::Delete`] together.
+    Cut {
+        what: Chosen,
+    },
+    /// Put a copy of what was remembered at the start of the bar that `at` is in, on the tracks it came
+    /// from. Regions replace what is there; a section moves everything after it later.
+    Paste {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        at: Tick,
+    },
+    /// Put a copy right after the original: regions replace what is there, a section makes room.
+    Duplicate {
+        what: Chosen,
+    },
+    /// Remove regions, or a section together with its time.
+    Delete {
+        what: Chosen,
+    },
+    MuteRegions {
+        regions: Vec<RegionId>,
+        muted: bool,
+    },
+    /// Move `lead` to a time, and the others with it at the same distance. Whatever they land on is trimmed,
+    /// split or removed. They change track only if all of them are on one.
+    MoveRegions {
+        regions: Vec<RegionId>,
+        lead: RegionId,
+        to_track: TrackId,
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        start: Tick,
+    },
+
+    // Sections
+    /// Let a section begin at the start of the bar that `at` is in. One that begins there already gets the name.
+    AddSection {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        at: Tick,
+        name: String,
+    },
+    RenameSection {
+        section: SectionId,
+        name: String,
+    },
+    /// Move the mark and never the music. It stays a bar away from its neighbours.
+    MoveSection {
+        section: SectionId,
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        start: Tick,
+    },
+    /// Take away the mark and leave the music, which then belongs to the section before.
+    RemoveSection {
+        section: SectionId,
+    },
+
     /// Start a temporary drum loop, or stop it with None. Never edits the song.
     PreviewGroove {
         groove: Option<String>,
@@ -276,6 +336,56 @@ pub enum Action {
     },
 }
 
+/// What a command is about.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Chosen {
+    Regions {
+        ids: Vec<RegionId>,
+    },
+    /// Everything on every track between the bar where the section begins and the one where it ends, and
+    /// not the regions it touches: a drum loop can run through the whole song.
+    Section {
+        id: SectionId,
+    },
+}
+
+/// A section as it is shown, on whole bars.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct SectionSpan {
+    pub id: SectionId,
+    /// Empty where no section goes on.
+    pub name: String,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub start: Tick,
+    /// Exclusive, and at least one bar after `start`.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub end: Tick,
+}
+
+/// What [`Action::Paste`] would put down.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct ClipInfo {
+    /// Of the section, or of the region if there is only one. Otherwise empty.
+    pub name: String,
+    /// It came from a section, and so it makes room instead of replacing what is there.
+    pub section: bool,
+    /// How many regions it has.
+    pub regions: u32,
+    /// Whole bars.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub len: Tick,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
@@ -354,6 +464,12 @@ pub struct SessionView {
     pub tuner: bool,
     /// Sounds the player kept, oldest first. They follow the factory sounds when stepping through.
     pub my_sounds: Vec<Patch>,
+    /// `project.sections` with where they end. Changes only together with `revision`.
+    pub sections: Vec<SectionSpan>,
+    /// What is remembered for [`Action::Paste`], if anything.
+    pub clip: Option<ClipInfo>,
+    /// What the player's last Paste or Duplicate made, to be selected. Gone after the next change to the song.
+    pub made: Option<Chosen>,
     /// One-off message for the user, already in plain words. Cleared by the next dispatch.
     pub notice: Option<String>,
 }

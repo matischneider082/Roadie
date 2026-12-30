@@ -190,6 +190,7 @@ fn project_head(project: &Project) -> Value {
         metronome,
         master_volume,
         tracks: _,
+        sections,
         next_id,
     } = project;
     json!({
@@ -200,6 +201,8 @@ fn project_head(project: &Project) -> Value {
         "cycle": cycle,
         "metronome": compact(metronome),
         "masterVolume": compact(master_volume),
+        // Always there, also when empty: a guest's copy must agree with the host's about it.
+        "sections": sections,
         "nextId": next_id,
     })
 }
@@ -215,6 +218,7 @@ fn keep_up(old: &mut Project, new: &Project) {
         metronome,
         master_volume,
         tracks,
+        sections,
         next_id,
     } = new;
     let same_tracks = old
@@ -238,6 +242,7 @@ fn keep_up(old: &mut Project, new: &Project) {
         metronome: *metronome,
         master_volume: *master_volume,
         tracks: kept,
+        sections: sections.clone(),
         next_id: *next_id,
     };
 }

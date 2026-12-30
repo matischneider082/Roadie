@@ -133,6 +133,9 @@ impl Session {
                 learning: None,
                 tuner: false,
                 my_sounds: vec![],
+                sections: vec![],
+                clip: None,
+                made: None,
                 notice: None,
             },
         }

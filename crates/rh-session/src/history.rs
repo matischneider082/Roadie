@@ -20,6 +20,7 @@ pub struct Head {
     pub cycle: Cycle,
     pub metronome: Metronome,
     pub master_volume: f32,
+    pub sections: Vec<Section>,
     pub next_id: u32,
 }
 
@@ -51,6 +52,7 @@ impl Snapshot {
             cycle: project.cycle,
             metronome: project.metronome,
             master_volume: project.master_volume,
+            sections: project.sections.clone(),
             next_id: project.next_id,
         };
         Self {
@@ -64,6 +66,7 @@ impl Snapshot {
         let bare = Project {
             tracks: vec![],
             name: project.name.clone(),
+            sections: project.sections.clone(),
             ..*project
         };
         let tracks = project
@@ -109,6 +112,7 @@ impl Snapshot {
             metronome: head.metronome,
             master_volume: head.master_volume,
             tracks: tracks.collect(),
+            sections: head.sections,
             next_id: head.next_id,
         }
     }

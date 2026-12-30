@@ -70,6 +70,7 @@ pub fn project() -> Project {
             track(2, vec![region(21, 0, riff(120).collect())]),
             track(3, vec![]),
         ],
+        sections: vec![],
         next_id: 1000,
     }
 }
@@ -89,6 +90,9 @@ pub fn view() -> SessionView {
         learning: None,
         tuner: false,
         my_sounds: vec![],
+        sections: vec![],
+        clip: None,
+        made: None,
         notice: None,
     }
 }

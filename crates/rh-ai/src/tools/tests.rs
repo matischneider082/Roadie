@@ -313,6 +313,7 @@ fn view() -> SessionView {
             metronome: Metronome::default(),
             master_volume: 0.8,
             tracks: vec![track(1, "velvet-room"), track(2, "flatwound")],
+            sections: Vec::new(),
             next_id: 3,
         },
         revision: 1,
@@ -327,6 +328,9 @@ fn view() -> SessionView {
         learning: None,
         tuner: false,
         my_sounds: Vec::new(),
+        sections: Vec::new(),
+        clip: None,
+        made: None,
         notice: None,
     }
 }

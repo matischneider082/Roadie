@@ -460,6 +460,7 @@ pub fn assert_same(a: &Project, b: &Project) {
     let bare = |p: &Project| Project {
         name: p.name.clone(),
         tracks: vec![],
+        sections: p.sections.clone(),
         ..*p
     };
     assert_eq!(bare(a), bare(b));

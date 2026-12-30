@@ -205,6 +205,7 @@ pub(super) fn read(name: String, bytes: &[u8]) -> Result<Project, String> {
         metronome: Metronome::default(),
         master_volume: 0.72,
         tracks: vec![],
+        sections: vec![],
         next_id: 1,
     };
     let mut index = 0;

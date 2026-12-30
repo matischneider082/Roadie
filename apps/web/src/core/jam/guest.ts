@@ -913,6 +913,10 @@ export class GuestStudio implements StudioShape {
       learning: null,
       tuner: isController ? (this.#song?.view.tuner ?? false) : desk.tuner,
       mySounds: desk.mySounds,
+      // Guests do not arrange whole sections yet.
+      sections: [],
+      clip: null,
+      made: null,
       notice: this.#notice,
     };
     this.#changed();

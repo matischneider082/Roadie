@@ -34,6 +34,9 @@ struct ViewDelta<'a> {
     tuner: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     my_sounds: Option<&'a [Patch]>,
+    sections: &'a [SectionSpan],
+    clip: Option<&'a ClipInfo>,
+    made: Option<&'a Chosen>,
     notice: Option<&'a str>,
 }
 
@@ -48,6 +51,7 @@ struct ProjectDelta<'a> {
     metronome: Metronome,
     master_volume: f32,
     tracks: Vec<Item<TrackDelta<'a>>>,
+    sections: &'a [Section],
     next_id: u32,
 }
 
@@ -122,6 +126,10 @@ fn is_unchanged(view: &SessionView, sent: &SessionView) -> bool {
         learning,
         tuner,
         my_sounds,
+        // Changes only together with `revision`.
+        sections: _,
+        clip,
+        made,
         notice,
     } = view;
     *revision == sent.revision
@@ -135,6 +143,8 @@ fn is_unchanged(view: &SessionView, sent: &SessionView) -> bool {
         && *learning == sent.learning
         && *tuner == sent.tuner
         && *my_sounds == sent.my_sounds
+        && *clip == sent.clip
+        && *made == sent.made
         && *notice == sent.notice
         && *recording == sent.recording
 }
@@ -164,6 +174,9 @@ fn view_delta<'a>(view: &'a SessionView, sent: Option<&SessionView>) -> ViewDelt
         my_sounds: sent
             .is_none_or(|s| s.my_sounds != view.my_sounds)
             .then_some(&view.my_sounds),
+        sections: &view.sections,
+        clip: view.clip.as_ref(),
+        made: view.made.as_ref(),
         notice: view.notice.as_deref(),
     }
 }
@@ -178,6 +191,7 @@ fn project_delta<'a>(project: &'a Project, sent: Option<&Project>) -> ProjectDel
         metronome,
         master_volume,
         tracks,
+        sections,
         next_id,
     } = project;
     let old_tracks = sent.map_or(&[][..], |p| &p.tracks);
@@ -190,6 +204,7 @@ fn project_delta<'a>(project: &'a Project, sent: Option<&Project>) -> ProjectDel
         metronome: *metronome,
         master_volume: *master_volume,
         tracks: tracks.iter().map(|t| track_delta(t, old_tracks)).collect(),
+        sections,
         next_id: *next_id,
     }
 }
@@ -278,6 +293,9 @@ fn remember(view: &SessionView, sent: &mut SessionView) {
     sent.learning = view.learning;
     sent.tuner = view.tuner;
     sent.my_sounds.clone_from(&view.my_sounds);
+    sent.sections.clone_from(&view.sections);
+    sent.clip.clone_from(&view.clip);
+    sent.made.clone_from(&view.made);
     sent.notice.clone_from(&view.notice);
 }
 

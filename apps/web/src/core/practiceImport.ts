@@ -83,7 +83,7 @@ export function scoreProject(score: ImportedScore, patches: readonly Patch[], ch
   });
   return { version: 1, name: score.name, tempo: score.tempo, timeSig: score.timeSig,
     cycle: { on: false, start: 0, end: bar }, metronome: { on: false, onWhileRecording: true, countInBars: 1, volume: 0.6 },
-    masterVolume: 0.65, tracks, nextId };
+    masterVolume: 0.65, tracks, sections: [], nextId };
 }
 
 /** Strict, bounded Standard MIDI File reader (format 0/1, PPQ timing). */
