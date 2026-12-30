@@ -42,7 +42,7 @@ use crate::{studio::Studio, theme};
 use eframe::egui::{pos2, vec2, Context, Rect, Ui as EguiUi, UiBuilder};
 pub use frame::{Popup, Pretend};
 use rh_model::Action;
-pub use state::{AskPage, OpenSheet, SongWish, UiState, View};
+pub use state::{AskPage, OpenSheet, Selection, SongWish, UiState, View};
 
 #[derive(Default)]
 pub struct Ui {

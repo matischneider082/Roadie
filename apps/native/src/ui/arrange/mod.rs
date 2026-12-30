@@ -3,10 +3,11 @@
 //! | | |
 //! |---|---|
 //! | [`time`], [`scene`], [`heard`], [`words`] | plain calculations with tests |
+//! | [`pick`] | several regions at once, and which one an arrow key means |
 //! | [`gesture`] | fingers become taps, drags and pinches |
 //! | [`paint`] | regions, notes, ruler |
 //! | [`timeline`], [`heads`] | the two surfaces: what fingers do there, and how it looks |
-//! | [`actions`], [`sheets`] | the bar for the selected region; adding and changing tracks |
+//! | [`actions`], [`sheets`] | the bar for what is selected; adding and changing tracks |
 //! | [`editor`] | the notes of one region |
 //!
 //! Every frame first turns fingers into [`Action`]s and then draws the song as it is afterwards.
@@ -17,6 +18,7 @@ pub mod gesture;
 mod heads;
 pub mod heard;
 pub mod paint;
+mod pick;
 pub mod scene;
 mod sheets;
 pub mod time;
@@ -25,11 +27,15 @@ pub mod words;
 
 pub use heads::sound_of;
 
-use super::{mix::level::Meters, state::UiState};
+use super::{
+    mix::level::Meters,
+    state::{Selection, UiState},
+};
 use crate::{studio::Studio, theme};
 use editor::Editor;
 use eframe::egui::{vec2, Context, Id, Key, Modifiers, Rect, Sense, Ui};
 use gesture::{Gestures, Glide};
+use pick::Way;
 use rh_model::{Action, Category, Project, RegionId, Tick, TransportState};
 use scene::Scene;
 use sheets::Open;
@@ -50,8 +56,9 @@ pub fn show(ui: &mut Ui, studio: &mut Studio, state: &mut UiState) {
 }
 
 /// What lies on top of Arrange, for pictures. `loop` lets the second track go on as a loop, mutes a region and looks
-/// at it from close by; `far` looks away from the playhead.
-pub const PRETENDED: [&str; 10] = [
+/// at it from close by; `far` looks away from the playhead. `select` turns `Select` on, and `several` also selects the
+/// first regions of three tracks.
+pub const PRETENDED: [&str; 13] = [
     "track",
     "drummer",
     "menu",
@@ -62,6 +69,9 @@ pub const PRETENDED: [&str; 10] = [
     "slot",
     "loop",
     "far",
+    "more",
+    "select",
+    "several",
 ];
 
 /// Open one of [`PRETENDED`] with the next frame, as a finger would.
@@ -96,6 +106,8 @@ struct Arrange {
     open: Option<Open>,
     /// Arrow keys are moving something; one undo step until they are released.
     nudging: bool,
+    /// The region that Escape let go of, and where the playhead was. From there the arrow keys go on.
+    left_off: Option<(RegionId, Tick)>,
     meters: Meters,
     editor: Editor,
     /// Bring this region into view.
@@ -133,6 +145,7 @@ impl Default for Arrange {
             panel: None,
             open: None,
             nudging: false,
+            left_off: None,
             meters: Meters::default(),
             editor: Editor::default(),
             reveal: None,
@@ -174,7 +187,7 @@ impl Arrange {
         let scene = Scene::new(above, window, tracks, editing);
         if std::mem::replace(&mut self.row, scene.row) != scene.row {
             // The tracks became higher or lower: stay with the one that matters.
-            self.reveal = self.reveal.or(state.selected_region);
+            self.reveal = self.reveal.or(state.selected.only());
         }
         self.fit_new_song(studio, &scene);
         self.show_region(studio, &scene);
@@ -214,7 +227,7 @@ impl Arrange {
         self.sheets(ui, studio, state);
     }
 
-    fn pretended(&mut self, studio: &mut Studio, state: &UiState, scene: &Scene, what: &str) {
+    fn pretended(&mut self, studio: &mut Studio, state: &mut UiState, scene: &Scene, what: &str) {
         let project = &studio.view().project;
         let Some(track) = project.tracks.get(1) else {
             return;
@@ -224,7 +237,9 @@ impl Arrange {
         let anchor = heads::parts(scene, scene.head(1, self.scroll)).more;
         let deed = Rect::from_center_size(scene.foot.center(), vec2(120.0, 52.0));
         let (id, text) = (track.id, track.name.clone());
-        let region = state.selected_region.unwrap_or_default();
+        let region = state.selected.only().unwrap_or_default();
+        let firsts = project.tracks.iter().filter_map(|t| t.regions.first());
+        let several: Vec<_> = firsts.take(3).map(|r| r.id).collect();
         match what {
             "track" => self.open = Some(Open::AddTrack(Category::Pads)),
             "drummer" => self.open = Some(Open::AddDrummer { bars: 8 }),
@@ -261,6 +276,9 @@ impl Arrange {
                 self.follow = false;
                 self.heading = None;
             }
+            "more" => self.panel = Some(actions::Panel::More { anchor: deed }),
+            "select" => state.selecting = true,
+            "several" => (state.selecting, state.selected) = (true, several.into()),
             _ => self.slot = Slot::pretend(studio),
         }
     }
@@ -281,7 +299,7 @@ impl Arrange {
         if state.open_region != Some(region) {
             state.selected_notes.clear();
         }
-        state.selected_region = Some(region);
+        state.selected = Selection::of(region);
         state.open_region = Some(region);
         self.slot = None;
         self.panel = None;
@@ -411,54 +429,61 @@ impl Arrange {
         if !free || state.open_region.is_some() {
             return;
         }
-        let project = &studio.view().project;
-        let Some((track, region)) = state
-            .selected_region
-            .and_then(|id| scene::find(project, id))
-        else {
-            return;
-        };
-        let (id, start, sig) = (region.id, region.start, project.time_sig);
-        let next_id = project.next_id;
-        let tracks: Vec<_> = project.tracks.iter().map(|t| t.id).collect();
-        let step = self.axis.step(sig);
         let pressed = |m: Modifiers, k: Key| ui.input_mut(|i| i.count_and_consume_key(m, k));
-        if pressed(Modifiers::NONE, Key::Delete) + pressed(Modifiers::NONE, Key::Backspace) > 0 {
-            state.selected_region = None;
-            return act(studio, Action::DeleteRegion { region: id });
+        if pressed(Modifiers::COMMAND, Key::A) > 0 {
+            let tracks = studio.view().project.tracks.iter();
+            let all: Vec<_> = tracks.flat_map(|t| &t.regions).map(|r| r.id).collect();
+            state.selected = all.into();
         }
-        if pressed(Modifiers::COMMAND, Key::D) > 0 {
-            act(studio, Action::DuplicateRegion { region: id });
-            state.selected_region = newest_region(&studio.view().project, next_id).or(Some(id));
-            self.reveal = state.selected_region;
+        // Before the plain arrows, as egui ignores an extra Shift.
+        for (key, way) in [
+            (Key::ArrowLeft, Way::Left),
+            (Key::ArrowRight, Way::Right),
+            (Key::ArrowUp, Way::Up),
+            (Key::ArrowDown, Way::Down),
+        ] {
+            for _ in 0..pressed(Modifiers::SHIFT, key) {
+                self.reach(studio, state, way);
+            }
+        }
+        if self.holds_something() && pressed(Modifiers::NONE, Key::Escape) > 0 {
+            return self.let_go(studio, state);
+        }
+        if state.selected.is_empty() {
+            for (key, way) in [(Key::ArrowLeft, Way::Left), (Key::ArrowRight, Way::Right)] {
+                if pressed(Modifiers::NONE, key) > 0 {
+                    return self.reach(studio, state, way);
+                }
+            }
+            if state.selecting && pressed(Modifiers::NONE, Key::Escape) > 0 {
+                state.selecting = false;
+            }
             return;
-        }
-        if pressed(Modifiers::NONE, Key::Enter) > 0 {
-            return self.open_editor(studio, state, id);
         }
         if pressed(Modifiers::NONE, Key::Escape) > 0 {
-            state.selected_region = None;
+            let last = state.selected.regions().last();
+            self.left_off = last.map(|id| (*id, studio.status().tick as Tick));
+            return state.selected.clear();
+        }
+        if state.selected.regions().is_empty() {
             return;
+        }
+        if pressed(Modifiers::NONE, Key::Delete) + pressed(Modifiers::NONE, Key::Backspace) > 0 {
+            return self.delete(studio, state);
+        }
+        if pressed(Modifiers::COMMAND, Key::D) > 0 {
+            return self.duplicate(studio, state);
+        }
+        if let Some(id) = state.selected.only() {
+            if pressed(Modifiers::NONE, Key::Enter) > 0 {
+                return self.open_editor(studio, state, id);
+            }
         }
         let count = |k| pressed(Modifiers::NONE, k) as i64;
         let across = count(Key::ArrowRight) - count(Key::ArrowLeft);
         let down = count(Key::ArrowDown) - count(Key::ArrowUp);
         if across != 0 || down != 0 {
-            let row = (track as i64 + down).clamp(0, tracks.len() as i64 - 1) as usize;
-            // From between the lines to the next line, then line by line.
-            let on_line = start % step == 0;
-            let start = match across {
-                0 => start,
-                n if n > 0 => time::floor(start as f64, step) + n * step,
-                n if on_line => start + n * step,
-                n => time::floor(start as f64, step) + (n + 1) * step,
-            };
-            studio.dispatch(Action::MoveRegion {
-                region: id,
-                to_track: tracks[row],
-                start: start.max(0),
-            });
-            self.nudging = true;
+            self.nudge(studio, state, across, down);
         }
         let arrows = [
             Key::ArrowLeft,
@@ -470,6 +495,54 @@ impl Arrange {
             self.nudging = false;
             studio.dispatch(Action::EndGesture);
         }
+    }
+
+    /// Select a region with an arrow key: the first one on the track that plays, or one more beside the last.
+    fn reach(&mut self, studio: &Studio, state: &mut UiState, way: Way) {
+        let view = studio.view();
+        let found = if state.selected.regions().is_empty() {
+            let track = view
+                .project
+                .tracks
+                .iter()
+                .find(|t| Some(t.id) == view.armed);
+            let at = studio.status().tick as Tick;
+            let last = self.left_off.filter(|(_, was)| *was == at).map(|l| l.0);
+            track.and_then(|t| pick::first(&t.regions, at, last, way))
+        } else {
+            pick::next(&view.project, state.selected.regions(), way)
+        };
+        if let Some(id) = found {
+            state.selected.toggle(id);
+            self.reveal = Some(id);
+        }
+    }
+
+    /// Move what is selected by so many lines of the grid and so many tracks.
+    fn nudge(&mut self, studio: &mut Studio, state: &UiState, across: i64, down: i64) {
+        let project = &studio.view().project;
+        let ids = state.selected.regions();
+        let Some(group) = pick::Group::of(&pick::found(project, ids)) else {
+            return;
+        };
+        let step = self.axis.step(project.time_sig);
+        let last = project.tracks.len() as i64 - 1;
+        let row = match group.one_track {
+            true => (group.row as i64 + down).clamp(0, last) as usize,
+            false => group.row,
+        };
+        // From between the lines to the next line, then line by line.
+        let start = group.start;
+        let line = time::floor(start as f64, step);
+        let start = match across {
+            0 => start,
+            n if n > 0 || line == start => line + n * step,
+            n => line + (n + 1) * step,
+        };
+        let to_track = project.tracks[row].id;
+        let action = pick::moved(ids.to_vec(), group.first, to_track, start.max(0));
+        studio.dispatch(action);
+        self.nudging = true;
     }
 }
 

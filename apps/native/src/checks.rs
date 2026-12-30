@@ -22,7 +22,7 @@
 //! | `template` | `justPlay`, `slowSoul`, `empty`, `busy` (16 tracks, long names, long song), `design` (the song in the pictures of the design) |
 //! | `tracks` | how many of them `design` has, if not its four |
 //! | `region` | which one is meant by `region` and `editor`, counted from 0 |
-//! | `open` | what lies on top of Arrange: `track`, `drummer`, `menu`, `rename`, `tidy`, `transpose`, `grid`, `slot` |
+//! | `open` | what lies on top of Arrange: `track`, `drummer`, `menu`, `rename`, `tidy`, `transpose`, `more`, `grid`, `slot`; `select` and `several` turn `Select` on |
 //! | `show` | any of [`Moment`], separated by commas |
 //! | `window` | `hidden` (default) or `visible`: next to the desktop or on it |
 //! | `hold` | seconds to keep the window after the picture, to look into it with other tools |
@@ -43,7 +43,7 @@ use crate::{
         jam,
         play::Shelf,
         tuner::{self, Ears},
-        AskPage, OpenSheet, Popup, Ui, View,
+        AskPage, OpenSheet, Popup, Selection, Ui, View,
     },
 };
 use eframe::{
@@ -1058,7 +1058,7 @@ impl Photographer {
             ui.state.selected_notes = highest.map(|n| n.id).into_iter().collect();
         }
         if scene.has(Moment::Region) || scene.has(Moment::Editor) {
-            ui.state.selected_region = first;
+            ui.state.selected = first.map(Selection::of).unwrap_or_default();
         }
         if scene.has(Moment::Editor) {
             ui.state.open_region = first;

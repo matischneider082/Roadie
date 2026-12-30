@@ -48,6 +48,11 @@ pub fn length(len: Tick, sig: TimeSig) -> String {
     }
 }
 
+/// `5 blocks`, as a player calls regions.
+pub fn blocks(count: usize) -> String {
+    plural(count as i64, "block")
+}
+
 /// A note value such as `1/8`, or the nearest one.
 pub fn fraction(len: Tick) -> String {
     let value = [1, 2, 4, 8, 16, 32, 64]
@@ -151,6 +156,10 @@ mod tests {
         assert_eq!(bars(PPQ * 16, PPQ * 16, four), "Bars 5 to 8");
         assert_eq!(bars(PPQ * 16, PPQ * 4, four), "Bar 5");
         assert_eq!(bars(0, PPQ * 4 + 1, four), "Bars 1 to 2");
+        assert_eq!(
+            (blocks(1), blocks(5)),
+            ("1 block".into(), "5 blocks".into())
+        );
         assert_eq!(length(PPQ * 32, four), "8 bars");
         assert_eq!(length(PPQ * 11, four), "2 bars 3 beats");
         assert_eq!(length(PPQ, four), "1 beat");

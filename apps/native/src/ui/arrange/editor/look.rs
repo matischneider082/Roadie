@@ -54,10 +54,7 @@ impl Editor {
         seams(&painter, at, roll, &page);
         self.notes(&painter, at, roll, &page, &selected, now);
         if let Hold::Box { from, to, .. } = &self.hold {
-            let area = Rect::from_two_pos(*from, *to);
-            painter.rect_filled(area, size::REGION, theme::IVORY.gamma_multiply(0.08));
-            let edge = Stroke::new(1.5, theme::IVORY);
-            painter.rect_stroke(area, size::REGION, edge, StrokeKind::Inside);
+            paint::frame(&painter, Rect::from_two_pos(*from, *to));
         }
         if region.notes.is_empty() {
             let see = Rect::from_min_max(

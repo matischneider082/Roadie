@@ -622,7 +622,7 @@ fn arrows_and_enter_belong_to_what_is_selected_in_arrange() {
         .find(|t| t.patch.category == Category::Bass)
         .unwrap();
     let (track, region) = (bass.id, bass.regions[0].id);
-    s.ui.state.selected_region = Some(region);
+    s.ui.state.selected = Selection::of(region);
     s.rest(2);
     s.key(Modifiers::NONE, Key::Enter);
     assert_eq!(s.ui.state.open_region, Some(region), "Enter opens it");
@@ -2281,10 +2281,23 @@ fn the_song_has_large_touch_areas_as_well() {
         s.tap(Role::RadioButton, "Arrange");
         check_touch_areas(&s, "arrange");
         let region = s.studio().view().project.tracks[1].regions[0].id;
-        s.ui.state.selected_region = Some(region);
+        s.ui.state.selected = Selection::of(region);
         s.rest(3);
-        assert!(s.has("Split at playhead") && s.has("Delete"));
-        check_touch_areas(&s, "selected region");
+        assert!(s.has("Edit") && s.has("Delete"));
+        check_touch_areas(&s, "selected block");
+        s.tap(Role::Button, "More");
+        assert!(s.has("Split at playhead") && s.has("Tidy timing"));
+        check_touch_areas(&s, "more for a block");
+        s.key(Modifiers::NONE, Key::Escape);
+        s.find(Role::Status, "Bass, bars 1 to 8, on Molasses Bass");
+        let tracks = &s.studio().view().project.tracks;
+        let all: Vec<_> = tracks.iter().flat_map(|t| &t.regions).collect();
+        let all: Vec<_> = all.into_iter().map(|r| r.id).collect();
+        s.ui.state.selected = all.into();
+        s.rest(3);
+        s.find(Role::Status, "3 blocks, bars 1 to 8");
+        assert!(s.has("Select") && s.has("Duplicate") && !s.has("Edit"));
+        check_touch_areas(&s, "several blocks");
         s.ui.state.open_region = Some(region);
         s.rest(3);
         assert!(s.has("An octave higher"));
@@ -2292,6 +2305,10 @@ fn the_song_has_large_touch_areas_as_well() {
         s.ui.state.open_region = None;
         s.tap(Role::Button, "Session");
         check_touch_areas(&s, "arrange beside the session");
+        s.ui.state.selected = Selection::of(region);
+        s.rest(3);
+        assert!(s.has("Edit") && s.has("Select") && s.has("More"));
+        check_touch_areas(&s, "selected block beside the session");
         s.tap(Role::RadioButton, "Mix");
         check_touch_areas(&s, "mix beside the session");
         s.tap(Role::Button, "Close");

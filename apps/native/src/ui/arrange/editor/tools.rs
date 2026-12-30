@@ -97,6 +97,7 @@ impl Editor {
         let row = Row {
             ends: Rangef::new(at.grid.left() + LEAD, at.text.max),
             y: at.foot.center().y,
+            ways: &[Shown::Full, Shown::Short, Shown::Words, Shown::Glyph],
         };
         let (shown, places) = row.place(ui, 0.0, TOOLS.len(), make);
         let mut picked = None;

@@ -5,7 +5,7 @@ use crate::{
     studio::Studio,
     theme::{self, size},
     ui::{
-        state::UiState,
+        state::{Selection, UiState},
         widgets::{
             line, menu, places, popover, text_field, Button, Choice, Entry, Icon, Item, Sheet,
             POPOVER_MARGIN,
@@ -49,7 +49,7 @@ const CATEGORIES: [Category; 7] = [
 
 impl Arrange {
     pub(super) fn sheets(&mut self, ui: &Ui, studio: &mut Studio, state: &mut UiState) {
-        self.panels(ui, studio);
+        self.panels(ui, studio, state);
         self.open = match self.open.take() {
             None => None,
             Some(Open::AddTrack(category)) => add_track(ui, studio, category),
@@ -130,7 +130,7 @@ impl Arrange {
                 },
             );
             if let Some(region) = newest_region(&studio.view().project, next_id) {
-                state.selected_region = Some(region);
+                state.selected = Selection::of(region);
                 self.reveal = Some(region);
             }
             return None;
