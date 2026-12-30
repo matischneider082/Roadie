@@ -1,9 +1,8 @@
 # Handoff
 
-**From:** discovery. **To:** brainstorming, then strategy.
+**From:** discovery. **To:** design.
 
-1. Read `reviews/gap-map.md`. Entries marked [unverified] or [judgement] are not facts.
-2. The next step is a choice of direction. The recommendation is direction A: record one microphone or guitar as audio, desktop first.
-3. Look for the outside reviews on the branches `codex/audio-core-review` and `antigravity/easier-review`. Treat them as opinions and check their claims against the code.
-4. Ask one question at a time. The remaining questions are in section 6 of the gap map.
-5. Then write the design, get it approved, and record it in `specs/` and `adrs/` before any code.
+1. Direction B is chosen: Roadie stays notes only. The first version is listed in `status.md`.
+2. Choosing, copying and exporting separate tracks need no change to the song file. Marks for song parts do, and that is where old songs and older builds could be harmed.
+3. Look for an outside review on the branch `antigravity/easier-review`. Treat it as an opinion and check its claims against the code.
+4. Present the design, ask one question at a time, and get it approved. Then record it in `specs/` and `adrs/` before any code.

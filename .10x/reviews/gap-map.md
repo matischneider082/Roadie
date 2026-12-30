@@ -2,6 +2,10 @@
 
 **Summary.** Roadie is a strong note recorder with an unusually good guitar rig. It is not yet a rival to either product, mainly because it cannot record a voice or a guitar as audio. I recommend closing that gap first, with one deliberately small feature: record one microphone or guitar, hear it back, cut it, save it and export it.
 
+> **Decided on 2026-12-30: direction B.** Roadie stays notes only, starting with choosing several blocks, copy and paste, marks for verse and chorus, and separate track files. The recommendation below was for direction A and is kept as it was written. The rows about recorded audio (R1 and R3 to R10, E3, E6) are out of scope unless that changes.
+>
+> **Correction:** pull request 36 is less in the way than section 3 says. A trial merge conflicts only in four `knowledge/` files. In `action.rs` it adds one field to a type for song suggestions.
+
 **How to read this**
 - This is discovery only, checked against `1e42e88`. No feature was tried on real hardware and no code was changed. The browser app was started once, and an existing load test was run once in a small cloud container.
 - Code facts come from four readers and a checker. I re-read the main files behind the recommendation and repeated the main searches myself.

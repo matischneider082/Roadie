@@ -2,16 +2,24 @@
 
 You are working in the Roadie repository (`matischneider082/Roadie`). Roadie is a free, open-source music workstation: a shared Rust core in `crates/`, a desktop app in egui (`apps/native`) and a React and WebAssembly browser app (`apps/web`).
 
-The goal is for Roadie to rival Logic Pro and Pro Tools while being easier to use. Nothing has been designed or approved yet. I want you to use the browser app as a new player would, report where it is hard, and propose how recording a voice should feel.
+The goal is for Roadie to be easier than Logic Pro and Pro Tools for writing and arranging a whole song. One thing is decided: Roadie stays a notes-only workstation and will not record voices or guitars as audio. Nothing else is approved yet. I want you to use the browser app as a new player would, report where it is hard, and propose how arranging a song should feel.
 
 ## The question
 
-Roadie records notes, not audio, so nobody can record a voice or guitar onto a track today. If that became possible, how does a person who has never used a workstation get from opening Roadie to hearing their own voice in time with a drummer, with the fewest decisions? And what in today's app should be simplified or removed first, so that adding this does not make it harder?
+How does a person who has never used a workstation get from one good loop to a finished song with verses and choruses, with the fewest decisions? And what in today's app should be simplified or removed first, so that adding new tools does not make it harder?
+
+The first version is expected to cover four things that Roadie cannot do today:
+
+1. Select several blocks at once.
+2. Copy and paste them.
+3. Mark the verse, the chorus and other parts of a song.
+4. Export each track as its own audio file.
 
 ## Scope
 
 - Test and design for the browser app first. Where the desktop app would have to differ, say so in a sentence.
-- GPT-6.3 Astra is working separately on how audio is stored and played. Do not design the engine or the file format. Do say what your screens need from it.
+- Do not propose recording audio. Do not design the engine or the file format, but do say what your screens need from them.
+- Another design is being drafted at the same time. I have not described it here, because I want your independent view.
 
 ## Working rules
 
@@ -39,7 +47,7 @@ For a true first visit, open a new private window. Songs and settings are kept i
 
 ## Part 1: use it as it is
 
-Do each task in Chrome or Edge at 1180 × 720, then repeat tasks 1, 3 and 6 at 390 × 844. For each one, note the number of taps, every moment you hesitated, and any word you did not understand. Work from what a new player can see. Look at the code or the guide only after you have finished or given up. Some tasks may have no direct way. If so, record what you tried, any workaround, and where you stopped.
+Do each task in Chrome or Edge at 1180 × 720, then repeat tasks 1, 3, 6 and 7 at 390 × 844. For each one, note the number of taps, every moment you hesitated, and any word you did not understand. Work from what a new player can see. Look at the code or the guide only after you have finished or given up. Some tasks may have no direct way. If so, record what you tried, any workaround, and where you stopped.
 
 1. From a first visit, find a sound you like and record eight bars.
 2. Fix one wrong note in bar five.
@@ -47,28 +55,26 @@ Do each task in Chrome or Edge at 1180 × 720, then repeat tasks 1, 3 and 6 at 3
 4. Make the bass louder in the last four bars only.
 5. Change the sound of one track. List every way you can find to do it.
 6. Move two blocks together to a later bar.
-7. Export the song.
+7. Repeat eight bars of the whole song, on every track, straight after themselves.
+8. Export the song, then try to get the bass on its own as an audio file.
 
-## Part 2: design the first vocal recording
+## Part 2: design arranging a song
 
-Describe the whole path from opening Roadie to hearing the take back. The browser app already asks for the microphone in the Tuner, in Play a song and in Profile Studio, so look at how those do it first. Cover each of these, including what the player sees when it goes wrong:
+Describe the whole path from one eight-bar loop to a song with an intro, two verses, two choruses and an ending. Cover each of these, including what the player sees when it goes wrong:
 
-- Asking to use the microphone, and being refused.
-- Choosing an input when there are several, without making everyone choose.
-- Checking the level: too quiet, too loud, or silent.
-- Headphones, and feedback when there are none.
-- The delay between singing and hearing yourself. When should Roadie measure it, and in what words?
-- The count-in, the recording as it grows, and stopping.
-- A second attempt. How are several takes kept and the best parts chosen, without the words "comping" or "take folder"?
-- What is saved, where, and how the player is told. `docs/guide/real-guitar.md` and `docs/guide/privacy.md` both promise today that raw audio is never stored on disk. Propose the new wording.
-
-Earlier research on other workstations found that beginners mostly get stuck before they make any music: choosing an audio device, getting an input to appear on a track, hearing themselves, and later finding export. Check your path against those four.
+- **Choosing several blocks** by touch, by mouse and by keyboard. Today one finger scrolls the timeline, holding a block moves it, and tapping a chosen block opens the note editor. Say what happens to each of those.
+- **Copying and pasting.** Where does the copy land, and how does the player know before it happens? What if something is already there?
+- **Song parts.** How does somebody mark a chorus, name it, move it and remove it? What should tapping a part do? `Create` already writes songs whose blocks are named Intro, Verse, Chorus and Ending.
+- **Repeating a chorus** across every track. Aim for as few taps as you can and count them.
+- **Undo.** What counts as one step?
+- **Separate track files.** Where is the button, what is it called, what does the player get on a computer and on a phone, and what do they see while it works?
+- **A phone.** Which of these belong on a phone, and which do not?
 
 ## Part 3: make room for it
 
 - **Sounds:** one reading of the code counted about 19 ways to change a sound in the desktop app. Check how many the browser app has. Which would you merge or remove?
 - **Words:** the same reverb control is called `Space` on the sliders and in Mix, and `Reverb` on the pedalboard. Find other cases like this and pick one word for each.
-- **Mix:** a strip has a fader, pan, `Space`, `Mute` and `Solo`. If tone, evening-out of loudness, and changes over time were added, what appears at once and what stays hidden until asked for?
+- **Mix:** a strip has a fader, pan, `Space`, `Mute` and `Solo`. Is anything here in the way of arranging, and should any of it be hidden until asked for?
 - **Panels:** [issue 14](https://github.com/matischneider082/Roadie/issues/14) says the dividing lines are confusing. It asks for "more of the format of VS Code", with clear navigation, a central work area, and panels that can be resized and collapsed. Propose one layout for wide screens and one for phones.
 
 ## Rules any proposal has to follow
@@ -87,12 +93,12 @@ In `.10x/reviews/easier/`:
 1. **`review.md`**, about 2,500 words at most, with these headings:
    - **Verdict:** the three changes that would do most to make Roadie easier, in order.
    - **What I tried:** a table with the task, screen size, taps, whether it worked, and where it was hard.
-   - **Recording a voice:** the path from Part 2, step by step, with the exact words on screen.
+   - **Arranging a song:** the path from Part 2, step by step, with taps counted and the exact words on screen.
    - **Simplify first:** your answers to Part 3, and who might miss what you would remove.
    - **What the core must provide:** the states and numbers your screens need.
    - **Open questions:** what you could not settle without watching real people try it.
    - **Mistakes:** anything wrong or missing in this brief or in the repository's own documents, including if this is the wrong question.
-2. **`mockup.html`**, one self-contained page with no outside requests. It shows the vocal recording path at 1180 × 720 and 390 × 844. Use the app's normal dark colours from `apps/web/src/ui/tokens.css` and system fonts. The app has no light theme, so do not make one. Clicking through the steps is enough. It does not have to record anything.
+2. **`mockup.html`**, one self-contained page with no outside requests. It shows choosing several blocks, copying a chorus and marking a part, at 1180 × 720 and 390 × 844. Use the app's normal dark colours from `apps/web/src/ui/tokens.css` and system fonts. The app has no light theme, so do not make one. Clicking through the steps is enough. It does not have to play anything.
 3. **Up to eight screenshots** of today's app, only where a picture shows a problem better than a sentence. Use made-up song names.
 
 Say what you saw yourself, what you read in the code and what you are guessing. Do not describe your own walkthrough as user research. If something would not start or you could not finish a task, say so and carry on with the rest.
