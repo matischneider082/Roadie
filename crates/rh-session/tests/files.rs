@@ -146,6 +146,96 @@ fn broken_promises_are_repaired() {
 }
 
 #[test]
+fn a_song_from_before_there_were_sections_has_none() {
+    let mut p = Player::new(Template::SlowSoul);
+    let mut song: Value = serde_json::from_str(&p.s.to_json()).unwrap();
+    song.as_object_mut().unwrap().remove("sections").unwrap();
+    assert!(!load(&mut p, &song.to_string()).is_empty());
+    assert_eq!((p.notice(), sections(&p)), ("", vec![]));
+    // The version stays, so an older Roadie opens a song that has some.
+    mark(&mut p, &[(BAR, "Verse")]);
+    let song: Value = serde_json::from_str(&p.s.to_json()).unwrap();
+    assert_eq!(song["version"], json!(1));
+    assert_eq!(song["sections"][0]["name"], json!("Verse"));
+}
+
+#[test]
+fn damaged_sections_are_repaired() {
+    let mut p = Player::new(Template::SlowSoul);
+    let mut song: Value = serde_json::from_str(&p.s.to_json()).unwrap();
+    let track = song["tracks"][0]["id"].clone();
+    let far = rh_session::MAX_TICK;
+    song["sections"] = json!([
+        { "id": 9001, "start": 8 * BAR, "name": "Chorus" },
+        { "id": 9002, "start": 0, "name": " Ver\u{202e}se\n" },
+        { "id": 9003, "start": -5, "name": "Before" },
+        { "id": 9004, "start": far, "name": "After" },
+        { "id": track, "start": 100, "name": "x".repeat(200) },
+        { "id": 9001, "start": 8 * BAR, "name": "Hook" },
+        { "id": 9006, "start": 12 * BAR + 7, "name": "" },
+    ]);
+    assert!(!load(&mut p, &song.to_string()).is_empty());
+    check_project(p.project());
+    assert_eq!(p.notice(), "");
+    let marks = p.project().sections.iter();
+    let marks: Vec<_> = marks.map(|s| (s.start, s.name.clone())).collect();
+    assert_eq!(
+        marks,
+        [
+            (0, "Verse".to_owned()),
+            (100, "x".repeat(80)),
+            (8 * BAR, "Hook".into()),
+            (12 * BAR + 7, "".into()),
+        ],
+        "the later of two at one place counts"
+    );
+    // Once is enough.
+    let once = p.project().clone();
+    let json = p.s.to_json();
+    load(&mut p, &json);
+    assert_same(p.project(), &once);
+}
+
+#[test]
+fn the_music_opens_whatever_has_happened_to_its_sections() {
+    let mut p = Player::new(Template::SlowSoul);
+    let music = p.project().tracks.clone();
+    let song: Value = serde_json::from_str(&p.s.to_json()).unwrap();
+    let with = |sections: Value| {
+        let mut song = song.clone();
+        song["sections"] = sections;
+        song.to_string()
+    };
+    for odd in [
+        json!(null),
+        json!("Verse"),
+        json!([{ "id": 1 }]),
+        json!([{ "id": 1, "start": "soon", "name": 7 }]),
+    ] {
+        assert!(!load(&mut p, &with(odd)).is_empty());
+        assert_eq!(
+            p.notice(),
+            "The sections of this song could not be read and were left out."
+        );
+        assert_eq!(p.project().tracks, music);
+        assert!(p.project().sections.is_empty());
+    }
+    let many = (0..200).map(|i| json!({ "id": 9000 + i, "start": i * BAR, "name": "Part" }));
+    load(&mut p, &with(many.collect()));
+    assert_eq!(
+        p.notice(),
+        "A song can hold 128 sections. The others were left out."
+    );
+    assert_eq!(p.project().sections.len(), 128);
+    assert_eq!(p.project().sections[127].start, 127 * BAR);
+    // What is damaged elsewhere is still not a song.
+    let mut song = song.clone();
+    song["tracks"] = json!(5);
+    load(&mut p, &song.to_string());
+    assert!(p.notice().contains("could not be read as a Roadie song"));
+}
+
+#[test]
 fn hostile_loops_do_not_hang() {
     let mut p = Player::new(Template::SlowSoul);
     let mut song: Value = serde_json::from_str(&p.s.to_json()).unwrap();

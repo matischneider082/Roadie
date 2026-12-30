@@ -198,6 +198,12 @@ impl Memory {
         self.notes.iter_mut().for_each(|n| n.in_take = false);
     }
 
+    /// The song has moved under what was played along with it. It can still be captured, like something that was
+    /// played freely.
+    pub fn forget_places(&mut self) {
+        self.notes.iter_mut().for_each(|n| n.tick = None);
+    }
+
     /// Remove the plucks that worked the fret remote: the last fret played on the low E, if it is
     /// not below `lowest`, as often as it was played within so many seconds.
     pub fn forget_plucks(&mut self, lowest: i32, within: f64) -> Vec<NoteId> {

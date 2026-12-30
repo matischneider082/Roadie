@@ -176,12 +176,15 @@ pub enum MergeKey {
     Sound(TrackId),
     Volume(TrackId),
     Pan(TrackId),
-    Move(RegionId),
+    /// All that move together, in order of their ids.
+    Move(Vec<RegionId>),
     Resize(RegionId),
     Trim(RegionId),
     Quantize(RegionId),
     Transpose(RegionId),
     Notes(RegionId, Vec<NoteId>),
+    SectionName(SectionId),
+    SectionStart(SectionId),
 }
 
 /// Which recording, and which time round the cycle, counted from 0.
@@ -210,6 +213,8 @@ struct Step {
     /// The project on the other side of the step: before it in the undo list, after it in redo.
     other: Snapshot,
     pass: Option<Pass>,
+    /// Time was put in or taken out, so whatever was played later in the song is somewhere else now.
+    moves_time: bool,
 }
 
 pub struct History {
@@ -267,6 +272,7 @@ impl History {
                 label: label.to_owned(),
                 other: before.clone(),
                 pass,
+                moves_time: false,
             });
             if self.undo.len() > MAX_STEPS {
                 self.undo.pop_front();
@@ -277,6 +283,26 @@ impl History {
             self.open = None;
         }
         Some(before)
+    }
+
+    /// The step that was just made put time in or took some out.
+    pub fn time_has_moved(&mut self) {
+        if let Some(step) = self.undo.back_mut() {
+            step.moves_time = true;
+        }
+    }
+
+    pub fn undo_moves_time(&self) -> bool {
+        self.undo.back().is_some_and(|s| s.moves_time)
+    }
+
+    pub fn redo_moves_time(&self) -> bool {
+        self.redo.last().is_some_and(|s| s.moves_time)
+    }
+
+    /// Is this the project as last committed?
+    pub fn is_now(&self, project: &Project) -> bool {
+        self.now.next(project).same(&self.now)
     }
 
     /// Take note of a change that is not an edit of the song, such as a new name for a sound it

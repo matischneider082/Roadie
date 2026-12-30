@@ -17,6 +17,45 @@ pub const MAX_FILE_BYTES: usize = 50 << 20;
 /// Regions on one track: two for every bar there is.
 const MAX_REGIONS: usize = 4000;
 
+/// How large a song is, as far as opening it again is concerned.
+#[derive(Clone, Copy)]
+pub struct Size {
+    /// On the track that has most of them.
+    regions: usize,
+    /// Its file is no longer than this.
+    bytes: usize,
+}
+
+impl Size {
+    /// Counts instead of writing the file, which would take a moment with every edit.
+    pub fn of(p: &Project) -> Self {
+        /// Everything written out with the largest numbers there are, and the sounds of all tracks.
+        const NOTE: usize = 100;
+        const POINT: usize = 40;
+        const REGION: usize = 200;
+        const REST: usize = 1 << 20;
+        let regions = || p.tracks.iter().flat_map(|t| &t.regions);
+        // Quotation marks take two bytes.
+        let named = |r: &Region| REGION + 2 * r.name.len();
+        let points = |n: &Note| n.bends.len() + n.expr.len();
+        let notes = regions().flat_map(|r| &r.notes);
+        Self {
+            regions: p.tracks.iter().map(|t| t.regions.len()).max().unwrap_or(0),
+            bytes: REST
+                + regions().map(named).sum::<usize>()
+                + notes.map(|n| NOTE + POINT * points(n)).sum::<usize>(),
+        }
+    }
+
+    /// Could a song that has grown from `before` to this be opened again, with a little room for whatever comes
+    /// next? One that was too large already may stay as it is.
+    pub fn is_fine_after(self, before: Self) -> bool {
+        const MOST: usize = MAX_FILE_BYTES / 10 * 9;
+        (self.regions <= MAX_REGIONS || self.regions <= before.regions)
+            && (self.bytes <= MOST || self.bytes <= before.bytes)
+    }
+}
+
 /// Refuses text that is too long to be a song or a sound; `consequence` says what that means.
 pub fn check_size(text: &str, consequence: &str) -> Result<(), String> {
     if text.len() <= MAX_FILE_BYTES {
@@ -28,17 +67,28 @@ pub fn check_size(text: &str, consequence: &str) -> Result<(), String> {
     ))
 }
 
+/// A `Value` takes up to seventy times the memory of its text. No song a person made comes near this.
+const WORTH_A_SECOND_LOOK: usize = 4 << 20;
+
 /// Read a file that may be damaged. A number too large for its place is an error at first sight; by way of a
 /// `Value` it becomes infinity, which `repair` and `sanitize` then put right.
 pub fn forgiving<T: serde::de::DeserializeOwned>(json: &str) -> Option<T> {
-    /// A `Value` takes up to seventy times the memory of its text. No song a person made comes near this.
-    const WORTH_A_SECOND_LOOK: usize = 4 << 20;
     let first = serde_json::from_str(json);
     if first.is_err() && json.len() <= WORTH_A_SECOND_LOOK {
         let value: serde_json::Value = serde_json::from_str(json).ok()?;
         return serde_json::from_value(value).ok();
     }
     first.ok()
+}
+
+/// Names of sections are not worth losing the music for.
+fn without_sections(json: &str) -> Option<Project> {
+    if json.len() > WORTH_A_SECOND_LOOK {
+        return None;
+    }
+    let mut song: Value = serde_json::from_str(json).ok()?;
+    song.as_object_mut()?.remove("sections")?;
+    serde_json::from_value(song).ok()
 }
 
 /// A song and, if something had to be left out, a word about it.
@@ -54,8 +104,14 @@ pub fn read_project(json: &str) -> Result<(Project, Option<String>), String> {
     if age.version > PROJECT_VERSION as u64 {
         return Err(TOO_NEW.into());
     }
-    let mut project: Project = forgiving(json).ok_or_else(|| UNREADABLE.to_owned())?;
     let mut left_out = vec![];
+    let mut project: Project = match forgiving(json) {
+        Some(project) => project,
+        None => {
+            left_out.push("The sections of this song could not be read and were left out.".into());
+            without_sections(json).ok_or_else(|| UNREADABLE.to_owned())?
+        }
+    };
     let extra = project.tracks.len().saturating_sub(MAX_TRACKS);
     if extra > 0 {
         left_out.push(format!(
@@ -72,6 +128,12 @@ pub fn read_project(json: &str) -> Result<(Project, Option<String>), String> {
     if any {
         left_out.push(format!(
             "A track can hold {MAX_REGIONS} blocks. The others were left out."
+        ));
+    }
+    repair::sections(&mut project.sections);
+    if project.sections.len() > MAX_SECTIONS {
+        left_out.push(format!(
+            "A song can hold {MAX_SECTIONS} sections. The others were left out."
         ));
     }
     repair::project(&mut project);
@@ -161,4 +223,73 @@ fn read_input(value: Value) -> InputConfig {
         }
     }
     repair::input(serde_json::from_value(good).unwrap_or_default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{regions::blank, regions::MAX_TICK, templates};
+
+    /// The longest numbers and names there can be, so that no song is longer than it was taken to be.
+    #[test]
+    fn no_song_is_larger_than_expected() {
+        let point = |i: Tick| Point {
+            at: MAX_TICK - 1000 + i,
+            value: -1.175_494_4e-38 * (1.0 + i as f32 / 7.0),
+        };
+        let note = Note {
+            id: u32::MAX,
+            start: MAX_TICK - 1,
+            len: MAX_TICK,
+            key: 127,
+            vel: 127,
+            string: 6,
+            bends: vec![],
+            expr: vec![],
+        };
+        let bent = Note {
+            bends: (0..1000).map(point).collect(),
+            expr: (0..1000).map(point).collect(),
+            ..note.clone()
+        };
+        let region = Region {
+            content_len: MAX_TICK,
+            transpose: -48,
+            quantize: Quantize {
+                grid: PPQ * 4,
+                strength: 0.123_456_78,
+                swing: 0.123_456_78,
+            },
+            ..blank(
+                u32::MAX,
+                &"\"".repeat(repair::MAX_NAME),
+                MAX_TICK - 1,
+                MAX_TICK,
+            )
+        };
+        let song = |region: Region, count: usize| {
+            let mut song = templates::build(Template::JustPlay);
+            song.tracks[0].regions = vec![region; count];
+            song
+        };
+        let length = |p: &Project| serde_json::to_string(p).unwrap().len();
+        let empty = song(region.clone(), 0);
+        for (name, notes, count) in [
+            ("blocks", vec![], 3000),
+            ("notes", vec![note; 20_000], 1),
+            ("bends", vec![bent; 20], 1),
+        ] {
+            let full = song(
+                Region {
+                    notes,
+                    ..region.clone()
+                },
+                count,
+            );
+            let grown = length(&full) - length(&empty);
+            let expected = Size::of(&full).bytes - Size::of(&empty).bytes;
+            assert!(grown <= expected, "{name}: {grown} and not {expected}");
+            assert!(expected < 2 * grown, "{name}: only {grown} of {expected}");
+        }
+    }
 }

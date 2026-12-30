@@ -51,7 +51,7 @@ pub fn sort_notes(notes: &mut [Note]) {
 
 /// Most that is written out of one loop, in notes and in points of their bends. A loop with more than
 /// this could not be played to its end anyway; see `compile.rs`.
-const MAX_WRITTEN: (usize, usize) = (120_000, 600_000);
+pub const MAX_WRITTEN: (usize, usize) = (120_000, 600_000);
 
 /// An empty region that loops nothing.
 pub fn blank(id: RegionId, name: &str, start: Tick, len: Tick) -> Region {

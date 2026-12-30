@@ -152,7 +152,8 @@ impl Chaos {
             region.id,
             region.start + self.rng.range(-200, region.len + 200),
         );
-        match self.rng.below(42) {
+        match self.rng.below(58) {
+            42..=57 => self.arrange(view),
             0 => Action::RenameProject { name: self.name() },
             1 => Action::SetTempo {
                 bpm: self.number() * 400.0,
@@ -396,6 +397,84 @@ impl Chaos {
         }
     }
 
+    /// Several regions, some of them twice and some long gone, or a section.
+    fn chosen(&mut self, view: &SessionView) -> Chosen {
+        if self.rng.chance(2) {
+            return Chosen::Section {
+                id: self.section(view),
+            };
+        }
+        Chosen::Regions {
+            ids: self.regions(&view.project),
+        }
+    }
+
+    fn regions(&mut self, p: &Project) -> Vec<RegionId> {
+        (0..self.rng.below(6))
+            .map(|_| match self.rng.chance(9) {
+                true => self.rng.below(5000) as RegionId,
+                false => self.region(p).id,
+            })
+            .collect()
+    }
+
+    fn section(&mut self, view: &SessionView) -> SectionId {
+        let ids: Vec<_> = view.sections.iter().map(|s| s.id).collect();
+        let stale = self.rng.below(5000) as SectionId;
+        self.rng.pick(&ids).unwrap_or(stale)
+    }
+
+    /// Everything that works on several regions or on sections.
+    fn arrange(&mut self, view: &SessionView) -> Action {
+        let regions = view.project.tracks.iter().flat_map(|t| &t.regions);
+        // Copies of copies would soon keep the test busy with nothing else.
+        let large = regions.map(|r| r.notes.len() + 1).sum::<usize>() > 1500;
+        match self.rng.below(16) {
+            0 | 1 => Action::Copy {
+                what: self.chosen(view),
+            },
+            2 => Action::Cut {
+                what: self.chosen(view),
+            },
+            3 | 4 if !large => Action::Paste { at: self.tick() },
+            5 | 6 if !large => Action::Duplicate {
+                what: self.chosen(view),
+            },
+            3..=7 => Action::Delete {
+                what: self.chosen(view),
+            },
+            8 => Action::MuteRegions {
+                regions: self.regions(&view.project),
+                muted: self.rng.chance(2),
+            },
+            9..=11 => {
+                let regions = self.regions(&view.project);
+                let someone = self.region(&view.project).id;
+                Action::MoveRegions {
+                    lead: self.rng.pick(&regions).unwrap_or(someone),
+                    regions,
+                    to_track: self.track(&view.project),
+                    start: self.tick(),
+                }
+            }
+            12 | 13 => Action::AddSection {
+                at: self.tick(),
+                name: self.name(),
+            },
+            14 if self.rng.chance(2) => Action::RenameSection {
+                section: self.section(view),
+                name: self.name(),
+            },
+            14 => Action::RemoveSection {
+                section: self.section(view),
+            },
+            _ => Action::MoveSection {
+                section: self.section(view),
+                start: self.tick(),
+            },
+        }
+    }
+
     /// Something a guest played, or claims to have played.
     fn guest(&mut self, p: &Project) -> EngineEvent {
         let note = self.rng.below(5) as NoteId;
@@ -500,6 +579,7 @@ fn undo_and_redo_return_exactly_the_same_projects() {
             books.apply(&cmds);
             let after = s.view().clone();
             check_project(&after.project);
+            check_view(&after);
             if keeping {
                 check_my_sounds(&after.my_sounds);
                 assert_eq!(cmds, [], "{action:?} is silent");
@@ -675,6 +755,7 @@ fn anything_can_happen_at_any_time() {
             };
             books.apply(&cmds);
             check_project(&s.view().project);
+            check_view(s.view());
             assert_eq!(
                 s.view().armed.is_some(),
                 !s.view().project.tracks.is_empty()
@@ -703,6 +784,10 @@ fn anything_can_happen_at_any_time() {
 /// versions of the song that were over already.
 fn all_the_way_back(s: &mut Session, books: &mut Books) {
     books.apply(&s.on_event(EngineEvent::RecordStopped { tick: 8 * BAR }));
+    // While it counts in or waits for a note, the steps that move the song would not be undone.
+    for _ in 0..6 {
+        s.on_status(&EngineStatus::default());
+    }
     while s.view().can_redo {
         books.apply(&s.dispatch(Action::Redo));
     }

@@ -1,0 +1,533 @@
+//! Verse, chorus and so on: marks in time, and what happens to the time between them.
+//!
+//! ```text
+//!           Verse            Chorus           Ending
+//! drums  [----------------------------------------]     one region through all of them
+//! bass   [-------------][ ---------------]              the chorus begins with a chord a hair early
+//!                      ^ cut here          ^ and here
+//! ```
+//!
+//! A section is a slice of time on every track, and not the regions it touches. So whatever is done to one cuts the
+//! regions that cross its edges. A note that rings over a cut ends there. One that is heard a hair before the edge
+//! and rings over it was meant for the first beat, so the cut goes just before it: the cut gives way and never the
+//! note. Apart from that, everything on either side of a cut sounds as it did.
+//!
+//! Regions replace what they land on. Sections make room, and close the gap when they go.
+
+use crate::{
+    chosen::{Clip, Lane, TOO_LONG},
+    compile, curve,
+    edit::{done, merging, Done, Outcome, Refusal},
+    history::MergeKey,
+    memory::EARLY,
+    notes::first_time,
+    regions::*,
+    repair,
+};
+use rh_model::*;
+use std::collections::HashMap;
+
+// ---------------------------------------------------------------- marks
+
+/// Where the last bar begins that ends before time does.
+fn last_bar(bar: Tick) -> Tick {
+    bar_floor(MAX_TICK - bar, bar)
+}
+
+/// The marks as they are read, each on the bar line nearest to it. A new time signature moves nothing, but two marks
+/// can come to one bar line by it. Then the later one counts.
+fn marks(p: &Project) -> Vec<Section> {
+    let bar = p.time_sig.bar_ticks();
+    let mut marks: Vec<Section> = vec![];
+    for mark in &p.sections {
+        let start = bar_floor(mark.start + bar / 2, bar).min(last_bar(bar));
+        marks.pop_if(|before| before.start == start);
+        marks.push(Section {
+            start,
+            ..mark.clone()
+        });
+    }
+    marks
+}
+
+/// Every mark with the bar line where the next one takes over, or where the music ends.
+pub fn spans(p: &Project) -> Vec<SectionSpan> {
+    let bar = p.time_sig.bar_ticks();
+    let marks = marks(p);
+    let regions = p.tracks.iter().filter_map(|t| t.regions.last());
+    let music = bar_ceil(regions.map(end).max().unwrap_or(0), bar);
+    let ends = marks.iter().skip(1).map(|m| m.start).chain([music]);
+    let spans = marks.iter().zip(ends).map(|(mark, end)| SectionSpan {
+        id: mark.id,
+        name: mark.name.clone(),
+        start: mark.start,
+        end: end.max(mark.start + bar),
+    });
+    spans.collect()
+}
+
+fn find(p: &Project, id: SectionId) -> Option<SectionSpan> {
+    spans(p).into_iter().find(|s| s.id == id)
+}
+
+/// Write the marks back. "No section from here" says nothing where none goes on anyway.
+fn set(p: &mut Project, mut marks: Vec<Section>) -> Result<(), Refusal> {
+    let mut goes_on = false;
+    marks.retain(|m| {
+        let says_something = goes_on || !m.name.is_empty();
+        goes_on = !m.name.is_empty();
+        says_something
+    });
+    if marks.len() > MAX_SECTIONS {
+        return Err(Refusal::Because(format!(
+            "A song can hold {MAX_SECTIONS} sections. Remove one to make room."
+        )));
+    }
+    p.sections = marks;
+    Ok(())
+}
+
+/// A section begins at the start of the bar that `at` is in. Without a name it only ends the one before.
+pub fn add(p: &mut Project, at: Tick, name: &str) -> Outcome {
+    let bar = p.time_sig.bar_ticks();
+    let start = bar_floor(at.clamp(0, MAX_TICK), bar).min(last_bar(bar));
+    let name = repair::name(name, "");
+    let ends = name.is_empty();
+    let mut marks = marks(p);
+    let next = marks.partition_point(|m| m.start < start);
+    let label = match marks.get_mut(next).filter(|m| m.start == start) {
+        Some(mark) if mark.name == name => return Err(Refusal::Ignored),
+        Some(mark) => {
+            mark.name = name;
+            "Rename section"
+        }
+        None => {
+            let before = next.checked_sub(1).map(|i| &marks[i]);
+            if ends && before.is_none_or(|m| m.name.is_empty()) {
+                return Err(Refusal::Ignored);
+            }
+            let id = Ids(&mut p.next_id).next();
+            marks.insert(next, Section { id, start, name });
+            "Add section"
+        }
+    };
+    set(p, marks)?;
+    done(if ends { "End section" } else { label })
+}
+
+pub fn rename(p: &mut Project, id: SectionId, name: &str) -> Outcome {
+    let name = repair::name(name, "");
+    let mark = p.sections.iter_mut().find(|m| m.id == id);
+    let mark = mark.filter(|_| !name.is_empty()).ok_or(Refusal::Ignored)?;
+    mark.name = name;
+    merging("Rename section", MergeKey::SectionName(id))
+}
+
+/// Move a mark, and none of the music. It stays between its neighbours.
+pub fn move_start(p: &mut Project, id: SectionId, start: Tick) -> Outcome {
+    let bar = p.time_sig.bar_ticks();
+    let mut marks = marks(p);
+    let i = marks.iter().position(|m| m.id == id);
+    let i = i.ok_or(Refusal::Ignored)?;
+    let first = i.checked_sub(1).map_or(0, |i| marks[i].start + bar);
+    let last = marks.get(i + 1).map_or(last_bar(bar), |m| m.start - bar);
+    let nearest = bar_floor(start.clamp(0, MAX_TICK) + bar / 2, bar);
+    let start = nearest.clamp(first, last);
+    if start != marks[i].start {
+        marks[i].start = start;
+        set(p, marks)?;
+    }
+    merging("Move section", MergeKey::SectionStart(id))
+}
+
+/// Take away a mark, and none of the music.
+pub fn remove(p: &mut Project, id: SectionId) -> Outcome {
+    let mut marks = marks(p);
+    let all = marks.len();
+    marks.retain(|m| m.id != id);
+    if marks.len() == all {
+        return Err(Refusal::Ignored);
+    }
+    set(p, marks)?;
+    done("Remove section name")
+}
+
+// ---------------------------------------------------------------- whole sections
+
+/// What a section holds. The song stays as it is.
+pub fn copy(p: &Project, id: SectionId) -> Option<Clip> {
+    let SectionSpan {
+        name, start, end, ..
+    } = find(p, id)?;
+    // Nobody will see these ids: whatever is pasted gets new ones.
+    let mut next_id = p.next_id;
+    let mut ids = Ids(&mut next_id);
+    let lanes = p.tracks.iter().filter_map(|track| {
+        let near = track.regions.iter().filter(|r| overlaps(r, start, end));
+        let (_, rest) = part(near.cloned().collect(), start, &mut ids);
+        let (inside, _) = part(rest, end, &mut ids);
+        (!inside.is_empty()).then(|| Lane::new(track, inside))
+    });
+    Some(Clip {
+        start,
+        len: end - start,
+        lanes: lanes.collect(),
+        section: Some(name),
+    })
+}
+
+/// `at` is a bar line. Everything from there on moves later.
+pub fn paste(p: &mut Project, clip: &Clip, at: Tick) -> Outcome {
+    let bar = p.time_sig.bar_ticks();
+    let (lanes, notice) = clip.at_home(p)?;
+    let (by, len) = (at - clip.start, clip.whole_bars(bar));
+    let music = p.tracks.iter().filter_map(|t| t.regions.last()).map(end);
+    if music.fold(at, Tick::max) + len > MAX_TICK {
+        return Err(Refusal::Because(TOO_LONG.into()));
+    }
+    // Whatever is going on here goes on after it.
+    let around = spans(p).into_iter().find(|s| s.start < at && at < s.end);
+    let rest = around.map_or(String::new(), |s| s.name);
+    let mut ids = Ids(&mut p.next_id);
+    for (track, lane) in p.tracks.iter_mut().zip(lanes) {
+        let (before, after) = part(std::mem::take(&mut track.regions), at, &mut ids);
+        let mut copies = moved(lane, by, &mut ids);
+        copies.iter_mut().for_each(|r| ids.renew(r));
+        let after = moved(after, len, &mut ids);
+        track.regions = in_a_row([before, copies, after], &mut ids);
+    }
+    let Cycle { on, start, end } = p.cycle;
+    let cycle = Cycle {
+        on,
+        start: if start >= at { start + len } else { start },
+        end: if end > at { end + len } else { end },
+    };
+    p.cycle = repair::cycle(cycle, bar);
+    let name = clip.section.clone().unwrap_or_default();
+    let id = paste_mark(p, [name, rest], at, len)?;
+    // A copy of time that no section goes on in may have no mark of its own.
+    let made = p.sections.iter().any(|m| m.id == id);
+    Ok(Done {
+        label: "Paste section",
+        made: made.then_some(Chosen::Section { id }),
+        notice,
+        moves_time: true,
+        ..Done::default()
+    })
+}
+
+/// The mark of a section that was put in at `at`, and those of the others now that they are somewhere else. The
+/// names are that of the section and that of what it was put into.
+fn paste_mark(
+    p: &mut Project,
+    [name, rest]: [String; 2],
+    at: Tick,
+    len: Tick,
+) -> Result<SectionId, Refusal> {
+    let bar = p.time_sig.bar_ticks();
+    let mut marks = marks(p);
+    let next = marks.partition_point(|m| m.start < at);
+    marks[next..].iter_mut().for_each(|m| m.start += len);
+    if marks.last().is_some_and(|m| m.start > last_bar(bar)) {
+        return Err(Refusal::Because(TOO_LONG.into()));
+    }
+    let mut ids = Ids(&mut p.next_id);
+    let (id, id_of_rest) = (ids.next(), ids.next());
+    marks.insert(
+        next,
+        Section {
+            id,
+            start: at,
+            name,
+        },
+    );
+    p.sections = marks;
+    // It is as long as it was, whatever comes after it.
+    let span = find(p, id).ok_or(Refusal::Ignored)?;
+    if span.end != at + len && at + len <= last_bar(bar) {
+        let mark = Section {
+            id: id_of_rest,
+            start: at + len,
+            name: rest,
+        };
+        p.sections.insert(next + 1, mark);
+    }
+    let marks = std::mem::take(&mut p.sections);
+    set(p, marks)?;
+    Ok(id)
+}
+
+pub fn duplicate(p: &mut Project, id: SectionId) -> Outcome {
+    let clip = copy(p, id).ok_or(Refusal::Ignored)?;
+    let done = paste(p, &clip, clip.start + clip.len)?;
+    Ok(Done {
+        label: "Duplicate section",
+        ..done
+    })
+}
+
+/// The section goes, and its time with it. `cut` if it was copied before.
+pub fn delete(p: &mut Project, id: SectionId, cut: bool) -> Outcome {
+    let SectionSpan { start, end, .. } = find(p, id).ok_or(Refusal::Ignored)?;
+    let len = end - start;
+    let mut ids = Ids(&mut p.next_id);
+    for track in &mut p.tracks {
+        let (before, rest) = part(std::mem::take(&mut track.regions), start, &mut ids);
+        let (_, after) = part(rest, end, &mut ids);
+        let after = moved(after, -len, &mut ids);
+        track.regions = in_a_row([before, after], &mut ids);
+    }
+    let closed = |tick: Tick| {
+        if tick >= end {
+            tick - len
+        } else {
+            tick.min(start)
+        }
+    };
+    let cycle = Cycle {
+        on: p.cycle.on,
+        start: closed(p.cycle.start),
+        end: closed(p.cycle.end),
+    };
+    p.cycle = repair::cycle(cycle, p.time_sig.bar_ticks());
+    let mut marks = marks(p);
+    marks.retain(|m| m.id != id);
+    let later = marks.iter_mut().filter(|m| m.start >= end);
+    later.for_each(|m| m.start -= len);
+    set(p, marks)?;
+    Ok(Done {
+        label: if cut { "Cut section" } else { "Delete section" },
+        moves_time: true,
+        ..Done::default()
+    })
+}
+
+// ---------------------------------------------------------------- cutting
+
+/// The regions of a track before and after a bar line.
+fn part(regions: Vec<Region>, edge: Tick, ids: &mut Ids) -> (Vec<Region>, Vec<Region>) {
+    let (mut before, mut after) = (vec![], vec![]);
+    for region in regions {
+        if end(&region) <= edge {
+            before.push(region);
+        } else if region.start >= edge {
+            after.push(region);
+        } else {
+            let (left, right) = cut(region, edge, ids);
+            before.extend(left);
+            after.extend(right);
+        }
+    }
+    (before, after)
+}
+
+type Halves = (Option<Region>, Option<Region>);
+
+/// Cut a region that crosses a bar line. What is heard from the first beat on goes to the right.
+fn cut(region: Region, edge: Tick, ids: &mut Ids) -> Halves {
+    let place = where_to_cut(&region, edge);
+    let halves = halve(region.clone(), place.at, ids);
+    if region.quantize.grid == 0 || sounds_as_before(&region, place, &halves) {
+        return halves;
+    }
+    // Tidy timing pulls some notes to the other side of the cut, or leaves them where they are now that the region ends
+    // there. So the timing that is heard is written down first.
+    let region = write_down(region, ids);
+    let place = where_to_cut(&region, edge);
+    halve(region, place.at, ids)
+}
+
+#[derive(Clone, Copy)]
+struct Place {
+    at: Tick,
+    /// From here on what is heard belongs to the right.
+    first_beat: Tick,
+}
+
+/// At the bar line, or up to [`EARLY`] before it.
+fn where_to_cut(region: &Region, edge: Tick) -> Place {
+    let content = region.content_len.max(1);
+    // Tidying moves notes by up to a grid step, also into the next repeat.
+    let slack = region.quantize.grid + EARLY;
+    let first = (edge - slack - region.start) / content - 1;
+    // Where notes are stored, where they are heard, and until when.
+    let mut near: Vec<(Tick, Tick, Tick)> = vec![];
+    compile::sound(region, first.max(0) as u32, &mut |repeat, s| {
+        let stored = region.start + Tick::from(repeat) * content + s.note.start;
+        near.push((stored, s.start, s.end));
+        stored < edge + slack
+    });
+    let early = |n: &&(Tick, Tick, Tick)| (edge - EARLY..edge).contains(&n.1) && n.2 > edge;
+    let first_beat = near.iter().filter(early).map(|n| n.1).min();
+    let first_beat = first_beat.unwrap_or(edge);
+    let right = near.iter().filter(|n| n.1 >= first_beat);
+    let stored = right.map(|n| n.0).min().unwrap_or(edge);
+    let at = stored.min(first_beat).max(edge - EARLY);
+    Place {
+        at: at.max(region.start),
+        first_beat,
+    }
+}
+
+fn halve(mut region: Region, at: Tick, ids: &mut Ids) -> Halves {
+    if at <= region.start {
+        return (None, Some(region));
+    }
+    let by = at - region.start;
+    let right = split(&mut region, by, ids);
+    (
+        Some(region).filter(is_worth_keeping),
+        Some(right).filter(is_worth_keeping),
+    )
+}
+
+/// Slivers are not, unless something begins in them.
+fn is_worth_keeping(region: &Region) -> bool {
+    region.len >= MIN_REGION || region.notes.iter().any(|n| n.start < region.len)
+}
+
+fn sounds_as_before(region: &Region, place: Place, halves: &Halves) -> bool {
+    let mut before = heard(region);
+    for note in before.iter_mut().filter(|n| n.0 < place.first_beat) {
+        note.1 = note.1.min(place.at);
+    }
+    let mut now: Vec<_> = halves.0.iter().chain(&halves.1).flat_map(heard).collect();
+    before.sort_unstable();
+    now.sort_unstable();
+    before == now
+}
+
+/// Start, end, key and velocity of every note as it is heard, in order.
+fn heard(region: &Region) -> Vec<(Tick, Tick, u8, u8)> {
+    heard_until(region, Tick::MAX)
+}
+
+/// The same if everything stopped there.
+fn heard_until(region: &Region, to: Tick) -> Vec<(Tick, Tick, u8, u8)> {
+    let mut notes = vec![];
+    compile::sound(region, 0, &mut |_, s| {
+        if s.start < to {
+            notes.push((s.start, s.end.min(to), s.key, s.note.vel));
+        }
+        true
+    });
+    notes.sort_unstable();
+    notes
+}
+
+/// Store every note where it is heard, with loops written out, and stop tidying.
+fn write_down(mut region: Region, ids: &mut Ids) -> Region {
+    let looped = region.len > region.content_len;
+    let (most_notes, most_points) = MAX_WRITTEN;
+    let mut notes: Vec<Note> = vec![];
+    let mut points = 0;
+    compile::sound(&region, 0, &mut |repeat, s| {
+        let mut note = Note {
+            start: s.start - region.start,
+            ..s.note.clone()
+        };
+        if looped {
+            // It ends with its repeat.
+            note.len = s.end - s.start;
+        }
+        if repeat > 0 {
+            note.id = ids.next();
+            points += note.bends.len() + note.expr.len();
+            if points > most_points {
+                (note.bends, note.expr) = (vec![], vec![]);
+            }
+        }
+        notes.push(note);
+        notes.len() < most_notes
+    });
+    if looped {
+        region.content_len = region.len;
+    } else {
+        // What is hidden behind the right edge stays there.
+        let hidden = region.notes.iter().filter(|n| n.start >= region.len);
+        notes.extend(hidden.cloned());
+    }
+    sort_notes(&mut notes);
+    region.notes = notes;
+    region.quantize.grid = 0;
+    region
+}
+
+// ---------------------------------------------------------------- moving
+
+/// The same regions so much later, or earlier, sounding as they did.
+fn moved(mut regions: Vec<Region>, by: Tick, ids: &mut Ids) -> Vec<Region> {
+    for region in &mut regions {
+        let q = region.quantize;
+        // The lines count from the start of the song, and swing delays every second one. In 7/8 an odd number of bars
+        // would put them somewhere else.
+        let lines = if q.swing > 0.0 { 2 * q.grid } else { q.grid };
+        if q.grid > 0 && q.strength > 0.0 && by % lines != 0 {
+            let old = std::mem::replace(region, blank(region.id, "", 0, 1));
+            *region = write_down(old, ids);
+        }
+        region.start += by;
+    }
+    regions
+}
+
+/// Let regions follow each other on a track. An early first beat reaches into what comes before it, which makes way.
+fn in_a_row<const N: usize>(parts: [Vec<Region>; N], ids: &mut Ids) -> Vec<Region> {
+    let mut row: Vec<Region> = vec![];
+    for mut region in parts.into_iter().flatten() {
+        if region.start < 0 {
+            begin_with_the_song(&mut region, ids);
+        }
+        while let Some(last) = row.last_mut().filter(|r| end(r) > region.start) {
+            if last.start < region.start {
+                end_at(last, region.start, ids);
+            }
+            if last.start >= region.start || !is_worth_keeping(last) {
+                row.pop();
+            }
+        }
+        row.push(region);
+    }
+    row
+}
+
+/// Let a region end earlier than it does. Whatever is hidden by it can be brought back by dragging the edge.
+pub fn end_at(region: &mut Region, to: Tick, ids: &mut Ids) {
+    let shorter = |r: &Region| Region {
+        len: to - r.start,
+        ..r.clone()
+    };
+    let new = shorter(region);
+    *region = if region.quantize.grid == 0 || heard(&new) == heard_until(region, to) {
+        new
+    } else {
+        // The same as in [`cut`]: a line past the end pulls no more.
+        shorter(&write_down(region.clone(), ids))
+    };
+}
+
+/// Nothing is heard before the first bar. A first beat that was a little early loses that little and ends when it did.
+pub fn begin_with_the_song(region: &mut Region, ids: &mut Ids) {
+    let by = -region.start;
+    if region.len > region.content_len {
+        *region = write_down(region.clone(), ids);
+    }
+    let heard: HashMap<NoteId, Tick> = first_time(region).into_iter().collect();
+    region.notes.retain_mut(|note| {
+        if note.start < by {
+            note.start = by;
+            let gone = heard.get(&note.id).map_or(0, |start| (-start).max(0));
+            if gone > 0 {
+                note.len -= gone;
+                curve::cut_start(&mut note.bends, gone);
+                curve::cut_start(&mut note.expr, gone);
+            }
+        }
+        note.start -= by;
+        note.len > 0
+    });
+    region.start = 0;
+    region.len -= by;
+    region.content_len -= by;
+    sort_notes(&mut region.notes);
+}
