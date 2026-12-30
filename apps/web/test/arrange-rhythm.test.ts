@@ -1,4 +1,4 @@
-/** Regression tests for the selected-region MIDI rhythm-fix workflow and UI controls. */
+/** Regression tests for "Tidy timing" on the selected region: its workflow and UI controls. */
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -37,7 +37,7 @@ const makeRegion = (changes: Partial<Region> = {}): Region => ({
   ...changes,
 });
 
-describe('MIDI rhythm state and bounds', () => {
+describe('"Tidy timing" state and bounds', () => {
   const off: Quantize = { grid: 0, strength: 0.85, swing: 0 };
 
   it('guards empty selection, empty regions, and muted regions clearly as MIDI', () => {
@@ -49,13 +49,13 @@ describe('MIDI rhythm state and bounds', () => {
     const empty = midiRhythmState(makeRegion({ notes: [] }), off);
     expect(empty.canEdit).toBe(false);
     expect(empty.canApply).toBe(false);
-    expect(empty.statusText).toBe('No MIDI notes in this region');
+    expect(empty.statusText).toBe('No MIDI notes in this block');
     expect(buildMidiRhythmApply(1, makeRegion({ notes: [] }), { grid: 480, strength: 1, swing: 0 })).toBeNull();
 
     const muted = midiRhythmState(makeRegion({ muted: true }), off);
     expect(muted.canEdit).toBe(false);
     expect(muted.canApply).toBe(false);
-    expect(muted.statusText).toBe('Unmute region to fix MIDI rhythm');
+    expect(muted.statusText).toBe('Unmute the block to tidy its timing');
     expect(buildMidiRhythmApply(1, makeRegion({ muted: true }), { grid: 480, strength: 1, swing: 0 })).toBeNull();
   });
 
@@ -121,11 +121,11 @@ describe('MidiRhythmBar accessible MIDI markup', () => {
         onApply: () => {},
       }),
     );
-    expect(emptyHtml).toContain('aria-label="MIDI rhythm fix"');
+    expect(emptyHtml).toContain('aria-label="Tidy timing"');
     expect(emptyHtml).toContain('aria-label="MIDI grid"');
-    expect(emptyHtml).toContain('No MIDI notes in this region');
+    expect(emptyHtml).toContain('No MIDI notes in this block');
     expect(emptyHtml).not.toMatch(/\baudio\b/i);
-    expect(emptyHtml).toContain('aria-label="Apply MIDI rhythm fix"');
+    expect(emptyHtml).toContain('aria-label="Apply tidy timing"');
     expect(emptyHtml).toContain('disabled=""');
 
     const previewRegion = makeRegion({ quantize: { grid: 480, strength: 0.6, swing: 0.25 } });
@@ -140,12 +140,12 @@ describe('MidiRhythmBar accessible MIDI markup', () => {
     );
     expect(previewHtml).toContain('MIDI notes · Live preview');
     expect(previewHtml).toContain('Cancel');
-    expect(previewHtml).toContain('aria-label="Apply MIDI rhythm fix" class="button answer"><span class="button-label">Apply</span></button>');
+    expect(previewHtml).toContain('aria-label="Apply tidy timing" class="button answer"><span class="button-label">Apply</span></button>');
     expect(previewHtml).not.toContain('disabled=""');
   });
 });
 
-describe('end-to-end MIDI rhythm workflow on real WASM core', () => {
+describe('end-to-end "Tidy timing" workflow on real WASM core', () => {
   it('previews non-destructively, applies in one undoable step, persists, and preserves outside notes', () => {
     const rig = new TestRig();
     const track1 = rig.session.view.project.tracks[0]!.id;
@@ -725,7 +725,7 @@ describe('ActionBar and TidyPanel React lifecycle regressions', () => {
       root!.render(createElement(StudioProvider, { studio, children: createElement(LiveActionBar, { index: 0 }) }));
     });
     await act(async () => {
-      buttonWithText(container, 'MIDI rhythm')!.click();
+      buttonWithText(container, 'Tidy timing')!.click();
     });
     await act(async () => {
       buttonWithText(container, '1/8')!.click();
@@ -738,7 +738,7 @@ describe('ActionBar and TidyPanel React lifecycle regressions', () => {
     });
     expect(regionAt(0).quantize.grid).toBe(0);
     expect(rig.session.view.canUndo).toBe(false);
-    expect(buttonWithText(container, 'MIDI rhythm')).toBeDefined();
+    expect(buttonWithText(container, 'Tidy timing')).toBeDefined();
   });
 
   it('isolates region refs even when TidyPanel switches region.id without a key prop', async () => {

@@ -14,7 +14,7 @@ import {
   type MidiRhythmState,
 } from './rhythm';
 
-/** What can be done to the selected region. "MIDI rhythm" and "Transpose" open in its place. */
+/** What can be done to the selected region. "Tidy timing" and "Transpose" open in its place. */
 export function ActionBar({ place, onEdit }: { place: Place; onEdit: () => void }) {
   const studio = useStudio();
   const [panel, setPanel] = useState<'tidy' | 'transpose' | null>(null);
@@ -25,7 +25,7 @@ export function ActionBar({ place, onEdit }: { place: Place; onEdit: () => void 
   if (panel === 'transpose') return <TransposePanel region={region} onDone={() => setPanel(null)} />;
 
   return (
-    <div className="action-bar" role="toolbar" aria-label={`Region ${region.name}`}>
+    <div className="action-bar" role="toolbar" aria-label={`Block ${region.name}`}>
       <p className="action-what">
         <b>{region.name}</b>
         <small>{barsOf(region, studio.view.project.timeSig)}</small>
@@ -37,8 +37,8 @@ export function ActionBar({ place, onEdit }: { place: Place; onEdit: () => void 
         Duplicate
       </Action>
       <SplitAction region={region} />
-      <Action icon="clock" opens on={region.quantize.grid > 0} label="MIDI rhythm fix" onClick={() => setPanel('tidy')}>
-        MIDI rhythm
+      <Action icon="clock" opens on={region.quantize.grid > 0} onClick={() => setPanel('tidy')}>
+        Tidy timing
       </Action>
       {track.patch.category !== 'drums' && (
         <Action icon="transpose" opens on={region.transpose !== 0} onClick={() => setPanel('transpose')}>
@@ -126,7 +126,7 @@ function useOneStep(): void {
   }, [studio]);
 }
 
-/** Selected-region MIDI rhythm panel: live non-destructive preview plus one-step Apply or Cancel. */
+/** "Tidy timing" for the selected region: live non-destructive preview plus one-step Apply or Cancel. */
 export function TidyPanel({
   trackId,
   region,
@@ -257,7 +257,7 @@ export function TidyPanel({
   );
 }
 
-/** Props for the presentational MIDI rhythm toolbar so it can be SSR-tested independently. */
+/** Props for the presentational "Tidy timing" toolbar so it can be SSR-tested independently. */
 export interface MidiRhythmBarProps {
   quantize: Quantize;
   state: MidiRhythmState;
@@ -269,14 +269,14 @@ export interface MidiRhythmBarProps {
   onKeyDown?: (event: KeyboardEvent) => void;
 }
 
-/** Accessible MIDI rhythm toolbar: grid chooser, strength/swing sliders, MIDI status, Cancel and Apply. */
+/** Accessible "Tidy timing" toolbar: grid chooser, strength/swing sliders, MIDI status, Cancel and Apply. */
 export function MidiRhythmBar({ quantize, state, onPreview, onFind, onCancel, onApply, onKeyDown }: MidiRhythmBarProps) {
   // Per-option disabled flags match ChooserProps and prevent changes on empty or muted regions.
   const gridOptions = MIDI_RHYTHM_GRIDS.map((option) => ({ ...option, disabled: !state.canEdit }));
 
   return (
-    <div className="action-bar panel-bar" role="group" aria-label="MIDI rhythm fix" onKeyDown={onKeyDown}>
-      <IconButton icon="left" label="Cancel MIDI rhythm fix" edge="start" onClick={onCancel} />
+    <div className="action-bar panel-bar" role="group" aria-label="Tidy timing" onKeyDown={onKeyDown}>
+      <IconButton icon="left" label="Cancel tidy timing" edge="start" onClick={onCancel} />
       {onFind && (
         <Button className="tidy-fix" title="Find the rhythm this was played in" disabled={!state.canEdit} onClick={onFind}>
           Fix it

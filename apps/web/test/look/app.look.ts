@@ -272,7 +272,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.until('document.querySelector(".action-bar")');
     const undo = () => page.evaluate<string | null>('studio.view.undoLabel');
     const before = await undo();
-    await page.press('MIDI rhythm');
+    await page.press('Tidy timing');
     await page.press('Fix it');
     // Every second triplet.
     expect(await grid()).toBe(320);
@@ -281,9 +281,9 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.press('Cancel');
     expect([await grid(), await undo()]).toEqual([0, before]);
 
-    await page.press('MIDI rhythm');
+    await page.press('Tidy timing');
     await page.press('Fix it');
-    await page.press('Apply MIDI rhythm fix');
+    await page.press('Apply tidy timing');
     expect(await page.has('.panel-bar')).toBe(false);
     expect(await undo()).not.toBe(before);
     await page.tap('[aria-label^="Undo"]');
@@ -903,7 +903,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await faults(), 'the note editor').toEqual([]);
       await page.press('Full height');
       expect(await faults(), 'the note editor over all of the view').toEqual([]);
-      await page.press('MIDI rhythm');
+      await page.press('Tidy timing');
       expect(await faults(), 'tidying in the note editor').toEqual([]);
       await showView(page, 'mix');
       await page.until('document.querySelector(".strip")');

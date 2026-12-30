@@ -355,7 +355,7 @@ function withGaps(gaps: readonly Patch[], from: number): string {
 
 function hintFor(isEmpty: boolean, maySong: boolean, host: string | null | undefined): string {
   if (!maySong) return `You can change your own track. The rest belongs to ${host ?? 'the host'}.`;
-  return isEmpty ? '' : 'Tap a region to move, loop or edit it.';
+  return isEmpty ? '' : 'Tap a block to move, loop or edit it.';
 }
 
 /** A region on a track this guest may only look at. */

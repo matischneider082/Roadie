@@ -13,7 +13,7 @@ Both apps follow this specification. When an app disagrees with it, one of the t
 
 ## One wording
 
-Both apps share one vocabulary: `Keep this sound`, `Save changes`, `Import sounds`, `Show all`, `Main` for master output volume, `Hands-free` for fret-remote and learned pedal controls, `Which song?`, `Sounds | Pedalboard`, `Neck | Keys | Learn`, `Session` for the top-bar live-session button, and `Invite people` for the panel heading before a session starts. Timeline clips are called `regions` in code and browser prompts, and `blocks` in the user guide. On macOS, shortcut hints use macOS modifier symbols.
+Both apps share one vocabulary: `Keep this sound`, `Save changes`, `Import sounds`, `Show all`, `Main` for master output volume, `Hands-free` for fret-remote and learned pedal controls, `Which song?`, `Sounds | Pedalboard`, `Neck | Keys | Learn`, `Session` for the top-bar live-session button, and `Invite people` for the panel heading before a session starts. A clip on the timeline is a `block` wherever a player can read it, and a `region` in code. `Section` means verse or chorus and nothing else, so the switch back from `MIDI learn` in `Layout` is called `Controls`. On macOS, shortcut hints use macOS modifier symbols.
 
 Where a prompt offers a yes and a no, the affirmative action stands on the right.
 

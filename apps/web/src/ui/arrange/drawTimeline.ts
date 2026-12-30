@@ -479,7 +479,7 @@ function drawOffer(ctx: CanvasRenderingContext2D, { axis, rowH }: Scene, offer: 
   ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.setLineDash([]);
-  const text = 'Add empty region';
+  const text = 'Add empty block';
   ctx.font = labelFont(17, 500);
   const wide = w > ctx.measureText(text).width + 56;
   const cx = wide ? x + 28 : x + w / 2;

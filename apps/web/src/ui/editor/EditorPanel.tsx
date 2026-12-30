@@ -249,8 +249,8 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
                 </Action>
               </>
             )}
-            <Action icon="clock" opens on={region.quantize.grid > 0} label="MIDI rhythm fix" onClick={() => setTidying(true)}>
-              MIDI rhythm
+            <Action icon="clock" opens on={region.quantize.grid > 0} onClick={() => setTidying(true)}>
+              Tidy timing
             </Action>
             <Action icon="trash" className="danger" dim={none} onClick={() => editor.delete()}>
               Delete
