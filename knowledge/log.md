@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- Extended [dependency and licence checks](workflows/privacy-and-release.md) to the Windows and Linux ARM64 packaging targets.
+
 - Added [song switching checks](workflows/verification-and-ci.md) for failed first saves, edits during a write and recording before the first note.
 
 - Kept [public player links on the studio origin](workflows/privacy-and-release.md) and documented how to retain browser songs during migration.

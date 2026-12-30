@@ -8,7 +8,7 @@ tags:
   - release
   - security
   - governance
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T20:12:53Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T21:16:57Z" }
 sources:
   - id: verify-instruments
     resource: "https://github.com/matischneider082/Roadie/blob/main/scripts/verify-instruments.mjs"
@@ -63,9 +63,9 @@ Roadie is public and open source under the MIT License; every commit, dependency
 
 ## Dependencies, licences, and recordings
 
-- **Rust and JS dependencies:** `deny.toml` governs the five target triples (Windows x64, macOS arm64/x64, Linux x64, `wasm32-unknown-unknown`), denying yanked crates, wildcards, `openssl-src`, unknown registries/git sources, and unapproved licences[^deny-toml]. Permitted licences are `0BSD`, `Apache-2.0` (with or without `LLVM-exception`), `BSD-2-Clause`, `BSD-3-Clause`, `BSL-1.0`, `ISC`, `MIT`, `Unicode-3.0`, `Unlicense`, and `Zlib`, with scoped exceptions for `option-ext` (`MPL-2.0`, unchanged) and `epaint_default_fonts` (`OFL-1.1`, `Ubuntu-font-1.0`)[^deny-toml].
+- **Rust and JS dependencies:** `deny.toml` governs seven targets (x64 and ARM64 on Windows, macOS and Linux, plus `wasm32-unknown-unknown`), denying yanked crates, wildcards, `openssl-src`, unknown registries/git sources, and unapproved licences[^deny-toml]. Permitted licences are `0BSD`, `Apache-2.0` (with or without `LLVM-exception`), `BSD-2-Clause`, `BSD-3-Clause`, `BSL-1.0`, `ISC`, `MIT`, `Unicode-3.0`, `Unlicense`, and `Zlib`, with scoped exceptions for `option-ext` (`MPL-2.0`, unchanged) and `epaint_default_fonts` (`OFL-1.1`, `Ubuntu-font-1.0`)[^deny-toml].
 - **Pull request dependency review (`services/tones` and build tools):** `.github/workflows/dependency-review.yml` additionally permits `MIT-0`, `MPL-2.0`, `PSF-2.0`, `Python-2.0`, and `Python-2.0.1` alongside the `deny.toml` licences for build tools and Python dependencies in `services/tones/uv.lock`[^dep-review-yml].
-- **Full licence texts:** `node scripts/licences.mjs --check` must pass with zero missing texts across desktop crates, Rust stdlib, web JS packages (plus `rolldown` and `vite`), and bundled typefaces; builds embed the generated notices in every download and `apps/web/public/licences.txt`[^licences-script].
+- **Full licence texts.** `node scripts/licences.mjs --check` checks all six desktop dependency trees, the installed Rust standard libraries, web packages (including `rolldown` and `vite`) and bundled typefaces. Resolve any missing texts before release. Each desktop archive includes notices for its own targets. The web app uses `apps/web/public/licences.txt`[^licences-script][^package-mjs]. Checking a target does not establish that a build has shipped or run on that system.
 - **Recorded instruments:** packs are built from recipes in `crates/rh-pack/recipes` and never committed to Git. Only CC0, public domain, or CC BY 3.0/4.0 recordings directly from the original recordist are allowed (never NC, ND, SA, commercial libraries, or unverified "royalty-free" sources)[^contributing][^instrument-sums]. Every pack must match `instruments.json`, `assets/instruments/CREDITS.md` (including CC BY links and edit notices), and `assets/instruments/SHA256SUMS` validated by `node scripts/instrument-sums.mjs`[^instrument-sums] (see [Presets, Encyclopedia, and Derivations](../domains/presets-and-derivations.md)).
 
 ## Naming, trademarks, and security reporting

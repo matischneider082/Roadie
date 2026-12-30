@@ -17,9 +17,15 @@ import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Resolve the source folders from this script so checks work from any directory.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const web = join(root, 'apps', 'web');
-const DESKTOP_TARGETS = ['x86_64-pc-windows-msvc', 'aarch64-apple-darwin', 'x86_64-apple-darwin', 'x86_64-unknown-linux-gnu'];
+// Cover every packaging recipe in the default check, including both architectures on each OS.
+const DESKTOP_TARGETS = [
+  'x86_64-pc-windows-msvc', 'aarch64-pc-windows-msvc',
+  'aarch64-apple-darwin', 'x86_64-apple-darwin',
+  'x86_64-unknown-linux-gnu', 'aarch64-unknown-linux-gnu',
+];
 const WEB_TARGET = 'wasm32-unknown-unknown';
 /** They only build the page, but leave a few lines of their own in it. */
 const TOOLS_IN_THE_PAGE = ['rolldown', 'vite'];
