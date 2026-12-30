@@ -446,7 +446,7 @@ for (const [to, html] of written) {
       else wrong.push(`${to}: unsupported project link`);
     }
     if (/^[a-z]+:/i.test(target)) {
-      if (!/^https:/.test(target)) wrong.push(`${to}: ${target} is not a safe address`);
+      if (!target.startsWith('https:')) wrong.push(`${to}: ${target} is not a safe address`);
       continue;
     }
     const url = new URL(target, `https://x/${to}`);
@@ -499,10 +499,11 @@ let total = 0;
 // Inspect the actual release, including search data, copied files and media, without logging the matched text.
 for (const file of readdirSync(dist, { recursive: true, withFileTypes: true })) {
   if (!file.isFile()) continue;
+  // Count the exact bytes we scan, and avoid reading large player packs just to measure them.
   const path = join(file.parentPath, file.name);
-  total += statSync(path).size;
-  if (!cloud) continue;
-  const bytes = readFileSync(path);
+  const bytes = cloud ? readFileSync(path) : null;
+  total += bytes?.byteLength ?? statSync(path).size;
+  if (!bytes) continue;
   if (bytes.toString('latin1').toLowerCase().includes(owner.toLowerCase())
       || (/\.(?:html|json|xml|m?js|svg|css|txt|md|map|webmanifest)$/i.test(file.name) && PRIVATE.test(bytes.toString('utf8')))) {
     wrong.push(`${unixPath(relative(dist, path))}: possible personal information in public files`);
