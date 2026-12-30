@@ -103,6 +103,33 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate('studio.view.recording')).toBeNull();
   }, 30_000);
 
+  it.each([
+    ['desktop', SMALL], ['phone', [390, 844] as [number, number]], ['narrow phone', [320, 568] as [number, number]],
+  ])('counts separate tracks and can be cancelled on a %s', async (_, size) => {
+    await home({ size });
+    await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+    const track = await page.evaluate<number>('studio.view.project.tracks[1].id');
+    await dispatch(page, { type: 'renameTrack', track, name: 'A bass with a name that goes on and on and on for ever' });
+    await page.evaluate('window.downloads = 0; HTMLAnchorElement.prototype.click = () => void downloads++');
+    await page.tap('.song-button');
+    const button = `[...document.querySelectorAll('.song-actions .button')].find((b) => b.innerText.trim() === 'Export separate tracks')`;
+    expect(await page.evaluate(`isWhole(${button}.querySelector('.button-label'))`)).toBe(true);
+    await page.evaluate(`${button}.scrollIntoView({ block: 'center' })`);
+    await page.press('Export separate tracks');
+    await page.until(`document.querySelector('[role=progressbar]')?.ariaValueText.startsWith('Track 1 of 3: A bass')`);
+    const cancel = '.making-tracks .button';
+    const [left, top, right, bottom] = await boxOf(page, cancel);
+    expect(Math.min(right - left, bottom - top)).toBeGreaterThanOrEqual(48);
+    expect(right).toBeLessThanOrEqual(size[0]);
+    expect(await page.evaluate(`document.activeElement === document.querySelector('${cancel}')`)).toBe(true);
+    await page.evaluate(`document.querySelector('${cancel}').scrollIntoView({ block: 'center' })`);
+    await page.tap(cancel);
+    await page.until(`!document.querySelector('.making-tracks') && studio.exporting === null`);
+    await page.rest();
+    expect(await page.evaluate(`document.activeElement === ${button}`)).toBe(true);
+    expect(await page.evaluate('downloads')).toBe(0);
+  }, 30_000);
+
   it('imports a local MIDI exercise and saves a best after the full run', async () => {
     await home({ size: SMALL });
     const revision = await page.evaluate('studio.view.revision');

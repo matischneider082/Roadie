@@ -25,6 +25,8 @@
  *   instruments                                    how far each recorded instrument is, by id
  *   shareSounds(ids?), importSounds(file)          My sounds as a file
  *   saveFile, openFile, exportMidi, exportWav      browser downloads and uploads
+ *   exportTracks(), cancelExport()                 a WAV file for each track, in one ZIP
+ *   exporting                                      what of this is under way, and how far it is
  *   currentSong, listSaved, openSaved, deleteSaved songs kept in this browser, saved by themselves
  *   heldBack, dropHeldBack()                       the last song, if the page did not survive it
  *   broke()                                        the interface cannot go on; it may be the song
@@ -52,8 +54,9 @@ import type { Brief, StyleInfo, Understood } from './compose';
 import { emptyStatus, readStatus, STATUS_LEN } from './status';
 import type { SavedSong } from './storage';
 import { TunerHost, type TunerSource, type TunerState } from './tuner';
+import { gatherTracks, Refused, type TrackNow, type TracksZip } from './tracks';
 import type { Bytes } from './wasm';
-import type { WavReply, WavRequest } from './export.worker';
+import type { ExportRequest, TrackReply, WavReply } from './export.worker';
 
 export type { AiState, AudioState, InstrumentState, MidiLink, SavedSong, TunerSource, TunerState };
 
@@ -66,6 +69,8 @@ const RESTORED = 'Something went wrong with that, so your song was put back as i
 /** Songs and sounds are text, and far smaller. Reading something huge would only make the page give up. */
 const LARGEST_FILE = 50 * 2 ** 20;
 const TOO_LARGE = 'That file is larger than 50 MB, so it is not a song or a sound from this app. Choose another one.';
+const NOTHING_TO_EXPORT = 'There is nothing in this song to export yet.';
+const ONE_EXPORT = 'One export at a time. The current one is not finished yet.';
 const NOT_SAVED = 'Your song could not be saved in this browser. Save it as a file to be safe.';
 
 /** Beyond the touches the editor uses to let notes be heard. */
@@ -86,6 +91,9 @@ interface Touch {
   string: number;
   semis: number;
 }
+
+/** Sound being made into files. `now` is null until the first track is on its way. */
+export type Exporting = { what: 'mix' } | { what: 'tracks'; now: TrackNow | null };
 
 export interface PracticeAccess {
   module: WebAssembly.Module;
@@ -112,7 +120,10 @@ export class Studio {
    * opens it all the same, and `dropHeldBack` goes on without it.
    */
   heldBack: SavedSong | null = null;
+  /** Replaced when it changes, and tells `subscribe`. */
+  exporting: Exporting | null = null;
 
+  #stopExport: (() => void) | null = null;
   #module: WebAssembly.Module;
   #practice: { key: ((at: number, key: number) => void) | null; lost: () => void; tick: number } | null = null;
   #session: SessionCore;
@@ -431,16 +442,93 @@ export class Studio {
   }
   /** Resolves when the download starts, which can take a while. Rejects with a readable message. */
   async exportWav(): Promise<void> {
-    if (this.view.project.tracks.every((track) => track.regions.length === 0)) {
-      throw new Error('There is nothing in this song to export yet.');
-    }
     const name = this.#file('wav');
-    const request: WavRequest = {
+    const wav = await this.#export<WavReply, Bytes>({ what: 'mix' }, (reply) => ('wav' in reply ? reply.wav : null)).catch(
+      (error: unknown) => {
+        if (error instanceof Refused) throw error;
+        console.error('WAV export failed', error);
+        throw new Error('The song could not be turned into a WAV file.');
+      },
+    );
+    if (wav?.length === 0) throw new Refused(NOTHING_TO_EXPORT);
+    if (wav) download(name, wav, 'audio/wav');
+  }
+  /**
+   * A WAV file for each track that can be heard, all in one ZIP. For a long song this takes minutes; `exporting`
+   * tells how far it is. Resolves when the download starts, with words about what is in it, or with null after
+   * `cancelExport`. Rejects with a readable message, and then there is no download.
+   */
+  async exportTracks(): Promise<string | null> {
+    let making: TrackNow | null = null;
+    const gather = gatherTracks((now) => {
+      making = now;
+      this.#setExporting({ what: 'tracks', now });
+    });
+    let made: TracksZip | null;
+    try {
+      made = await this.#export<TrackReply, TracksZip>({ what: 'tracks', now: null }, (reply) =>
+        'error' in reply ? null : gather(reply),
+      );
+    } catch (error) {
+      if (error instanceof Refused) throw error;
+      console.error('Exporting tracks failed', error);
+      const what = (making as TrackNow | null)?.file;
+      const message = `${what ? `"${what}"` : 'The tracks'} could not be made, so nothing was saved.`;
+      // Whoever has closed the sheet meanwhile should know as well.
+      this.#notify(message);
+      throw new Error(message);
+    }
+    if (!made) return null;
+    download(made.name, made.zip, 'application/zip');
+    this.#notify(`Exported "${made.name}". ${made.summary}`);
+    return made.summary;
+  }
+  /** Nothing is left of it. */
+  cancelExport(): void {
+    this.#stopExport?.();
+  }
+
+  /** Let a worker render until `take` has made something of its replies. Null after `cancelExport`. */
+  async #export<Reply extends object, Result>(
+    exporting: Exporting,
+    take: (reply: Reply) => Result | null,
+  ): Promise<Result | null> {
+    if (this.view.project.tracks.every((track) => track.regions.length === 0)) throw new Refused(NOTHING_TO_EXPORT);
+    if (this.exporting) throw new Refused(ONE_EXPORT);
+    const request: ExportRequest = {
       module: this.#module,
       projectJson: this.#session.projectJson(),
       sampleRate: WAV_SAMPLE_RATE,
+      what: exporting.what,
     };
-    download(name, await renderInWorker(request), 'audio/wav');
+    const worker = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' });
+    this.#setExporting(exporting);
+    try {
+      return await new Promise<Result | null>((resolve, reject) => {
+        this.#stopExport = () => resolve(null);
+        worker.onerror = (event) => reject(new Error(event.message));
+        worker.onmessage = ({ data }: MessageEvent<Reply | { error: string }>) => {
+          try {
+            if ('error' in data) throw new Error(data.error);
+            const result = take(data);
+            if (result !== null) resolve(result);
+          } catch (error) {
+            reject(error);
+          }
+        };
+        worker.postMessage(request);
+      });
+    } finally {
+      // Something it said before may still be on its way.
+      worker.onmessage = null;
+      worker.terminate();
+      this.#stopExport = null;
+      this.#setExporting(null);
+    }
+  }
+  #setExporting(exporting: Exporting | null): void {
+    this.exporting = exporting;
+    this.#changed();
   }
 
   // ------------------------------------------------------------------ songs kept in this browser
@@ -481,6 +569,7 @@ export class Studio {
     document.removeEventListener('visibilitychange', this.#saveWhenHidden);
     window.removeEventListener('pagehide', this.#saveNow);
     this.#opening.dispose();
+    this.cancelExport();
     this.stopDemo();
     this.tuner.dispose();
     this.ai.dispose();
@@ -688,20 +777,4 @@ async function loadCore(): Promise<WebAssembly.Module> {
     throw new Error('roadie.wasm is missing. Build it with "npm run wasm".');
   }
   return WebAssembly.compile(await response.arrayBuffer());
-}
-
-function renderInWorker(request: WavRequest): Promise<Bytes> {
-  const worker = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' });
-  return new Promise<Bytes>((resolve, reject) => {
-    const failed = (reason: unknown) => {
-      console.error('WAV export failed', reason);
-      reject(new Error('The song could not be turned into a WAV file.'));
-    };
-    worker.onerror = (event) => failed(event.message);
-    worker.onmessage = ({ data }: MessageEvent<WavReply>) => {
-      if ('wav' in data && data.wav.length > 0) resolve(data.wav);
-      else failed('error' in data ? data.error : 'the core returned nothing');
-    };
-    worker.postMessage(request);
-  }).finally(() => worker.terminate());
 }
