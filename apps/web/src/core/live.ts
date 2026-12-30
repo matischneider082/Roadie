@@ -4,6 +4,9 @@ import type { Action } from './model';
 import type { SessionCore } from './session';
 import type { Studio } from './studio';
 
+// Match the relay’s UTF-8 limit before parsing incoming WebSocket text.
+const MAX_FRAME_BYTES = 512 * 1024;
+
 type State = { status: 'off' | 'connecting' | 'lost' } | { status: 'live'; project: string };
 interface Call {
   id: string;
@@ -33,28 +36,45 @@ export class LivePlayer {
   /** Open the opt-in `/live` WebSocket unless already connected or a practice run owns the engine. */
   connect(): void {
     if (this.#socket || this.practising()) return;
+    // Keep the opt-in connection on the player's own origin.
     const url = new URL('/live', location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = new WebSocket(url);
     this.#socket = socket;
     this.state = { status: 'connecting' };
     this.changed();
+    // Ignore late events from a tab connection that has since been replaced.
     socket.onclose = () => {
       if (socket === this.#socket) this.#end('lost');
     };
+    // Refuse malformed frames so every edit can be matched to a reply.
     socket.onmessage = async ({ data }) => {
       if (this.#socket !== socket) return;
-      const message = JSON.parse(data);
+      if (typeof data !== 'string' || data.length > MAX_FRAME_BYTES || new Blob([data]).size > MAX_FRAME_BYTES) {
+        return this.#end('lost');
+      }
+      // A broken frame ends this connection without applying a partial request.
+      let message;
+      try {
+        message = JSON.parse(data);
+      } catch {
+        return this.#end('lost');
+      }
       if (this.state.status === 'connecting') {
-        if (!/^web-[a-f0-9]{24}$/.test(message.project) || !Number.isFinite(message.now)) {
-          this.#end('lost');
-          return;
+        if (typeof message?.project !== 'string' || !/^web-[a-f0-9]{24}$/.test(message.project) ||
+            !Number.isFinite(message.now)) {
+          return this.#end('lost');
         }
         this.#offset = message.now - Date.now();
         this.state = { status: 'live', project: message.project };
         this.changed();
         return;
       }
+      if (typeof message?.id !== 'string' || !message.id || typeof message.op !== 'string' ||
+          !message.op || !Number.isFinite(message.expires)) {
+        return this.#end('lost');
+      }
+      // Only the socket that issued this request may receive the result.
       const send = (reply: object) => {
         if (this.#socket === socket && socket.readyState === WebSocket.OPEN) {
           socket.send(JSON.stringify({ id: message.id, ...reply }));
@@ -85,7 +105,7 @@ export class LivePlayer {
   /** Re-verify socket identity, expiry, revision, practice, and recording state around async edits. */
   #check(socket: WebSocket, call: Call): void {
     if (this.#socket !== socket || socket.readyState !== WebSocket.OPEN ||
-        !Number.isFinite(call.expires) || Date.now() + this.#offset >= call.expires) {
+        Date.now() + this.#offset >= call.expires) {
       throw new Error('The live request expired. Read get_project again.');
     }
     if (call.op === 'read' || call.op === 'get') return;
@@ -94,9 +114,11 @@ export class LivePlayer {
     if (this.session().transport().recording) throw new Error('Finish recording in the web player first.');
   }
 
+  // Answer in the current session so the browser keeps control of each change.
   async #answer(socket: WebSocket, call: Call) {
     this.#check(socket, call);
-    const { id, expires, revision, ...operation } = call;
+    // Strip the relay fields before Rust validates the musical operation.
+    const { id: _id, expires: _expires, revision, ...operation } = call;
     const studio = this.studio;
     if (operation.op === 'get') return this.#summary();
     if (operation.op === 'transport') {

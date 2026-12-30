@@ -106,10 +106,11 @@ class Revisions(unittest.TestCase):
 
 
 class Workflow(unittest.IsolatedAsyncioTestCase):
+    # Keep the import origin and library independent of any local server configuration.
     async def test_arrange(self):
         with (
             tempfile.TemporaryDirectory() as tmp,
-            patch.dict(os.environ, ROADIE_DATA=tmp),
+            patch.dict(os.environ, ROADIE_DATA=tmp, ROADIE_PUBLIC_URL="", PORT="9123"),
         ):
             import projects
 
@@ -117,10 +118,13 @@ class Workflow(unittest.IsolatedAsyncioTestCase):
                 async with Client(projects.projects) as client:
                     await self.arrange(client)
 
+    # Run a complete arrangement through MCP so the tests exercise the public contract.
     async def arrange(self, client):
+        # Read structured results so every successful tool call checks the wire format.
         async def call(tool, **args):
             return (await client.call_tool(tool, args)).structured_content
 
+        # Expect a tool error so refusals cannot pass as successful changes.
         async def reject(tool, **args):
             result = await client.call_tool(tool, args, raise_on_error=False)
             self.assertTrue(result.is_error, tool)
@@ -222,10 +226,11 @@ class Workflow(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(song["tracks"][1]["regions"][0]["notes"][0]["len"], 1440)
         midi = (await call("export_project", project=pid, format="midi"))["base64"]
         self.assertTrue(base64.b64decode(midi).startswith(b"MThd"))
-        patch = (
+        # Check that a single-sound export preserves the earlier macro edit.
+        sound = (
             await call("export_project", project=pid, format="sound", track=guitar)
         )["file"]
-        self.assertAlmostEqual(patch["sounds"][0]["macros"][0], 0.24)
+        self.assertAlmostEqual(sound["sounds"][0]["macros"][0], 0.24)
         state = await call(
             "create_track", project=pid, revision=5, name="Lead", sound="mellow-lead"
         )
@@ -244,7 +249,19 @@ class Workflow(unittest.IsolatedAsyncioTestCase):
             (await call("export_project", project=pid))["file"]["tracks"],
             song["tracks"],
         )
+        # An MCP client needs a complete link even when it has no browser origin.
+        with patch("projects.PORT", 0):
+            self.assertIn(
+                "ROADIE_PUBLIC_URL",
+                await reject("open_in_roadie", project=pid, revision=8),
+            )
+        with patch("projects.ORIGIN", "https://music.example:9443"):
+            remote = await call("open_in_roadie", project=pid, revision=8)
+            self.assertTrue(
+                remote["url"].startswith("https://music.example:9443/app/#project=")
+            )
         link = await call("open_in_roadie", project=pid, revision=8)
+        self.assertTrue(link["url"].startswith("http://127.0.0.1:9123/app/#project="))
         code = link["url"].split("#project=")[1]
         from starlette.requests import Request
 

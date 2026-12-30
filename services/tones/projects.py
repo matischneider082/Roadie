@@ -23,6 +23,8 @@ projects = FastMCP("Roadie projects", mask_error_details=True)
 library = Library(
     Path(os.getenv("ROADIE_DATA", Path.home() / ".local/share/roadie-tones/projects"))
 )
+# Share the listener port so direct links need no caller-supplied host headers.
+PORT = int(os.getenv("PORT", "8765"))
 ORIGIN = os.getenv("ROADIE_PUBLIC_URL", "").rstrip("/")
 address = urlsplit(ORIGIN)
 if ORIGIN and (
@@ -435,13 +437,18 @@ def export_project(
     return result
 
 
+# Send the one-use credential only to the configured player or the local listener.
 @projects.tool(
     title="Open a private copy in Roadie", annotations=ADD, tags={"projects"}
 )
 def open_in_roadie(project: StoredId, revision: Revision) -> dict:
     """Issue a private, one-use player link for this revision, valid 15 minutes or until edited. Share only with the player. Opening it creates an independent browser copy."""
+    if not ORIGIN and not 1 <= PORT <= 65535:
+        raise ToolError("Set ROADIE_PUBLIC_URL or choose a fixed port.")
+    # A standalone MCP client cannot resolve a relative link against the player.
+    origin = ORIGIN or f"http://127.0.0.1:{PORT}"
     code = library.link(project, revision)
-    return {"url": f"{ORIGIN}/app/#project={code}", "expires_in_seconds": LINK_SECONDS}
+    return {"url": f"{origin}/app/#project={code}", "expires_in_seconds": LINK_SECONDS}
 
 
 async def redeem(request):

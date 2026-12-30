@@ -27,8 +27,10 @@ tailscale serve --bg --https=9443 http://127.0.0.1:8765
 
 Use the HTTPS origin printed by Serve for `ROADIE_PUBLIC_URL` before starting the container
 so WebSocket origin checks use the external HTTPS URL and import links work across devices.
-When running directly on loopback, omit it to check against the direct HTTP host and use relative links.
-Set this to a trusted origin only. The server never guesses it from forwarded host headers.
+For direct loopback use, omit it. The server checks the WebSocket origin against the direct
+HTTP host and issues import links to `http://127.0.0.1` on its listening port (default `8765`).
+For a dynamic or remapped port, set `ROADIE_PUBLIC_URL` to the trusted player origin.
+The server never guesses it from forwarded host headers.
 Use the same origin for the browser and MCP client.
 
 | Path | Purpose | Access |
@@ -53,11 +55,18 @@ import os
 from pathlib import Path
 from fastmcp import Client
 
+
+# Check that a private client can read the catalogue without changing a song.
 async def main():
+    # Read the token from the private file to keep it out of the command line.
     token = Path(os.environ["ROADIE_TOKEN_FILE"]).read_text().strip()
-    async with Client(os.environ["ROADIE_URL"].rstrip("/") + "/mcp", auth=token) as client:
-        result = await client.call_tool("search_presets", {"query": "guitar", "limit": 3})
+    endpoint = os.environ["ROADIE_URL"].rstrip("/") + "/mcp"
+    async with Client(endpoint, auth=token) as client:
+        result = await client.call_tool(
+            "search_presets", {"query": "guitar", "limit": 3}
+        )
         print(result.structured_content)
+
 
 asyncio.run(main())
 ```

@@ -16,7 +16,7 @@ from starlette.staticfiles import StaticFiles
 
 import live
 from catalog import PARTS, RECORDS, catalog
-from projects import ORIGIN, projects, redeem
+from projects import ORIGIN, PORT, projects, redeem
 from worker import PACKS, REVISION, ROOT
 
 WEB = Path(os.getenv("ROADIE_WEB", ROOT / "apps/web/dist"))
@@ -131,7 +131,7 @@ if __name__ == "__main__":
     uvicorn.run(
         application(),
         host=os.getenv("ROADIE_HOST", "127.0.0.1"),
-        port=int(os.getenv("PORT", "8765")),
+        port=PORT,
         proxy_headers=False,
         ws_max_size=live.MAX_BYTES,
     )

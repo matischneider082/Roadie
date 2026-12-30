@@ -3,12 +3,13 @@ type: Architecture
 title: "AI Sound Design and MCP Integration"
 description: "Stateless sound-designer prompts, provider bridges, input validation, and MCP tool boundaries."
 tags: [architecture, ai, mcp, ag-ui, security]
-generated: { by: "antigravity/gemini-3-pro", at: "2026-12-27T22:43:04Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T19:10:23Z" }
 sources:
   - { id: "ai-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/lib.rs", title: "rh-ai Overview" }
   - { id: "arrange", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/arrange.rs", title: "Live Arrangement Planner" }
   - { id: "roadie-tones-bin", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/bin/roadie-tones.rs", title: "roadie-tones CLI Worker" }
   - { id: "tones-server", resource: "https://github.com/matischneider082/Roadie/blob/main/services/tones/server.py", title: "Self-Hosted Tones MCP Server" }
+  - { id: "projects", resource: "https://github.com/matischneider082/Roadie/blob/main/services/tones/projects.py", title: "Private Project Links" }
   - { id: "live-player", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/live.ts", title: "Browser LivePlayer" }
   - { id: "job", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/job.rs", title: "Sound Design Job" }
   - { id: "catalogue", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/provider/catalogue.rs", title: "Provider Catalogue" }
@@ -90,8 +91,9 @@ The desktop app, or `roadie --signin-bridge`, listens on `127.0.0.1:47621` so th
 ## `roadie-tones` and live browser MCP (`services/tones`)
 
 - **Self-hosted server:** `services/tones/server.py` serves `/mcp` behind a SHA-256-verified bearer token (`ROADIE_TOKEN_FILE`, at least 32 characters), stores server projects in SQLite (`storage.py`), mints single-use revision-bound `/project-import` links, and optionally proxies desktop `roadie-mcp` when `ROADIE_RELAY=1` (requiring `XDG_RUNTIME_DIR`)[^tones-server].
+- A one-use import link targets `ROADIE_PUBLIC_URL` or the fixed loopback listener at `http://127.0.0.1:PORT`. Set the public origin for remapped ports and remote clients. Request headers never supply the destination[^projects].
 - **Stateless Rust worker:** `roadie-tones` runs offline rendering, preview generation, tab parsing, and arrangement edits (`rh_ai::arrange`) in a subprocess with cleared environment variables except `ROADIE_INSTRUMENTS`[^roadie-tones-bin][^arrange].
-- **Live web tabs:** When the browser app is served under `/app/`, `Studio.live` (`LivePlayer`) opens an opt-in same-origin `/live` WebSocket[^live-player]. `rh_ai::arrange::plan` validates operations statelessly without accepting raw `Action`s from the network[^arrange], and `LivePlayer` re-checks socket identity, expiry, revision, practice state, and recording status both before and after async `workerBrain` levelling[^live-player]. `LivePlayer` and practice mode (`Studio.#practice`) are mutually exclusive, and guests (`GuestStudio`) have `live = null`.
+- **Live web tabs:** When the browser app is served under `/app/`, `Studio.live` (`LivePlayer`) opens an opt-in same-origin `/live` WebSocket[^live-player]. Malformed handshakes, invalid JSON, frames over 512 KiB and calls without a valid request envelope end live access before dispatch. `rh_ai::arrange::plan` validates operations statelessly without accepting raw `Action`s from the network[^arrange], and `LivePlayer` re-checks socket identity, expiry, revision, practice state, and recording status both before and after async `workerBrain` levelling[^live-player]. `LivePlayer` and practice mode (`Studio.#practice`) are mutually exclusive, and guests (`GuestStudio`) have `live = null`.
 
 ## Add a tool
 
@@ -104,6 +106,7 @@ The desktop app, or `roadie --signin-bridge`, listens on `127.0.0.1:47621` so th
 [^arrange]: Live Arrangement Planner
 [^roadie-tones-bin]: roadie-tones CLI Worker
 [^tones-server]: Self-Hosted Tones MCP Server
+[^projects]: Private Project Links
 [^live-player]: Browser LivePlayer
 [^job]: Sound Design Job
 [^catalogue]: Provider Catalogue
