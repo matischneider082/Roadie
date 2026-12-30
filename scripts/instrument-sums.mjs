@@ -37,7 +37,13 @@ for (const id of ids) {
     wrong.push(`${id} has no recipe, so nobody can tell where it came from.`);
     continue;
   }
-  const { licence = '', credit = '' } = JSON.parse(readFileSync(recipe, 'utf8'));
+  const { licence = '', credit = '', sources = [] } = JSON.parse(readFileSync(recipe, 'utf8'));
+  // The SFZ port names DRSKit v1.0. Its original archive carries an NC notice.
+  // See docs/develop/licences.md before clearing or replacing this source.
+  if (sources.some((source) => source.github?.toLowerCase() === 'sfzinstruments/drumgizmo.drskit'
+    && source.commit === 'b01448990a31f722542f1812e56159a97a6a2a82')) {
+    wrong.push(`${id}: DRSKit v1.0 has conflicting recording licences. Resolve the source before distribution.`);
+  }
   if (!/\bCC0\b|public domain|\bCC BY \d/i.test(licence) || /\b(NC|ND|SA)\b|non-?commercial/i.test(licence)) wrong.push(`${id}: "${licence}" does not allow this.`);
   if (credit && !credits.includes(credit)) wrong.push(`${id}: CREDITS.md has another credit than the recipe. Run "rh-pack list".`);
   // This licence wants to be linked to, not only named.
@@ -51,7 +57,10 @@ const sums = packs.map((name) => `${createHash('sha256').update(readFileSync(joi
 
 if (process.argv.includes('--check')) {
   if (!existsSync(file)) wrong.push('SHA256SUMS does not exist yet.');
-  const listed = existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line && !line.startsWith('#')) : [];
+  const lines = existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/) : [];
+  if (!/^# release: [A-Za-z0-9][\w.-]{0,63}$/.test(lines[0])) wrong.push('Missing or invalid release tag.');
+  const listed = lines.filter((line) => line && !line.startsWith('#'));
+  if (listed.length !== sums.length) wrong.push('Expected one checksum per pack.');
   for (const line of sums) if (!listed.includes(line)) wrong.push(`${line.slice(66)} is not the one in SHA256SUMS.`);
   for (const line of listed) if (!packs.includes(line.slice(66))) wrong.push(`${line.slice(66)} is in SHA256SUMS, but not here.`);
 } else if (!/^[A-Za-z0-9][\w.-]{0,63}$/.test(release ?? '')) {

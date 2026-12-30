@@ -1,9 +1,9 @@
 ---
 type: Contract
 title: "Presets, Encyclopedia, and Derivations"
-description: "Factory preset schema, loudness calibration, sourced gear encyclopedia, and `roadie-derivation/v1` lockfile parity."
+description: "Factory preset schema, recording maps, loudness calibration, sourced gear encyclopedia, and `roadie-derivation/v1` lockfile parity."
 tags: [presets, sounds, encyclopedia, derivations, lockfile]
-generated: { by: "antigravity/gemini-3-pro", at: "2026-12-27T22:43:04Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T18:55:40Z" }
 sources:
   - { id: "presets-rs", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-dsp/src/presets.rs", title: "Factory Preset Loader and Tests" }
   - { id: "songs-rs", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-session/src/songs.rs", title: "Song Catalogue and Per-Part Tone Variations" }
@@ -86,6 +86,7 @@ Every sound from outside also passes `sanitize`, which brings numbers into range
 ## Recorded instruments
 
 - A `.rhpack` is built by `rh-pack` from a recipe that pins its sources. `rh-pack list` writes `instruments.json` and the credits from the finished packs, so do not edit those by hand[^pack-doc].
+- Wooden Room Kit uses `live-kit`. Its FreePats MuldjordKit arrangement uses the right kick, second snare and two rides, with handclaps and congas from World Percussion. Keep all 25 MIDI keys and the hi-hat choke group (42, 44, 46) when changing recordings. Check with `cargo test --locked -p rh-pack --test shipped` and review the [source restrictions](../workflows/privacy-and-release.md).
 - Packs are not in the repository. Until one is loaded, the closest modelled voice plays[^samples]. A missing pack is never an error[^pack-doc].
 
 ## Encyclopedia, songs, stations and drummers

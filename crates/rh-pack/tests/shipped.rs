@@ -6,7 +6,7 @@ use rh_dsp::samples::needed_by;
 use rh_model::InstrumentInfo;
 use rh_pack::{catalogue, recipe::Recipe};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -46,6 +46,11 @@ const HINT: &str = "run `rh-pack label` if only words have changed, then `rh-pac
 fn the_list_says_what_the_recipes_say() {
     let (listed, recipes) = (listed(), recipes());
     let ids: Vec<&str> = listed.iter().map(|i| i.id.as_str()).collect();
+    assert_eq!(
+        listed.len(),
+        recipes.len(),
+        "catalogue and recipe counts differ"
+    );
     for id in recipes.keys() {
         assert!(ids.contains(&id.as_str()), "{id} is not listed; {HINT}");
     }
@@ -85,16 +90,45 @@ fn factory_sounds_only_ask_for_what_there_is() {
     }
 }
 
+/// Songs using Wooden Room Kit must keep the same articulations when recordings change.
+#[test]
+fn live_kit_keeps_its_drum_keys_and_hi_hat_choke() {
+    let recipes = recipes();
+    let kit = &recipes["live-kit"];
+    let keys: BTreeSet<_> = kit
+        .maps
+        .iter()
+        .flat_map(|m| m.drums.values().copied())
+        .collect();
+    assert_eq!(
+        keys,
+        BTreeSet::from([
+            36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49, 51, 52, 53, 54, 55, 56, 57, 59, 62,
+            63, 64, 70,
+        ])
+    );
+    assert_eq!(kit.chokes, [vec![42, 44, 46]]);
+}
+
 #[test]
 fn the_packs_are_what_the_list_says() {
     let folder = project("assets/instruments");
     // Opening a pack checks its size and that every recording lies inside the file.
     let packs = catalogue::packs(&folder).unwrap();
     let listed = listed();
+    let recipes = recipes();
     for pack in &packs {
         let info = pack.info();
         let entry = listed.iter().find(|i| i.id == info.id);
         assert_eq!(entry, Some(info), "{HINT}");
+        let path = folder.join(format!("{}.rhpack", info.id));
+        let bytes = fs::metadata(path).unwrap().len();
+        let budget = (recipes[&info.id].size_mb * 1e6) as u64;
+        assert!(
+            bytes <= budget,
+            "{}: {bytes} bytes exceeds {budget}",
+            info.id
+        );
         assert!(pack.zones() > 0 && pack.decoded_bytes() > 0, "{}", info.id);
     }
     let missing: Vec<&str> = listed
@@ -106,6 +140,6 @@ fn the_packs_are_what_the_list_says() {
         say("SKIPPED: no instrument packs in assets/instruments, so they were not compared.");
     } else if !missing.is_empty() {
         let missing = missing.join(", ");
-        say(&format!("SKIPPED: not in assets/instruments: {missing}."));
+        panic!("missing from assets/instruments: {missing}");
     }
 }

@@ -102,14 +102,15 @@ They are too large for the repository, so they are files of a release of their o
 - [ ] Write the list that the workflows check the packs against:
 
 ```
-node scripts/instrument-sums.mjs instruments-1
+node scripts/instrument-sums.mjs instruments-2
+node scripts/verify-instruments.mjs
 ```
 
-- [ ] Commit `assets/instruments/SHA256SUMS` together with the catalogue and the credits.
+- [ ] Use an unused tag in both commands. Keep the new manifest, catalogue and credits together for review. Wait for the packs to be available before merging them.
 - [ ] Make the release with all packs. **Not as the latest release**, or people who want the app land there:
 
 ```
-gh release create instruments-1 assets/instruments/*.rhpack assets/instruments/CREDITS.md assets/instruments/SHA256SUMS --latest=false --title "Recorded instruments 1" --notes-file assets/instruments/CREDITS.md
+gh release create instruments-2 assets/instruments/*.rhpack assets/instruments/CREDITS.md assets/instruments/SHA256SUMS --latest=false --title "Recorded instruments 2" --notes-file assets/instruments/CREDITS.md
 ```
 
 - [ ] New or changed packs get a new number. Packs of an older app stay where they are.

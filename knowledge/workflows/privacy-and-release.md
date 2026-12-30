@@ -9,9 +9,12 @@ tags:
   - security
   - governance
 generated:
-  by: "antigravity/gemini-3-pro"
-  at: "2026-12-27T22:43:04Z"
+  by: "codex/gpt-6.3-astra"
+  at: "2026-12-30T18:55:40Z"
 sources:
+  - id: verify-instruments
+    resource: "https://github.com/matischneider082/Roadie/blob/main/scripts/verify-instruments.mjs"
+    title: "Instrument Distribution Checks"
   - id: nothing-private
     resource: "https://github.com/matischneider082/Roadie/blob/main/.github/scripts/nothing-private.mjs"
     title: "Repository Privacy Scanner"
@@ -76,6 +79,8 @@ Roadie is public and open source under the MIT License; every commit, dependency
 ## Release governance and immutability
 
 - **Instrument releases first:** publish `.rhpack` files, `CREDITS.md`, and `SHA256SUMS` in a non-latest release (`instruments-N`, `--latest=false`) and commit `assets/instruments/SHA256SUMS`; pack updates require a new release number[^release-checklist][^instrument-sums].
+- **Recording hold:** the manifest tool blocks the previous DRSKit v1.0 SFZ pin due to conflicting licence notices. The live and rock kits use credited FreePats MuldjordKit recordings[^instrument-sums].
+- **Distribution checks:** run `node scripts/verify-instruments.mjs` with the complete library before packaging on each OS. Only the exact original `instruments-1` manifest can use the Pages transition. In a disposable checkout, `--stage-pages` verifies all 18 files and the original credit digest, stages their metadata and labels unavailable instruments as modelled before the WASM build. Keep those temporary edits out of Git[^verify-instruments].
 - **Tagged app releases:** bump `[workspace.package].version` in `Cargo.toml`, sync `Cargo.lock`, and push tag `v<version>`. `.github/workflows/release.yml` checks tag/version parity, runs [Verification and CI Playbook](./verification-and-ci.md) (`test.yml`), builds clean uncached archives (requiring instrument packs) for Windows, macOS universal, and Linux, writes `SHA256SUMS`, signs build provenance via `actions/attest-build-provenance`, and creates a draft release[^release-yml].
 - **Verification and immutability:** never upload locally built binaries (`scripts/package.mjs` is for local rehearsal only)[^release-checklist][^package-mjs]. Verify draft archives with `gh attestation verify <file> --repo matischneider082/Roadie` before publishing; never delete or replace published release assets — ship a newer release (and a security advisory if unsafe)[^release-checklist][^security-md].
 - **Website and browser app hosting:** `.github/workflows/pages.yml` builds and publishes the site and browser app on pushes to `main` (and via manual `workflow_dispatch` after new instrument packs) without caches using only GitHub-owned actions; enforce HTTPS and isolate origin storage from untrusted projects[^pages-yml][^release-checklist].
@@ -86,6 +91,7 @@ Roadie is public and open source under the MIT License; every commit, dependency
 [^licences-script]: Third-Party Licence Inventory Script
 [^release-checklist]: Roadie Release Checklist
 [^release-yml]: Release GitHub Actions Workflow
+[^verify-instruments]: Instrument Distribution Checks
 [^contributing]: Roadie Contributing Guide
 [^security-md]: Roadie Security Policy
 [^instrument-sums]: Instrument Pack Checksum Script

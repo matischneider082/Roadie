@@ -16,7 +16,7 @@
     "blurb": "A concert grand recorded close over the strings, with full-range clarity and damper releases. For solo piano, ballads and bright studio chords.",
     "lowKey": 21,
     "highKey": 108,
-    "sizeMb": 52.1,
+    "sizeMb": 52.7,
     "credit": "Steinway B grand piano from the Versilian Community Sample Library by Versilian Studios (https://github.com/sgossner/VCSL), CC0 1.0, retuned and edited."
   },
   {
@@ -56,7 +56,7 @@
     "blurb": "A real grand, warm and close, from a whisper to full, ringing chords. For slow soul chords, ballads and parts that have to carry the song.",
     "lowKey": 21,
     "highKey": 108,
-    "sizeMb": 71.8,
+    "sizeMb": 71.9,
     "credit": "Salamander Grand Piano V3 by Alexander Holm (https://archive.org/details/SalamanderGrandPianoV3), SFZ and FLAC version by kinwie (https://github.com/sfzinstruments/SalamanderGrandPiano), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), edited."
   },
   {
@@ -116,7 +116,7 @@
     "blurb": "A studio upright piano, warm and direct across four touch levels. For songwriting, indie ballads, folk and honest chords.",
     "lowKey": 24,
     "highKey": 100,
-    "sizeMb": 32.4,
+    "sizeMb": 32.0,
     "credit": "Upright piano samples: Meta Open Sound (CC0). https://github.com/facebookincubator/Meta-open-sound"
   },
   {
@@ -423,11 +423,11 @@
     "id": "live-kit",
     "name": "Live drum kit",
     "category": "drums",
-    "blurb": "An acoustic kit with close microphones, stereo overheads and room ambience. Light ghost notes, open cymbals and full backbeats suit a live band.",
+    "blurb": "An acoustic kit with two ride cymbals, handclaps and congas. Light snare strokes and open cymbals suit a live band.",
     "lowKey": 36,
     "highKey": 70,
-    "sizeMb": 21.4,
-    "credit": "Drum samples provided by DrumGizmo.org — DRSKit by Lars Muldjord and Bent Bisballe Nyeng of DrumGizmo with Jes Eiler of DRSDrums, SFZ version by kinwie (https://github.com/sfzinstruments/DrumGizmo.DRSKit), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Microphones mixed, edited and re-encoded. Tambourine, shaker, handclaps and congas from FreePats World Percussion (https://github.com/freepats/world-percussion), CC0 1.0. Cowbell from the Versilian Community Sample Library (https://github.com/sgossner/VCSL), CC0 1.0."
+    "sizeMb": 15.9,
+    "credit": "Drum samples provided by DrumGizmo.org. MuldjordKit by Lars Muldjord (https://www.drumgizmo.org/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). FreePats stereo version assembled by Roberto (https://github.com/freepats/muldjordkit), trimmed, levelled and re-encoded for Roadie. Tambourine, shaker, handclaps and congas from FreePats World Percussion (https://github.com/freepats/world-percussion), CC0 1.0. Cowbell from the Versilian Community Sample Library (https://github.com/sgossner/VCSL), CC0 1.0."
   },
   {
     "id": "rock-kit",

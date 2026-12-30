@@ -733,19 +733,29 @@ mod tests {
         assert!(Pack::open(huge).is_err());
     }
 
-    /// Reads every pack of the project, so it is only run when these limits change.
+    /// Run explicitly with the downloaded packs before distribution.
     #[test]
     #[ignore]
     fn the_projects_own_packs_are_within_the_limits() {
         let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/instruments");
-        let files = std::fs::read_dir(folder).unwrap().flatten();
-        for path in files.map(|f| f.path()) {
+        let mut checked = 0;
+        for file in std::fs::read_dir(folder).unwrap() {
+            let path = file.unwrap().path();
             if path.extension().is_some_and(|e| e == "rhpack") {
                 let pack = Pack::open(std::fs::read(&path).unwrap());
                 let pack = pack.unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                assert!(pack.zones() > 0 && pack.decoded_bytes() > 0);
+                // Check the FLAC payloads without retaining a whole decoded instrument.
+                let mut pcm = Vec::new();
+                for index in 0..pack.zones() {
+                    pack.decode(index, &mut pcm)
+                        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                }
+                checked += 1;
                 let mb = pack.decoded_bytes() >> 20;
-                println!("{}: {} recordings, {mb} MB", path.display(), pack.zones());
+                println!("{}: {} recordings, {mb} MiB", path.display(), pack.zones());
             }
         }
+        assert!(checked > 0, "no instrument packs found in {folder}");
     }
 }

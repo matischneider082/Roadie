@@ -35,15 +35,16 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts
         working-directory: apps/web
+      - name: Fetch the instrument packs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/fetch-instruments.sh assets/instruments needed
+      - run: node scripts/verify-instruments.mjs --stage-pages
       # The sound engine, licences.txt, and then the page around them.
       - run: npm run build
         working-directory: apps/web
       - run: npm test
         working-directory: apps/web
-      - name: Fetch the instrument packs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/fetch-instruments.sh assets/instruments
       - run: npm ci --ignore-scripts
         working-directory: site
       - run: node site/build.mjs --play apps/web/dist --instruments assets/instruments
