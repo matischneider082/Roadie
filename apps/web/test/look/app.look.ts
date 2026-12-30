@@ -70,6 +70,25 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.evaluate(HELP);
   };
 
+  // A second link must replace the prompt without importing either sound.
+  it('follows sound links within one tab, even with Song open', async () => {
+    await home({ size: [1024, 768] });
+    // Use a real patch so these links exercise the normal import preview.
+    const follow = (name: string) => page.evaluate(`location.hash = 'preset=' + encodeURIComponent(JSON.stringify({
+      version: 1, sounds: [{ ...trackNow().patch, name: ${JSON.stringify(name)} }]
+    }))`);
+    const revision = await page.evaluate('studio.view.revision');
+    await follow('First take');
+    await page.until("document.body.innerText.includes('Import First take')");
+    await follow('Next take');
+    await page.until("document.body.innerText.includes('Import Next take')");
+    await page.press('Dismiss');
+    expect(await page.evaluate('location.hash')).toBe('');
+    await follow('Last take');
+    await page.until("document.body.innerText.includes('Import Last take')");
+    expect(await page.evaluate('studio.view.revision')).toBe(revision);
+  });
+
   it.each([
     ['desktop', LARGE], ['phone', [390, 844] as [number, number]], ['landscape phone', [844, 390] as [number, number]],
   ])('plays a song without changing the project on a %s', async (_, size) => {
@@ -313,7 +332,8 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.type('Electric Feel');
     await page.tap('.song-results button');
     await page.until('studio.status.previewingGroove && studio.demoIsPlaying');
-    expect(await page.evaluate('trackNow().patch.id')).toBe('rubber-pulse');
+    // The first bass part should load its tuned sound, even though it shares a factory preset.
+    expect(await page.evaluate('trackNow().patch.id')).toBe('song-001-1');
     expect(await page.text('.pinned-song b')).toBe('Electric Feel');
     expect(await page.evaluate('document.querySelector(".pinned a").href')).toBe('https://music.youtube.com/search?q=MGMT%20Electric%20Feel');
     await page.press('Stop preview');
@@ -1050,7 +1070,10 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     const flip = async (name: string) => {
       await page.press('Layout');
       const at = await page.evaluate<number>(`[...document.querySelectorAll('.extra-switches [role=switch]')].findIndex((one) => one.innerText.startsWith('${name}'))`);
-      await page.tap(`.extra-switches [role=switch]:nth-child(${at + 1})`);
+      // Extras sit below the dock rows on smaller screens. Scroll, then hit-test the actual switch.
+      const selector = `.extra-switches [role=switch]:nth-child(${at + 1})`;
+      await page.evaluate(`document.querySelector('${selector}').scrollIntoView({ block: 'center' })`);
+      await page.tap(selector);
       await showLayoutFooter();
       await page.press('Done');
     };
@@ -1138,7 +1161,11 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await home({ size: PHONE });
       await page.evaluate(`['bass', 'drums', 'guitar', 'organ', 'keys'].forEach((kind) =>
         studio.dispatch({ type: 'addTrack', preset: studio.catalog.patches.find(({ category }) => category === kind).id }))`);
-      await page.press('Arrange');
+      // Step along the strip as a phone player would when Arrange is off screen.
+      for (const destination of ['Sliders', 'Pedalboard', 'Arrange']) {
+        await page.press(`Next view: ${destination}`);
+        await page.rest();
+      }
       await page.tap('.mobile-more-button');
       await page.until('document.querySelector(".extra-switches")');
       await page.evaluate('document.querySelectorAll(".extra-switches [role=switch]")[1].click()');
@@ -1204,6 +1231,24 @@ describe.skipIf(!browserPath)('in a real browser', () => {
         }
       },
     );
+    // Resizing must release the space taken by the step buttons once all seven names fit.
+    it('reaches the end of the phone strip and hides both arrows when the names fit', async () => {
+      await home({ size: [320, 800] });
+      await show('sounds');
+      for (const name of PANES.slice(1)) {
+        await page.tap('.mobile-nav-step:last-child');
+        await page.rest();
+        expect(await pane()).toBe(name);
+      }
+      expect(await page.evaluate("document.querySelector('.mobile-nav-step:last-child').disabled")).toBe(true);
+      // Leave less than one button spare so a self-sustaining overflow shows up.
+      const names = await page.evaluate<number>("document.querySelector('.mobile-nav > .chooser').scrollWidth");
+      await page.size(names + 24, 900);
+      await page.rest();
+      await page.until("!document.querySelector('.mobile-nav-step')", 3000);
+      expect(await pane()).toBe('tuner');
+    });
+
     it('brings the next pedal with a swipe, unless the finger plays or turns something', async () => {
       await home({ size: [393, 660] });
       const seen = [await pane()];

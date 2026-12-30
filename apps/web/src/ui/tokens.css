@@ -89,6 +89,19 @@
     0 2px 14px color-mix(in srgb, var(--halo) 52%, transparent),
     0 4px 22px color-mix(in srgb, var(--halo) 24%, transparent);
   --shadow: 0 12px 30px color-mix(in srgb, var(--chassis-well) 72%, transparent);
+  /* Task-based tiered studio bays: recessed browser/track rails, elevated macro control bay, and hairline frames. */
+  --bay-surface: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--anodized) 44%, var(--ground)) 0%,
+    color-mix(in srgb, var(--low) 72%, var(--ground)) 100%
+  );
+  --bay-recess: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--chassis-well) 48%, var(--low)) 0%,
+    color-mix(in srgb, var(--low) 82%, var(--ground)) 100%
+  );
+  --bay-border: color-mix(in srgb, var(--hair) 62%, var(--walnut-edge));
+  --bay-sheen: inset 0 1px 0 color-mix(in srgb, var(--ivory) 6%, transparent);
 
   /* The Create view only: almost black, so that the covers of the songs and the one warm button are what is seen. */
   --night: #0d0f0f;
@@ -251,6 +264,19 @@
   --ai-surface: #191d23;
   --ai-surface-deep: #14171c;
   --ai-hair: #3d4652;
+  /* Crisp anodized cool-steel bay elevation and recess for the Graphite theme. */
+  --bay-surface: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--anodized-hi) 46%, var(--ground)) 0%,
+    color-mix(in srgb, var(--low) 84%, var(--ground)) 100%
+  );
+  --bay-recess: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--chassis-well) 68%, var(--low)) 0%,
+    color-mix(in srgb, var(--low) 92%, var(--ground)) 100%
+  );
+  --bay-border: color-mix(in srgb, var(--hair) 82%, var(--anodized-hi));
+  --bay-sheen: inset 0 1px 0 color-mix(in srgb, var(--ivory) 8%, transparent);
 
   --night: #0e1014;
   --night-raised: #191d23;
@@ -300,8 +326,34 @@
   :root {
     --edge: 24px;
     --margin: 20px;
+    --top-bar: 62px;
     --side: 224px;
     --nut: 68px;
+  }
+}
+/* Narrowest non-phone tablets (800..959px): calibrated side edges so full top-bar and nav fit without clipping. */
+@media (min-width: 800px) and (max-width: 959px) {
+  :root {
+    --edge: 16px;
+    --margin: 16px;
+    --top-bar: 58px;
+    --second-row: 48px;
+  }
+}
+/* Short tablets (800..1179px wide and <= 740px tall): compress neck pitch so Play controls and sliders never collide. */
+@media (min-width: 800px) and (max-width: 1179px) and (max-height: 740px) {
+  :root {
+    --pitch: 28px;
+    --pitch-board: 26px;
+    --numbers: 22px;
+  }
+}
+/* Very short tablets (<= 620px tall, above phone floor): step neck pitch one notch tighter to keep faders generous. */
+@media (min-width: 800px) and (max-width: 1179px) and (max-height: 620px) {
+  :root {
+    --pitch: 24px;
+    --pitch-board: 23px;
+    --numbers: 20px;
   }
 }
 /* Phones (portrait <= 799px or landscape <= 559px tall): compact type scale, safe-area edges, and full-width sheets. */

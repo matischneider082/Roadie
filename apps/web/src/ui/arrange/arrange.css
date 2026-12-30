@@ -17,12 +17,15 @@
  * The tracks stand at the left edge like everything else. Bar 1 stands at --side, below the words of the second line
  * and above the nut of the neck; the timeline keeps 28 px free before it.
  */
+/* Recessed track-header console rail separating track controls cleanly from the timeline canvas. */
 .arrange-side {
   position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
   width: calc(var(--side) - 28px);
+  background: var(--bay-recess);
+  box-shadow: inset -1px 0 0 color-mix(in srgb, var(--bay-border) 76%, transparent);
 }
 .arrange-corner {
   display: flex;
@@ -30,6 +33,7 @@
   align-items: center;
   height: 76px;
   padding-left: calc(var(--edge) - 18px);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--hair) 62%, transparent);
 }
 /* The dash and the cross stand at the edge, 48 px apart. */
 .arrange-corner .show-all {
@@ -63,6 +67,15 @@
   --end: 22px;
   position: relative;
   height: var(--row, 96px);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--hair) 46%, transparent);
+}
+/* Elevate the armed track header with a restrained warm-lamp wash so its lane relationship is unmistakable. */
+.track[data-armed] {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--lamp) 8%, var(--touch)) 0%,
+    color-mix(in srgb, var(--touch) 34%, transparent) 100%
+  );
 }
 .track-list[data-lifting] .track:not([data-lifted]) {
   transition: translate 0.14s;
@@ -117,6 +130,17 @@
 .track-arm:active {
   background: var(--touch);
   transition-duration: 0s;
+}
+@media (hover: hover) {
+  .track-arm:hover,
+  .action:hover {
+    background: color-mix(in srgb, var(--touch) 44%, transparent);
+  }
+}
+/* Keep keyboard focus crisp on track headers, timeline controls and footer actions. */
+.arrange :is(.track-arm, .action, .arrange-bar .button, .arrange-corner .button):focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: -2px;
 }
 .track-arm .icon {
   color: var(--quiet);
@@ -344,12 +368,15 @@
 }
 
 /* ---------------------------------------------------------------- the line below the timeline */
+/* Recessed footer strip anchoring track creation and contextual clip actions below the lanes. */
 .arrange-bar {
   display: flex;
   flex: none;
   align-items: center;
   height: 64px;
   padding-right: var(--margin);
+  background: color-mix(in srgb, var(--low) 72%, var(--ground));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bay-border) 70%, transparent);
 }
 .add-buttons {
   display: flex;
@@ -684,6 +711,7 @@
     overscroll-behavior-x: contain;
     scrollbar-width: none;
     touch-action: pan-x;
+    mask-image: linear-gradient(90deg, black calc(100% - 20px), transparent);
   }
   .add-buttons {
     width: auto;

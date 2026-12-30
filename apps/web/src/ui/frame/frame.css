@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------- the first line, around 40 px */
-/* Brushed anodized console header strip with a subtle walnut-tinted bottom bevel. */
+/* Brushed anodized console header strip with a top catch-light and subtle walnut-tinted seam. */
 .top-bar {
   /* Song, transport, bar and beat, tempo; then from the middle of the window on: cycle, click, undo; the volume. */
   display: grid;
@@ -9,10 +9,49 @@
   height: var(--top-bar);
   padding: 8px var(--margin) 0 var(--edge);
   background: var(--console-bar);
-  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--walnut-edge) 45%, var(--hair));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--ivory) 5%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--walnut-edge) 55%, var(--hair));
 }
 .top-bar > * {
   grid-row: 1;
+}
+/* Flip the console seam and vertical padding when the transport bar is docked to the bottom edge. */
+.app[data-transport-bottom]:not([data-create]):not([data-phone]) .top-bar {
+  padding: 0 var(--margin) 4px var(--edge);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--walnut-edge) 55%, var(--hair)),
+    inset 0 -1px 0 color-mix(in srgb, var(--chassis-well) 60%, transparent);
+}
+/* Restrained console hairline rules separating project, transport, timebase, modes and master output. */
+.app:not([data-create]):not([data-phone]) .top-bar {
+  background:
+    radial-gradient(46% 140% at 88% 0%, color-mix(in srgb, var(--ai-signal) 8%, transparent), transparent 72%),
+    radial-gradient(42% 140% at 24% 0%, color-mix(in srgb, var(--halo) 7%, transparent), transparent 70%),
+    var(--console-bar);
+}
+.app:not([data-create]):not([data-phone]) .top-bar > :is(.transport, .position, .toggles, .master) {
+  position: relative;
+}
+.app:not([data-create]):not([data-phone]) .top-bar > :is(.transport, .position, .toggles:not(:empty), .master)::before {
+  position: absolute;
+  top: 50%;
+  left: -10px;
+  width: 1px;
+  height: 28px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--hair) 78%, var(--walnut-edge)) 22%,
+    color-mix(in srgb, var(--hair) 78%, var(--walnut-edge)) 78%,
+    transparent
+  );
+  transform: translateY(-50%);
+  pointer-events: none;
+  content: '';
+}
+.app:not([data-create]):not([data-phone]) .top-bar > .transport::before {
+  left: -4px;
 }
 /* Seen from the stool: a line along the edge of the window while a take is running. */
 .top-bar[data-recording]::before {
@@ -29,10 +68,13 @@
   min-width: 0;
   margin: 0;
 }
+.hosts-song {
+  padding-right: 10px;
+}
 .song-button {
   height: var(--tap-large);
   margin-left: calc(-1 * var(--pad));
-  padding: 0 0 0 var(--pad);
+  padding: 0 10px 0 var(--pad);
   border: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -40,6 +82,10 @@
   text-align: left;
   cursor: pointer;
   transition: background-color var(--fade);
+}
+/* Highlight the bar trigger that currently owns an open sheet or popover. */
+:is(.song-button, .tempo-button)[aria-expanded='true'] {
+  background-color: color-mix(in srgb, var(--touch) 76%, transparent);
 }
 :is(.song-button, .transport-button, .tempo-button, .guitar-button):enabled:active {
   background-color: var(--touch);
@@ -59,15 +105,18 @@
 .song b {
   font: var(--type-item);
   line-height: 24px;
+  letter-spacing: -0.01em;
 }
 .song small {
   color: var(--quiet);
   font: var(--type-second);
+  letter-spacing: 0.01em;
 }
 
 .transport {
   display: flex;
   grid-column: 2;
+  align-items: center;
   gap: 8px;
 }
 .transport-button {
@@ -93,6 +142,7 @@
 .play-button[data-running]::before {
   position: absolute;
   inset: 8px;
+  border-radius: 50%;
   background: var(--glow);
   opacity: 0.6;
   content: '';
@@ -117,6 +167,7 @@
 }
 .record-place {
   display: flex;
+  align-items: center;
 }
 .record-place .record-start {
   height: var(--tap-large);
@@ -140,6 +191,7 @@
   color: var(--ivory);
   font: var(--type-bar);
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
   text-shadow: 0 1px 8px color-mix(in srgb, var(--chassis-well) 60%, transparent);
 }
 .top-bar[data-recording] .position {
@@ -159,8 +211,9 @@
   border-radius: var(--radius);
   background: transparent;
   color: var(--ivory);
-  font: 500 20px / 24px var(--hand);
+  font: 500 20px / 22px var(--hand);
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -172,11 +225,13 @@
 .tempo-button small {
   color: var(--quiet);
   font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
 }
 .tempo-button span + span {
   color: var(--quiet);
   font-size: 17px;
-  line-height: 20px;
+  line-height: 19px;
 }
 /* A guest may only read it. */
 .tempo-button:disabled {
@@ -196,7 +251,20 @@
   margin-left: 4px;
 }
 .toggles .switch + .icon-button {
+  position: relative;
   margin-left: 16px;
+}
+/* Quiet divider separating transport switches (Cycle, Click) from edit history (Undo, Redo). */
+.app:not([data-create]):not([data-phone]) .toggles .switch + .icon-button::before {
+  position: absolute;
+  top: 50%;
+  left: -8px;
+  width: 1px;
+  height: 20px;
+  background: color-mix(in srgb, var(--hair) 68%, transparent);
+  transform: translateY(-50%);
+  pointer-events: none;
+  content: '';
 }
 .toggles .button:not(.icon-button) {
   gap: 9px;
@@ -277,12 +345,76 @@
   align-items: center;
   gap: 24px;
   height: var(--second-row);
-  padding: 4px var(--margin) 0 var(--edge);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--ground) 56%, transparent), transparent);
-  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--walnut-edge) 32%, var(--hair));
+  padding: 2px var(--margin) 2px var(--edge);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--low) 58%, transparent) 0%,
+    color-mix(in srgb, var(--ground) 34%, transparent) 100%
+  );
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--hair) 68%, transparent);
+}
+/* Flip the navigation seam when the views bar is docked to the bottom edge. */
+.app[data-views-bottom] .second-row {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--hair) 68%, transparent);
 }
 .second-row > * {
   flex: none;
+}
+/* Subtle hover feedback across navigation tabs and utility buttons on pointer devices. */
+@media (hover: hover) {
+  .second-row :is(.button, .chooser button):enabled:hover {
+    background-color: color-mix(in srgb, var(--touch) 46%, transparent);
+    color: var(--ivory);
+  }
+}
+/* Keep primary destination tabs crisp with tighter optical tracking and subtle active ground. */
+.second-row > .chooser.large button {
+  letter-spacing: -0.01em;
+}
+.second-row > .chooser.large button[aria-checked='true'] {
+  background: color-mix(in srgb, var(--touch) 40%, transparent);
+}
+/* Give active view sub-controls (such as Sounds | Pedalboard) a subtle recessed mode bay. */
+.second-row > .view-line > .chooser {
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--chassis-well) 46%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hair) 52%, transparent);
+}
+/* Keep workspace utilities subordinate to the active destination until hovered or opened. */
+.second-row > :is(.showroom-trigger, .layout-button) {
+  color: var(--choice);
+}
+.second-row > .layout-button[aria-expanded='true'] {
+  background-color: color-mix(in srgb, var(--touch) 76%, transparent);
+  color: var(--ivory);
+}
+/* Give the social-jam Session trigger equal discoverability and purposeful studio-teal color beside DAW views. */
+.second-row .session-button {
+  background: color-mix(in srgb, var(--ai-signal) 12%, var(--body));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-signal) 42%, var(--hair));
+  color: var(--ivory);
+}
+.second-row .session-button > .icon {
+  color: var(--ai-signal);
+}
+.second-row .session-button[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--ai-signal) 22%, var(--touch));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-signal) 64%, var(--hair));
+}
+@media (hover: hover) {
+  .second-row .session-button:enabled:hover {
+    background: color-mix(in srgb, var(--ai-signal) 18%, var(--touch));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-signal) 58%, var(--hair));
+  }
+}
+/* Frame the live-jam room roster so active collaborative sessions stand out beside the views. */
+.second-row .people {
+  background: color-mix(in srgb, var(--ai-signal) 10%, var(--body));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-signal) 36%, var(--hair));
+}
+/* Give active desktop view tabs a subtle warm-amber undertone paired with their 2 px ivory rule. */
+.second-row > .chooser.large button[aria-checked='true']::after {
+  border-color: color-mix(in srgb, var(--lamp) 42%, var(--ivory));
 }
 /* A word there stands below "Cycle". */
 .view-line {
@@ -297,15 +429,40 @@
   margin-left: 14px;
 }
 .line-end {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
   margin-right: calc(-1 * var(--pad));
   margin-left: auto;
 }
-/* Reserve space past the view chooser's negative overhang so Showroom never clips Mix. */
+/* Reserve space past the view chooser's negative overhang and separate destinations from tools. */
 .second-row > .showroom-trigger {
+  position: relative;
   margin-left: 8px;
+}
+.second-row > .showroom-trigger::before {
+  position: absolute;
+  top: 50%;
+  left: -12px;
+  width: 1px;
+  height: 20px;
+  background: color-mix(in srgb, var(--hair) 72%, transparent);
+  transform: translateY(-50%);
+  pointer-events: none;
+  content: '';
+}
+/* Separate active view sub-controls (such as Sounds | Pedalboard) from right-rail tools. */
+.second-row:has(.layout-button):has(.view-line:not(:empty)) > .line-end::before {
+  position: absolute;
+  top: 50%;
+  left: -12px;
+  width: 1px;
+  height: 20px;
+  background: color-mix(in srgb, var(--hair) 72%, transparent);
+  transform: translateY(-50%);
+  pointer-events: none;
+  content: '';
 }
 /* Notices and the people have the room left between Showroom and the view controls. */
 .second-row > .notice-place {
@@ -314,6 +471,89 @@
 }
 .notice-place > * {
   width: 100%;
+}
+
+/* ---------------------------------------------------------------- visible focus on frame chrome */
+/* Inset 2 px ivory focus ring keeps bar, navigation and layout focus crisp and never clipped by edges. */
+:is(.top-bar:not(.mobile-top-bar), .second-row, .popover.layout-panel, .tempo-editor)
+  :is(button, a, [role='slider'], [tabindex]):not(.answer):not(.second):focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: -2px;
+}
+/* Filled ivory and outlined secondary actions keep an outward focus ring so it stays visible. */
+:is(.top-bar:not(.mobile-top-bar), .second-row, .popover.layout-panel, .tempo-editor)
+  .button:is(.answer, .second):focus-visible,
+.notice:focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: 3px;
+}
+.tap-pad:focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- grouped layout popover */
+/* Clarify how workstation bars, play panels, sliders and extras relate inside the Layout dialog. */
+.popover.layout-panel .layout-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.popover.layout-panel .layout-head h2 {
+  margin: 0;
+  color: var(--ivory);
+  font: var(--type-heading);
+}
+.popover.layout-panel .layout-state {
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.popover.layout-panel .layout-section {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--hair) 72%, transparent);
+}
+.popover.layout-panel .layout-section-title {
+  margin: 0 0 8px;
+  color: var(--quiet);
+  font: 500 15px/1.2 var(--hand);
+  letter-spacing: 0.01em;
+}
+.popover.layout-panel .dock-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-right: 12px;
+}
+.popover.layout-panel .dock-label strong {
+  color: var(--ivory);
+  font: 500 16px/1.25 var(--read);
+}
+.popover.layout-panel .dock-status {
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.popover.layout-panel .layout-hint {
+  margin: 0 0 10px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.popover.layout-panel .layout-hint[data-picking] {
+  color: var(--ivory);
+}
+@media (hover: hover) {
+  .popover.layout-panel .layout-slots button:hover {
+    background: color-mix(in srgb, var(--touch-up) 68%, var(--low));
+  }
+}
+.popover.layout-panel .layout-actions {
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--hair) 72%, transparent);
 }
 
 /* Four views stand closer together than three did, so that a notice keeps the room it had. */
@@ -380,6 +620,10 @@
   height: 72px;
   background: color-mix(in srgb, var(--low) 62%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--walnut-edge) 45%, var(--hair));
+}
+/* Flip the neck-strip seam to its bottom edge when docked above Arrange or Mix. */
+.app[data-instrument-top] .neck-strip {
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--walnut-edge) 45%, var(--hair));
 }
 .neck-strip > div {
   display: flex;
@@ -705,10 +949,29 @@
 }
 
 /* ---------------------------------------------------------------- smaller windows */
+/* Animated edge-fade distances for horizontal header strips that overflow on narrow desktops. */
+@property --bar-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --bar-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
 @media (max-width: 1399px) {
   .top-bar {
     grid-template-columns: 116px 338px 122px calc(var(--column) - 625px) 1fr 170px;
     padding-top: 6px;
+  }
+  .app:not([data-create]):not([data-phone]) .top-bar > :is(.position, .toggles:not(:empty), .master)::before {
+    left: -6px;
+    height: 24px;
+  }
+  .app:not([data-create]):not([data-phone]) .top-bar > .transport::before {
+    left: -2px;
+    height: 24px;
   }
   .transport {
     gap: 1px;
@@ -720,7 +983,10 @@
     margin-left: 0;
   }
   .toggles .switch + .icon-button {
-    margin-left: 4px;
+    margin-left: 6px;
+  }
+  .app:not([data-create]):not([data-phone]) .toggles .switch + .icon-button::before {
+    left: -3px;
   }
   .toggles .icon-button {
     margin-left: 0;
@@ -728,6 +994,12 @@
   .second-row {
     gap: 12px;
     padding-top: 2px;
+  }
+  .second-row > .showroom-trigger::before {
+    left: -6px;
+  }
+  .second-row:has(.layout-button):has(.view-line:not(:empty)) > .line-end::before {
+    left: -6px;
   }
   .view-line {
     left: calc(100vw - 578px);
@@ -786,62 +1058,283 @@
     color: var(--ivory);
   }
 }
-/* Tablet and narrow desktop (800..1179px): flexible header rows prevent grid column and view-line collisions. */
+/* Tablet and narrow desktop (800..1179px): compact 48 px rhythm, visible scroll affordances and zero clipped focus. */
 @media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px) {
-  .top-bar {
+  .top-bar:not(.mobile-top-bar) {
+    --bar-fade-start: 0px;
+    --bar-fade-end: 0px;
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 6px var(--margin) 0 var(--edge);
+    padding: 4px var(--margin) 4px var(--edge);
     overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--edge) var(--margin);
     scrollbar-width: none;
     touch-action: pan-x;
   }
-  .top-bar > * {
+  .top-bar:not(.mobile-top-bar) > * {
     flex: none;
   }
+  .app:not([data-create]):not([data-phone]) .top-bar > :is(.transport, .position, .toggles:not(:empty), .master)::before {
+    left: -3px;
+    height: 22px;
+  }
   .song {
-    flex: 0 1 124px;
-    min-width: 72px;
+    flex: 0 1 112px;
+    min-width: 68px;
+  }
+  .song-button {
+    height: var(--tap);
+    padding: 0 6px 0 var(--pad);
   }
   .transport {
     gap: 0;
   }
   .transport-button {
-    width: 52px;
-    height: 52px;
+    width: var(--tap);
+    height: var(--tap);
   }
   .record-place .record-start,
   .capture-button {
-    height: 52px;
+    height: var(--tap);
+  }
+  .capture-button {
+    margin-left: 0;
+    padding-inline: 8px;
   }
   .position {
-    min-width: 78px;
-    font-size: 34px;
+    min-width: 64px;
+    font-size: 30px;
+  }
+  .tempo-button {
+    height: var(--tap);
+    margin-left: 0;
+    padding: 0 8px;
+    font-size: 18px;
+    line-height: 20px;
+  }
+  .tempo-button span + span {
+    font-size: 15px;
+    line-height: 18px;
   }
   .toggles {
     margin-left: auto;
   }
+  .toggles .button:not(.icon-button) {
+    gap: 6px;
+    padding-inline: 8px;
+  }
   .master {
-    flex: 0 1 132px;
-    width: 120px;
-    min-width: 92px;
+    flex: 0 1 112px;
+    width: 100px;
+    min-width: 76px;
+    height: var(--tap);
+  }
+  /* Keep stereo LED rails clear of the master handle in the 48 px compact bar. */
+  .master-meter {
+    top: 11px;
+  }
+  .master-meter + .master-meter {
+    top: 16px;
   }
   .second-row {
-    gap: 8px;
-    padding: 2px var(--margin) 0 var(--edge);
+    --bar-fade-start: 0px;
+    --bar-fade-end: 0px;
+    gap: 6px;
+    padding: 0 var(--margin) 0 var(--edge);
     overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--edge) var(--margin);
     scrollbar-width: none;
     touch-action: pan-x;
+  }
+  .second-row > .chooser.large,
+  .second-row > .chooser.large button {
+    --pad: 8px;
+  }
+  .second-row > .chooser.large button {
+    font-size: 18px;
+  }
+  .second-row > .showroom-trigger {
+    margin-left: 6px;
+  }
+  .second-row > .showroom-trigger::before {
+    left: -4px;
+  }
+  /* Undo the -8 px negative margin from <= 1399 px so Layout keeps clear breathing room beside Showroom. */
+  .second-row > .layout-button {
+    margin: 0;
+    padding: 0 8px;
   }
   .view-line {
     position: static;
     left: auto;
     gap: 4px;
   }
+  .view-line .chooser.normal,
+  .view-line .chooser.normal button {
+    --pad: 9px;
+  }
+  .second-row:has(.view-line:not(:empty)) > .line-end::before {
+    left: -3px;
+  }
+  .line-end {
+    gap: 4px;
+    margin-right: -4px;
+  }
+  .line-end > .button {
+    --pad: 8px;
+  }
+  /* Keep inline controller status on a single clean line in Arrange/Mix at tablet widths. */
+  .second-row .line-end > .guitar-state {
+    max-width: 148px;
+    white-space: nowrap;
+  }
+  .second-row .line-end > .guitar-state span {
+    white-space: nowrap;
+  }
   .second-row > .notice-place {
     flex: 1 1 0;
+    min-width: 0;
     margin-left: 0;
+  }
+  /* Give pointer/mouse users a restrained slim horizontal scrollbar when either bar overflows. */
+  @media (hover: hover) and (pointer: fine) {
+    :is(.top-bar:not(.mobile-top-bar), .second-row) {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--hair) 72%, transparent) transparent;
+    }
+    :is(.top-bar:not(.mobile-top-bar), .second-row)::-webkit-scrollbar {
+      height: 4px;
+    }
+    :is(.top-bar:not(.mobile-top-bar), .second-row)::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    :is(.top-bar:not(.mobile-top-bar), .second-row)::-webkit-scrollbar-thumb {
+      border-radius: 2px;
+      background: color-mix(in srgb, var(--hair) 72%, transparent);
+    }
+    :is(.top-bar:not(.mobile-top-bar), .second-row):hover::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--quiet) 68%, var(--hair));
+    }
+  }
+  /* Fade overflowing edges smoothly so clipped controls remain visibly discoverable without clutter. */
+  @supports (animation-timeline: scroll()) {
+    :is(.top-bar:not(.mobile-top-bar):not([data-recording]), .second-row) {
+      mask-image: linear-gradient(
+        90deg,
+        transparent,
+        black var(--bar-fade-start),
+        black calc(100% - var(--bar-fade-end)),
+        transparent
+      );
+      animation: bar-fade-edges linear both;
+      animation-timeline: scroll(self inline);
+    }
+    @keyframes bar-fade-edges {
+      from {
+        --bar-fade-start: 0px;
+        --bar-fade-end: 24px;
+      }
+      8% {
+        --bar-fade-start: 20px;
+      }
+      92% {
+        --bar-fade-end: 24px;
+      }
+      to {
+        --bar-fade-start: 20px;
+        --bar-fade-end: 0px;
+      }
+    }
+  }
+}
+/* Narrowest non-phone desktops/tablets (800..959px): tighten chrome spacing so every control fits cleanly at 800 px. */
+@media (min-width: 800px) and (min-height: 560px) and (max-width: 959px) {
+  .top-bar:not(.mobile-top-bar) {
+    gap: 3px;
+  }
+  .song {
+    flex: 0 1 82px;
+    min-width: 60px;
+  }
+  .song-button {
+    padding: 0 4px 0 var(--pad);
+  }
+  .song b {
+    font-size: 16px;
+    line-height: 20px;
+  }
+  .song small {
+    font-size: 15px;
+    line-height: 16px;
+  }
+  .capture-button {
+    padding-inline: 5px;
+    font-size: 16px;
+  }
+  .position {
+    min-width: 48px;
+    font-size: 26px;
+  }
+  .tempo-button {
+    padding: 0 5px;
+    font-size: 16px;
+    line-height: 19px;
+  }
+  .toggles .button:not(.icon-button) {
+    gap: 5px;
+    padding-inline: 5px;
+    font-size: 16px;
+  }
+  .toggles .switch + .icon-button {
+    margin-left: 3px;
+  }
+  .master {
+    flex: 0 1 82px;
+    width: 74px;
+    min-width: 64px;
+  }
+  .second-row {
+    gap: 4px;
+  }
+  .second-row > .chooser.large,
+  .second-row > .chooser.large button {
+    --pad: 6px;
+  }
+  .second-row > .chooser.large button {
+    font-size: 17px;
+  }
+  .second-row > .showroom-trigger {
+    margin-left: 4px;
+  }
+  .second-row > .layout-button {
+    gap: 4px;
+    padding: 0 6px;
+    font-size: 16px;
+  }
+  .view-line .chooser.normal,
+  .view-line .chooser.normal button {
+    --pad: 7px;
+  }
+  .view-line .chooser.normal button {
+    font-size: 16px;
+  }
+  .line-end {
+    gap: 2px;
+    margin-right: -4px;
+  }
+  .line-end > .button {
+    --pad: 6px;
+    gap: 5px;
+    font-size: 16px;
+  }
+  .line-end .roadie-button .pick {
+    width: 30px;
+    height: 30px;
   }
 }
 @media (max-width: 799px), (max-height: 559px) {

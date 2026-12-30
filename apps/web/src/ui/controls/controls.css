@@ -85,12 +85,16 @@
   color: inherit;
 }
 
-/* A word with a lamp before it. */
+/* A word with a lamp before it; active toggles gain a quiet hardware switch recess. */
 .button.switch {
   color: var(--choice);
 }
 .button.switch[data-on] {
   color: var(--ivory);
+}
+.button.switch:not(.icon-button)[data-on] {
+  background: color-mix(in srgb, var(--lamp) 9%, var(--body));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lamp) 32%, var(--hair));
 }
 .button.switch.icon-button[data-on] {
   color: var(--lamp);
@@ -392,8 +396,19 @@
 }
 .slider-name {
   align-self: end;
+  color: var(--choice);
   font: var(--type-control);
   text-align: center;
+  white-space: nowrap;
+  transition: color var(--fade);
+}
+.slider-column:has(.fader[data-dragging]) .slider-name {
+  color: var(--ivory);
+}
+@media (hover: hover) {
+  .slider-column:hover .slider-name {
+    color: var(--ivory);
+  }
 }
 
 /* ---------------------------------------------------------------- knob */

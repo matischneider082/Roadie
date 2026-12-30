@@ -187,16 +187,22 @@ describe('mobile touch geometry', () => {
 });
 
 describe('mobile viewport and CSS invariants', () => {
-  it('sets viewport-fit=cover, 100dvh, safe-area insets, and a pedalboard that leaves sideways to the swipe', () => {
+  it('sets viewport-fit=cover, 100dvh, safe-area insets, a swipe-friendly pedalboard, and legible nav/amp controls', () => {
     const html = readFileSync(join(root, 'index.html'), 'utf8');
     const appCss = readFileSync(join(root, 'src/ui/App.css'), 'utf8');
     const tokensCss = readFileSync(join(root, 'src/ui/tokens.css'), 'utf8');
     const boardCss = readFileSync(join(root, 'src/ui/board/board.css'), 'utf8');
+    const mobileCss = readFileSync(join(root, 'src/ui/mobile/mobile.css'), 'utf8');
     expect(html).toContain('viewport-fit=cover');
     expect(appCss).toContain('100dvh');
     expect(tokensCss).toContain('env(safe-area-inset-top');
     expect(tokensCss).toContain('env(safe-area-inset-bottom');
     expect(boardCss).not.toContain('scroll-snap-type: x');
+    expect(boardCss).toContain('.board-amp-header .board-unit-kind.button');
+    expect(boardCss).toContain('outline: 2px solid var(--ivory);');
+    expect(mobileCss).toContain('.mobile-nav-bar');
+    expect(mobileCss).toContain('.mobile-nav-step');
+    expect(mobileCss).toContain('[data-more-after]');
   });
 
   it('shows live MCP status in MobileTopBar only when connected or lost', () => {

@@ -1,5 +1,12 @@
 # Roadie Knowledge Bundle Log
 
+## 2026-12-30
+
+- Added the [saved-song compatibility gate](workflows/verification-and-ci.md) for player upgrades, redirects and rollbacks.
+
+- Documented [browser docking](domains/interface-and-layout.md), [website and WASM checks](workflows/verification-and-ci.md) and [separate documentation and player releases](workflows/privacy-and-release.md).
+- Documented [private import links and live frame validation](architecture/ai-and-mcp.md) and the [Linux project and loopback checks](workflows/verification-and-ci.md).
+
 ## 2026-12-27
 
 - Documented `roadie-tones`, `rh_ai::arrange`, `services/tones`, `LivePlayer` practice mutual exclusion, `song-*` tone variations (`rh_sound`), `.agents/skills` CI checks, and `dependency-review.yml` Python licences across [AI Sound Design and MCP Integration](architecture/ai-and-mcp.md), [Crate Graph and Core Architecture](architecture/crate-graph.md), [Presets, Encyclopedia, and Derivations](domains/presets-and-derivations.md), [Verification and CI Playbook](workflows/verification-and-ci.md), and [Privacy, Licensing, and Release Policy](workflows/privacy-and-release.md).
