@@ -104,7 +104,14 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   useNoBrowserGestures();
   useFreshSelection();
   useEffect(() => {
-    if (!studio.jam && location.hash.startsWith(PRESET_FRAGMENT)) sheet.set('songs');
+    if (studio.jam) return;
+    // A pasted link can change just the fragment, without mounting the app again.
+    const offerSound = () => {
+      if (location.hash.startsWith(PRESET_FRAGMENT)) sheet.set('songs');
+    };
+    offerSound();
+    window.addEventListener('hashchange', offerSound);
+    return () => window.removeEventListener('hashchange', offerSound);
   }, [studio]);
   // A swipe shows the next pedal at once, so it has to be there. What fails now is asked for again when it is wanted.
   useEffect(() => {

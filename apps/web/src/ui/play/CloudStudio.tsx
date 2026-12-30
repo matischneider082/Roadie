@@ -55,6 +55,7 @@ export function CloudStudio() {
     }
   }
 
+  // Use the open revision so a save cannot silently overwrite another tab’s changes.
   async function run(action: 'open' | 'save' | 'restore' | 'delete') {
     if (busy) return;
     setBusy(true);
@@ -84,7 +85,7 @@ export function CloudStudio() {
       if (write) {
         const { revision } = await res.json();
         setAccount({ ...account!, revision, snapshot: action === 'save' ? snapshot : null });
-        return say(action === 'save' ? 'Cloud copy saved.' : 'Cloud copy deleted.');
+        return say(action === 'save' ? 'Cloud copy saved. Songs are saved separately.' : 'Cloud copy deleted.');
       }
       const current: Profile = await res.json();
       setAccount(current);
