@@ -183,6 +183,18 @@ describe('sound', () => {
     expect(await FakeContext.last.render(0.3)).toBeGreaterThan(0.005);
   });
 
+  test('the playhead stays where it is when another engine takes over', async () => {
+    await started();
+    studio.dispatch({ type: 'seek', tick: 4 * 3840 });
+    await FakeContext.last.render(0.1);
+    expect(studio.status.tick).toBe(4 * 3840);
+    FakeContext.last.nodes[0]!.port.postMessage({ type: 'commands', json: new TextEncoder().encode('[{') });
+    await vi.waitFor(() => expect(FakeContext.all).toHaveLength(2));
+    await vi.waitFor(() => expect(studio.audio.state).toBe('running'));
+    await FakeContext.last.render(0.3);
+    expect([studio.status.tick, studio.playheadTick()]).toEqual([4 * 3840, 4 * 3840]);
+  });
+
   test('sound that keeps breaking up gets more buffering, once nothing is playing', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
     vi.spyOn(console, 'info').mockImplementation(() => {});
