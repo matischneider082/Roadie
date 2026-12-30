@@ -476,6 +476,26 @@ impl Core {
         }
     }
 
+    /// One track of a song that is playing, for [`crate::offline::render_track`]. It is cut into the blocks
+    /// that [`process`](Self::process) cuts for all of them, because noise and bends depend on where those end.
+    /// The other tracks only move on. Neither the click nor the limiter is in it.
+    pub fn process_track(&mut self, id: TrackId, l: &mut [f32], r: &mut [f32]) {
+        let mut at = 0;
+        while at < l.len() {
+            self.step();
+            let n = self.next_block(l.len() - at);
+            self.mixer.begin(n);
+            if let Some(track) = self.tracks.iter_mut().find(|t| t.id == id) {
+                if let Some(instrument) = &mut track.instrument {
+                    self.mixer.add(instrument, &mut track.strip, (1.0, 1.0), n);
+                }
+            }
+            self.mixer.sum(&mut l[at..at + n], &mut r[at..at + n]);
+            self.advance(n);
+            at += n;
+        }
+    }
+
     /// Frames that can be rendered before something has to happen.
     fn next_block(&self, limit: usize) -> usize {
         let most = limit.min(MAX_BLOCK) as u64;
@@ -540,6 +560,10 @@ impl Core {
         }
         self.mixer.finish(l, r);
         self.discard_tails();
+        self.advance(n);
+    }
+
+    fn advance(&mut self, n: usize) {
         self.elapsed += n as u64;
         if self.transport.state != TransportState::Stopped {
             self.transport.clock.advance(n);
