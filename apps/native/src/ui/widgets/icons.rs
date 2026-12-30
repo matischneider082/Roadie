@@ -30,6 +30,12 @@ pub enum Icon {
     Reset,
     // Editing
     Pencil,
+    /// Remember it, for `Paste`.
+    Copy,
+    Paste,
+    /// Scissors.
+    Cut,
+    /// Put another one beside it.
     Duplicate,
     Split,
     /// Tidy timing.
@@ -192,6 +198,25 @@ impl Icon {
             Self::Pencil => &[
                 "M4 20l1-4.5 11-11a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5l-11 11z",
                 "M14 6.5l3.5 3.5",
+            ],
+            // A sheet with writing on it, and the clipboard it goes to.
+            Self::Copy => &[
+                "M6 5a1.5 1.5 0 0 1 1.5-1.5H14L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H7.5A1.5 1.5 0 0 1 6 19z",
+                "M13.5 3.8V8.5h4.7",
+                "M9 12.5h6.5",
+                "M9 16h6.5",
+            ],
+            Self::Paste => &[
+                "M8.5 5H7a1.5 1.5 0 0 0-1.5 1.5V19A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V6.5A1.5 1.5 0 0 0 17 5h-1.5",
+                "M8.5 3.5h7v3.5h-7z",
+                "M12 10.5v6.5",
+                "M9 14l3 3 3-3",
+            ],
+            Self::Cut => &[
+                "M6 4a2.5 2.5 0 1 0 .01 0z",
+                "M6 15a2.5 2.5 0 1 0 .01 0z",
+                "M8 8L20 17.5",
+                "M8 16L20 6.5",
             ],
             Self::Duplicate => &[
                 "M6 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z",
@@ -554,6 +579,9 @@ mod tests {
             Redo,
             Reset,
             Pencil,
+            Copy,
+            Paste,
+            Cut,
             Duplicate,
             Split,
             Clock,

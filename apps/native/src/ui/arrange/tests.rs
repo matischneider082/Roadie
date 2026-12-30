@@ -10,7 +10,7 @@ use crate::{
     theme,
     ui::{
         arrange, mix,
-        state::{UiState, View},
+        state::{Selection, UiState, View},
     },
 };
 use eframe::egui::{
@@ -19,6 +19,8 @@ use eframe::egui::{
 };
 use rh_model::*;
 use std::path::PathBuf;
+
+mod whole_song;
 
 const BAR: Tick = PPQ * 4;
 
@@ -173,6 +175,13 @@ impl Bench {
         self.rest(2);
     }
 
+    /// With a key held down.
+    fn click(&mut self, at: Pos2, keys: Modifiers) {
+        self.frame(vec![Event::ModifiersChanged(keys), Event::PointerMoved(at)]);
+        self.mouse(at, at);
+        self.frame(vec![Event::ModifiersChanged(Modifiers::NONE)]);
+    }
+
     fn pinch(&mut self, middle: Pos2, from: Vec2, to: Vec2) {
         let mut events = self.finger(1, TouchPhase::Start, middle - from);
         events.extend(self.finger(2, TouchPhase::Start, middle + from));
@@ -254,7 +263,10 @@ impl Bench {
 
     /// Where things are while no notes are open.
     fn scene(&self) -> scene::Scene {
-        let area = Rect::from_min_size(Pos2::ZERO, self.size);
+        let mut area = Rect::from_min_size(Pos2::ZERO, self.size);
+        if super::sections::named(self.studio.view()).next().is_some() {
+            area.min.y += super::sections::ROW;
+        }
         scene::Scene::new(area, self.size.x, self.project().tracks.len(), false)
     }
 
@@ -391,7 +403,7 @@ fn a_finger_scrolls_until_a_region_is_selected() {
     let (from, to) = (b.at(6.0, 1), b.at(8.0, 1));
     b.tap(from);
     assert_eq!(
-        b.state.selected_region,
+        b.state.selected.only(),
         Some(before.tracks[1].regions[0].id)
     );
     let before = b.project().clone();
@@ -419,7 +431,7 @@ fn a_region_moves_to_another_track_and_snaps() {
     b.lift(to);
     let (row, region) = scene::find(b.project(), id).unwrap();
     assert_eq!((row, region.start), (0, 2 * BAR));
-    assert_eq!(b.state.selected_region, Some(id));
+    assert_eq!(b.state.selected.only(), Some(id));
     b.undoes(&before);
 }
 
@@ -432,7 +444,7 @@ fn a_mouse_moves_a_region_at_once_and_stretches_it_by_its_edge() {
     assert_eq!(b.region(2).start, BAR);
     b.undoes(&before);
 
-    b.state.selected_region = None;
+    b.state.selected.clear();
     let before = b.project().clone();
     let from = b.at(8.0, 3) - vec2(4.0, 0.0);
     let to = b.at(11.0, 3);
@@ -489,11 +501,8 @@ fn a_second_finger_cancels_what_the_first_one_did() {
     events.extend(b.finger(1, TouchPhase::End, to));
     b.frame(events);
     assert_eq!(content(b.project()), content(&before));
-    assert_ne!(
-        b.studio.view().undo_label,
-        "Resize block",
-        "nothing left to undo"
-    );
+    let label = b.studio.view().undo_label.clone();
+    assert!(!label.starts_with("Resize"), "nothing left to undo");
 }
 
 #[test]
@@ -589,14 +598,15 @@ fn the_buttons_of_the_action_bar_do_what_they_say() {
     let before = b.project().clone();
     b.press("Duplicate");
     assert_eq!(b.project().tracks[1].regions.len(), 2);
-    assert_ne!(b.state.selected_region, Some(id), "the copy is selected");
+    assert_ne!(b.state.selected.only(), Some(id), "the copy is selected");
     b.undoes(&before);
     b.studio.dispatch(Action::Undo);
-    b.state.selected_region = Some(id);
+    b.state.selected = Selection::of(id);
 
     b.studio.dispatch(Action::Seek { tick: 3 * BAR });
     b.rest(6);
     let before = b.project().clone();
+    b.press("More");
     b.press("Split at playhead");
     let lens: Vec<Tick> = b.project().tracks[1]
         .regions
@@ -607,6 +617,7 @@ fn the_buttons_of_the_action_bar_do_what_they_say() {
     b.undoes(&before);
 
     let before = b.project().clone();
+    b.press("More");
     b.press("Mute");
     assert!(b.region(1).muted);
     b.undoes(&before);
@@ -614,7 +625,7 @@ fn the_buttons_of_the_action_bar_do_what_they_say() {
     let before = b.project().clone();
     b.press("Delete");
     assert_eq!(b.project().tracks[1].regions.len(), 1);
-    assert_eq!(b.state.selected_region, None);
+    assert!(b.state.selected.is_empty());
     b.undoes(&before);
 }
 
@@ -624,6 +635,7 @@ fn tidy_timing_is_one_step_however_often_it_is_adjusted() {
     let place = b.at(3.0, 1);
     b.tap(place);
     let before = b.project().clone();
+    b.press("More");
     b.press("Tidy timing");
     b.press("1/8 triplet");
     assert_eq!(b.region(1).quantize.grid, 320);
@@ -646,6 +658,7 @@ fn transposing_goes_by_steps_and_drums_stay() {
     let place = b.at(3.0, 1);
     b.tap(place);
     let before = b.project().clone();
+    b.press("More");
     b.press("Transpose");
     b.press("Octave");
     assert_eq!(b.region(1).transpose.abs(), 12);
@@ -654,6 +667,7 @@ fn transposing_goes_by_steps_and_drums_stay() {
 
     let place = b.at(3.0, 3);
     b.tap(place);
+    b.press("More");
     b.press("Transpose");
     assert!(!b.says("As played"), "the button is off on a drum track");
 }
@@ -679,11 +693,253 @@ fn the_keyboard_edits_regions() {
     assert_eq!(b.project().tracks[1].regions.len(), 2);
     b.undoes(&before);
     b.studio.dispatch(Action::Undo);
-    b.state.selected_region = Some(id);
+    b.state.selected = Selection::of(id);
     let before = b.project().clone();
     b.key(Key::Delete, Modifiers::NONE);
     assert!(b.project().tracks[1].regions.is_empty());
     b.undoes(&before);
+}
+
+#[test]
+fn select_adds_and_removes_with_taps_and_draws_a_box() {
+    let mut b = Bench::new("select", Template::SlowSoul);
+    let before = b.project().clone();
+    let ids = [1, 2, 3].map(|i| b.region(i).id);
+    assert!(b.says("Tap a block to move, loop or edit it."));
+    b.press("Select");
+    assert!(b.state.selecting && b.says("Two fingers scroll."));
+    let places = [1, 2, 3].map(|i| b.at(3.0, i));
+    b.tap(places[0]);
+    b.tap(places[1]);
+    assert_eq!(b.state.selected.regions(), &ids[..2]);
+    assert!(b.says("2 blocks") && b.says("Bars 1 to 8"));
+    assert!(!b.says("Edit"), "there is no opening two at once");
+    b.tap(places[0]);
+    assert_eq!(b.state.selected.regions(), &ids[1..2]);
+    b.tap(places[1]);
+    assert!(b.state.selected.is_empty(), "taken away, and not opened");
+    assert_eq!(b.state.open_region, None);
+
+    // From any place that is not selected, over two of them.
+    b.tap(places[2]);
+    let (from, to) = (b.at(10.0, 1), b.at(6.0, 2));
+    b.hold(from, to);
+    assert_eq!(b.state.selected.regions(), [ids[2], ids[0], ids[1]]);
+    // Back again: only what the box touches now is added.
+    let back = b.finger(1, TouchPhase::Move, b.at(6.0, 1));
+    b.frame(back);
+    assert_eq!(b.state.selected.regions(), [ids[2], ids[0]]);
+    b.lift(to);
+    assert_eq!(b.axis().from, 0.0, "a box does not scroll");
+
+    // An empty place lets go of all, and offers nothing.
+    let empty = b.at(10.0, 1);
+    b.tap(empty);
+    assert!(b.state.selected.is_empty() && !b.says("Add an empty block"));
+    assert_eq!(content(b.project()), content(&before));
+    b.press("Select");
+    assert!(!b.state.selecting);
+}
+
+#[test]
+fn a_box_that_becomes_a_pinch_leaves_the_selection_as_it_was() {
+    let mut b = Bench::new("box pinch", Template::SlowSoul);
+    let id = b.region(3).id;
+    b.press("Select");
+    let place = b.at(3.0, 3);
+    b.tap(place);
+    let (from, to) = (b.at(10.0, 1), b.at(6.0, 2));
+    b.hold(from, to);
+    assert_eq!(b.state.selected.regions().len(), 3);
+    let second = b.finger(2, TouchPhase::Start, to + vec2(-200.0, 0.0));
+    b.frame(second);
+    assert_eq!(b.state.selected.regions(), [id]);
+    let mut events = b.finger(2, TouchPhase::End, to);
+    events.extend(b.finger(1, TouchPhase::End, to));
+    b.frame(events);
+
+    // Two fingers go on zooming, whatever is on.
+    let before = b.axis();
+    let middle = b.at(4.0, 1);
+    b.pinch(middle, vec2(60.0, 10.0), vec2(150.0, 10.0));
+    assert!(b.axis().scale > before.scale * 2.0);
+    assert_eq!(b.state.selected.regions(), [id]);
+}
+
+#[test]
+fn a_mouse_chooses_several_with_shift_or_ctrl() {
+    let mut b = Bench::new("shift", Template::SlowSoul);
+    let ids = [1, 2, 3].map(|i| b.region(i).id);
+    let places = [1, 2, 3].map(|i| b.at(3.0, i));
+    b.click(places[0], Modifiers::NONE);
+    b.click(places[1], Modifiers::SHIFT);
+    b.click(places[2], Modifiers::COMMAND);
+    assert_eq!(b.state.selected.regions(), ids);
+    b.click(places[1], Modifiers::COMMAND);
+    assert_eq!(b.state.selected.regions(), [ids[0], ids[2]]);
+    assert!(!b.state.selecting, "the switch stays off");
+    let missed = b.at(10.0, 1);
+    b.click(missed, Modifiers::SHIFT);
+    assert_eq!(b.state.selected.regions().len(), 2, "a miss costs nothing");
+    // Without a key, one of several is selected alone, and only then opened.
+    b.click(places[2], Modifiers::NONE);
+    assert_eq!(b.state.selected.only(), Some(ids[2]));
+    assert_eq!(b.state.open_region, None);
+
+    let before = b.project().clone();
+    b.frame(vec![Event::ModifiersChanged(Modifiers::SHIFT)]);
+    let (from, to) = (b.at(7.0, 1), b.at(6.0, 2));
+    b.mouse(from, to);
+    b.frame(vec![Event::ModifiersChanged(Modifiers::NONE)]);
+    assert_eq!(b.state.selected.regions(), [ids[2], ids[0], ids[1]]);
+    assert_eq!(
+        content(b.project()),
+        content(&before),
+        "a box, although it began on a block"
+    );
+}
+
+#[test]
+fn several_are_held_together_and_show_where_they_go() {
+    let mut b = Bench::new("group", Template::SlowSoul);
+    let ids = [1, 2].map(|i| b.region(i).id);
+    b.state.selected = ids.to_vec().into();
+    b.rest(2);
+    // The finger is on one of them; it goes down as well, but they are on two tracks.
+    let (from, to) = (b.at(2.0, 1), b.at(4.0, 3));
+    b.hold(from, to);
+    let held = |b: &Bench| b.arrange(|a| a.hold.clone());
+    let super::Hold::Move(moving) = held(&b) else {
+        panic!("{:?}", held(&b));
+    };
+    assert_eq!(
+        (moving.region, (moving.row, moving.start)),
+        (ids[0], (1, 2 * BAR))
+    );
+    assert!(b.says("Bar 3"));
+    b.lift(to);
+    assert_eq!(b.state.selected.regions(), ids, "still selected");
+
+    // On one track they may go to another. To the left they stop together at bar 1.
+    let mut b = Bench::new("group row", Template::SlowSoul);
+    let region = b.region(1).id;
+    b.studio.dispatch(Action::DuplicateRegion { region });
+    b.studio.dispatch(Action::EndGesture);
+    let ids: Vec<_> = b.project().tracks[1].regions.iter().map(|r| r.id).collect();
+    b.state.selected = ids.clone().into();
+    b.rest(2);
+    let (from, to) = (b.at(10.0, 1), b.at(3.0, 0));
+    b.hold(from, to);
+    let super::Hold::Move(moving) = held(&b) else {
+        panic!("{:?}", held(&b));
+    };
+    assert_eq!(
+        (moving.region, (moving.row, moving.start)),
+        (ids[1], (0, 8 * BAR))
+    );
+}
+
+#[test]
+fn escape_puts_back_what_is_held() {
+    let mut b = Bench::new("escape", Template::SlowSoul);
+    let before = b.project().clone();
+    let place = b.at(4.0, 1);
+    b.tap(place);
+    let to = b.at(7.0, 1);
+    b.hold(place, to);
+    b.key(Key::Escape, Modifiers::NONE);
+    b.lift(to);
+    assert_eq!(content(b.project()), content(&before));
+    assert_eq!(b.state.selected.only(), Some(b.region(1).id));
+}
+
+#[test]
+fn the_edges_of_several_do_not_stretch_them() {
+    let mut b = Bench::new("group edges", Template::SlowSoul);
+    let before = b.project().clone();
+    b.state.selected = vec![b.region(1).id, b.region(2).id].into();
+    b.rest(2);
+    let from = b.at(8.0, 1) - vec2(4.0, 0.0);
+    b.frame(vec![Event::PointerMoved(from), button(from, true)]);
+    b.frame(vec![Event::PointerMoved(from + vec2(60.0, 0.0))]);
+    assert!(matches!(
+        b.arrange(|a| a.hold.clone()),
+        super::Hold::Move(_)
+    ));
+    b.frame(vec![button(from, false)]);
+    assert_eq!(b.region(1).len, before.tracks[1].regions[0].len);
+}
+
+#[test]
+fn the_keyboard_reaches_blocks_and_adds_more() {
+    let mut b = Bench::new("reach", Template::SlowSoul);
+    let ids = [1, 2, 3].map(|i| b.region(i).id);
+    let track = b.project().tracks[2].id;
+    b.studio.dispatch(Action::ArmTrack { track });
+    b.rest(1);
+    let before = b.project().clone();
+    b.key(Key::ArrowRight, Modifiers::NONE);
+    assert_eq!(b.state.selected.only(), Some(ids[1]), "on the armed track");
+    b.key(Key::ArrowUp, Modifiers::SHIFT);
+    assert_eq!(b.state.selected.regions(), [ids[1], ids[0]]);
+    b.key(Key::ArrowDown, Modifiers::SHIFT);
+    assert_eq!(b.state.selected.regions(), [ids[1], ids[0], ids[2]]);
+    assert_eq!(
+        content(b.project()),
+        content(&before),
+        "Shift with an arrow moves nothing"
+    );
+    b.key(Key::Escape, Modifiers::NONE);
+    assert!(b.state.selected.is_empty());
+
+    // From one that was let go of, the arrows lead to its neighbours, so that every block can be had alone.
+    let region = ids[1];
+    b.studio.dispatch(Action::DuplicateRegion { region });
+    b.studio.dispatch(Action::EndGesture);
+    b.rest(1);
+    let copy = b.project().tracks[2].regions[1].id;
+    for (way, wanted) in [
+        (Key::ArrowRight, ids[1]),
+        (Key::ArrowRight, copy),
+        (Key::ArrowRight, copy),
+        (Key::ArrowLeft, ids[1]),
+    ] {
+        b.key(way, Modifiers::NONE);
+        assert_eq!(b.state.selected.only(), Some(wanted));
+        b.key(Key::Escape, Modifiers::NONE);
+    }
+
+    b.key(Key::A, Modifiers::COMMAND);
+    let all = b.project().tracks.iter().flat_map(|t| &t.regions).count();
+    assert_eq!(b.state.selected.regions().len(), all);
+    b.key(Key::Enter, Modifiers::NONE);
+    assert_eq!(b.state.open_region, None, "there is no opening all of them");
+
+    // Escape first lets go of the blocks and then of the switch.
+    b.state.selecting = true;
+    b.key(Key::Escape, Modifiers::NONE);
+    assert!(b.state.selected.is_empty() && b.state.selecting);
+    b.key(Key::Escape, Modifiers::NONE);
+    assert!(!b.state.selecting);
+}
+
+#[test]
+fn select_goes_off_when_the_notes_open_and_when_leaving() {
+    let mut b = Bench::new("select off", Template::SlowSoul);
+    b.press("Select");
+    let place = b.at(3.0, 1);
+    b.tap(place);
+    b.press("Edit");
+    b.rest(2);
+    assert!(b.state.open_region.is_some() && !b.state.selecting);
+    b.press("Done");
+    b.rest(2);
+    b.press("Select");
+    b.state.view = View::Mix;
+    b.rest(2);
+    b.state.view = View::Arrange;
+    b.rest(2);
+    assert!(!b.state.selecting);
 }
 
 #[test]
@@ -692,7 +948,7 @@ fn an_empty_lane_offers_a_new_region() {
     assert!(b.says("Press record, or play something and tap Capture."));
     let place = b.at(4.5, 0);
     b.tap(place);
-    assert!(b.says("Add an empty region"));
+    assert!(b.says("Add an empty block"));
     let before = b.project().clone();
     b.tap(place);
     let region = b.region(0);
@@ -810,7 +1066,7 @@ fn tracks_are_added_named_and_deleted() {
     b.press("Neo soul");
     let region = b.region(1);
     assert_eq!(region.len, 4 * BAR);
-    assert_eq!(b.state.selected_region, Some(region.id));
+    assert_eq!(b.state.selected.only(), Some(region.id));
     b.undoes(&before);
 
     let menu = b.head(0).more.center();

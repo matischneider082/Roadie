@@ -157,7 +157,7 @@ impl Editor {
                 layout = Workspace::default();
                 self.selected = None;
             }
-            let switch = if self.midi { "Sections" } else { "MIDI learn" };
+            let switch = if self.midi { "Controls" } else { "MIDI learn" };
             if Button::new(switch)
                 .at(
                     ui,

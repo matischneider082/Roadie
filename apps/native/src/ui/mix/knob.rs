@@ -30,12 +30,14 @@ struct Hold {
 }
 
 /// Draw a knob with its name below, and let a finger change `value`. The arc starts at `neutral`,
-/// which also holds on a little. `words` is shown instead of the name while it is held.
+/// which also holds on a little. `words` is shown instead of the name while it is held. A screen reader also says
+/// `of` what it is.
 #[allow(clippy::too_many_arguments)]
 pub fn knob(
     ui: &Ui,
     rect: Rect,
     name: &str,
+    of: &str,
     tag: u32,
     range: RangeInclusive<f32>,
     neutral: f32,
@@ -89,7 +91,8 @@ pub fn knob(
     }
 
     let response = ui.interact(rect, id, Sense::focusable_noninteractive());
-    response.widget_info(|| WidgetInfo::slider(ui.is_enabled(), *value as f64, name));
+    let says = || format!("{name}, {of}");
+    response.widget_info(|| WidgetInfo::slider(ui.is_enabled(), *value as f64, says()));
     if response.has_focus() {
         focus_ring(ui, rect);
         let steps = ui.input(|i| {

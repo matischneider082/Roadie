@@ -41,9 +41,12 @@ enum Look {
 #[must_use = "call show or at"]
 pub struct Button<'a> {
     label: &'a str,
+    about: Option<&'a str>,
+    known_as: Option<&'a str>,
     says: Option<&'a str>,
     icon: Option<Icon>,
     icon_only: bool,
+    over: bool,
     opens: bool,
     open: Option<bool>,
     look: Look,
@@ -61,6 +64,10 @@ impl<'a> Button<'a> {
     pub const AIR: f32 = 14.0;
     /// The same inside an answer.
     const ANSWER_AIR: f32 = 22.0;
+    /// The same beside a word under its glyph.
+    const OVER_AIR: f32 = 6.0;
+    /// How far the line under the word may reach out on each side.
+    pub const OVERHANG: f32 = 8.0;
     /// Between a glyph and the word after it.
     const GAP: f32 = 8.0;
     /// A lamp and the space after it.
@@ -71,9 +78,12 @@ impl<'a> Button<'a> {
     pub fn new(label: &'a str) -> Self {
         Self {
             label,
+            about: None,
+            known_as: None,
             says: None,
             icon: None,
             icon_only: false,
+            over: false,
             opens: false,
             open: None,
             look: Look::Deed,
@@ -111,6 +121,12 @@ impl<'a> Button<'a> {
         self.opens = true;
         self
     }
+    /// The glyph stands over the word, or the lamp of a switch, where a row has no room for them side by side.
+    pub fn over(mut self) -> Self {
+        self.over = true;
+        self.font = theme::label(size::SMALL);
+        self
+    }
     /// It leads to a place, which may be where you are: then there is a line under the word.
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
@@ -126,6 +142,16 @@ impl<'a> Button<'a> {
     }
     pub fn icon_size(mut self, side: f32) -> Self {
         self.icon_size = side;
+        self
+    }
+    /// What will happen, in a quiet line under the word. It may reach a little into the air beside the button.
+    pub fn about(mut self, words: &'a str) -> Self {
+        self.about = Some(words);
+        self
+    }
+    /// For a word that changes while a finger may be on it, such as a number: it stays the same button.
+    pub fn known_as(mut self, name: &'a str) -> Self {
+        self.known_as = Some(name);
         self
     }
     /// Another colour than ivory for a deed.
@@ -156,6 +182,7 @@ impl<'a> Button<'a> {
 
     fn air(&self) -> f32 {
         match self.look {
+            _ if self.over => Self::OVER_AIR,
             Look::Answer | Look::Second => Self::ANSWER_AIR,
             _ => Self::AIR,
         }
@@ -172,6 +199,8 @@ impl<'a> Button<'a> {
     pub fn size(&self, ui: &Ui) -> Vec2 {
         let content = if self.icon_only {
             self.icon_size
+        } else if self.over {
+            line_width(ui.painter(), self.label, &self.font).max(self.icon_size)
         } else {
             let after = if self.opens { Self::OPENS } else { 0.0 };
             self.before() + line_width(ui.painter(), self.label, &self.font) + after
@@ -204,7 +233,8 @@ impl<'a> Button<'a> {
 
     /// Place it exactly here.
     pub fn at(self, ui: &Ui, rect: Rect) -> Response {
-        let id = ui.unique_id().with(("button", self.label, self.tag));
+        let name = self.known_as.unwrap_or(self.label);
+        let id = ui.unique_id().with(("button", name, self.tag));
         let sense = if self.enabled {
             Sense::click()
         } else {
@@ -269,9 +299,30 @@ impl<'a> Button<'a> {
 
     fn content(&self, ui: &Ui, rect: Rect, ink: Color32) {
         let painter = ui.painter();
-        let y = rect.center().y;
+        let mut y = rect.center().y;
         if let Some(icon) = self.icon.filter(|_| self.icon_only) {
             return icon.paint(painter, square(rect.center(), self.icon_size), ink);
+        }
+        if self.over {
+            let glyph = pos2(rect.center().x, y - 10.0);
+            match (self.look, self.icon) {
+                (Look::Switch(on), _) => lamp(painter, glyph, on && self.enabled, 1.0),
+                (_, Some(icon)) => icon.paint(painter, square(glyph, self.icon_size), ink),
+                _ => {}
+            }
+            let word = pos2(rect.center().x, y + 14.0);
+            let room = rect.width() - 4.0;
+            let middle = Align2::CENTER_CENTER;
+            line(painter, word, middle, self.label, &self.font, ink, room);
+            return;
+        }
+        if let Some(about) = self.about {
+            let at = pos2(rect.center().x, y + 12.0);
+            let font = theme::label(size::SMALL);
+            let room = rect.width() + 2.0 * Self::OVERHANG;
+            let middle = Align2::CENTER_CENTER;
+            line(painter, at, middle, about, &font, theme::QUIET, room);
+            y -= 10.0;
         }
         let before = self.before();
         let after = if self.opens { Self::OPENS } else { 0.0 };

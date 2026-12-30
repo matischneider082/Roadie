@@ -15,6 +15,8 @@ pub const RULER: f32 = 40.0;
 pub const ZONE: f32 = CYCLE + RULER;
 /// What can be added, and the deeds of the selected region beside it.
 pub const FOOT: f32 = 64.0;
+/// What Paste will do, above the foot, when there is no room for it on the button.
+pub const LINE_ABOVE_FOOT: f32 = 24.0;
 /// How far a handle reaches out of its region, and into it.
 const REACH_OUT: f32 = 26.0;
 const REACH_IN: f32 = 24.0;
@@ -73,6 +75,19 @@ impl Scene {
                 area.left() + look.left,
                 x - if look.wide { 22.0 } else { 16.0 },
             ),
+        }
+    }
+
+    /// The same with room for a line of words above the foot. What can be touched there stays where it is.
+    pub fn with_line_above_foot(self, tracks: usize) -> Self {
+        let bottom = self.foot.top() - LINE_ABOVE_FOOT;
+        let share = (bottom - self.lanes.top()) / tracks.max(1) as f32;
+        let end = |r: Rect| r.with_max_y(bottom.max(r.top()));
+        Self {
+            heads: end(self.heads),
+            lanes: end(self.lanes),
+            row: self.row.min(share.floor().max(ROW)),
+            ..self
         }
     }
 
