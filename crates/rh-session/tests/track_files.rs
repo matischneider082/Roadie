@@ -23,6 +23,10 @@ fn read(wav: &[u8]) -> Vec<f32> {
     assert_eq!((long(20), long(24), wav[34]), (0x0002_0001, RATE, 24));
     assert_eq!(long(4) as usize, wav.len() - 8);
     assert_eq!(long(40) as usize, wav.len() - 44);
+    samples(wav)
+}
+
+fn samples(wav: &[u8]) -> Vec<f32> {
     let (samples, rest) = wav[44..].as_chunks::<3>();
     assert!(rest.is_empty());
     let value = |[a, b, c]: &[u8; 3]| i32::from_le_bytes([0, *a, *b, *c]) >> 8;
@@ -187,6 +191,71 @@ fn one_that_is_too_loud_turns_all_of_them_down_alike() {
     for change in &changes {
         assert!((change / changes[0] - 1.0).abs() < 0.001, "{changes:?}");
     }
+}
+
+/// The engine takes a million events. In a song with more, every track gives up some repeats of its loops, and
+/// a file on its own has to give up the same ones.
+#[test]
+fn a_song_that_is_too_full_for_the_engine_adds_up_too() {
+    /// A quarter note of dense playing, sixteen times over: 260,000 events on each of four tracks.
+    const NOTES: Tick = 8_130;
+    const LOW_RATE: u32 = 8_000;
+    let mut p = Player::new(Template::SlowSoul);
+    let mut song = p.project().clone();
+    song.master_volume = 0.4;
+    let mut id = song.next_id;
+    let mut next = || {
+        id += 1;
+        id
+    };
+    for (i, track) in song.tracks.iter_mut().enumerate() {
+        let note = |at: Tick, id| Note {
+            id,
+            start: at * PPQ / NOTES,
+            len: 60,
+            key: 40 + (at % 24) as u8 + i as u8,
+            vel: 90,
+            string: 0,
+            bends: vec![],
+            expr: vec![],
+        };
+        track.regions = vec![Region {
+            id: next(),
+            start: 0,
+            len: 16 * PPQ,
+            content_len: PPQ,
+            name: "Dense".into(),
+            muted: false,
+            quantize: Quantize::default(),
+            transpose: 0,
+            notes: (0..NOTES).map(|at| note(at, next())).collect(),
+        }];
+    }
+    song.next_id = next() + 1;
+    let json = serde_json::to_string(&song).unwrap();
+    // Not by way of the player, who would check a million events again and again.
+    p.s.dispatch(Action::LoadProject { json });
+    assert!(p.notice().contains("so full"), "{}", p.notice());
+
+    let mut files = p.s.track_files(LOW_RATE).unwrap();
+    let (mut wav, mut sum) = (vec![], vec![]);
+    while files.now().is_some() {
+        assert_eq!(files.make(&mut wav, || true), Made::File);
+        let samples = samples(&wav);
+        sum.resize(samples.len(), 0.0f32);
+        sum.iter_mut().zip(samples).for_each(|(s, x)| *s += x);
+    }
+    let mix = samples(&p.s.export_wav(LOW_RATE));
+    let late = LATE * LOW_RATE as usize / RATE as usize;
+    let loudest = rh_lab::peak(&mix);
+    assert!((0.02..0.9).contains(&loudest), "{loudest}");
+    let left_over: Vec<f32> = mix[2 * late..]
+        .iter()
+        .zip(&sum)
+        .map(|(a, b)| a - b)
+        .collect();
+    let worst = rh_lab::db(rh_lab::peak(&left_over));
+    assert!(worst < -100.0, "{worst} dBFS");
 }
 
 /// The rule about who gets a file is written down here and in the engine. They must agree.
