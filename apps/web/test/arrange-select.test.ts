@@ -223,9 +223,12 @@ describe('several selected blocks', () => {
     expect(desk.moves.at(-1)).toMatchObject({ toTrack: desk.tracks[0]!.id, start: 0 });
   });
   it('stop together at bar 1, whichever of them is held', () => {
-    some(desk.id(1, 1), desk.id(1, 3));
+    const [first, last] = [desk.id(1, 1), desk.id(1, 3)];
+    some(first, last);
     desk.drag([7, 1], [0.2, 1]);
-    expect(desk.moves.at(-1)).toMatchObject({ lead: desk.id(1, 3), start: 4 * BAR });
+    expect(desk.moves.at(-1)).toMatchObject({ lead: last, start: 4 * BAR });
+    // What lay in the first two bars has made way.
+    expect(desk.tracks[1]!.regions.map(({ id, start }) => [id, start / BAR])).toEqual([[first, 0], [last, 4]]);
   });
   it('are put back when the drag is taken away', () => {
     some(desk.id(1, 0), desk.id(2, 0));
