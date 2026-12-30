@@ -118,8 +118,36 @@ describe('selection', () => {
     expect(changes).toBe(1);
     setSelection({ view: 'mix' });
     clearSelection();
-    expect(getSelection()).toEqual({ view: 'mix', region: null, notes: [], editor: null });
+    expect(getSelection()).toEqual({ view: 'mix', regions: [], region: null, section: null, selecting: false, notes: [], editor: null });
     stop();
+  });
+  it('is some regions or one section, and never both', () => {
+    setSelection({ regions: [4, 7, 4] });
+    expect(getSelection()).toMatchObject({ regions: [4, 7], region: null, section: null });
+    setSelection({ section: 2 });
+    expect(getSelection()).toMatchObject({ regions: [], region: null, section: 2 });
+    setSelection({ region: 4 });
+    expect(getSelection()).toMatchObject({ regions: [4], region: 4, section: null });
+    // Letting go of regions lets go of everything.
+    setSelection({ section: 2 });
+    setSelection({ region: null });
+    expect(getSelection()).toMatchObject({ regions: [], section: null });
+    clearSelection();
+  });
+  it('the same regions again are the same list, so that nothing is drawn anew', () => {
+    setSelection({ regions: [4, 7] });
+    const { regions } = getSelection();
+    setSelection({ regions: [4, 7, 7] });
+    expect(getSelection().regions).toBe(regions);
+    clearSelection();
+  });
+  it('Select is over once the notes of one region are open, and when another song opens', () => {
+    setSelection({ selecting: true, regions: [4, 7] });
+    setSelection({ region: 4, editor: 4 });
+    expect(getSelection().selecting).toBe(false);
+    setSelection({ editor: null, selecting: true });
+    clearSelection();
+    expect(getSelection().selecting).toBe(false);
   });
 });
 

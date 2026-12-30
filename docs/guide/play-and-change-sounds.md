@@ -16,7 +16,7 @@ The browser app has two extras in the same place, and on a phone under **More co
 
 To move a slider, drag its name onto another in **Layout**, or tap the two names in turn. The sliders trade places. Their names and MIDI assignments travel with them. On a wide screen you can also move the whole bank to the left or right of the sound list. Roadie remembers these choices on this device.
 
-Choose **Layout → MIDI learn** to arrange the commands you see under **Guitar → Hands-free**. Drag a command onto another or tap the two names. Choose **Sections** to return. This only changes where you find each command.
+Choose **Layout → MIDI learn** to arrange the commands you see under **Guitar → Hands-free**. Drag a command onto another or tap the two names. Choose **Controls** to return. This only changes where you find each command.
 
 ## Collapse sounds or the instrument
 

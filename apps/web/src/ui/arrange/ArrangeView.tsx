@@ -1,33 +1,68 @@
 /** The Arrange view: track headers, timeline, the bar with actions, and the note editor below. */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { MAX_TRACKS } from '../../core/music';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useJam, useStudio, useView } from '../../core/react';
+import type { SectionSpan } from '../../core/model';
 import type { Studio } from '../../core/studio';
 import { BandPlace } from '../band/BandPlace';
-import { Button, IconButton } from '../controls';
+import { Button, IconButton, type Anchor } from '../controls';
 import { EditorPanel } from '../editor/EditorPanel';
 import { NeckStrip } from '../frame/NeckStrip';
-import { usePlayerOn } from '../jam/PlayerDot';
+import { isKeyboardFocused } from '../frame/shortcuts';
 import { arrangeSideCollapsed } from '../mobile/state';
-import { useIsPhone } from '../mobile/viewport';
+import { SHORT_PHONE_QUERY, useIsPhone, useMediaQuery } from '../mobile/viewport';
 import { getSelection, setSelection, useSelection } from '../selection';
-import { ActionBar, barsOf } from './ActionBar';
+import { ArrangeBar } from './ArrangeBar';
 import type { TimeAxis } from './axis';
 import './arrange.css';
 import { useCanvas } from './canvas';
-import { deleteRegion, duplicateRegion, findRegion, moveToNeighbour, nudgeRegion, type Place } from './commands';
+import {
+  barAt,
+  chosenIn,
+  copyChosen,
+  cutChosen,
+  deleteRegions,
+  duplicateChosen,
+  duplicateRegions,
+  findRegion,
+  findRegions,
+  forgetGone,
+  moveToNeighbour,
+  namedSections,
+  nudgeRegions,
+  pasteAt,
+  reachRegion,
+  regionBeside,
+  startOfBar,
+  type Way,
+} from './commands';
 import type { Gestures } from './gestures';
 import { usePointers, wheelZoom, type SurfaceHandlers } from './pointers';
 import type { Patch } from './drawTimeline';
+import { RoomProvider, roomWords, useRoom } from './room';
+import { NewSection, RenameSection } from './SectionPanel';
+import { SectionRow } from './SectionRow';
 import { DrummerSheet, SoundSheet } from './sheets';
 import { Timeline } from './timeline';
 import type { Side } from './timeScroll';
 import { TrackHeaders } from './TrackHeaders';
 
 type Open = { sheet: 'sound'; track: number | null } | { sheet: 'drummer' } | null;
+/** The panel for a section: one that is there, or a new one at a bar. */
+type Naming = { anchor: Anchor } & ({ section: number } | { bar: number });
+
+const shortPhone = globalThis.matchMedia?.(SHORT_PHONE_QUERY) ?? null;
+
+const ARROWS: Partial<Record<string, Way>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 
 /** Where the view was when it was last left, per song. */
 let remembered: { song: string; axis: TimeAxis; scrollY: number } | null = null;
+
+function seekTo(studio: Studio, tick: number): void {
+  const go = () => studio.dispatch({ type: 'seek', tick });
+  // The playhead lives in the engine, so the first tap has to start that.
+  if (studio.audio.state === 'off') void studio.start().then(go);
+  else go();
+}
 
 function createTimeline(studio: Studio): Timeline {
   const timeline = new Timeline({
@@ -38,16 +73,14 @@ function createTimeline(studio: Studio): Timeline {
       return studio.currentSong;
     },
     dispatch: (action) => studio.dispatch(action),
-    seek: (tick) => {
-      const go = () => studio.dispatch({ type: 'seek', tick });
-      // The playhead lives in the engine, so the first tap has to start that.
-      if (studio.audio.state === 'off') void studio.start().then(go);
-      else go();
-    },
+    seek: (tick) => seekTo(studio, tick),
     openEditor: (region) => setSelection({ region, editor: region, notes: [] }),
     allows: (what) => {
       const may = studio.jam?.granted;
       return !may || (typeof what === 'number' ? may.track(what) : may[what]);
+    },
+    get isGuest() {
+      return studio.jam !== null;
     },
   });
   if (remembered?.song === studio.currentSong) {
@@ -63,14 +96,17 @@ export function ArrangeView() {
   const isPhone = useIsPhone();
   const isSideCollapsed = arrangeSideCollapsed.use();
   const collapsed = isPhone && isSideCollapsed;
-  const maySong = jam?.granted.song ?? true;
   const [timeline] = useState(() => createTimeline(studio));
   const [open, setOpen] = useState<Open>(null);
   const [renaming, setRenaming] = useState<number | null>(null);
   const [lost, setLost] = useState<Side | null>(null);
+  const [naming, setNaming] = useState<Naming | null>(null);
+  const isShort = useMediaQuery(shortPhone);
+  const root = useRef<HTMLDivElement>(null);
+  const room = useRoom(root);
+  const hasSections = useView((view) => namedSections(view).length > 0);
 
-  const { regionId, editorId } = useSelection((s) => ({ regionId: s.region, editorId: s.editor }));
-  const place = useView((view) => findRegion(view.project, regionId));
+  const editorId = useSelection((s) => s.editor);
   const edited = useView((view) => {
     const found = findRegion(view.project, editorId);
     return found && (jam?.granted.track(found.track.id) ?? true) ? found : null;
@@ -83,6 +119,7 @@ export function ArrangeView() {
   const glass = useRef<HTMLCanvasElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLDivElement>(null);
   const gestures = useRef<Gestures>(null);
   const editorKeys = useRef<((event: KeyboardEvent) => boolean) | null>(null);
 
@@ -144,13 +181,46 @@ export function ArrangeView() {
   useCanvas(canvas, timeline);
   useCanvas(glass, timeline.glass);
 
+  useEffect(() => {
+    const look = () => forgetGone(studio.view);
+    look();
+    return studio.subscribe(look);
+  }, [studio]);
+  // The switch belongs to this view.
+  useEffect(() => () => setSelection({ selecting: false }), []);
+
   const isEditing = edited !== null;
   useLayoutEffect(() => {
     timeline.inLines = isEditing;
   }, [timeline, isEditing]);
 
+  const showSelected = () => timeline.revealSelected();
+  /** Tapping it is also the way there. A second tap lets go of it, and leaves the playhead. */
+  const chooseSection = (span: SectionSpan) => {
+    const isChosen = getSelection().section === span.id;
+    setSelection({ section: isChosen ? null : span.id, notes: [] });
+    if (isChosen) return;
+    const { state } = studio.status;
+    if (state !== 'recording' && state !== 'countIn') seekTo(studio, span.start);
+    showSelected();
+  };
+  /** For a new section where the playhead is. If one begins there already, it is that one that gets another name. */
+  const nameSection = (button?: HTMLElement) => {
+    if (naming) return setNaming(null);
+    const foot = main.current!.getBoundingClientRect();
+    const anchor: Anchor = button ? { current: button } : { x: foot.left + foot.width / 2, y: foot.bottom };
+    const sig = studio.view.project.timeSig;
+    const bar = barAt(studio.playheadTick(), sig);
+    const there = namedSections(studio.view).find(({ start }) => start === startOfBar(bar, sig));
+    if (there) setSelection({ section: there.id, notes: [] });
+    setNaming({ anchor, ...(there ? { section: there.id } : { bar }) });
+  };
+  const nameNow = useEffectEvent(nameSection);
+
   useEffect(() => {
     let nudging = false;
+    /** What Escape let go of, and where the playhead was: from there Left and Right go on. */
+    let last: { region: number; playhead: number } | null = null;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as Element | null;
       if (event.defaultPrevented || target?.closest?.('input, textarea, [role=slider], [role=radiogroup]')) return;
@@ -159,37 +229,97 @@ export function ArrangeView() {
       if (event.key === 'Escape' && gestures.current?.dragging) return gestures.current.reset();
       if (editorKeys.current?.(event)) return event.preventDefault();
       const command = event.ctrlKey || event.metaKey;
-      const { region: id, editor } = getSelection();
+      const { regions, section, editor } = getSelection();
+      const { view } = studio;
       if (event.key === 'Escape') {
-        if (editor !== null) setSelection({ editor: null, notes: [] });
-        else if (id !== null) setSelection({ region: null });
-        return;
+        if (editor !== null) return setSelection({ editor: null, notes: [] });
+        const held = regions.at(-1);
+        if (held !== undefined) last = { region: held, playhead: studio.playheadTick() };
+        return setSelection({ regions: [], section: null, selecting: false });
       }
-      const chosen = findRegion(studio.view.project, id);
       // With the editor open these keys are about notes; nobody expects them to take the whole region.
-      if (!chosen || event.altKey || editorKeys.current) return;
-      if (studio.jam && !studio.jam.granted.track(chosen.track.id)) return;
-      const arrows: Record<string, () => void> = {
-        ArrowLeft: () => nudgeRegion(studio, chosen, -1, timeline.grid),
-        ArrowRight: () => nudgeRegion(studio, chosen, 1, timeline.grid),
-        ArrowUp: () => moveToNeighbour(studio, chosen, -1),
-        ArrowDown: () => moveToNeighbour(studio, chosen, 1),
+      if (event.altKey || editorKeys.current) return;
+      const act = (): boolean => {
+        const places = findRegions(view.project, regions);
+        const [first] = places;
+        const sideways = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : null;
+        const letter = event.key.toLowerCase();
+        if (!studio.jam && !event.shiftKey) {
+          const what = chosenIn(view, getSelection());
+          if (command && letter === 'a') {
+            setSelection({ regions: view.project.tracks.flatMap((track) => track.regions.map(({ id }) => id)) });
+            return true;
+          }
+          // Held down they do it once.
+          const isNew = !event.repeat;
+          if (command && letter === 'c' && what) {
+            if (isNew) copyChosen(studio, what);
+            return true;
+          }
+          if (command && letter === 'x' && what) {
+            if (isNew) cutChosen(studio, what);
+            return true;
+          }
+          if (command && letter === 'v' && view.clip) {
+            if (isNew) pasteAt(studio, barAt(studio.playheadTick(), view.project.timeSig));
+            timeline.revealSelected();
+            return true;
+          }
+          if (command && letter === 'd' && what?.type === 'section') {
+            if (isNew) duplicateChosen(studio, what);
+            timeline.revealSelected();
+            return true;
+          }
+          if (!command && letter === 'm') {
+            if (isNew) nameNow();
+            return true;
+          }
+        }
+        if (!first) {
+          if (sideways === null || command || event.shiftKey || section !== null) return false;
+          const playhead = studio.playheadTick();
+          const armed = view.project.tracks.find(({ id }) => id === view.armed);
+          const found = reachRegion(armed, playhead, last?.playhead === playhead ? last.region : null, sideways);
+          if (!found) return false;
+          setSelection({ region: found.id, notes: [] });
+          timeline.reveal(found.id);
+          return true;
+        }
+        if (studio.jam && !studio.jam.granted.track(first.track.id)) return false;
+        const way = ARROWS[event.key];
+        if (way && !command) {
+          if (event.shiftKey) {
+            if (studio.jam) return false;
+            const next = regionBeside(view.project, regions, way);
+            if (next) {
+              setSelection({ regions: [...regions, next.id] });
+              timeline.reveal(next.id);
+            }
+            return true;
+          }
+          nudging = true;
+          if (sideways !== null) nudgeRegions(studio, places, sideways, timeline.grid);
+          else moveToNeighbour(studio, places, way === 'up' ? -1 : 1);
+          timeline.reveal(first.region.id);
+          return true;
+        }
+        if (event.key === 'Delete' || event.key === 'Backspace') {
+          deleteRegions(studio, places);
+          return true;
+        }
+        if (command && letter === 'd') {
+          duplicateRegions(studio, places);
+          timeline.revealSelected();
+          return true;
+        }
+        // A button reached with the Tab key is pressed by it.
+        if (event.key === 'Enter' && places.length === 1 && !command && !event.shiftKey && !isKeyboardFocused()) {
+          setSelection({ region: first.region.id, editor: first.region.id, notes: [] });
+          return true;
+        }
+        return false;
       };
-      const arrow = command || event.shiftKey ? undefined : arrows[event.key];
-      if (arrow) {
-        nudging = true;
-        arrow();
-        timeline.reveal(chosen.region.id);
-      } else if (event.key === 'Delete' || event.key === 'Backspace') {
-        deleteRegion(studio, chosen.region);
-      } else if (command && event.key.toLowerCase() === 'd') {
-        duplicateRegion(studio, chosen);
-        const copy = getSelection().region;
-        if (copy !== null) timeline.reveal(copy);
-      } else {
-        return;
-      }
-      event.preventDefault();
+      if (act()) event.preventDefault();
     };
     const onKeyUp = () => {
       if (nudging) studio.dispatch({ type: 'endGesture' });
@@ -211,10 +341,10 @@ export function ArrangeView() {
     return () => cancelAnimationFrame(wait);
   }, [editorId, timeline]);
 
-  const full = trackCount >= MAX_TRACKS;
   return (
-    <div className="arrange">
-      <div className="arrange-main" data-collapsed={collapsed || undefined}>
+    <div className="arrange" ref={root} data-room={roomWords(room)}>
+      {hasSections && !edited && <SectionRow onChoose={chooseSection} />}
+      <div className="arrange-main" ref={main} data-collapsed={collapsed || undefined}>
         <div className="arrange-side">
           <div className="arrange-corner">
             {isPhone ? (
@@ -249,7 +379,14 @@ export function ArrangeView() {
             onChangeSound={(track) => setOpen({ sheet: 'sound', track })}
           />
         </div>
-        <div className="lanes" ref={surface} role="application" aria-label="Timeline">
+        <div
+          className="lanes"
+          ref={surface}
+          role="application"
+          aria-label="Timeline"
+          aria-description={`Left and Right select a block. Enter opens its notes.${jam ? '' : ' M names a new section.'}`}
+          tabIndex={0}
+        >
           <canvas ref={canvas} />
           <canvas ref={glass} className="lanes-glass" />
           <div className="playhead" ref={line}>
@@ -290,40 +427,32 @@ export function ArrangeView() {
         )}
       </div>
       {!edited && (
-        <div className="arrange-bar">
-          {isPhone && (
-            <div className="arrange-mobile-zoom">
-              <IconButton icon="minus" label="Zoom out" onClick={() => timeline.zoomBy(1 / 1.5)} />
-              <IconButton icon="plus" label="Zoom in" onClick={() => timeline.zoomBy(1.5)} />
-            </div>
-          )}
-          {maySong && (
-            <div className="add-buttons">
-              <Button
-                icon="plus"
-                disabled={full}
-                title={full ? 'A song can hold 16 tracks' : undefined}
-                onClick={() => setOpen({ sheet: 'sound', track: null })}
-              >
-                Track
-              </Button>
-              <Button icon="plus" onClick={() => setOpen({ sheet: 'drummer' })}>
-                Drummer
-              </Button>
-            </div>
-          )}
-          {place && jam && !jam.granted.track(place.track.id) ? (
-            <NotYours place={place} />
-          ) : place ? (
-            <ActionBar place={place} onEdit={() => setSelection({ editor: place.region.id })} />
-          ) : (
-            <p className="arrange-hint">{hintFor(isEmpty, maySong, jam?.host)}</p>
-          )}
-        </div>
+        <RoomProvider value={room}>
+          <ArrangeBar
+            onEdit={(region) => setSelection({ region, editor: region })}
+            onAddTrack={() => setOpen({ sheet: 'sound', track: null })}
+            onAddDrummer={() => setOpen({ sheet: 'drummer' })}
+            onAddSection={nameSection}
+            onRenameSection={(section, button) => setNaming(naming ? null : { section, anchor: { current: button } })}
+            onZoom={(factor) => timeline.zoomBy(factor)}
+            onMade={showSelected}
+          />
+        </RoomProvider>
       )}
       {!edited && <BandPlace />}
-      {!edited && <NeckStrip />}
+      {!edited && !(hasSections && isShort) && <NeckStrip />}
       {edited && <EditorPanel key={edited.region.id} place={edited} tracks={trackCount} keys={editorKeys} />}
+      {naming && 'section' in naming && <RenameSection {...naming} onClose={() => setNaming(null)} />}
+      {naming && 'bar' in naming && (
+        <NewSection
+          {...naming}
+          onClose={() => setNaming(null)}
+          onAdded={({ id }) => {
+            setSelection({ section: id, notes: [] });
+            showSelected();
+          }}
+        />
+      )}
       {open?.sheet === 'sound' && <SoundSheet track={open.track} onClose={() => setOpen(null)} />}
       {open?.sheet === 'drummer' && (
         <DrummerSheet
@@ -351,26 +480,4 @@ function withGaps(gaps: readonly Patch[], from: number): string {
     return `#000 ${a}px, transparent ${a}px ${b}px, #000 ${b}px`;
   });
   return `linear-gradient(${stops.join(', ')})`;
-}
-
-function hintFor(isEmpty: boolean, maySong: boolean, host: string | null | undefined): string {
-  if (!maySong) return `You can change your own track. The rest belongs to ${host ?? 'the host'}.`;
-  return isEmpty ? '' : 'Tap a region to move, loop or edit it.';
-}
-
-/** A region on a track this guest may only look at. */
-function NotYours({ place: { track, region } }: { place: Place }) {
-  const studio = useStudio();
-  const player = usePlayerOn(track.id);
-  return (
-    <div className="action-bar">
-      <p className="action-what">
-        <b>{region.name}</b>
-        <small>{barsOf(region, studio.view.project.timeSig)}</small>
-      </p>
-      <p className="arrange-hint">
-        {player ? `This is ${player.name}'s track.` : `This track belongs to the song.`} You can look at it, but not change it.
-      </p>
-    </div>
-  );
 }

@@ -172,7 +172,12 @@ export class Studio {
       failed: () => this.#notify(NOT_SAVED),
     });
     this.#audio = new AudioHost(module, {
-      ready: () => this.#engineReady(),
+      ready: () => {
+        // It begins at bar 1, wherever the one before it was.
+        const { tick } = this.status;
+        this.#engineReady();
+        if (tick > 0) this.#update((session) => session.dispatch({ type: 'seek', tick }));
+      },
       tick: (events, status, _at, origin) => this.#engineTick(events, status, origin),
       lost: () => this.#engineLost(),
       change: (audio) => {

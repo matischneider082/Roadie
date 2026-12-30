@@ -129,14 +129,20 @@ export class Page {
       .then(() => this.tap('[data-look]'))
       .finally(() => this.evaluate(`document.querySelectorAll('[data-look]').forEach((one) => one.removeAttribute('data-look'))`));
   }
-  async key(key: string): Promise<void> {
-    const codes: Record<string, number> = { Backspace: 8, Enter: 13, Escape: 27, ArrowUp: 38, ArrowDown: 40 };
-    const text = key === 'Enter' ? '\r' : key.length === 1 ? key : undefined;
+  /** `held`: Shift or Ctrl, which go down first. */
+  async key(key: string, held?: 'shift' | 'ctrl'): Promise<void> {
+    const codes: Record<string, number> = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46 };
+    const text = key === 'Enter' ? '\r' : key.length === 1 && held !== 'ctrl' ? key : undefined;
     const code = /^\d$/.test(key) ? `Digit${key}` : key.length === 1 ? `Key${key.toUpperCase()}` : key;
-    const event = { key, code, windowsVirtualKeyCode: codes[key] ?? key.toUpperCase().charCodeAt(0) };
+    const modifiers = held === 'shift' ? 8 : held === 'ctrl' ? 2 : 0;
+    const event = { key, code, modifiers, windowsVirtualKeyCode: codes[key] ?? key.toUpperCase().charCodeAt(0) };
     await this.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', text, ...event });
     await this.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
     await this.rest();
+  }
+  /** Fingers going down, moving or lifting; `at` are those that touch now. */
+  async fingers(type: 'touchStart' | 'touchMove' | 'touchEnd', at: readonly (readonly [number, number])[]): Promise<void> {
+    await this.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
   }
   async type(text: string): Promise<void> {
     await this.send('Input.insertText', { text });

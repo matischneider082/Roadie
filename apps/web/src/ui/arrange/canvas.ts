@@ -126,3 +126,19 @@ export function drawBubble(ctx: CanvasRenderingContext2D, text: string, x: numbe
   ctx.textAlign = 'left';
   ctx.fillText(text, left + 12, y + 18);
 }
+
+/** A box that is being drawn to select what it touches, from one corner to the other. */
+export interface Marquee {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+export function drawMarquee(ctx: CanvasRenderingContext2D, { x0, y0, x1, y1 }: Marquee): void {
+  const box = [Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)] as const;
+  ctx.fillStyle = 'rgb(241 236 224 / 0.1)';
+  ctx.fillRect(...box);
+  ctx.strokeStyle = palette.ivory;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(...box);
+}

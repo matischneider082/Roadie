@@ -23,6 +23,17 @@ export const SHORTCUTS: readonly [keys: string, does: string][] = [
   ['Up, Down', 'Previous or next track'],
   ['N', 'Letters play notes, on or off'],
   ['Ctrl + S', 'Save a copy as a file'],
+  // In Arrange; see ArrangeView.tsx.
+  ['Left, Right', 'Arrange: select a block, and then move it'],
+  ['Shift + arrows', 'Arrange: select the next block as well'],
+  ['Ctrl + A', 'Arrange: select all blocks'],
+  ['Ctrl + C, Ctrl + X', 'Arrange: copy or cut what is selected'],
+  ['Ctrl + V', 'Arrange: paste at the bar the playhead is in'],
+  ['Ctrl + D', 'Arrange: duplicate what is selected'],
+  ['M', 'Arrange: name a new section'],
+  ['Delete', 'Arrange: delete the selected blocks'],
+  ['Enter', 'Arrange: open the notes of the selected block'],
+  ['Escape', 'Arrange: let go of what is selected'],
 ];
 
 /** The two rows of letters as piano keys, by place on the keyboard, whatever its language. */
@@ -40,7 +51,7 @@ export const TYPED_ID = PREVIEW_TOUCH - 0x1000;
 const TYPED_VELOCITY = 92;
 
 /** A control reached with the Tab key, which Enter should press. */
-const isKeyboardFocused = () => isKeyboardUser() && Boolean(document.activeElement?.matches('button'));
+export const isKeyboardFocused = () => isKeyboardUser() && Boolean(document.activeElement?.matches('button'));
 
 type Pressed = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>;
 
