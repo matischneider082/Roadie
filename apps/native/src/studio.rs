@@ -41,7 +41,7 @@ use ai::Ai;
 use eframe::egui;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use rh_model::*;
-use rh_session::Session;
+use rh_session::{Session, TrackNow};
 use std::{
     collections::VecDeque,
     path::{Path, PathBuf},
@@ -73,10 +73,14 @@ pub enum AudioState {
 
 /// An export under way. How long it takes is not known, so show that something is happening rather
 /// than how much is left.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Exporting {
     pub kind: ExportKind,
     pub since: Instant,
+    /// Which track, when each gets a file.
+    pub track: Option<TrackNow>,
+    /// The player has cancelled it, and it is clearing up.
+    pub stopping: bool,
 }
 
 pub struct Studio {
@@ -185,6 +189,8 @@ struct Disk {
     dialog_open: bool,
     exporting: Option<Exporting>,
     exported: Option<PathBuf>,
+    /// What there is to say about it besides its name.
+    about_exported: Option<String>,
 }
 
 #[derive(Default)]
@@ -789,14 +795,33 @@ impl Studio {
         self.export(ExportKind::Wav);
     }
 
+    /// Render every track that can be heard to a WAV file of its own, all in a new folder in the songs folder,
+    /// in the background.
+    pub fn export_tracks(&mut self) {
+        self.export(ExportKind::Tracks);
+    }
+
+    /// Give up the export of tracks. Nothing is left of it.
+    pub fn cancel_export(&mut self) {
+        self.disk.clerk.stop_export();
+        if let Some(exporting) = &mut self.disk.exporting {
+            exporting.stopping = true;
+        }
+    }
+
     /// The export under way, if any.
     pub fn exporting(&self) -> Option<&Exporting> {
         self.disk.exporting.as_ref()
     }
 
-    /// The file made by the latest export.
+    /// The file made by the latest export, or the folder with the tracks.
     pub fn exported_file(&self) -> Option<&Path> {
         self.disk.exported.as_deref()
+    }
+
+    /// How many tracks are in that folder, which were left out, and whether they had to be turned down.
+    pub fn about_exported(&self) -> Option<&str> {
+        self.disk.about_exported.as_deref()
     }
 
     /// Write own sounds to a file in the songs folder, to give to someone else; all of them when `ids` is
@@ -839,15 +864,17 @@ impl Studio {
         self.disk.exporting = Some(Exporting {
             kind,
             since: Instant::now(),
+            track: None,
+            stopping: false,
         });
         let stem = files::file_stem(&self.session.view().project.name);
-        self.disk.clerk.export(
-            kind,
-            self.session.to_json(),
-            self.session.settings_json(),
-            self.disk.places.songs.clone(),
-            stem,
-        );
+        let (song, settings) = (self.session.to_json(), self.session.settings_json());
+        let (folder, clerk) = (self.disk.places.songs.clone(), &mut self.disk.clerk);
+        match kind {
+            ExportKind::Midi => clerk.export_midi(song, settings, folder, stem),
+            ExportKind::Wav => clerk.export_wav(song, settings, folder, stem),
+            ExportKind::Tracks => clerk.export_tracks(song, settings, folder),
+        }
     }
 
     fn save_to(&mut self, path: PathBuf, replaces: Option<PathBuf>) {
@@ -887,20 +914,34 @@ impl Studio {
                 }
                 self.refresh_recent_songs();
             }
-            Reply::Exported { path, .. } => {
+            Reply::Exporting(track) => {
+                if let Some(exporting) = &mut self.disk.exporting {
+                    exporting.track = Some(track);
+                }
+            }
+            Reply::ExportStopped => {
+                self.disk.exporting = None;
+                self.notify("The export was cancelled. None of its files were kept.");
+            }
+            Reply::Exported { path, about } => {
                 self.disk.exporting = None;
                 let name = path
                     .file_name()
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned();
-                self.notify(format!("Exported \"{name}\" to your Roadie folder."));
+                let more = about
+                    .as_ref()
+                    .map_or(String::new(), |about| format!(" {about}"));
+                self.notify(format!("Exported \"{name}\" to your Roadie folder.{more}"));
                 self.disk.exported = Some(path);
+                self.disk.about_exported = about;
             }
             Reply::SoundsWritten(path) => {
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
                 self.notify(format!("Saved \"{name}\" in your Roadie folder."));
                 self.disk.exported = Some(path);
+                self.disk.about_exported = None;
             }
             Reply::Sounds(json) => {
                 self.disk.dialog_open = false;
@@ -1143,6 +1184,7 @@ impl Disk {
             dialog_open: false,
             exporting: None,
             exported: None,
+            about_exported: None,
         }
     }
 
@@ -1393,6 +1435,75 @@ mod tests {
         assert_eq!(b.songs(), ["Slow 2.mid", "Slow.mid"]);
         let first = b.studio().exported_file().unwrap().to_path_buf();
         assert!(std::fs::read(first).unwrap().starts_with(b"MThd"));
+    }
+
+    #[test]
+    fn an_empty_song_says_that_there_is_nothing_to_export() {
+        let mut b = Bench::new("export-nothing");
+        b.studio().new_song(Template::Empty);
+        for export in [Studio::export_wav, Studio::export_tracks] {
+            while b.studio().take_notice().is_some() {}
+            export(b.studio());
+            b.until("an answer", |s| s.exporting().is_none());
+            let notice = b.studio().take_notice();
+            assert_eq!(
+                notice.as_deref(),
+                Some("There is nothing in this song to export yet.")
+            );
+        }
+        assert!(b.songs().is_empty(), "{:?}", b.songs());
+        assert_eq!(b.studio().exported_file(), None);
+    }
+
+    #[test]
+    fn separate_tracks_can_be_cancelled_and_then_made() {
+        let mut b = Bench::new("export-tracks");
+        b.studio().new_song(Template::SlowSoul);
+        b.studio().export_tracks();
+        b.until("the first track", |s| {
+            s.exporting().is_some_and(|e| e.track.is_some())
+        });
+        let track = b.studio().exporting().unwrap().track.clone().unwrap();
+        assert!(track.words.starts_with("Track 1 of "), "{}", track.words);
+        while b.studio().take_notice().is_some() {}
+        b.studio().export_wav();
+        let notice = b.studio().take_notice().unwrap();
+        assert!(notice.starts_with("One export at a time."), "{notice}");
+        b.studio().cancel_export();
+        b.until("the end", |s| s.exporting().is_none());
+        let notice = b.studio().take_notice().unwrap();
+        assert!(notice.contains("cancelled"), "{notice}");
+        assert!(b.songs().is_empty(), "{:?}", b.songs());
+
+        // Whoever closes the program does not wait for it, and nothing is left behind either.
+        b.studio().export_tracks();
+        b.until("the first track", |s| {
+            s.exporting().is_some_and(|e| e.track.is_some())
+        });
+        b.close();
+        assert!(b.songs().is_empty(), "{:?}", b.songs());
+
+        b.restart();
+        b.studio().new_song(Template::SlowSoul);
+        let regions: Vec<_> = {
+            let tracks = &b.studio().view().project.tracks;
+            tracks
+                .iter()
+                .flat_map(|t| &t.regions)
+                .map(|r| r.id)
+                .collect()
+        };
+        for region in regions {
+            let len = PPQ;
+            b.studio().dispatch(Action::ResizeRegion { region, len });
+        }
+        b.studio().export_tracks();
+        b.until("the tracks", |s| s.exported_file().is_some());
+        assert_eq!(b.songs(), ["Slow soul tracks"]);
+        let about = b.studio().about_exported().unwrap().to_owned();
+        assert!(about.starts_with("Made "), "{about}");
+        let notice = b.studio().take_notice().unwrap();
+        assert!(notice.contains("Exported \"Slow soul tracks\" to your Roadie folder. Made "));
     }
 
     #[test]

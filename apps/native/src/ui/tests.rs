@@ -781,6 +781,77 @@ fn saving_first_keeps_the_old_song_on_disk() {
 }
 
 #[test]
+fn separate_tracks_are_counted_and_can_be_cancelled_by_key() {
+    let mut s = Stage::new("separate tracks");
+    // Where the least is to be had, the three cards still stand side by side.
+    s.screen = vec2(1180.0, 720.0);
+    let template = Template::SlowSoul;
+    s.studio().dispatch(Action::NewProject { template });
+    s.ui.state.sheet = Some(OpenSheet::Songs);
+    s.rest(20);
+    let cards = ["Audio (WAV)", "Notes (MIDI)", "Separate tracks"];
+    let cards = cards.map(|name| s.find(Role::Button, name));
+    assert!(cards.iter().all(|c| c.top() == cards[0].top()));
+    assert!(cards.windows(2).all(|c| c[0].right() <= c[1].left()));
+    let song = s.studio().view().project.clone();
+
+    s.tap(Role::Button, "Separate tracks");
+    let making = |s: &Stage, words: &str| {
+        let mut shown = s.controls.iter();
+        shown.any(|c| c.0 == Role::ProgressIndicator && c.1.starts_with(words))
+    };
+    let until = |s: &mut Stage, done: &dyn Fn(&mut Stage) -> bool| {
+        for _ in 0..5000 {
+            if done(s) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(4));
+            s.rest(1);
+        }
+        panic!("nothing came of it: {:?}", s.controls);
+    };
+    until(&mut s, &|s| making(s, "Track 1 of "));
+    let cancel = s.find(Role::Button, "Cancel");
+    assert!(cancel.width() >= 47.9 && cancel.height() >= 47.9);
+    // Closing the sheet and coming back changes nothing about it.
+    s.key(Modifiers::NONE, Key::Escape);
+    assert_eq!(s.ui.state.sheet, None);
+    s.ui.state.sheet = Some(OpenSheet::Songs);
+    s.rest(20);
+    assert!(making(&s, "Track "));
+    let on_cancel = |s: &Stage| {
+        let focused = s.ctx.memory(|m| m.focused());
+        let response = focused.and_then(|id| s.ctx.read_response(id));
+        response.is_some_and(|r| r.rect.center() == s.find(Role::Button, "Cancel").center())
+    };
+    for _ in 0..60 {
+        if on_cancel(&s) {
+            break;
+        }
+        s.key(Modifiers::NONE, Key::Tab);
+    }
+    assert!(on_cancel(&s), "Tab leads there");
+    s.key(Modifiers::NONE, Key::Enter);
+    until(&mut s, &|s| s.studio().exporting().is_none());
+    s.rest(2);
+    assert!(!s.has("Cancel") && !s.has("Show in folder"));
+    assert!(s.studio().view().project == song);
+
+    // What is finished behind a closed sheet is still there when it opens again.
+    let tracks = s.studio().view().project.tracks.clone();
+    for region in tracks.iter().flat_map(|t| &t.regions) {
+        let (region, len) = (region.id, PPQ);
+        s.studio().dispatch(Action::ResizeRegion { region, len });
+    }
+    s.tap(Role::Button, "Separate tracks");
+    s.key(Modifiers::NONE, Key::Escape);
+    until(&mut s, &|s| s.studio().exporting().is_none());
+    s.ui.state.sheet = Some(OpenSheet::Songs);
+    s.rest(20);
+    assert!(s.has("Show in folder"), "{:?}", s.controls);
+}
+
+#[test]
 fn everything_touchable_is_big_enough() {
     let mut s = Stage::new("sizes");
     let check = |s: &mut Stage, what: &str| {

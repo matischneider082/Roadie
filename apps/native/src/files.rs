@@ -20,7 +20,7 @@ use crate::{
 };
 use rh_ai::{provider::SchemaMode, Provider, Service};
 use rh_model::Action;
-use rh_session::{Session, MAX_FILE_BYTES};
+use rh_session::{Made, Session, TrackNow, MAX_FILE_BYTES, NOTHING_TO_EXPORT};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::{
     fs,
@@ -29,8 +29,9 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicU32, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
         mpsc::{self, Receiver, Sender},
+        Arc,
     },
     thread::{self, JoinHandle},
     time::{Duration, SystemTime},
@@ -131,41 +132,7 @@ impl Places {
 
 // ---------------------------------------------------------------- names
 
-/// Turn a song name into a file name every system accepts, without the extension.
-pub fn file_stem(name: &str) -> String {
-    const RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
-    let cleaned: String = name
-        .chars()
-        .map(|c| {
-            if c.is_control() || r#"<>:"/\|?*"#.contains(c) {
-                ' '
-            } else {
-                c
-            }
-        })
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    let short: String = cleaned.chars().take(80).collect();
-    let stem = short.trim_matches(|c| c == ' ' || c == '.');
-    let device = stem
-        .split('.')
-        .next()
-        .unwrap_or("")
-        .trim_end()
-        .to_ascii_uppercase();
-    let numbered = device.len() == 4
-        && (device.starts_with("COM") || device.starts_with("LPT"))
-        && device.ends_with(|c: char| c.is_ascii_digit());
-    if stem.is_empty() {
-        "Untitled".into()
-    } else if numbered || RESERVED.contains(&device.as_str()) {
-        format!("{stem} song")
-    } else {
-        stem.into()
-    }
-}
+pub use rh_session::file_stem;
 
 /// The part of a song's file name before `.roadie.json`.
 pub fn song_title(path: &Path) -> String {
@@ -206,10 +173,19 @@ pub fn with_song_extension(path: &Path) -> PathBuf {
 
 /// `folder/stem.ext`, or `folder/stem 2.ext` and so on when that is taken.
 pub fn free_path(folder: &Path, stem: &str, extension: &str) -> PathBuf {
+    free(folder, stem, &format!(".{extension}"))
+}
+
+/// The same for a folder.
+fn free_folder(folder: &Path, name: &str) -> PathBuf {
+    free(folder, name, "")
+}
+
+fn free(folder: &Path, stem: &str, ending: &str) -> PathBuf {
     (1..)
         .map(|n| match n {
-            1 => folder.join(format!("{stem}.{extension}")),
-            n => folder.join(format!("{stem} {n}.{extension}")),
+            1 => folder.join(format!("{stem}{ending}")),
+            n => folder.join(format!("{stem} {n}{ending}")),
         })
         .find(|p| !p.exists())
         .expect("there is always a free number")
@@ -828,15 +804,8 @@ pub fn recent_songs(places: &Places, settings: &Settings) -> Vec<RecentSong> {
 pub enum ExportKind {
     Midi,
     Wav,
-}
-
-impl ExportKind {
-    fn extension(self) -> &'static str {
-        match self {
-            Self::Midi => "mid",
-            Self::Wav => "wav",
-        }
-    }
+    /// A folder with a WAV file for each track.
+    Tracks,
 }
 
 /// What the [`Clerk`] reports back.
@@ -856,10 +825,15 @@ pub enum Reply {
         path: PathBuf,
         revision: u32,
     },
+    /// The export of tracks makes this one now.
+    Exporting(TrackNow),
+    /// `about` says more than the name of the file or the folder does.
     Exported {
-        kind: ExportKind,
         path: PathBuf,
+        about: Option<String>,
     },
+    /// By the player.
+    ExportStopped,
     ExportFailed(String),
     /// Text of a sound file that was picked in the dialog.
     Sounds(String),
@@ -905,12 +879,14 @@ pub struct Clerk {
     replies_tx: Sender<Reply>,
     replies: Receiver<Reply>,
     thread: Option<JoinHandle<()>>,
-    done: std::sync::Arc<dyn Fn() + Send + Sync>,
+    /// The latest export of tracks, and what stops it.
+    tracks: Option<(Arc<AtomicBool>, JoinHandle<()>)>,
+    done: Arc<dyn Fn() + Send + Sync>,
 }
 
 impl Clerk {
     pub fn start(done: impl Fn() + Send + Sync + 'static) -> Self {
-        let done: std::sync::Arc<dyn Fn() + Send + Sync> = std::sync::Arc::new(done);
+        let done: Arc<dyn Fn() + Send + Sync> = Arc::new(done);
         let (errands, inbox) = mpsc::channel();
         let (replies_tx, replies) = mpsc::channel();
         let (out, wake) = (replies_tx.clone(), done.clone());
@@ -938,6 +914,7 @@ impl Clerk {
             replies_tx,
             replies,
             thread: Some(thread),
+            tracks: None,
             done,
         }
     }
@@ -1022,35 +999,48 @@ impl Clerk {
         });
     }
 
-    /// Render a song and write it to a fresh file in `folder`. `settings` come from
+    /// Write the notes of a song to a fresh MIDI file in `folder`. `settings` come from
     /// `Session::settings_json`.
-    pub fn export(
-        &self,
-        kind: ExportKind,
-        song: String,
-        settings: String,
-        folder: PathBuf,
-        stem: String,
-    ) {
+    pub fn export_midi(&self, song: String, settings: String, folder: PathBuf, stem: String) {
         self.aside("export", move || {
-            let mut session = Session::new();
-            session.load_settings(&settings);
-            session.dispatch(Action::LoadProject { json: song });
-            let bytes = match kind {
-                ExportKind::Midi => session.export_midi(),
-                ExportKind::Wav => session.export_wav(WAV_RATE),
-            };
-            if bytes.is_empty() {
-                return Reply::ExportFailed(
-                    "There is nothing to export yet. Record or draw some notes first.".into(),
-                );
-            }
-            let path = free_path(&folder, &stem, kind.extension());
-            match write_atomic(&path, &bytes) {
-                Ok(()) => Reply::Exported { kind, path },
-                Err(e) => Reply::ExportFailed(explain("write", &path, &e)),
-            }
+            let bytes = reopened(song, &settings).export_midi();
+            write_export(&folder, &stem, "mid", &bytes)
         });
+    }
+
+    /// The same with a WAV file of the whole song.
+    pub fn export_wav(&self, song: String, settings: String, folder: PathBuf, stem: String) {
+        self.aside("export", move || {
+            let bytes = reopened(song, &settings).export_wav(WAV_RATE);
+            if bytes.is_empty() {
+                return Reply::ExportFailed(NOTHING_TO_EXPORT.into());
+            }
+            write_export(&folder, &stem, "wav", &bytes)
+        });
+    }
+
+    /// Render every track that can be heard to a WAV file of its own, all of them in a fresh folder in
+    /// `folder`. [`Reply::Exporting`] tells how far it is.
+    pub fn export_tracks(&mut self, song: String, settings: String, folder: PathBuf) {
+        let stop = Arc::new(AtomicBool::new(false));
+        let (out, wake, stopped) = (self.replies_tx.clone(), self.done.clone(), stop.clone());
+        let thread = self.aside("export", move || {
+            let report = |now| {
+                let _ = out.send(Reply::Exporting(now));
+                wake();
+            };
+            let keep_going = || !stopped.load(Ordering::Relaxed);
+            write_tracks(&reopened(song, &settings), &folder, report, keep_going)
+        });
+        self.tracks = thread.map(|thread| (stop, thread));
+    }
+
+    /// End the export of tracks. [`Reply::ExportStopped`] says when nothing is left of it, unless it was
+    /// finished first.
+    pub fn stop_export(&self) {
+        if let Some((stop, _)) = &self.tracks {
+            stop.store(true, Ordering::Relaxed);
+        }
     }
 
     fn send(&self, errand: Errand) {
@@ -1059,7 +1049,11 @@ impl Clerk {
         }
     }
 
-    fn aside(&self, name: &str, work: impl FnOnce() -> Reply + Send + 'static) {
+    fn aside(
+        &self,
+        name: &str,
+        work: impl FnOnce() -> Reply + Send + 'static,
+    ) -> Option<JoinHandle<()>> {
         let (out, wake) = (self.replies_tx.clone(), self.done.clone());
         let work = move || {
             let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))
@@ -1069,22 +1063,25 @@ impl Clerk {
             let _ = out.send(reply);
             wake();
         };
-        if thread::Builder::new()
-            .name(name.into())
-            .spawn(work)
-            .is_err()
-        {
+        let thread = thread::Builder::new().name(name.into()).spawn(work);
+        if thread.is_err() {
             let _ = self.replies_tx.send(Reply::Failed(
                 "The computer is too busy right now. Try again.".into(),
             ));
         }
+        thread.ok()
     }
 }
 
 impl Drop for Clerk {
-    /// Finishes everything already asked for.
+    /// Finishes everything already asked for, but for tracks, which would take minutes. They only get the time
+    /// to clear away what there is of them.
     fn drop(&mut self) {
         self.errands = None;
+        self.stop_export();
+        if let Some((_, thread)) = self.tracks.take() {
+            let _ = thread.join();
+        }
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -1136,6 +1133,124 @@ fn run(errand: Errand) -> Option<Reply> {
         }
         Errand::ListSongs { places, settings } => {
             Some(Reply::Recent(recent_songs(&places, &settings)))
+        }
+    }
+}
+
+// ---------------------------------------------------------------- exports
+
+/// The song that is open, in a session of its own.
+fn reopened(song: String, settings: &str) -> Session {
+    let mut session = Session::new();
+    session.load_settings(settings);
+    session.dispatch(Action::LoadProject { json: song });
+    session
+}
+
+fn write_export(folder: &Path, stem: &str, extension: &str, bytes: &[u8]) -> Reply {
+    let path = free_path(folder, stem, extension);
+    match write_atomic(&path, bytes) {
+        Ok(()) => Reply::Exported { path, about: None },
+        Err(e) => Reply::ExportFailed(explain("write", &path, &e)),
+    }
+}
+
+/// The files go into a folder under another name, which gets the right one when all of them are there. So what
+/// carries the name of the song is always complete.
+fn write_tracks(
+    session: &Session,
+    folder: &Path,
+    report: impl Fn(TrackNow),
+    keep_going: impl Fn() -> bool,
+) -> Reply {
+    let mut files = match session.track_files(WAV_RATE) {
+        Ok(files) => files,
+        Err(reason) => return Reply::ExportFailed(reason.into()),
+    };
+    let failed = |path: &Path, e| Reply::ExportFailed(explain("write", path, &e));
+    let unfinished = match Unfinished::new(folder) {
+        Ok(unfinished) => unfinished,
+        Err(e) => return failed(&folder.join(files.folder()), e),
+    };
+    let mut wav = vec![];
+    while let Some(now) = files.now() {
+        let path = unfinished.0.join(&now.file);
+        report(now);
+        let done = match files.make(&mut wav, &keep_going) {
+            Made::File => write_and_flush(&path, &wav),
+            Made::TooLoud => unfinished.empty(),
+            Made::Stopped => return Reply::ExportStopped,
+        };
+        if let Err(e) = done {
+            return failed(&path, e);
+        }
+    }
+    // Writing the last one takes a moment as well.
+    if !keep_going() {
+        return Reply::ExportStopped;
+    }
+    let path = free_folder(folder, files.folder());
+    match rename_patiently(&unfinished.0, &path) {
+        Ok(()) => Reply::Exported {
+            path,
+            about: Some(files.summary()),
+        },
+        Err(e) => failed(&path, e),
+    }
+}
+
+/// A folder that is gone with everything in it when this is dropped, unless it has been given another name.
+/// The full stop hides it on macOS and Linux.
+struct Unfinished(PathBuf);
+
+impl Unfinished {
+    const NAME: [&str; 2] = [".tracks-", ".tmp"];
+
+    fn new(inside: &Path) -> io::Result<Self> {
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        fs::create_dir_all(inside)?;
+        Self::sweep(inside);
+        let [start, end] = Self::NAME;
+        let (id, n) = (std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed));
+        let folder = inside.join(format!("{start}{id}-{n}{end}"));
+        fs::create_dir(&folder)?;
+        Ok(Self(folder))
+    }
+
+    /// What is left of an export when the power failed. Today's may be of another window that is still at it.
+    fn sweep(inside: &Path) {
+        const OLD: Duration = Duration::from_secs(24 * 3600);
+        let [start, end] = Self::NAME;
+        for entry in fs::read_dir(inside).into_iter().flatten().flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let ours = name.starts_with(start) && name.ends_with(end);
+            let info = entry.metadata().ok().filter(|m| ours && m.is_dir());
+            let changed = info.and_then(|m| m.modified().ok());
+            if changed.is_some_and(|t| t.elapsed().is_ok_and(|age| age > OLD)) {
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+
+    /// Throw away the files, but keep the folder.
+    fn empty(&self) -> io::Result<()> {
+        for entry in fs::read_dir(&self.0)? {
+            fs::remove_file(entry?.path())?;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for Unfinished {
+    fn drop(&mut self) {
+        let mut pause = Duration::from_millis(20);
+        // A virus scanner may still be looking at the last file.
+        while fs::remove_dir_all(&self.0).is_err()
+            && self.0.exists()
+            && pause < Duration::from_millis(400)
+        {
+            thread::sleep(pause);
+            pause *= 2;
         }
     }
 }
@@ -1196,26 +1311,6 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
-    }
-
-    #[test]
-    fn song_names_become_valid_file_names() {
-        for (name, stem) in [
-            ("Night drive", "Night drive"),
-            ("AC/DC: live?", "AC DC live"),
-            ("  spaced   out  ", "spaced out"),
-            ("...", "Untitled"),
-            ("", "Untitled"),
-            ("what...", "what"),
-            ("nul", "nul song"),
-            ("Con.fire", "Con.fire song"),
-            ("COM7", "COM7 song"),
-            ("Common", "Common"),
-            ("Été à Paris", "Été à Paris"),
-        ] {
-            assert_eq!(file_stem(name), stem, "for {name:?}");
-        }
-        assert_eq!(file_stem(&"é".repeat(300)).chars().count(), 80);
     }
 
     #[test]
@@ -1503,5 +1598,160 @@ mod tests {
             serde_json::from_slice(&settings.to_bytes().unwrap()).unwrap();
         assert_eq!(saved["ai"]["ideas"], 2);
         assert_eq!(saved["ai"]["futureAi"], "keep-valid");
+    }
+
+    /// One bar on two tracks, and two more tracks with nothing in them.
+    fn short_song() -> Session {
+        let mut session = Session::new();
+        let template = rh_model::Template::SlowSoul;
+        session.dispatch(Action::NewProject { template });
+        let regions = |s: &Session| -> Vec<u32> {
+            let tracks = s.view().project.tracks.iter();
+            tracks.flat_map(|t| &t.regions).map(|r| r.id).collect()
+        };
+        for (i, region) in regions(&session).into_iter().enumerate() {
+            session.dispatch(match i {
+                0 | 1 => Action::ResizeRegion {
+                    region,
+                    len: 4 * rh_model::PPQ,
+                },
+                _ => Action::DeleteRegion { region },
+            });
+        }
+        assert_eq!(regions(&session).len(), 2);
+        session
+    }
+
+    /// Everything in a folder, what is hidden as well.
+    fn inside(folder: &Path) -> Vec<String> {
+        let found = fs::read_dir(folder).into_iter().flatten().flatten();
+        let mut names: Vec<_> = found
+            .map(|f| f.file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn tracks_go_into_a_fresh_folder_that_is_complete() {
+        let dir = Scratch::new("tracks");
+        let session = short_song();
+        let names: Vec<String> = {
+            let files = session.track_files(WAV_RATE).unwrap();
+            files.names().map(str::to_owned).collect()
+        };
+        for folder in ["Slow soul tracks", "Slow soul tracks 2"] {
+            let told = std::cell::RefCell::new(vec![]);
+            let report = |now: TrackNow| {
+                assert!(!dir.0.join(folder).exists(), "not before it is complete");
+                told.borrow_mut().push(now.words);
+            };
+            match write_tracks(&session, &dir.0, report, || true) {
+                Reply::Exported { path, about } => {
+                    assert_eq!(path, dir.0.join(folder));
+                    let about = about.unwrap();
+                    assert!(about.starts_with("Made 2 audio files. Left out"), "{about}");
+                }
+                other => panic!("{other:?}"),
+            }
+            assert_eq!(inside(&dir.0.join(folder)), names);
+            let told = told.into_inner();
+            assert_eq!(told.len(), 2);
+            assert!(told[1].starts_with("Track 2 of 2: "), "{told:?}");
+        }
+        assert_eq!(inside(&dir.0), ["Slow soul tracks", "Slow soul tracks 2"]);
+        let first = fs::read(dir.0.join("Slow soul tracks").join(&names[0])).unwrap();
+        assert!(first.starts_with(b"RIFF"));
+    }
+
+    #[test]
+    fn a_set_that_is_too_loud_leaves_only_the_second_making_of_it() {
+        let dir = Scratch::new("loud tracks");
+        let mut session = short_song();
+        session.dispatch(Action::SetMaster { volume: 1.0 });
+        for track in session.view().project.tracks.clone() {
+            // All faders at the top, and a sound that is as loud as they come.
+            let mix = rh_model::Mix {
+                volume: 1.0,
+                ..track.mix
+            };
+            let mut patch = track.patch;
+            patch.gain_db = 24.0;
+            session.dispatch(Action::SetSound {
+                track: track.id,
+                patch,
+            });
+            session.dispatch(Action::SetMix {
+                track: track.id,
+                mix,
+            });
+        }
+        let notes = std::cell::Cell::new(0);
+        let report = |now: TrackNow| notes.set(notes.get() + usize::from(now.note.is_some()));
+        match write_tracks(&session, &dir.0, report, || true) {
+            Reply::Exported { path, about } => {
+                assert_eq!(inside(&path).len(), 2);
+                assert!(about.unwrap().contains("turned down"));
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(notes.get(), 2, "made again, and said so");
+    }
+
+    #[test]
+    fn nothing_is_left_of_an_export_that_did_not_get_to_the_end() {
+        let dir = Scratch::new("no tracks");
+        let session = short_song();
+        // Cancelled during the second track.
+        let second = std::cell::Cell::new(false);
+        let report = |now: TrackNow| second.set(now.number == 2);
+        let reply = write_tracks(&session, &dir.0, report, || !second.get());
+        assert!(matches!(reply, Reply::ExportStopped), "{reply:?}");
+        assert_eq!(inside(&dir.0), [""; 0]);
+
+        // Something is in the way of the second file.
+        let in_the_way = |now: TrackNow| {
+            let folder = &inside(&dir.0)[0];
+            assert!(folder.starts_with(".tracks-"), "{folder}");
+            if now.number == 2 {
+                fs::create_dir(dir.0.join(folder).join(now.file)).unwrap();
+            }
+        };
+        let reply = write_tracks(&session, &dir.0, in_the_way, || true);
+        let Reply::ExportFailed(message) = reply else {
+            panic!("{reply:?}");
+        };
+        assert!(message.starts_with("Could not write \"0"), "{message}");
+        assert_eq!(inside(&dir.0), [""; 0]);
+
+        // The program itself breaks down.
+        let crash = |now: TrackNow| assert_ne!(now.number, 2, "on purpose");
+        let work = || write_tracks(&session, &dir.0, crash, || true);
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).is_err());
+        assert_eq!(inside(&dir.0), [""; 0]);
+
+        // There is no folder to be had.
+        let file = dir.0.join("file");
+        fs::write(&file, "x").unwrap();
+        let reply = write_tracks(&session, &file, |_| {}, || true);
+        assert!(matches!(reply, Reply::ExportFailed(_)), "{reply:?}");
+    }
+
+    #[test]
+    fn only_old_leftovers_are_swept_away() {
+        let dir = Scratch::new("leftovers");
+        for name in [".tracks-1-0.tmp", ".tracks-2-0.tmp", "My tracks", ".tracks"] {
+            fs::create_dir(dir.0.join(name)).unwrap();
+        }
+        let old = SystemTime::now() - Duration::from_secs(2 * 24 * 3600);
+        for name in [".tracks-1-0.tmp", "My tracks", ".tracks"] {
+            let folder = fs::File::open(dir.0.join(name)).unwrap();
+            // Windows opens no folders this way, and then there is nothing old here.
+            if folder.set_modified(old).is_err() {
+                return;
+            }
+        }
+        drop(Unfinished::new(&dir.0).unwrap());
+        assert_eq!(inside(&dir.0), [".tracks", ".tracks-2-0.tmp", "My tracks"]);
     }
 }
