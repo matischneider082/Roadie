@@ -12,8 +12,11 @@ import { MobileFoot } from './MobileFoot';
 import { showPane, usePanes, type Pane } from './panes';
 import { follow, landing, meaning } from './swipe';
 
-/** A finger there plays, writes or drags. Sliders and knobs let go of a swipe by themselves, see `useSlide`. */
-const NOT_FOR_SWIPES = '.neck, .lanes, .editor, .fader.horizontal, .pedal-foot, .side-panel, input, textarea';
+/**
+ * A finger there plays, writes, drags or scrolls sideways. Sliders and knobs let go of a swipe by themselves, see
+ * `useSlide`.
+ */
+const NOT_FOR_SWIPES = '.neck, .lanes, .section-row, .editor, .fader.horizontal, .pedal-foot, .side-panel, input, textarea';
 /** As in the styles: how long a pedal takes to its place, and the gap between two. */
 const SETTLE_MS = 160;
 const GAP_PX = 4;

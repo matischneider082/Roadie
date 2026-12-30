@@ -52,6 +52,29 @@ const drawings = {
       <path d="M9 4.5h9A1.5 1.5 0 0 1 19.5 6v9" />
     </>
   ),
+  /** Two sheets, one behind the other. */
+  copy: (
+    <>
+      <path d="M9.5 3.5h6l4 4V15a1.5 1.5 0 0 1-1.5 1.5H9.5A1.5 1.5 0 0 1 8 15V5a1.5 1.5 0 0 1 1.5-1.5z" />
+      <path d="M15.5 3.5v4h4" />
+      <path d="M4.5 8v11A1.5 1.5 0 0 0 6 20.5h8.5" />
+    </>
+  ),
+  /** A board with a clip. */
+  paste: (
+    <>
+      <path d="M9 5H6.5A1.5 1.5 0 0 0 5 6.5v12A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-12A1.5 1.5 0 0 0 17.5 5H15" />
+      <rect x="9" y="3.5" width="6" height="3.5" rx="1" />
+      <path d="M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5" />
+    </>
+  ),
+  cut: (
+    <>
+      <circle cx="6" cy="6.5" r="2.5" />
+      <circle cx="6" cy="17.5" r="2.5" />
+      <path d="M8 8l12 9.5M8 16l12-9.5" />
+    </>
+  ),
   split: (
     <>
       <path d="M12 3v18" strokeDasharray="3 3" />

@@ -1,11 +1,27 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
-import { barBeat } from '../../core/music';
-import type { Quantize, Region, TimeSig } from '../../core/model';
-import { useJam, useStudio } from '../../core/react';
+import type { Chosen, ClipInfo, Quantize, Region, SectionSpan, TimeSig } from '../../core/model';
+import { useFrame, useJam, useStudio, useView } from '../../core/react';
 import { Button, Caret, Chooser, Fader, Icon, IconButton, Menu, type IconName, type MenuItem } from '../controls';
-import { TINY_QUERY, useMediaQuery } from '../mobile/viewport';
 import { setSelection, useSelection } from '../selection';
-import { deleteRegions, duplicateRegions, endOf, holds, muteRegions, splitAt, type Place } from './commands';
+import {
+  allOf,
+  barAt,
+  clipLands,
+  clipName,
+  copyChosen,
+  cutChosen,
+  deleteChosen,
+  deleteRegions,
+  duplicateChosen,
+  duplicateRegions,
+  endOf,
+  holds,
+  muteRegions,
+  pasteAt,
+  splitAt,
+  type Place,
+} from './commands';
+import { useIsCompact, useIsTiny } from './room';
 import {
   buildMidiRhythmApply,
   clampGrid,
@@ -16,9 +32,16 @@ import {
   type MidiRhythmState,
 } from './rhythm';
 
+interface Made {
+  /** Called once Paste or Duplicate have selected what they made, so that it can be brought into sight. */
+  onMade?: () => void;
+}
+
 /** What can be done to the selected region. "Tidy timing" and "Transpose" open in its place. */
-export function ActionBar({ place, onEdit }: { place: Place; onEdit: () => void }) {
+export function ActionBar({ place, onEdit, onMade }: { place: Place; onEdit: () => void } & Made) {
   const studio = useStudio();
+  const isGuest = useJam() !== null;
+  // There Duplicate stands in More, so that every action keeps its 48 px.
   const isTiny = useIsTiny();
   const [panel, setPanel] = useState<'tidy' | 'transpose' | null>(null);
   const { track, region } = place;
@@ -27,10 +50,12 @@ export function ActionBar({ place, onEdit }: { place: Place; onEdit: () => void 
   if (panel === 'tidy') return <TidyPanel key={region.id} trackId={track.id} region={region} onDone={() => setPanel(null)} />;
   if (panel === 'transpose') return <TransposePanel region={region} onDone={() => setPanel(null)} />;
 
-  const duplicate: MenuItem = { label: 'Duplicate', icon: 'duplicate', onSelect: () => duplicateRegions(studio, [place]) };
+  const what = allOf([place]);
+  const duplicate = duplicateItem(() => duplicateRegions(studio, [place]), onMade);
   const { grid } = region.quantize;
   const more = (): MenuItem[] => [
     ...(isTiny ? [duplicate] : []),
+    ...(isGuest ? [] : [cutItem(() => cutChosen(studio, what))]),
     {
       label: 'Split at playhead',
       icon: 'split',
@@ -65,6 +90,8 @@ export function ActionBar({ place, onEdit }: { place: Place; onEdit: () => void 
       <Action cell="edit" icon="pencil" onClick={onEdit}>
         Edit
       </Action>
+      <CopyAction what={what} />
+      <PasteAction onMade={onMade} />
       {!isTiny && (
         <Action cell="duplicate" icon="duplicate" onClick={duplicate.onSelect}>
           Duplicate
@@ -82,15 +109,22 @@ export function ActionBar({ place, onEdit }: { place: Place; onEdit: () => void 
 }
 
 /** What can be done to several regions together. */
-export function GroupBar({ places }: { places: readonly Place[] }) {
+export function GroupBar({ places, onMade }: { places: readonly Place[] } & Made) {
   const studio = useStudio();
   const isTiny = useIsTiny();
-  const duplicate: MenuItem = { label: 'Duplicate', icon: 'duplicate', onSelect: () => duplicateRegions(studio, places) };
+  const what = allOf(places);
+  const duplicate = duplicateItem(() => duplicateRegions(studio, places), onMade);
   const isMuted = places.every(({ region }) => region.muted);
-  const more = () => [...(isTiny ? [duplicate] : []), muteItem(isMuted, () => muteRegions(studio, places))];
+  const more = () => [
+    ...(isTiny ? [duplicate] : []),
+    cutItem(() => cutChosen(studio, what)),
+    muteItem(isMuted, () => muteRegions(studio, places)),
+  ];
   const title = `${places.length} blocks`;
   return (
-    <Actions label={title} title={title} detail={barsOf(places.map(({ region }) => region), studio.view.project.timeSig)} several>
+    <Actions label={title} title={title} detail={barsOf(places.map(({ region }) => region), studio.view.project.timeSig)}>
+      <CopyAction what={what} />
+      <PasteAction onMade={onMade} />
       {!isTiny && (
         <Action cell="duplicate" icon="duplicate" onClick={duplicate.onSelect}>
           Duplicate
@@ -107,18 +141,61 @@ export function GroupBar({ places }: { places: readonly Place[] }) {
   );
 }
 
+/** What can be done to a section. All of it but Copy moves the rest of the song, which is said before the tap. */
+export function SectionBar({ span, onRename, onMade }: { span: SectionSpan; onRename: (button: HTMLElement) => void } & Made) {
+  const studio = useStudio();
+  const isTiny = useIsTiny();
+  const what: Chosen = { type: 'section', id: span.id };
+  const duplicate = duplicateItem(() => duplicateChosen(studio, what), onMade);
+  const more = () => [
+    ...(isTiny ? [{ ...duplicate, detail: LATER }] : []),
+    { ...cutItem(() => cutChosen(studio, what)), detail: EARLIER },
+  ];
+  return (
+    <Actions label={`Section ${span.name}`} title={span.name} detail={barsFrom(span.start, span.end, studio.view.project.timeSig)}>
+      <Action cell="edit" icon="pencil" aria-haspopup="dialog" onClick={onRename}>
+        Rename
+      </Action>
+      <CopyAction what={what} />
+      <PasteAction onMade={onMade} />
+      {!isTiny && (
+        <Action cell="duplicate" icon="duplicate" aria-label={`Duplicate. ${LATER}`} onClick={duplicate.onSelect}>
+          Duplicate
+        </Action>
+      )}
+      <SelectAction />
+      <MenuAction cell="more" icon="more" label={`More for ${span.name}`} items={more}>
+        More
+      </MenuAction>
+      <Action cell="delete" icon="trash" className="danger" aria-label={`Delete. ${EARLIER}`} onClick={() => deleteChosen(studio, what)}>
+        Delete
+      </Action>
+    </Actions>
+  );
+}
+
+const LATER = 'Moves the rest of the song later';
+const EARLIER = 'Moves the rest of the song earlier';
+
+const duplicateItem = (duplicate: () => void, onMade?: () => void): MenuItem => ({
+  label: 'Duplicate',
+  icon: 'duplicate',
+  onSelect: () => {
+    duplicate();
+    onMade?.();
+  },
+});
+const cutItem = (onSelect: () => void): MenuItem => ({ label: 'Cut', icon: 'cut', onSelect });
 const muteItem = (isMuted: boolean, onSelect: () => void): MenuItem => ({ label: isMuted ? 'Unmute' : 'Mute', icon: 'mute', onSelect });
 
-/** There Duplicate stands in More, so that every action keeps its 48 px. */
-const tiny = globalThis.matchMedia?.(TINY_QUERY) ?? null;
-export const useIsTiny = (): boolean => useMediaQuery(tiny);
-
-/** From the first bar that any of them is in to the last. */
-export function barsOf(regions: readonly Region[], sig: TimeSig): string {
-  const from = barBeat(Math.min(...regions.map(({ start }) => start)), sig).bar;
-  const to = barBeat(Math.max(...regions.map(endOf)) - 1, sig).bar;
+/** From the bar in which something begins to the one in which it ends. */
+export function barsFrom(start: number, end: number, sig: TimeSig): string {
+  const [from, to] = [barAt(start, sig), barAt(end - 1, sig)];
   return from === to ? `Bar ${from}` : `Bars ${from} to ${to}`;
 }
+/** From the first bar that any of them is in to the last. */
+export const barsOf = (regions: readonly Region[], sig: TimeSig): string =>
+  barsFrom(Math.min(...regions.map(({ start }) => start)), Math.max(...regions.map(endOf)), sig);
 
 /**
  * The places of the line at the foot. They are always in this order, and in a narrow window each stays where it is when
@@ -130,15 +207,13 @@ interface ActionsProps {
   label: string;
   title: string;
   detail: string;
-  several?: boolean;
   children: ReactNode;
 }
 
 /** What is selected, and what can be done with it. */
-function Actions({ label, title, detail, several, children }: ActionsProps) {
-  const isGuest = useJam() !== null;
+function Actions({ label, title, detail, children }: ActionsProps) {
   return (
-    <div className="action-bar" role="toolbar" aria-label={label} data-cells={isGuest ? 'guest' : 'own'} data-several={several}>
+    <div className="action-bar" role="toolbar" aria-label={label} {...useCells()}>
       <p className="action-what">
         <b>{title}</b>
         <small>{detail}</small>
@@ -148,9 +223,16 @@ function Actions({ label, title, detail, several, children }: ActionsProps) {
   );
 }
 
+/** Which places the line has, for the styles: guests have fewer, and Paste needs a line of its own words. */
+export function useCells() {
+  const isGuest = useJam() !== null;
+  const hasClip = useView((view) => view.clip !== null);
+  return { 'data-cells': isGuest ? 'guest' : 'own', 'data-clip': hasClip || undefined };
+}
+
 interface ActionProps {
   icon: IconName;
-  onClick: () => void;
+  onClick: (button: HTMLButtonElement) => void;
   /** Its place in the line, if that has places. */
   cell?: Cell;
   /** Something opens next to it, or in the place of this line. */
@@ -166,6 +248,8 @@ interface ActionProps {
   title?: string;
   /** Read aloud, where the word alone says too little. */
   'aria-label'?: string;
+  'aria-description'?: string;
+  'aria-haspopup'?: 'dialog';
   className?: string;
   ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
@@ -178,12 +262,12 @@ export function Action({ icon, onClick, cell, opens, isOpen, on, isSwitch, dim, 
       {...rest}
       className={`action ${className}`}
       style={cell && { gridArea: cell }}
-      aria-haspopup={isOpen === undefined ? undefined : 'menu'}
+      aria-haspopup={isOpen === undefined ? rest['aria-haspopup'] : 'menu'}
       aria-expanded={isOpen}
       aria-pressed={isSwitch ? Boolean(on) : undefined}
       data-on={on || undefined}
       data-dim={dim || undefined}
-      onClick={onClick}
+      onClick={(event) => onClick(event.currentTarget)}
     >
       <Icon name={icon} size={22} />
       <span>{children}</span>
@@ -202,6 +286,64 @@ export function SelectAction() {
       Select
     </Action>
   );
+}
+
+/** Guests do not copy: what they see of the song is the host's. */
+function CopyAction({ what }: { what: Chosen }) {
+  const studio = useStudio();
+  const isGuest = useJam() !== null;
+  if (isGuest) return null;
+  return (
+    <Action cell="copy" icon="copy" onClick={() => copyChosen(studio, what)}>
+      Copy
+    </Action>
+  );
+}
+
+/** There once something was copied. */
+export function PasteAction({ onMade }: Made) {
+  const clip = useView((view) => view.clip);
+  return clip && <Paste clip={clip} onMade={onMade} />;
+}
+
+/** Where it goes is on the button, and beside it what it does to the rest of the song. */
+function Paste({ clip, onMade }: { clip: ClipInfo } & Made) {
+  const studio = useStudio();
+  const isCompact = useIsCompact();
+  const bar = usePlayheadBar();
+  const where = `Paste at bar ${bar}`;
+  const [name, lands] = [clipName(clip), clipLands(clip)];
+  const paste = () => {
+    // The bar that is written there, even if the song has played on since.
+    pasteAt(studio, bar);
+    onMade?.();
+  };
+  return (
+    <>
+      <Action cell="paste" icon="paste" aria-label={where} aria-description={`${name}, ${lands}`} onClick={paste}>
+        {isCompact ? 'Paste' : where}
+      </Action>
+      <p className="paste-line" aria-hidden="true">
+        {isCompact && `${where}: `}
+        <span>
+          <span>{name}</span>
+          {`, ${lands}`}
+        </span>
+      </p>
+    </>
+  );
+}
+
+/** Goes along with the playhead, and draws again only when that is in another bar. */
+function usePlayheadBar(): number {
+  const studio = useStudio();
+  const sig = useView((view) => view.project.timeSig);
+  const [bar, setBar] = useState(() => barAt(studio.playheadTick(), sig));
+  useFrame((_, playhead) => {
+    const now = barAt(playhead, sig);
+    if (now !== bar) setBar(now);
+  });
+  return bar;
 }
 
 interface MenuActionProps extends Pick<ActionProps, 'icon' | 'cell' | 'on'> {

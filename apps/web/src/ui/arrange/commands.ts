@@ -1,7 +1,8 @@
-/** What the action bar, the keyboard and the note editor can do to regions. Each call is one undo step. */
-import { barTicks, beatTicks } from '../../core/music';
-import type { Action, Chosen, Project, Region, SessionView, Track } from '../../core/model';
-import { getSelection, setSelection } from '../selection';
+/** What the action bar, the keyboard and the note editor can do to regions and sections. Each call is one undo step. */
+import { barBeat, barTicks, beatTicks } from '../../core/music';
+import type { Action, Chosen, ClipInfo, Project, Region, SectionSpan, SessionView, TimeSig, Track } from '../../core/model';
+import { shallowEqual } from '../../core/select';
+import { getSelection, setSelection, type Selection } from '../selection';
 import { snap } from './axis';
 
 /** The part of `Studio` that editing needs, so that tests can do without a browser. */
@@ -36,14 +37,38 @@ export const samePlaces = (a: readonly Place[], b: readonly Place[]): boolean =>
   a.length === b.length && a.every(({ track, region }, i) => track === b[i]!.track && region === b[i]!.region);
 
 const idsOf = (places: readonly Place[]): number[] => places.map(({ region }) => region.id);
-const allOf = (places: readonly Place[]): Chosen => ({ type: 'regions', ids: idsOf(places) });
+export const allOf = (places: readonly Place[]): Chosen => ({ type: 'regions', ids: idsOf(places) });
 export const onOneTrack = (places: readonly Place[]): boolean => places.every(({ track }) => track.id === places[0]!.track.id);
 
-/** What Undo took away is no longer selected. Its id may soon belong to another region. */
-export function forgetGone(project: Project): void {
-  const { regions } = getSelection();
-  const there = new Set(findRegions(project, regions).map(({ region }) => region.id));
+// ---------------------------------------------------------------- sections
+
+/** Those that go by a name. The others only say that no section goes on there. */
+export const namedSections = ({ sections }: Pick<SessionView, 'sections'>): SectionSpan[] =>
+  sections.filter(({ name }) => name !== '');
+
+/** For `useView`: the same names over the same bars. */
+export const sameSections = (a: readonly SectionSpan[], b: readonly SectionSpan[]): boolean =>
+  a.length === b.length && a.every((span, i) => shallowEqual(span, b[i]));
+
+export const findSection = (view: Pick<SessionView, 'sections'>, id: number | null): SectionSpan | null =>
+  id === null ? null : (namedSections(view).find((span) => span.id === id) ?? null);
+
+type Things = Pick<SessionView, 'project' | 'sections'>;
+
+/** What is selected, as the actions want it, or null when nothing is. */
+export function chosenIn(view: Things, { regions, section }: Pick<Selection, 'regions' | 'section'>): Chosen | null {
+  const span = findSection(view, section);
+  if (span) return { type: 'section', id: span.id };
+  const places = findRegions(view.project, regions);
+  return places.length > 0 ? allOf(places) : null;
+}
+
+/** What Undo took away is no longer selected. Its id may soon belong to something else. */
+export function forgetGone(view: Things): void {
+  const { regions, section } = getSelection();
+  const there = new Set(findRegions(view.project, regions).map(({ region }) => region.id));
   if (there.size < regions.length) setSelection({ regions: regions.filter((id) => there.has(id)) });
+  if (section !== null && !findSection(view, section)) setSelection({ section: null });
 }
 
 export const endOf = (region: Region): number => region.start + region.len;
@@ -61,8 +86,12 @@ export function deleteRegions(host: Host, places: readonly Place[]): void {
   const [first] = places;
   if (!first) return;
   if (places.length === 1) return deleteRegion(host, first.region);
-  host.dispatch({ type: 'delete', what: allOf(places) });
-  forgetGone(host.view.project);
+  deleteChosen(host, allOf(places));
+}
+
+export function deleteChosen(host: Host, what: Chosen): void {
+  host.dispatch({ type: 'delete', what });
+  forgetGone(host.view);
 }
 
 /** Selects the copies, as with one. */
@@ -70,10 +99,43 @@ export function duplicateRegions(host: Host, places: readonly Place[]): void {
   const [first] = places;
   if (!first) return;
   if (places.length === 1) return duplicateRegion(host, first);
-  host.dispatch({ type: 'duplicate', what: allOf(places) });
-  const { made } = host.view;
-  if (made?.type === 'regions') setSelection({ regions: made.ids, notes: [] });
+  duplicateChosen(host, allOf(places));
 }
+
+export const duplicateChosen = (host: Host, what: Chosen): void => selectMade(host, { type: 'duplicate', what });
+
+/** Does something that puts something new into the song, and selects that. A refusal leaves all as it was. */
+function selectMade(host: Host, action: Action): void {
+  const { revision } = host.view;
+  host.dispatch(action);
+  const { made } = host.view;
+  if (!made || host.view.revision === revision) return;
+  setSelection(made.type === 'section' ? { section: made.id, notes: [] } : { regions: made.ids, notes: [] });
+}
+
+// ---------------------------------------------------------------- copy and paste
+
+export const copyChosen = (host: Host, what: Chosen): void => host.dispatch({ type: 'copy', what });
+
+export function cutChosen(host: Host, what: Chosen): void {
+  host.dispatch({ type: 'cut', what });
+  forgetGone(host.view);
+}
+
+/** The bar that a place in the song is in, counted from 1. A hair before a bar line is on it, as the core rounds. */
+export const barAt = (tick: number, sig: TimeSig): number => barBeat(Math.round(tick), sig).bar;
+export const startOfBar = (bar: number, sig: TimeSig): number => (bar - 1) * barTicks(sig);
+
+export const pasteAt = (host: Host, bar: number): void =>
+  selectMade(host, { type: 'paste', at: startOfBar(bar, host.view.project.timeSig) });
+
+/** What was copied. */
+export const clipName = ({ name, section, regions }: ClipInfo): string =>
+  section ? name || 'Section' : regions === 1 ? name || '1 block' : `${regions} blocks`;
+
+/** What pasting does to the rest of the song. */
+export const clipLands = ({ section, regions }: ClipInfo): string =>
+  section ? 'moves the rest later' : regions === 1 ? 'replaces what is there' : 'replace what is there';
 
 /** Several become alike: all muted, or all heard if they were all muted. */
 export function muteRegions(host: Host, places: readonly Place[]): void {
@@ -87,7 +149,9 @@ export function muteRegions(host: Host, places: readonly Place[]): void {
 /** Selects the copy, so that doing it again goes on from there. */
 export function duplicateRegion(host: Host, { track, region }: Place): void {
   const before = new Set(track.regions.map((r) => r.id));
-  host.dispatch({ type: 'duplicateRegion', region: region.id });
+  selectMade(host, { type: 'duplicateRegion', region: region.id });
+  if (host.view.made) return;
+  // In somebody else's song nobody says what was made.
   const after = host.view.project.tracks.find((t) => t.id === track.id);
   const copy = after?.regions.find((r) => r.start === endOf(region) && !before.has(r.id));
   if (copy) setSelection({ region: copy.id, notes: [] });

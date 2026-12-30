@@ -357,7 +357,7 @@ describe('what is done with several', () => {
     const copy = desk.id(1, 4);
     setSelection({ regions: [...both(), copy] });
     desk.session.dispatch({ type: 'undo' });
-    forgetGone(desk.session.view.project);
+    forgetGone(desk.session.view);
     expect(chosen()).toEqual(both());
   });
 });

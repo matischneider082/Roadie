@@ -4,10 +4,10 @@
  */
 import { barTicks, beatTicks } from '../../core/music';
 import type { Cycle, EngineStatus, Project, Region, SessionView } from '../../core/model';
-import { getSelection, setSelection } from '../selection';
+import { getSelection, setSelection, type Selection } from '../selection';
 import { clamp, fitRange, gridAt, lengthName, placeName, snap, snapTo, tickAt, xOf, zoomAround, type TimeAxis } from './axis';
 import type { Painter } from './canvas';
-import { endOf, findRegion, findRegions, moveTo, onOneTrack, roomAt, songEnd, type Host, type Place } from './commands';
+import { chosenIn, endOf, findRegion, findRegions, findSection, moveTo, onOneTrack, roomAt, songEnd, type Host, type Place } from './commands';
 import { CYCLE_H, drawSounding, drawTimeline, laneTop, LINE_H, ROW_H, rowHeight, TOP_H, type Carried, type Lifted, type Patch, type Scene } from './drawTimeline';
 import type { GestureHandlers, Point2, PointerKind, Press } from './gestures';
 import { Glide } from './glide';
@@ -97,7 +97,7 @@ export class Timeline implements Painter, GestureHandlers {
   #song: string;
   #lastTap = { region: -1, at: 0 };
   #stale = true;
-  #drawn: { view: SessionView | null; regions: readonly number[]; selecting: boolean } = { view: null, regions: [], selecting: false };
+  #drawn: Pick<Selection, 'regions' | 'section' | 'selecting'> & { view: SessionView | null } = { view: null, regions: [], section: null, selecting: false };
   #end = { project: null as Project | null, tick: 0 };
   #names: readonly Patch[] = [];
   #gaps: readonly Patch[] = [];
@@ -202,6 +202,17 @@ export class Timeline implements Painter, GestureHandlers {
     else if (left > this.width - EDGE_PX) this.time.easeBy(left - this.width / 3, now);
   }
 
+  /** The same for whatever is selected. Of a section the beginning matters more than the end. */
+  revealSelected(): void {
+    const { regions, section } = getSelection();
+    const span = findSection(this.host.view, section);
+    if (!span) return regions[0] === undefined ? undefined : this.reveal(regions[0]);
+    const left = xOf(this.axis, span.start);
+    const beyond = Math.max(0, xOf(this.axis, span.end) - (this.width - EDGE_PX));
+    const by = left < 0 ? left - EDGE_PX : Math.max(0, Math.min(beyond, left - EDGE_PX));
+    if (by !== 0) this.time.easeBy(by, performance.now());
+  }
+
   catchPlayhead(): void {
     this.time.following = true;
     this.time.pageTo(this.#playhead, performance.now());
@@ -249,7 +260,7 @@ export class Timeline implements Painter, GestureHandlers {
     if (this.time.frame(this.#playhead, rolling, Boolean(this.#drag ?? this.#pinch), now, dt)) this.#stale = true;
     if (this.#glideY.active) this.#setScrollY(this.#glideY.step(this.scrollY, now, dt));
     if (this.#drag && this.#drag.kind !== 'pan') this.#scrollAtEdges(dt);
-    const { regions, selecting } = getSelection();
+    const { regions, section, selecting } = getSelection();
 
     this.#showPlayhead(status.state === 'recording');
     this.#light(rolling);
@@ -261,6 +272,7 @@ export class Timeline implements Painter, GestureHandlers {
       view.recording !== this.#drawn.view?.recording ||
       view.armed !== this.#drawn.view.armed ||
       regions !== this.#drawn.regions ||
+      section !== this.#drawn.section ||
       selecting !== this.#drawn.selecting
     );
   }
@@ -317,9 +329,9 @@ export class Timeline implements Painter, GestureHandlers {
   draw(ctx: CanvasRenderingContext2D): void {
     const { view } = this.host;
     const { project } = view;
-    const { regions, selecting } = getSelection();
+    const { regions, section, selecting } = getSelection();
     this.#stale = false;
-    this.#drawn = { view, regions, selecting };
+    this.#drawn = { view, regions, section, selecting };
     const drag = this.#drag;
     const alone = this.#alone();
     const cycling = drag?.kind === 'cycle' || drag?.kind === 'sweep' ? drag.next : null;
@@ -334,6 +346,7 @@ export class Timeline implements Painter, GestureHandlers {
       cycle: cycling ?? project.cycle,
       armed: view.armed,
       selected: new Set(regions),
+      section: findSection(view, section),
       hasGrips: this.#allows(alone?.track.id),
       lifted: drag?.kind === 'move' ? this.#lifted(drag) : [],
       box: drag?.kind === 'box' ? { x0: xOf(this.axis, drag.from.tick), y0: drag.from.y - this.scrollY, x1: this.#finger.x, y1: this.#finger.y } : null,
@@ -475,7 +488,7 @@ export class Timeline implements Painter, GestureHandlers {
       this.addRegion(offer.track, offer.start, offer.len);
       return;
     }
-    const hadSome = findRegions(this.project, getSelection().regions).length > 0;
+    const hadSome = chosenIn(this.host.view, getSelection()) !== null;
     this.#select(null);
     const isFree = track && this.#allows(track.id) && tick >= 0 && !hadSome && !this.host.view.recording;
     const room = isFree ? roomAt(track, tick, this.project) : null;

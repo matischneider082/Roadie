@@ -49,6 +49,8 @@ export interface Scene {
   cycle: Cycle;
   armed: number | null;
   selected: ReadonlySet<number>;
+  /** The section that is selected: its bars are lit on every track. */
+  section: { start: number; end: number } | null;
   /** Only one that can be changed alone gets grips. */
   hasGrips: boolean;
   /** The regions that are being dragged are drawn a second time, under the finger. */
@@ -138,6 +140,7 @@ export function drawTimeline(ctx: CanvasRenderingContext2D, scene: Scene): Drawn
   if (tracks[carried]) {
     drawLane(tracks[carried], carried);
   }
+  if (scene.section) drawSection(ctx, scene, scene.section);
   ctx.globalAlpha = 0.9;
   for (const { region, drums, x, y } of scene.lifted) {
     // One under a finger stays in sight; of several, those above scroll away with their tracks.
@@ -152,6 +155,19 @@ export function drawTimeline(ctx: CanvasRenderingContext2D, scene: Scene): Drawn
   if (scene.bubble) drawBubble(ctx, scene.bubble.text, scene.bubble.x, scene.bubble.y, width);
   cards.end();
   return { unfinished: cards.unfinished, names };
+}
+
+/** A slice of time, so a region that goes on past it is lit only as far as the section goes. */
+function drawSection(ctx: CanvasRenderingContext2D, { axis, width, height }: Scene, { start, end }: { start: number; end: number }): void {
+  const left = Math.max(-20, xOf(axis, start));
+  const right = Math.min(width + 20, xOf(axis, end));
+  if (right <= left) return;
+  ctx.fillStyle = palette.ivory;
+  // Weak enough for the notes to keep their colours.
+  ctx.globalAlpha = 0.11;
+  ctx.fillRect(left, TOP_H, right - left, height - TOP_H);
+  ctx.globalAlpha = 1;
+  for (const x of [left, right - 1.5]) ctx.fillRect(x, TOP_H, 1.5, height - TOP_H);
 }
 
 function drawGrid(ctx: CanvasRenderingContext2D, { axis, width, sig }: Scene, bottom: number): void {
