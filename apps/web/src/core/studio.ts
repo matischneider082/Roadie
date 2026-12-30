@@ -470,7 +470,11 @@ export class Studio {
         'error' in reply ? null : gather(reply),
       );
     } catch (error) {
-      if (error instanceof Refused) throw error;
+      if (error instanceof Refused) {
+        // After minutes of work the sheet may be closed.
+        if (making) this.#notify(error.message);
+        throw error;
+      }
       console.error('Exporting tracks failed', error);
       const what = (making as TrackNow | null)?.file;
       const message = `${what ? `"${what}"` : 'The tracks'} could not be made, so nothing was saved.`;
@@ -488,10 +492,13 @@ export class Studio {
     this.#stopExport?.();
   }
 
-  /** Let a worker render until `take` has made something of its replies. Null after `cancelExport`. */
+  /**
+   * Let a worker render until `take` has made something of its replies, at once or a little later. Null after
+   * `cancelExport`.
+   */
   async #export<Reply extends object, Result>(
     exporting: Exporting,
-    take: (reply: Reply) => Result | null,
+    take: (reply: Reply) => Result | null | Promise<Result | null>,
   ): Promise<Result | null> {
     if (this.view.project.tracks.every((track) => track.regions.length === 0)) throw new Refused(NOTHING_TO_EXPORT);
     if (this.exporting) throw new Refused(ONE_EXPORT);
@@ -510,8 +517,7 @@ export class Studio {
         worker.onmessage = ({ data }: MessageEvent<Reply | { error: string }>) => {
           try {
             if ('error' in data) throw new Error(data.error);
-            const result = take(data);
-            if (result !== null) resolve(result);
+            Promise.resolve(take(data)).then((result) => result !== null && resolve(result), reject);
           } catch (error) {
             reject(error);
           }

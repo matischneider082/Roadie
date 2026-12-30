@@ -3,6 +3,9 @@
  *
  *     SessionCore --one WAV at a time--> worker --> page, which keeps it as a blob --> one ZIP
  *
+ * Where the browser has no room for another blob it says nothing, and the download would break off. So each is
+ * read back.
+ *
  * Which tracks there are, their names and how loud they may be is all decided by the core
  * (`crates/rh-session/src/track_files.rs`). It may find late that one is too loud. Then what was made is thrown
  * away and everything is made again.
@@ -47,6 +50,9 @@ export function* makeTracks(session: SessionCore, sampleRate: number): Generator
   yield { finished: { folder: begun.folder, summary: session.trackSummary() } };
 }
 
+const NO_ROOM =
+  'This browser has no room for that much audio, so nothing was saved. If this is a private window, use a normal one. Otherwise mute some tracks, or use the desktop app.';
+
 export interface TracksZip {
   name: string;
   zip: Blob;
@@ -54,18 +60,35 @@ export interface TracksZip {
   summary: string;
 }
 
-/** Takes the news in order. Returns the archive with the last one. */
-export function gatherTracks(told: (now: TrackNow) => void): (news: TrackNews) => TracksZip | null {
+/** Takes the news in order. The archive comes of the last one. */
+export function gatherTracks(told: (now: TrackNow) => void): (news: TrackNews) => TracksZip | null | Promise<TracksZip | null> {
   let files: ZipFile[] = [];
   return (news) => {
     if ('refused' in news) throw new Refused(news.refused);
     if ('now' in news) told(news.now);
     else if ('startAgain' in news) files = [];
-    else if ('file' in news) files.push({ name: news.file.name, crc: news.file.crc, data: new Blob([news.file.wav]) });
-    else return { name: `${news.finished.folder}.zip`, zip: zip(files), summary: news.finished.summary };
+    else if ('file' in news) {
+      const { name, crc, wav } = news.file;
+      const data = new Blob([wav]);
+      files.push({ name, crc, data });
+      return readBack(data).then(() => null);
+    } else {
+      const made = { name: `${news.finished.folder}.zip`, zip: zip(files), summary: news.finished.summary };
+      return readBack(made.zip).then(() => made);
+    }
     return null;
   };
 }
 
-/** The song is the reason, and the message says so to the player. */
+/** Rejects if the browser did not keep it. Then not one byte can be read, so a few are enough to know. */
+async function readBack(data: Blob): Promise<void> {
+  try {
+    await data.slice(-4).arrayBuffer();
+  } catch (error) {
+    console.error('A blob was not kept', error);
+    throw new Refused(NO_ROOM);
+  }
+}
+
+/** The song or the browser is the reason, and the message says so to the player. */
 export class Refused extends Error {}

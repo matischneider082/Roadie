@@ -9,6 +9,7 @@ import { fakeBrowser, settle, type FakeDocument } from './support/browser';
 import { coreModule } from './support/core';
 
 const RATE = 8_000;
+const RealBlob = Blob;
 
 /** Reads an archive from its end, as other programs do, and checks everything that is said twice. */
 async function unzip(archive: Blob): Promise<Map<string, Uint8Array>> {
@@ -77,11 +78,11 @@ function shortSong(): SessionCore {
 }
 const withNotes = (session: SessionCore) => session.view.project.tracks.filter((track) => track.regions.length > 0);
 
-function gather(all: Iterable<TrackNews>): { told: TrackNow[]; made: TracksZip } {
+async function gather(all: Iterable<TrackNews>): Promise<{ told: TrackNow[]; made: TracksZip }> {
   const told: TrackNow[] = [];
   const take = gatherTracks((now) => told.push(now));
   let made: TracksZip | null = null;
-  for (const news of all) made = take(news);
+  for (const news of all) made = await take(news);
   if (!made) throw new Error('nothing came of it');
   return { told, made };
 }
@@ -89,7 +90,7 @@ function gather(all: Iterable<TrackNews>): { told: TrackNow[]; made: TracksZip }
 describe('making the tracks', () => {
   test('gives one file for each track that can be heard, all equally long', async () => {
     const session = shortSong();
-    const { told, made } = gather(makeTracks(session, RATE));
+    const { told, made } = await gather(makeTracks(session, RATE));
     const count = withNotes(session).length;
     expect(told.map((now) => now.number)).toEqual(Array.from({ length: count }, (_, i) => i + 1));
     expect(told[1]!.words).toMatch(new RegExp(`^Track 2 of ${count}: \\w`));
@@ -114,7 +115,7 @@ describe('making the tracks', () => {
       session.dispatch({ type: 'setSound', track: id, patch: { ...patch, gainDb: 24 } });
       session.dispatch({ type: 'setMix', track: id, mix: { ...mix, volume: 1 } });
     }
-    const { told, made } = gather(makeTracks(session, RATE));
+    const { told, made } = await gather(makeTracks(session, RATE));
     const count = withNotes(session).length;
     expect(told).toHaveLength(2 * count);
     expect(told[0]!.note).toBeNull();
@@ -147,6 +148,29 @@ describe('making the tracks', () => {
     expect([...makeTracks(session, RATE)]).toEqual([{ refused: 'There is nothing in this song to export yet.' }]);
   });
 });
+
+/** Lets the browser keep no more than `room` bytes. As in Chromium, only reading shows that something is lost. */
+function littleRoom(room: number): void {
+  const Real = Blob;
+  const lost = new WeakSet<Blob>();
+  let used = 0;
+  vi.stubGlobal(
+    'Blob',
+    class extends Real {
+      constructor(parts: BlobPart[] = [], options?: BlobPropertyBag) {
+        super(parts, options);
+        // Blobs in a blob are not kept twice.
+        for (const part of parts) if (!(part instanceof Real)) used += (part as Uint8Array).byteLength;
+        if (used > room || parts.some((part) => part instanceof Real && lost.has(part))) lost.add(this);
+      }
+      override slice(from?: number, to?: number): Blob {
+        const part = super.slice(from, to);
+        if (lost.has(this)) part.arrayBuffer = () => Promise.reject(new DOMException('lost', 'NotReadableError'));
+        return part;
+      }
+    },
+  );
+}
 
 /** Does what export.worker.ts does, on this thread and one message at a time. */
 class FakeWorker {
@@ -243,6 +267,29 @@ describe('on the page', () => {
     expect(studio.view.notice).toContain('nothing was saved');
     expect(page.downloads).toEqual([]);
     expect(studio.exporting).toBeNull();
+  });
+
+  test('a browser without room for the files says so instead of beginning a download', async () => {
+    const song = shortSong().trackFiles(RATE);
+    if ('refused' in song) throw new Error(song.refused);
+    const all = song.names.length * song.fileBytes;
+    const told = vi.fn();
+    studio.subscribe(() => studio.exporting?.what === 'tracks' && studio.exporting.now && told(studio.exporting.now.number));
+    // Room for one track, and then for all of them but not for what joins them.
+    for (const room of [1.5 * song.fileBytes, all + 10]) {
+      littleRoom(room);
+      await expect(studio.exportTracks()).rejects.toThrow(/no room for that much audio, so nothing was saved.*private window/);
+      expect(studio.view.notice).toContain('nothing was saved');
+      expect(page.downloads).toEqual([]);
+      expect(studio.exporting).toBeNull();
+      expect(FakeWorker.all.at(-1)!.terminated).toBe(true);
+      if (room < all) expect(told).not.toHaveBeenCalledWith(song.names.length);
+      vi.stubGlobal('Blob', RealBlob);
+    }
+    expect(told).toHaveBeenCalledWith(song.names.length);
+    littleRoom(2 * all);
+    expect(await studio.exportTracks()).toMatch(/^Made /);
+    expect(page.downloads).toHaveLength(1);
   });
 
   test('a song without a note to hear gives no files at all', async () => {
