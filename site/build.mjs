@@ -22,9 +22,9 @@ import { fileURLToPath } from 'node:url';
 const cloud = process.argv.includes('--cloud');
 const REPOSITORY = 'https://github.com/matischneider082/Roadie';
 const HOME = 'https://getroadie.cloud/';
-// Pages ships its own player. The cloud host serves documentation with an explicit outbound link.
+// Public play links always use the same studio origin so visitors can reopen local songs.
 const owner = new URL(REPOSITORY).pathname.split('/')[1];
-const pagesRoot = `https://${owner}.github.io/Roadie/`;
+const STUDIO = 'https://getroadie.studio/';
 const BOOKS = [
   { folder: 'docs/guide', to: 'guide', name: 'Guide', edit: true },
   { folder: 'docs/develop', to: 'develop', name: 'Developers', edit: true },
@@ -316,9 +316,10 @@ ${body}
 }
 
 const written = new Map();
-// Use fixed project routes for cloud links, including those drawn by the design system.
+// Resolve the player link in the common shell, hand-written pages and rendered gear catalogue.
 function write(to, html) {
-  if (cloud) html = html.replaceAll(REPOSITORY, HOME + 'source').replaceAll(pagesRoot, HOME);
+  html = html.replaceAll(`href="${link(to, 'play/index.html')}"`, `href="${STUDIO}"`);
+  if (cloud) html = html.replaceAll(REPOSITORY, HOME + 'source');
   mkdirSync(dirname(join(dist, to)), { recursive: true });
   writeFileSync(join(dist, to), html);
   written.set(to, html);
@@ -436,6 +437,8 @@ const anchors = (html) => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) 
 for (const [to, html] of written) {
   for (const [, raw] of html.matchAll(/\s(?:href|src)="([^"]*)"/g)) {
     const target = raw.replace(/&amp;/g, '&');
+    // A legacy distribution host must never become a public player or a fallback.
+    if (/^https?:\/\/[^/]*\.github\.io(?:[/:]|$)/i.test(target)) wrong.push(`${to}: use a branded Roadie address`);
     // Only emit exact, literal project links. Never pass client-supplied paths or queries on.
     if (cloud && target.startsWith(HOME + 'source')) {
       const suffix = target.slice((HOME + 'source').length).split('#')[0];
@@ -449,10 +452,7 @@ for (const [to, html] of written) {
     const url = new URL(target, `https://x/${to}`);
     let file = decodeURI(url.pathname).slice(1);
     if (file === '' || file.endsWith('/')) file += 'index.html';
-    if (file.startsWith('play/') && !existsSync(join(dist, 'play'))) {
-      if (cloud && url.pathname !== '/play/') wrong.push(`${to}: unknown player route`);
-      continue;
-    }
+    if (file.startsWith('play/')) wrong.push(`${to}: use the studio origin for playback`);
     if (!existsSync(join(dist, file))) wrong.push(`${to}: ${target} leads nowhere`);
     else if (url.hash && written.has(file) && !anchors(written.get(file)).has(decodeURIComponent(url.hash.slice(1)))) {
       wrong.push(`${to}: ${target}: there is no such heading`);
@@ -514,7 +514,7 @@ if (total > 1e9) wrong.push(`The website is ${Math.round(total / 1e6)} MB. GitHu
 if (cloud && !wrong.length) {
   const routes = [
     '@player path /play /play/',
-    `redir @player "${pagesRoot}play/#" 302`,
+    `redir @player "${STUDIO}#" 302`,
     ...[...sources].sort().map((suffix) => `redir /source${suffix} ${REPOSITORY}${suffix} 302`),
   ];
   writeFileSync(redirects, routes.join('\n') + '\n');

@@ -4,11 +4,14 @@
 <div class="stage">
 <div class="opening">
 <div class="say">
-<h1><span>Record MIDI and</span> <span>play with friends</span></h1>
-<p>Record a keyboard or MIDI guitar on separate tracks, change sounds and mix your song. Host a jam in the desktop app and invite up to seven friends to join in their browsers.</p>
+<h1><span>Record MIDI.</span> <span>Play together.</span></h1>
+<p>Layer keys, bass and drums on separate tracks. Mix a song in your browser or host a jam for up to seven friends from the desktop app.</p>
 <p class="go"><a class="button first" href="play/">Play in the browser</a> <a class="button jam" href="guide/live-sessions/">Jam with friends</a></p>
-<p class="storage">Opens on GitHub Pages. <a href="guide/get-roadie/#in-the-browser">Where are my songs?</a></p>
-<p class="download"><a class="desktop-link" href="guide/get-roadie/#the-app">Get the desktop app</a> · <span>Free and open source</span></p>
+<nav class="session-links" aria-label="Getting started">
+<a href="guide/get-roadie/#the-app">Get the desktop app</a>
+<a href="guide/record-and-loop/">Record a first take</a>
+<a href="guide/get-roadie/#in-the-browser">Find saved songs</a>
+</nav>
 </div>
 <svg class="amp" id="amp" viewBox="0 0 440 372" aria-hidden="true" focusable="false">
 <defs>
@@ -51,6 +54,22 @@
 </g>
 </svg>
 </div>
+<div class="strum" id="strum" hidden>
+<p>Try a chord</p>
+<div role="group" aria-label="Strum a chord">
+<button type="button" data-shape="020002">Em9</button>
+<button type="button" data-shape="x02010">Am7</button>
+<button type="button" data-shape="x32000">Cmaj7</button>
+<button type="button" data-shape="xx0232">D</button>
+<button type="button" data-shape="320003">G</button>
+</div>
+<fieldset>
+<legend class="unseen">Choose a sound</legend>
+<label><input type="radio" name="sound" value="velvet-lounge" checked><span>Velvet Lounge</span></label>
+<label><input type="radio" name="sound" value="steel-front-porch"><span>Steel Front Porch</span></label>
+<label><input type="radio" name="sound" value="slow-burn-organ"><span>Slow Burn Organ</span></label>
+</fieldset>
+</div>
 <div class="neck" id="neck" aria-hidden="true">
 <div class="board">
 <i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="f5"></i><i class="f6"></i><i class="f7"></i><i class="f8"></i><i class="f9"></i><i class="f10"></i><i class="f11"></i>
@@ -62,22 +81,6 @@
 <div class="string s4">D<svg viewBox="0 0 100 20" preserveAspectRatio="none"><path class="swing" d="M0 10Q50 0 100 10Q50 20 0 10Z"/><path class="wire" d="M0 10H100"/></svg><b>D</b></div>
 <div class="string s5 at2">A<svg viewBox="0 0 100 20" preserveAspectRatio="none"><path class="swing" d="M0 10Q50 0 100 10Q50 20 0 10Z"/><path class="wire" d="M0 10H100"/></svg><b>B</b></div>
 <div class="string s6">E<svg viewBox="0 0 100 20" preserveAspectRatio="none"><path class="swing" d="M0 10Q50 0 100 10Q50 20 0 10Z"/><path class="wire" d="M0 10H100"/></svg><b>E</b></div>
-</div>
-<div class="strum" id="strum" hidden>
-<p>Pluck a string or strum a chord</p>
-<div role="group" aria-label="Strum a chord">
-<button type="button" data-shape="020002">Em9</button>
-<button type="button" data-shape="x02010">Am7</button>
-<button type="button" data-shape="x32000">Cmaj7</button>
-<button type="button" data-shape="xx0232">D</button>
-<button type="button" data-shape="320003">G</button>
-</div>
-<fieldset>
-<legend class="unseen">Sound, rendered by Roadie</legend>
-<label><input type="radio" name="sound" value="velvet-lounge" checked><span>Velvet Lounge</span></label>
-<label><input type="radio" name="sound" value="steel-front-porch"><span>Steel Front Porch</span></label>
-<label><input type="radio" name="sound" value="slow-burn-organ"><span>Slow Burn Organ</span></label>
-</fieldset>
 </div>
 <div class="seen">
 <img src="pictures/play.webp" alt="Roadie's Play screen: the patch name in a compact display, sounds to choose from, six tall sliders and a guitar neck that shows a chord in the colours of the strings.">
@@ -181,7 +184,7 @@
 <section class="part">
 <h2>Three ways to start</h2>
 <ul class="ways">
-<li><h3>Browser app</h3><p>Play by touch or with a computer keyboard. Use Chrome or Edge for Web MIDI. The browser player opens on GitHub Pages. Saved work at <a href="https://getroadie.studio/">getroadie.studio</a> stays there. Export files to move between addresses.</p><a class="button first" href="play/">Play in the browser</a></li>
+<li><h3>Browser app</h3><p>Play by touch or with a computer keyboard. Use Chrome or Edge for Web MIDI. Your songs stay in the browser and at the address where you saved them. <a href="guide/get-roadie/#in-the-browser">Moving your songs</a></p><a class="button first" href="play/">Play in the browser</a></li>
 <li><h3>Desktop app</h3><p>Version 0.1.0 lets you save songs as files and host live sessions. The unsigned downloads for Windows, macOS and Linux have fewer features than the current source.</p><a class="desktop-link" href="guide/get-roadie/#the-app">Get the desktop app</a></li>
 <li><h3>From source</h3><p>Rust for the engine and desktop app, plus Node.js for the browser app. Every preset is locked with reproducible hashes and acoustic metrics.</p><a class="button" href="develop/build-from-source/">Build it</a></li>
 </ul>

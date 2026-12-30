@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- Kept [public player links on the studio origin](workflows/privacy-and-release.md) and documented how to retain browser songs during migration.
+
 - Covered conflicting saves in two tabs and failed crash recovery in the [browser checks](workflows/verification-and-ci.md).
 
 - Added the [saved-song compatibility gate](workflows/verification-and-ci.md) for player upgrades, redirects and rollbacks.

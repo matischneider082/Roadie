@@ -1,6 +1,6 @@
 # The design system
 
-The website and the instruments and amps in the browser app are made of the same parts: one theme, a small kit for gear, and [Astryx](https://github.com/meta/astryx), Meta's open-source library of React components, for what every app needs. [See all of it on one page](https://matischneider082.github.io/Roadie/design/), by day and on stage.
+The website and the instruments and amps in the browser app are made of the same parts: one theme, a small kit for gear, and [Astryx](https://github.com/meta/astryx), Meta's open-source library of React components, for what every app needs. [See all of it on one page](https://getroadie.cloud/design/), by day and on stage.
 
 [The look](look.md) says what things should look like and why. This page says how to build with it.
 

@@ -4,11 +4,11 @@ Play in a browser, download the desktop app or build the latest code from source
 
 ## In the browser
 
-1. Open [the browser player](https://matischneider082.github.io/Roadie/play/) in **Chrome** or **Edge** (or any modern mobile browser to play by touch or use controller mode).
+1. Open [the browser player](https://getroadie.studio/) in **Chrome** or **Edge** (or any modern mobile browser to play by touch or use controller mode).
 2. **Tap to start.** Browsers keep audio muted until your first tap.
 3. Choose **Allow** when the browser asks to use MIDI devices, so it can receive notes from your MIDI keyboard or MIDI guitar.
 
-The player opens on GitHub Pages. If you saved work at [getroadie.studio](https://getroadie.studio/), return to that address in the same browser profile. Each site has its own storage. Export a song or sound as a file before moving it. If the studio times out, keep its site data until you can reopen it.
+Songs stay in the browser profile and at the address where you saved them. If you used an earlier address, reopen it from your bookmarks or history in the same profile. Export each song and sound as a file, then import a copy in the studio and check that it plays. Keep the originals. If the studio times out, leave its site data intact. You can [get the desktop app](#the-app) for new work.
 
 The browser app adapts to laptops, tablets and phones. On a phone, every part of Roadie is one pedal: **Sounds**, **Play**, **Sliders**, **Pedalboard**, **Arrange**, **Mix** and **Tuner**. Swipe left or right for the next one, or tap its name. **Capture**, Play and Record stay below them. The three dots at the top right open **Controls**, with tempo, recording start, volume, MIDI settings, **Showroom**, the stage **Controller** and song files.
 
