@@ -27,6 +27,7 @@ mod compile;
 mod compose;
 mod curve;
 mod edit;
+mod file_names;
 mod files;
 mod grooves;
 mod guests;
@@ -49,6 +50,7 @@ mod strain;
 mod take;
 mod templates;
 mod timing;
+mod track_files;
 mod transport;
 mod tuner;
 mod wav;
@@ -57,6 +59,7 @@ pub use brief::{understand, Brief, Length, Part, Understood};
 use compile::LeftOut;
 pub use compile::{cost, engine_project, nearest_line};
 pub use compose::{compose, styles, StyleInfo};
+pub use file_names::file_stem;
 pub use files::{read_project, MAX_FILE_BYTES};
 use history::{History, MergeKey, Pass, Snapshot};
 pub use notes::{heard, HeardNote};
@@ -66,6 +69,7 @@ use rh_dsp::factory_patches;
 use rh_model::*;
 pub use sanitize::sanitize;
 pub use timing::{find_timing, Timing};
+pub use track_files::{Made, TrackFiles, TrackNow, NOTHING_TO_EXPORT};
 
 pub struct Session {
     view: SessionView,
@@ -380,14 +384,25 @@ impl Session {
         smf::export(&self.view.project)
     }
 
-    /// 24-bit stereo WAV of the whole song.
+    /// 24-bit stereo WAV of the whole song. Empty if there is nothing to play in it; say
+    /// [`NOTHING_TO_EXPORT`] then.
     pub fn export_wav(&self, sample_rate: u32) -> Vec<u8> {
-        let sample_rate = sample_rate.clamp(8_000, 192_000);
+        let sample_rate = sane_rate(sample_rate);
         let project = compile::engine_project(&self.view.project, None, self.engine_input());
-        wav::write(
-            &rh_engine::render_project(&project, sample_rate as f32),
-            sample_rate,
-        )
+        let samples = rh_engine::render_project(&project, sample_rate as f32);
+        if samples.is_empty() {
+            return vec![];
+        }
+        wav::write(&samples, sample_rate)
+    }
+
+    /// The song as it is now as one file for each track that can be heard, see [`TrackFiles`]. `Err` says in
+    /// plain words why there is none.
+    pub fn track_files(&self, sample_rate: u32) -> Result<TrackFiles, &'static str> {
+        let project = &self.view.project;
+        // From the whole song, because the tracks share what the engine can take of repeats and bends.
+        let song = compile::engine_project(project, None, self.engine_input());
+        TrackFiles::new(project, song, sane_rate(sample_rate))
     }
 
     // ------------------------------------------------------------ the document
@@ -633,6 +648,11 @@ impl Session {
         self.view.can_redo = self.history.can_redo();
         self.view.can_capture = self.memory.has_news() && self.view.armed.is_some();
     }
+}
+
+/// Of an audio file.
+fn sane_rate(sample_rate: u32) -> u32 {
+    sample_rate.clamp(8_000, 192_000)
 }
 
 /// "Change sound" as the end of a sentence.
