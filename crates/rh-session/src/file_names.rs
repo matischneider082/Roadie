@@ -9,19 +9,18 @@ pub fn file_stem(name: &str) -> String {
 pub(crate) fn stem(name: &str, chars: usize, bytes: usize) -> String {
     const RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
     let stem = clean(name, chars, bytes);
-    let device = stem
-        .split('.')
-        .next()
-        .unwrap_or("")
-        .trim_end()
-        .to_ascii_uppercase();
+    // Windows takes everything up to the first full stop for the name of a device, so whatever tells it apart
+    // has to stand before that.
+    let (front, rest) = stem.split_at(stem.find('.').unwrap_or(stem.len()));
+    let front = front.trim_end();
+    let device = front.to_ascii_uppercase();
     let numbered = device.len() == 4
         && (device.starts_with("COM") || device.starts_with("LPT"))
         && device.ends_with(|c: char| c.is_ascii_digit());
     if stem.is_empty() {
         "Untitled".into()
     } else if numbered || RESERVED.contains(&device.as_str()) {
-        format!("{stem} song")
+        format!("{front} song{rest}")
     } else {
         stem
     }
@@ -68,7 +67,8 @@ mod tests {
             ("", "Untitled"),
             ("what...", "what"),
             ("nul", "nul song"),
-            ("Con.fire", "Con.fire song"),
+            ("Con.fire", "Con song.fire"),
+            ("com1 .demo.2", "com1 song.demo.2"),
             ("COM7", "COM7 song"),
             ("Common", "Common"),
             ("Été à Paris", "Été à Paris"),

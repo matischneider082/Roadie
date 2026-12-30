@@ -350,7 +350,7 @@ fn what_is_left_out_is_named() {
         name: "Con.fire?".into(),
     });
     let files = p.s.track_files(RATE).unwrap();
-    assert_eq!(files.folder(), "Con.fire song tracks");
+    assert_eq!(files.folder(), "Con song.fire tracks");
     let all = [
         "01 Same.wav",
         "02 CON.wav",
