@@ -102,6 +102,10 @@ Opening the note editor claims the lower half of `Arrange`, collapsing tracks ab
 
 Guest tracks show the guest's name and a thin initial ring in their assigned session colour (chosen from a palette distinct from the six string colours).
 
+### Export
+
+`Separate tracks` in the desktop app and `Export separate tracks` in the browser app follow one set of words, which come from the core: `Track 2 of 5: Molasses Bass` while it works, and at the end how many files there are, which tracks were left out and whether all were turned down. `Cancel` is beside the count, at least 48 px high, and the keyboard reaches it. The result is all or nothing: no folder and no download before the last track is done. An empty song says `There is nothing in this song to export yet`, for the mix as well.
+
 ## Tuner
 
 Replaces the active view while keeping the top navigation. Readable from two metres: detected note name in its string colour, cent offset (`"14 cents low"`) and plain action (`"Tighten"`). Beneath sit the six string scales (high `e` on top, matching the neck) with a central `"In tune"` band and per-string status (`"8 low"`, `"3 high"`, `"In tune"`, `"Not heard yet"`). Tapping a string locks focus to it. When in tune, the note, band and label turn to the warm lamp colour. Before a multi-channel guitar's switch position is known, the tuner asks for a few notes rather than guessing a string.
