@@ -44,6 +44,7 @@ pub struct Button<'a> {
     says: Option<&'a str>,
     icon: Option<Icon>,
     icon_only: bool,
+    over: bool,
     opens: bool,
     open: Option<bool>,
     look: Look,
@@ -61,6 +62,8 @@ impl<'a> Button<'a> {
     pub const AIR: f32 = 14.0;
     /// The same inside an answer.
     const ANSWER_AIR: f32 = 22.0;
+    /// The same beside a word under its glyph.
+    const OVER_AIR: f32 = 6.0;
     /// Between a glyph and the word after it.
     const GAP: f32 = 8.0;
     /// A lamp and the space after it.
@@ -74,6 +77,7 @@ impl<'a> Button<'a> {
             says: None,
             icon: None,
             icon_only: false,
+            over: false,
             opens: false,
             open: None,
             look: Look::Deed,
@@ -109,6 +113,12 @@ impl<'a> Button<'a> {
     /// A tap opens a menu: a chevron after the word says so.
     pub fn opens(mut self) -> Self {
         self.opens = true;
+        self
+    }
+    /// The glyph stands over the word, or the lamp of a switch, where a row has no room for them side by side.
+    pub fn over(mut self) -> Self {
+        self.over = true;
+        self.font = theme::label(size::SMALL);
         self
     }
     /// It leads to a place, which may be where you are: then there is a line under the word.
@@ -156,6 +166,7 @@ impl<'a> Button<'a> {
 
     fn air(&self) -> f32 {
         match self.look {
+            _ if self.over => Self::OVER_AIR,
             Look::Answer | Look::Second => Self::ANSWER_AIR,
             _ => Self::AIR,
         }
@@ -172,6 +183,8 @@ impl<'a> Button<'a> {
     pub fn size(&self, ui: &Ui) -> Vec2 {
         let content = if self.icon_only {
             self.icon_size
+        } else if self.over {
+            line_width(ui.painter(), self.label, &self.font).max(self.icon_size)
         } else {
             let after = if self.opens { Self::OPENS } else { 0.0 };
             self.before() + line_width(ui.painter(), self.label, &self.font) + after
@@ -272,6 +285,19 @@ impl<'a> Button<'a> {
         let y = rect.center().y;
         if let Some(icon) = self.icon.filter(|_| self.icon_only) {
             return icon.paint(painter, square(rect.center(), self.icon_size), ink);
+        }
+        if self.over {
+            let glyph = pos2(rect.center().x, y - 10.0);
+            match (self.look, self.icon) {
+                (Look::Switch(on), _) => lamp(painter, glyph, on && self.enabled, 1.0),
+                (_, Some(icon)) => icon.paint(painter, square(glyph, self.icon_size), ink),
+                _ => {}
+            }
+            let word = pos2(rect.center().x, y + 14.0);
+            let room = rect.width() - 4.0;
+            let middle = Align2::CENTER_CENTER;
+            line(painter, word, middle, self.label, &self.font, ink, room);
+            return;
         }
         let before = self.before();
         let after = if self.opens { Self::OPENS } else { 0.0 };
