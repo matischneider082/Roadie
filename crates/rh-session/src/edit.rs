@@ -208,7 +208,7 @@ pub fn apply(
             region,
             to_track,
             start,
-        } => chosen::move_to(p, &[], region, to_track, start),
+        } => with_room(p, |p| chosen::move_to(p, &[], region, to_track, start)),
         Action::ResizeRegion { region, len } => {
             let (regions, i) = region_place(p, region)?;
             let limit = regions.get(i + 1).map_or(MAX_TICK, |r| r.start) - regions[i].start;
@@ -250,7 +250,7 @@ pub fn apply(
             lead,
             to_track,
             start,
-        } => chosen::move_to(p, &regions, lead, to_track, start),
+        } => with_room(p, |p| chosen::move_to(p, &regions, lead, to_track, start)),
 
         Action::AddSection { at, name } => sections::add(p, at, &name),
         Action::RenameSection { section, name } => sections::rename(p, section, &name),
@@ -297,7 +297,8 @@ pub fn apply(
 }
 
 /// Doubling a song again and again must not make one that is refused when it is opened. Cutting can make a song
-/// larger too, as it writes out loops.
+/// larger too, as it writes out loops, and moving puts more regions on a track. A drag begins every step from where it
+/// started, so it can always go back there.
 fn with_room(p: &mut Project, change: impl FnOnce(&mut Project) -> Outcome) -> Outcome {
     let before = Size::of(p);
     let done = change(p)?;

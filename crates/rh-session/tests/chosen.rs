@@ -610,6 +610,48 @@ fn a_song_does_not_grow_past_what_can_be_opened() {
     }
 }
 
+/// More blocks than a track can hold would be left out when the song is opened again.
+#[test]
+fn a_track_does_not_fill_up_by_moving_blocks_onto_it() {
+    let short = |first: u32, count: u32, from: Tick| -> Vec<Region> {
+        let place = |i: u32| region(first + i, from + i as Tick * 1920, 900);
+        (0..count).map(place).collect()
+    };
+    let many = vec![vec![], short(10_000, 2500, 0), short(20_000, 2500, 960)];
+    let full = vec![vec![], short(10_000, 4000, 0), short(20_000, 1, 960)];
+    for tracks in [many, full] {
+        let before = song(tracks);
+        let mut s = open(&before).s;
+        let ids: Vec<_> = before.tracks[2].regions.iter().map(|r| r.id).collect();
+        let shift = |s: &mut Session, to_track, start| {
+            s.dispatch(match ids[..] {
+                [region] => Action::MoveRegion {
+                    region,
+                    to_track,
+                    start,
+                },
+                _ => Action::MoveRegions {
+                    regions: ids.clone(),
+                    lead: ids[0],
+                    to_track,
+                    start,
+                },
+            });
+            s.view().notice.clone().unwrap_or_default()
+        };
+        assert_eq!(shift(&mut s, 2, 960), TOO_LARGE);
+        assert_same(&s.view().project, &before);
+        assert!(!s.view().can_undo);
+        // On its way there and back a drag may go wherever there is room.
+        assert_eq!(shift(&mut s, 3, 2880), "");
+        assert_eq!(shift(&mut s, 2, 2880), TOO_LARGE);
+        assert_eq!(s.view().project.tracks[2].regions[0].start, 2880);
+        assert_eq!(shift(&mut s, 3, 960), "");
+        assert_same(&s.view().project, &before);
+        assert!(!s.view().can_undo);
+    }
+}
+
 /// Every step of a drag begins again from where it started, so it has to be quick however much is chosen.
 #[test]
 fn everything_in_a_long_song_can_be_dragged() {
