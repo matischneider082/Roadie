@@ -328,7 +328,8 @@ describe('the timeline with a section selected', () => {
     const reveal = (name: string, which = 0) => {
       setSelection({ section: named(desk.session, name, which).id });
       timeline.revealSelected();
-      for (let now = performance.now(), end = now + 400; now < end; now += 16) timeline.frame({ state: 'stopped' } as never, 0, now);
+      // The time of the first frame is from before the tap.
+      for (let now = performance.now() - 6, end = now + 400; now < end; now += 16) timeline.frame({ state: 'stopped' } as never, 0, now);
       const { start, end } = named(desk.session, name, which);
       return [xOf(timeline.axis, start), xOf(timeline.axis, end)] as const;
     };
@@ -336,7 +337,13 @@ describe('the timeline with a section selected', () => {
     reveal('Verse');
     // All of the song is in sight, so nothing moves.
     expect(timeline.axis).toEqual(axis);
-    timeline.zoomBy(4, 0);
+    // From the very beginning, where there is nothing further left.
+    timeline.zoomBy(1.4, 0);
+    timeline.scrollBy(-9999, 0);
+    expect(xOf(timeline.axis, 52 * BAR)).toBeGreaterThan(1306);
+    expect(reveal('Ending')[1]).toBeLessThanOrEqual(1306);
+    timeline.scrollBy(-9999, 0);
+    timeline.zoomBy(3, 0);
     const [start, end] = reveal('Ending');
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeLessThanOrEqual(1306);
