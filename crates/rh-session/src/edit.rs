@@ -182,7 +182,7 @@ pub fn apply(p: &mut Project, action: Action, armed: Option<TrackId>, mine: &[Pa
             let (regions, i) = region_place(p, region)?;
             let limit = regions.get(i + 1).map_or(MAX_TICK, |r| r.start) - regions[i].start;
             regions[i].len = len.clamp(MIN_REGION.min(limit), limit);
-            merging("Resize region", MergeKey::Resize(region))
+            merging("Resize block", MergeKey::Resize(region))
         }
         Action::TrimRegionStart { region, start } => trim_start(p, region, start),
         Action::SplitRegion { region, at } => split_region(p, region, at),
@@ -190,15 +190,11 @@ pub fn apply(p: &mut Project, action: Action, armed: Option<TrackId>, mine: &[Pa
         Action::DeleteRegion { region } => {
             let (regions, i) = region_place(p, region)?;
             regions.remove(i);
-            done("Delete region")
+            done("Delete block")
         }
         Action::MuteRegion { region, muted } => {
             region_mut(p, region)?.muted = muted;
-            done(if muted {
-                "Mute region"
-            } else {
-                "Unmute region"
-            })
+            done(if muted { "Mute block" } else { "Unmute block" })
         }
         Action::QuantizeRegion { region, quantize } => {
             let region = region_mut(p, region)?;
@@ -415,13 +411,13 @@ fn add_region(p: &mut Project, track: TrackId, start: Tick, len: Tick) -> Outcom
         .iter()
         .any(|r| overlaps(r, start, start + MIN_REGION))
     {
-        return Err(Refusal::Because("There is already a region here.".into()));
+        return Err(Refusal::Because("There is already a block here.".into()));
     }
     let len = len.clamp(MIN_REGION, next_start(regions, start) - start);
     let id = Ids(&mut p.next_id).next();
     let track = &mut p.tracks[i];
     insert(&mut track.regions, blank(id, &track.name, start, len));
-    done("Add region")
+    done("Add block")
 }
 
 fn move_region(p: &mut Project, id: RegionId, to_track: TrackId, start: Tick) -> Outcome {
@@ -430,7 +426,7 @@ fn move_region(p: &mut Project, id: RegionId, to_track: TrackId, start: Tick) ->
     let mut region = regions.remove(i);
     region.start = start.clamp(0, MAX_TICK - region.len);
     place(p, to, region);
-    merging("Move region", MergeKey::Move(id))
+    merging("Move block", MergeKey::Move(id))
 }
 
 /// Put a region on a track, cutting away whatever is in its place.
@@ -454,7 +450,7 @@ fn trim_start(p: &mut Project, id: RegionId, start: Tick) -> Outcome {
     let latest = (end(region) - MIN_REGION).max(region.start);
     move_start(region, start.clamp(floor, latest), &mut Ids(&mut next_id));
     p.next_id = next_id;
-    merging("Trim region", MergeKey::Trim(id))
+    merging("Trim block", MergeKey::Trim(id))
 }
 
 fn split_region(p: &mut Project, id: RegionId, at: Tick) -> Outcome {
@@ -463,13 +459,13 @@ fn split_region(p: &mut Project, id: RegionId, at: Tick) -> Outcome {
     let region = &mut regions[i];
     if at < region.start + MIN_REGION || at > end(region) - MIN_REGION {
         return Err(Refusal::Because(
-            "Put the playhead inside the region to split it.".into(),
+            "Put the playhead inside the block to split it.".into(),
         ));
     }
     let right = split(region, at - region.start, &mut Ids(&mut next_id));
     regions.insert(i + 1, right);
     p.next_id = next_id;
-    done("Split region")
+    done("Split block")
 }
 
 fn duplicate_region(p: &mut Project, id: RegionId) -> Outcome {
@@ -485,7 +481,7 @@ fn duplicate_region(p: &mut Project, id: RegionId) -> Outcome {
         .iter()
         .position(|t| t.regions.iter().any(|r| r.id == id));
     place(p, track.ok_or(Refusal::Ignored)?, copy);
-    done("Duplicate region")
+    done("Duplicate block")
 }
 
 fn transpose(p: &mut Project, id: RegionId, semitones: i8) -> Outcome {
@@ -499,7 +495,7 @@ fn transpose(p: &mut Project, id: RegionId, semitones: i8) -> Outcome {
         ));
     }
     region_mut(p, id)?.transpose = semitones.clamp(-48, 48);
-    merging("Transpose region", MergeKey::Transpose(id))
+    merging("Transpose block", MergeKey::Transpose(id))
 }
 
 fn add_groove(

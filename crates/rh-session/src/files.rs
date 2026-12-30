@@ -71,7 +71,7 @@ pub fn read_project(json: &str) -> Result<(Project, Option<String>), String> {
     }
     if any {
         left_out.push(format!(
-            "A track can hold {MAX_REGIONS} regions. The others were left out."
+            "A track can hold {MAX_REGIONS} blocks. The others were left out."
         ));
     }
     repair::project(&mut project);

@@ -491,7 +491,7 @@ fn a_second_finger_cancels_what_the_first_one_did() {
     assert_eq!(content(b.project()), content(&before));
     assert_ne!(
         b.studio.view().undo_label,
-        "Resize region",
+        "Resize block",
         "nothing left to undo"
     );
 }

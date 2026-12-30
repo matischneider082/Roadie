@@ -432,7 +432,7 @@ pub fn edit(track: &mut Track, edits: &[NoteEdit]) -> Result<(), Refusal> {
             if let Some(start) = edit.start {
                 if !place.contains(&start) {
                     return Err(Refusal::Because(
-                        "A note cannot be moved out of its region.".into(),
+                        "A note cannot be moved out of its block.".into(),
                     ));
                 }
                 note.start = (start - place.start) % region.content_len;

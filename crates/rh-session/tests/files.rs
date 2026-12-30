@@ -429,7 +429,7 @@ fn a_track_of_countless_regions_is_cut() {
     load(&mut p, &serde_json::to_string(&song).unwrap());
     assert_eq!(
         p.notice(),
-        "A track can hold 4000 regions. The others were left out."
+        "A track can hold 4000 blocks. The others were left out."
     );
     assert_eq!(p.project().tracks[0].regions.len(), 4000);
 }
