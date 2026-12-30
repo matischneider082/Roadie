@@ -366,6 +366,15 @@
 .arrange-bar > :first-child:not(.add-buttons, .editor-shown) {
   margin-left: var(--side);
 }
+/* Only heard. */
+.arrange-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .arrange-hint {
   margin: 0;
   color: var(--quiet);
@@ -384,6 +393,17 @@
   flex: 0 1 170px;
   min-width: 80px;
   margin: 0 12px 0 0;
+}
+/* Several have no notes to edit together, and what else can be done with them stays where it is. */
+.action-bar[data-several] .action-what {
+  margin-right: 95px;
+}
+/* So does Select, which a second tap switches off. */
+.action-bar[data-nothing] .action-what {
+  flex-basis: 373px;
+}
+.action-bar[data-nothing][data-cells='guest'] .action-what {
+  flex: 1;
 }
 .action-what b,
 .action-what small {
@@ -421,9 +441,12 @@
   background-color: var(--touch);
   transition-duration: 0s;
 }
-/* Already applied. */
+/* Already applied, or switched on. */
 .action[data-on] .icon {
   color: var(--lamp);
+}
+.action[aria-pressed='true'] {
+  background: var(--touch);
 }
 .action[data-dim] {
   color: var(--engraved);
@@ -445,12 +468,14 @@
   .action-what {
     flex-basis: 124px;
   }
+  .action-bar[data-several] .action-what {
+    margin-right: 87px;
+  }
+  .action-bar[data-nothing] .action-what {
+    flex-basis: 309px;
+  }
   .action > .icon {
     width: 20px;
-  }
-  /* What is read aloud keeps all of its words. */
-  .action [data-more] {
-    display: none;
   }
 }
 
@@ -584,26 +609,128 @@
 }
 
 /* ---------------------------------------------------------------- tablet and mobile Arrange */
-.arrange-mobile-zoom {
-  display: flex;
-  flex: none;
-  align-items: center;
-}
-@media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px) {
+/*
+ * Below 1180 px a word stands under its icon, and every action has a place of its own: nothing scrolls sideways, and
+ * nothing moves when others come and go. `COMPACT_QUERY` in viewport.ts says the same.
+ */
+@media (max-width: 1179px), (max-height: 559px) {
   .arrange-bar {
-    overflow-x: auto;
-    scrollbar-width: none;
-    touch-action: pan-x;
+    padding: 0 max(calc(var(--margin) - 12px), 8px) 0 var(--edge);
   }
-  .add-buttons {
-    width: auto;
-    margin-right: 12px;
-  }
-  .arrange-bar > :first-child:not(.add-buttons, .editor-shown) {
-    margin-left: var(--edge);
+  .arrange-bar > :first-child:not(.editor-shown) {
+    margin-left: 0;
   }
   .action-bar {
+    margin-right: 0;
+  }
+  .action {
+    --pad: 2px;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    height: 52px;
+    font-size: 15px;
+  }
+  .action > .icon {
+    width: 22px;
+  }
+  .action .caret {
+    display: none;
+  }
+  .action-bar[data-cells] {
+    display: grid;
+    grid-template-areas: 'what edit copy paste duplicate select more delete';
+    grid-template-columns: minmax(0, 1fr) repeat(3, 58px) 66px repeat(3, 58px);
+    align-items: center;
+  }
+  .action-bar[data-cells='guest'] {
+    grid-template-areas: 'what edit duplicate more delete';
+    grid-template-columns: minmax(0, 1fr) 58px 66px 58px 58px;
+  }
+  .action-bar[data-cells] .action-what {
+    grid-area: what;
+  }
+  .action-bar[data-cells] .action.danger {
+    margin-left: 0;
+  }
+  .action-bar[data-nothing] .action-what {
+    display: flex;
+    grid-column-end: paste;
+    align-items: center;
+    margin-right: 0;
+  }
+  .action-bar[data-nothing][data-cells='guest'] .action-what {
+    grid-column-end: more;
+  }
+  .action-what > .action {
     flex: none;
+    min-width: 58px;
+  }
+  .action-what > .action + .arrange-hint {
+    margin-left: 12px;
+  }
+
+  /* A panel takes the lines it needs: how to leave it in the first, what it sets below. */
+  .arrange-bar:has(.panel-bar) {
+    height: auto;
+    padding-block: 4px;
+  }
+  .panel-bar {
+    flex-wrap: wrap;
+    gap: 0 12px;
+    height: auto;
+  }
+  .panel-bar > .icon-button:first-child {
+    margin-left: 0;
+  }
+  .panel-bar .action {
+    flex: 0 1 72px;
+  }
+  .panel-actions,
+  .panel-done {
+    margin-right: 0;
+  }
+  .tidy-bar::after {
+    order: 1;
+    flex-basis: 100%;
+    content: '';
+  }
+  .tidy-bar > :is(.chooser, .panel-slider) {
+    order: 2;
+  }
+  .tidy-bar > .chooser {
+    flex-wrap: wrap;
+    margin-inline: 0;
+  }
+  .tidy-bar > .panel-slider {
+    max-width: none;
+    height: 58px;
+  }
+  /* Cancel says the same as the arrow. */
+  .tidy-bar > .icon-button:first-child {
+    display: none;
+  }
+  .editor .arrange-bar:has(.panel-bar) .editor-shown {
+    display: none;
+  }
+  .editor-shown {
+    gap: 4px;
+    width: auto;
+    padding-left: 0;
+  }
+  .editor .action-bar[role='toolbar'] {
+    margin-left: 0;
+  }
+  .editor-shown .button:not(.answer) {
+    flex-direction: column;
+    gap: 4px;
+    justify-content: center;
+    width: 68px;
+    height: 52px;
+    padding: 0;
+    font-size: 15px;
+    line-height: 1;
   }
 }
 @media (max-width: 799px), (max-height: 559px) {
@@ -680,35 +807,11 @@
     left: 64px;
   }
   .arrange-bar {
-    gap: 4px;
     height: 56px;
-    padding: 0 var(--margin) 0 max(8px, var(--safe-left));
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    touch-action: pan-x;
-  }
-  .add-buttons {
-    width: auto;
-    padding-left: 0;
-  }
-  .arrange-bar > :first-child:not(.add-buttons, .editor-shown) {
-    margin-left: 0;
+    padding: 0 8px 0 max(8px, var(--safe-left));
   }
   .arrange-hint {
-    white-space: nowrap;
     font: var(--type-second);
-  }
-  .action-bar {
-    flex: none;
-    margin-right: 0;
-  }
-  .action-what {
-    flex: none;
-    max-width: 140px;
-  }
-  .action.danger {
-    margin-left: 8px;
   }
   .panel-value {
     min-width: 112px;
@@ -720,5 +823,88 @@
   .drummer-footer {
     flex-wrap: wrap;
     gap: 12px;
+  }
+}
+/* An upright phone: what is selected in a line of its own, and seven places below it. */
+@media (max-width: 599px) {
+  .arrange-bar {
+    height: 80px;
+  }
+  .action-bar[data-cells] {
+    grid-template-areas:
+      'what what what what what what what'
+      'edit copy paste duplicate select more delete';
+    grid-template-rows: 26px 52px;
+    grid-template-columns: repeat(3, minmax(48px, 1fr)) minmax(54px, 1.2fr) repeat(3, minmax(48px, 1fr));
+  }
+  .action-bar[data-cells] .action-what {
+    display: flex;
+    grid-area: what;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0;
+    padding-left: 10px;
+  }
+  /* The words that have two are written below each other, and so all of them fit in one line. */
+  .editor .arrange-bar {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 4px;
+  }
+  .editor-shown .button,
+  .editor .action-bar:not(.panel-bar) .action {
+    width: auto;
+    min-width: 48px;
+    height: 60px;
+    white-space: normal;
+  }
+  .editor .action-bar:not(.panel-bar) {
+    flex: 1 1 240px;
+    height: auto;
+  }
+  .editor .action-bar:not(.panel-bar) .action {
+    flex: 1 1 0;
+    line-height: 1;
+  }
+  .editor-shown .button:not(.answer) {
+    width: 48px;
+  }
+  .editor-shown {
+    gap: 0;
+    align-items: center;
+  }
+  .editor-shown .button.answer {
+    min-width: 60px;
+    height: 48px;
+    padding: 0 10px;
+  }
+  .tidy-bar > .chooser button {
+    --pad: 3px;
+    font-size: 15px;
+  }
+  .tidy-bar > .panel-note {
+    order: 3;
+    flex-basis: 100%;
+    font: var(--type-second);
+  }
+  .transpose-bar::after {
+    order: 1;
+    flex-basis: 100%;
+    content: '';
+  }
+  .transpose-bar > .action {
+    order: 2;
+    flex: 1 1 0;
+  }
+  .panel-value {
+    flex: 1;
+  }
+}
+@media (max-width: 374px) {
+  .action-bar[data-cells='own'] {
+    grid-template-areas:
+      'what what what what what what'
+      'edit copy paste select more delete';
+    grid-template-columns: repeat(6, minmax(48px, 1fr));
   }
 }

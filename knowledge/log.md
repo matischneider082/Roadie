@@ -1,5 +1,9 @@
 # Roadie Knowledge Bundle Log
 
+## 2026-12-30
+
+- Described the actions at the foot of Arrange, selecting several blocks and the words `block` and `section` in [Interface Rules and Workspace Layout](domains/interface-and-layout.md).
+
 ## 2026-12-27
 
 - Replaced the disputed live kit source with FreePats MuldjordKit and documented its [drum mapping](domains/presets-and-derivations.md).

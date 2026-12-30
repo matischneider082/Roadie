@@ -272,7 +272,11 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.until('document.querySelector(".action-bar")');
     const undo = () => page.evaluate<string | null>('studio.view.undoLabel');
     const before = await undo();
-    await page.press('Tidy timing');
+    const tidy = async () => {
+      await page.press('More');
+      await page.press('Tidy timing');
+    };
+    await tidy();
     await page.press('Fix it');
     // Every second triplet.
     expect(await grid()).toBe(320);
@@ -281,7 +285,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.press('Cancel');
     expect([await grid(), await undo()]).toEqual([0, before]);
 
-    await page.press('Tidy timing');
+    await tidy();
     await page.press('Fix it');
     await page.press('Apply tidy timing');
     expect(await page.has('.panel-bar')).toBe(false);
@@ -1234,6 +1238,199 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await drag(page, await middleOf(page, '.slider-column .fader'), -60);
       expect(await pane()).toBe('sliders');
       expect(await tone()).toBeGreaterThan(before);
+    });
+  });
+
+  describe('the foot of Arrange', { timeout: 120_000 }, () => {
+    const BAR = 3840;
+    /** A song with nine blocks: the bass in four, pads and drums in two, all keys silent. */
+    const start = async (size: [number, number]) => {
+      await home({ size });
+      await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+      for (const [track, bar] of [[1, 4], [1, 2], [1, 6], [2, 4], [3, 4]] as const) {
+        const region = await page.evaluate<number>(`studio.view.project.tracks[${track}].regions.find((r) => r.start < ${bar * BAR} && r.start + r.len > ${bar * BAR}).id`);
+        await dispatch(page, { type: 'splitRegion', region, at: bar * BAR });
+      }
+      await page.evaluate(`import('/src/ui/selection.ts').then((m) => { window.selection = m; m.setSelection({ view: 'arrange' }); })`);
+      await page.until('document.querySelector(".track") && document.querySelector(".arrange-bar")');
+      await page.rest();
+    };
+    const ids = (...places: [track: number, index: number][]) =>
+      page.evaluate<number[]>(`${JSON.stringify(places)}.map(([track, index]) => studio.view.project.tracks[track].regions[index].id)`);
+    const choose = (change: object) => page.evaluate(`selection.setSelection(${JSON.stringify(change)})`).then(page.rest);
+    const chosen = () => page.evaluate<number[]>('selection.getSelection().regions');
+    /** What can be pressed there, and what is wrong with it. */
+    const foot = () => page.evaluate<{ names: string[]; faults: string[] }>(`(() => {
+      const bar = document.querySelector('.arrange-bar');
+      const area = bar.getBoundingClientRect();
+      const all = [...bar.querySelectorAll('button')].filter(isThere);
+      const name = (e) => e.ariaLabel ?? e.innerText.trim();
+      const faults = bar.scrollWidth > bar.clientWidth ? ['it scrolls sideways'] : [];
+      for (const e of all) {
+        const { left, right, top, bottom, width, height } = e.getBoundingClientRect();
+        if (width < 47.5 || height < 47.5) faults.push(name(e) + ' is ' + width + ' x ' + height);
+        if (left < Math.max(0, area.left) || right > Math.min(innerWidth, area.right) || top < area.top || bottom > Math.min(innerHeight, area.bottom)) faults.push(name(e) + ' is cut off');
+        if (!e.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2))) faults.push(name(e) + ' is covered');
+        const word = e.querySelector('span')?.getBoundingClientRect();
+        // Nor does what is written beside them.
+        for (const text of bar.querySelectorAll('.arrange-hint, .action-what :is(b, small), .panel-note')) {
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const words = range.getBoundingClientRect();
+          // Some of it is only read aloud.
+          if (getComputedStyle(text).clipPath !== 'none') continue;
+          if (words.width > 0 && Math.min(words.right, right) - Math.max(words.left, left) > 1 && Math.min(words.bottom, bottom) - Math.max(words.top, top) > 3) faults.push('"' + text.innerText + '" runs into ' + name(e));
+        }
+        for (const other of all) {
+          const next = other === e ? null : other.querySelector('span')?.getBoundingClientRect();
+          if (word && next && word.left < next.left && word.right > next.left - 2 && word.bottom > next.top && word.top < next.bottom) faults.push(name(e) + ' runs into ' + name(other));
+        }
+      }
+      return { names: all.map(name), faults };
+    })()`);
+
+    it.each<[number, number]>([[320, 568], [360, 780], [390, 844], [667, 375], [844, 390], [820, 1180], [1024, 768], [1180, 720], [1536, 864]])(
+      'shows every action, large enough and without scrolling, at %i x %i',
+      async (width, height) => {
+        await start([width, height]);
+        const isPhone = width < 800 || height < 560;
+        const adding = width < 600 ? ['Add'] : ['Track', 'Drummer'];
+        const always = width >= 1180 && !isPhone ? adding : [];
+        // Below 375 px it stands in More.
+        const duplicate = width < 375 ? [] : ['Duplicate'];
+        const zoom = isPhone ? ['Zoom out', 'Zoom in'] : [];
+        expect(await foot()).toEqual({ names: [...adding, 'Select', ...zoom], faults: [] });
+        await page.press('Select');
+        expect(await foot(), 'with Select on').toEqual({ names: [...adding, 'Select', ...zoom], faults: [] });
+        await page.press('Select');
+        const [one, two] = await ids([1, 1], [2, 0]);
+        await choose({ region: one });
+        expect(await foot()).toEqual({ names: [...always, 'Edit', ...duplicate, 'Select', 'More', 'Delete'], faults: [] });
+        expect(await page.text('.action-what')).toBe('Bass Bars 3 to 4');
+        await choose({ regions: [one, two] });
+        expect(await foot()).toEqual({ names: [...always, ...duplicate, 'Select', 'More', 'Delete'], faults: [] });
+        expect(await page.text('.action-what')).toBe('2 blocks Bars 1 to 4');
+
+        await choose({ region: one });
+        await page.press('More');
+        const items = await page.evaluate<string[]>(`[...document.querySelectorAll('.menu b')].map((e) => e.innerText)`);
+        expect(items).toEqual([...(width < 375 ? ['Duplicate'] : []), 'Split at playhead', 'Tidy timing', 'Transpose', 'Mute']);
+        await page.press('Tidy timing');
+        expect((await foot()).faults, 'Tidy timing').toEqual([]);
+        await page.press('Cancel');
+        await page.press('More');
+        await page.press('Transpose');
+        expect((await foot()).faults, 'Transpose').toEqual([]);
+        await page.press('Done');
+        await page.press('Edit');
+        await page.until('document.querySelector(".editor .arrange-bar")');
+        expect((await foot()).faults, 'the note editor').toEqual([]);
+      },
+    );
+
+    it.each<[number, number]>([[390, 844], [844, 390], [820, 1180], [1180, 720]])('has every track header beside its lane at %i x %i', async (width, height) => {
+      await start([width, height]);
+      const [, lanes] = await boxOf(page, '.lanes');
+      const [, header] = await boxOf(page, '.track');
+      // The cycle and the bar numbers, see TOP_H.
+      expect(header - lanes).toBeCloseTo(76, 0);
+    });
+
+    it('selects by finger: Select, taps, a box and two fingers', async () => {
+      await start([390, 844]);
+      const [left, top, right] = await boxOf(page, '.lanes');
+      const row = await page.evaluate<number>('document.querySelector(".track").getBoundingClientRect().height');
+      // "Fit" puts the eight bars and some air into the width.
+      const px = (await page.evaluate<number>('document.querySelector(".lanes").clientWidth') - 28) / 10.7;
+      expect(left + 28 + 8 * px).toBeLessThan(right);
+      const at = (bar: number, track: number): [number, number] => [left + 28 + bar * px, top + 76 + (track + 0.6) * row];
+      const tap = async (spot: [number, number]) => {
+        await page.fingers('touchStart', [spot]);
+        await page.fingers('touchEnd', []);
+        await page.rest();
+      };
+      const [first, second, pad, otherPad] = await ids([1, 0], [1, 1], [2, 0], [2, 1]);
+      await tap(at(1, 1));
+      expect(await chosen()).toEqual([first]);
+      await page.press('Select');
+      expect(await page.evaluate('document.querySelector(".action[aria-pressed=true]").innerText.trim()')).toBe('Select');
+      await tap(at(1, 2));
+      await tap(at(1, 1));
+      expect(await chosen()).toEqual([pad]);
+      const [a, b] = [at(3, 0), at(5, 2)];
+      await page.fingers('touchStart', [a]);
+      for (let i = 1; i <= 6; i++) await page.fingers('touchMove', [[a[0] + ((b[0] - a[0]) * i) / 6, a[1] + ((b[1] - a[1]) * i) / 6]]);
+      await page.fingers('touchEnd', []);
+      await page.rest();
+      expect(new Set(await chosen())).toEqual(new Set([pad, second, otherPad, ...(await ids([1, 2]))]));
+      const before = await chosen();
+      const line = () => page.evaluate<string>('document.querySelector(".playhead").style.translate');
+      const stood = await line();
+      await page.fingers('touchStart', [a]);
+      await page.fingers('touchStart', [a, b]);
+      for (let i = 1; i <= 6; i++) await page.fingers('touchMove', [[a[0] - 5 * i, a[1]], [b[0] + 5 * i, b[1]]]);
+      await page.fingers('touchEnd', []);
+      await page.rest();
+      expect(await line()).not.toBe(stood);
+      expect(await chosen()).toEqual(before);
+      await page.press('Select');
+      expect(await page.has('.action[aria-pressed=true]')).toBe(false);
+    });
+
+    it('works with the keyboard alone, and says what is selected', async () => {
+      await start(SMALL);
+      const said = () => page.text('.arrange-said');
+      expect(await said()).toBe('Nothing selected');
+      // The keys have no blocks; the bass below them has.
+      await page.key('ArrowRight');
+      expect(await chosen()).toEqual([]);
+      await page.key('ArrowDown');
+      const bass = await ids([1, 0], [1, 1], [1, 2]);
+      await page.key('ArrowRight');
+      expect(await chosen()).toEqual([bass[0]]);
+      expect(await said()).toBe('Bass, bars 1 to 2, on Molasses Bass');
+      // Let go and on to the next one.
+      await page.key('Escape');
+      await page.key('ArrowRight');
+      expect(await chosen()).toEqual([bass[1]]);
+      await page.key('ArrowRight', 'shift');
+      expect(await chosen()).toEqual([bass[1], bass[2]]);
+      expect(await said()).toBe('2 blocks, bars 3 to 6');
+      await page.key('ArrowDown', 'shift');
+      expect((await chosen()).length).toBe(3);
+      await page.key('a', 'ctrl');
+      expect((await chosen()).length).toBe(8);
+      await page.key('Escape');
+      expect(await said()).toBe('Nothing selected');
+
+      await choose({ region: bass[1] });
+      await page.key('Enter');
+      expect(await page.has('.editor')).toBe(true);
+      await page.key('Escape');
+      expect(await page.has('.editor')).toBe(false);
+      expect(await chosen()).toEqual([bass[1]]);
+      // Enter presses a button that was reached with the Tab key, and then it is not for the block.
+      await page.key('Tab');
+      await page.evaluate(`[...document.querySelectorAll('.arrange-bar button')].find((e) => e.innerText.trim() === 'More').focus()`);
+      await page.key('Enter');
+      expect(await page.has('.menu')).toBe(true);
+      expect(await page.has('.editor')).toBe(false);
+    });
+
+    // On a phone guests have a page of their own, without Arrange.
+    it.each<[string, [number, number]]>([['tablet', [820, 1180]], ['small', SMALL]])('shows a guest what they had, and no Select, on a %s screen', async (_, size) => {
+      const host = new PretendHost();
+      host.do({ type: 'addRegion', track: host.me.track!, start: 0, len: BAR });
+      await guest({ size, host });
+      await page.evaluate(`import('/src/ui/selection.ts').then((m) => { window.selection = m; m.setSelection({ view: 'arrange' }); })`);
+      await page.until('document.querySelector(".arrange-bar")');
+      await page.rest();
+      expect((await foot()).names).not.toContain('Select');
+      const own = await page.evaluate<number>('studio.view.project.tracks.find(({ id }) => id === studio.jam.me.track).regions[0].id');
+      await choose({ region: own });
+      expect(await foot()).toEqual({ names: ['Edit', 'Duplicate', 'More', 'Delete'], faults: [] });
+      await page.key('a', 'ctrl');
+      expect(await chosen()).toEqual([own]);
     });
   });
 

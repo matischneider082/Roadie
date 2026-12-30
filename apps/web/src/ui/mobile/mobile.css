@@ -304,15 +304,6 @@
   .arrange .editor-side {
     padding-left: var(--edge);
   }
-  .arrange .editor-shown {
-    width: auto;
-    padding-left: 0;
-  }
-  .arrange .editor .arrange-bar {
-    overflow-x: auto;
-    scrollbar-width: none;
-    touch-action: pan-x;
-  }
 }
 
 /* Low and wide: the names stand in the first line, and the switches at the right, under the other thumb. */

@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { barBeat } from '../../core/music';
 import type { Quantize, Region, TimeSig } from '../../core/model';
-import { useFrame, useStudio } from '../../core/react';
-import { Button, Caret, Chooser, Fader, Icon, IconButton, type IconName } from '../controls';
-import { deleteRegion, duplicateRegion, endOf, holds, splitAt, type Place } from './commands';
+import { useJam, useStudio } from '../../core/react';
+import { Button, Caret, Chooser, Fader, Icon, IconButton, Menu, type IconName, type MenuItem } from '../controls';
+import { TINY_QUERY, useMediaQuery } from '../mobile/viewport';
+import { setSelection, useSelection } from '../selection';
+import { deleteRegions, duplicateRegions, endOf, holds, muteRegions, splitAt, type Place } from './commands';
 import {
   buildMidiRhythmApply,
   clampGrid,
@@ -17,6 +19,7 @@ import {
 /** What can be done to the selected region. "Tidy timing" and "Transpose" open in its place. */
 export function ActionBar({ place, onEdit }: { place: Place; onEdit: () => void }) {
   const studio = useStudio();
+  const isTiny = useIsTiny();
   const [panel, setPanel] = useState<'tidy' | 'transpose' | null>(null);
   const { track, region } = place;
   useEffect(() => setPanel(null), [region.id]);
@@ -24,64 +27,164 @@ export function ActionBar({ place, onEdit }: { place: Place; onEdit: () => void 
   if (panel === 'tidy') return <TidyPanel key={region.id} trackId={track.id} region={region} onDone={() => setPanel(null)} />;
   if (panel === 'transpose') return <TransposePanel region={region} onDone={() => setPanel(null)} />;
 
+  const duplicate: MenuItem = { label: 'Duplicate', icon: 'duplicate', onSelect: () => duplicateRegions(studio, [place]) };
+  const { grid } = region.quantize;
+  const more = (): MenuItem[] => [
+    ...(isTiny ? [duplicate] : []),
+    {
+      label: 'Split at playhead',
+      icon: 'split',
+      // Choosing it all the same says what is missing.
+      detail: holds(region, studio.playheadTick()) ? undefined : 'The playhead is not in this block',
+      onSelect: () => {
+        const rolling = studio.status.state !== 'stopped';
+        studio.dispatch({ type: 'splitRegion', region: region.id, at: splitAt(studio.playheadTick(), rolling, studio.view) });
+      },
+    },
+    {
+      label: 'Tidy timing',
+      icon: 'clock',
+      detail: grid > 0 ? (MIDI_RHYTHM_GRIDS.find(({ value }) => value === grid)?.label ?? 'On') : undefined,
+      onSelect: () => setPanel('tidy'),
+    },
+    ...(track.patch.category === 'drums'
+      ? []
+      : [
+          {
+            label: 'Transpose',
+            icon: 'transpose',
+            detail: region.transpose === 0 ? undefined : transposeText(region.transpose),
+            onSelect: () => setPanel('transpose'),
+          } satisfies MenuItem,
+        ]),
+    muteItem(region.muted, () => muteRegions(studio, [place])),
+  ];
+
   return (
-    <div className="action-bar" role="toolbar" aria-label={`Block ${region.name}`}>
-      <p className="action-what">
-        <b>{region.name}</b>
-        <small>{barsOf(region, studio.view.project.timeSig)}</small>
-      </p>
-      <Action icon="pencil" onClick={onEdit}>
+    <Actions label={`Block ${region.name}`} title={region.name} detail={barsOf([region], studio.view.project.timeSig)}>
+      <Action cell="edit" icon="pencil" onClick={onEdit}>
         Edit
       </Action>
-      <Action icon="duplicate" onClick={() => duplicateRegion(studio, place)}>
-        Duplicate
-      </Action>
-      <SplitAction region={region} />
-      <Action icon="clock" opens on={region.quantize.grid > 0} onClick={() => setPanel('tidy')}>
-        Tidy timing
-      </Action>
-      {track.patch.category !== 'drums' && (
-        <Action icon="transpose" opens on={region.transpose !== 0} onClick={() => setPanel('transpose')}>
-          Transpose
+      {!isTiny && (
+        <Action cell="duplicate" icon="duplicate" onClick={duplicate.onSelect}>
+          Duplicate
         </Action>
       )}
-      <Action
-        icon="mute"
-        on={region.muted}
-        onClick={() => studio.dispatch({ type: 'muteRegion', region: region.id, muted: !region.muted })}
-      >
-        {region.muted ? 'Unmute' : 'Mute'}
-      </Action>
-      <Action icon="trash" className="danger" onClick={() => deleteRegion(studio, region)}>
+      <SelectAction />
+      <MenuAction cell="more" icon="more" label={`More for ${region.name}`} on={grid > 0 || region.transpose !== 0 || region.muted} items={more}>
+        More
+      </MenuAction>
+      <Action cell="delete" icon="trash" className="danger" onClick={() => deleteRegions(studio, [place])}>
         Delete
       </Action>
-    </div>
+    </Actions>
   );
 }
 
-export function barsOf(region: Region, sig: TimeSig): string {
-  const from = barBeat(region.start, sig).bar;
-  const to = barBeat(endOf(region) - 1, sig).bar;
+/** What can be done to several regions together. */
+export function GroupBar({ places }: { places: readonly Place[] }) {
+  const studio = useStudio();
+  const isTiny = useIsTiny();
+  const duplicate: MenuItem = { label: 'Duplicate', icon: 'duplicate', onSelect: () => duplicateRegions(studio, places) };
+  const isMuted = places.every(({ region }) => region.muted);
+  const more = () => [...(isTiny ? [duplicate] : []), muteItem(isMuted, () => muteRegions(studio, places))];
+  const title = `${places.length} blocks`;
+  return (
+    <Actions label={title} title={title} detail={barsOf(places.map(({ region }) => region), studio.view.project.timeSig)} several>
+      {!isTiny && (
+        <Action cell="duplicate" icon="duplicate" onClick={duplicate.onSelect}>
+          Duplicate
+        </Action>
+      )}
+      <SelectAction />
+      <MenuAction cell="more" icon="more" label={`More for ${title}`} on={isMuted} items={more}>
+        More
+      </MenuAction>
+      <Action cell="delete" icon="trash" className="danger" onClick={() => deleteRegions(studio, places)}>
+        Delete
+      </Action>
+    </Actions>
+  );
+}
+
+const muteItem = (isMuted: boolean, onSelect: () => void): MenuItem => ({ label: isMuted ? 'Unmute' : 'Mute', icon: 'mute', onSelect });
+
+/** There Duplicate stands in More, so that every action keeps its 48 px. */
+const tiny = globalThis.matchMedia?.(TINY_QUERY) ?? null;
+export const useIsTiny = (): boolean => useMediaQuery(tiny);
+
+/** From the first bar that any of them is in to the last. */
+export function barsOf(regions: readonly Region[], sig: TimeSig): string {
+  const from = barBeat(Math.min(...regions.map(({ start }) => start)), sig).bar;
+  const to = barBeat(Math.max(...regions.map(endOf)) - 1, sig).bar;
   return from === to ? `Bar ${from}` : `Bars ${from} to ${to}`;
+}
+
+/**
+ * The places of the line at the foot. They are always in this order, and in a narrow window each stays where it is when
+ * others are missing, so that a finger finds it again.
+ */
+export type Cell = 'edit' | 'copy' | 'paste' | 'duplicate' | 'select' | 'more' | 'delete';
+
+interface ActionsProps {
+  label: string;
+  title: string;
+  detail: string;
+  several?: boolean;
+  children: ReactNode;
+}
+
+/** What is selected, and what can be done with it. */
+function Actions({ label, title, detail, several, children }: ActionsProps) {
+  const isGuest = useJam() !== null;
+  return (
+    <div className="action-bar" role="toolbar" aria-label={label} data-cells={isGuest ? 'guest' : 'own'} data-several={several}>
+      <p className="action-what">
+        <b>{title}</b>
+        <small>{detail}</small>
+      </p>
+      {children}
+    </div>
+  );
 }
 
 interface ActionProps {
   icon: IconName;
   onClick: () => void;
-  /** Something opens in the place of this line. */
+  /** Its place in the line, if that has places. */
+  cell?: Cell;
+  /** Something opens next to it, or in the place of this line. */
   opens?: boolean;
-  /** Already applied to the region. */
+  /** For what a button opens, as in `aria-expanded`. */
+  isOpen?: boolean;
+  /** Already applied to the region, or switched on. */
   on?: boolean;
+  /** It is a switch. */
+  isSwitch?: boolean;
   dim?: boolean;
-  /** Read aloud, when a narrow window shows only a part of it. */
-  label?: string;
+  disabled?: boolean;
+  title?: string;
+  /** Read aloud, where the word alone says too little. */
+  'aria-label'?: string;
   className?: string;
+  ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }
 
-export function Action({ icon, onClick, opens, on, dim, label, className = '', children }: ActionProps) {
+export function Action({ icon, onClick, cell, opens, isOpen, on, isSwitch, dim, className = '', children, ...rest }: ActionProps) {
   return (
-    <button type="button" className={`action ${className}`} aria-label={label} data-on={on || undefined} data-dim={dim || undefined} onClick={onClick}>
+    <button
+      type="button"
+      {...rest}
+      className={`action ${className}`}
+      style={cell && { gridArea: cell }}
+      aria-haspopup={isOpen === undefined ? undefined : 'menu'}
+      aria-expanded={isOpen}
+      aria-pressed={isSwitch ? Boolean(on) : undefined}
+      data-on={on || undefined}
+      data-dim={dim || undefined}
+      onClick={onClick}
+    >
       <Icon name={icon} size={22} />
       <span>{children}</span>
       {opens && <Caret />}
@@ -89,26 +192,37 @@ export function Action({ icon, onClick, opens, on, dim, label, className = '', c
   );
 }
 
-/** Dimmed while the playhead is elsewhere. Still a button: tapping it says what is missing. */
-function SplitAction({ region }: { region: Region }) {
-  const studio = useStudio();
-  const [ready, setReady] = useState(false);
-  useFrame((_, playhead) => {
-    const now = holds(region, playhead);
-    if (now !== ready) setReady(now);
-  });
+/** For choosing several by finger, as in the note editor. Guests change one region at a time, so they have none. */
+export function SelectAction() {
+  const isGuest = useJam() !== null;
+  const on = useSelection((s) => s.selecting);
+  if (isGuest) return null;
   return (
-    <Action
-      icon="split"
-      label="Split at playhead"
-      dim={!ready}
-      onClick={() => {
-        const rolling = studio.status.state !== 'stopped';
-        studio.dispatch({ type: 'splitRegion', region: region.id, at: splitAt(studio.playheadTick(), rolling, studio.view) });
-      }}
-    >
-      Split<span data-more> at playhead</span>
+    <Action cell="select" icon="select" isSwitch on={on} onClick={() => setSelection({ selecting: !on })}>
+      Select
     </Action>
+  );
+}
+
+interface MenuActionProps extends Pick<ActionProps, 'icon' | 'cell' | 'on'> {
+  /** Read aloud for the menu. */
+  label: string;
+  /** Asked for when it opens, and then they stay as they are. */
+  items: () => readonly MenuItem[];
+  children: string;
+}
+
+/** A place in the line that opens a list. `on`: something in there is applied. */
+export function MenuAction({ label, items, children, ...look }: MenuActionProps) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [shown, show] = useState<readonly MenuItem[] | null>(null);
+  return (
+    <>
+      <Action {...look} ref={button} opens isOpen={shown !== null} onClick={() => show(shown ? null : items())}>
+        {children}
+      </Action>
+      {shown && <Menu label={label} items={shown} anchor={button} onClose={() => show(null)} />}
+    </>
   );
 }
 
@@ -275,7 +389,7 @@ export function MidiRhythmBar({ quantize, state, onPreview, onFind, onCancel, on
   const gridOptions = MIDI_RHYTHM_GRIDS.map((option) => ({ ...option, disabled: !state.canEdit }));
 
   return (
-    <div className="action-bar panel-bar" role="group" aria-label="Tidy timing" onKeyDown={onKeyDown}>
+    <div className="action-bar panel-bar tidy-bar" role="group" aria-label="Tidy timing" onKeyDown={onKeyDown}>
       <IconButton icon="left" label="Cancel tidy timing" edge="start" onClick={onCancel} />
       {onFind && (
         <Button className="tidy-fix" title="Find the rhythm this was played in" disabled={!state.canEdit} onClick={onFind}>
@@ -339,19 +453,23 @@ function TransposePanel({ region, onDone }: { region: Region; onDone: () => void
     studio.dispatch({ type: 'transposeRegion', region: region.id, semitones });
   };
   return (
-    <div className="action-bar panel-bar" role="group" aria-label="Transpose">
+    <div className="action-bar panel-bar transpose-bar" role="group" aria-label="Transpose">
       <IconButton icon="left" label="Back" edge="start" onClick={onDone} />
-      <Button onClick={() => by(-12)}>Octave down</Button>
-      <Button icon="minus" onClick={() => by(-1)}>
+      <Action icon="down" onClick={() => by(-12)}>
+        Octave down
+      </Action>
+      <Action icon="minus" aria-label="Semitone down" onClick={() => by(-1)}>
         Semitone
-      </Button>
+      </Action>
       <output className="panel-value" aria-live="polite">
         {transposeText(region.transpose)}
       </output>
-      <Button icon="plus" onClick={() => by(1)}>
+      <Action icon="plus" aria-label="Semitone up" onClick={() => by(1)}>
         Semitone
-      </Button>
-      <Button onClick={() => by(12)}>Octave up</Button>
+      </Action>
+      <Action icon="up" onClick={() => by(12)}>
+        Octave up
+      </Action>
       <Button className="panel-done" variant="answer" onClick={onDone}>
         Done
       </Button>

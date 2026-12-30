@@ -180,7 +180,7 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
         <div className="editor-side">
           <p className="editor-title" {...handle}>
             <b>{region.name}</b>
-            <small>{none ? barsOf(region, studio.view.project.timeSig) : `${count} note${count === 1 ? '' : 's'} selected`}</small>
+            <small>{none ? barsOf([region], studio.view.project.timeSig) : `${count} note${count === 1 ? '' : 's'} selected`}</small>
           </p>
           <Chooser<Tool> label="Tool" options={TOOLS} value={editor.tool} onChange={(tool) => (editor.tool = tool)} />
           <MenuButton

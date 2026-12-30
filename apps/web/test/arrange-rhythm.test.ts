@@ -415,6 +415,16 @@ class ShimElement extends ShimNode {
   };
   disabled = false;
   tabIndex = 0;
+  scrollTop = 0;
+  offsetWidth = 0;
+  /** Nothing is laid out here. */
+  getBoundingClientRect() {
+    return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  }
+  contains(other: ShimNode | null): boolean {
+    for (let cur = other; cur; cur = cur.parentNode) if (cur === this) return true;
+    return false;
+  }
   constructor(tag: string, ownerDocument: ShimDocument | null) {
     super(1, tag.toUpperCase());
     this.tagName = tag.toUpperCase();
@@ -599,6 +609,10 @@ function installDomShim() {
     KeyboardEvent: globalThis.KeyboardEvent,
     requestAnimationFrame: globalThis.requestAnimationFrame,
     cancelAnimationFrame: globalThis.cancelAnimationFrame,
+    ResizeObserver: globalThis.ResizeObserver,
+    getComputedStyle: globalThis.getComputedStyle,
+    innerWidth: globalThis.innerWidth,
+    innerHeight: globalThis.innerHeight,
     actEnv: (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT,
   };
   Object.assign(globalThis, {
@@ -610,6 +624,14 @@ function installDomShim() {
     KeyboardEvent: ShimEvent,
     requestAnimationFrame: () => 1,
     cancelAnimationFrame: () => {},
+    // What a menu measures itself with.
+    ResizeObserver: class {
+      observe(): void {}
+      disconnect(): void {}
+    },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    innerWidth: 1536,
+    innerHeight: 864,
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   return () => {
@@ -622,6 +644,10 @@ function installDomShim() {
       KeyboardEvent: prev.KeyboardEvent,
       requestAnimationFrame: prev.requestAnimationFrame,
       cancelAnimationFrame: prev.cancelAnimationFrame,
+      ResizeObserver: prev.ResizeObserver,
+      getComputedStyle: prev.getComputedStyle,
+      innerWidth: prev.innerWidth,
+      innerHeight: prev.innerHeight,
       IS_REACT_ACT_ENVIRONMENT: prev.actEnv,
     });
   };
@@ -724,8 +750,12 @@ describe('ActionBar and TidyPanel React lifecycle regressions', () => {
     await act(async () => {
       root!.render(createElement(StudioProvider, { studio, children: createElement(LiveActionBar, { index: 0 }) }));
     });
+    // It stands behind More, and the menu lies over the page and not in the bar.
     await act(async () => {
-      buttonWithText(container, 'Tidy timing')!.click();
+      buttonWithText(container, 'More')!.click();
+    });
+    await act(async () => {
+      buttonWithText(document.body as unknown as ShimElement, 'Tidy timing')!.click();
     });
     await act(async () => {
       buttonWithText(container, '1/8')!.click();
@@ -738,7 +768,7 @@ describe('ActionBar and TidyPanel React lifecycle regressions', () => {
     });
     expect(regionAt(0).quantize.grid).toBe(0);
     expect(rig.session.view.canUndo).toBe(false);
-    expect(buttonWithText(container, 'Tidy timing')).toBeDefined();
+    expect(buttonWithText(container, 'More')).toBeDefined();
   });
 
   it('isolates region refs even when TidyPanel switches region.id without a key prop', async () => {

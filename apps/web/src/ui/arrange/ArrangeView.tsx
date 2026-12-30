@@ -1,6 +1,5 @@
 /** The Arrange view: track headers, timeline, the bar with actions, and the note editor below. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { MAX_TRACKS } from '../../core/music';
 import { useJam, useStudio, useView } from '../../core/react';
 import type { Studio } from '../../core/studio';
 import { BandPlace } from '../band/BandPlace';
@@ -8,11 +7,10 @@ import { Button, IconButton } from '../controls';
 import { EditorPanel } from '../editor/EditorPanel';
 import { NeckStrip } from '../frame/NeckStrip';
 import { isKeyboardFocused } from '../frame/shortcuts';
-import { usePlayerOn } from '../jam/PlayerDot';
 import { arrangeSideCollapsed } from '../mobile/state';
 import { useIsPhone } from '../mobile/viewport';
 import { getSelection, setSelection, useSelection } from '../selection';
-import { ActionBar, barsOf } from './ActionBar';
+import { ArrangeBar } from './ArrangeBar';
 import type { TimeAxis } from './axis';
 import './arrange.css';
 import { useCanvas } from './canvas';
@@ -26,7 +24,6 @@ import {
   nudgeRegions,
   reachRegion,
   regionBeside,
-  type Place,
   type Way,
 } from './commands';
 import type { Gestures } from './gestures';
@@ -81,14 +78,12 @@ export function ArrangeView() {
   const isPhone = useIsPhone();
   const isSideCollapsed = arrangeSideCollapsed.use();
   const collapsed = isPhone && isSideCollapsed;
-  const maySong = jam?.granted.song ?? true;
   const [timeline] = useState(() => createTimeline(studio));
   const [open, setOpen] = useState<Open>(null);
   const [renaming, setRenaming] = useState<number | null>(null);
   const [lost, setLost] = useState<Side | null>(null);
 
-  const { regionId, editorId } = useSelection((s) => ({ regionId: s.region, editorId: s.editor }));
-  const place = useView((view) => findRegion(view.project, regionId));
+  const editorId = useSelection((s) => s.editor);
   const edited = useView((view) => {
     const found = findRegion(view.project, editorId);
     return found && (jam?.granted.track(found.track.id) ?? true) ? found : null;
@@ -272,7 +267,6 @@ export function ArrangeView() {
     return () => cancelAnimationFrame(wait);
   }, [editorId, timeline]);
 
-  const full = trackCount >= MAX_TRACKS;
   return (
     <div className="arrange">
       <div className="arrange-main" data-collapsed={collapsed || undefined}>
@@ -358,36 +352,12 @@ export function ArrangeView() {
         )}
       </div>
       {!edited && (
-        <div className="arrange-bar">
-          {isPhone && (
-            <div className="arrange-mobile-zoom">
-              <IconButton icon="minus" label="Zoom out" onClick={() => timeline.zoomBy(1 / 1.5)} />
-              <IconButton icon="plus" label="Zoom in" onClick={() => timeline.zoomBy(1.5)} />
-            </div>
-          )}
-          {maySong && (
-            <div className="add-buttons">
-              <Button
-                icon="plus"
-                disabled={full}
-                title={full ? 'A song can hold 16 tracks' : undefined}
-                onClick={() => setOpen({ sheet: 'sound', track: null })}
-              >
-                Track
-              </Button>
-              <Button icon="plus" onClick={() => setOpen({ sheet: 'drummer' })}>
-                Drummer
-              </Button>
-            </div>
-          )}
-          {place && jam && !jam.granted.track(place.track.id) ? (
-            <NotYours place={place} />
-          ) : place ? (
-            <ActionBar place={place} onEdit={() => setSelection({ editor: place.region.id })} />
-          ) : (
-            <p className="arrange-hint">{hintFor(isEmpty, maySong, jam?.host)}</p>
-          )}
-        </div>
+        <ArrangeBar
+          onEdit={(region) => setSelection({ region, editor: region })}
+          onAddTrack={() => setOpen({ sheet: 'sound', track: null })}
+          onAddDrummer={() => setOpen({ sheet: 'drummer' })}
+          onZoom={(factor) => timeline.zoomBy(factor)}
+        />
       )}
       {!edited && <BandPlace />}
       {!edited && <NeckStrip />}
@@ -419,26 +389,4 @@ function withGaps(gaps: readonly Patch[], from: number): string {
     return `#000 ${a}px, transparent ${a}px ${b}px, #000 ${b}px`;
   });
   return `linear-gradient(${stops.join(', ')})`;
-}
-
-function hintFor(isEmpty: boolean, maySong: boolean, host: string | null | undefined): string {
-  if (!maySong) return `You can change your own track. The rest belongs to ${host ?? 'the host'}.`;
-  return isEmpty ? '' : 'Tap a block to move, loop or edit it.';
-}
-
-/** A region on a track this guest may only look at. */
-function NotYours({ place: { track, region } }: { place: Place }) {
-  const studio = useStudio();
-  const player = usePlayerOn(track.id);
-  return (
-    <div className="action-bar">
-      <p className="action-what">
-        <b>{region.name}</b>
-        <small>{barsOf(region, studio.view.project.timeSig)}</small>
-      </p>
-      <p className="arrange-hint">
-        {player ? `This is ${player.name}'s track.` : `This track belongs to the song.`} You can look at it, but not change it.
-      </p>
-    </div>
-  );
 }

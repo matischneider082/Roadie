@@ -199,6 +199,13 @@ const drawings = {
       <path d="M8 9.5h5M11 14.5h5" />
     </>
   ),
+  /** Choose several: the frame, with a tick. */
+  select: (
+    <>
+      <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" />
+      <path d="m8.5 12.3 2.5 2.5 4.5-5" />
+    </>
+  ),
   reset: (
     <>
       <path d="M5 5v4.5h4.5" />
@@ -224,6 +231,18 @@ const drawings = {
     <>
       <circle cx="10.5" cy="10.5" r="6.5" />
       <path d="m15.5 15.5 5 5" />
+    </>
+  ),
+  zoomIn: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m15.5 15.5 5 5M10.5 7.8v5.4M7.8 10.5h5.4" />
+    </>
+  ),
+  zoomOut: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m15.5 15.5 5 5M7.8 10.5h5.4" />
     </>
   ),
   /** The few settings of one thing, as opposed to a sheet. */

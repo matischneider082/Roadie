@@ -6,6 +6,13 @@ export const PHONE_QUERY = '(max-width: 799px), (max-height: 559px)';
 export const LANDSCAPE_PHONE_QUERY = '(max-height: 559px) and (orientation: landscape)';
 export const TABLET_QUERY = '(max-width: 1179px)';
 
+/** Up to here the actions at the foot of Arrange are icons with a word below, in the styles as well. */
+export const COMPACT_QUERY = '(max-width: 1179px), (max-height: 559px)';
+/** An upright phone: what is selected stands above its actions. */
+export const NARROW_QUERY = '(max-width: 599px)';
+/** Too narrow for seven actions of 48 px side by side. */
+export const TINY_QUERY = '(max-width: 374px)';
+
 /** Cached MediaQueryList instances when running inside a browser environment. */
 const phoneList = typeof globalThis.matchMedia === 'function' ? globalThis.matchMedia(PHONE_QUERY) : null;
 const landscapePhoneList = typeof globalThis.matchMedia === 'function' ? globalThis.matchMedia(LANDSCAPE_PHONE_QUERY) : null;
