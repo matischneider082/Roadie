@@ -8,9 +8,7 @@ tags:
   - release
   - security
   - governance
-generated:
-  by: "codex/gpt-6.3-astra"
-  at: "2026-12-30T18:55:40Z"
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T19:29:09Z" }
 sources:
   - id: verify-instruments
     resource: "https://github.com/matischneider082/Roadie/blob/main/scripts/verify-instruments.mjs"
@@ -83,6 +81,7 @@ Roadie is public and open source under the MIT License; every commit, dependency
 - **Distribution checks:** run `node scripts/verify-instruments.mjs` with the complete library before packaging on each OS. Only the exact original `instruments-1` manifest can use the Pages transition. In a disposable checkout, `--stage-pages` verifies all 18 files and the original credit digest, stages their metadata and labels unavailable instruments as modelled before the WASM build. Keep those temporary edits out of Git[^verify-instruments].
 - **Tagged app releases:** bump `[workspace.package].version` in `Cargo.toml`, sync `Cargo.lock`, and push tag `v<version>`. `.github/workflows/release.yml` checks tag/version parity, runs [Verification and CI Playbook](./verification-and-ci.md) (`test.yml`), builds clean uncached archives (requiring instrument packs) for Windows, macOS universal, and Linux, writes `SHA256SUMS`, signs build provenance via `actions/attest-build-provenance`, and creates a draft release[^release-yml].
 - **Verification and immutability:** never upload locally built binaries (`scripts/package.mjs` is for local rehearsal only)[^release-checklist][^package-mjs]. Verify draft archives with `gh attestation verify <file> --repo matischneider082/Roadie` before publishing; never delete or replace published release assets — ship a newer release (and a security advisory if unsafe)[^release-checklist][^security-md].
+- **Independent releases.** The cloud documentation and its exact source and player redirects must come from the same successful `--cloud` build. Only the docs directory is public. The redirects disclose their GitHub destinations when followed. A separate studio needs its own HTTPS and storage checks. Never use a Pages run to publish an authenticated studio[^release-checklist][^pages-yml].
 - **Website and browser app hosting:** `.github/workflows/pages.yml` builds and publishes the site and browser app on pushes to `main` (and via manual `workflow_dispatch` after new instrument packs) without caches using only GitHub-owned actions; enforce HTTPS and isolate origin storage from untrusted projects[^pages-yml][^release-checklist].
 
 [^nothing-private]: Repository Privacy Scanner

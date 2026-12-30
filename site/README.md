@@ -1,6 +1,29 @@
 # The website
 
-This folder makes [getroadie.cloud](https://getroadie.cloud/): the front page, the user guide from `docs/guide`, the developer pages from `docs/develop`, and the browser app under `play/`. Players open the app at [getroadie.studio](https://getroadie.studio/), a server that passes on what is under `play/`, so that the app shares its storage in the browser with no other page. The result is plain HTML and CSS with two small scripts, and one more on the page about the design system. It loads nothing from anywhere else, and works without the scripts too.
+This folder builds the home page and documentation for [getroadie.cloud](https://getroadie.cloud/) from `docs/guide` and `docs/develop`. The Pages build includes the browser app under `play/`. The cloud site and the independent studio each have their own deployment. Browser songs, sounds and settings stay with their original address and browser profile.
+
+## Two builds to check
+
+Run these commands from the repository root after building the browser app. Use a disposable checkout and the [verified Pages recording set](../docs/develop/release-checklist.md) for a public rehearsal.
+
+```sh
+node site/build.mjs --play apps/web/dist --instruments assets/instruments
+node site/build.mjs --cloud
+```
+
+The first command writes the combined website and player to `site/dist`. Pushing to `main` can publish that tree to GitHub Pages. The workflow has no deployment step for either custom domain.
+
+The second command builds the documentation in `target/roadie-cloud/` and a private Caddy include beside it in `target/roadie-cloud.routes`. Only the directory belongs under the document root. The include lists the exact source links and the two player routes. Install both from the same successful build. An unsuccessful build removes the include. Never run the build against a live document root.
+
+- The front page and guide use `/play/` on the cloud site. Its temporary redirect opens the public player on GitHub Pages and drops query parameters and fragments. Links to the source repository use fixed redirects. GitHub destinations still identify the project account once followed. Check the ownership and isolation of the Pages origin before directing visitors there.
+- The release check looks for the repository owner in the generated files and for email addresses or home folders in text assets. Check the rendered pages, search results and media as well. Keep the player and its required licence notices together on the player host.
+- Before enabling a player redirect or restoring an older player, run the [saved-song compatibility checks](../docs/develop/release-checklist.md) against the exact destination build in a disposable profile. Block the change if it could overwrite an unreadable song.
+- In staging, test both hostnames, the guide, the desktop download and the Play button. Check that an unknown source link returns 404. Verify the separate studio from a fresh browser and from an existing profile without clearing its data. A static build cannot provide sign-in, rooms or cloud copies. See [studio hosting](../services/studio/README.md) before changing its route.
+- Switch only the reviewed Roadie site block after validating the complete server configuration. Keep the old release and its routes together for rollback. Restore that block and reload gracefully if navigation or neighbouring services regress.
+
+## Preview locally
+
+Run inside `site/`.
 
 ```
 npm ci
@@ -17,7 +40,7 @@ npm run look -- some-folder      pictures of every page, on phone, laptop and wi
 - A page about something that is not there yet can begin with a box that says `**Coming.**`. The contents then mark it. Take the box out when it is there.
 - The table of stations in `docs/guide/play-along.md` has to match `stations.json`. The build compares them.
 
-`node site/build.mjs --play apps/web/dist` builds what is published. It stops when a link, a heading, a picture or a file of the repository that is linked to does not exist. `--lenient` only warns about files and the browser app that are missing.
+`node site/build.mjs --play apps/web/dist` builds the combined site without the optional recordings. It stops when a link, a heading, a picture or a file of the repository that is linked to does not exist. `--lenient` only warns about files and the browser app that are missing.
 
 ## Pictures
 
@@ -39,4 +62,4 @@ The neck plays six open strings that the app rendered. After a change to those s
 
 ## Typeface
 
-`assets/fonts` has the letters of Barlow that are needed for Western languages, as WOFF2, made from `assets/fonts` in the top folder. Licence: SIL Open Font License, see `OFL.txt` there.
+The website and player share the five full Barlow faces in `site/assets/fonts`. They are WOFF2 copies of the desktop fonts in `assets/fonts`, compressed with FontTools without subsetting. See `assets/fonts/OFL.txt` for the SIL Open Font License.

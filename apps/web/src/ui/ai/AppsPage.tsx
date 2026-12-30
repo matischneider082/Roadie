@@ -20,7 +20,7 @@ const MCP_CAPABILITIES: readonly { title: string; items: readonly string[]; summ
   {
     title: 'Interactive gear cards & AG-UI',
     items: ['show_gear_card', 'ui://roadie/amp-card', 'ui://roadie/pedal-card', 'ui://roadie/rig-card', 'POST /v1/ag-ui'],
-    summary: 'Interactive Amp Head and Stompbox Pedal cards via MCP Apps inside Claude, ChatGPT, and Antigravity, plus live AG-UI SSE deltas.',
+    summary: 'Compatible MCP apps can show interactive amp, pedal and rig cards. The optional desktop bridge streams Sound design replies over AG-UI.',
   },
 ];
 
@@ -37,7 +37,7 @@ export function AppsPage() {
             You can undo an edit here or disconnect in Song at any time.</p>
         </>
       ) : (
-        <p>Open the web player on your Roadie MCP server and choose Song → Enable live MCP.</p>
+        <p>Live control needs the self-hosted Roadie MCP player. Open it and choose Song → Enable live MCP.</p>
       )}
       <h3>In the desktop version</h3>
       <p className="hint">

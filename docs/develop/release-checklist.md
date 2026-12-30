@@ -120,6 +120,9 @@ gh release create instruments-2 assets/instruments/*.rhpack assets/instruments/C
 
 - [ ] Start the workflow **Pages** by hand: Actions, Pages, Run workflow. From then on every change on `main` publishes the website and the browser app.
 - [ ] **CodeQL** and **Audit** are green too.
+- [ ] Run `node site/build.mjs --cloud`. Check the documentation directory and the separate redirect file together. Keep the redirect file outside the public directory. Inspect the rendered guide and search results for personal information.
+- [ ] Check the Play and download links from the public website. Verify the studio address independently. Publishing to Pages does not update either custom domain.
+- [ ] Before publishing or rolling back a player, test with disposable browser data at the same origin. Reopen an ordinary song and change its sound. Check that it saves in place. Repeat with a newer song format and a damaged file as the last song. Press **Next sound**, wait for autosave and reopen the player. Check that each original record and its contents are unchanged and the edit has its own entry. Keep the last compatible player available. Never clear a user's site data.
 - [ ] Try the browser app at its public address: a guitar, a sound, a recording, and opening it without internet.
 - [ ] The Security tab offers "Report a vulnerability". Try it with a second account, or signed out.
 
@@ -132,7 +135,7 @@ gh release create instruments-2 assets/instruments/*.rhpack assets/instruments/C
 - [ ] Open a song from the version before, in both apps.
 - [ ] Tag it: `git tag v0.2.0`, then `git push origin v0.2.0`. **Release** tests, builds and makes a draft. It stops when the instrument packs have not been released.
 - [ ] Never add files built on your own computer. `node scripts/package.mjs` is for trying out how the download will look.
-- [ ] Download each archive from the draft and check it with `gh attestation verify <file> --repo matischneider082/Roadie`. Open it on a computer that has never had Rust on it.
+- [ ] Download each archive from the draft and check it with `gh attestation verify <file> --repo OWNER/Roadie`, replacing `OWNER` with the repository owner. Open it on a computer that has never had Rust on it.
 - [ ] Rewrite the notes for people who play: what is new, what is better, what to look out for.
 - [ ] Publish. Then see that "latest release" leads to it.
 

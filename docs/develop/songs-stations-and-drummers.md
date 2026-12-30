@@ -95,7 +95,8 @@ cargo run --locked --release -p rh-ai --bin roadie-tones -- audit
 
 Each JSON line compares a factory instrument with its tuned variant on an original test phrase.
 Add `--level` for suggested trim values. Check the full phrase after applying them. The hard pick
-can peak higher than the short leveling pass. The first audit of all 1,011 final variants found
-no silent phrases and a highest sample peak of −1.3 dBFS. This measures the test phrase only.
+can peak higher than the short leveling pass. With the 18 published packs and the stored trims, all 1,011 variants
+produced audible phrases. The highest sample peak was −0.4 dBFS. Applying the suggested
+trims without checking the full phrases would push one peak to +1.5 dBFS.
 The release manifest omits the stage electric piano, so the engine uses its modelled substitute.
 The [FastMCP service](../../services/tones/README.md) supplies matched previews and importable files.

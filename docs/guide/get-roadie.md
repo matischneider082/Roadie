@@ -1,16 +1,22 @@
 # Get Roadie
 
-There are three ways to start. The browser app is the fastest, the desktop app has the shortest latency, and you can build both from source.
+Play in a browser, download the desktop app or build the latest code from source. This guide describes the current source. The published desktop app has a smaller sound library and fewer features.
 
 ## In the browser
 
-1. Open [getroadie.studio](https://getroadie.studio/) in **Chrome** or **Edge** (or any modern mobile browser to play by touch or use controller mode).
+1. Open [the browser player](https://matischneider082.github.io/Roadie/play/) in **Chrome** or **Edge** (or any modern mobile browser to play by touch or use controller mode).
 2. **Tap to start.** Browsers keep audio muted until your first tap.
 3. Choose **Allow** when the browser asks to use MIDI devices, so it can receive notes from your MIDI keyboard or MIDI guitar.
 
+The player opens on GitHub Pages. If you saved work at [getroadie.studio](https://getroadie.studio/), return to that address in the same browser profile. Each site has its own storage. Export a song or sound as a file before moving it. If the studio times out, keep its site data until you can reopen it.
+
 The browser app adapts to laptops, tablets and phones. On a phone, every part of Roadie is one pedal: **Sounds**, **Play**, **Sliders**, **Pedalboard**, **Arrange**, **Mix** and **Tuner**. Swipe left or right for the next one, or tap its name. **Capture**, Play and Record stay below them. The three dots at the top right open **Controls**, with tempo, recording start, volume, MIDI settings, **Showroom**, the stage **Controller** and song files.
 
-After your first visit the browser app also works offline, except for recorded instruments you have not loaded yet: each instrument pack is fetched the first time a sound uses it. Songs and saved `.rhprofile.json` profiles live in this browser on this device. Clearing site data deletes them, so [export a file copy](arrange-and-mix.md#save-and-share) of anything you want to keep.
+Once the browser has cached the app, you can play offline while it keeps that data. Recorded instruments download on first use. If a recording is unavailable, Roadie plays a modelled sound. Live sessions and online services need a connection.
+
+If a song will not open, keep its site data. Use a version of Roadie that can read the song before editing it. Older players can save over an unreadable song when you change sounds. If you have a backup, keep the original and open a copy.
+
+Songs and saved `.rhprofile.json` profiles live in this browser on this device. Clearing site data deletes them, so [export a file copy](arrange-and-mix.md#save-and-share) of anything you want to keep.
 
 ## The app
 
@@ -22,7 +28,7 @@ Download the archive for your operating system from the [latest release](https:/
 | macOS 13 or newer | the `.zip` with `macos` in its name, for Apple silicon and Intel Macs |
 | Linux, around Ubuntu 24.04 or newer | the `.tar.gz` with `linux` in its name |
 
-Unpack it and open Roadie. There is no installer. Version 0.1.0 bundles the original 18 recorded instrument packs in a download of about 240 MB. To remove the desktop app, delete its folder; your songs stay in your Documents folder.
+Unpack it and open Roadie. There is no installer. Version 0.1.0 bundles the original 18 recorded instrument packs in a download of about 210–225 MB, depending on your system. To remove the desktop app, delete its folder; your songs stay in your Documents folder.
 
 > [!NOTE]
 > The macOS and Linux desktop builds are produced automatically in CI. No person has tested them yet. If you do, [tell us how it went](https://github.com/matischneider082/Roadie/issues): whether it opens, makes sound, and detects your MIDI controller.
@@ -75,10 +81,10 @@ sha256sum the-file-you-downloaded.tar.gz
 
 If the checksums differ, delete the file. Uppercase and lowercase hex letters are equivalent.
 
-With the GitHub CLI, you can also verify that the archive was built directly from the public repository by GitHub Actions:
+With the GitHub CLI, you can also verify that the archive was built directly from the public repository by GitHub Actions. Replace `OWNER` with the account shown before `/Roadie` on the release page.
 
 ```
-gh attestation verify the-file-you-downloaded.zip --repo matischneider082/Roadie
+gh attestation verify the-file-you-downloaded.zip --repo OWNER/Roadie
 ```
 
 ## Build it yourself

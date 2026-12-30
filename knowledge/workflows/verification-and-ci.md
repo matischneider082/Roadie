@@ -9,10 +9,11 @@ tags:
   - rust
   - wasm
   - web
-generated:
-  by: "codex/gpt-6.3-astra"
-  at: "2026-12-30T18:55:40Z"
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T19:44:44Z" }
 sources:
+  - id: web-restore
+    resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/test/studio.test.ts"
+    title: "Browser song restore and autosave checks"
   - id: verify-instruments
     resource: "https://github.com/matischneider082/Roadie/blob/main/scripts/verify-instruments.mjs"
     title: "Instrument Distribution Checks"
@@ -51,12 +52,12 @@ Use this playbook to select the exact local checks required before finishing a c
 
 ## Core local checks
 
-Run the Rust, browser, privacy, licence, and OKF checks matching the surface you touched (the stable toolchain in `rust-toolchain.toml` provides `clippy`, `rustfmt`, and `wasm32-unknown-unknown`; CI runs Node.js 26 and `npm ci --ignore-scripts`)[^test-yml][^verify-instruments]: Instrument Distribution Checks
-[^contributing]:
+Use the checks for the files you changed. The pinned toolchain provides `clippy`, `rustfmt` and `wasm32-unknown-unknown`. CI uses Node.js 26 and `npm ci --ignore-scripts`[^test-yml][^contributing].
 
 - **Rust workspace:** `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` (CI adds `--locked`)[^test-yml][^tests-doc].
 - **Browser app:** `cd apps/web && npm run build && npm test`. `npm run build` chains `npm run wasm` (`scripts/build-wasm.mjs`), `npm run typecheck` (`apps/web/build/typecheck.mjs`), and `vite build`; `npm test` runs `vitest run --project core`[^web-pkg][^tests-doc].
-- **Website:** after `npm ci --ignore-scripts` in `site/`, run `node site/build.mjs --play apps/web/dist`[^test-yml][^site-build].
+- **Player upgrades and rollbacks:** restore a readable song in place. A failed restore must keep its original bytes and metadata even after the next change. A fresh song gets its own id until the same session accepts the load and advances its revision. Check this with disposable storage before changing the player or its redirect[^web-restore].
+- **Website:** after `npm ci --ignore-scripts` in `site/`, run `node site/build.mjs --play apps/web/dist` and `node site/build.mjs --cloud`. The second command checks the standalone cloud site and writes its redirect include outside the public directory[^test-yml][^site-build].
 - **Privacy, licences, and OKF:** run `node .github/scripts/nothing-private.mjs`, `node scripts/licences.mjs --check`, and `node scripts/okf.mjs check --strict` (see [Privacy, Licensing, and Release Policy](./privacy-and-release.md))[^contributing][^test-yml].
 
 ## Regeneration and parity workflows
@@ -76,13 +77,16 @@ Run the Rust, browser, privacy, licence, and OKF checks matching the surface you
 ## GitHub Actions gates and failure modes
 
 - **`Test` (`.github/workflows/test.yml`):** runs `style` (`nothing-private.mjs`, `.agents/skills` English/no-Han check, `100755` executable check on `*.sh`/`*.command`, `cargo fmt`, `okf.mjs check --strict`, `CLAUDE.md` symlink check), `core` (Windows, macOS, Linux `clippy` + `test --locked`), `web` (Windows, Linux `licences.mjs --check`, web build/test, `site/build.mjs`), and `guests` (Ubuntu with PulseAudio null sink + Playwright). The `all` job (**All tests**) is the single required branch-protection check[^test-yml].
+- The Linux web job builds the locked Rust worker and runs `services/tones/test_projects.py` with the locked Python environment. On the upstream repository it also runs `test_server.py` against the built player, verified recordings and an isolated loopback server with a temporary token and project directory[^test-yml].
 - **Recordings:** both web jobs exercise manifest rejection with `node --test scripts/instrument-sums.test.mjs`. The upstream Linux web job fetches the published set and runs `node scripts/verify-instruments.mjs --stage-pages` before building the site. This explicitly runs the ignored DSP limits test, which needs real packs and decodes every zone. Source-only `cargo test --locked -p rh-pack --test shipped` checks the recipes and credits, skips binary comparison on an empty directory and rejects partial sets. Verify the full release with `node scripts/verify-instruments.mjs`[^verify-instruments].
 - **`Session room` (`.github/workflows/room.yml`):** only on pull requests that touch `services/room` or `services/studio`, the optional self-hosted services. It runs their Node.js and Python tests with mocked providers, and validates the Caddyfile. Merging deploys neither service.
 - **Security and dependency workflows:** `Audit` runs `cargo deny --locked check` and `npm audit` (`--omit=dev`, `--audit-level=high`, and `npm audit signatures`) in `apps/web` and `site`[^audit-yml]; `Dependency review` (**New packages**, failing on moderate+ severity and unapproved licences across Rust, npm, and `services/tones/uv.lock`)[^dep-review-yml] and `CodeQL` (`actions`, `javascript-typescript`, `rust`, with repository Default setup kept off)[^codeql-yml] gate public pull requests.
 - **Common failure modes:**
-  - `build-wasm.mjs` fails if `roadie.wasm` has any WebAssembly imports or contains `Instant`/`SystemTime` panic strings; re-run `npm run wasm` whenever browser tests report a stale WASM core[^build-wasm][^tests-doc].
+  - `build-wasm.mjs` fails if `roadie.wasm` has any WebAssembly imports or contains local build paths or `Instant`/`SystemTime` panic strings; re-run `npm run wasm` whenever browser tests report a stale WASM core[^build-wasm][^tests-doc].
   - `site/build.mjs` fails if any `docs/guide/` or `docs/develop/` page omits a leading `# Title` (including YAML frontmatter), is unlisted in its `README.md`, breaks a link/anchor/image, violates the strict CSP, or drifts from `crates/rh-session/data/stations.json`[^site-build].
   - Windows commits can drop executable bits on `*.sh`/`*.command`; restore with `git update-index --chmod=+x`[^test-yml].
+
+[^verify-instruments]: Instrument Distribution Checks
 
 [^test-yml]: Test GitHub Actions Workflow
 [^audit-yml]: Audit GitHub Actions Workflow

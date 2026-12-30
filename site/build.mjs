@@ -6,6 +6,7 @@
  *     --play <folder>                          the built browser app, usually apps/web/dist, served under play/
  *     --instruments <folder>                   recorded instruments to put beside it, usually assets/instruments
  *     --design <folder>                        the pages of the design system, apps/web/dist-site if not said
+ *     --cloud                                   standalone docs for the cloud Caddy routes, in target/roadie-cloud
  *     --lenient                                warn, instead of stopping, when the app or a linked file is missing
  *
  * It stops with a list when a link, a picture or a heading that is linked to does not exist, when a picture
@@ -17,10 +18,13 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statS
 import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Keep account-specific destinations out of the standalone documentation release.
+const cloud = process.argv.includes('--cloud');
 const REPOSITORY = 'https://github.com/matischneider082/Roadie';
 const HOME = 'https://getroadie.cloud/';
-/** The browser app has an address of its own, which passes on what is published under play/. */
-const APP = 'https://getroadie.studio/';
+// Pages ships its own player. The cloud host serves documentation with an explicit outbound link.
+const owner = new URL(REPOSITORY).pathname.split('/')[1];
+const pagesRoot = `https://${owner}.github.io/Roadie/`;
 const BOOKS = [
   { folder: 'docs/guide', to: 'guide', name: 'Guide', edit: true },
   { folder: 'docs/develop', to: 'develop', name: 'Developers', edit: true },
@@ -39,8 +43,14 @@ const POLICY = [
 
 const site = dirname(fileURLToPath(import.meta.url));
 const root = resolve(site, '..');
-const dist = join(site, 'dist');
+const dist = cloud ? join(root, 'target/roadie-cloud') : join(site, 'dist');
 
+// Keep the host's redirect table outside the public tree, even on a failed rebuild.
+const redirects = join(root, 'target/roadie-cloud.routes');
+const sources = new Set();
+if (cloud) rmSync(redirects, { force: true });
+
+// Resolve build inputs from the caller’s working directory.
 const option = (name) => {
   const at = process.argv.indexOf(name);
   return at < 0 ? undefined : resolve(process.argv[at + 1] ?? '');
@@ -287,16 +297,16 @@ ${scripts.map((s) => `<script type="module" src="${versioned(to, `assets/${s}`)}
 <body class="${kind}">
 <a class="skip" href="#main">Skip to the text</a>
 <header class="bar">
-<a class="home" href="${link(to, 'index.html')}"${here('index.html')}><img src="${link(to, 'icon.svg')}" alt="" width="36" height="36"> Roadie</a>
+<a class="home" href="${link(to, 'index.html')}"${here('index.html')}><img src="${link(to, 'icon.svg')}" alt="" width="36" height="36"> <span>Roadie</span></a>
 <nav aria-label="Website">${hasDesign ? `\n<a href="${link(to, 'gear/index.html')}"${here('gear/index.html')}>Gear</a>` : ''}
 ${BOOKS.map((b) => `<a href="${link(to, `${b.to}/index.html`)}"${inBook(b)}>${b.name}</a>`).join('\n')}
 <a class="code" href="${REPOSITORY}">GitHub</a>
-<a class="play" href="${APP}">Play</a>
+<a class="play" href="${link(to, 'play/index.html')}">Play</a>
 </nav>
 </header>
 ${body}
 <footer class="foot">
-<p>Roadie is open source under the <a href="${REPOSITORY}/blob/main/LICENSE">MIT License</a>. The music you make with it is yours to sell. The typeface is Barlow, under the <a href="${link(to, 'assets/fonts/OFL.txt')}">SIL Open Font License</a>. <a href="${REPOSITORY}/blob/main/THIRD_PARTY.md">What others made</a>.</p>
+<p><a href="${REPOSITORY}">Roadie on GitHub</a> is open source under the <a href="${REPOSITORY}/blob/main/LICENSE">MIT License</a>. The music you make with it is yours to sell. The typeface is Barlow, under the <a href="${link(to, 'assets/fonts/OFL.txt')}">SIL Open Font License</a>. <a href="${REPOSITORY}/blob/main/THIRD_PARTY.md">What others made</a>.</p>
 <p>This Roadie has nothing to do with the Roadie tuners by Band Industries, which only share the name. Not connected with Band Industries, Zivix and its Jamstik guitars, Rockstar Games, Take-Two Interactive, Anthropic or any artist. The names of stations, songs and games only say what a sound goes with. Roadie contains no music, recordings or artwork of theirs.</p>
 <p>This website sets no cookies, counts nobody and loads nothing from anywhere else.</p>
 </footer>
@@ -306,7 +316,9 @@ ${body}
 }
 
 const written = new Map();
+// Use fixed project routes for cloud links, including those drawn by the design system.
 function write(to, html) {
+  if (cloud) html = html.replaceAll(REPOSITORY, HOME + 'source').replaceAll(pagesRoot, HOME);
   mkdirSync(dirname(join(dist, to)), { recursive: true });
   writeFileSync(join(dist, to), html);
   written.set(to, html);
@@ -403,7 +415,9 @@ writeFileSync(join(dist, '.nojekyll'), '');
 // ---------------------------------------------------------------- the app itself
 
 const app = option('--play');
-if (app && existsSync(join(app, 'index.html'))) {
+if (cloud) {
+  if (app || option('--instruments')) wrong.push('Build the player separately from the cloud documentation.');
+} else if (app && existsSync(join(app, 'index.html'))) {
   // The licences of what others made have to be published with it. scripts/build-wasm.mjs writes them.
   if (!existsSync(join(app, 'licences.txt'))) unlessLenient(`The browser app in ${app} has no licences.txt. Run npm run build in apps/web again.`);
   cpSync(app, join(dist, 'play'), { recursive: true });
@@ -422,6 +436,12 @@ const anchors = (html) => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) 
 for (const [to, html] of written) {
   for (const [, raw] of html.matchAll(/\s(?:href|src)="([^"]*)"/g)) {
     const target = raw.replace(/&amp;/g, '&');
+    // Only emit exact, literal project links. Never pass client-supplied paths or queries on.
+    if (cloud && target.startsWith(HOME + 'source')) {
+      const suffix = target.slice((HOME + 'source').length).split('#')[0];
+      if (/^(?:\/[a-zA-Z0-9_.-]+)*$/.test(suffix) && !suffix.split('/').includes('..')) sources.add(suffix);
+      else wrong.push(`${to}: unsupported project link`);
+    }
     if (/^[a-z]+:/i.test(target)) {
       if (!/^https:/.test(target)) wrong.push(`${to}: ${target} is not a safe address`);
       continue;
@@ -429,7 +449,10 @@ for (const [to, html] of written) {
     const url = new URL(target, `https://x/${to}`);
     let file = decodeURI(url.pathname).slice(1);
     if (file === '' || file.endsWith('/')) file += 'index.html';
-    if (file.startsWith('play/') && !existsSync(join(dist, 'play'))) continue;
+    if (file.startsWith('play/') && !existsSync(join(dist, 'play'))) {
+      if (cloud && url.pathname !== '/play/') wrong.push(`${to}: unknown player route`);
+      continue;
+    }
     if (!existsSync(join(dist, file))) wrong.push(`${to}: ${target} leads nowhere`);
     else if (url.hash && written.has(file) && !anchors(written.get(file)).has(decodeURIComponent(url.hash.slice(1)))) {
       wrong.push(`${to}: ${target}: there is no such heading`);
@@ -469,12 +492,33 @@ if (silent.size) unlessLenient(`stations.json names sounds that are not in crate
 const PRIVATE = /[A-Z]:[\\/]Users[\\/]|\/(?:home|Users)\/[a-z]|[\w.+-]+@[\w-]+\.[a-z]{2,}/;
 for (const [name, text] of [['README.md', readme], ...pages.map((p) => [p.source, read(p.source)]), ...written]) {
   const found = PRIVATE.exec(text.replace(/(?:https:\/\/)[^\s")]*/g, ''));
-  if (found) wrong.push(`${name}: looks private: ${found[0]}`);
+  if (found) wrong.push(`${name}: possible private path or address`);
 }
 
 let total = 0;
-for (const file of readdirSync(dist, { recursive: true, withFileTypes: true })) if (file.isFile()) total += statSync(join(file.parentPath, file.name)).size;
+// Inspect the actual release, including search data, copied files and media, without logging the matched text.
+for (const file of readdirSync(dist, { recursive: true, withFileTypes: true })) {
+  if (!file.isFile()) continue;
+  const path = join(file.parentPath, file.name);
+  total += statSync(path).size;
+  if (!cloud) continue;
+  const bytes = readFileSync(path);
+  if (bytes.toString('latin1').toLowerCase().includes(owner.toLowerCase())
+      || (/\.(?:html|json|xml|m?js|svg|css|txt|md|map|webmanifest)$/i.test(file.name) && PRIVATE.test(bytes.toString('utf8')))) {
+    wrong.push(`${unixPath(relative(dist, path))}: possible personal information in public files`);
+  }
+}
 if (total > 1e9) wrong.push(`The website is ${Math.round(total / 1e6)} MB. GitHub Pages takes at most 1 GB.`);
+
+// Publish redirects separately so an operator can review the exact hand-off before switching roots.
+if (cloud && !wrong.length) {
+  const routes = [
+    '@player path /play /play/',
+    `redir @player "${pagesRoot}play/#" 302`,
+    ...[...sources].sort().map((suffix) => `redir /source${suffix} ${REPOSITORY}${suffix} 302`),
+  ];
+  writeFileSync(redirects, routes.join('\n') + '\n');
+}
 
 for (const message of doubtful) console.warn(`  not yet: ${message}`);
 for (const message of wrong) console.error(`  WRONG: ${message}`);

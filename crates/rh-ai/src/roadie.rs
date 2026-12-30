@@ -195,6 +195,7 @@ mod tests {
             ("How do I loop?", "Cycle"),
             ("How do I share a GIF?", "Silent GIF"),
             ("How do I reset the layout?", "Reset layout"),
+            ("How do I check my longest streak?", "Play a song"),
             ("How do I mute drums?", "Guide"),
             ("Play backing at 999 bpm", "40 to 240"),
             ("Volume 120", "0 to 100"),
