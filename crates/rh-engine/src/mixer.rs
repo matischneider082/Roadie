@@ -390,6 +390,11 @@ impl Mixer {
         self.master.now = self.master.target;
     }
 
+    /// So many frames after it is played, a note is heard.
+    pub fn delay(&self) -> usize {
+        self.limiter.delay()
+    }
+
     pub fn set_click_volume(&mut self, volume: f32) {
         self.click_gain = volume;
     }

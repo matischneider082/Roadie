@@ -171,6 +171,11 @@ impl Core {
         self.transport.clock.frames_until(end) as usize
     }
 
+    /// How much later than a track by itself the mix comes out, in frames.
+    pub fn delay(&self) -> usize {
+        self.mixer.delay()
+    }
+
     /// Stop scheduling new preview hits and release held notes so ringing tails finish cleanly.
     pub(crate) fn stop_preview(&mut self) {
         if let Some(preview) = &mut self.preview {

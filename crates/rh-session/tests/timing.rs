@@ -177,7 +177,10 @@ fn strikes(s: &Session) -> Vec<f64> {
         panic!("no song");
     };
     let sound = rh_engine::render_project(&project, RATE as f32);
-    let left: Vec<f32> = sound.iter().step_by(2).copied().collect();
+    // Speakers get it a millisecond later than a file has it, because the limiter looks ahead. How many strikes
+    // are found below depends on where the pieces begin, so listen to it like that.
+    let mut left = vec![0.0; RATE / 1000];
+    left.extend(sound.iter().step_by(2));
     // How loud each two milliseconds are; a strike is where that jumps.
     let hop = RATE / 500;
     let loud: Vec<f32> = left

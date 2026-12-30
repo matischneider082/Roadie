@@ -15,12 +15,14 @@ const SILENCE: f32 = 1e-4;
 const SILENT_SECS: f32 = 2.0;
 /// Kept after the last audible sample.
 const MARGIN_SECS: f32 = 0.05;
-/// Fade when something is still sounding at the longest tail.
+/// The last part of the longest tail fades out, whether or not anything is still sounding at its end. The mix
+/// and each track have to do it alike.
 const FADE_SECS: f32 = 0.5;
 
 /// Bounce a project to interleaved stereo, from the start through the last event plus a tail
-/// that lasts until the sound has died away (at most 8 seconds). The cycle and metronome are
-/// ignored. A project without events gives an empty buffer. Songs are cut after two hours.
+/// that lasts until the sound has died away (at most 8 seconds). It is what [`Engine::process`] gives live,
+/// but for the delay of the limiter: the first beat is the first frame. The cycle and metronome are ignored.
+/// A project without events gives an empty buffer. Songs are cut after two hours.
 pub fn render_project(project: &EngineProject, sample_rate: f32) -> Vec<f32> {
     let mut engine = set_off(project.clone(), sample_rate);
     let rate = engine.core.sample_rate;
@@ -28,30 +30,39 @@ pub fn render_project(project: &EngineProject, sample_rate: f32) -> Vec<f32> {
     if song == 0 {
         return Vec::new();
     }
-    let longest = song + (MAX_TAIL_SECS * rate) as usize;
-    let mut out = Vec::with_capacity(2 * longest.min((USUAL_SECS * rate) as usize));
+    let secs = |secs: f32| (secs * rate) as usize;
+    let longest = song + secs(MAX_TAIL_SECS);
+    let mut out = Vec::with_capacity(2 * longest.min(secs(USUAL_SECS)));
     let (mut l, mut r) = ([0.0; CHUNK], [0.0; CHUNK]);
+    // The limiter hands everything on a little late. That is left out at the beginning, so that the first beat
+    // is where the file begins.
+    let late = engine.core.delay();
     // Frames up to and including the last audible one.
     let mut audible = song;
     let mut at = 0;
-    while at < longest && (at < song || at < audible + (SILENT_SECS * rate) as usize) {
-        let n = CHUNK.min(longest - at);
+    while at < late + longest.min(audible + secs(SILENT_SECS)) {
+        // Tracks end at `longest`, and so does a block.
+        let end = if at < longest {
+            longest
+        } else {
+            longest + late
+        };
+        let n = CHUNK.min(end - at);
         engine.process(&mut l[..n], &mut r[..n]);
         for (i, (l, r)) in l[..n].iter().zip(&r[..n]).enumerate() {
+            let Some(frame) = (at + i).checked_sub(late) else {
+                continue;
+            };
+            let gain = closing_gain(longest - frame - 1, secs(FADE_SECS));
+            let (l, r) = (l * gain, r * gain);
             if l.abs().max(r.abs()) > SILENCE {
-                audible = audible.max(at + i + 1);
+                audible = audible.max(frame + 1);
             }
-            out.extend([*l, *r]);
+            out.extend([l, r]);
         }
         at += n;
     }
-
-    let margin = (MARGIN_SECS * rate) as usize;
-    if audible + margin >= longest {
-        fade_out(&mut out, (FADE_SECS * rate) as usize);
-    } else {
-        out.truncate(2 * (audible + margin));
-    }
+    out.truncate(2 * (audible + secs(MARGIN_SECS)));
     out
 }
 
@@ -67,8 +78,7 @@ pub fn track_frames(project: &EngineProject, sample_rate: f32) -> usize {
 
 /// Bounce one track of a project, with its fader and pan, its share of the Space reverb and the master fader,
 /// but without the limiter. All tracks of a project come out equally long, and together they add up to
-/// what the limiter gets in [`render_project`]. That adds a delay of a millisecond, which is not in here:
-/// tracks begin exactly on the beat.
+/// what the limiter gets in [`render_project`], frame by frame from the first beat.
 ///
 /// For that the whole song has to be in `project`, not only the track that is wanted: where the notes of the
 /// others begin and end decides how the sound is cut into blocks.
@@ -150,18 +160,6 @@ fn sounding_only(project: &EngineProject, track: Option<TrackId>) -> EngineProje
 fn song_frames(engine: &Engine) -> usize {
     let most = (MAX_SONG_SECS * engine.core.sample_rate) as usize;
     engine.core.song_frames().min(most)
-}
-
-fn fade_out(out: &mut [f32], frames: usize) {
-    let (all, _) = out.as_chunks_mut::<2>();
-    let start = all.len().saturating_sub(frames);
-    let tail = &mut all[start..];
-    let n = tail.len();
-    for (i, frame) in tail.iter_mut().enumerate() {
-        let gain = closing_gain(n - i - 1, n);
-        frame[0] *= gain;
-        frame[1] *= gain;
-    }
 }
 
 /// Of a frame that has `left` more after it, when the last `fade` frames of all fade out.

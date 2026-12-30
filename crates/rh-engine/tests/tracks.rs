@@ -6,8 +6,6 @@ use rh_dsp::factory_patches;
 use rh_engine::{render_project, render_track, track_frames};
 use rh_model::*;
 
-/// The limiter looks ahead this far, so the mix comes out so many frames late.
-const LATE: usize = 48;
 const BEAT: Tick = PPQ;
 
 /// A note on every beat from `first` to `last`, with a line of bends through each if asked for.
@@ -107,7 +105,7 @@ fn before_the_limiter(project: &EngineProject) -> Vec<f32> {
     };
     let mix = render_project(&quiet, RATE);
     assert!(rh_lab::peak(&mix) < 0.9);
-    mix.iter().skip(2 * LATE).map(|x| x * 8.0).collect()
+    mix.iter().map(|x| x * 8.0).collect()
 }
 
 /// The loudest sample of the difference, in dB below full scale.
@@ -123,9 +121,32 @@ fn all_tracks_together_are_the_mix() {
     let sum = sum(&song, &ids(&song));
     assert!(rh_lab::peak(&sum) > 0.1, "it sounds");
     assert!(rh_lab::peak(&sum) < 0.9, "the limiter has nothing to do");
-    assert!(sum.len() >= mix.len() - 2 * LATE);
-    let worst = left_over(&mix[2 * LATE..], &sum);
+    assert!(sum.len() >= mix.len());
+    let worst = left_over(&mix, &sum);
     assert!(worst < -100.0, "{worst} dBFS");
+}
+
+/// The last half second fades out in every track, so it has to in the mix as well. Two of these sounds die away
+/// in the midst of it, and the third would go on for longer.
+#[test]
+fn a_long_echo_ends_alike_in_both() {
+    for name in ["starlight-celesta", "lazy-river-keys", "vault-of-stars"] {
+        let mut sounds = factory_patches().iter();
+        let mut patch = sounds.find(|p| p.id == name).expect(name).clone();
+        // Space and Echo.
+        (patch.macros[3], patch.macros[4]) = (1.0, 1.0);
+        let part = EngineTrack {
+            patch,
+            ..track(1, tune(0, 1, |_| 45, false))
+        };
+        let song = project(vec![part]);
+        let mix = render_project(&song, RATE);
+        assert!((0.05..0.9).contains(&rh_lab::peak(&mix)), "{name}");
+        let early = (track_frames(&song, RATE) - mix.len() / 2) as f32 / RATE;
+        assert!(early < 0.5, "{name} ends {early} s early");
+        let worst = left_over(&mix, &bounce(&song, 1));
+        assert!(worst < -100.0, "{name}: {worst} dBFS");
+    }
 }
 
 #[test]
@@ -172,9 +193,8 @@ fn tracks_are_equally_long_and_begin_with_the_song() {
         late[..enters].iter().all(|x| *x == 0.0),
         "silent until then"
     );
-    // The mix would have it 48 frames later.
     let sounds = late[enters..].iter().position(|x| *x != 0.0).unwrap() / 2;
-    assert!(sounds < LATE, "{sounds} frames after the beat");
+    assert!(sounds < 48, "{sounds} frames after the beat");
     assert_eq!(late[2 * frames - 2..], [0.0, 0.0], "faded out");
 }
 
@@ -204,7 +224,7 @@ fn mute_and_solo_count_and_cycle_and_click_do_not() {
     for song in [muted, soloed] {
         assert!(bounce(&song, 3).iter().all(|x| *x == 0.0));
         let mix = render_project(&song, RATE);
-        let worst = left_over(&mix[2 * LATE..], &sum(&song, &[1, 2, 4]));
+        let worst = left_over(&mix, &sum(&song, &[1, 2, 4]));
         assert!(worst < -100.0, "{worst} dBFS");
     }
 }

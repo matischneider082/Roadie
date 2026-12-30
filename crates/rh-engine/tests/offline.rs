@@ -26,12 +26,15 @@ fn the_same_song_gives_the_same_samples() {
 
 #[test]
 fn it_matches_what_is_heard_live() {
+    // A file has no reason to begin with the delay of the limiter.
+    const LATE: usize = 48;
     let bounce = render_project(&song(), RATE);
     let mut rig = Rig::new(song());
     rig.cmd(EngineCmd::Play);
     rig.run_in(48_000, 1024);
     let left: Vec<f32> = bounce.iter().step_by(2).copied().collect();
-    assert_eq!(rig.heard, left[..48_000]);
+    assert!(rig.heard[..LATE].iter().all(|x| *x == 0.0));
+    assert_eq!(rig.heard[LATE..], left[..48_000 - LATE]);
 }
 
 #[test]

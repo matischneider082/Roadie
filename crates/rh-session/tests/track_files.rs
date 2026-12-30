@@ -7,8 +7,6 @@ use rh_model::*;
 use rh_session::{Made, TrackFiles, NOTHING_TO_EXPORT};
 
 const RATE: u32 = 48_000;
-/// The mix comes out of its limiter so many frames late.
-const LATE: usize = 48;
 
 struct Made24 {
     name: String,
@@ -137,11 +135,7 @@ fn the_files_add_up_to_the_mix() {
     let sum = sum(&made);
     let loudest = rh_lab::peak(&mix);
     assert!((0.05..0.9).contains(&loudest), "{loudest}");
-    let left_over: Vec<f32> = mix[2 * LATE..]
-        .iter()
-        .zip(&sum)
-        .map(|(a, b)| a - b)
-        .collect();
+    let left_over: Vec<f32> = mix.iter().zip(&sum).map(|(a, b)| a - b).collect();
     let worst = rh_lab::db(rh_lab::peak(&left_over));
     assert!(worst < -100.0, "{worst} dBFS");
 }
@@ -246,14 +240,9 @@ fn a_song_that_is_too_full_for_the_engine_adds_up_too() {
         sum.iter_mut().zip(samples).for_each(|(s, x)| *s += x);
     }
     let mix = samples(&p.s.export_wav(LOW_RATE));
-    let late = LATE * LOW_RATE as usize / RATE as usize;
     let loudest = rh_lab::peak(&mix);
     assert!((0.02..0.9).contains(&loudest), "{loudest}");
-    let left_over: Vec<f32> = mix[2 * late..]
-        .iter()
-        .zip(&sum)
-        .map(|(a, b)| a - b)
-        .collect();
+    let left_over: Vec<f32> = mix.iter().zip(&sum).map(|(a, b)| a - b).collect();
     let worst = rh_lab::db(rh_lab::peak(&left_over));
     assert!(worst < -100.0, "{worst} dBFS");
 }
