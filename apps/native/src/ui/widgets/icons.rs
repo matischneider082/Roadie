@@ -33,6 +33,8 @@ pub enum Icon {
     /// Remember it, for `Paste`.
     Copy,
     Paste,
+    /// Scissors.
+    Cut,
     /// Put another one beside it.
     Duplicate,
     Split,
@@ -209,6 +211,12 @@ impl Icon {
                 "M8.5 3.5h7v3.5h-7z",
                 "M12 10.5v6.5",
                 "M9 14l3 3 3-3",
+            ],
+            Self::Cut => &[
+                "M6 4a2.5 2.5 0 1 0 .01 0z",
+                "M6 15a2.5 2.5 0 1 0 .01 0z",
+                "M8 8L20 17.5",
+                "M8 16L20 6.5",
             ],
             Self::Duplicate => &[
                 "M6 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z",
@@ -571,6 +579,9 @@ mod tests {
             Redo,
             Reset,
             Pencil,
+            Copy,
+            Paste,
+            Cut,
             Duplicate,
             Split,
             Clock,

@@ -41,6 +41,8 @@ enum Look {
 #[must_use = "call show or at"]
 pub struct Button<'a> {
     label: &'a str,
+    about: Option<&'a str>,
+    known_as: Option<&'a str>,
     says: Option<&'a str>,
     icon: Option<Icon>,
     icon_only: bool,
@@ -64,6 +66,8 @@ impl<'a> Button<'a> {
     const ANSWER_AIR: f32 = 22.0;
     /// The same beside a word under its glyph.
     const OVER_AIR: f32 = 6.0;
+    /// How far the line under the word may reach out on each side.
+    pub const OVERHANG: f32 = 8.0;
     /// Between a glyph and the word after it.
     const GAP: f32 = 8.0;
     /// A lamp and the space after it.
@@ -74,6 +78,8 @@ impl<'a> Button<'a> {
     pub fn new(label: &'a str) -> Self {
         Self {
             label,
+            about: None,
+            known_as: None,
             says: None,
             icon: None,
             icon_only: false,
@@ -136,6 +142,16 @@ impl<'a> Button<'a> {
     }
     pub fn icon_size(mut self, side: f32) -> Self {
         self.icon_size = side;
+        self
+    }
+    /// What will happen, in a quiet line under the word. It may reach a little into the air beside the button.
+    pub fn about(mut self, words: &'a str) -> Self {
+        self.about = Some(words);
+        self
+    }
+    /// For a word that changes while a finger may be on it, such as a number: it stays the same button.
+    pub fn known_as(mut self, name: &'a str) -> Self {
+        self.known_as = Some(name);
         self
     }
     /// Another colour than ivory for a deed.
@@ -217,7 +233,8 @@ impl<'a> Button<'a> {
 
     /// Place it exactly here.
     pub fn at(self, ui: &Ui, rect: Rect) -> Response {
-        let id = ui.unique_id().with(("button", self.label, self.tag));
+        let name = self.known_as.unwrap_or(self.label);
+        let id = ui.unique_id().with(("button", name, self.tag));
         let sense = if self.enabled {
             Sense::click()
         } else {
@@ -282,7 +299,7 @@ impl<'a> Button<'a> {
 
     fn content(&self, ui: &Ui, rect: Rect, ink: Color32) {
         let painter = ui.painter();
-        let y = rect.center().y;
+        let mut y = rect.center().y;
         if let Some(icon) = self.icon.filter(|_| self.icon_only) {
             return icon.paint(painter, square(rect.center(), self.icon_size), ink);
         }
@@ -298,6 +315,14 @@ impl<'a> Button<'a> {
             let middle = Align2::CENTER_CENTER;
             line(painter, word, middle, self.label, &self.font, ink, room);
             return;
+        }
+        if let Some(about) = self.about {
+            let at = pos2(rect.center().x, y + 12.0);
+            let font = theme::label(size::SMALL);
+            let room = rect.width() + 2.0 * Self::OVERHANG;
+            let middle = Align2::CENTER_CENTER;
+            line(painter, at, middle, about, &font, theme::QUIET, room);
+            y -= 10.0;
         }
         let before = self.before();
         let after = if self.opens { Self::OPENS } else { 0.0 };
