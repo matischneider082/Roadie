@@ -5,8 +5,11 @@ mod common;
 use common::*;
 use rh_model::*;
 use rh_session::{Session, MAX_FILE_BYTES, MAX_TICK};
+use std::collections::HashSet;
 
 const REPLACED: &str = "This replaced part of another block. Undo brings it back.";
+const TOO_EARLY: &str = "Notes that would come before the first bar were left out.";
+const TOO_LARGE: &str = "This would make the song too large to open again, so nothing was changed.";
 
 /// A block of so many bars with one note on every bar line. Its notes have ids after its own.
 fn bars(id: RegionId, start: Tick, len: Tick) -> Region {
@@ -14,6 +17,11 @@ fn bars(id: RegionId, start: Tick, len: Tick) -> Region {
     let on_bar = |bar: Tick| note(id + 1 + bar as u32, bar * BAR, 480, 60 + bar as u8);
     r.notes = (0..len).map(on_bar).collect();
     r
+}
+
+fn with(mut region: Region, notes: Vec<Note>) -> Region {
+    region.notes = notes;
+    region
 }
 
 /// `(first bar, bar after the last)` of every block on a track.
@@ -583,10 +591,7 @@ fn a_song_does_not_grow_past_what_can_be_opened() {
             assert!(steps < 9, "it goes on and on");
         };
         assert!(steps > 1);
-        assert_eq!(
-            notice,
-            "This would make the song too large to open again, so nothing was changed."
-        );
+        assert_eq!(notice, TOO_LARGE);
         assert_same(p.project(), &before);
         let json = p.s.to_json();
         assert!(json.len() < MAX_FILE_BYTES);
@@ -602,5 +607,384 @@ fn a_song_does_not_grow_past_what_can_be_opened() {
             None
         );
         assert_same(&other.view().project, &before);
+    }
+}
+
+/// Every step of a drag begins again from where it started, so it has to be quick however much is chosen.
+#[test]
+fn everything_in_a_long_song_can_be_dragged() {
+    let mut id = 100;
+    let mut next = || {
+        id += 1;
+        id
+    };
+    let mut block = |i: Tick| {
+        let empty = region(next(), i * 1920, 1900);
+        with(empty, vec![note(next(), 0, 60, 60)])
+    };
+    let tracks = (0..16).map(|_| (0..3000).map(&mut block).collect());
+    let mut s = open(&song(tracks.collect())).s;
+    let regions = s.view().project.tracks.iter().flat_map(|t| &t.regions);
+    let all: Vec<RegionId> = regions.map(|r| r.id).collect();
+    let started = std::time::Instant::now();
+    for i in 1..=10 {
+        s.dispatch(Action::MoveRegions {
+            regions: all.clone(),
+            lead: all[0],
+            to_track: 1,
+            start: 40 * i,
+        });
+    }
+    let took = started.elapsed();
+    println!("ten steps of a drag: {took:?}");
+    let first = |t: &Track| t.regions[0].start;
+    assert!(s.view().project.tracks.iter().all(|t| first(t) == 400));
+    // Generous: other tests run at the same time.
+    assert!(took.as_secs() < 10, "{took:?}");
+}
+
+// ---------------------------------------------------------------- around the bar line
+
+/// A small block that is over before the bar line, and what begins there.
+#[test]
+fn a_pickup_has_no_place_before_the_first_bar() {
+    // So long before the line, and so long.
+    for (by, len) in [(100, 60), (120, 120), (100, 100), (119, 118)] {
+        let pickup = region(10, 8 * BAR - by, len);
+        let pickup = with(pickup, vec![note(11, 0, 900, 60)]);
+        let mut p = open(&song(vec![vec![], vec![pickup, bars(20, 8, 8)]]));
+        p.act(Action::Cut {
+            what: blocks(&[10, 20]),
+        });
+        p.act(Action::Paste { at: 0 });
+        assert_eq!((p.notice(), made(&p).len()), (TOO_EARLY, 1));
+        assert_eq!(p.s.view().undo_label, "Paste block");
+        assert_eq!(spans(&p, 1), [(0, 8)]);
+        // Commands on the section act on all of the music.
+        mark(&mut p, &[(0, "Verse")]);
+        assert_eq!(sections(&p), [("Verse".to_owned(), 0, 8)]);
+        p.act(Action::Duplicate {
+            what: section(&p, "Verse"),
+        });
+        assert_eq!(played(&p.s, 2).len(), 16);
+        // Anywhere else it comes along.
+        p.act(Action::Paste { at: 20 * BAR });
+        assert_eq!((p.notice(), made(&p).len()), ("", 2));
+        let there = |n: &(Tick, Tick, u8)| n.0 == 20 * BAR - by;
+        assert!(played(&p.s, 2).iter().any(there));
+    }
+}
+
+/// The same with pieces of one block, as Split leaves them: a note is longer than what it is in.
+#[test]
+fn pieces_of_a_block_are_pasted_at_the_first_bar() {
+    let mut whole = bars(10, 0, 8);
+    whole.notes.insert(4, note(30, 4 * BAR - 90, 960, 70));
+    let mut p = open(&song(vec![vec![], vec![whole]]));
+    p.act(Action::SplitRegion {
+        region: 10,
+        at: 4 * BAR - 100,
+    });
+    let region = p.project().tracks[1].regions[1].id;
+    p.act(Action::SplitRegion {
+        region,
+        at: 4 * BAR - 40,
+    });
+    let ids: Vec<_> = p.project().tracks[1].regions.iter().map(|r| r.id).collect();
+    p.act(Action::Cut {
+        what: blocks(&ids[1..]),
+    });
+    p.act(Action::Paste { at: 0 });
+    assert_eq!(p.notice(), format!("{TOO_EARLY} {REPLACED}"));
+    assert_eq!(spans(&p, 1), [(0, 4)]);
+    let keys: Vec<u8> = played(&p.s, 2).iter().map(|n| n.2).collect();
+    assert_eq!(keys, [64, 65, 66, 67]);
+}
+
+/// A loop so short that it goes round more than once before the first bar.
+#[test]
+fn a_roll_into_the_first_bar_begins_with_it() {
+    let mut roll = region(10, 4 * BAR - 100, 200);
+    roll.content_len = 40;
+    roll.notes = vec![note(11, 10, 20, 38)];
+    let mut p = open(&song(vec![vec![roll]]));
+    let what = blocks(&[10]);
+    p.act(Action::Copy { what });
+    p.act(Action::Paste { at: 0 });
+    let from_there = |at: Tick| (at.max(0), at + 20, 38);
+    // Twice round is over before the song begins, and the third time is under way.
+    let expected = [-10, 30, 70].map(from_there);
+    assert_eq!(p.notice(), TOO_EARLY);
+    assert_eq!(played(&p.s, 1)[..3], expected);
+}
+
+#[test]
+fn nothing_is_said_about_an_empty_pickup() {
+    let pickup = region(10, 4 * BAR - 100, 60);
+    let mut p = open(&song(vec![vec![pickup], vec![bars(20, 4, 1)]]));
+    p.act(Action::Copy {
+        what: blocks(&[10, 20]),
+    });
+    p.act(Action::Paste { at: 0 });
+    assert_eq!((p.notice(), made(&p).len()), ("", 1));
+    // Without the other one there is nothing left of the copy.
+    p.act(Action::DeleteTrack { track: 2 });
+    let before = p.project().clone();
+    p.act(Action::Paste { at: 0 });
+    assert_eq!(p.notice(), "This would end before the first bar.");
+    assert_same(p.project(), &before);
+}
+
+/// A copy of a block with an early first beat begins a hair before the original ends, so what is played in that
+/// hair goes on in the copy.
+#[test]
+fn a_block_with_an_early_first_beat_loses_nothing_when_it_is_repeated() {
+    let tidy = Quantize {
+        grid: 480,
+        strength: 1.0,
+        swing: 0.0,
+    };
+    for (quantize, transpose) in [
+        (Quantize::default(), 0),
+        (Quantize::default(), 30),
+        (tidy, -5),
+    ] {
+        let mut r = region(10, 4 * BAR - 100, 4 * BAR + 100);
+        (r.quantize, r.transpose) = (quantize, transpose);
+        r.notes = vec![
+            note(11, 0, 960, 60),
+            note(12, 100 + BAR, 480, 62),
+            note(13, 4 * BAR + 20, 60, 110),
+        ];
+        let mut p = open(&song(vec![vec![], vec![r]]));
+        let once = played(&p.s, 2);
+        assert_eq!(once[2].0, 8 * BAR - 80);
+        let mut block = 10;
+        for times in 1..4 {
+            p.act(Action::DuplicateRegion { region: block });
+            assert_eq!(p.notice(), "");
+            let again = |i: Tick| {
+                let later = move |n: &(Tick, Tick, u8)| (n.0 + i, n.1 + i, n.2);
+                once.iter().map(later)
+            };
+            let mut expected: Vec<_> = (0..=times).flat_map(|i| again(i * 4 * BAR)).collect();
+            expected.sort_unstable();
+            assert_eq!(played(&p.s, 2), expected, "{times} copies");
+            block = made(&p)[0];
+        }
+    }
+}
+
+/// Only a block from bar line to bar line stays on the beat. Any other follows itself, as it always has.
+#[test]
+fn a_block_that_ends_in_the_middle_of_a_bar_follows_itself() {
+    let r = region(10, 4 * BAR - 100, 4 * BAR + 400);
+    let r = with(
+        r,
+        vec![note(11, 0, 960, 60), note(12, 4 * BAR + 350, 40, 64)],
+    );
+    let mut p = open(&song(vec![vec![], vec![r]]));
+    p.act(Action::DuplicateRegion { region: 10 });
+    assert_eq!(p.notice(), "");
+    let regions = &p.project().tracks[1].regions;
+    assert_eq!(regions[1].start, 8 * BAR + 300);
+    assert_eq!(played(&p.s, 2).len(), 4);
+}
+
+/// The next block begins with an early first beat, so the one that is put before it ends a hair sooner. Its last note
+/// goes on in the next block, whatever that is like.
+#[test]
+fn a_block_put_before_an_early_first_beat_keeps_its_last_note() {
+    let last = (8 * BAR - 80, 8 * BAR - 20, 20);
+    let plain = with(
+        region(20, 8 * BAR - 100, 2 * BAR + 100),
+        vec![note(21, 0, 960, 70)],
+    );
+    let content_len = BAR;
+    let quantize = Quantize {
+        grid: 480,
+        strength: 0.5,
+        swing: 0.0,
+    };
+    for next in [
+        plain.clone(),
+        Region {
+            content_len,
+            ..plain.clone()
+        },
+        Region {
+            quantize,
+            ..plain.clone()
+        },
+        // Its notes are stored so much lower that the new one could not be.
+        Region {
+            transpose: 48,
+            ..plain.clone()
+        },
+        Region {
+            muted: true,
+            ..plain
+        },
+    ] {
+        let muted = next.muted;
+        let r = region(10, 0, 4 * BAR);
+        let r = with(
+            r,
+            vec![note(11, 0, 960, 60), note(12, 4 * BAR - 80, 60, 20)],
+        );
+        let mut p = open(&song(vec![vec![], vec![r, next]]));
+        let before = p.project().clone();
+        let mut expected = played(&p.s, 2);
+        expected.retain(|n| n.0 >= 4 * BAR);
+        expected.push((4 * BAR, 4 * BAR + 960, 60));
+        // Nothing in a muted block is heard.
+        expected.extend((!muted).then_some(last));
+        expected.sort_unstable();
+        let shift = |p: &mut Player, start| {
+            p.act(Action::MoveRegion {
+                region: 10,
+                to_track: 2,
+                start,
+            })
+        };
+        shift(&mut p, 4 * BAR);
+        assert_eq!(p.notice(), if muted { REPLACED } else { "" });
+        assert_eq!(played(&p.s, 2), expected);
+        // It was only on its way.
+        shift(&mut p, 0);
+        assert_same(p.project(), &before);
+    }
+}
+
+/// Blocks as cuts leave them: they begin and end a little before a bar line, some are tiny, and most notes are
+/// close to the line.
+fn any_blocks(rng: &mut Rng, id: &mut u32) -> Vec<Region> {
+    let mut next = || {
+        *id += 1;
+        *id
+    };
+    let mut out: Vec<Region> = vec![];
+    let mut at = rng.range(0, 2) * BAR;
+    while at < 16 * BAR {
+        let hair = |rng: &mut Rng| if rng.chance(3) { rng.range(1, 121) } else { 0 };
+        let free = out.last().map_or(0, |r| r.start + r.len);
+        let start = (at - hair(rng)).max(free);
+        at += rng.range(1, 4) * BAR;
+        let end = at - hair(rng);
+        let cut = end - rng.range(60, 121);
+        let spans = match rng.chance(4) {
+            true => vec![(start, cut), (cut, end)],
+            false => vec![(start, end)],
+        };
+        for (start, end) in spans {
+            let mut r = region(next(), start, end - start);
+            if rng.chance(4) {
+                r.content_len = BAR.min(r.len);
+            }
+            for _ in 0..rng.below(8) {
+                let near = match rng.below(3) {
+                    0 => r.content_len - rng.range(1, 130),
+                    1 => rng.range(0, 130),
+                    _ => rng.range(0, r.content_len),
+                };
+                let len = rng.pick(&[20, 60, 240, 960]).unwrap();
+                let key = 30 + rng.below(80) as u8;
+                r.notes
+                    .push(note(next(), near.max(0) % r.content_len, len, key));
+            }
+            r.notes.sort_by_key(|n| (n.start, n.key, n.id));
+            out.push(r);
+        }
+        at += rng.range(0, 2) * BAR;
+    }
+    out
+}
+
+/// `(start, key)` of what is heard of a block that is not tidied.
+fn heard(r: &Region) -> Vec<(Tick, u8)> {
+    let repeats = (0..r.len).step_by(r.content_len as usize);
+    let all = repeats.flat_map(|from| r.notes.iter().map(move |n| (from + n.start, n.key)));
+    let inside = all.filter(|(at, _)| *at < r.len);
+    inside.map(|(at, key)| (r.start + at, key)).collect()
+}
+
+/// Blocks replace what they land on and nothing else, and what lands is all there.
+#[test]
+fn only_what_is_landed_on_goes() {
+    let count = std::env::var("CHAOS").ok().and_then(|n| n.parse().ok());
+    for seed in 0..count.unwrap_or(1500) {
+        let rng = &mut Rng(seed);
+        let regions = any_blocks(rng, &mut 100);
+        let mut p = open(&song(vec![vec![], regions.clone()]));
+        let mut group = regions.clone();
+        group.retain(|_| rng.chance(3));
+        if group.is_empty() {
+            group.push(regions[0].clone());
+        }
+        let ids: Vec<RegionId> = group.iter().map(|r| r.id).collect();
+        let first = group[0].start;
+        let last = group.last().map_or(0, |r| r.start + r.len);
+        let before = p.project().clone();
+        let what = blocks(&ids);
+        let (name, lifted) = match rng.below(3) {
+            0 => ("move", true),
+            1 => ("duplicate", false),
+            _ => ("paste", false),
+        };
+        let by = match name {
+            "move" => {
+                let by = (rng.range(-4, 5) * BAR).max(-first);
+                shift(&mut p, &ids, 2, first + by);
+                by
+            }
+            "duplicate" => {
+                p.act(Action::Duplicate { what });
+                let copies = made(&p);
+                let regions = &p.project().tracks[1].regions;
+                regions.iter().find(|r| r.id == copies[0]).unwrap().start - first
+            }
+            _ => {
+                p.act(Action::Copy { what });
+                let at = rng.range(0, 6) * BAR;
+                p.act(Action::Paste { at });
+                let line = (first + BAR - 1) / BAR * BAR;
+                let early = line - first <= 120 && line < last;
+                at - if early { line } else { first / BAR * BAR }
+            }
+        };
+        let what = format!("seed {seed}: {name} {ids:?} by {by}");
+        let told = p.notice().to_owned();
+        let after = p.project().tracks[1].regions.iter().flat_map(heard);
+        let after: HashSet<(Tick, u8)> = after.collect();
+
+        let moved = |(at, key): (Tick, u8)| ((at + by).max(0), key);
+        let new: HashSet<_> = group.iter().flat_map(heard).map(moved).collect();
+        for (at, _) in new.difference(&after) {
+            assert!(*at == 0 && told.contains(TOO_EARLY), "{what}, new at {at}");
+        }
+        let mut all = new.clone();
+        for r in regions.iter().filter(|r| !(lifted && ids.contains(&r.id))) {
+            let old: HashSet<_> = heard(r).into_iter().collect();
+            all.extend(&old);
+            for (at, _) in old.difference(&after) {
+                assert!(lifted || told.contains(REPLACED), "{what}, silent at {at}");
+                // Something lies there now, and not only the hair that it begins before the bar line.
+                let covers = |new: &Region| {
+                    let (start, end) = (new.start + by, new.start + new.len + by);
+                    let line = (start + BAR - 1) / BAR * BAR;
+                    let early = line - start <= 120 && line < end;
+                    let gives_way = early && r.start + r.len <= line;
+                    // Less than this is not left over.
+                    (start - 60..end + 60).contains(at) && !gives_way
+                };
+                assert!(group.iter().any(covers), "{what}, old at {at}");
+            }
+        }
+        assert!(after.is_subset(&all), "{what}, too much");
+        let now = p.project().clone();
+        p.act(Action::Undo);
+        assert_same(p.project(), &before);
+        p.act(Action::Redo);
+        assert_same(p.project(), &now);
     }
 }

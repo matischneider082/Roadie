@@ -5,6 +5,7 @@ mod common;
 
 use common::*;
 use rh_model::*;
+use std::collections::HashSet;
 
 /// Notes heard so little before a bar line, and over it, belong to what begins there.
 const EARLY: Tick = 120;
@@ -180,6 +181,118 @@ fn whatever_is_not_touched_sounds_as_before() {
         p.act(Action::Undo);
         assert_same(p.project(), &marked);
     }
+}
+
+const REPLACED: &str = "This replaced part of another block. Undo brings it back.";
+const TOO_EARLY: &str = "Notes that would come before the first bar were left out.";
+
+/// A track whose notes crowd round the bar lines.
+fn busy_edges(rng: &mut Rng, bar: Tick, id: &mut u32) -> Vec<Region> {
+    let mut out = vec![];
+    let mut at = rng.range(0, 3) * bar;
+    while at < 24 * bar {
+        let mut next = || {
+            *id += 1;
+            *id
+        };
+        let len = rng.range(1, 9) * bar;
+        let mut r = region(next(), at, len);
+        r.muted = rng.chance(12);
+        r.transpose = rng.pick(&[0, 0, -30, 45]).unwrap();
+        if rng.chance(3) {
+            r.content_len = rng.range(1, 3) * bar;
+        }
+        if rng.chance(3) {
+            r.quantize = Quantize {
+                grid: rng.pick(&[240, 320, 480, 960]).unwrap(),
+                strength: rng.pick(&[1.0, 0.5]).unwrap(),
+                swing: rng.pick(&[0.0, 0.0, 0.6]).unwrap(),
+            };
+        }
+        for line in 0..=r.content_len / bar {
+            for _ in 0..rng.below(4) {
+                let start = line * bar + rng.range(-200, 100);
+                if (0..r.content_len).contains(&start) {
+                    let len = rng.pick(&[20, 60, 100, 240, 960]).unwrap();
+                    let key = 30 + rng.below(80) as u8;
+                    r.notes.push(note(next(), start, len, key));
+                }
+            }
+        }
+        r.notes.sort_by_key(|n| (n.start, n.key, n.id));
+        at += len + rng.range(0, 2) * bar;
+        out.push(r);
+    }
+    out
+}
+
+/// No note goes missing round the edges either, however short it is and whatever begins there.
+#[test]
+fn nothing_is_lost_round_the_edges_without_a_word() {
+    let count = std::env::var("CHAOS").ok().and_then(|n| n.parse().ok());
+    let mut told = 0;
+    let count = count.unwrap_or(1500);
+    for seed in 0..count {
+        let rng = &mut Rng(seed);
+        let sig = |num, den| TimeSig { num, den };
+        let sig = rng.pick(&[sig(4, 4), sig(3, 4), sig(7, 8)]).unwrap();
+        let bar = sig.bar_ticks();
+        let mut song = song(vec![vec![], busy_edges(rng, bar, &mut 100)]);
+        song.time_sig = sig;
+        let mut p = open(&song);
+        let (from, to) = (rng.range(0, 10) * bar, rng.range(11, 20) * bar);
+        mark(&mut p, &[(from, "Chorus"), (to, "Ending")]);
+        let before = played(&p.s, 2);
+        // What begins a hair before a bar line and rings over it belongs to what begins there, and so does
+        // everything after it.
+        let belongs = |edge: Tick| {
+            let early = |n: &&(Tick, Tick, u8)| (edge - EARLY..edge).contains(&n.0) && n.1 > edge;
+            before
+                .iter()
+                .filter(early)
+                .map(|n| n.0)
+                .min()
+                .unwrap_or(edge)
+        };
+        let (first, last) = (belongs(from), belongs(to));
+        let len = to - from;
+        let what = section(&p, "Chorus");
+        let delete = rng.chance(2);
+        let mut expected: Vec<(Tick, u8)> = vec![];
+        for (at, _, key) in &before {
+            if delete {
+                expected.extend((*at < first).then_some((*at, *key)));
+                expected.extend((*at >= last).then_some(((*at - len).max(0), *key)));
+            } else {
+                expected.extend((*at < last).then_some((*at, *key)));
+                expected.extend((*at >= first).then_some((*at + len, *key)));
+            }
+        }
+        p.act(match delete {
+            true => Action::Delete { what },
+            false => Action::Duplicate { what },
+        });
+        let after = played(&p.s, 2).into_iter().map(|n| (n.0, n.2));
+        let after: HashSet<(Tick, u8)> = after.collect();
+        let expected: HashSet<(Tick, u8)> = expected.into_iter().collect();
+        let what = format!("seed {seed}, delete {delete}, {from} to {to}");
+        let extra: Vec<_> = after.difference(&expected).collect();
+        assert!(extra.is_empty(), "{what}: {extra:?} is new");
+        let lost: Vec<_> = expected.difference(&after).collect();
+        if p.notice().is_empty() {
+            assert!(lost.is_empty(), "{what}: {lost:?} is gone");
+        } else {
+            told += 1;
+            let edges = [from, to, to + len];
+            let at_edge = |at: Tick| edges.iter().any(|e| (e - EARLY..=*e).contains(&at));
+            assert!(
+                lost.iter().all(|n| at_edge(n.0)),
+                "{what}: {lost:?} is gone"
+            );
+        }
+    }
+    println!("{told} of {count} times something could not be kept");
+    assert!(told * 20 < count, "that is a rare thing");
 }
 
 /// Blocks of so many bars with one long note in every bar, on two tracks.
@@ -777,6 +890,83 @@ fn blocks_cut_out_of_a_section_stay_on_the_beat() {
     p.act(Action::Duplicate { what });
     assert_eq!((p.notice(), heard(&p, 12 * BAR)), ("", verse));
     assert_eq!(heard(&p, 20 * BAR), chorus);
+}
+
+/// The copy begins a hair before the bar line, where the last bar before it still has a short note, or a whole block.
+#[test]
+fn a_short_note_before_an_early_first_beat_stays() {
+    let pickup = (8 * BAR - 80, 8 * BAR - 30, 64);
+    for (apart, muted) in [(false, false), (true, false), (true, true)] {
+        let mut r = region(10, 0, 12 * BAR);
+        r.notes = vec![
+            note(11, 0, 960, 40),
+            note(12, 4 * BAR - 110, 960, 60),
+            note(13, 8 * BAR, 480, 65),
+        ];
+        let mut track = vec![r];
+        if apart {
+            // In a block of its own, which is nowhere but in that hair.
+            let rest = Region {
+                notes: vec![note(23, 0, 480, 65)],
+                ..region(20, 8 * BAR, 4 * BAR)
+            };
+            let mut tiny = region(30, 8 * BAR - 90, 80);
+            tiny.muted = muted;
+            tiny.notes = vec![note(31, 10, 50, 64)];
+            track[0].len = 8 * BAR - 90;
+            track.extend([tiny, rest]);
+            track[0].notes.pop();
+        } else {
+            track[0].notes.insert(2, note(14, 8 * BAR - 80, 50, 64));
+        }
+        let mut p = open(&song(vec![vec![], track]));
+        mark(
+            &mut p,
+            &[(0, "Verse"), (4 * BAR, "Chorus"), (8 * BAR, "End")],
+        );
+        let before = p.project().clone();
+        let what = section(&p, "Chorus");
+        p.act(Action::Duplicate { what });
+        let later = |n: (Tick, Tick, u8)| (n.0 + 4 * BAR, n.1 + 4 * BAR, n.2);
+        let chord = (4 * BAR - 110, 4 * BAR + 850, 60);
+        let mut expected = vec![(0, 960, 40), chord, later(chord)];
+        if muted {
+            // A block is muted as a whole, so this one cannot go on in the other.
+            assert_eq!(p.notice(), REPLACED);
+        } else {
+            assert_eq!(p.notice(), "");
+            expected.extend([pickup, later(pickup)]);
+        }
+        expected.push(later((8 * BAR, 8 * BAR + 480, 65)));
+        expected.sort_unstable();
+        assert_eq!(played(&p.s, 2), expected);
+        p.act(Action::Undo);
+        assert_same(p.project(), &before);
+    }
+}
+
+/// An early chord begins with the song when nothing is before it any more. A note that was over by then cannot.
+#[test]
+fn the_player_is_told_about_notes_before_the_first_bar() {
+    let mut p = led_in(100, 960);
+    let region = p.project().tracks[0].regions[0].id;
+    p.act(Action::AddNote {
+        region,
+        note: new_note(4 * BAR - 80, 40, 50),
+    });
+    let what = section(&p, "Verse");
+    p.act(Action::Delete { what: what.clone() });
+    assert_eq!(p.notice(), TOO_EARLY);
+    let expected = [(0, 860, 60), (0, 860, 64), (BAR, BAR + 480, 62)];
+    assert_eq!(played(&p.s, 1), expected);
+    p.act(Action::Undo);
+    p.act(Action::Copy {
+        what: section(&p, "Chorus"),
+    });
+    p.act(Action::Paste { at: 0 });
+    assert_eq!(p.notice(), TOO_EARLY);
+    p.act(Action::Paste { at: 4 * BAR });
+    assert_eq!(p.notice(), "");
 }
 
 #[test]

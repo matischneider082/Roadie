@@ -5,20 +5,49 @@
 //!
 //! A region that was cut out of a section can begin a hair before its bar line, with an early first beat, and end
 //! as much before the next one, see `sections.rs`. It still counts as on the line, or its copies would be off the
-//! beat.
+//! beat. The region before it makes way, and what is heard of that one in the hair goes on in the later one.
 
 use crate::{
-    edit::{self, done, merging, Done, Outcome, Refusal},
+    edit::{self, done, Done, Outcome, Refusal},
     history::MergeKey,
     memory::EARLY,
     regions::*,
     sections,
 };
 use rh_model::*;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 
 pub const TOO_LONG: &str = "The song cannot get any longer.";
 const REPLACED: &str = "This replaced part of another block. Undo brings it back.";
+const TOO_EARLY: &str = "Notes that would come before the first bar were left out.";
+
+/// For every track of a song some of its regions, or some that go onto it.
+type Lanes = Vec<Vec<Region>>;
+
+/// What is no longer heard after regions were put somewhere.
+#[derive(Clone, Copy, Default)]
+pub struct Losses {
+    /// Something lay in their place.
+    pub replaced: bool,
+    /// An early first beat came in the place of other notes, and they could not go on beside it.
+    pub silenced: bool,
+    /// Notes would be over before the song begins.
+    pub too_early: bool,
+}
+
+impl Losses {
+    pub fn notice(self) -> Option<String> {
+        let early = self.too_early.then(|| TOO_EARLY.into());
+        let replaced = (self.replaced || self.silenced).then(|| REPLACED.into());
+        both(early, replaced)
+    }
+}
+
+/// One sentence after the other.
+pub fn both(first: Option<String>, second: Option<String>) -> Option<String> {
+    let all = first.into_iter().chain(second);
+    all.reduce(|a, b| a + " " + &b)
+}
 
 /// What was copied, as it was at that moment.
 pub struct Clip {
@@ -86,12 +115,12 @@ impl Clip {
     }
 
     /// For every track of the song the regions that go onto it, and a sentence about those whose track is gone.
-    pub fn at_home(&self, p: &Project) -> Result<(Vec<Vec<Region>>, Option<String>), Refusal> {
+    pub fn at_home(&self, p: &Project) -> Result<(Lanes, Option<String>), Refusal> {
         let lanes = p.tracks.iter().map(|track| {
             let lane = self.lanes.iter().find(|l| l.is_from(track));
             lane.map_or(vec![], |l| l.regions.clone())
         });
-        let lanes: Vec<Vec<Region>> = lanes.collect();
+        let lanes: Lanes = lanes.collect();
         let left_out = self.count() - lanes.iter().map(Vec::len).sum::<usize>();
         let notice = match left_out {
             0 => None,
@@ -117,11 +146,9 @@ pub fn copy(p: &Project, what: &Chosen) -> Option<Clip> {
     let (first, last) = span(&group)?;
     let bar = p.time_sig.bar_ticks();
     let start = first_line(first, last, bar);
-    let lanes = p.tracks.iter().enumerate().filter_map(|(i, track)| {
-        let theirs = group.iter().filter(|(t, _)| *t == i);
-        let regions: Vec<Region> = theirs.map(|(_, r)| r.clone()).collect();
-        (!regions.is_empty()).then(|| Lane::new(track, regions))
-    });
+    let lanes = p.tracks.iter().zip(group);
+    let lanes = lanes.filter(|(_, regions)| !regions.is_empty());
+    let lanes = lanes.map(|(track, regions)| Lane::new(track, regions));
     Some(Clip {
         start,
         len: bar_ceil(last, bar) - start,
@@ -135,15 +162,10 @@ pub fn paste(p: &mut Project, clip: &Clip, at: Tick) -> Outcome {
     if clip.section.is_some() {
         return sections::paste(p, clip, at);
     }
-    let (lanes, left_out) = clip.at_home(p)?;
-    let lanes = lanes.into_iter().enumerate();
-    let group = lanes.flat_map(|(i, regions)| regions.into_iter().map(move |r| (i, r)));
-    let mut done = put_copies(p, group.collect(), at - clip.start)?;
+    let (group, left_out) = clip.at_home(p)?;
+    let mut done = put_copies(p, group, at - clip.start)?;
     done.label = label(&done, "Paste block", "Paste blocks");
-    done.notice = [left_out, done.notice]
-        .into_iter()
-        .flatten()
-        .reduce(|a, b| a + " " + &b);
+    done.notice = both(left_out, done.notice);
     Ok(done)
 }
 
@@ -155,9 +177,10 @@ pub fn duplicate(p: &mut Project, what: &Chosen) -> Outcome {
     let group = find(p, ids);
     let (first, last) = span(&group).ok_or(Refusal::Ignored)?;
     let bar = p.time_sig.bar_ticks();
-    // One follows itself at once. Several stay in time with the song.
-    let by = match group.len() {
-        1 if last - first < bar => last - first,
+    // One follows itself at once, and on the beat if it ends there. Several stay in time with the song.
+    let ends_on_the_line = nearly(last, bar) % bar == 0;
+    let by = match group.iter().flatten().count() {
+        1 if last - first < bar || !ends_on_the_line => last - first,
         1 => nearly(last, bar) - nearly(first, bar),
         _ => bar_ceil(last, bar) - first_line(first, last, bar),
     };
@@ -172,7 +195,8 @@ pub fn delete(p: &mut Project, what: &Chosen, cut: bool) -> Outcome {
         Chosen::Section { id } => return sections::delete(p, *id, cut),
         Chosen::Regions { ids } => ids,
     };
-    done(match (lift(p, ids).len(), cut) {
+    let gone = lift(p, ids);
+    done(match (gone.iter().flatten().count(), cut) {
         (0, _) => return Err(Refusal::Ignored),
         (1, false) => "Delete block",
         (_, false) => "Delete blocks",
@@ -219,76 +243,108 @@ pub fn move_to(
     let all: Vec<RegionId> = ids.iter().copied().chain([lead]).collect();
     let group = lift(p, &all);
     let (first, last) = span(&group).ok_or(Refusal::Ignored)?;
-    let held = group.iter().find(|(_, r)| r.id == lead);
-    let (_, held) = held.ok_or(Refusal::Ignored)?;
+    let held = group.iter().flatten().find(|r| r.id == lead);
+    let held = held.ok_or(Refusal::Ignored)?;
     let by = (start.clamp(0, MAX_TICK) - held.start).clamp(-first, MAX_TICK - last);
     // Drums that slip onto the bass because a finger did would be no use to anybody.
-    let one_track = group.iter().all(|(track, _)| *track == group[0].0);
+    let one_track = group.iter().filter(|lane| !lane.is_empty()).count() == 1;
     let to = match one_track {
         true => Some(edit::track_index(p, to_track)?),
         false => None,
     };
-    let count = group.len();
-    for (track, mut region) in group {
-        region.start += by;
-        place(p, to.unwrap_or(track), region);
-    }
-    let label = if count == 1 {
-        "Move block"
-    } else {
-        "Move blocks"
+    let label = match group.iter().flatten().count() {
+        1 => "Move block",
+        _ => "Move blocks",
     };
-    merging(label, key)
+    let mut losses = Losses::default();
+    for (track, mut lane) in group.into_iter().enumerate() {
+        lane.iter_mut().for_each(|r| r.start += by);
+        let track = to.filter(|_| !lane.is_empty()).unwrap_or(track);
+        place(p, track, lane, &mut losses);
+    }
+    // Whoever drags blocks sees what they cover.
+    losses.replaced = false;
+    Ok(Done {
+        label,
+        merge: Some(key),
+        notice: losses.notice(),
+        ..Done::default()
+    })
 }
 
-/// Put a region on a track, cutting away whatever is in its place. Returns true if that was more than the hair an
-/// early first beat takes from the region before.
-pub fn place(p: &mut Project, track: usize, mut region: Region) -> bool {
+/// Put regions that follow each other on a track, cutting away whatever is in their place. Goes through the track
+/// only once, as a drag does this for everything that is chosen at every step.
+pub fn place(p: &mut Project, track: usize, new: Vec<Region>, losses: &mut Losses) {
+    if new.is_empty() {
+        return;
+    }
     let bar = p.time_sig.bar_ticks();
     let regions = &mut p.tracks[track].regions;
     let mut ids = Ids(&mut p.next_id);
-    // The other way round, a first beat that comes a hair before the end of this one stays whole.
-    let to = end(&region);
-    let is_next = |r: &&Region| region.start < r.start && r.start < to && end(r) > to;
-    let next = regions.iter().find(is_next).map(|r| r.start);
-    if let Some(next) = next.filter(|start| nearly(*start, bar) == to) {
-        sections::end_at(&mut region, next, &mut ids);
+    let mut row = Vec::with_capacity(regions.len() + new.len());
+    let mut coming = VecDeque::from(new);
+    for old in std::mem::take(regions) {
+        let mut rest = Some(old);
+        while let Some(mut old) = rest.take() {
+            while coming.front().is_some_and(|r| end(r) <= old.start) {
+                row.extend(coming.pop_front());
+            }
+            let Some(new) = coming.front_mut().filter(|r| r.start < end(&old)) else {
+                row.push(old);
+                break;
+            };
+            let (from, to) = (new.start, end(new));
+            let line = nearly(from, bar);
+            if end(&old) <= line && line < to {
+                // They share nothing but the hair that an early first beat takes.
+                let left = sections::make_way(old, new, losses, &mut ids);
+                row.extend(left.filter(sections::is_worth_keeping));
+                break;
+            }
+            // The other way round, a first beat that comes a hair before the end of the new one stays whole.
+            let is_next = from < old.start && to < end(&old) && nearly(old.start, bar) == to;
+            if is_next && coming.get(1).is_none_or(|r| r.start > to) {
+                let new = coming.pop_front();
+                row.extend(new.and_then(|r| sections::make_way(r, &mut old, losses, &mut ids)));
+                rest = Some(old);
+                continue;
+            }
+            losses.replaced = true;
+            let (left, right) = without(old, from, to, &mut ids);
+            row.extend(left);
+            rest = right;
+        }
     }
-    let (from, to) = (nearly(region.start, bar), end(&region));
-    let replaced = regions.iter().any(|r| overlaps(r, from, to));
-    carve(regions, region.start, to, &mut ids, |_| true);
-    insert(regions, region);
-    replaced
+    row.extend(coming);
+    *regions = row;
 }
 
-/// Copies of the regions that are there, each with the index of its track.
-fn find(p: &Project, ids: &[RegionId]) -> Vec<(usize, Region)> {
+/// Copies of the regions that are there.
+fn find(p: &Project, ids: &[RegionId]) -> Lanes {
     let ids: HashSet<RegionId> = ids.iter().copied().collect();
-    let tracks = p.tracks.iter().enumerate();
-    let regions = tracks.flat_map(|(i, t)| t.regions.iter().map(move |r| (i, r)));
-    regions
-        .filter(|(_, r)| ids.contains(&r.id))
-        .map(|(i, r)| (i, r.clone()))
-        .collect()
+    let chosen = |track: &Track| {
+        let regions = track.regions.iter().filter(|r| ids.contains(&r.id));
+        regions.cloned().collect()
+    };
+    p.tracks.iter().map(chosen).collect()
 }
 
 /// The same, but they are no longer in the song.
-fn lift(p: &mut Project, ids: &[RegionId]) -> Vec<(usize, Region)> {
+fn lift(p: &mut Project, ids: &[RegionId]) -> Lanes {
     let ids: HashSet<RegionId> = ids.iter().copied().collect();
-    let mut group = vec![];
-    for (i, track) in p.tracks.iter_mut().enumerate() {
+    let lift = |track: &mut Track| {
         let all = std::mem::take(&mut track.regions).into_iter();
-        let (chosen, others): (Vec<_>, Vec<_>) = all.partition(|r| ids.contains(&r.id));
+        let (chosen, others) = all.partition(|r| ids.contains(&r.id));
         track.regions = others;
-        group.extend(chosen.into_iter().map(|r| (i, r)));
-    }
-    group
+        chosen
+    };
+    p.tracks.iter_mut().map(lift).collect()
 }
 
 /// From where the first of them starts to where the last one ends.
-fn span(group: &[(usize, Region)]) -> Option<(Tick, Tick)> {
-    let first = group.iter().map(|(_, r)| r.start).min()?;
-    let last = group.iter().map(|(_, r)| end(r)).max()?;
+fn span(group: &Lanes) -> Option<(Tick, Tick)> {
+    let first = group.iter().flatten().map(|r| r.start).min()?;
+    let last = group.iter().flatten().map(end).max()?;
     Some((first, last))
 }
 
@@ -313,26 +369,32 @@ fn first_line(first: Tick, last: Tick, bar: Tick) -> Tick {
 }
 
 /// Put copies on their tracks, `by` later than they are. The label is still missing.
-fn put_copies(p: &mut Project, group: Vec<(usize, Region)>, by: Tick) -> Result<Done, Refusal> {
+fn put_copies(p: &mut Project, group: Lanes, by: Tick) -> Result<Done, Refusal> {
     let (_, last) = span(&group).ok_or(Refusal::Ignored)?;
     if last + by > MAX_TICK {
         return Err(Refusal::Because(TOO_LONG.into()));
     }
     let mut made = vec![];
-    let mut replaced = false;
-    for (track, mut region) in group {
-        region.start += by;
+    let mut losses = Losses::default();
+    for (track, lane) in group.into_iter().enumerate() {
         let mut ids = Ids(&mut p.next_id);
-        ids.renew(&mut region);
-        if region.start < 0 {
-            sections::begin_with_the_song(&mut region, &mut ids);
-        }
-        made.push(region.id);
-        replaced |= place(p, track, region);
+        let copies = lane.into_iter().filter_map(|mut region| {
+            region.start += by;
+            ids.renew(&mut region);
+            sections::begin_with_the_song(region, &mut losses, &mut ids)
+        });
+        let copies: Vec<Region> = copies.collect();
+        made.extend(copies.iter().map(|r| r.id));
+        place(p, track, copies, &mut losses);
+    }
+    if made.is_empty() {
+        return Err(Refusal::Because(
+            "This would end before the first bar.".into(),
+        ));
     }
     Ok(Done {
         made: Some(Chosen::Regions { ids: made }),
-        notice: replaced.then(|| REPLACED.into()),
+        notice: losses.notice(),
         ..Done::default()
     })
 }

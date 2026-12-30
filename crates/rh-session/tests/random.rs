@@ -410,6 +410,15 @@ impl Chaos {
     }
 
     fn regions(&mut self, p: &Project) -> Vec<RegionId> {
+        if self.rng.chance(4) {
+            // Two that follow each other: a pickup and what it leads into, if there is one.
+            let all = self.rng.pick(&p.tracks).map_or(vec![], |t| t.regions);
+            let is_small = |i: &usize| all[*i].len <= 130;
+            let small: Vec<usize> = (0..all.len()).filter(is_small).collect();
+            let any = self.rng.below(all.len() as u64) as usize;
+            let first = self.rng.pick(&small).unwrap_or(any);
+            return all.iter().skip(first).take(2).map(|r| r.id).collect();
+        }
         (0..self.rng.below(6))
             .map(|_| match self.rng.chance(9) {
                 true => self.rng.below(5000) as RegionId,
@@ -429,14 +438,19 @@ impl Chaos {
         let regions = view.project.tracks.iter().flat_map(|t| &t.regions);
         // Copies of copies would soon keep the test busy with nothing else.
         let large = regions.map(|r| r.notes.len() + 1).sum::<usize>() > 1500;
-        match self.rng.below(16) {
+        match self.rng.below(19) {
             0 | 1 => Action::Copy {
                 what: self.chosen(view),
             },
             2 => Action::Cut {
                 what: self.chosen(view),
             },
-            3 | 4 if !large => Action::Paste { at: self.tick() },
+            3 | 4 if !large => Action::Paste {
+                at: match self.rng.chance(4) {
+                    true => 0,
+                    false => self.tick(),
+                },
+            },
             5 | 6 if !large => Action::Duplicate {
                 what: self.chosen(view),
             },
@@ -468,11 +482,30 @@ impl Chaos {
             14 => Action::RemoveSection {
                 section: self.section(view),
             },
-            _ => Action::MoveSection {
+            15 => Action::MoveSection {
                 section: self.section(view),
                 start: self.tick(),
             },
+            // A pickup: a small block that begins, and often ends, a little before a bar line.
+            16 => Action::AddRegion {
+                track: self.track(&view.project),
+                start: self.before_a_line(&view.project),
+                len: self.rng.pick(&[60, 60, 100, 200]).unwrap(),
+            },
+            _ => {
+                let start = self.before_a_line(&view.project);
+                let mut regions = view.project.tracks.iter().flat_map(|t| &t.regions);
+                let there = |r: &&Region| (r.start..r.start + r.len).contains(&start);
+                Action::SplitRegion {
+                    region: regions.find(there).map_or(0, |r| r.id),
+                    at: start,
+                }
+            }
         }
+    }
+
+    fn before_a_line(&mut self, p: &Project) -> Tick {
+        self.rng.range(1, 24) * p.time_sig.bar_ticks() - self.rng.range(0, 130)
     }
 
     /// Something a guest played, or claims to have played.

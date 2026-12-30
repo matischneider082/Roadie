@@ -5,7 +5,7 @@
 //! handled by the caller too, which compares before and after.
 
 use crate::{
-    chosen::{self, Clip},
+    chosen::{self, Clip, Losses},
     files::Size,
     grooves,
     history::MergeKey,
@@ -551,7 +551,7 @@ fn add_groove(
     region.notes = groove.notes(p.time_sig, bars);
     Ids(&mut p.next_id).renew(&mut region);
     let i = track_index(p, track)?;
-    chosen::place(p, i, region);
+    chosen::place(p, i, vec![region], &mut Losses::default());
     done("Add drummer")
 }
 

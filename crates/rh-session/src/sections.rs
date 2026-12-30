@@ -10,12 +10,13 @@
 //! A section is a slice of time on every track, and not the regions it touches. So whatever is done to one cuts the
 //! regions that cross its edges. A note that rings over a cut ends there. One that is heard a hair before the edge
 //! and rings over it was meant for the first beat, so the cut goes just before it: the cut gives way and never the
-//! note. Apart from that, everything on either side of a cut sounds as it did.
+//! note. Apart from that, everything on either side of a cut sounds as it did. Where the cut has gone a hair before
+//! the edge, what comes to lie before it may still have short notes in that hair. They go on in the later region.
 //!
 //! Regions replace what they land on. Sections make room, and close the gap when they go.
 
 use crate::{
-    chosen::{Clip, Lane, TOO_LONG},
+    chosen::{both, Clip, Lane, Losses, TOO_LONG},
     compile, curve,
     edit::{done, merging, Done, Outcome, Refusal},
     history::MergeKey,
@@ -25,7 +26,7 @@ use crate::{
     repair,
 };
 use rh_model::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 // ---------------------------------------------------------------- marks
 
@@ -179,7 +180,7 @@ pub fn copy(p: &Project, id: SectionId) -> Option<Clip> {
 /// `at` is a bar line. Everything from there on moves later.
 pub fn paste(p: &mut Project, clip: &Clip, at: Tick) -> Outcome {
     let bar = p.time_sig.bar_ticks();
-    let (lanes, notice) = clip.at_home(p)?;
+    let (lanes, left_out) = clip.at_home(p)?;
     let (by, len) = (at - clip.start, clip.whole_bars(bar));
     let music = p.tracks.iter().filter_map(|t| t.regions.last()).map(end);
     if music.fold(at, Tick::max) + len > MAX_TICK {
@@ -188,13 +189,14 @@ pub fn paste(p: &mut Project, clip: &Clip, at: Tick) -> Outcome {
     // Whatever is going on here goes on after it.
     let around = spans(p).into_iter().find(|s| s.start < at && at < s.end);
     let rest = around.map_or(String::new(), |s| s.name);
+    let mut losses = Losses::default();
     let mut ids = Ids(&mut p.next_id);
     for (track, lane) in p.tracks.iter_mut().zip(lanes) {
         let (before, after) = part(std::mem::take(&mut track.regions), at, &mut ids);
         let mut copies = moved(lane, by, &mut ids);
         copies.iter_mut().for_each(|r| ids.renew(r));
         let after = moved(after, len, &mut ids);
-        track.regions = in_a_row([before, copies, after], &mut ids);
+        track.regions = in_a_row([before, copies, after], &mut losses, &mut ids);
     }
     let Cycle { on, start, end } = p.cycle;
     let cycle = Cycle {
@@ -210,7 +212,7 @@ pub fn paste(p: &mut Project, clip: &Clip, at: Tick) -> Outcome {
     Ok(Done {
         label: "Paste section",
         made: made.then_some(Chosen::Section { id }),
-        notice,
+        notice: both(left_out, losses.notice()),
         moves_time: true,
         ..Done::default()
     })
@@ -270,12 +272,13 @@ pub fn duplicate(p: &mut Project, id: SectionId) -> Outcome {
 pub fn delete(p: &mut Project, id: SectionId, cut: bool) -> Outcome {
     let SectionSpan { start, end, .. } = find(p, id).ok_or(Refusal::Ignored)?;
     let len = end - start;
+    let mut losses = Losses::default();
     let mut ids = Ids(&mut p.next_id);
     for track in &mut p.tracks {
         let (before, rest) = part(std::mem::take(&mut track.regions), start, &mut ids);
         let (_, after) = part(rest, end, &mut ids);
         let after = moved(after, -len, &mut ids);
-        track.regions = in_a_row([before, after], &mut ids);
+        track.regions = in_a_row([before, after], &mut losses, &mut ids);
     }
     let closed = |tick: Tick| {
         if tick >= end {
@@ -297,6 +300,7 @@ pub fn delete(p: &mut Project, id: SectionId, cut: bool) -> Outcome {
     set(p, marks)?;
     Ok(Done {
         label: if cut { "Cut section" } else { "Delete section" },
+        notice: losses.notice(),
         moves_time: true,
         ..Done::default()
     })
@@ -382,7 +386,7 @@ fn halve(mut region: Region, at: Tick, ids: &mut Ids) -> Halves {
 }
 
 /// Slivers are not, unless something begins in them.
-fn is_worth_keeping(region: &Region) -> bool {
+pub fn is_worth_keeping(region: &Region) -> bool {
     region.len >= MIN_REGION || region.notes.iter().any(|n| n.start < region.len)
 }
 
@@ -472,27 +476,112 @@ fn moved(mut regions: Vec<Region>, by: Tick, ids: &mut Ids) -> Vec<Region> {
 }
 
 /// Let regions follow each other on a track. An early first beat reaches into what comes before it, which makes way.
-fn in_a_row<const N: usize>(parts: [Vec<Region>; N], ids: &mut Ids) -> Vec<Region> {
+fn in_a_row<const N: usize>(
+    parts: [Vec<Region>; N],
+    losses: &mut Losses,
+    ids: &mut Ids,
+) -> Vec<Region> {
     let mut row: Vec<Region> = vec![];
-    for mut region in parts.into_iter().flatten() {
-        if region.start < 0 {
-            begin_with_the_song(&mut region, ids);
-        }
-        while let Some(last) = row.last_mut().filter(|r| end(r) > region.start) {
-            if last.start < region.start {
-                end_at(last, region.start, ids);
-            }
-            if last.start >= region.start || !is_worth_keeping(last) {
-                row.pop();
-            }
+    for region in parts.into_iter().flatten() {
+        let Some(mut region) = begin_with_the_song(region, losses, ids) else {
+            continue;
+        };
+        while let Some(last) = row.pop_if(|r| end(r) > region.start) {
+            let left = make_way(last, &mut region, losses, ids);
+            row.extend(left.filter(is_worth_keeping));
         }
         row.push(region);
     }
     row
 }
 
+/// `before` reaches into `next` by the hair that an early first beat takes. It ends there now, and what is heard of it
+/// in that hair goes on in `next`. `None` if it is nowhere else.
+pub fn make_way(
+    before: Region,
+    next: &mut Region,
+    losses: &mut Losses,
+    ids: &mut Ids,
+) -> Option<Region> {
+    losses.silenced |= !hand_over(&before, next, ids);
+    let mut left = Some(before).filter(|r| r.start < next.start)?;
+    end_at(&mut left, next.start, ids);
+    Some(left)
+}
+
+/// Write what is heard of `from` after `to` has begun into `to` as well. Returns false if that cannot be.
+fn hand_over(from: &Region, to: &mut Region, ids: &mut Ids) -> bool {
+    // Tidying moves notes by up to a grid step, also into the next repeat.
+    let first = (to.start - from.quantize.grid - from.start) / from.content_len.max(1) - 1;
+    let mut notes: Vec<Note> = vec![];
+    compile::sound(from, first.max(0) as u32, &mut |_, s| {
+        if s.start >= to.start {
+            notes.push(Note {
+                start: s.start - to.start,
+                len: s.end - s.start,
+                key: s.key,
+                ..s.note.clone()
+            });
+        }
+        true
+    });
+    if notes.is_empty() {
+        return true;
+    }
+    if from.muted != to.muted {
+        // A muted region can be made longer again, unless nothing is left of it.
+        return from.muted && from.start < to.start;
+    }
+    // A copy of a copy has the last notes of the original already.
+    let there = heard_until(to, end(from));
+    let there: HashSet<(Tick, u8)> = there.iter().map(|n| (n.0 - to.start, n.2)).collect();
+    notes.retain(|n| !there.contains(&(n.start, n.key)));
+    let all = notes.len();
+    notes.retain(|n| n.start < to.len);
+    let fits = notes.len() == all;
+    if notes.is_empty() {
+        return fits;
+    }
+    let looped = to.len > to.content_len;
+    let mut new = match looped {
+        true => write_down(to.clone(), ids),
+        false => to.clone(),
+    };
+    take_in(&mut new, &notes, ids);
+    if new.quantize.grid > 0 {
+        let at = |n: &Note| (to.start + n.start, to.start + n.start + n.len, n.key, n.vel);
+        let mut expected = heard(to);
+        expected.extend(notes.iter().map(at));
+        expected.sort_unstable();
+        if heard(&new) != expected {
+            new = write_down(to.clone(), ids);
+            take_in(&mut new, &notes, ids);
+        }
+    }
+    *to = new;
+    fits
+}
+
+/// Add notes with the keys they are heard with.
+fn take_in(region: &mut Region, notes: &[Note], ids: &mut Ids) {
+    let stored = |key: u8, transpose: i8| i16::from(key) - i16::from(transpose);
+    let fits = |n: &Note| (0..128).contains(&stored(n.key, region.transpose));
+    if !notes.iter().all(fits) {
+        for note in &mut region.notes {
+            note.key = (i16::from(note.key) + i16::from(region.transpose)).clamp(0, 127) as u8;
+        }
+        region.transpose = 0;
+    }
+    region.notes.extend(notes.iter().map(|n| Note {
+        id: ids.next(),
+        key: stored(n.key, region.transpose) as u8,
+        ..n.clone()
+    }));
+    sort_notes(&mut region.notes);
+}
+
 /// Let a region end earlier than it does. Whatever is hidden by it can be brought back by dragging the edge.
-pub fn end_at(region: &mut Region, to: Tick, ids: &mut Ids) {
+fn end_at(region: &mut Region, to: Tick, ids: &mut Ids) {
     let shorter = |r: &Region| Region {
         len: to - r.start,
         ..r.clone()
@@ -507,12 +596,24 @@ pub fn end_at(region: &mut Region, to: Tick, ids: &mut Ids) {
 }
 
 /// Nothing is heard before the first bar. A first beat that was a little early loses that little and ends when it did.
-pub fn begin_with_the_song(region: &mut Region, ids: &mut Ids) {
+/// What would be over by then has no place in the song.
+pub fn begin_with_the_song(
+    mut region: Region,
+    losses: &mut Losses,
+    ids: &mut Ids,
+) -> Option<Region> {
     let by = -region.start;
-    if region.len > region.content_len {
-        *region = write_down(region.clone(), ids);
+    if by <= 0 {
+        return Some(region);
     }
-    let heard: HashMap<NoteId, Tick> = first_time(region).into_iter().collect();
+    if region.len <= by {
+        losses.too_early |= !first_time(&region).is_empty();
+        return None;
+    }
+    if region.len > region.content_len {
+        region = write_down(region, ids);
+    }
+    let heard: HashMap<NoteId, Tick> = first_time(&region).into_iter().collect();
     region.notes.retain_mut(|note| {
         if note.start < by {
             note.start = by;
@@ -524,10 +625,12 @@ pub fn begin_with_the_song(region: &mut Region, ids: &mut Ids) {
             }
         }
         note.start -= by;
+        losses.too_early |= note.len <= 0;
         note.len > 0
     });
     region.start = 0;
     region.len -= by;
     region.content_len -= by;
     sort_notes(&mut region.notes);
+    Some(region)
 }
