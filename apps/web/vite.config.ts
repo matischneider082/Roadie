@@ -31,7 +31,7 @@ export default defineConfig({
   base: './',
   plugins: [react(), astryxStyles('src/main.tsx'), freeWhileDeveloping, instruments(packs), offline({ 'roadie.wasm': `roadie.wasm?v=${version}` })],
   define: { __CORE_VERSION__: JSON.stringify(version) },
-  // The fonts live in assets/fonts, shared with the desktop app.
+  // The website and player share compressed fonts under site/assets/fonts.
   server: { port: 5199, strictPort: true, headers, fs: { allow: [repository] } },
   preview: { port: 5199, strictPort: true, headers },
   // Worklets load as modules.

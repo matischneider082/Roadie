@@ -29,7 +29,9 @@ export interface Song {
 
 /** The songs of the catalogue, without parts whose sound does not exist, and without songs that have none left. */
 export function playableSongs({ songs, patches, stations, grooves }: Pick<Catalog, 'songs' | 'patches' | 'stations' | 'grooves'>): Song[] {
-  const sounds = new Map(patches.map((patch) => [patch.id, patch]));
+  // Only check membership here. The session loads the selected part’s tuned patch.
+  const sounds = new Set(patches.map(({ id }) => id));
+  // Look up each station’s backing groove when a song has no override.
   const drummers = new Map(stations.map(({ id, groove }) => [id, groove]));
   return songs
     .map(({ title, artist, station = null, groove, parts }) => {
