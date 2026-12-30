@@ -9,6 +9,8 @@
 //! * `project`, `input`, `mappings` and `mySounds` are left out when unchanged.
 //! * In `project.tracks`, and in a track's `regions`, an entry may be `{"same": n}`: item `n` of
 //!   the list the page already has (for regions, of the track with the same id).
+//! * `sections` are in every one: there are few of them, and they are short. They change only together with
+//!   `project`, so by themselves they are no reason to write anything.
 //! * `recording.keep` counts the leading notes the page already has; `notes` holds the others.
 
 use rh_model::*;
@@ -397,6 +399,82 @@ mod tests {
         view.my_sounds.clear();
         let delta = changes(&mut tracker, &view).unwrap();
         assert_eq!(delta["mySounds"], json!([]));
+        assert_eq!(changes(&mut tracker, &view), None);
+    }
+
+    #[test]
+    fn sections_arrive_with_the_song_they_belong_to() {
+        let mut view = view_with_two_tracks();
+        let mut tracker = ViewTracker::default();
+        changes(&mut tracker, &view);
+        let mark = Section {
+            id: 90,
+            start: 3840,
+            name: "Chorus".into(),
+        };
+        view.project.sections = vec![mark];
+        view.sections = vec![SectionSpan {
+            id: 90,
+            name: "Chorus".into(),
+            start: 3840,
+            end: 7680,
+        }];
+        view.revision += 1;
+        let delta = changes(&mut tracker, &view).unwrap();
+        let mark = json!({ "id": 90, "start": 3840, "name": "Chorus" });
+        assert_eq!(delta["project"]["sections"], json!([mark]));
+        assert_eq!(delta["project"]["tracks"][1], json!({ "same": 1 }));
+        let span = json!({ "id": 90, "name": "Chorus", "start": 3840, "end": 7680 });
+        assert_eq!(delta["sections"], json!([span]));
+        assert_eq!(changes(&mut tracker, &view), None);
+        // Something else changes, and they are still told.
+        view.can_undo = !view.can_undo;
+        let delta = changes(&mut tracker, &view).unwrap();
+        assert_eq!(delta.get("project"), None);
+        assert_eq!(delta["sections"], json!([span]));
+        view.project.sections.clear();
+        view.sections.clear();
+        view.revision += 1;
+        let delta = changes(&mut tracker, &view).unwrap();
+        assert_eq!(delta["project"]["sections"], json!([]));
+        assert_eq!(delta["sections"], json!([]));
+    }
+
+    /// Neither changes the song, so each has to be noticed by itself.
+    #[test]
+    fn what_was_copied_and_what_was_made_arrive_by_themselves() {
+        let mut view = view_with_two_tracks();
+        let mut tracker = ViewTracker::default();
+        changes(&mut tracker, &view);
+        view.clip = Some(ClipInfo {
+            name: "Take".into(),
+            section: false,
+            regions: 1,
+            len: 3840,
+        });
+        let delta = changes(&mut tracker, &view).unwrap();
+        assert_eq!(delta.get("project"), None);
+        let clip = json!({ "name": "Take", "section": false, "regions": 1, "len": 3840 });
+        assert_eq!((&delta["clip"], &delta["made"]), (&clip, &json!(null)));
+        assert_eq!(changes(&mut tracker, &view), None);
+        for (made, told) in [
+            (
+                Some(Chosen::Regions { ids: vec![80, 81] }),
+                json!({ "type": "regions", "ids": [80, 81] }),
+            ),
+            (
+                Some(Chosen::Section { id: 90 }),
+                json!({ "type": "section", "id": 90 }),
+            ),
+            (None, json!(null)),
+        ] {
+            view.made = made;
+            let delta = changes(&mut tracker, &view).unwrap();
+            assert_eq!((&delta["clip"], &delta["made"]), (&clip, &told));
+        }
+        view.clip = None;
+        let delta = changes(&mut tracker, &view).unwrap();
+        assert_eq!(delta["clip"], json!(null));
         assert_eq!(changes(&mut tracker, &view), None);
     }
 
