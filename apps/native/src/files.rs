@@ -20,7 +20,7 @@ use crate::{
 };
 use rh_ai::{provider::SchemaMode, Provider, Service};
 use rh_model::Action;
-use rh_session::{Made, Session, TrackNow, MAX_FILE_BYTES, NOTHING_TO_EXPORT};
+use rh_session::{Made, Session, TrackFiles, TrackNow, MAX_FILE_BYTES, NOTHING_TO_EXPORT};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::{
     fs,
@@ -34,7 +34,7 @@ use std::{
         Arc,
     },
     thread::{self, JoinHandle},
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 
 pub const SONG_EXTENSION: &str = "roadie.json";
@@ -53,6 +53,11 @@ const SONG_FILTER: &[&str] = if cfg!(target_os = "macos") {
 const RECENT_SONGS: usize = 30;
 /// Sample rate of exported WAV files.
 const WAV_RATE: u32 = 48_000;
+/// Windows renames no folder while something looks into one of its files. A virus scanner that finds a gigabyte
+/// of new audio takes its time, and all that audio took minutes to make.
+const FOLDER_PATIENCE: Duration = Duration::from_secs(30);
+/// Files nobody wants any more can also be deleted at the next start.
+const CLEARING_PATIENCE: Duration = Duration::from_secs(3);
 
 // ---------------------------------------------------------------- places
 
@@ -248,16 +253,10 @@ fn write_and_flush(path: &Path, contents: &[u8]) -> io::Result<()> {
 /// Virus scanners, backups and cloud sync hold a file for a moment. That must not cost anybody their
 /// settings.
 fn read_patiently(path: &Path) -> io::Result<Vec<u8>> {
-    /// Windows says that another program uses the file, or a part of it.
-    const HELD: [Option<i32>; 2] = [Some(32), Some(33)];
     let mut pause = Duration::from_millis(50);
     loop {
         match fs::read(path) {
-            Err(e)
-                if cfg!(windows)
-                    && HELD.contains(&e.raw_os_error())
-                    && pause < Duration::from_secs(1) =>
-            {
+            Err(e) if is_in_use(&e) && pause < Duration::from_secs(1) => {
                 thread::sleep(pause);
                 pause *= 2;
             }
@@ -266,17 +265,33 @@ fn read_patiently(path: &Path) -> io::Result<Vec<u8>> {
     }
 }
 
-/// Cloud sync and virus scanners hold files open for a moment, so try a few times.
+/// Windows says that another program uses the file, or a part of it.
+fn is_in_use(e: &io::Error) -> bool {
+    cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33))
+}
+
 fn rename_patiently(from: &Path, to: &Path) -> io::Result<()> {
+    patiently(Duration::from_millis(600), || true, || fs::rename(from, to))
+}
+
+/// Cloud sync and virus scanners hold files open for a while. Try again until they let go, `most` is over or
+/// `keep_going`, asked after each time that failed, says no.
+fn patiently(
+    most: Duration,
+    mut keep_going: impl FnMut() -> bool,
+    mut attempt: impl FnMut() -> io::Result<()>,
+) -> io::Result<()> {
+    use io::ErrorKind::{DirectoryNotEmpty, PermissionDenied};
+    // A deleted file is still in its folder until the last program closes it.
+    let held =
+        |e: &io::Error| is_in_use(e) || matches!(e.kind(), PermissionDenied | DirectoryNotEmpty);
+    let since = Instant::now();
     let mut pause = Duration::from_millis(20);
     loop {
-        match fs::rename(from, to) {
-            Err(e)
-                if e.kind() == io::ErrorKind::PermissionDenied
-                    && pause < Duration::from_millis(400) =>
-            {
+        match attempt() {
+            Err(e) if held(&e) && since.elapsed() < most && keep_going() => {
                 thread::sleep(pause);
-                pause *= 2;
+                pause = (2 * pause).min(Duration::from_millis(250));
             }
             result => return result,
         }
@@ -832,8 +847,8 @@ pub enum Reply {
         path: PathBuf,
         about: Option<String>,
     },
-    /// By the player.
-    ExportStopped,
+    /// By the player. Says whether anything is left of it.
+    ExportStopped(String),
     ExportFailed(String),
     /// Text of a sound file that was picked in the dialog.
     Sounds(String),
@@ -869,6 +884,9 @@ enum Errand {
     ListSongs {
         places: Places,
         settings: Box<Settings>,
+    },
+    ClearUp {
+        folder: PathBuf,
     },
 }
 
@@ -979,6 +997,13 @@ impl Clerk {
         });
     }
 
+    /// Delete what is left in this folder of exports that never got to their end.
+    pub fn clear_up(&self, folder: &Path) {
+        self.send(Errand::ClearUp {
+            folder: folder.into(),
+        });
+    }
+
     /// Show the open dialog on its own thread.
     pub fn ask_open(&self, dialog: rfd::FileDialog, folder: &Path) {
         let dialog = song_dialog(dialog, folder).set_title("Open a song");
@@ -1035,8 +1060,8 @@ impl Clerk {
         self.tracks = thread.map(|thread| (stop, thread));
     }
 
-    /// End the export of tracks. [`Reply::ExportStopped`] says when nothing is left of it, unless it was
-    /// finished first.
+    /// End the export of tracks. [`Reply::ExportStopped`] says when it has cleared up, unless it was finished
+    /// first.
     pub fn stop_export(&self) {
         if let Some((stop, _)) = &self.tracks {
             stop.store(true, Ordering::Relaxed);
@@ -1134,6 +1159,10 @@ fn run(errand: Errand) -> Option<Reply> {
         Errand::ListSongs { places, settings } => {
             Some(Reply::Recent(recent_songs(&places, &settings)))
         }
+        Errand::ClearUp { folder } => {
+            Unfinished::sweep(&folder);
+            None
+        }
     }
 }
 
@@ -1167,91 +1196,229 @@ fn write_tracks(
         Ok(files) => files,
         Err(reason) => return Reply::ExportFailed(reason.into()),
     };
-    let failed = |path: &Path, e| Reply::ExportFailed(explain("write", path, &e));
     let unfinished = match Unfinished::new(folder) {
         Ok(unfinished) => unfinished,
-        Err(e) => return failed(&folder.join(files.folder()), e),
+        Err(e) => {
+            let path = folder.join(files.folder());
+            return Reply::ExportFailed(explain("write", &path, &e));
+        }
     };
     let mut wav = vec![];
+    let mut last = None;
     while let Some(now) = files.now() {
-        let path = unfinished.0.join(&now.file);
-        report(now);
+        let path = unfinished.folder.join(&now.file);
+        report(now.clone());
+        last = Some(now);
         let done = match files.make(&mut wav, &keep_going) {
             Made::File => write_and_flush(&path, &wav),
-            Made::TooLoud => unfinished.empty(),
-            Made::Stopped => return Reply::ExportStopped,
+            Made::TooLoud => patiently(FOLDER_PATIENCE, &keep_going, || unfinished.empty()),
+            Made::Stopped => return unfinished.stopped(),
         };
+        // Writing takes a moment as well.
+        if !keep_going() {
+            return unfinished.stopped();
+        }
         if let Err(e) = done {
-            return failed(&path, e);
+            return unfinished.failed(explain("write", &path, &e));
         }
     }
-    // Writing the last one takes a moment as well.
-    if !keep_going() {
-        return Reply::ExportStopped;
+    let mut told = false;
+    let wait = || {
+        if let Some(last) = last.as_ref().filter(|_| !told) {
+            told = true;
+            report(TrackNow {
+                note: Some(FOLDER_HELD),
+                ..last.clone()
+            });
+        }
+        keep_going()
+    };
+    hand_over(unfinished, &files, FOLDER_PATIENCE, wait, |from, to| {
+        fs::rename(from, to)
+    })
+}
+
+const FOLDER_HELD: &str =
+    "All files are made. Another program is still using them, so their folder has no name yet.";
+
+/// Everything is made. `wait` is asked whether to go on each time the folder could not get its name.
+fn hand_over(
+    unfinished: Unfinished,
+    files: &TrackFiles,
+    patience: Duration,
+    mut wait: impl FnMut() -> bool,
+    rename: impl Fn(&Path, &Path) -> io::Result<()>,
+) -> Reply {
+    let inside = unfinished.folder.parent().unwrap_or(Path::new("."));
+    let mut path = PathBuf::new();
+    let mut stopped = false;
+    let keep_going = || {
+        stopped = !wait();
+        !stopped
+    };
+    let named = patiently(patience, keep_going, || {
+        path = free_folder(inside, files.folder());
+        rename(&unfinished.folder, &path)
+    });
+    let mut about = files.summary();
+    match named {
+        Ok(()) => {
+            unfinished.keep();
+        }
+        Err(_) if stopped => return unfinished.stopped(),
+        // Under whatever name, this is what the player has waited for.
+        Err(_) if unfinished.folder.is_dir() => {
+            about += " Their folder could not be renamed, so it still has the name it was made under. You can \
+                      give it another one later.";
+            path = unfinished.keep();
+        }
+        Err(e) => return unfinished.failed(explain("write", &path, &e)),
     }
-    let path = free_folder(folder, files.folder());
-    match rename_patiently(&unfinished.0, &path) {
-        Ok(()) => Reply::Exported {
-            path,
-            about: Some(files.summary()),
-        },
-        Err(e) => failed(&path, e),
+    Reply::Exported {
+        path,
+        about: Some(about),
     }
 }
 
-/// A folder that is gone with everything in it when this is dropped, unless it has been given another name.
-/// The full stop hides it on macOS and Linux.
-struct Unfinished(PathBuf);
+/// A folder that is gone with everything in it when this is dropped, unless its files are to be kept. The full
+/// stop hides it on macOS and Linux.
+struct Unfinished {
+    folder: PathBuf,
+    /// Beside the folder is a file that is locked for as long as somebody works on it. If the program dies, the
+    /// file is still there, but no longer locked. None when all is settled.
+    lock: Option<fs::File>,
+}
 
 impl Unfinished {
-    const NAME: [&str; 2] = [".tracks-", ".tmp"];
+    const START: &str = ".tracks-";
+    const FOLDER: &str = "tmp";
+    const LOCK: &str = "lock";
 
     fn new(inside: &Path) -> io::Result<Self> {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         fs::create_dir_all(inside)?;
         Self::sweep(inside);
-        let [start, end] = Self::NAME;
-        let (id, n) = (std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed));
-        let folder = inside.join(format!("{start}{id}-{n}{end}"));
-        fs::create_dir(&folder)?;
-        Ok(Self(folder))
-    }
-
-    /// What is left of an export when the power failed. Today's may be of another window that is still at it.
-    fn sweep(inside: &Path) {
-        const OLD: Duration = Duration::from_secs(24 * 3600);
-        let [start, end] = Self::NAME;
-        for entry in fs::read_dir(inside).into_iter().flatten().flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let ours = name.starts_with(start) && name.ends_with(end);
-            let info = entry.metadata().ok().filter(|m| ours && m.is_dir());
-            let changed = info.and_then(|m| m.modified().ok());
-            if changed.is_some_and(|t| t.elapsed().is_ok_and(|age| age > OLD)) {
-                let _ = fs::remove_dir_all(entry.path());
+        loop {
+            let (id, n) = (std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed));
+            let folder = inside.join(format!("{}{id}-{n}.{}", Self::START, Self::FOLDER));
+            match Self::begin(folder) {
+                // An earlier program had the same number, and left something behind.
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+                result => return result,
             }
         }
     }
 
-    /// Throw away the files, but keep the folder.
-    fn empty(&self) -> io::Result<()> {
-        for entry in fs::read_dir(&self.0)? {
-            fs::remove_file(entry?.path())?;
+    fn begin(folder: PathBuf) -> io::Result<Self> {
+        let beside = folder.with_extension(Self::LOCK);
+        let lock = fs::File::create_new(&beside)?;
+        // On a disk that knows no locks nobody can tell the dead from the living, and `sweep` leaves both alone.
+        let _ = lock.lock();
+        if let Err(e) = fs::create_dir(&folder) {
+            drop(lock);
+            let _ = fs::remove_file(beside);
+            return Err(e);
         }
-        Ok(())
+        let lock = Some(lock);
+        Ok(Self { folder, lock })
+    }
+
+    /// Delete what is left of exports that were killed. Another window may be at one right now.
+    fn sweep(inside: &Path) {
+        for entry in fs::read_dir(inside).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !name.starts_with(Self::START) || path.extension().is_none_or(|e| e != Self::LOCK) {
+                continue;
+            }
+            let Ok(lock) = fs::File::options().read(true).write(true).open(&path) else {
+                continue;
+            };
+            if lock.try_lock().is_err() {
+                continue;
+            }
+            // See `keep`.
+            let complete = lock.metadata().map_or(true, |m| m.len() > 0);
+            let folder = path.with_extension(Self::FOLDER);
+            if !complete {
+                let _ = fs::remove_dir_all(&folder);
+            }
+            drop(lock);
+            if complete || !folder.exists() {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+
+    /// Throw away the files, but keep the folder. If one is held, the others go all the same.
+    fn empty(&self) -> io::Result<()> {
+        let mut result = Ok(());
+        for entry in fs::read_dir(&self.folder)? {
+            result = result.and(fs::remove_file(entry?.path()));
+        }
+        result
+    }
+
+    /// From now on this is the player's. Returns where it was made.
+    fn keep(mut self) -> PathBuf {
+        if let Some(mut lock) = self.lock.take() {
+            // Whatever keeps a folder from being renamed may keep this from being deleted, and then `sweep`
+            // finds it.
+            let _ = lock.write_all(b"complete");
+            drop(lock);
+            let _ = fs::remove_file(self.folder.with_extension(Self::LOCK));
+        }
+        std::mem::take(&mut self.folder)
+    }
+
+    fn stopped(self) -> Reply {
+        let left = self.throw_away();
+        let left = left.unwrap_or_else(|| "None of its files were kept.".into());
+        Reply::ExportStopped(format!("The export was cancelled. {left}"))
+    }
+
+    fn failed(self, why: String) -> Reply {
+        Reply::ExportFailed(match self.throw_away() {
+            Some(left) => format!("{why} {left}"),
+            None => why,
+        })
+    }
+
+    /// Returns words about what could not be deleted.
+    fn throw_away(mut self) -> Option<String> {
+        self.clear();
+        let name = self.folder.file_name()?.to_string_lossy();
+        self.folder.exists().then(|| {
+            format!(
+                "Some files could not be deleted yet. Another program may still be using them. They are in \
+                 \"{name}\" in your Roadie folder, and Roadie deletes them when it next starts."
+            )
+        })
+    }
+
+    fn clear(&mut self) {
+        let Some(lock) = self.lock.take() else {
+            return;
+        };
+        let _ = patiently(
+            CLEARING_PATIENCE,
+            || true,
+            || {
+                let _ = self.empty();
+                fs::remove_dir_all(&self.folder)
+            },
+        );
+        drop(lock);
+        // Otherwise it stays as well, for `sweep`.
+        if !self.folder.exists() {
+            let _ = fs::remove_file(self.folder.with_extension(Self::LOCK));
+        }
     }
 }
 
 impl Drop for Unfinished {
     fn drop(&mut self) {
-        let mut pause = Duration::from_millis(20);
-        // A virus scanner may still be looking at the last file.
-        while fs::remove_dir_all(&self.0).is_err()
-            && self.0.exists()
-            && pause < Duration::from_millis(400)
-        {
-            thread::sleep(pause);
-            pause *= 2;
-        }
+        self.clear();
     }
 }
 
@@ -1706,15 +1873,17 @@ mod tests {
         let second = std::cell::Cell::new(false);
         let report = |now: TrackNow| second.set(now.number == 2);
         let reply = write_tracks(&session, &dir.0, report, || !second.get());
-        assert!(matches!(reply, Reply::ExportStopped), "{reply:?}");
+        let Reply::ExportStopped(words) = reply else {
+            panic!("{reply:?}");
+        };
+        let nothing = "The export was cancelled. None of its files were kept.";
+        assert_eq!(words, nothing);
         assert_eq!(inside(&dir.0), [""; 0]);
 
         // Something is in the way of the second file.
         let in_the_way = |now: TrackNow| {
-            let folder = &inside(&dir.0)[0];
-            assert!(folder.starts_with(".tracks-"), "{folder}");
             if now.number == 2 {
-                fs::create_dir(dir.0.join(folder).join(now.file)).unwrap();
+                fs::create_dir(at_work(&dir.0).join(now.file)).unwrap();
             }
         };
         let reply = write_tracks(&session, &dir.0, in_the_way, || true);
@@ -1737,21 +1906,239 @@ mod tests {
         assert!(matches!(reply, Reply::ExportFailed(_)), "{reply:?}");
     }
 
+    /// The folder of an export that is not finished.
+    fn at_work(folder: &Path) -> PathBuf {
+        let names = inside(folder);
+        let one = |end| {
+            let mut found = names
+                .iter()
+                .filter(|n| n.starts_with(".tracks-") && n.ends_with(end));
+            let name = found.next().expect("an export under way");
+            assert!(found.next().is_none(), "{names:?}");
+            folder.join(name)
+        };
+        let (lock, tmp) = (one(".lock"), one(".tmp"));
+        assert_eq!(lock.with_extension("tmp"), tmp);
+        tmp
+    }
+
+    /// Reads a file as a virus scanner does: on Windows nobody can delete it meanwhile, or rename its folder.
+    /// Elsewhere the same comes of a folder that nobody may write to, but for somebody who may do anything.
+    struct Scanner {
+        _file: fs::File,
+        #[cfg(unix)]
+        closed: PathBuf,
+    }
+    impl Scanner {
+        /// `closed` is the folder in which nothing can be changed on Unix.
+        fn read(file: &Path, closed: &Path) -> Self {
+            let mut options = fs::File::options();
+            options.read(true);
+            #[cfg(windows)]
+            std::os::windows::fs::OpenOptionsExt::share_mode(&mut options, 1);
+            let scanner = Self {
+                _file: options.open(file).unwrap(),
+                #[cfg(unix)]
+                closed: closed.into(),
+            };
+            Self::allow(closed, 0o555);
+            scanner
+        }
+        #[cfg(unix)]
+        fn allow(folder: &Path, mode: u32) {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(folder, fs::Permissions::from_mode(mode));
+        }
+        #[cfg(not(unix))]
+        fn allow(_: &Path, _: u32) {}
+    }
+    #[cfg(unix)]
+    impl Drop for Scanner {
+        fn drop(&mut self) {
+            Self::allow(&self.closed, 0o755);
+        }
+    }
+
     #[test]
-    fn only_old_leftovers_are_swept_away() {
-        let dir = Scratch::new("leftovers");
-        for name in [".tracks-1-0.tmp", ".tracks-2-0.tmp", "My tracks", ".tracks"] {
-            fs::create_dir(dir.0.join(name)).unwrap();
-        }
-        let old = SystemTime::now() - Duration::from_secs(2 * 24 * 3600);
-        for name in [".tracks-1-0.tmp", "My tracks", ".tracks"] {
-            let folder = fs::File::open(dir.0.join(name)).unwrap();
-            // Windows opens no folders this way, and then there is nothing old here.
-            if folder.set_modified(old).is_err() {
-                return;
+    fn it_waits_for_whoever_looks_into_the_files() {
+        let dir = Scratch::new("held tracks");
+        let scanner = std::cell::RefCell::new(None);
+        let report = |now: TrackNow| {
+            if now.note.is_some() {
+                assert_eq!(now.note, Some(FOLDER_HELD));
+                scanner.take();
+            } else if now.number == 2 {
+                let folder = at_work(&dir.0);
+                let first = folder.join(&inside(&folder)[0]);
+                *scanner.borrow_mut() = Some(Scanner::read(&first, &dir.0));
             }
+        };
+        let reply = write_tracks(&short_song(), &dir.0, report, || true);
+        scanner.take();
+        let Reply::Exported { path, about } = reply else {
+            panic!("{reply:?}");
+        };
+        assert_eq!(path, dir.0.join("Slow soul tracks"));
+        assert!(!about.unwrap().contains("renamed"));
+        assert_eq!(inside(&dir.0), ["Slow soul tracks"]);
+        assert_eq!(inside(&path).len(), 2);
+    }
+
+    #[test]
+    fn what_cannot_be_deleted_is_named_and_goes_later() {
+        let dir = Scratch::new("held leftovers");
+        let scanner = std::cell::RefCell::new(None);
+        let report = |now: TrackNow| {
+            if now.number == 2 {
+                let folder = at_work(&dir.0);
+                let first = folder.join(&inside(&folder)[0]);
+                *scanner.borrow_mut() = Some(Scanner::read(&first, &folder));
+            }
+        };
+        let reply = write_tracks(&short_song(), &dir.0, report, || scanner.borrow().is_none());
+        let Reply::ExportStopped(words) = reply else {
+            panic!("{reply:?}");
+        };
+        let left = inside(&dir.0);
+        if left.is_empty() {
+            assert!(words.ends_with("None of its files were kept."), "{words}");
+        } else {
+            let name = at_work(&dir.0);
+            let name = name.file_name().unwrap().to_string_lossy();
+            assert!(
+                words.contains(&format!("They are in \"{name}\"")),
+                "{words}"
+            );
         }
+        scanner.take();
+        Unfinished::sweep(&dir.0);
+        assert_eq!(inside(&dir.0), [""; 0]);
+    }
+
+    /// A finished set in a folder that has not got its name.
+    fn all_made(dir: &Path) -> (Unfinished, TrackFiles) {
+        let files = short_song().track_files(WAV_RATE).unwrap();
+        let unfinished = Unfinished::new(dir).unwrap();
+        for name in files.names() {
+            fs::write(unfinished.folder.join(name), "music").unwrap();
+        }
+        (unfinished, files)
+    }
+
+    #[test]
+    fn finished_files_are_kept_when_their_folder_cannot_get_its_name() {
+        let dir = Scratch::new("nameless tracks");
+        let held = |_: &Path, _: &Path| Err(io::ErrorKind::PermissionDenied.into());
+        let (unfinished, files) = all_made(&dir.0);
+        let asked = std::cell::Cell::new(0);
+        let wait = || {
+            asked.set(asked.get() + 1);
+            true
+        };
+        let patience = Duration::from_millis(100);
+        let reply = hand_over(unfinished, &files, patience, wait, held);
+        let Reply::Exported { path, about } = reply else {
+            panic!("{reply:?}");
+        };
+        assert!(asked.get() > 1, "it tried more than once");
+        assert!(about.unwrap().contains("could not be renamed"));
+        assert_eq!(inside(&path).len(), 2);
+        // Neither the next export nor the next start takes it for rubbish.
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
         drop(Unfinished::new(&dir.0).unwrap());
-        assert_eq!(inside(&dir.0), [".tracks", ".tracks-2-0.tmp", "My tracks"]);
+        assert_eq!(inside(&dir.0), [name]);
+        assert_eq!(inside(&path).len(), 2);
+        fs::remove_dir_all(path).unwrap();
+
+        // Cancel still counts.
+        let (unfinished, files) = all_made(&dir.0);
+        let reply = hand_over(unfinished, &files, FOLDER_PATIENCE, || false, held);
+        assert!(matches!(reply, Reply::ExportStopped(_)), "{reply:?}");
+        assert_eq!(inside(&dir.0), [""; 0]);
+    }
+
+    #[test]
+    fn it_tries_again_only_what_may_get_better() {
+        let long = Duration::from_secs(60);
+        let tries = std::cell::Cell::new(0);
+        let fail = |times: i32, kind: io::ErrorKind| {
+            tries.set(0);
+            let tries = &tries;
+            move || {
+                tries.set(tries.get() + 1);
+                if tries.get() <= times {
+                    Err(kind.into())
+                } else {
+                    Ok(())
+                }
+            }
+        };
+        let held = io::ErrorKind::PermissionDenied;
+        assert!(patiently(long, || true, fail(3, held)).is_ok());
+        assert_eq!(tries.get(), 4);
+        let full = fail(3, io::ErrorKind::StorageFull);
+        assert!(patiently(long, || true, full).is_err());
+        assert_eq!(tries.get(), 1);
+        let going = || tries.get() < 2;
+        assert!(patiently(long, going, fail(3, held)).is_err());
+        assert_eq!(tries.get(), 2);
+        assert!(patiently(Duration::ZERO, || true, fail(3, held)).is_err());
+        assert_eq!(tries.get(), 1);
+    }
+
+    #[test]
+    fn only_what_a_dead_export_left_is_swept_away() {
+        let dir = Scratch::new("leftovers");
+        let file = |name: &str| dir.0.join(name);
+        // Killed, and so was the second, before it had a folder.
+        for folder in [".tracks-1-0.tmp", ".tracks-3-0.tmp", ".tracks-4-0.tmp"] {
+            fs::create_dir(file(folder)).unwrap();
+            fs::write(file(folder).join("01 Drums.wav"), "music").unwrap();
+        }
+        fs::write(file(".tracks-1-0.lock"), "").unwrap();
+        fs::write(file(".tracks-2-0.lock"), "").unwrap();
+        // Kept. One of them could not get rid of its lock.
+        fs::write(file(".tracks-4-0.lock"), "complete").unwrap();
+        // The player's own.
+        fs::create_dir(file("My tracks")).unwrap();
+        fs::write(file("Song.lock"), "").unwrap();
+        // Of another window that is still at it.
+        let other = Unfinished::new(&dir.0).unwrap();
+        let theirs = inside(&dir.0);
+        assert!(theirs.contains(&other.folder.file_name().unwrap().to_string_lossy().into()));
+
+        Unfinished::sweep(&dir.0);
+        assert_eq!(
+            inside(&dir.0),
+            theirs,
+            "the same as at the start of an export"
+        );
+        drop(other);
+        let left = [
+            ".tracks-3-0.tmp",
+            ".tracks-4-0.tmp",
+            "My tracks",
+            "Song.lock",
+        ];
+        assert_eq!(inside(&dir.0), left);
+        assert_eq!(inside(&file(left[1])), ["01 Drums.wav"]);
+    }
+
+    #[test]
+    fn a_leftover_with_the_same_number_is_no_obstacle() {
+        let dir = Scratch::new("squatters");
+        let id = std::process::id();
+        let next = {
+            let folder = Unfinished::new(&dir.0).unwrap().folder.clone();
+            let name = folder.file_stem().unwrap().to_string_lossy().into_owned();
+            name.rsplit('-').next().unwrap().parse::<u32>().unwrap() + 1
+        };
+        // More than one, because other tests count on as well.
+        for n in next..next + 100 {
+            fs::create_dir(dir.0.join(format!(".tracks-{id}-{n}.tmp"))).unwrap();
+        }
+        let before = inside(&dir.0);
+        drop(Unfinished::new(&dir.0).unwrap());
+        assert_eq!(inside(&dir.0), before);
     }
 }

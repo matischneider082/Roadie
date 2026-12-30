@@ -801,7 +801,7 @@ impl Studio {
         self.export(ExportKind::Tracks);
     }
 
-    /// Give up the export of tracks. Nothing is left of it.
+    /// Give up the export of tracks. A notice says when it has cleared up.
     pub fn cancel_export(&mut self) {
         self.disk.clerk.stop_export();
         if let Some(exporting) = &mut self.disk.exporting {
@@ -919,9 +919,9 @@ impl Studio {
                     exporting.track = Some(track);
                 }
             }
-            Reply::ExportStopped => {
+            Reply::ExportStopped(message) => {
                 self.disk.exporting = None;
-                self.notify("The export was cancelled. None of its files were kept.");
+                self.notify(message);
             }
             Reply::Exported { path, about } => {
                 self.disk.exporting = None;
@@ -1166,9 +1166,11 @@ impl Drop for Studio {
 impl Disk {
     fn new(places: Places, waker: crate::host::wake::Waker) -> Self {
         let (settings, settings_writable) = Settings::load_checked(&places);
+        let clerk = Clerk::start(move || waker.wake());
+        clerk.clear_up(&places.songs);
         Self {
             places,
-            clerk: Clerk::start(move || waker.wake()),
+            clerk,
             song: SongFile::default(),
             recent: Vec::new(),
             settings_on_disk: settings.clone(),
@@ -1504,6 +1506,20 @@ mod tests {
         assert!(about.starts_with("Made "), "{about}");
         let notice = b.studio().take_notice().unwrap();
         assert!(notice.contains("Exported \"Slow soul tracks\" to your Roadie folder. Made "));
+    }
+
+    #[test]
+    fn a_new_start_clears_up_after_an_export_that_was_killed() {
+        let mut b = Bench::new("killed-export");
+        b.close();
+        let songs = b.folder.join("songs");
+        std::fs::create_dir_all(songs.join(".tracks-1-0.tmp")).unwrap();
+        std::fs::write(songs.join(".tracks-1-0.tmp/01 Drums.wav"), "music").unwrap();
+        std::fs::write(songs.join(".tracks-1-0.lock"), "").unwrap();
+        b.restart();
+        // Closing waits for the disk.
+        b.close();
+        assert!(b.songs().is_empty(), "{:?}", b.songs());
     }
 
     #[test]
