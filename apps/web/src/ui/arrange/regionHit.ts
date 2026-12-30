@@ -34,7 +34,7 @@ export interface RegionHit {
   edge: Edge;
 }
 
-/** `track` is the one whose lane is at the pointer. The selected region wins, since its handles stick out. */
+/** `track` is the one whose lane is at the pointer. `selected` is the region with handles; it wins, since they stick out. */
 export function regionAt(
   track: Track | undefined,
   axis: TimeAxis,
@@ -91,11 +91,11 @@ export function sweepCycle(from: number, to: number, grid: number): Cycle {
   return { on: true, start: low, end: Math.max(high, low + grid) };
 }
 
-/** Places where a moved region would meet its neighbours, as starts for that region. */
-export function neighbourStarts(track: Track, moving: Region): number[] {
+/** Places where a moved region would meet its neighbours, as starts for that region. `along` move with it. */
+export function neighbourStarts(track: Track, moving: Region, along: ReadonlySet<number> = new Set([moving.id])): number[] {
   const starts: number[] = [];
   for (const other of track.regions) {
-    if (other.id === moving.id) continue;
+    if (along.has(other.id)) continue;
     starts.push(other.start + other.len);
     if (other.start >= moving.len) starts.push(other.start - moving.len);
   }

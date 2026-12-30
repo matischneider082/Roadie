@@ -34,7 +34,9 @@ export function usePointers(
       (document.activeElement as HTMLElement | null)?.blur();
       element.setPointerCapture(event.pointerId);
       const kind = event.pointerType as PointerKind;
-      const { pointerId: id, shiftKey: shift, ctrlKey: ctrl } = event;
+      const { pointerId: id, shiftKey: shift } = event;
+      // On a Mac the Command key does this, because a click with Ctrl is a right-click there.
+      const ctrl = event.ctrlKey || event.metaKey;
       machine.down({ id, kind, shift, ctrl, ...place(event) }, event.timeStamp);
     };
     const move = (event: PointerEvent) => {

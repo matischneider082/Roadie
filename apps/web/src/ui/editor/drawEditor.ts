@@ -1,7 +1,7 @@
 /** Draws the note editor: keys, notes, bends and loudness. Reads a scene, changes nothing. */
 import type { Region, TimeSig } from '../../core/model';
 import { gridLines, tickAt, xOf, type TimeAxis } from '../arrange/axis';
-import { crisp, drawBubble, fitText, labelFont } from '../arrange/canvas';
+import { crisp, drawBubble, drawMarquee, fitText, labelFont, type Marquee } from '../arrange/canvas';
 import { eachHeard, type HeardNote } from '../arrange/heard';
 import { fromPalette, mix, palette, RECORDED, STRING_COLORS } from '../controls/palette';
 import { drawLabel } from '../arrange/sprites';
@@ -41,7 +41,7 @@ export interface EditorScene {
   selected: ReadonlySet<number>;
   /** Keys that sound right now. */
   sounding: ReadonlySet<number>;
-  marquee: { x0: number; y0: number; x1: number; y1: number } | null;
+  marquee: Marquee | null;
   bubble: { text: string; x: number; y: number } | null;
 }
 
@@ -266,15 +266,6 @@ function drawLoudness(ctx: CanvasRenderingContext2D, scene: EditorScene, top: nu
     ctx.roundRect(x - 5, y - 2, 10, 4, 2);
     ctx.fill();
   });
-}
-
-function drawMarquee(ctx: CanvasRenderingContext2D, { x0, y0, x1, y1 }: NonNullable<EditorScene['marquee']>): void {
-  const box = [Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)] as const;
-  ctx.fillStyle = 'rgb(241 236 224 / 0.1)';
-  ctx.fillRect(...box);
-  ctx.strokeStyle = palette.ivory;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(...box);
 }
 
 function drawKeys(ctx: CanvasRenderingContext2D, scene: EditorScene, bottom: number): void {

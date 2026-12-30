@@ -281,6 +281,10 @@
   overflow: hidden;
   touch-action: none;
 }
+/* Its ring would lie outside, where nothing of it is seen. */
+:root[data-keyboard] .lanes:focus-visible {
+  outline-offset: -2px;
+}
 .lanes canvas {
   position: absolute;
   inset: 0 auto auto 0;

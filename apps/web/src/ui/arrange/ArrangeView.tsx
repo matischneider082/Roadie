@@ -7,6 +7,7 @@ import { BandPlace } from '../band/BandPlace';
 import { Button, IconButton } from '../controls';
 import { EditorPanel } from '../editor/EditorPanel';
 import { NeckStrip } from '../frame/NeckStrip';
+import { isKeyboardFocused } from '../frame/shortcuts';
 import { usePlayerOn } from '../jam/PlayerDot';
 import { arrangeSideCollapsed } from '../mobile/state';
 import { useIsPhone } from '../mobile/viewport';
@@ -15,7 +16,19 @@ import { ActionBar, barsOf } from './ActionBar';
 import type { TimeAxis } from './axis';
 import './arrange.css';
 import { useCanvas } from './canvas';
-import { deleteRegion, duplicateRegion, findRegion, moveToNeighbour, nudgeRegion, type Place } from './commands';
+import {
+  deleteRegions,
+  duplicateRegions,
+  findRegion,
+  findRegions,
+  forgetGone,
+  moveToNeighbour,
+  nudgeRegions,
+  reachRegion,
+  regionBeside,
+  type Place,
+  type Way,
+} from './commands';
 import type { Gestures } from './gestures';
 import { usePointers, wheelZoom, type SurfaceHandlers } from './pointers';
 import type { Patch } from './drawTimeline';
@@ -25,6 +38,8 @@ import type { Side } from './timeScroll';
 import { TrackHeaders } from './TrackHeaders';
 
 type Open = { sheet: 'sound'; track: number | null } | { sheet: 'drummer' } | null;
+
+const ARROWS: Partial<Record<string, Way>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 
 /** Where the view was when it was last left, per song. */
 let remembered: { song: string; axis: TimeAxis; scrollY: number } | null = null;
@@ -48,6 +63,9 @@ function createTimeline(studio: Studio): Timeline {
     allows: (what) => {
       const may = studio.jam?.granted;
       return !may || (typeof what === 'number' ? may.track(what) : may[what]);
+    },
+    get isGuest() {
+      return studio.jam !== null;
     },
   });
   if (remembered?.song === studio.currentSong) {
@@ -144,6 +162,14 @@ export function ArrangeView() {
   useCanvas(canvas, timeline);
   useCanvas(glass, timeline.glass);
 
+  useEffect(() => {
+    const look = () => forgetGone(studio.view.project);
+    look();
+    return studio.subscribe(look);
+  }, [studio]);
+  // The switch belongs to this view.
+  useEffect(() => () => setSelection({ selecting: false }), []);
+
   const isEditing = edited !== null;
   useLayoutEffect(() => {
     timeline.inLines = isEditing;
@@ -151,6 +177,8 @@ export function ArrangeView() {
 
   useEffect(() => {
     let nudging = false;
+    /** What Escape let go of, and where the playhead was: from there Left and Right go on. */
+    let last: { region: number; playhead: number } | null = null;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as Element | null;
       if (event.defaultPrevented || target?.closest?.('input, textarea, [role=slider], [role=radiogroup]')) return;
@@ -159,37 +187,70 @@ export function ArrangeView() {
       if (event.key === 'Escape' && gestures.current?.dragging) return gestures.current.reset();
       if (editorKeys.current?.(event)) return event.preventDefault();
       const command = event.ctrlKey || event.metaKey;
-      const { region: id, editor } = getSelection();
+      const { regions, editor } = getSelection();
+      const { view } = studio;
       if (event.key === 'Escape') {
-        if (editor !== null) setSelection({ editor: null, notes: [] });
-        else if (id !== null) setSelection({ region: null });
-        return;
+        if (editor !== null) return setSelection({ editor: null, notes: [] });
+        const held = regions.at(-1);
+        if (held !== undefined) last = { region: held, playhead: studio.playheadTick() };
+        return setSelection({ regions: [], section: null, selecting: false });
       }
-      const chosen = findRegion(studio.view.project, id);
       // With the editor open these keys are about notes; nobody expects them to take the whole region.
-      if (!chosen || event.altKey || editorKeys.current) return;
-      if (studio.jam && !studio.jam.granted.track(chosen.track.id)) return;
-      const arrows: Record<string, () => void> = {
-        ArrowLeft: () => nudgeRegion(studio, chosen, -1, timeline.grid),
-        ArrowRight: () => nudgeRegion(studio, chosen, 1, timeline.grid),
-        ArrowUp: () => moveToNeighbour(studio, chosen, -1),
-        ArrowDown: () => moveToNeighbour(studio, chosen, 1),
+      if (event.altKey || editorKeys.current) return;
+      const act = (): boolean => {
+        const places = findRegions(view.project, regions);
+        const [first] = places;
+        const sideways = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : null;
+        if (command && event.key.toLowerCase() === 'a' && !studio.jam) {
+          setSelection({ regions: view.project.tracks.flatMap((track) => track.regions.map(({ id }) => id)) });
+          return true;
+        }
+        if (!first) {
+          if (sideways === null || command || event.shiftKey) return false;
+          const playhead = studio.playheadTick();
+          const armed = view.project.tracks.find(({ id }) => id === view.armed);
+          const found = reachRegion(armed, playhead, last?.playhead === playhead ? last.region : null, sideways);
+          if (!found) return false;
+          setSelection({ region: found.id, notes: [] });
+          timeline.reveal(found.id);
+          return true;
+        }
+        if (studio.jam && !studio.jam.granted.track(first.track.id)) return false;
+        const way = ARROWS[event.key];
+        if (way && !command) {
+          if (event.shiftKey) {
+            if (studio.jam) return false;
+            const next = regionBeside(view.project, regions, way);
+            if (next) {
+              setSelection({ regions: [...regions, next.id] });
+              timeline.reveal(next.id);
+            }
+            return true;
+          }
+          nudging = true;
+          if (sideways !== null) nudgeRegions(studio, places, sideways, timeline.grid);
+          else moveToNeighbour(studio, places, way === 'up' ? -1 : 1);
+          timeline.reveal(first.region.id);
+          return true;
+        }
+        if (event.key === 'Delete' || event.key === 'Backspace') {
+          deleteRegions(studio, places);
+          return true;
+        }
+        if (command && event.key.toLowerCase() === 'd') {
+          duplicateRegions(studio, places);
+          const copy = getSelection().regions[0];
+          if (copy !== undefined) timeline.reveal(copy);
+          return true;
+        }
+        // A button reached with the Tab key is pressed by it.
+        if (event.key === 'Enter' && places.length === 1 && !command && !event.shiftKey && !isKeyboardFocused()) {
+          setSelection({ region: first.region.id, editor: first.region.id, notes: [] });
+          return true;
+        }
+        return false;
       };
-      const arrow = command || event.shiftKey ? undefined : arrows[event.key];
-      if (arrow) {
-        nudging = true;
-        arrow();
-        timeline.reveal(chosen.region.id);
-      } else if (event.key === 'Delete' || event.key === 'Backspace') {
-        deleteRegion(studio, chosen.region);
-      } else if (command && event.key.toLowerCase() === 'd') {
-        duplicateRegion(studio, chosen);
-        const copy = getSelection().region;
-        if (copy !== null) timeline.reveal(copy);
-      } else {
-        return;
-      }
-      event.preventDefault();
+      if (act()) event.preventDefault();
     };
     const onKeyUp = () => {
       if (nudging) studio.dispatch({ type: 'endGesture' });
@@ -249,7 +310,14 @@ export function ArrangeView() {
             onChangeSound={(track) => setOpen({ sheet: 'sound', track })}
           />
         </div>
-        <div className="lanes" ref={surface} role="application" aria-label="Timeline">
+        <div
+          className="lanes"
+          ref={surface}
+          role="application"
+          aria-label="Timeline"
+          aria-description="Left and Right select a block. Enter opens its notes."
+          tabIndex={0}
+        >
           <canvas ref={canvas} />
           <canvas ref={glass} className="lanes-glass" />
           <div className="playhead" ref={line}>

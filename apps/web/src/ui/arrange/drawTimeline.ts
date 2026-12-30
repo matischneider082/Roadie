@@ -2,7 +2,7 @@
 import type { Cycle, RecordingPreview, Region, TimeSig, Track } from '../../core/model';
 import { fromPalette, mix, palette, READ, RECORDED, STRING_COLORS } from '../controls/palette';
 import { gridLines, xOf, type TimeAxis } from './axis';
-import { crisp, drawBubble, fitText, labelFont } from './canvas';
+import { crisp, drawBubble, drawMarquee, fitText, labelFont, type Marquee } from './canvas';
 import { eachHeard, keyRange, keyRanks } from './heard';
 import { drawLabel, MAX_CARD_PX, RegionCards } from './sprites';
 
@@ -48,11 +48,13 @@ export interface Scene {
   sig: TimeSig;
   cycle: Cycle;
   armed: number | null;
-  selected: number | null;
-  /** The selected one can only be looked at, so it gets no grips. */
-  isFixed: boolean;
-  /** The region that is being dragged is drawn a second time, under the finger. */
-  lifted: { region: Region; drums: boolean; x: number; y: number } | null;
+  selected: ReadonlySet<number>;
+  /** Only one that can be changed alone gets grips. */
+  hasGrips: boolean;
+  /** The regions that are being dragged are drawn a second time, under the finger. */
+  lifted: readonly Lifted[];
+  /** Drawn to select what it touches, from one corner to the other. */
+  box: Marquee | null;
   /** An empty place that was tapped, offering to put a region there. */
   offer: { track: number; start: number; len: number } | null;
   recording: RecordingPreview | null;
@@ -60,6 +62,13 @@ export interface Scene {
   bubble: { text: string; x: number; y: number } | null;
   /** A track that is being carried to another place by its header. */
   carried: Carried | null;
+}
+
+export interface Lifted {
+  region: Region;
+  drums: boolean;
+  x: number;
+  y: number;
 }
 
 export interface Carried {
@@ -107,6 +116,7 @@ export function drawTimeline(ctx: CanvasRenderingContext2D, scene: Scene): Drawn
   ctx.clip();
 
   const anySolo = tracks.some((t) => t.mix.solo);
+  const away = new Set(scene.lifted.map(({ region }) => region.id));
   const drawLane = (track: Track, index: number) => {
     const top = laneTop(index, scrollY, rowH) + (scene.carried ? carriedBy(index, scene.carried, rowH) : 0);
     if (top > height || top + rowH < TOP_H) return;
@@ -114,9 +124,9 @@ export function drawTimeline(ctx: CanvasRenderingContext2D, scene: Scene): Drawn
     const silent = track.mix.mute || (anySolo && !track.mix.solo);
     for (const region of track.regions) {
       if (xOf(axis, region.start) > width || xOf(axis, region.start + region.len) < 0) continue;
-      if (region.id === scene.lifted?.region.id) drawSlot(ctx, scene, region, top);
+      if (away.has(region.id)) drawSlot(ctx, scene, region, top);
       else {
-        const name = drawRegion(ctx, scene, region, xOf(axis, region.start), top, { drums, silent, selected: region.id === scene.selected });
+        const name = drawRegion(ctx, scene, region, xOf(axis, region.start), top, { drums, silent, selected: scene.selected.has(region.id) });
         if (name && name.bottom > TOP_H) names.push({ ...name, top: Math.max(TOP_H, name.top) });
       }
     }
@@ -128,12 +138,14 @@ export function drawTimeline(ctx: CanvasRenderingContext2D, scene: Scene): Drawn
   if (tracks[carried]) {
     drawLane(tracks[carried], carried);
   }
-  if (scene.lifted) {
-    const { region, drums, x, y } = scene.lifted;
-    ctx.globalAlpha = 0.9;
-    drawRegion(ctx, scene, region, x, Math.max(TOP_H - padOf(rowH), y), { drums, silent: false, selected: true });
-    ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.9;
+  for (const { region, drums, x, y } of scene.lifted) {
+    // One under a finger stays in sight; of several, those above scroll away with their tracks.
+    const top = scene.lifted.length === 1 ? Math.max(TOP_H - padOf(rowH), y) : y;
+    drawRegion(ctx, scene, region, x, top, { drums, silent: false, selected: true });
   }
+  ctx.globalAlpha = 1;
+  if (scene.box) drawMarquee(ctx, scene.box);
   ctx.restore();
 
   drawTop(ctx, scene);
@@ -185,7 +197,7 @@ function drawRegion(
   }
   if (h < NAMED_H) {
     ctx.globalAlpha = before;
-    if (selected) drawSelection(ctx, width, left, y, w, h, !scene.isFixed);
+    if (selected) drawSelection(ctx, width, left, y, w, h, scene.hasGrips);
     return null;
   }
 
@@ -199,7 +211,7 @@ function drawRegion(
   const wide = name ? ctx.measureText(name).width : 0;
   if (name) drawLabel(ctx, name, NAME_FONT, selected ? palette.ivory : palette.quiet, nameX, y + NAME_H / 2 + 1);
   ctx.globalAlpha = before;
-  if (selected) drawSelection(ctx, width, left, y, w, h, !scene.isFixed);
+  if (selected) drawSelection(ctx, width, left, y, w, h, scene.hasGrips);
   return name ? { left: nameX - 5, right: nameX + wide + 5, top: y + 3, bottom: y + NAME_H } : null;
 }
 
