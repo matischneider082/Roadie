@@ -21,7 +21,7 @@ use crate::{
 use rh_ai::{provider::SchemaMode, Provider, Service};
 use rh_model::Action;
 use rh_session::{Made, Session, TrackFiles, TrackNow, MAX_FILE_BYTES, NOTHING_TO_EXPORT};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{de::IgnoredAny, Deserialize, Deserializer, Serialize};
 use std::{
     fs,
     hash::{DefaultHasher, Hash, Hasher},
@@ -225,10 +225,7 @@ fn read_text(path: &Path) -> io::Result<String> {
 /// Replace a file in one step: write beside it, flush to disk, then rename over it.
 pub fn write_atomic(path: &Path, contents: &[u8]) -> io::Result<()> {
     static COUNTER: AtomicU32 = AtomicU32::new(0);
-    let folder = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
+    let folder = folder_of(path);
     fs::create_dir_all(folder)?;
     let unique = format!(
         ".saving-{}-{}.tmp",
@@ -242,6 +239,12 @@ pub fn write_atomic(path: &Path, contents: &[u8]) -> io::Result<()> {
         let _ = fs::remove_file(&temporary);
     }
     result
+}
+
+fn folder_of(file: &Path) -> &Path {
+    file.parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
 }
 
 fn write_and_flush(path: &Path, contents: &[u8]) -> io::Result<()> {
@@ -628,6 +631,15 @@ impl Settings {
     }
 }
 
+/// Where a recovery file is whose song did not open, see [`Recovery::set_aside`].
+#[derive(Debug, PartialEq)]
+pub enum SetAside {
+    /// The song is whole, and a version of the app that knows it can open it here. `None`: where it was saved.
+    Song(Option<PathBuf>),
+    /// What is left of a damaged one.
+    Damaged(PathBuf),
+}
+
 /// The open song as it was last seen.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -662,14 +674,24 @@ impl Recovery {
         }
     }
 
-    /// Move a recovery file nobody could read out of the way of the next one, instead of losing it.
-    pub fn set_aside(places: &Places) -> Option<PathBuf> {
-        Self::move_to(places, &places.recovery, "damaged recovery")
+    /// Move a recovery file whose song did not open out of the way of the next one, instead of losing it. After an
+    /// error it is still there, and the only place that has the song.
+    pub fn set_aside(places: &Places) -> io::Result<SetAside> {
+        // A song from a newer version is JSON as well.
+        let is_whole = |r: &Self| serde_json::from_str::<IgnoredAny>(&r.song).is_ok();
+        match Self::load(places) {
+            Ok(None) => Ok(SetAside::Song(None)),
+            Ok(Some(recovery)) if is_whole(&recovery) => {
+                recovery.let_go(&places.recovery).map(SetAside::Song)
+            }
+            _ => Self::move_to(&places.recovery, "damaged recovery").map(SetAside::Damaged),
+        }
     }
 
-    fn move_to(places: &Places, file: &Path, name: &str) -> Option<PathBuf> {
-        let kept = free_path(places.recovery.parent()?, name, SONG_EXTENSION);
-        fs::rename(file, &kept).ok().map(|_| kept)
+    /// Give a file of ours another name in the same folder.
+    fn move_to(file: &Path, name: &str) -> io::Result<PathBuf> {
+        let kept = free_path(folder_of(file), name, SONG_EXTENSION);
+        fs::rename(file, &kept).map(|()| kept)
     }
 
     /// Hold the last song back: it stays on disk, out of the way of the next one, until the player decides.
@@ -677,7 +699,7 @@ impl Recovery {
         let held = held_back(places);
         if held.exists() {
             // From an earlier time. Nothing the player has made is thrown away.
-            Self::move_to(places, &held, "earlier recovery");
+            let _ = Self::move_to(&held, "earlier recovery");
         }
         let _ = fs::rename(&places.recovery, held);
     }
@@ -685,24 +707,28 @@ impl Recovery {
     /// The player does not want the song that is held back. What is saved in the songs folder can go. What is not
     /// is written as a song of its own next to the recovery file, and the place returned.
     pub fn leave_behind(places: &Places) -> Option<PathBuf> {
-        let is_safe = |r: &Self| !r.unsaved && r.path.as_ref().is_some_and(|p| p.exists());
-        let kept = match Self::held_back(places) {
-            Ok(None) => return None,
-            Ok(Some(recovery)) if is_safe(&recovery) => None,
-            Ok(Some(recovery)) => {
-                let kept = free_path(
-                    places.recovery.parent()?,
-                    "song left behind",
-                    SONG_EXTENSION,
-                );
-                // While it cannot be written it stays where it is.
-                write_atomic(&kept, recovery.song.as_bytes()).ok()?;
-                Some(kept)
-            }
-            Err(_) => return Self::move_to(places, &held_back(places), "damaged recovery"),
+        let held = held_back(places);
+        match Self::held_back(places) {
+            Ok(None) => None,
+            Ok(Some(recovery)) => recovery.let_go(&held).ok().flatten(),
+            Err(_) => Self::move_to(&held, "damaged recovery").ok(),
+        }
+    }
+
+    /// Delete `file`, which holds this, once the song is safe without it: where it was saved, or else in a file of
+    /// its own beside it, whose place is returned.
+    fn let_go(&self, file: &Path) -> io::Result<Option<PathBuf>> {
+        let is_safe = !self.unsaved && self.path.as_ref().is_some_and(|p| p.exists());
+        let kept = if is_safe {
+            None
+        } else {
+            let kept = free_path(folder_of(file), "song left behind", SONG_EXTENSION);
+            // While it cannot be written it stays where it is.
+            write_atomic(&kept, self.song.as_bytes())?;
+            Some(kept)
         };
-        let _ = fs::remove_file(held_back(places));
-        kept
+        let _ = fs::remove_file(file);
+        Ok(kept)
     }
 
     /// Where it waits. To be deleted once the song is open and well.

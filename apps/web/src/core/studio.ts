@@ -66,6 +66,9 @@ const WAV_SAMPLE_RATE = 48_000;
 const NEED_SOUND: ReadonlySet<Action['type']> = new Set(['playStop', 'toggleRecord', 'recordOnFirstNote']);
 
 const RESTORED = 'Something went wrong with that, so your song was put back as it was. Earlier steps cannot be undone.';
+/** The core crashes over the song itself, so it could not be opened or put back. */
+const STARTED_NEW =
+  'Something went wrong with your song, so a new one is open now. What was saved of it is still under Your songs.';
 /** Songs and sounds are text, and far smaller. Reading something huge would only make the page give up. */
 const LARGEST_FILE = 50 * 2 ** 20;
 const TOO_LARGE = 'That file is larger than 50 MB, so it is not a song or a sound from this app. Choose another one.';
@@ -154,7 +157,8 @@ export class Studio {
     const studio = new Studio(await loadCore());
     current = studio;
     await studio.#restore();
-    if (notice) studio.#notify(notice);
+    // The core may have something to say about the last song.
+    if (notice) studio.#notify([notice, studio.view.notice].filter(Boolean).join(' '));
     void studio.#midi.connectIfAllowed();
     return studio;
   }
@@ -400,10 +404,7 @@ export class Studio {
   create(brief: Brief): boolean {
     if (this.view.recording) return false;
     const json = this.#try((session) => session.compose(brief));
-    if (!json) return false;
-    const { revision } = this.view;
-    this.#dispatch({ type: 'loadProject', json });
-    return this.view.revision !== revision;
+    return json !== undefined && this.#dispatch({ type: 'loadProject', json });
   }
 
   chordName(keys: readonly number[]): string | null {
@@ -552,12 +553,14 @@ export class Studio {
   listSaved(): Promise<SavedSong[]> {
     return this.#library.list();
   }
+  /** If the core does not take it, the open song stays open and `view.notice` says why. */
   async openSaved(id: string): Promise<void> {
     if (id === this.#library.current) return;
     const json = await this.#library.load(id);
     if (json === undefined) return this.#notify('That song is no longer there.');
     this.#opening.begin(id);
-    this.#dispatch({ type: 'loadProject', json }, id);
+    // If it did not open, it is not to blame for what happens from here on.
+    if (!this.#dispatch({ type: 'loadProject', json }, id)) this.#opening.begin(this.#library.current);
   }
   /** Go on with a new song. The one that was held back stays in the list. */
   dropHeldBack(): void {
@@ -592,21 +595,33 @@ export class Studio {
 
   // ------------------------------------------------------------------ inside
 
-  /** `songId` is given when the action opens a song that is already saved under that id. */
-  #dispatch(action: Action, songId?: string): void {
-    if (this.#practice) return;
+  /**
+   * `songId` is given when the action opens a song that is already saved under that id. True when another song
+   * is open now, and not when the core refused it or crashed over it.
+   */
+  #dispatch(action: Action, songId?: string): boolean {
+    if (this.#practice) return false;
     const replacesSong = action.type === 'newProject' || action.type === 'loadProject';
     if (replacesSong) void this.#library.flush();
     if (this.#ownNotice) this.#notify(null);
     if (action.type === 'setSoundRow') this.#soundRow = action;
-    const { revision } = this.view;
-    this.#update((session) => session.dispatch(action));
-    if (!replacesSong || this.view.revision === revision) return;
+    const { current } = this.#library;
+    let opened = false;
+    this.#update((session) => {
+      // Asked of the same session: one that takes over after a crash counts from the start.
+      const { revision } = session.view;
+      const commands = session.dispatch(action);
+      opened = replacesSong && session.view.revision !== revision;
+      return commands;
+    });
+    // The core can still crash over a song it has just taken. `#recover` may have gone on with a new one.
+    if (!opened || this.#library.current !== current) return false;
     this.#library.startNew(songId);
     this.heldBack = null;
     if (!songId) this.#opening.begin(this.#library.current);
     if (songId) void this.#library.remember();
     else if (action.type === 'loadProject') this.#library.songChanged();
+    return true;
   }
 
   /** Let the session do something, then pass on its commands and show what changed. */
@@ -661,36 +676,44 @@ export class Studio {
   }
 
   #recover(): void {
-    const song = JSON.stringify(this.view.project);
-    this.#session = this.#rebuild(song) ?? new SessionCore(this.#module);
+    const restored = this.#rebuild(JSON.stringify(this.view.project));
+    this.#session = restored ?? this.#rebuild() ?? new SessionCore(this.#module);
     this.view = this.#session.view;
+    // Another song is open now, which must not be saved over the one that is lost to this page.
+    if (!restored) this.#library.startNew();
     this.#engineReady();
-    this.#notify(RESTORED);
+    this.#notify(restored ? RESTORED : STARTED_NEW);
   }
 
-  #rebuild(song: string): SessionCore | null {
+  /** What takes the place of a crashed session, with this song or a new one. Null if that does not work. */
+  #rebuild(song?: string): SessionCore | null {
     try {
       const session = new SessionCore(this.#module);
       session.loadSettings(this.#settings);
-      session.dispatch({ type: 'loadProject', json: song });
+      if (song !== undefined && !takes(session, song)) throw new Error(session.view.notice ?? 'refused');
       if (this.#soundRow) session.dispatch(this.#soundRow);
       return session;
     } catch (error) {
-      console.error('The song itself makes the core crash', error);
+      console.error(song === undefined ? 'The settings cannot be put back' : 'The song cannot be put back', error);
       return null;
     }
   }
 
   async #restore(): Promise<void> {
-    const { settings, project, held } = await this.#library.restore(this.#opening.suspect);
+    const { settings, id, project, held } = await this.#library.restore(this.#opening.suspect);
     this.heldBack = held ?? null;
     if (settings) this.#try((session) => session.loadSettings(settings));
-    if (project) {
-      this.#opening.begin(this.#library.current);
-      this.#try((session) => session.dispatch({ type: 'loadProject', json: project }));
+    // Before the song: should the core crash over that, `#recover` puts these back.
+    this.#settings = this.#session.settingsJson();
+    if (id && project) {
+      this.#opening.begin(id);
+      const opened = this.#try((session) => takes(session, project));
+      // Otherwise it stays in the list as it is, and what is played now becomes a song of its own.
+      if (opened) this.#library.startNew(id);
+      else this.#opening.begin(this.#library.current);
+      if (opened === undefined) this.#notify(STARTED_NEW);
     }
     this.view = this.#session.view;
-    this.#settings = this.#session.settingsJson();
     this.tuner.configure({ tuning: this.view.input.tuning });
     this.#askForInstruments();
   }
@@ -764,6 +787,13 @@ export class Studio {
   #saveWhenHidden = (): void => {
     if (document.visibilityState === 'hidden') this.#saveNow();
   };
+}
+
+/** Whether the core opens this song. If not, the session keeps the one it has, and `view.notice` says why. */
+function takes(session: SessionCore, json: string): boolean {
+  const { revision } = session.view;
+  session.dispatch({ type: 'loadProject', json });
+  return session.view.revision !== revision;
 }
 
 /** What an interface sees of a `Studio`. */

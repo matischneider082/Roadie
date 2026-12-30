@@ -33,7 +33,7 @@ export function StartScreen({ onDone }: { onDone: () => void }) {
 
   const openAnyway = async (id: string) => {
     await studio.openSaved(id);
-    // It is gone, for whatever reason. The notice says so.
+    // It is gone, or the core would not open it. The notice says so.
     if (studio.heldBack) studio.dropHeldBack();
     await start();
   };

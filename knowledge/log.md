@@ -11,6 +11,7 @@
 - Described the actions at the foot of Arrange, selecting several blocks and the words `block` and `section` in [Interface Rules and Workspace Layout](domains/interface-and-layout.md).
 - Added group edits, sections and the places a new field of a song needs to [Crate Graph and Core Architecture](architecture/crate-graph.md), and what guests may not do with them to [Live Sessions and Companion Controllers](domains/live-sessions.md).
 - Added copy and paste, the row of sections and where the browser gets both from to [Interface Rules and Workspace Layout](domains/interface-and-layout.md).
+- Documented how both apps keep [a song the core does not open](architecture/crate-graph.md#a-song-the-core-does-not-open) from being saved over.
 
 ## 2026-12-27
 

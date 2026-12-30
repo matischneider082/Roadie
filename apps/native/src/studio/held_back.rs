@@ -96,7 +96,7 @@ impl Studio {
         self.ctx.request_repaint();
     }
 
-    fn say_where(&mut self, kept: &Path) {
+    pub(super) fn say_where(&mut self, kept: &Path) {
         self.notify(format!("The song is kept here: {}", kept.display()));
         self.disk.exported = Some(kept.into());
     }
@@ -146,8 +146,11 @@ impl Studio {
         if std::mem::take(&mut self.trial.second_try) {
             // From here on it is the last song like any other.
             self.write_everything();
-            let held = Recovery::held_back_file(&self.disk.places);
-            self.disk.clerk.throw_away(&held);
+            // Unless there was no writing it: then it is asked about again.
+            if self.disk.recovery_writable {
+                let held = Recovery::held_back_file(&self.disk.places);
+                self.disk.clerk.throw_away(&held);
+            }
         }
         marker.take_away();
     }

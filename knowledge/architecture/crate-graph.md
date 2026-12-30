@@ -1,9 +1,9 @@
 ---
 type: Architecture
 title: "Crate Graph and Core Architecture"
-description: "Shared Rust workspace boundaries, wire contracts in `rh-model`, practice playback and native/WASM host separation."
+description: "Shared Rust workspace boundaries, wire contracts in `rh-model`, practice playback, native/WASM host separation and how hosts keep a song the core refuses."
 tags: [architecture, rust, wasm, workspace, contracts]
-generated: { by: "claude-code/claude", at: "2026-12-30T23:45:49Z" }
+generated: { by: "claude-code/claude", at: "2026-12-31T15:43:22Z" }
 sources:
   - { id: "practice-wasm", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-wasm/src/play_song.rs", title: "Practice WASM interface" }
   - { id: "practice-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-practice/src/lib.rs", title: "Practice song and chart" }
@@ -18,6 +18,10 @@ sources:
   - { id: "wasm-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-wasm/src/lib.rs", title: "rh-wasm C Interface" }
   - { id: "jam-messages", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-jam/src/messages.rs", title: "Live Session Wire Messages" }
   - { id: "fits-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/how-it-fits-together.md", title: "How It Fits Together" }
+  - { id: "web-library", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/library.ts", title: "Browser Song Library" }
+  - { id: "web-studio", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/studio.ts", title: "Browser Studio" }
+  - { id: "native-files", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/files.rs", title: "Desktop Files and Recovery" }
+  - { id: "native-studio", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/studio.rs", title: "Desktop Studio" }
   - { id: "add-instrument-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/add-an-instrument.md", title: "Add an Instrument" }
 ---
 
@@ -88,6 +92,15 @@ $env:TS_RS_EXPORT_DIR = "$PWD/apps/web/src/core/types"; cargo test -p rh-model -
 - Handles count from 1; 0 is never valid. An unknown handle is reported, not followed[^wasm-lib].
 - A panic is a trap. That instance is finished, apart from `rh_panic_ptr` and `rh_panic_len`, which need `rh_init` to have run first[^wasm-lib].
 
+## A song the core does not open
+
+`Action::LoadProject` can be refused, for a higher `version` or damaged JSON. The session then keeps the song it has, leaves `revision` alone and says why in `view.notice`[^session-lib]. Hosts save by themselves, so whatever is open next must never be written over the refused song:
+
+- **Browser:** `Library.restore()` only names the last song. `library.current` becomes its id through `startNew(id)` after the core has opened it, at the start as well as from **Your songs**[^web-library][^web-studio].
+- **Compare `revision` within one `SessionCore` only.** After a crash the rebuilt session counts from the start, so a different number does not mean that a song was opened[^web-studio].
+- **Crash recovery:** when the song cannot be put back, `#recover` goes on with a new id, and with the settings of the device[^web-studio].
+- **Desktop:** `Recovery::set_aside` gives a whole song a file that can be opened like any other, and keeps a damaged recovery file as it is. While that fails, `recovery_writable` is false and `write_everything` leaves the file alone[^native-files][^native-studio].
+
 ## The desktop package
 
 - `roadie` builds two programs: `roadie` (the default) and `roadie-mcp`, which AI apps start[^native-manifest] (see [AI Sound Design and MCP Integration](./ai-and-mcp.md)).
@@ -114,4 +127,8 @@ $env:TS_RS_EXPORT_DIR = "$PWD/apps/web/src/core/types"; cargo test -p rh-model -
 [^fits-doc]: How It Fits Together
 [^add-instrument-doc]: Add an Instrument
 [^practice-lib]: Practice song and chart
+[^web-library]: Browser Song Library
+[^web-studio]: Browser Studio
+[^native-files]: Desktop Files and Recovery
+[^native-studio]: Desktop Studio
 [^practice-wasm]: Practice WASM interface
