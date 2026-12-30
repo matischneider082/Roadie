@@ -176,6 +176,7 @@ export class Studio {
       projectJson: () => this.#session.projectJson(),
       settingsJson: () => this.#settings,
       failed: () => this.#notify(NOT_SAVED),
+      copied: () => this.#notify('This song changed in another tab. Your edits are saved as a separate copy in Your songs.'),
     });
     this.#audio = new AudioHost(module, {
       ready: () => this.#engineReady(),
@@ -530,7 +531,7 @@ export class Studio {
     this.#update((session) => session.dispatch(action));
     if (!replacesSong || before !== this.#session || this.view.revision === revision) return;
     this.live?.disconnect();
-    this.#library.startNew(songId);
+    this.#library.startNew(songId, songId && action.type === 'loadProject' ? action.json : undefined);
     this.heldBack = null;
     if (!songId) this.#opening.begin(this.#library.current);
     if (songId) void this.#library.remember();
@@ -622,7 +623,7 @@ export class Studio {
       this.#opening.begin(id);
       // Keep crash tracking active during the load without granting permission to overwrite it.
       const opened = this.#try((session) => loadSnapshot(session, project));
-      if (opened) this.#library.startNew(id);
+      if (opened) this.#library.startNew(id, project);
       else this.#opening.forget();
     }
     this.view = this.#session.view;

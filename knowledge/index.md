@@ -25,5 +25,5 @@ license: MIT
 
 # Workflows
 
-* [Verification and CI Playbook](workflows/verification-and-ci.md) - Local tests, binding and lockfile regeneration, browser autosave compatibility, published instruments and MCP service checks.
+* [Verification and CI Playbook](workflows/verification-and-ci.md) - Local tests, binding and lockfile regeneration, browser autosave and concurrent edits, published instruments and MCP service checks.
 * [Privacy, Licensing, and Release Policy](workflows/privacy-and-release.md) - Privacy scans, licences, instrument distribution and separate website releases.

@@ -14,6 +14,8 @@ The browser app adapts to laptops, tablets and phones. On a phone, every part of
 
 Once the browser has cached the app, you can play offline while it keeps that data. Recorded instruments download on first use. If a recording is unavailable, Roadie plays a modelled sound. Live sessions and online services need a connection.
 
+Close older tabs before you edit. In the current source, if another tab has changed or deleted your song, Roadie saves your next edit as a separate copy in **Your songs**. Older tabs can still overwrite changes.
+
 If a song will not open, keep its site data. Use a version of Roadie that can read the song before editing it. Older players can save over an unreadable song when you change sounds. If you have a backup, keep the original and open a copy.
 
 Songs and saved `.rhprofile.json` profiles live in this browser on this device. Clearing site data deletes them, so [export a file copy](arrange-and-mix.md#save-and-share) of anything you want to keep.

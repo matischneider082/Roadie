@@ -17,11 +17,16 @@ export interface LibrarySource {
   settingsJson(): string;
   /** Saving failed, e.g. the disk is full. Called once until it works again. */
   failed(): void;
+  /** Another window changed the original while this song was open. */
+  copied?(): void;
 }
 
 export class Library {
   /** Id of the open song. It is only listed once something in it has changed. */
-  current: string = crypto.randomUUID();
+  get current(): string { return this.#open.id; }
+  // Keep one baseline per open project and serialise rapid saves from this window.
+  #open: { id: string; project?: string } = { id: crypto.randomUUID() };
+  #saving: Promise<void> = Promise.resolve();
   #storage = new Storage();
   #source: LibrarySource;
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -58,18 +63,20 @@ export class Library {
     }
   }
 
+  // Batch project edits to limit disk writes.
   songChanged(): void {
     this.#unsaved.song = true;
     this.#schedule();
   }
+  // Save settings without adding a blank song.
   settingsChanged(): void {
     this.#unsaved.settings = true;
     this.#schedule();
   }
 
   /** Another song takes the place of the open one, which must have been flushed. */
-  startNew(id: string = crypto.randomUUID()): void {
-    this.current = id;
+  startNew(id: string = crypto.randomUUID(), project?: string): void {
+    this.#open = { id, project };
     this.#unsaved.song = false;
   }
 
@@ -77,18 +84,20 @@ export class Library {
   async flush(): Promise<void> {
     clearTimeout(this.#timer);
     this.#timer = undefined;
+    // Keep retries tied to the project that actually failed.
+    const open = this.#open;
     const { song, settings } = this.#unsaved;
     this.#unsaved = { song: false, settings: false };
     try {
       // Everything is read before the first await: the open song may be another one afterwards.
       const writes: Promise<void>[] = [];
       if (settings) writes.push(this.#storage.setValue(SETTINGS, this.#source.settingsJson()));
-      if (song) writes.push(this.#saveSong());
+      writes.push(song ? this.#saveSong() : this.#saving);
       await Promise.all(writes);
       this.#failing = false;
     } catch (error) {
       // Keep the dirty flags set so a later flush or pagehide retries the failed save.
-      this.#unsaved.song ||= song;
+      if (this.#open === open) this.#unsaved.song ||= song;
       this.#unsaved.settings ||= settings;
       console.error('Could not save', error);
       if (!this.#failing) this.#source.failed();
@@ -96,13 +105,16 @@ export class Library {
     }
   }
 
+  // Finish pending writes so the list includes the newest save.
   async list(): Promise<SavedSong[]> {
     await this.flush();
     return this.#storage.listSongs();
   }
+  // Return the stored bytes before the core decides whether to open them.
   load(id: string): Promise<string | undefined> {
     return this.#storage.loadSong(id);
   }
+  // Cancel unsaved changes to a song being removed.
   async delete(id: string): Promise<void> {
     if (id === this.current) this.#unsaved.song = false;
     await this.#storage.deleteSong(id);
@@ -117,16 +129,31 @@ export class Library {
     await this.#storage.setValue(LAST_SONG, '').catch(() => {});
   }
 
+  // Finish pending writes before releasing the database.
   async close(): Promise<void> {
     await this.flush();
     await this.#storage.close().catch(() => {});
   }
 
-  async #saveSong(): Promise<void> {
-    const song = { id: this.current, name: this.#source.name(), savedAt: Date.now() };
-    await this.#storage.saveSong(song, this.#source.projectJson());
-    await this.#storage.setValue(LAST_SONG, song.id);
-    this.#keep();
+  // Snapshot before yielding, then use the id and bytes committed by the previous write.
+  #saveSong(): Promise<void> {
+    const open = this.#open;
+    const project = this.#source.projectJson();
+    const name = this.#source.name();
+    const save = this.#saving.then(async () => {
+      // A conflicting save may have moved this project to a copy while this write waited.
+      const id = open.id;
+      open.id = await this.#storage.saveSong({ id, name, savedAt: Date.now() }, project, open.project);
+      open.project = project;
+      if (this.#open === open) {
+        if (open.id !== id) this.#source.copied?.();
+        await this.#storage.setValue(LAST_SONG, open.id);
+      }
+      this.#keep();
+    });
+    // Let flush report the failure without blocking a later retry.
+    this.#saving = save.catch(() => {});
+    return save;
   }
 
   /** Ask the browser not to clear songs when the disk fills up. Chrome decides without a prompt. */

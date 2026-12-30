@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- Covered conflicting saves in two tabs and failed crash recovery in the [browser checks](workflows/verification-and-ci.md).
+
 - Added the [saved-song compatibility gate](workflows/verification-and-ci.md) for player upgrades, redirects and rollbacks.
 
 - Documented [browser docking](domains/interface-and-layout.md), [website and WASM checks](workflows/verification-and-ci.md) and [separate documentation and player releases](workflows/privacy-and-release.md).
