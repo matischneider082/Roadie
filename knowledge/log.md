@@ -19,6 +19,7 @@
 - Added the [saved-song compatibility gate](workflows/verification-and-ci.md) for player upgrades, redirects and rollbacks.
 - Documented [browser docking](domains/interface-and-layout.md), [website and WASM checks](workflows/verification-and-ci.md) and [separate documentation and player releases](workflows/privacy-and-release.md).
 - Documented [private import links and live frame validation](architecture/ai-and-mcp.md) and the [Linux project and loopback checks](workflows/verification-and-ci.md).
+- Noted in [Audio and MIDI Pipeline](architecture/audio-and-midi.md) that a desktop video clip saves live guitar input to disk as part of the output mix.
 
 ## 2026-12-27
 
