@@ -103,6 +103,33 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate('studio.view.recording')).toBeNull();
   }, 30_000);
 
+  it('says why the last song did not open, also to somebody who takes their time over the first tap', async () => {
+    await home();
+    // It was saved by a newer version.
+    await page.evaluate(`new Promise((done, failed) => {
+      const request = indexedDB.open('roadie');
+      request.onsuccess = () => {
+        const change = request.result.transaction(['songs', 'projects', 'values'], 'readwrite');
+        change.objectStore('songs').put({ id: 'newer', name: 'Rainy day', savedAt: 1 }, 'newer');
+        change.objectStore('projects').put('{"version":2}', 'newer');
+        change.objectStore('values').put('newer', 'last-song');
+        change.oncomplete = done;
+        change.onabort = failed;
+      };
+    })`);
+    // Ten seconds of reading pass in one.
+    await page.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: 'const wait = setTimeout; window.setTimeout = (f, ms, ...rest) => wait(f, ms > 3000 ? ms / 10 : ms, ...rest);',
+    });
+    await page.send('Page.reload');
+    await page.until('window.studio?.view.notice && document.querySelector(".start-button")');
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await page.tap('.start-button');
+    await page.until('!document.querySelector(".start-screen")');
+    expect(await page.text('.notice')).toMatch(/newer version of Roadie/);
+    await page.until('!document.querySelector(".notice")');
+  }, 30_000);
+
   it('imports a local MIDI exercise and saves a best after the full run', async () => {
     await home({ size: SMALL });
     const revision = await page.evaluate('studio.view.revision');

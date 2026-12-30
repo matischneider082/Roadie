@@ -1,5 +1,9 @@
 # Roadie Knowledge Bundle Log
 
+## 2026-12-30
+
+- Documented how both apps keep [a song the core does not open](architecture/crate-graph.md#a-song-the-core-does-not-open) from being saved over.
+
 ## 2026-12-27
 
 - Replaced the disputed live kit source with FreePats MuldjordKit and documented its [drum mapping](domains/presets-and-derivations.md).
