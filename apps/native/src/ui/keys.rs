@@ -32,7 +32,7 @@ enum Command {
 }
 
 /// For the list in the songs sheet.
-pub const LIST: [(&str, &str); 22] = [
+pub const LIST: [(&str, &str); 25] = [
     ("Space", "Play or stop"),
     ("R", "Record"),
     ("Shift + R", "Capture what you just played"),
@@ -52,8 +52,14 @@ pub const LIST: [(&str, &str); 22] = [
     ("Left, Right", "Arrange: select a block, then move it"),
     ("Shift + arrows", "Arrange: select the next block as well"),
     ("Ctrl + A", "Arrange: select all blocks"),
+    (
+        "Ctrl + C, Ctrl + X",
+        "Arrange: copy or cut what is selected",
+    ),
+    ("Ctrl + V", "Arrange: paste at the bar the playhead is in"),
     ("Ctrl + D", "Arrange: duplicate what is selected"),
     ("Delete", "Arrange: delete the selected blocks"),
+    ("M", "Arrange: name a new section"),
     ("Enter", "Arrange: open the selected block"),
     ("Esc", "Arrange: let go of what is selected"),
 ];
@@ -155,7 +161,7 @@ fn on_the_board(studio: &Studio, state: &UiState) -> bool {
 }
 
 /// Like `consume_key`, but holding a key down counts once.
-fn pressed(input: &mut eframe::egui::InputState, modifiers: Modifiers, key: Key) -> bool {
+pub fn pressed(input: &mut eframe::egui::InputState, modifiers: Modifiers, key: Key) -> bool {
     use eframe::egui::Event;
     let mut fresh = false;
     input.events.retain(|event| match event {

@@ -13,8 +13,9 @@ use super::{
     paint::{self, Showing},
     pick, rolling,
     scene::{self, CycleGrip, Grip, Scene},
+    sections,
     time::{self, Axis},
-    words, Arrange,
+    words, Arrange, Sight,
 };
 use crate::{
     studio::Studio,
@@ -272,7 +273,7 @@ impl Arrange {
             } else {
                 state.selected = Selection::of(id);
                 // Not behind the bar that appears now.
-                self.reveal = Some(id);
+                self.reveal = Some(Sight::Region(id));
             }
             return;
         }
@@ -713,6 +714,10 @@ impl Arrange {
             empty(&painter, scene, count, self.scroll);
         }
         self.paint_slot(&painter, project, scene);
+        let lit = state.selected.section().filter(|_| !scene.in_lines());
+        if let Some(span) = lit.and_then(|id| sections::find(view, id)) {
+            self.light_section(&painter, scene, span);
+        }
         match &self.hold {
             Hold::Move(held) => self.paint_move(&painter, project, state, scene, held),
             Hold::Box(framing) => {

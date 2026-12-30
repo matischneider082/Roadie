@@ -1,21 +1,22 @@
 //! The bar for what is selected, the menu behind `More`, and two small panels: Tidy timing and Transpose.
 
-use super::{act, newest_region, pick, rolling, scene, scene::Scene, words, Arrange};
+use super::{act, pick, rolling, scene, scene::Scene, sections, time, words, Arrange, Sight};
 use crate::{
     studio::Studio,
     theme::{self, size},
     ui::{
-        state::{Selection, UiState},
+        state::UiState,
         widgets::{
-            icon_button, line, menu, places, popover, Button, Choice, Fader, Icon, Item,
-            POPOVER_MARGIN,
+            icon_button, line, line_width, menu, places, popover, Button, Choice, Fader, Icon,
+            Item, POPOVER_MARGIN,
         },
     },
 };
 use eframe::egui::{
-    accesskit::Role, pos2, vec2, Align2, Area, Id, Order, Rangef, Rect, Sense, Ui, WidgetInfo,
+    accesskit::Role, pos2, vec2, Align2, Area, Context, FontId, Id, Order, Painter, Rangef, Rect,
+    Sense, Ui, WidgetInfo,
 };
-use rh_model::{Action, Category, RegionId, Tick, PPQ};
+use rh_model::{Action, Category, Chosen, ClipInfo, RegionId, SectionSpan, Tick, PPQ};
 
 /// A small panel above the bar.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -36,6 +37,7 @@ const GRIDS: [(&str, Tick); 6] = [
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Tool {
+    /// The notes of a region, or the name of a section.
     Edit,
     Copy,
     Paste,
@@ -44,6 +46,7 @@ enum Tool {
     More,
     Delete,
     // Behind `More`.
+    Cut,
     Split,
     Tidy,
     Transpose,
@@ -61,12 +64,37 @@ const ROW: [Tool; 7] = [
     Tool::Delete,
 ];
 
-/// One of the row. `paste` says where to.
-fn button(tool: Tool, shown: Shown, paste: &str, selecting: bool) -> Button<'_> {
+/// What the row is about at this moment.
+#[derive(Clone, Copy)]
+struct Now<'a> {
+    /// Where to.
+    paste: &'a str,
+    /// What Paste would do there, for a line under it, and all of it for a screen reader.
+    landing: Option<&'a str>,
+    paste_says: &'a str,
+    /// A section is selected.
+    section: bool,
+    selecting: bool,
+}
+
+/// So much room is kept for each of them, so that the others stand still while the playhead moves on and other things
+/// are selected.
+const LONGEST: Now = Now {
+    paste: "Paste at bar 888",
+    landing: None,
+    paste_says: "",
+    section: true,
+    selecting: false,
+};
+
+const EARLIER: &str = "Moves the rest of the song earlier";
+
+/// One of the row.
+fn button<'a>(tool: Tool, shown: Shown, now: &Now<'a>) -> Button<'a> {
     let (word, icon) = match tool {
         // The lamp says that it is on; a glyph beside it would be one sign too many.
         Tool::Select => {
-            let switch = Button::new("Select").lamp(selecting);
+            let switch = Button::new("Select").lamp(now.selecting);
             return if shown == Shown::Full {
                 switch
             } else {
@@ -74,22 +102,37 @@ fn button(tool: Tool, shown: Shown, paste: &str, selecting: bool) -> Button<'_> 
             };
         }
         Tool::More if shown == Shown::Full => return Button::new("More").opens(),
-        Tool::Paste => return deed(shown, paste, "Paste", Icon::Paste),
+        Tool::Paste => {
+            let button = deed(shown, now.paste, "Paste", Icon::Paste).says(now.paste_says);
+            // The bar changes while the song plays, maybe under a finger.
+            let button = button.known_as("Paste");
+            return match now.landing {
+                Some(landing) if shown == Shown::Full => button.about(landing),
+                _ => button,
+            };
+        }
+        Tool::Edit if now.section => ("Rename", Icon::Pencil),
         Tool::Edit => ("Edit", Icon::Pencil),
         Tool::Copy => ("Copy", Icon::Copy),
         Tool::Duplicate => ("Duplicate", Icon::Duplicate),
         Tool::Delete => ("Delete", Icon::Trash),
         _ => ("More", Icon::More),
     };
-    deed(shown, word, word, icon)
+    let button = deed(shown, word, word, icon);
+    // Regions replace what they land on, and a section makes room or closes the gap.
+    match tool {
+        Tool::Duplicate if now.section => button.says(DUPLICATE_SECTION),
+        Tool::Delete if now.section => button.says(DELETE_SECTION),
+        _ => button,
+    }
 }
+
+const DUPLICATE_SECTION: &str = "Duplicate. Moves the rest of the song later";
+const DELETE_SECTION: &str = "Delete. Moves the rest of the song earlier";
 
 /// How the row is shown: a window of 1180 pixels has room for words beside their glyphs, a smaller one for words under
 /// them. A panel beside the view can take even that.
 const WAYS: [Shown; 4] = [Shown::Full, Shown::Under, Shown::ShortUnder, Shown::Glyph];
-
-/// So much room is kept for this button, so that the others stand still while the playhead moves on.
-const LONGEST_PASTE: &str = "Paste at bar 888";
 
 /// Where everything in the row stands. The name of what is selected takes as much room as any other would, for the
 /// same reason.
@@ -99,10 +142,40 @@ fn lay_out(ui: &Ui, foot: Rect, left: f32) -> (Row<'static>, Shown, Vec<Rect>) {
         y: foot.center().y,
         ways: &WAYS,
     };
-    let name = (row.ends.span() * 0.16).clamp(84.0, 180.0);
-    let make = |i: usize, shown| button(ROW[i], shown, LONGEST_PASTE, false);
-    let (shown, places) = row.place(ui, name + 28.0, ROW.len(), make);
+    let name = (row.ends.span() * 0.25 - 110.0).clamp(84.0, 180.0);
+    let make = |i: usize, shown| button(ROW[i], shown, &LONGEST);
+    let (mut shown, mut places) = row.place(ui, name + 28.0, ROW.len(), make);
+    if shown == Shown::Glyph {
+        // Rather little air after the name than no words under the glyphs.
+        (shown, places) = row.place(ui, name, ROW.len(), make);
+    }
     (row, shown, places)
+}
+
+/// Where the first letter of the row stands: in line with bar 1.
+fn first_letter(scene: &Scene) -> f32 {
+    scene.lanes.left() + time::LEAD
+}
+
+/// Whether Paste can say on its button what it will do. Otherwise there is a line for it above the row.
+pub(super) fn has_room(ui: &Ui, scene: &Scene) -> bool {
+    lay_out(ui, scene.foot, first_letter(scene)).1 == Shown::Full
+}
+
+/// `Chorus, moves the rest later`, in so much room. A long name is cut, and never what will happen.
+fn landing(painter: &Painter, clip: &ClipInfo, font: &FontId, room: f32) -> String {
+    let (mut name, lands) = (words::copied(clip), words::landing(clip));
+    let mut said = format!("{name}, {lands}");
+    while line_width(painter, &said, font) > room && name.pop().is_some() {
+        said = format!("{}…, {lands}", name.trim_end());
+    }
+    said
+}
+
+/// Where Paste puts things: at the start of the bar that the playhead is in.
+pub(super) fn bar_of_the_playhead(studio: &Studio) -> Tick {
+    let bar = studio.view().project.time_sig.bar_ticks();
+    time::floor(studio.status().tick, bar)
 }
 
 /// Where to cut a region: at the playhead, or on the beat while it is moving.
@@ -199,53 +272,74 @@ impl Arrange {
         state: &mut UiState,
         scene: &Scene,
     ) {
-        let project = &studio.view().project;
+        let view = studio.view();
+        let project = &view.project;
         let found = pick::found(project, state.selected.regions());
-        if found.is_empty() {
+        let section = state.selected.section();
+        let section = section.and_then(|id| sections::find(view, id));
+        let nothing = found.is_empty() && section.is_none();
+        let clip = view.clip.as_ref();
+        if nothing {
             self.panel = None;
-            if !state.selecting && project.tracks.iter().all(|t| t.regions.is_empty()) {
+            let empty = project.tracks.iter().all(|t| t.regions.is_empty());
+            if empty && clip.is_none() && !state.selecting {
                 return;
             }
         }
-        let [name, about, says] = self.said(studio, state, &found);
+        let [name, about, says] = self.said(studio, state, &found, section);
         let offered = |tool| match tool {
             Tool::Select => true,
-            Tool::Edit => found.len() == 1,
-            // Their places are kept for them until the core can do it.
-            Tool::Copy | Tool::Paste => false,
-            _ => !found.is_empty(),
+            Tool::Paste => clip.is_some(),
+            Tool::Edit => found.len() == 1 || section.is_some(),
+            _ => !nothing,
         };
-        let left = scene.lanes.left() + super::time::LEAD;
+        // While a finger is on it, it goes where it said.
+        let at = self.aimed.take();
+        let at = at.unwrap_or_else(|| bar_of_the_playhead(studio));
+        let place = words::position(at, project.time_sig).to_lowercase();
+        let paste = format!("Paste at {place}");
+        let paste_says = clip.map_or(String::new(), |clip| {
+            let (name, lands) = (words::copied(clip), words::landing(clip));
+            format!("{paste}. {name}, {lands}")
+        });
+
+        let left = first_letter(scene);
+        // Together with the line above it, if there is one.
         let bar = scene.foot.with_min_x(left - Button::AIR);
+        let all = bar.with_min_y(scene.lanes.bottom());
         let area = Area::new(Id::unique("region actions"))
             .order(Order::Middle)
-            .fixed_pos(bar.min)
+            .fixed_pos(all.min)
             .constrain(false)
             .fade_in(false);
-        let picked = area
+        let (picked, aimed) = area
             .show(ui.ctx(), |ui| {
-                ui.set_clip_rect(bar);
-                ui.allocate_rect(bar, Sense::click_and_drag());
+                ui.set_clip_rect(all);
+                ui.allocate_rect(all, Sense::click_and_drag());
                 let (row, shown, places) = lay_out(ui, bar, left);
                 // As far as the first of them.
                 let mut there = ROW.iter().zip(&places).filter(|(tool, _)| offered(**tool));
                 let end = there.next().map_or(row.ends.max, |(_, place)| place.left());
                 let room = end - left - 8.0;
                 let small = theme::text(size::SMALL);
-                let (font, ink) = match found.len() {
-                    0 => (small.clone(), theme::QUIET),
-                    _ => (theme::medium(size::LABEL), theme::IVORY),
+                let (font, ink) = match nothing {
+                    true => (small.clone(), theme::QUIET),
+                    false => (theme::medium(size::LABEL), theme::IVORY),
                 };
                 let (painter, from) = (ui.painter(), Align2::LEFT_CENTER);
                 let place = |dy: f32| pos2(left, row.y + dy);
                 // One line alone stands beside the words of the buttons.
                 let first = if about.is_empty() { 0.0 } else { -10.0 };
                 line(painter, place(first), from, &name, &font, ink, room);
+                // Beside a panel in a small window the numbers have to do.
+                let numbers = about.strip_prefix("Bars ");
+                let fits = line_width(painter, &about, &small) <= room;
+                let about = numbers.filter(|_| !fits).unwrap_or(&about);
                 line(
                     painter,
                     place(12.0),
                     from,
-                    &about,
+                    about,
                     &small,
                     theme::QUIET,
                     room,
@@ -253,18 +347,51 @@ impl Arrange {
                 let words = Rect::from_min_max(pos2(left, bar.top()), pos2(end, bar.bottom()));
                 let status = ui.interact(words, ui.unique_id().with("selected"), Sense::hover());
                 status.widget_info(|| WidgetInfo::labeled(Role::Status, true, &says));
-                let mut picked = None;
+
+                let font = theme::label(size::SMALL);
+                let will = clip.map(|clip| {
+                    let cell = places[2].width() + 2.0 * Button::OVERHANG;
+                    let room = if shown == Shown::Full {
+                        cell
+                    } else {
+                        row.ends.span() - line_width(painter, &paste, &font) - 8.0
+                    };
+                    landing(painter, clip, &font, room)
+                });
+                if let Some(will) = will.as_ref().filter(|_| shown != Shown::Full) {
+                    let y = (all.top() + bar.top()) / 2.0 + 3.0;
+                    let (text, room) = (format!("{paste}: {will}"), row.ends.span());
+                    let at = pos2(left, y);
+                    line(painter, at, from, &text, &font, theme::QUIET, room);
+                }
+                let now = Now {
+                    paste: &paste,
+                    landing: will.as_deref(),
+                    paste_says: &paste_says,
+                    section: section.is_some(),
+                    selecting: state.selecting,
+                };
+                let (mut picked, mut aimed) = (None, None);
                 for (tool, rect) in ROW.into_iter().zip(places) {
-                    let button = button(tool, shown, LONGEST_PASTE, state.selecting);
-                    if offered(tool) && button.at(ui, rect).clicked() {
+                    if !offered(tool) {
+                        continue;
+                    }
+                    let response = button(tool, shown, &now).at(ui, rect);
+                    if tool == Tool::Paste && response.is_pointer_button_down_on() {
+                        aimed = Some(at);
+                    }
+                    if response.clicked() {
                         picked = Some((tool, rect));
                     }
                 }
-                picked
+                (picked, aimed)
             })
             .inner;
-        if let Some((tool, anchor)) = picked {
-            self.use_tool(studio, state, tool, anchor);
+        self.aimed = aimed;
+        match picked {
+            Some((Tool::Paste, _)) => self.paste(studio, state, at),
+            Some((tool, anchor)) => self.use_tool(ui.ctx(), studio, state, tool, anchor),
+            None => {}
         }
     }
 
@@ -274,13 +401,25 @@ impl Arrange {
         studio: &Studio,
         state: &UiState,
         found: &[(usize, &rh_model::Region)],
+        section: Option<&SectionSpan>,
     ) -> [String; 3] {
         let project = &studio.view().project;
+        let sig = project.time_sig;
+        if let Some(span) = section {
+            let bars = words::bars(span.start, span.end - span.start, sig);
+            let says = format!("Section {}, {}", span.name, bars.to_lowercase());
+            return [span.name.clone(), bars, says];
+        }
         let Some(group) = pick::Group::of(found) else {
             let (first, second) = if state.selecting {
                 (
                     "Tap blocks to select them, or draw a box.",
                     "Two fingers scroll.",
+                )
+            } else if sections::named(studio.view()).next().is_some() {
+                (
+                    "Tap a block to move, loop or edit it.",
+                    "Tap a section to select all of it.",
                 )
             } else {
                 ("Tap a block to move, loop or edit it.", "")
@@ -288,7 +427,7 @@ impl Arrange {
             let says = format!("Nothing selected. {first} {second}");
             return [first.into(), second.into(), says.trim_end().into()];
         };
-        let bars = words::bars(group.start, group.end - group.start, project.time_sig);
+        let bars = words::bars(group.start, group.end - group.start, sig);
         let low = bars.to_lowercase();
         let (name, says) = match found {
             [(row, region)] => {
@@ -304,10 +443,22 @@ impl Arrange {
         [name, bars, says]
     }
 
-    fn use_tool(&mut self, studio: &mut Studio, state: &mut UiState, tool: Tool, anchor: Rect) {
+    fn use_tool(
+        &mut self,
+        ctx: &Context,
+        studio: &mut Studio,
+        state: &mut UiState,
+        tool: Tool,
+        anchor: Rect,
+    ) {
+        if let (Tool::Edit, Some(section)) = (tool, state.selected.section()) {
+            return self.rename_section(studio, section, anchor);
+        }
         let one = state.selected.only();
         match (tool, one) {
             (Tool::Edit, Some(region)) => self.open_editor(studio, state, region),
+            (Tool::Copy, _) => self.copy(ctx, studio, state),
+            (Tool::Cut, _) => self.cut(ctx, studio, state),
             (Tool::Duplicate, _) => self.duplicate(studio, state),
             (Tool::Select, _) => {
                 state.selecting = !state.selecting;
@@ -316,7 +467,7 @@ impl Arrange {
             (Tool::More, _) => self.panel = Some(Panel::More { anchor }),
             (Tool::Delete, _) => self.delete(studio, state),
             (Tool::Split, Some(region)) => {
-                let at = self.cut(studio);
+                let at = self.split_here(studio);
                 act(studio, Action::SplitRegion { region, at });
             }
             (Tool::Tidy, Some(region)) => self.panel = Some(Panel::Tidy { region, anchor }),
@@ -325,64 +476,89 @@ impl Arrange {
             }
             (Tool::Mute, _) => {
                 let muted = !all_muted(studio, state);
-                let action = match one {
-                    Some(region) => Action::MuteRegion { region, muted },
-                    None => Action::MuteRegions {
-                        regions: state.selected.regions().to_vec(),
-                        muted,
-                    },
-                };
-                act(studio, action);
+                let regions = state.selected.regions().to_vec();
+                act(studio, Action::MuteRegions { regions, muted });
             }
             _ => {}
         }
     }
 
     /// Where `Split at playhead` cuts now.
-    fn cut(&self, studio: &Studio) -> Tick {
+    fn split_here(&self, studio: &Studio) -> Tick {
         let beat = studio.view().project.time_sig.beat_ticks();
         split_at(studio.status().tick, rolling(studio), beat)
     }
 
-    /// The copies are selected afterwards, so that they can be moved on at once.
-    pub(super) fn duplicate(&mut self, studio: &mut Studio, state: &mut UiState) {
-        let Some(region) = state.selected.only() else {
+    pub(super) fn copy(&self, ctx: &Context, studio: &mut Studio, state: &UiState) {
+        if !state.selected.is_empty() {
             let what = state.selected.what().clone();
-            act(studio, Action::Duplicate { what });
-            if let Some(made) = studio.view().made.clone() {
-                state.selected = made.into();
-            }
+            act(studio, Action::Copy { what });
+            say_what_was_copied(ctx, studio);
+        }
+    }
+
+    /// What was selected leaves the selection by itself. If it could not be cut, it stays selected.
+    pub(super) fn cut(&self, ctx: &Context, studio: &mut Studio, state: &UiState) {
+        let before = studio.view().revision;
+        if !state.selected.is_empty() {
+            let what = state.selected.what().clone();
+            act(studio, Action::Cut { what });
+        }
+        if studio.view().revision != before {
+            say_what_was_copied(ctx, studio);
+        }
+    }
+
+    pub(super) fn paste(&mut self, studio: &mut Studio, state: &mut UiState, at: Tick) {
+        self.make(studio, state, Action::Paste { at });
+    }
+
+    pub(super) fn duplicate(&mut self, studio: &mut Studio, state: &mut UiState) {
+        if !state.selected.is_empty() {
+            let what = state.selected.what().clone();
+            self.make(studio, state, Action::Duplicate { what });
+        }
+    }
+
+    /// The copies are selected afterwards, so that they can be moved or repeated at once.
+    fn make(&mut self, studio: &mut Studio, state: &mut UiState, action: Action) {
+        let before = studio.view().revision;
+        act(studio, action);
+        let view = studio.view();
+        if view.revision == before {
+            // Refused. What an earlier one has made is still there.
+            return;
+        }
+        let Some(made) = view.made.clone() else {
             return;
         };
-        let next_id = studio.view().project.next_id;
-        act(studio, Action::DuplicateRegion { region });
-        let copy = newest_region(&studio.view().project, next_id);
-        state.selected = Selection::of(copy.unwrap_or(region));
-        self.reveal = state.selected.only();
+        self.reveal = match &made {
+            Chosen::Section { id } => Some(Sight::Section(*id)),
+            Chosen::Regions { ids } => pick::Group::of(&pick::found(&view.project, ids))
+                .map(|group| Sight::Region(group.first)),
+        };
+        self.slot = None;
+        state.selected = made.into();
     }
 
     pub(super) fn delete(&mut self, studio: &mut Studio, state: &mut UiState) {
-        let what = std::mem::take(&mut state.selected);
-        let action = match what.only() {
-            Some(region) => Action::DeleteRegion { region },
-            None => Action::Delete {
-                what: what.what().clone(),
-            },
-        };
-        act(studio, action);
+        let what = state.selected.what().clone();
+        act(studio, Action::Delete { what });
     }
 
-    /// The menu behind `More`. Several regions can be muted together, and nothing else.
+    /// The menu behind `More`. Several regions can only be muted together or cut out, and a section only the latter.
     fn more(&mut self, ui: &Ui, studio: &mut Studio, state: &mut UiState, anchor: Rect) {
         let project = &studio.view().project;
         let mute = match all_muted(studio, state) {
             true => Item::new("Unmute").icon(Icon::Speaker),
             false => Item::new("Mute").icon(Icon::Mute),
         };
-        let mut items = vec![];
+        let is_section = state.selected.section().is_some();
+        let about = if is_section { EARLIER } else { "" };
+        let mut items = vec![(Tool::Cut, Item::new("Cut").icon(Icon::Cut).detail(about))];
         let one = state.selected.only();
         if let Some((row, region)) = one.and_then(|id| scene::find(project, id)) {
-            let at = self.cut(studio);
+            let at = self.split_here(studio);
             let inside = region.start < at && at < region.start + region.len;
             let drums = project.tracks[row].patch.category == Category::Drums;
             let split = Item::new("Split at playhead").icon(Icon::Split);
@@ -391,14 +567,16 @@ impl Arrange {
             let transpose = Item::new("Transpose").icon(Icon::Transpose);
             items.push((Tool::Transpose, transpose.enabled(!drums)));
         }
-        items.push((Tool::Mute, mute));
+        if !is_section {
+            items.push((Tool::Mute, mute));
+        }
         let (tools, items): (Vec<Tool>, Vec<Item>) = items.into_iter().unzip();
         match menu(ui.ctx(), "more deeds", anchor, &items) {
             Choice::Open => {}
             Choice::Closed => self.panel = None,
             Choice::Picked(i) => {
                 self.panel = None;
-                self.use_tool(studio, state, tools[i], anchor);
+                self.use_tool(ui.ctx(), studio, state, tools[i], anchor);
             }
         }
     }
@@ -418,6 +596,14 @@ impl Arrange {
             self.panel = None;
             studio.dispatch(Action::EndGesture);
         }
+    }
+}
+
+/// egui hears Ctrl + V only while the clipboard of the system holds something. And whoever pastes it elsewhere finds out
+/// what it was.
+fn say_what_was_copied(ctx: &Context, studio: &Studio) {
+    if let Some(clip) = &studio.view().clip {
+        ctx.copy_text(format!("Copied in Roadie: {}", words::copied(clip)));
     }
 }
 
@@ -602,21 +788,24 @@ fn step(ui: &Ui, rect: Rect, label: &str, icon: Icon, way: &str) -> bool {
 mod tests {
     use super::*;
 
-    /// All seven of them, although two still wait for the core.
     #[test]
     fn every_window_has_room_for_the_whole_row() {
         use eframe::egui::{Context, Pos2, RawInput};
-        for (window, wanted) in [
-            (1140.0, Shown::Under),
-            (1180.0, Shown::Full),
-            (1536.0, Shown::Full),
+        // The last two are beside a panel.
+        for (window, wide, wanted) in [
+            (1140.0, 1140.0, Shown::Under),
+            (1180.0, 1180.0, Shown::Full),
+            (1536.0, 1536.0, Shown::Full),
+            (1180.0, 780.0, Shown::ShortUnder),
+            (1140.0, 740.0, Shown::ShortUnder),
         ] {
             let ctx = Context::default();
             theme::install(&ctx);
-            let area = Rect::from_min_size(Pos2::ZERO, vec2(window, 500.0));
+            let screen = Rect::from_min_size(Pos2::ZERO, vec2(window, 500.0));
+            let area = screen.with_max_x(wide);
             let mut laid = None;
             let input = RawInput {
-                screen_rect: Some(area),
+                screen_rect: Some(screen),
                 ..RawInput::default()
             };
             let mut output = ctx.run_ui(input, |ui| {
@@ -641,6 +830,30 @@ mod tests {
                 assert!(next.is_none_or(|n| n.left() >= place.right() - 0.1));
             }
         }
+    }
+
+    #[test]
+    fn a_long_name_is_cut_and_never_what_paste_will_do() {
+        let ctx = Context::default();
+        theme::install(&ctx);
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            let font = theme::label(size::SMALL);
+            let said = |name: &str, room: f32| {
+                let clip = ClipInfo {
+                    name: name.into(),
+                    section: true,
+                    regions: 5,
+                    len: 8 * 4 * PPQ,
+                };
+                let said = landing(ui.painter(), &clip, &font, room);
+                assert!(line_width(ui.painter(), &said, &font) <= room, "{said}");
+                said
+            };
+            assert_eq!(said("Chorus", 187.0), "Chorus, moves the rest later");
+            let long = said("The part with the choir and all the bells", 187.0);
+            assert!(long.starts_with("The part") && long.ends_with("…, moves the rest later"));
+        });
+        output.textures_delta.clear();
     }
 
     #[test]

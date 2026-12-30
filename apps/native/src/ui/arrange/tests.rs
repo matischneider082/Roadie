@@ -20,6 +20,8 @@ use eframe::egui::{
 use rh_model::*;
 use std::path::PathBuf;
 
+mod whole_song;
+
 const BAR: Tick = PPQ * 4;
 
 /// Arrange or Mix in a window of its own.
@@ -261,7 +263,10 @@ impl Bench {
 
     /// Where things are while no notes are open.
     fn scene(&self) -> scene::Scene {
-        let area = Rect::from_min_size(Pos2::ZERO, self.size);
+        let mut area = Rect::from_min_size(Pos2::ZERO, self.size);
+        if super::sections::named(self.studio.view()).next().is_some() {
+            area.min.y += super::sections::ROW;
+        }
         scene::Scene::new(area, self.size.x, self.project().tracks.len(), false)
     }
 

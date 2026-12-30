@@ -8,6 +8,7 @@
 //! | [`paint`] | regions, notes, ruler |
 //! | [`timeline`], [`heads`] | the two surfaces: what fingers do there, and how it looks |
 //! | [`actions`], [`sheets`] | the bar for what is selected; adding and changing tracks |
+//! | [`sections`] | verse and chorus: the row of names above the timeline, and naming them |
 //! | [`editor`] | the notes of one region |
 //!
 //! Every frame first turns fingers into [`Action`]s and then draws the song as it is afterwards.
@@ -20,6 +21,7 @@ pub mod heard;
 pub mod paint;
 mod pick;
 pub mod scene;
+mod sections;
 mod sheets;
 pub mod time;
 mod timeline;
@@ -28,15 +30,16 @@ pub mod words;
 pub use heads::sound_of;
 
 use super::{
+    keys,
     mix::level::Meters,
     state::{Selection, UiState},
 };
 use crate::{studio::Studio, theme};
 use editor::Editor;
-use eframe::egui::{vec2, Context, Id, Key, Modifiers, Rect, Sense, Ui};
+use eframe::egui::{vec2, Context, Event, Id, Key, Modifiers, Rect, Sense, Ui};
 use gesture::{Gestures, Glide};
 use pick::Way;
-use rh_model::{Action, Category, Project, RegionId, Tick, TransportState};
+use rh_model::{Action, Category, Chosen, Project, RegionId, SectionId, Tick, TransportState};
 use scene::Scene;
 use sheets::Open;
 use std::sync::{Arc, Mutex};
@@ -57,8 +60,9 @@ pub fn show(ui: &mut Ui, studio: &mut Studio, state: &mut UiState) {
 
 /// What lies on top of Arrange, for pictures. `loop` lets the second track go on as a loop, mutes a region and looks
 /// at it from close by; `far` looks away from the playhead. `select` turns `Select` on, and `several` also selects the
-/// first regions of three tracks.
-pub const PRETENDED: [&str; 13] = [
+/// first regions of three tracks. The others are about sections, for a song that has some: `section` selects the second
+/// one, `copied` has also copied the first, `naming` and `renaming` open the panels.
+pub const PRETENDED: [&str; 17] = [
     "track",
     "drummer",
     "menu",
@@ -72,6 +76,10 @@ pub const PRETENDED: [&str; 13] = [
     "more",
     "select",
     "several",
+    "section",
+    "copied",
+    "naming",
+    "renaming",
 ];
 
 /// Open one of [`PRETENDED`] with the next frame, as a finger would.
@@ -103,19 +111,35 @@ struct Arrange {
     head_hold: heads::Hold,
     slot: Option<Slot>,
     panel: Option<actions::Panel>,
+    /// Where `Paste` said it goes when a finger came down on it. The song may play on meanwhile.
+    aimed: Option<Tick>,
+    /// The section that was selected in the last frame.
+    lit: Option<SectionId>,
+    /// Where the button for a new section is.
+    section_button: Rect,
     open: Option<Open>,
+    /// A text field had the keys in the last frame. The Enter that ends it is still its own.
+    typing: bool,
+    /// When Ctrl + V was heard, until the key comes up. Held down it comes again and again.
+    pasted: Option<f64>,
     /// Arrow keys are moving something; one undo step until they are released.
     nudging: bool,
     /// The region that Escape let go of, and where the playhead was. From there the arrow keys go on.
     left_off: Option<(RegionId, Tick)>,
     meters: Meters,
     editor: Editor,
-    /// Bring this region into view.
-    reveal: Option<RegionId>,
+    reveal: Option<Sight>,
     /// The song the view was fitted to.
     fitted: Option<Fitted>,
     /// One of [`PRETENDED`].
     pretend: Option<&'static str>,
+}
+
+/// What to bring into view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Sight {
+    Region(RegionId),
+    Section(SectionId),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -143,7 +167,12 @@ impl Default for Arrange {
             head_hold: heads::Hold::None,
             slot: None,
             panel: None,
+            aimed: None,
+            lit: None,
+            section_button: Rect::ZERO,
             open: None,
+            typing: false,
+            pasted: None,
             nudging: false,
             left_off: None,
             meters: Meters::default(),
@@ -183,14 +212,28 @@ impl Arrange {
         let window = ui.ctx().content_rect().width();
         let tracks = studio.view().project.tracks.len();
         let editing = state.open_region.is_some();
-        let (above, below) = self.editor.split(area, tracks, editing);
-        let scene = Scene::new(above, window, tracks, editing);
+        let (mut above, below) = self.editor.split(area, tracks, editing);
+        // The names of the sections, for as long as there are some and no notes are open.
+        let names = !editing && sections::named(studio.view()).next().is_some();
+        let names = names.then(|| {
+            let (names, rest) = above.split_top_bottom_at_y(above.top() + sections::ROW);
+            above = rest;
+            names
+        });
+        let mut scene = Scene::new(above, window, tracks, editing);
+        if !editing && studio.view().clip.is_some() && !actions::has_room(ui, &scene) {
+            scene = scene.with_line_above_foot(tracks);
+        }
         if std::mem::replace(&mut self.row, scene.row) != scene.row {
             // The tracks became higher or lower: stay with the one that matters.
-            self.reveal = self.reveal.or(state.selected.only());
+            let one = state.selected.only().map(Sight::Region);
+            self.reveal = self.reveal.or(one);
         }
         self.fit_new_song(studio, &scene);
-        self.show_region(studio, &scene);
+        self.show_sight(studio, &scene);
+        if let Some(row) = names {
+            self.section_row(ui, studio, state, &scene, row);
+        }
 
         if above.height() > scene::ZONE {
             self.touch_time(ui, studio, state, &scene);
@@ -198,7 +241,7 @@ impl Arrange {
             self.move_view(ui, studio, &scene);
             self.keys(ui, studio, state);
             self.paint_time(ui, studio, state, &scene);
-            self.paint_heads(ui, studio, &scene, editing);
+            self.paint_heads(ui, studio, state, &scene, editing);
             if !editing {
                 self.action_bar(ui, studio, state, &scene);
             }
@@ -240,6 +283,7 @@ impl Arrange {
         let region = state.selected.only().unwrap_or_default();
         let firsts = project.tracks.iter().filter_map(|t| t.regions.first());
         let several: Vec<_> = firsts.take(3).map(|r| r.id).collect();
+        let sections: Vec<_> = sections::named(studio.view()).map(|s| s.id).collect();
         match what {
             "track" => self.open = Some(Open::AddTrack(Category::Pads)),
             "drummer" => self.open = Some(Open::AddDrummer { bars: 8 }),
@@ -276,9 +320,35 @@ impl Arrange {
                 self.follow = false;
                 self.heading = None;
             }
-            "more" => self.panel = Some(actions::Panel::More { anchor: deed }),
+            "more" => {
+                if let ([_, id, ..], true) = (&sections[..], state.selected.is_empty()) {
+                    state.selected = Chosen::Section { id: *id }.into();
+                }
+                self.panel = Some(actions::Panel::More { anchor: deed });
+            }
             "select" => state.selecting = true,
             "several" => (state.selecting, state.selected) = (true, several.into()),
+            "naming" => {
+                let own = String::new();
+                self.open = Some(Open::NewSection {
+                    at: 2 * bar,
+                    anchor: self.section_button,
+                    own,
+                });
+            }
+            "section" | "copied" | "renaming" => {
+                let [first, second, ..] = sections[..] else {
+                    return;
+                };
+                if what == "copied" {
+                    let what = Chosen::Section { id: first };
+                    act(studio, Action::Copy { what });
+                }
+                state.selected = Chosen::Section { id: second }.into();
+                if what == "renaming" {
+                    self.rename_section(studio, second, deed);
+                }
+            }
             _ => self.slot = Slot::pretend(studio),
         }
     }
@@ -304,28 +374,35 @@ impl Arrange {
         self.slot = None;
         self.panel = None;
         self.editor.open(region);
-        self.reveal = Some(region);
+        self.reveal = Some(Sight::Region(region));
         studio.dispatch(Action::ArmTrack { track });
     }
 
-    /// Scroll as little as possible so that a region can be seen.
-    fn show_region(&mut self, studio: &Studio, scene: &Scene) {
-        let found = self
-            .reveal
-            .take()
-            .and_then(|id| scene::find(&studio.view().project, id));
-        let Some((row, region)) = found else { return };
-        let top = row as f32 * scene.row;
-        let seen = scene.heads.height();
-        let least = (top + scene.row - seen).clamp(0.0, top);
-        self.scroll = self.scroll.clamp(least, top);
+    /// Scroll as little as possible so that a region or the bars of a section can be seen.
+    fn show_sight(&mut self, studio: &Studio, scene: &Scene) {
+        let view = studio.view();
+        let (start, end) = match self.reveal.take() {
+            None => return,
+            Some(Sight::Section(id)) => match sections::find(view, id) {
+                Some(span) => (span.start, span.end),
+                None => return,
+            },
+            Some(Sight::Region(id)) => {
+                let Some((row, region)) = scene::find(&view.project, id) else {
+                    return;
+                };
+                let top = row as f32 * scene.row;
+                let seen = scene.heads.height();
+                let least = (top + scene.row - seen).clamp(0.0, top);
+                self.scroll = self.scroll.clamp(least, top);
+                (region.start, region.start + region.len)
+            }
+        };
         let width = scene.lanes.width();
-        let (left, right) = (
-            self.axis.x(region.start as f64),
-            self.axis.x((region.start + region.len) as f64),
-        );
+        let (left, right) = (self.axis.x(start as f64), self.axis.x(end as f64));
         if right < 40.0 || left > width - 40.0 {
-            self.axis.from = region.start as f64 - (width * 0.08) as f64 / self.axis.scale;
+            self.axis.from = start as f64 - (width * 0.08) as f64 / self.axis.scale;
+            self.heading = None;
             self.follow = false;
         }
     }
@@ -418,23 +495,24 @@ impl Arrange {
     }
 
     fn keys(&mut self, ui: &Ui, studio: &mut Studio, state: &mut UiState) {
-        let free = ui
-            .ctx()
-            .memory(|m| m.focused().is_none() && m.top_modal_layer().is_none())
-            && ui.is_enabled()
-            && self.open.is_none()
-            && self.panel.is_none()
-            && state.sheet.is_none();
-        // With the editor open, keys are for notes.
-        if !free || state.open_region.is_some() {
+        let ctx = ui.ctx();
+        let covered = !ui.is_enabled()
+            || ctx.memory(|m| m.top_modal_layer().is_some())
+            || self.open.is_some()
+            || self.panel.is_some()
+            || state.sheet.is_some();
+        // With the editor open, keys are for notes. In a text field they are for the text.
+        let typing = ctx.text_edit_focused();
+        let typed = std::mem::replace(&mut self.typing, typing) || typing;
+        if covered || state.open_region.is_some() || typed {
+            return;
+        }
+        self.command_keys(ui, studio, state);
+        // The others belong to the button that has the focus.
+        if self.open.is_some() || ctx.memory(|m| m.focused().is_some()) {
             return;
         }
         let pressed = |m: Modifiers, k: Key| ui.input_mut(|i| i.count_and_consume_key(m, k));
-        if pressed(Modifiers::COMMAND, Key::A) > 0 {
-            let tracks = studio.view().project.tracks.iter();
-            let all: Vec<_> = tracks.flat_map(|t| &t.regions).map(|r| r.id).collect();
-            state.selected = all.into();
-        }
         // Before the plain arrows, as egui ignores an extra Shift.
         for (key, way) in [
             (Key::ArrowLeft, Way::Left),
@@ -471,9 +549,6 @@ impl Arrange {
         if pressed(Modifiers::NONE, Key::Delete) + pressed(Modifiers::NONE, Key::Backspace) > 0 {
             return self.delete(studio, state);
         }
-        if pressed(Modifiers::COMMAND, Key::D) > 0 {
-            return self.duplicate(studio, state);
-        }
         if let Some(id) = state.selected.only() {
             if pressed(Modifiers::NONE, Key::Enter) > 0 {
                 return self.open_editor(studio, state, id);
@@ -497,6 +572,65 @@ impl Arrange {
         }
     }
 
+    /// Keys that no button knows, so that whoever has gone to a section with Tab can copy it from there.
+    fn command_keys(&mut self, ui: &Ui, studio: &mut Studio, state: &mut UiState) {
+        if self.holds_something() {
+            return;
+        }
+        // Held down they do it once.
+        let pressed = |m: Modifiers, k: Key| ui.input_mut(|i| keys::pressed(i, m, k));
+        if pressed(Modifiers::COMMAND, Key::A) {
+            let tracks = studio.view().project.tracks.iter();
+            let all: Vec<_> = tracks.flat_map(|t| &t.regions).map(|r| r.id).collect();
+            state.selected = all.into();
+        }
+        if pressed(Modifiers::COMMAND, Key::D) {
+            self.duplicate(studio, state);
+        }
+        // egui makes events of their own out of Ctrl + C, X and V.
+        let mut asked = vec![];
+        let now = ui.input_mut(|i| {
+            i.events.retain(|event| {
+                if let Event::Key {
+                    key: Key::V,
+                    pressed: false,
+                    ..
+                } = event
+                {
+                    self.pasted = None;
+                }
+                let is_ours = matches!(
+                    event,
+                    Event::Copy | Event::Cut | Event::Paste(_) | Event::PasteImage(_)
+                );
+                if is_ours {
+                    asked.push(event.clone());
+                }
+                !is_ours
+            });
+            i.time
+        });
+        for event in asked {
+            match event {
+                Event::Copy => self.copy(ui.ctx(), studio, state),
+                Event::Cut => self.cut(ui.ctx(), studio, state),
+                // Whatever another program has put on the clipboard of the system.
+                _ => {
+                    // Longer than it takes until a key that is held down repeats itself.
+                    const HELD: f64 = 1.2;
+                    let before = self.pasted.replace(now);
+                    if before.is_none_or(|before| now - before > HELD) {
+                        let at = actions::bar_of_the_playhead(studio);
+                        self.paste(studio, state, at);
+                    }
+                }
+            }
+        }
+        if pressed(Modifiers::NONE, Key::M) {
+            self.name_section(studio, state, self.section_button);
+        }
+    }
+
     /// Select a region with an arrow key: the first one on the track that plays, or one more beside the last.
     fn reach(&mut self, studio: &Studio, state: &mut UiState, way: Way) {
         let view = studio.view();
@@ -514,7 +648,7 @@ impl Arrange {
         };
         if let Some(id) = found {
             state.selected.toggle(id);
-            self.reveal = Some(id);
+            self.reveal = Some(Sight::Region(id));
         }
     }
 

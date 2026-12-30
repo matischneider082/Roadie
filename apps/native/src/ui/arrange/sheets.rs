@@ -1,6 +1,6 @@
 //! Adding tracks and drummers, and what a track's menu opens.
 
-use super::{act, newest_region, scene, time, words, Arrange};
+use super::{act, newest_region, scene, sections, time, words, Arrange, Sight};
 use crate::{
     studio::Studio,
     theme::{self, size},
@@ -13,7 +13,7 @@ use crate::{
     },
 };
 use eframe::egui::{pos2, vec2, Align2, Id, Key, Rect, Ui};
-use rh_model::{Action, Category, TrackId, MAX_TRACKS};
+use rh_model::{Action, Category, SectionId, Tick, TrackId, MAX_TRACKS};
 
 /// What lies on top of Arrange.
 #[derive(Clone, Debug, PartialEq)]
@@ -34,6 +34,18 @@ pub enum Open {
         track: TrackId,
         anchor: Rect,
         text: String,
+    },
+    /// A name for a section that begins here.
+    NewSection {
+        at: Tick,
+        anchor: Rect,
+        own: String,
+    },
+    /// The name and the start of one that is there.
+    Section {
+        section: SectionId,
+        anchor: Rect,
+        name: String,
     },
 }
 
@@ -63,6 +75,14 @@ impl Arrange {
                 anchor,
                 text,
             }) => rename(ui, studio, track, anchor, text),
+            Some(Open::NewSection { at, anchor, own }) => {
+                sections::new_section(ui, studio, state, at, anchor, own)
+            }
+            Some(Open::Section {
+                section,
+                anchor,
+                name,
+            }) => sections::section(ui, studio, section, anchor, name),
         };
     }
 
@@ -131,7 +151,7 @@ impl Arrange {
             );
             if let Some(region) = newest_region(&studio.view().project, next_id) {
                 state.selected = Selection::of(region);
-                self.reveal = Some(region);
+                self.reveal = Some(Sight::Region(region));
             }
             return None;
         }

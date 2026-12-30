@@ -16,6 +16,7 @@ use crate::{
     ui::{
         jam::Dot,
         mix::level,
+        state::UiState,
         widgets::{
             icon_button, line,
             paint::{answer, fade_ends, ground, handle, lamp, surface, Lines},
@@ -296,6 +297,7 @@ impl Arrange {
         &mut self,
         ui: &mut Ui,
         studio: &mut Studio,
+        state: &mut UiState,
         scene: &Scene,
         editing: bool,
     ) {
@@ -352,7 +354,7 @@ impl Arrange {
         }
         ground(ui.painter(), scene.corner);
         self.corner(ui, studio, scene, editing);
-        self.foot(ui, studio, scene);
+        self.foot(ui, studio, state, scene);
     }
 
     /// Zoom without a gesture. "Show all" means the notes below as well.
@@ -393,23 +395,32 @@ impl Arrange {
         }
     }
 
-    fn foot(&mut self, ui: &Ui, studio: &Studio, scene: &Scene) {
+    /// What can be added. The words stand under their glyphs, or there would be no room for the third.
+    fn foot(&mut self, ui: &Ui, studio: &Studio, state: &mut UiState, scene: &Scene) {
         if scene.foot.height() < 1.0 {
             return;
         }
-        let add = |label| Button::new(label).icon(Icon::Plus);
-        let place = |left: f32, label| {
-            let size = vec2(add(label).size(ui).x - 4.0, 52.0);
-            Rect::from_min_size(pos2(left, scene.foot.center().y - 26.0), size)
+        let y = scene.foot.center().y;
+        let mut left = scene.text.min - 8.0;
+        let mut add = |label| {
+            let button = Button::new(label).icon(Icon::Plus).icon_size(20.0).over();
+            let size = vec2(button.size(ui).x, 52.0);
+            let place = Rect::from_min_size(pos2(left, y - 26.0), size);
+            left = place.right() + 12.0;
+            (button.at(ui, place).clicked(), place)
         };
-        let left = place(scene.text.min - Button::AIR - 2.0, "Track");
-        let right = place(left.right(), "Drummer");
-        if add("Track").at(ui, left).clicked() {
+        let ((track, _), (drummer, _), (section, place)) =
+            (add("Track"), add("Drummer"), add("Section"));
+        self.section_button = place;
+        if track {
             self.open = Some(Open::AddTrack(first_category(studio)));
         }
-        if add("Drummer").at(ui, right).clicked() {
+        if drummer {
             let bars = drummer_bars(studio);
             self.open = Some(Open::AddDrummer { bars });
+        }
+        if section {
+            self.name_section(studio, state, place);
         }
     }
 }
