@@ -106,6 +106,9 @@ function loadSnapshot(session: SessionCore, json: string): boolean {
   return session.view.revision !== revision;
 }
 
+// Only project replacements need to wait for a durable save. Musical controls stay synchronous.
+type SongChange = Extract<Action, { type: 'newProject' | 'loadProject' }>;
+
 export class Studio {
   readonly catalog: Catalog;
   view: SessionView;
@@ -132,6 +135,10 @@ export class Studio {
   #midi: MidiInputs;
   #library: Library;
   #opening = new Opening();
+  // An old page must never complete a pending switch after another Studio takes over.
+  #disposed = false;
+  // The first Record press can still be waiting for browser audio permission.
+  #startingTakes = 0;
   #playhead = new Playhead();
   #touches = new Map<number, Touch>();
   /** Timers of the notes of `playDemo` that have not started or ended yet. */
@@ -149,9 +156,12 @@ export class Studio {
    */
   static async create(notice: string | null = null): Promise<Studio> {
     await current?.dispose();
-    const entry = takeEntry() ?? ((await isAtAHost()) ? { secret: null } : null);
-    if (entry) return asGuest(entry);
-    const studio = new Studio(await loadCore());
+    // Start downloading the shared core while the server identifies itself, even on a slow network.
+    const entry = takeEntry();
+    if (entry) return asGuest(entry, loadCore());
+    const [host, module] = await Promise.all([isAtAHost(), loadCore()]);
+    if (host) return asGuest({ secret: null }, module);
+    const studio = new Studio(module);
     current = studio;
     await studio.#restore();
     if (notice) studio.#notify(notice);
@@ -206,7 +216,7 @@ export class Studio {
     this.tuner.subscribe(() => this.#changed());
     this.ai = new Ai(module, {
       view: () => this.view,
-      dispatch: (action) => this.#dispatch(action),
+      dispatch: (action) => this.dispatch(action),
       notify: (notice) => this.#notify(notice),
     });
     document.addEventListener('visibilitychange', this.#saveWhenHidden);
@@ -249,10 +259,17 @@ export class Studio {
     return events;
   }
 
+  // Keep ordinary controls synchronous and guard replacements requested by generic action senders.
   dispatch(action: Action): void {
+    if (action.type === 'newProject' || action.type === 'loadProject') return void this.replaceSong(action);
     if (NEED_SOUND.has(action.type) && this.audio.state !== 'running') {
+      // Preserve the take even before the audio engine can arm it.
+      const recording = action.type === 'toggleRecord' || action.type === 'recordOnFirstNote';
+      if (recording) this.#startingTakes++;
       void this.start().then(() => {
-        if (this.audio.state === 'running') this.#dispatch(action);
+        if (!this.#disposed && this.audio.state === 'running') this.#dispatch(action);
+      }).finally(() => {
+        if (recording) this.#startingTakes--;
       });
     } else {
       this.#dispatch(action);
@@ -399,17 +416,17 @@ export class Studio {
   understand(description: string): Understood | null {
     return this.#try((session) => session.understand(description)) ?? null;
   }
-  /**
-   * Write a new song and open it. The one that was open stays under Your songs, but its undo steps are lost.
-   * False while something is being recorded, which would be lost as well.
-   */
-  create(brief: Brief): boolean {
-    if (this.view.recording) return false;
-    const json = this.#try((session) => session.compose(brief));
-    if (!json) return false;
-    const { revision } = this.view;
-    this.#dispatch({ type: 'loadProject', json });
-    return this.view.revision !== revision;
+  // Template and score controls need to know whether it is safe to close their dialog.
+  replaceSong(action: SongChange): Promise<boolean> {
+    return this.#replace(() => action);
+  }
+
+  // A generated song needs its first save even when it has no undo history.
+  create(brief: Brief): Promise<boolean> {
+    return this.#replace(() => {
+      const json = this.#try((session) => session.compose(brief));
+      return json ? { type: 'loadProject', json } : null;
+    });
   }
 
   chordName(keys: readonly number[]): string | null {
@@ -432,9 +449,12 @@ export class Studio {
     download(this.#file('roadie.json'), this.#session.projectJson(), 'application/json');
   }
   /** A file that is not a song leaves the open one alone and says so in `view.notice`. */
-  async openFile(file: File): Promise<void> {
-    if (file.size > LARGEST_FILE) return this.#notify(TOO_LARGE);
-    this.#dispatch({ type: 'loadProject', json: await file.text() });
+  async openFile(file: File): Promise<boolean> {
+    if (file.size > LARGEST_FILE) {
+      this.#notify(TOO_LARGE);
+      return false;
+    }
+    return this.#replace(async () => ({ type: 'loadProject', json: await file.text() }));
   }
   /** Own sounds as a file to give to someone else; all of them unless some are named. */
   shareSounds(ids: readonly string[] = []): void {
@@ -475,12 +495,15 @@ export class Studio {
   listSaved(): Promise<SavedSong[]> {
     return this.#library.list();
   }
-  async openSaved(id: string): Promise<void> {
-    if (id === this.#library.current) return;
-    const json = await this.#library.load(id);
-    if (json === undefined) return this.#notify('That song is no longer there.');
-    this.#opening.begin(id);
-    this.#dispatch({ type: 'loadProject', json }, id);
+  // Track the selected song as opening only once it is ready to take over.
+  async openSaved(id: string): Promise<boolean> {
+    if (id === this.#library.current) return true;
+    return this.#replace(async () => {
+      const json = await this.#library.load(id);
+      if (json !== undefined) return { type: 'loadProject', json };
+      this.#notify('That song is no longer there.');
+      return null;
+    }, id);
   }
   /** Go on with a new song. The one that was held back stays in the list. */
   dropHeldBack(): void {
@@ -506,6 +529,7 @@ export class Studio {
       window.removeEventListener('pagehide', this.live.disconnect);
       this.live.disconnect();
     }
+    this.#disposed = true;
     this.#opening.dispose();
     this.stopDemo();
     this.tuner.dispose();
@@ -518,24 +542,48 @@ export class Studio {
 
   // ------------------------------------------------------------------ inside
 
-  /** `songId` is given when the action opens a song that is already saved under that id. */
-  #dispatch(action: Action, songId?: string): void {
-    if (this.#practice) return;
-    const replacesSong = action.type === 'newProject' || action.type === 'loadProject';
-    if (replacesSong) void this.#library.flush();
-    if (this.#ownNotice) this.#notify(null);
-    if (action.type === 'setSoundRow') this.#soundRow = action;
-    // Recovery can replace the core and reset its revision without opening the requested song.
+  // The core knows about a count-in or a pending first note before the preview is visible.
+  #canSwitch(): boolean {
+    return !this.#disposed && !this.#practice && !this.#startingTakes && !this.view.recording &&
+      this.#try((session) => session.transport().recording) === false;
+  }
+
+  // The save, file read or another request can outlive the song, its edits or the session.
+  async #replace(read: () => SongChange | null | Promise<SongChange | null>, songId?: string): Promise<boolean> {
+    if (!this.#canSwitch()) return false;
+    // Check again after each wait so a late response cannot replace a newer edit or take.
     const before = this.#session;
     const { revision } = this.view;
-    this.#update((session) => session.dispatch(action));
-    if (!replacesSong || before !== this.#session || this.view.revision === revision) return;
+    const unchanged = () => before === this.#session && this.view.revision === revision && this.#canSwitch();
+    if (!(await this.#library.flush()) || !unchanged()) return false;
+    // Files can become unreadable and storage can close while the player is choosing a song.
+    let action: SongChange | null;
+    try {
+      action = await read();
+    } catch {
+      if (unchanged()) this.#notify('That song could not be read. Try opening it again.');
+      return false;
+    }
+    if (!action || !unchanged()) return false;
+    if (songId) this.#opening.begin(songId);
+    this.#dispatch(action);
+    // Recovery can replace the core and reset its revision without opening the requested song.
+    if (before !== this.#session || this.view.revision === revision) return false;
     this.live?.disconnect();
     this.#library.startNew(songId, songId && action.type === 'loadProject' ? action.json : undefined);
     this.heldBack = null;
     if (!songId) this.#opening.begin(this.#library.current);
     if (songId) void this.#library.remember();
     else if (action.type === 'loadProject') this.#library.songChanged();
+    return true;
+  }
+
+  // Apply one accepted action immediately so controls never wait for browser storage.
+  #dispatch(action: Action): void {
+    if (this.#practice) return;
+    if (this.#ownNotice) this.#notify(null);
+    if (action.type === 'setSoundRow') this.#soundRow = action;
+    this.#update((session) => session.dispatch(action));
   }
 
   /** Let the session do something, then pass on its commands and show what changed. */
@@ -710,8 +758,8 @@ export type StudioShape = { [K in keyof Studio]: Studio[K] };
 let current: Pick<Studio, 'dispose'> | undefined;
 
 /** A guest has the same shape, which its class promises, but not the same insides. */
-async function asGuest(entry: Entry): Promise<Studio> {
-  const [module, { GuestStudio }] = await Promise.all([loadCore(), import('./jam/guest')]);
+async function asGuest(entry: Entry, core: WebAssembly.Module | Promise<WebAssembly.Module>): Promise<Studio> {
+  const [module, { GuestStudio }] = await Promise.all([core, import('./jam/guest')]);
   const guest = new GuestStudio(module, entry);
   current = guest;
   return guest as StudioShape as Studio;
@@ -723,6 +771,10 @@ async function loadCore(): Promise<WebAssembly.Module> {
   const response = await fetch(`${import.meta.env.BASE_URL}roadie.wasm${version}`, { cache: 'no-cache' });
   if (!response.ok || !response.headers.get('content-type')?.includes('wasm')) {
     throw new Error('roadie.wasm is missing. Build it with "npm run wasm".');
+  }
+  // Stream correctly served WASM, keeping the buffered path for older engines and alternate MIME types.
+  if (response.body && response.headers.get('content-type') === 'application/wasm' && WebAssembly.compileStreaming) {
+    return WebAssembly.compileStreaming(response);
   }
   return WebAssembly.compile(await response.arrayBuffer());
 }

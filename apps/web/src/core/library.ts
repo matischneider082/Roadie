@@ -80,8 +80,8 @@ export class Library {
     this.#unsaved.song = false;
   }
 
-  /** Save now what is waiting to be saved. Never rejects. */
-  async flush(): Promise<void> {
+  /** True only when this song has no outstanding edits or writes. A failed save stays retryable. */
+  async flush(): Promise<boolean> {
     clearTimeout(this.#timer);
     this.#timer = undefined;
     // Keep retries tied to the project that actually failed.
@@ -93,8 +93,14 @@ export class Library {
       const writes: Promise<void>[] = [];
       if (settings) writes.push(this.#storage.setValue(SETTINGS, this.#source.settingsJson()));
       writes.push(song ? this.#saveSong() : this.#saving);
-      await Promise.all(writes);
+      // A second flush may start while we wait, even if the dirty flag is already clear.
+      const pending = this.#saving;
+      // Wait for both writes so a late song failure cannot mark a successful settings retry dirty.
+      const failure = (await Promise.allSettled(writes)).find((result) => result.status === 'rejected');
+      if (failure) throw failure.reason;
+      if (this.#open !== open || pending !== this.#saving || this.#unsaved.song) return false;
       this.#failing = false;
+      return true;
     } catch (error) {
       // Keep the dirty flags set so a later flush or pagehide retries the failed save.
       if (this.#open === open) this.#unsaved.song ||= song;
@@ -102,6 +108,7 @@ export class Library {
       console.error('Could not save', error);
       if (!this.#failing) this.#source.failed();
       this.#failing = true;
+      return false;
     }
   }
 
@@ -151,8 +158,10 @@ export class Library {
       }
       this.#keep();
     });
-    // Let flush report the failure without blocking a later retry.
-    this.#saving = save.catch(() => {});
+    // Mark the song dirty before a second flush waiting on this queue can authorise a switch.
+    this.#saving = save.catch(() => {
+      if (this.#open === open) this.#unsaved.song = true;
+    });
     return save;
   }
 

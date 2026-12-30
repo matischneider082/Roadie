@@ -29,7 +29,7 @@ test('a failed flush keeps song and settings dirty for the next save', async () 
 
   library.songChanged();
   library.settingsChanged();
-  await library.flush();
+  expect(await library.flush()).toBe(false);
 
   expect(failed).toHaveBeenCalledTimes(1);
   expect(errorSpy).toHaveBeenCalled();
@@ -37,7 +37,7 @@ test('a failed flush keeps song and settings dirty for the next save', async () 
   saveSpy.mockRestore();
   valueSpy.mockRestore();
 
-  await library.flush();
+  expect(await library.flush()).toBe(true);
 
   expect(await library.load(library.current)).toBe('{"version":1,"name":"Test Song"}');
   const restored = await library.restore();
@@ -72,7 +72,7 @@ test.each(['edit', 'delete'])('a stale tab keeps a separate copy after a concurr
   // A second flush arriving during the first belongs to the same copy.
   project = 'independent again';
   second.songChanged();
-  await Promise.all([initial, second.flush()]);
+  expect(await Promise.all([initial, second.flush()])).toEqual([false, true]);
   expect(await first.load(original)).toBe(change === 'edit' ? 'newer' : undefined);
   expect(second.current).not.toBe(original);
   expect(copied).toHaveBeenCalledTimes(1);

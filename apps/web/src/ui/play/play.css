@@ -119,6 +119,7 @@
 /* Keep the progress line inside the text column, clear of the track selector. */
 .sound-title p.sound-loading {
   min-width: 0;
+  padding-bottom: 7px;
 }
 .loading-progress,
 .sound-hint {
@@ -851,6 +852,13 @@
   }
   .surface-bar {
     gap: 20px;
+  }
+}
+@media (min-width: 800px) and (max-width: 1399px) and (min-height: 560px) {
+  /* Leave the raised instrument name below the progress line in the 30px pinned row. */
+  .sound[data-pinned][data-shows='board'] .sound-title p.sound-loading {
+    font: 500 16px/18px var(--read);
+    padding-bottom: 5px;
   }
 }
 @media (min-width: 1400px) and (max-height: 839px) {

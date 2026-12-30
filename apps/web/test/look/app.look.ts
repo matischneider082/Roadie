@@ -1184,6 +1184,38 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     });
   });
 
+  // Measure the actual label and progress line independently of instrument download speed.
+  it('leaves room for the loading line below the sound description', async () => {
+    await home({ size: LARGE });
+    await page.until("document.querySelector('.sound-title p')");
+    for (const [width, height, pinned] of [[...LARGE, false], [1180, 720, false], [800, 640, false], [1180, 720, true]] as const) {
+      await page.size(width, height);
+      await page.rest();
+      if (pinned) {
+        await showBoard(page);
+        await page.evaluate(`import('/src/ui/play/songs.ts').then((m) => m.playPart(studio, m.playableSongs(studio.catalog)[0], 0))`);
+        await dispatch(page, { type: 'setPreset', track: await page.evaluate('trackNow().id'), preset: 'chorus-coast' });
+        await page.until("document.querySelector('.sound[data-pinned] [data-unit=instrument] b')");
+      }
+      // Hold the transient loading state still in the live title grid.
+      const fits = await page.evaluate<boolean>(`(() => {
+        const original = document.querySelector('.sound-title p');
+        const message = document.createElement('p');
+        message.className = 'sound-loading';
+        message.innerHTML = '<span class="loading-detail">Loading Stage electric piano. You can play a stand-in now.</span>' +
+          '<span class="loading-progress">Loading 100%</span><i></i>';
+        original.replaceWith(message);
+        const words = message.querySelector('.loading-detail').getBoundingClientRect();
+        const line = message.querySelector('i').getBoundingClientRect();
+        const board = document.querySelector('.sound[data-pinned] [data-unit=instrument] b');
+        const clear = !board || line.bottom <= board.getBoundingClientRect().top;
+        message.replaceWith(original);
+        return clear && words.height > 0 && line.width > 0 && words.bottom + 3 <= line.top;
+      })()`);
+      expect(fits, width + 'px' + (pinned ? ' pinned' : '')).toBe(true);
+    }
+  });
+
   describe('a phone', { timeout: 120_000 }, () => {
     const PANES = ['sounds', 'play', 'sliders', 'board', 'arrange', 'mix', 'tuner'];
     const pane = () => page.evaluate<string>('document.querySelector(".mobile-nav [aria-checked=true]").dataset.value');

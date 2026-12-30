@@ -289,7 +289,7 @@ a:hover { text-decoration-color: currentcolor; }
 .part h2 { font-size: clamp(1.95rem, 4vw, 3.4rem); letter-spacing: -.018em; }
 .part h3 { font-size: 1.4rem; margin-bottom: .4rem; }
 .part .lead { font-size: 1.25rem; line-height: 1.5; margin-top: 1rem; color: var(--muted); max-width: 44rem; }
-.part .lead + p { margin-top: 1rem; }
+.part p + p { margin-top: 1rem; }
 .part .more, .part .lead + .more { margin-top: 1.6rem; }
 .stage + .part { border-top: 0; }
 

@@ -31,6 +31,24 @@ afterEach(async () => {
 });
 
 describe('sound', () => {
+  // A slow host check must not delay the shared WASM download or cause a second one.
+  test('starts a single core download while waiting for a host response', async () => {
+    page = fakeBrowser().document;
+    vi.stubGlobal('location', { hostname: 'example.test', pathname: '/', hash: '' });
+    // Keep the host response pending until the player requests its core.
+    const host = Promise.withResolvers<Response>();
+    const download = globalThis.fetch;
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) =>
+      url === '/jam' ? host.promise : download(url, init));
+    const loading = Studio.create();
+    await settle();
+    expect(request.mock.calls.map(([url]) => url)).toEqual(['/jam', expect.stringMatching(/roadie\.wasm$/)]);
+    host.resolve(new Response(null, { status: 404 }));
+    studio = await loading;
+    expect(studio.jam).toBeFalsy();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   test('starts on demand and plays what is touched', async () => {
     await open();
     expect(studio.audio.state).toBe('off');
@@ -291,10 +309,97 @@ describe('songs', () => {
     await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1), { timeout: 3000 });
   });
 
+  // A generated arrangement has no undo history, but its first save still has to finish.
+  test.each(['on switch', 'already pending'])('keeps an unedited song when its first save fails %s', async (timing) => {
+    await open();
+    expect(await studio.create(studio.understand('house')!.brief)).toBe(true);
+    // Hold the acknowledgement so both the explicit flush and a prior autosave can fail.
+    const id = studio.currentSong;
+    const original = studio.view.project;
+    const pending = Promise.withResolvers<string>();
+    const save = vi.spyOn(Storage.prototype, 'saveSong').mockReturnValueOnce(pending.promise);
+    if (timing === 'already pending') window.dispatchEvent(new Event('pagehide'));
+    const replacement = studio.create(studio.understand('jazz')!.brief);
+    await settle();
+    expect(save).toHaveBeenCalledTimes(1);
+    pending.reject(new Error('quota'));
+    await settle();
+    expect(await replacement).toBe(false);
+    expect(studio.currentSong).toBe(id);
+    expect(studio.view.project).toBe(original);
+    expect(studio.view.notice).toMatch(/could not be saved/);
+    // The original bytes must survive a retry, a successful switch and a reload.
+    const bytes = save.mock.calls[0]![1];
+    expect(await studio.listSaved()).toMatchObject([{ id }]);
+    expect(save.mock.calls[1]![1]).toBe(bytes);
+    expect(await studio.create(studio.understand('jazz')!.brief)).toBe(true);
+    await reload();
+    expect(await studio.listSaved()).toHaveLength(2);
+    await studio.openSaved(id);
+    expect(studio.view.project).toEqual(original);
+  });
+
+  // Edits and takes made while IndexedDB is busy were never part of the switch request.
+  test.each(['edit', 'recordOnFirstNote', 'toggleRecord'] as const)('cancels a switch after a new %s', async (change) => {
+    await started();
+    studio.dispatch({ type: 'renameProject', name: 'First' });
+    const id = studio.currentSong;
+    const next = studio.create(studio.understand('jazz')!.brief);
+    studio.dispatch(change === 'edit' ? { type: 'renameProject', name: 'Edited' } : { type: change });
+    expect(await next).toBe(false);
+    expect(studio.currentSong).toBe(id);
+    expect(studio.view.project.name).toBe(change === 'edit' ? 'Edited' : 'First');
+  });
+
+  // All ways of replacing the project must preserve the same retryable original.
+  test.each(['template', 'score', 'file', 'saved'] as const)('blocks a %s switch on a failed save', async (kind) => {
+    await open();
+    studio.dispatch({ type: 'renameProject', name: 'Saved' });
+    // Use a real project so the switch would succeed if the save guard were missing.
+    const { id } = (await studio.listSaved())[0]!;
+    const storage = new Storage();
+    const json = (await storage.loadSong(id))!;
+    await storage.close();
+    await studio.replaceSong({ type: 'newProject', template: 'empty' });
+    studio.dispatch({ type: 'renameProject', name: 'Unsaved' });
+    // Fail only the outgoing save, then check that retry persists it under the same id.
+    const original = studio.currentSong;
+    vi.spyOn(Storage.prototype, 'saveSong').mockRejectedValueOnce(new Error('quota'));
+    const opened = kind === 'template' ? studio.replaceSong({ type: 'newProject', template: 'justPlay' })
+      : kind === 'score' ? studio.replaceSong({ type: 'loadProject', json })
+      : kind === 'file' ? studio.openFile(new File([json], 'saved.roadie.json')) : studio.openSaved(id);
+    expect(await opened).toBe(false);
+    expect(studio.currentSong).toBe(original);
+    expect(studio.view.project.name).toBe('Unsaved');
+    expect(await studio.listSaved()).toContainEqual(expect.objectContaining({ id: original, name: 'Unsaved' }));
+  });
+
+  // Audio permission may take longer than a save even when there is no take in the view yet.
+  test('an initial Record press blocks a switch while audio starts', async () => {
+    await open();
+    const start = Promise.withResolvers<void>();
+    vi.spyOn(studio, 'start').mockReturnValueOnce(start.promise);
+    studio.dispatch({ type: 'toggleRecord' });
+    expect(await studio.replaceSong({ type: 'newProject', template: 'slowSoul' })).toBe(false);
+    start.resolve();
+    await settle();
+  });
+
+  // Opening a file can fail after the file picker has returned it.
+  test('read errors keep the previous song and report the failure', async () => {
+    await open();
+    const original = studio.currentSong;
+    const file = new File([], 'gone.roadie.json');
+    vi.spyOn(file, 'text').mockRejectedValueOnce(new Error('unreadable'));
+    expect(await studio.openFile(file)).toBe(false);
+    expect(studio.currentSong).toBe(original);
+    expect(studio.view.notice).toMatch(/could not be read/);
+  });
+
   test('looking around leaves nothing behind', async () => {
     await open();
-    studio.dispatch({ type: 'newProject', template: 'slowSoul' });
-    studio.dispatch({ type: 'newProject', template: 'empty' });
+    await studio.replaceSong({ type: 'newProject', template: 'slowSoul' });
+    await studio.replaceSong({ type: 'newProject', template: 'empty' });
     expect(await studio.listSaved()).toEqual([]);
   });
 
@@ -302,7 +407,7 @@ describe('songs', () => {
     await open();
     studio.dispatch({ type: 'renameProject', name: 'First' });
     const first = studio.currentSong;
-    studio.dispatch({ type: 'newProject', template: 'justPlay' });
+    await studio.replaceSong({ type: 'newProject', template: 'justPlay' });
     studio.dispatch({ type: 'renameProject', name: 'Second' });
     expect(studio.currentSong).not.toBe(first);
     expect((await studio.listSaved()).map((song) => song.name).sort()).toEqual(['First', 'Second']);
@@ -323,7 +428,7 @@ describe('songs', () => {
     const saved = studio.view.project;
     const file = new File([urls.mock.calls[0]![0] as Blob], 'x.roadie.json');
 
-    studio.dispatch({ type: 'newProject', template: 'empty' });
+    await studio.replaceSong({ type: 'newProject', template: 'empty' });
     await studio.openFile(file);
     expect(studio.view.project).toEqual(saved);
 

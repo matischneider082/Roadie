@@ -2,7 +2,7 @@
 
 Invite friends or bandmates into the song open on your computer — or pair your own phone or tablet as a silent stage pedalboard. Guests need only a browser and your link. Up to eight participants can be connected at once, host included.
 
-![Your computer holds the song. A phone in the same room and a laptop in another city exchange notes with it](../../site/pictures/session.svg)
+![Your computer holds the song. A phone and a guest’s laptop exchange notes with it](../../site/pictures/session.svg)
 
 > [!IMPORTANT]
 > Live sessions have been tested with eight people and with companion controllers, but by programs and on one computer, not yet by a band over a real network. See [What has not been tried](#what-has-not-been-tried) and test with a friend before relying on it for a rehearsal.

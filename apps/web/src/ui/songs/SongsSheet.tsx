@@ -95,10 +95,8 @@ function Files({ onOpened }: { onOpened: () => void }) {
   };
   const open = async (file: File | undefined) => {
     if (!file) return;
-    const before = studio.view.revision;
-    await studio.openFile(file);
-    // If it was not a song, the notice says so and this stays open for another try.
-    if (studio.view.revision !== before) onOpened();
+    // An unrelated edit during the read does not mean the file opened.
+    if (await studio.openFile(file)) onOpened();
   };
   return (
     <section>
@@ -144,9 +142,9 @@ function NewSong({ onDone }: { onDone: () => void }) {
     hasWork: view.project.tracks.some((track) => track.regions.length > 0),
   }));
   const [asking, setAsking] = useState<Template | null>(null);
-  const create = (template: Template) => {
-    studio.dispatch({ type: 'newProject', template });
-    onDone();
+  // Keep the confirmation open if the current take cannot be saved.
+  const create = async (template: Template) => {
+    if (await studio.replaceSong({ type: 'newProject', template })) onDone();
   };
   return (
     <section>
@@ -192,9 +190,9 @@ function SavedSongs({ onOpened }: { onOpened: () => void }) {
     });
   useEffect(() => void refresh(), []);
 
+  // Leave the list available for a retry after a failed switch.
   const open = async (id: string) => {
-    await studio.openSaved(id);
-    onOpened();
+    if (await studio.openSaved(id)) onOpened();
   };
   const remove = async (id: string) => {
     await studio.deleteSaved(id);

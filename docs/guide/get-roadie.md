@@ -14,6 +14,8 @@ The browser app adapts to laptops, tablets and phones. On a phone, every part of
 
 Once the browser has cached the app, you can play offline while it keeps that data. Recorded instruments download on first use. If a recording is unavailable, Roadie plays a modelled sound. Live sessions and online services need a connection.
 
+When you switch songs, the current browser build waits for unsaved changes, including a song you just made in **Create**. If a save fails, keep the tab open and [export a file copy](arrange-and-mix.md#save-and-share) before trying again. If you start recording or edit the song while it saves, finish your take or edit and choose the other song again.
+
 Close older tabs before you edit. In the current source, if another tab has changed or deleted your song, Roadie saves your next edit as a separate copy in **Your songs**. Older tabs can still overwrite changes.
 
 If a song will not open, keep its site data. Use a version of Roadie that can read the song before editing it. Older players can save over an unreadable song when you change sounds. If you have a backup, keep the original and open a copy.
@@ -58,6 +60,10 @@ You only need to do this once per downloaded release.
 Run `./roadie` inside the unpacked folder. To add Roadie to your desktop application launcher, run `./add-to-menu.sh` once.
 
 It uses standard desktop libraries: ALSA, OpenSSL 3 and OpenGL. If it fails to launch under X11, install `libxkbcommon-x11-0`.
+
+## Updates
+
+Update the desktop app by hand. Export a copy of anything you want to keep, then download and check the new archive. Unpack it in a separate folder. Open a copy of a song and check playback and saving before removing the previous app.
 
 ## Check that the file is the right one
 

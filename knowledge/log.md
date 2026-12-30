@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- Added [song switching checks](workflows/verification-and-ci.md) for failed first saves, edits during a write and recording before the first note.
+
 - Kept [public player links on the studio origin](workflows/privacy-and-release.md) and documented how to retain browser songs during migration.
 
 - Covered conflicting saves in two tabs and failed crash recovery in the [browser checks](workflows/verification-and-ci.md).

@@ -98,7 +98,7 @@ test('sees local changes, refuses stale edits, expired commands and access acros
   expect((await call('tempo', { bpm: 75, expires: 0 })).error).toContain('expired');
   expect((await call('new', { name: 'Replacement', bpm: 90 })).error).toBeTruthy();
   expect(studio.view.project.tempo).toBe(118);
-  studio.dispatch({ type: 'newProject', template: 'empty' });
+  await studio.replaceSong({ type: 'newProject', template: 'empty' });
   expect(Socket.last.readyState).toBe(3);
   expect(studio.live!.state.status).toBe('off');
 });
