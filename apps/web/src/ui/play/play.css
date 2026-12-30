@@ -116,8 +116,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Keep the progress line inside the text column, clear of the track selector. */
 .sound-title p.sound-loading {
-  overflow: visible;
+  min-width: 0;
+  padding-bottom: 5px;
 }
 .sound-hint {
   display: none;
@@ -226,14 +228,10 @@
 /* How far the recordings are, drawn where it moves nothing. */
 .sound-loading i {
   position: absolute;
-  inset: auto auto -7px 0;
-  width: 260px;
+  inset: auto auto 0 0;
+  width: min(260px, 100%);
   height: 1.5px;
   background: var(--engraved);
-}
-/* The names of the units stand close below it. */
-.sound[data-pinned][data-shows='board'] .sound-loading i {
-  bottom: -2px;
 }
 .sound-loading i::after,
 .sound-tile[data-loading]::after {
@@ -757,9 +755,6 @@
     grid-template-rows: var(--name-line) 42px;
     width: calc(var(--column) - var(--edge) - 48px);
   }
-  .sound[data-shows='board'] .sound-loading i {
-    bottom: -2px;
-  }
   /* Higher than its row, so it reaches up, where there is room. */
   .track-menu {
     align-self: end;
@@ -1136,6 +1131,11 @@
     grid-area: about;
     font: var(--type-second);
   }
+  /* Let the temporary sound explanation wrap without covering the track name. */
+  .sound-title p.sound-loading {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .sound-title p.sound-unheard {
     height: auto;
   }
@@ -1352,6 +1352,11 @@
   .sound-title .track-menu,
   .sound[data-pinned] .track-menu {
     margin-right: 0;
+  }
+  /* A landscape phone has no about cell, so give progress its own row. */
+  .sound-title p.sound-loading,
+  .sound[data-pinned] .sound-title p.sound-loading {
+    grid-area: 2 / 1 / 3 / -1;
   }
   .sound-title p:not(.sound-loading, .sound-unheard),
   .sound[data-pinned] .sound-title p:not(.sound-loading, .sound-unheard) {

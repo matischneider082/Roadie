@@ -1213,17 +1213,20 @@ describe.skipIf(!browserPath)('in a real browser', () => {
               if (!node.data.trim() || !isThere(holder) || holder.closest('.pedal-next')) continue;
               const range = document.createRange();
               range.selectNodeContents(node);
-              let { left, right, top, bottom } = range.getBoundingClientRect();
-              // Only what is not cut off by a list that scrolls, say.
-              for (let around = holder; around; around = around.parentElement) {
-                if (getComputedStyle(around).overflow === 'visible') continue;
-                const box = around.getBoundingClientRect();
-                [left, right] = [Math.max(left, box.left), Math.min(right, box.right)];
-                [top, bottom] = [Math.max(top, box.top), Math.min(bottom, box.bottom)];
+              // Measure each line separately so the gaps around a wrapped phrase stay empty.
+              for (let { left, right, top, bottom } of range.getClientRects()) {
+                // Only what is not cut off by a list that scrolls, say.
+                for (let around = holder; around; around = around.parentElement) {
+                  if (getComputedStyle(around).overflow === 'visible') continue;
+                  const box = around.getBoundingClientRect();
+                  [left, right] = [Math.max(left, box.left), Math.min(right, box.right)];
+                  [top, bottom] = [Math.max(top, box.top), Math.min(bottom, box.bottom)];
+                }
+                if (right - left > 2 && bottom - top > 4) texts.push({ node, words: node.data.trim(), left, right, top, bottom });
               }
-              if (right - left > 2 && bottom - top > 4) texts.push({ words: node.data.trim(), left, right, top, bottom });
             }
-            const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
+            // An ellipsis can produce two rectangles for the same node. Compare distinct text nodes.
+            const over = (a, b) => a.node !== b.node && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
             return texts.flatMap((a, i) => texts.slice(i + 1).filter((b) => over(a, b)).map((b) => a.words + ' / ' + b.words));
           })()`);
           expect(found, name).toEqual([]);
@@ -1231,6 +1234,36 @@ describe.skipIf(!browserPath)('in a real browser', () => {
         }
       },
     );
+    // Hold the transient progress state still even when no instrument packs are installed.
+    it('keeps a long loading message and its progress line clear of the track button', async () => {
+      await home({ size: [320, 568] });
+      await show('sounds');
+      await page.until("document.querySelector('.sound-title p')");
+      for (const [width, height] of [[320, 568], [393, 660], [430, 932], [852, 340]] as const) {
+        await page.size(width, height);
+        await page.rest();
+        // Measure a temporary copy in the real grid without changing application state.
+        const fits = await page.evaluate<boolean>(`(() => {
+          const original = document.querySelector('.sound-title p');
+          const message = document.createElement('p');
+          message.className = 'sound-loading';
+          message.textContent = 'Loading Stage electric piano. Until then a stand-in plays.';
+          const line = document.createElement('i');
+          message.append(line);
+          original.replaceWith(message);
+          const text = message.getBoundingClientRect();
+          const progress = line.getBoundingClientRect();
+          const track = document.querySelector('.sound-title .track-menu').getBoundingClientRect();
+          const fits = message.scrollWidth <= message.clientWidth && message.scrollHeight <= message.clientHeight &&
+            progress.width > 0 && progress.right <= text.right + 1 && progress.bottom <= text.bottom + 1 &&
+            (text.right <= track.left + 1 || text.top >= track.bottom - 1);
+          message.replaceWith(original);
+          return fits;
+        })()`);
+        expect(fits, `loading at ${width} px`).toBe(true);
+      }
+    });
+
     // Resizing must release the space taken by the step buttons once all seven names fit.
     it('reaches the end of the phone strip and hides both arrows when the names fit', async () => {
       await home({ size: [320, 800] });
