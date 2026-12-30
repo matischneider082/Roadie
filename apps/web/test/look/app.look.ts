@@ -1235,7 +1235,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       },
     );
     // Hold the transient progress state still even when no instrument packs are installed.
-    it('keeps a long loading message and its progress line clear of the track button', async () => {
+    it('keeps phone loading progress readable on one line clear of the track button', async () => {
       await home({ size: [320, 568] });
       await show('sounds');
       await page.until("document.querySelector('.sound-title p')");
@@ -1247,14 +1247,17 @@ describe.skipIf(!browserPath)('in a real browser', () => {
           const original = document.querySelector('.sound-title p');
           const message = document.createElement('p');
           message.className = 'sound-loading';
-          message.textContent = 'Loading Stage electric piano. Until then a stand-in plays.';
+          message.innerHTML = '<span class="loading-detail">Loading Stage electric piano. You can play a stand-in now.</span>' +
+            '<span class="loading-progress">Loading 100%</span>';
           const line = document.createElement('i');
           message.append(line);
           original.replaceWith(message);
           const text = message.getBoundingClientRect();
           const progress = line.getBoundingClientRect();
           const track = document.querySelector('.sound-title .track-menu').getBoundingClientRect();
-          const fits = message.scrollWidth <= message.clientWidth && message.scrollHeight <= message.clientHeight &&
+          const words = message.querySelector('.loading-progress').getBoundingClientRect();
+          const fits = message.innerText === 'Loading 100%' && words.height >= 16 && words.bottom + 3 <= progress.top &&
+            message.scrollWidth <= message.clientWidth && message.scrollHeight <= message.clientHeight &&
             progress.width > 0 && progress.right <= text.right + 1 && progress.bottom <= text.bottom + 1 &&
             (text.right <= track.left + 1 || text.top >= track.bottom - 1);
           message.replaceWith(original);

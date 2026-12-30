@@ -120,6 +120,7 @@
 .sound-title p.sound-loading {
   min-width: 0;
 }
+.loading-progress,
 .sound-hint {
   display: none;
 }
@@ -1130,11 +1131,19 @@
     grid-area: about;
     font: var(--type-second);
   }
-  /* Let the temporary sound explanation wrap without covering the track name. */
-  .sound-title p.sound-loading {
-    padding-bottom: 5px;
-    white-space: normal;
-    overflow-wrap: anywhere;
+  /* Give progress one clear line beside the track selector, even at 320 px. */
+  .sound-title p.sound-loading,
+  .sound[data-pinned] .sound-title p.sound-loading {
+    padding-block: 4px 7px;
+    color: var(--ivory);
+    font: 500 16px/1.5 var(--read);
+    font-variant-numeric: tabular-nums;
+  }
+  .loading-detail {
+    display: none;
+  }
+  .loading-progress {
+    display: inline;
   }
   .sound-title p.sound-unheard {
     height: auto;

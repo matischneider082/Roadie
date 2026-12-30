@@ -115,10 +115,14 @@ function Blurb({ sound, text, hint }: { sound: Patch; text: string; hint: string
       </p>
     );
   }
+  // Keep the full instrument name available even when a narrow screen shows only progress.
   const names = recordingsIn(sound).map((id) => catalog.instruments.find((one) => one.id === id)?.name);
+  const detail = `Loading ${names.find(Boolean) ?? 'the recordings'}. You can play a stand-in now.`;
+  const percent = Math.round(share * 100);
   return (
-    <p className="sound-loading" role="progressbar" aria-valuenow={Math.round(share * 100)} aria-label="Loading recordings">
-      Loading {names.find(Boolean) ?? 'the recordings'}. Until then a stand-in plays.
+    <p className="sound-loading" role="progressbar" aria-valuenow={percent} aria-label={detail} title={detail}>
+      <span className="loading-detail">{detail}</span>
+      <span className="loading-progress">Loading {percent}%</span>
       <i style={{ '--share': share } as CSSProperties} />
     </p>
   );
