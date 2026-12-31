@@ -8,15 +8,20 @@
 
 .stage-player {
   --stage-gutter: clamp(20px, 3vw, 48px);
+  --stage-above: env(safe-area-inset-top, 0px);
+  --stage-below: max(env(safe-area-inset-bottom), 16px);
+  --stage-left: max(env(safe-area-inset-left), var(--stage-gutter));
+  --stage-right: max(env(safe-area-inset-right), var(--stage-gutter));
   position: fixed;
   inset: 0;
   z-index: var(--layer-overlay);
   box-sizing: border-box;
   overflow: auto;
   overscroll-behavior: contain;
+  scroll-padding-block: 16px 24px;
+  container-type: inline-size;
   touch-action: pan-y;
-  padding: max(env(safe-area-inset-top), 0px) max(env(safe-area-inset-right), var(--stage-gutter))
-    max(env(safe-area-inset-bottom), 16px) max(env(safe-area-inset-left), var(--stage-gutter));
+  padding: var(--stage-above) var(--stage-right) var(--stage-below) var(--stage-left);
   color: var(--ivory);
   background: linear-gradient(155deg, var(--ground), var(--low));
   font-variant-numeric: tabular-nums;
@@ -45,13 +50,13 @@
 .stage-player .row:focus-visible,
 .stage-player input:focus-visible,
 .stage-player select:focus-visible,
-.stage-player summary:focus-visible {
+.stage-player summary:focus-visible,
+.stage-choices label:has(:focus-visible) {
   outline: 2px solid var(--ivory);
   outline-offset: 2px;
 }
 
-.stage-player .button:disabled,
-.stage-player .row:disabled {
+.stage-player .button:disabled {
   opacity: 0.55;
 }
 
@@ -59,21 +64,54 @@
   color: var(--quiet);
 }
 
+.stage-player .problem {
+  color: var(--ivory);
+  border-inline-start: 2px solid var(--ivory);
+  padding-inline-start: 12px;
+  text-align: start;
+  text-wrap: balance;
+}
+
+.stage-guide {
+  position: relative;
+  display: inline-block;
+  color: var(--ivory);
+  text-underline-offset: 4px;
+}
+
+/* To be hit with a finger, without pushing its line away from the others. */
+.stage-guide::after {
+  position: absolute;
+  inset: -13px 0;
+  content: '';
+}
+
+/* For whoever hears the page instead of seeing it. */
+.stage-said,
+.stage-notes {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .stage-page {
   display: flex;
   flex-direction: column;
   gap: clamp(30px, 6dvh, 64px);
-  min-height: calc(100dvh - max(env(safe-area-inset-bottom), 16px) - env(safe-area-inset-top));
+  min-height: calc(100dvh - var(--stage-above) - var(--stage-below));
   max-width: 660px;
   margin: 0 auto;
 }
 
 .stage-page-header,
-.stage-run-header,
-.stage-run-name,
-.stage-run-status,
 .stage-actions,
-.stage-settings-row {
+.stage-settings-row,
+.stage-question {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -83,29 +121,46 @@
   min-height: 64px;
 }
 
-.stage-page-header .button:first-child,
-.stage-run-header .button:first-child {
+.stage-page-header .button {
   margin-inline-start: -10px;
 }
 
-.stage-page-header .button:first-child:has(+ h1) {
+.stage-page-header .button:has(+ h1) {
   min-width: 48px;
+}
+
+/* ---------------------------------------------------------------- the songs */
+.stage-songs {
+  gap: clamp(28px, 4dvh, 48px);
+}
+
+.stage-songs .stage-page-header {
+  margin-block-end: -8px;
 }
 
 .stage-sources {
   display: grid;
-  gap: 12px;
+  gap: 8px;
+  text-wrap: balance;
 }
 
+.stage-source-list {
+  display: grid;
+}
+
+/* The words stand at the edge of the page, and what answers to a touch reaches a little further. */
 .stage-sources .row {
-  border-block-end: 1px solid var(--hair);
-  border-radius: 0;
-  padding-inline: 4px;
-  width: 100%;
+  width: calc(100% + 2 * var(--pad));
   min-height: 64px;
-  margin-inline: 0;
-  gap: 14px;
-  text-align: start;
+  margin: 0 calc(-1 * var(--pad));
+  padding: 6px var(--pad);
+}
+
+.stage-sources .row::after {
+  position: absolute;
+  inset: auto var(--pad) 0;
+  border-block-end: 1px solid var(--hair);
+  content: '';
 }
 
 .stage-sources .row b {
@@ -117,36 +172,82 @@
   font: 400 clamp(16px, 1.5vw, 20px)/1.2 var(--read);
 }
 
-.stage-sources .row > .icon,
-.stage-sources .row .row-end > .icon {
+.stage-sources .row .icon {
   width: 24px;
   height: 24px;
   color: var(--ivory);
 }
 
-.stage-source-list {
-  display: grid;
+/* There is nothing to press, but a reason to read. */
+.stage-sources .row:disabled :is(b, small, .icon) {
+  color: var(--quiet);
 }
 
-.stage-player .stage-footnote {
+.stage-sources summary {
+  min-height: 48px;
+  align-content: center;
+  cursor: pointer;
+}
+
+.stage-question {
+  flex-wrap: wrap;
+  padding-block-start: 12px;
+}
+
+.stage-question p {
+  flex: 1 1 260px;
+}
+
+.stage-footnote {
   margin-block-start: auto;
-  padding-block: 16px 10px;
 }
 
-.stage-page .problem,
-.stage-player .problem {
-  color: var(--ivory);
-  border-inline-start: 2px solid var(--ivory);
-  padding-inline-start: 12px;
-}
-
+/* ---------------------------------------------------------------- the set-up */
+/* It fills the window, and only what lies above its foot scrolls: however long it is, it can be started from there. */
 .stage-setup {
-  gap: 28px;
+  height: calc(100% + var(--stage-above) + var(--stage-below));
+  margin: calc(-1 * var(--stage-above)) calc(-1 * var(--stage-right)) calc(-1 * var(--stage-below)) calc(-1 * var(--stage-left));
 }
 
 .stage-settings {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.stage-scroll {
   display: grid;
-  gap: 16px;
+  gap: 20px;
+  min-height: 0;
+  padding: var(--stage-above) var(--stage-right) 28px max(var(--stage-left), calc(50% - 330px));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 16px 28px;
+  mask-image: linear-gradient(#000 calc(100% - 24px), transparent);
+}
+
+.stage-scroll > * {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 660px;
+}
+
+.stage-foot {
+  box-sizing: border-box;
+  flex: none;
+  width: 100%;
+  max-width: calc(660px + var(--stage-left) + var(--stage-right));
+  margin-inline: auto;
+  padding: 4px var(--stage-right) var(--stage-below) var(--stage-left);
+}
+
+.stage-foot .problem {
+  flex: 1 1 260px;
+}
+
+.stage-fields {
+  display: grid;
+  gap: 20px;
 }
 
 .stage-settings label {
@@ -154,32 +255,50 @@
   gap: 6px;
 }
 
-.stage-settings label > span {
+.stage-settings label > span:first-child,
+.stage-settings legend {
   color: var(--quiet);
 }
 
 .stage-settings select,
-.stage-settings input:not([type="checkbox"]) {
+.stage-settings input[type='number'] {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding-inline: 14px;
   font: inherit;
   color: var(--ivory);
   background: var(--body);
   border: 1px solid var(--engraved);
   border-radius: 6px;
-  min-height: 48px;
-  max-width: 100%;
-  padding-inline: 12px;
-  box-sizing: border-box;
 }
 
-.stage-settings input[type="range"] {
+.stage-select {
+  position: relative;
+  display: grid;
+}
+
+.stage-settings .stage-select select {
+  padding-inline-end: 40px;
+  text-overflow: ellipsis;
+  appearance: none;
+}
+
+.stage-select .icon {
+  position: absolute;
+  inset: calc(50% - 8px) 15px auto auto;
+  color: var(--quiet);
+  pointer-events: none;
+}
+
+.stage-settings input[type='range'] {
   width: 100%;
-  padding: 0;
+  min-height: 48px;
+  margin: 0;
   accent-color: var(--ivory);
-  background: transparent;
-  border: none;
 }
 
-.stage-settings input[type="checkbox"] {
+.stage-settings input[type='checkbox'] {
   min-width: 24px;
   min-height: 24px;
   margin: 0;
@@ -200,6 +319,69 @@
   border: none;
 }
 
+.stage-settings legend {
+  padding: 0;
+}
+
+.stage-choices {
+  display: grid;
+  gap: 0 20px;
+}
+
+.stage-settings .stage-choices label {
+  position: relative;
+  align-content: start;
+  justify-items: start;
+  gap: 5px;
+  min-height: 48px;
+  padding-block: 9px 7px;
+  border-radius: var(--radius);
+}
+
+.stage-choices b {
+  padding-block-end: 2px;
+  border-block-end: 2px solid transparent;
+  color: var(--choice);
+  font: var(--type-control);
+}
+
+.stage-choices small {
+  color: var(--quiet);
+  font: var(--type-second);
+  text-wrap: balance;
+}
+
+.stage-choices label:has(:checked) b {
+  border-color: var(--ivory);
+  color: var(--ivory);
+}
+
+.stage-choices label:has(:disabled) :is(b, small) {
+  color: var(--engraved);
+}
+
+/* It lies over its words, unseen, so that a finger or a screen reader finds it there. */
+.stage-choices input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.stage-choices input:disabled {
+  cursor: default;
+}
+
+@container (width >= 640px) {
+  .stage-choices {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+}
+
 .stage-settings-row {
   align-items: end;
   flex-wrap: wrap;
@@ -209,15 +391,65 @@
   flex: 1 1 110px;
 }
 
+/* A part has a name, and a speed only a number. */
+.stage-settings-row > label:has(select) + label {
+  flex: 0 1 max(104px, 33%);
+}
+
 .stage-settings details {
   border-block-start: 1px solid var(--hair);
-  padding-block-end: 8px;
+}
+
+.stage-settings details + details {
+  margin-block-start: -20px;
+}
+
+.stage-settings details > .stage-fields {
+  padding-block: 4px 16px;
 }
 
 .stage-settings summary {
   min-height: 48px;
   align-content: center;
   cursor: pointer;
+}
+
+/* Something to listen to, and what is said about it. */
+.stage-listen,
+.stage-listen > div:not(.stepper) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+
+.stage-listen .stepper {
+  margin-inline-start: -12px;
+}
+
+.stage-edit {
+  display: grid;
+  gap: 8px;
+}
+
+.stage-edit-row {
+  display: grid;
+  grid-template-columns: 16px minmax(72px, 120px) minmax(96px, 200px) 48px;
+  align-items: center;
+  gap: 8px;
+}
+
+.stage-edit-row > span:first-child {
+  grid-column-start: 2;
+}
+
+.stage-edit-row:not([data-sounding]) > .icon {
+  visibility: hidden;
+}
+
+.stage-edit-row[data-removed] :is(input, select) {
+  color: var(--engraved);
+  text-decoration: line-through;
 }
 
 .stage-actions {
@@ -229,24 +461,27 @@
   min-height: 56px;
 }
 
+/* ---------------------------------------------------------------- the run */
 .stage-run {
   display: grid;
-  grid-template-rows: auto 6px auto minmax(130px, 1fr) auto;
+  grid-template: auto 6px auto minmax(130px, 1fr) auto / minmax(0, 1fr);
   gap: clamp(12px, 2dvh, 22px);
-  min-height: calc(100dvh - 16px - env(safe-area-inset-top));
+  min-height: calc(100dvh - var(--stage-above) - var(--stage-below));
 }
 
 .stage-run-header {
-  min-height: 70px;
   display: grid;
-  grid-template-columns: minmax(118px, 14%) minmax(0, 1fr) auto auto;
-}
-
-.stage-run-header .button:first-child {
-  justify-self: start;
+  grid-template: 'name options pause' auto / minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 24px;
+  min-height: 70px;
 }
 
 .stage-run-name {
+  grid-area: name;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
   min-width: 0;
 }
 
@@ -259,12 +494,28 @@
 
 .stage-run-artist {
   font-size: clamp(16px, 2vw, 26px);
-  flex-shrink: 1;
 }
 
 .stage-run-options {
+  grid-area: options;
   font: 500 clamp(16px, 1.8vw, 24px) var(--hand);
-  white-space: nowrap;
+}
+
+.stage-pause-button {
+  grid-area: pause;
+  margin-inline-end: calc(-1 * var(--pad));
+}
+
+.stage-run[data-paused] .stage-pause-button {
+  visibility: hidden;
+}
+
+.stage-pause-icon {
+  box-sizing: border-box;
+  width: 15px;
+  height: 20px;
+  border-inline: 3px solid currentColor;
+  border-radius: 1px;
 }
 
 .stage-progress {
@@ -280,22 +531,49 @@
 }
 
 .stage-run-status {
-  font: 500 clamp(18px, 2.2vw, 30px) var(--hand);
+  display: flex;
+  align-items: center;
+  gap: 16px;
   min-height: clamp(42px, 6dvh, 64px);
+  font: 500 clamp(18px, 2.2vw, 30px)/1.15 var(--hand);
 }
 
 .stage-run-position {
   font: 600 clamp(28px, 3.4vw, 50px)/1 var(--read);
 }
 
+.stage-verdict {
+  flex: 1;
+  min-width: 0;
+}
+
+.stage-run[data-counting] .stage-verdict {
+  flex: 1 0 auto;
+}
+
+.stage-run-status small {
+  font: 400 clamp(15px, 1.3vw, 20px)/1.25 var(--read);
+  text-align: end;
+  text-wrap: balance;
+}
+
 .stage-streak {
-  margin-inline-start: auto;
+  text-align: end;
   white-space: nowrap;
+}
+
+.stage-streak small {
+  display: block;
+  color: var(--quiet);
 }
 
 .stage-highway {
   position: relative;
   min-height: 0;
+}
+
+.stage-run[data-rhythm] .stage-highway {
+  touch-action: none;
 }
 
 .stage-highway canvas {
@@ -305,25 +583,82 @@
   height: 100%;
 }
 
-.stage-run .surface {
-  --surface-h: clamp(170px, 30dvh, 320px);
-  grid-row: 5;
+.stage-run[data-paused] .stage-highway canvas {
+  visibility: hidden;
 }
 
-.stage-timeline-actions {
+/* Between the names of the strings and the playhead, where it lies on nothing that is still to come. */
+.stage-count {
   position: absolute;
-  inset: 0;
+  inset: 0 auto 0 50px;
   display: grid;
   place-content: center;
-  gap: 12px;
-  text-align: center;
-  background: color-mix(in srgb, var(--low) 85%, transparent);
-}
-
-.stage-count {
+  width: calc((100% - 51px) * 0.21);
+  pointer-events: none;
   font: 600 clamp(48px, 10dvh, 100px)/1 var(--read);
 }
 
+@container (width < 500px) {
+  .stage-count {
+    inset-inline-start: 29px;
+    width: calc((100% - 30px) * 0.31);
+  }
+}
+
+.stage-pause {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 12px;
+  overflow: auto;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.stage-pause-deeds {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
+.stage-rhythm {
+  grid-row: 6;
+  display: grid;
+  justify-items: center;
+}
+
+.stage-tap {
+  width: min(100%, 420px);
+}
+
+.stage-run .surface {
+  --surface: clamp(170px, 30dvh, 320px);
+  --edge: 0px;
+  --margin: 0px;
+  --nut: 52px;
+  --numbers: 26px;
+  --tap: 48px;
+  background: none;
+  box-shadow: none;
+}
+
+.stage-run .surface-bar {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding-inline: 0;
+}
+
+.stage-run .surface-bar[data-options] {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+.stage-run .surface-bar .chord {
+  justify-content: end;
+}
+
+/* ---------------------------------------------------------------- the result */
 .stage-results {
   gap: clamp(18px, 4dvh, 40px);
 }
@@ -336,8 +671,10 @@
 .stage-results-score {
   display: grid;
   justify-items: center;
-  text-align: center;
   gap: 2px;
+  margin-block-start: auto;
+  text-align: center;
+  text-wrap: balance;
 }
 
 .stage-results-score strong {
@@ -351,144 +688,11 @@
 }
 
 .stage-results-score b {
-  font: 600 clamp(23px, 3.5dvh, 34px) var(--read);
+  font: 600 clamp(23px, 3.5dvh, 34px)/1.2 var(--read);
 }
 
-.stage-results .stage-actions {
-  margin-block-start: auto;
-  padding-block: 0 36px;
-}
-
-.stage-results .stage-actions > .button {
-  flex: 1;
-}
-
-@media (width <= 799px) {
-  .stage-page-header,
-  .stage-run-header {
-    min-height: 56px;
-  }
-
-  .stage-run-header {
-    grid-template-columns: 48px minmax(0, 1fr) auto;
-    gap: 4px 6px;
-    grid-template-areas: "back name pause" ". options .";
-  }
-
-  .stage-run-header .button:first-child { grid-area: back; }
-  .stage-run-name { grid-area: name; }
-  .stage-run-options { grid-area: options; }
-  .stage-run-header .button:last-child { grid-area: pause; }
-  .stage-run-artist,
-  .stage-run-header .stage-button-text {
-    display: none;
-  }
-
-  .stage-run-header .button:first-child,
-  .stage-run-header .button:last-child {
-    width: 48px;
-    justify-content: center;
-  }
-
-  .stage-run-status { gap: 11px; }
-}
-
-@media (height <= 559px) {
-  .stage-run {
-    gap: 5px;
-    grid-template-rows: auto 4px auto minmax(74px, 1fr) auto;
-  }
-
-  .stage-run-header { min-height: 48px; }
-  .stage-run-status { min-height: 30px; }
-  .stage-run .surface { --surface-h: clamp(118px, 38dvh, 160px); }
-}
-
-.stage-run .surface {
-  --surface: var(--surface-h);
-  --edge: 0px;
-  --margin: 0px;
-  --nut: 52px;
-  --numbers: 26px;
-  --tap: 48px;
-  background: none;
-  box-shadow: none;
-}
-
-.stage-run .surface-bar {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  padding-inline: 6px;
-}
-
-.stage-run .surface-bar[data-options] {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-}
-
-.stage-run .surface-bar .chord {
-  justify-content: end;
-}
-
-.stage-rhythm {
-  z-index: 1;
-  padding: 0 6px 6px;
-  justify-self: center;
-  margin-top: -1.25em;
-}
-
-.stage-rhythm .button {
-  min-width: 160px;
-  min-height: 52px;
-}
-
-@media (width <= 799px) {
-  .stage-run .surface { --nut: 36px; }
-}
-
-.stage-edit-row {
-  margin-block: 8px;
-}
-
-.stage-edit-row > label {
-  flex: 1 1 80px;
-}
-
-.stage-edit-row > .button {
-  margin-inline-end: -8px;
-}
-
-.stage-setup .stage-settings {
-  padding-block-end: 16px;
-}
-
-.stage-run:has(.stage-rhythm) .stage-rhythm {
-  grid-row: 6;
-  margin: 0;
-}
-
-.stage-count-overlay {
-  background: color-mix(in srgb, var(--low) 60%, transparent);
-  pointer-events: none;
-}
-
-.stage-pause-icon {
-  display: inline-block;
-  margin-inline-end: 6px;
-  vertical-align: middle;
-  box-sizing: border-box;
-  width: 16px;
-  height: 20px;
-  border-inline: 3px solid currentColor;
-  border-radius: 1px;
-}
-
-.stage-sources summary {
-  min-height: 48px;
-  align-content: center;
-  cursor: pointer;
-}
-
-.stage-player {
-  container-type: inline-size;
+.stage-results-score p {
+  margin-block-start: 8px;
 }
 
 .stage-turn-options {
@@ -499,17 +703,134 @@
   gap: 4px 20px;
 }
 
+.stage-results .stage-actions {
+  margin-block-start: auto;
+  padding-block: 0 36px;
+}
+
+/* Of one width, and never narrower than their words. */
+.stage-results .stage-actions > .button {
+  flex: 1;
+  min-width: max-content;
+}
+
+/* ---------------------------------------------------------------- narrow and low windows */
 @media (width <= 799px) {
-  .stage-pause-icon { margin-inline-end: 0; }
+  .stage-page-header {
+    min-height: 56px;
+  }
+
+  .stage-run-header {
+    grid-template: 'name pause' auto 'options options' auto / minmax(0, 1fr) auto;
+    gap: 0 6px;
+    min-height: 56px;
+  }
+
+  .stage-run-artist,
+  .stage-pause-button .button-label {
+    display: none;
+  }
+
+  .stage-run-status {
+    gap: 11px;
+  }
+
+  /* The lanes are only read, but the neck has to be hit with a finger. */
+  .stage-run .surface {
+    --surface: clamp(170px, 38dvh, 420px);
+    --nut: 36px;
+  }
+}
+
+@media (width <= 639px) and (height <= 719px) {
+  .stage-pause {
+    gap: 8px;
+  }
+
+  .stage-run[data-paused] .surface {
+    --surface: 200px;
+  }
 }
 
 @media (width >= 640px) and (height <= 559px) {
+  /* Lanes and neck get the room: the name is read out, and the rest stands in one line. */
+  .stage-run {
+    grid-template:
+      'progress progress' 4px
+      'status header' auto
+      'lanes lanes' minmax(74px, 1fr)
+      'neck neck' auto
+      / minmax(0, 1fr) auto;
+    gap: 4px 16px;
+  }
+
+  .stage-run[data-rhythm] {
+    grid-template-areas:
+      'progress progress'
+      'status header'
+      'lanes tap'
+      'neck neck';
+  }
+
+  .stage-run > .stage-progress { grid-area: progress; }
+  .stage-run-status { grid-area: status; min-height: 48px; }
+  .stage-highway { grid-area: lanes; }
+  .stage-rhythm { grid-area: tap; align-content: center; }
+
+  .stage-run-header {
+    grid-area: header;
+    grid-template: 'options pause' auto / auto auto;
+    min-height: 48px;
+  }
+
+  .stage-run-name {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .stage-run .surface {
+    --surface: calc((100dvh - 76px) * 0.56);
+    grid-area: neck;
+  }
+
+  .stage-run:not([data-paused]) .surface-bar {
+    display: none;
+  }
+
+  .stage-run[data-paused] .surface {
+    --surface: calc(100dvh - 176px);
+  }
+
+  .stage-run:has(.stage-pause .problem) .surface {
+    --surface: calc(100dvh - 206px);
+  }
+
+  .stage-pause {
+    flex-flow: wrap;
+    align-content: safe center;
+    gap: 8px 24px;
+  }
+
+  .stage-pause-deeds {
+    display: flex;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+
+  .stage-foot {
+    padding-block: 0 10px;
+  }
+
+  .stage-foot .button {
+    min-height: 48px;
+  }
+
   .stage-results {
     display: grid;
     grid-template:
-      "back score" auto
-      "title score" 1fr
-      "retry actions" auto
+      'back score' auto
+      'title score' 1fr
+      'retry actions' auto
       / 1fr 1fr;
     align-items: center;
     gap: 8px 32px;
@@ -518,8 +839,8 @@
   }
 
   .stage-results .stage-page-header { grid-area: back; }
-  .stage-results-title { grid-area: title; }
-  .stage-results-score { grid-area: score; }
-  .stage-turn-options { grid-area: retry; }
+  .stage-results .stage-results-title { grid-area: title; }
+  .stage-results-score { grid-area: score; margin-block-start: 0; }
+  .stage-turn-options { grid-area: retry; justify-content: start; margin-inline-start: -12px; }
   .stage-results .stage-actions { grid-area: actions; padding-block: 0; }
 }

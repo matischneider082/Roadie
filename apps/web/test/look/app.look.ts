@@ -104,7 +104,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate(`Boolean(document.querySelector('input[accept*=".mp3"][accept*=".wav"]'))`)).toBe(true);
     expect(await page.evaluate(`Array.from(document.querySelectorAll('.stage-source-list > .row')).every(
       (row) => row.getBoundingClientRect().height >= 48)`)).toBe(true);
-    await page.press('Current song');
+    await page.tap('[aria-labelledby=stage-ready] .row');
     await page.until('document.querySelector(".stage-setup")');
     await page.evaluate('document.querySelector(".stage-settings [type=submit]")?.scrollIntoView({ block: "center" })');
     await page.press('Start playing');
@@ -117,7 +117,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.press('Pause');
     await page.press('Finish this run');
     await page.until('document.querySelector(".stage-results-score")');
-    await page.press('Next song');
+    await page.press('Songs');
     await page.press('Back to Song menu');
     await page.until('document.querySelector(".song-play-entry")');
     expect(await page.evaluate('JSON.stringify(studio.view.project)')).toBe(before);
@@ -201,16 +201,27 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.tap('[aria-labelledby=stage-hits] .row:first-child');
     await loadExercise();
     await page.until('document.querySelector(".stage-sources [role=alert]")');
-    expect(await page.text('.stage-sources [role=alert]')).toContain('Choose your own copy of Blinding Lights');
+    expect(await page.text('.stage-sources [role=alert]')).toContain('Is it your copy of Blinding Lights?');
     expect(await page.has('.stage-setup')).toBe(false);
 
-    await page.tap('[aria-labelledby=stage-your-music] .row:nth-child(2)');
+    await page.tap('[aria-labelledby=stage-your-music] .row');
     await loadExercise();
     await page.until('document.querySelector("#stage-song")');
     expect(await page.text('#stage-song')).toBe('One note exercise');
+    await page.evaluate(`(() => {
+      const { start } = AudioBufferSourceNode.prototype;
+      AudioBufferSourceNode.prototype.start = function (when, ...rest) { window.startsAt = when; return start.call(this, when, ...rest); };
+    })()`);
     await page.press('Start playing');
     await page.until('document.querySelector(".stage-run")');
+    // Only what was played can be a best. The one note comes after two seconds of count-in.
+    await page.evaluate(`(async () => {
+      while (studio.practice.time() < startsAt + 2) await new Promise((done) => setTimeout(done, 4));
+      studio.touchOn(9, 64, 100);
+      setTimeout(() => studio.touchOff(9), 60);
+    })()`);
     await page.until('document.querySelector(".stage-results-score")', 15_000);
+    expect(await page.text('.stage-results-score strong')).toBe('100%');
     expect(await page.text('.stage-results-score small')).toBe('Best run so far');
     const best = await page.evaluate(`Object.keys(localStorage).filter((key) => key.includes('roadie.play-song.v1/best/')).length`);
     expect(best).toBe(1);

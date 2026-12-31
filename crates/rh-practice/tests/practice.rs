@@ -304,7 +304,10 @@ fn judges_strummed_chords_by_pitch_and_time_with_one_hit_per_key() {
     );
     judge.hit(3.074, 64);
     let p = judge.advance(3.074);
-    assert_eq!((p.hits, p.streak, p.feedback.as_str()), (3, 0, "Try again"));
+    assert_eq!(
+        (p.hits, p.streak, p.feedback.as_str()),
+        (3, 0, "Extra note")
+    );
     judge.hit(4.0, 76);
     let p = judge.advance(4.0);
     assert_eq!(
@@ -343,6 +346,171 @@ fn rhythm_accepts_any_pitch_but_rejects_invalid_input_and_late_hits() {
     judge.hit(4.2, 127);
     let p = judge.advance(4.2);
     assert_eq!((p.hits, p.total, p.feedback.as_str()), (1, 2, "Off beat"));
+}
+
+#[test]
+fn a_run_that_stops_early_counts_only_the_notes_that_were_due() {
+    let events: Vec<(f64, &[u8])> = (0..10).map(|i| (3.0 + f64::from(i), &[60][..])).collect();
+    let mut judge = Judge::new(timing_chart(1, &events));
+    assert_eq!(judge.advance(2.5).accuracy, 0);
+    judge.hit(3.0, 60);
+    judge.hit(4.0, 60);
+    let p = judge.advance(4.9);
+    assert_eq!((p.accuracy, p.hits, p.total), (100, 2, 10));
+    // One goes by, and the next has not come yet.
+    let p = judge.advance(5.9);
+    assert_eq!((p.accuracy, p.hits, p.total), (67, 2, 10));
+    judge.hit(5.95, 62);
+    assert_eq!(judge.advance(5.96).accuracy, 50);
+}
+
+#[test]
+fn the_weakest_bars_are_known_before_the_end() {
+    let mut judge = Judge::new(timing_chart(
+        1,
+        &[(3.0, &[60]), (10.5, &[62]), (14.0, &[64])],
+    ));
+    judge.hit(3.0, 60);
+    assert_eq!(judge.advance(9.0).weak, 5);
+    assert_eq!(judge.advance(11.5).weak, 9);
+}
+
+#[test]
+fn the_right_note_a_little_beside_its_time_is_no_wrong_note() {
+    let mut judge = Judge::new(timing_chart(1, &[(3.0, &[60]), (4.0, &[62]), (6.0, &[64])]));
+    judge.hit(3.0, 60);
+    judge.hit(3.8, 62);
+    let p = judge.advance(3.8);
+    assert_eq!(
+        (p.streak, p.accuracy, p.feedback.as_str()),
+        (1, 100, "Right note, too early")
+    );
+    // It can still be played in time.
+    judge.hit(4.01, 62);
+    let p = judge.advance(4.02);
+    assert_eq!((p.hits, p.streak, p.feedback.as_str()), (2, 2, "In time"));
+
+    // It is one mistake, not two, and what helps stays to be read.
+    judge.hit(5.75, 64);
+    assert_eq!(judge.advance(5.8).feedback, "Right note, too early");
+    let p = judge.advance(6.32);
+    assert_eq!((p.hits, p.streak, p.accuracy), (2, 0, 67));
+    assert_eq!(p.feedback, "Right note, too early");
+}
+
+#[test]
+fn the_right_note_too_late_says_so_once() {
+    let mut judge = Judge::new(timing_chart(1, &[(3.0, &[60]), (5.0, &[62])]));
+    judge.hit(3.2, 60);
+    let p = judge.advance(3.2);
+    assert_eq!(
+        (p.hits, p.streak, p.accuracy, p.feedback.as_str()),
+        (0, 0, 0, "Right note, too late")
+    );
+    judge.hit(5.0, 62);
+    assert_eq!(judge.advance(5.0).accuracy, 50);
+    judge.hit(5.2, 62);
+    assert_eq!(judge.advance(5.2).accuracy, 33);
+}
+
+#[test]
+fn hammering_the_next_note_is_not_free() {
+    let mut judge = Judge::new(timing_chart(1, &[(3.0, &[60]), (4.0, &[62])]));
+    judge.hit(3.0, 60);
+    for i in 0..3 {
+        judge.hit(3.72 + f64::from(i) * 0.05, 62);
+    }
+    judge.hit(4.0, 62);
+    let p = judge.advance(4.0);
+    assert_eq!((p.hits, p.accuracy), (2, 50));
+}
+
+#[test]
+fn a_wrong_note_names_the_one_that_was_due() {
+    let mut judge = Judge::new(timing_chart(3, &[(3.0, &[44]), (6.0, &[60, 64, 67])]));
+    judge.hit(3.0, 45);
+    assert_eq!(judge.advance(3.0).feedback, "Wrong note, G#2 was due");
+    judge.hit(4.5, 45);
+    assert_eq!(judge.advance(4.5).feedback, "Extra note");
+    // Of a chord, the one next to it that is still missing.
+    judge.hit(6.0, 64);
+    judge.hit(6.0, 65);
+    assert_eq!(judge.advance(6.0).feedback, "Wrong note, G4 was due");
+}
+
+#[test]
+fn a_pause_costs_no_note() {
+    // Beats of half a second from 2.0, and a note on every one from 3.0.
+    let events: Vec<(f64, &[u8])> = (0..8)
+        .map(|i| (3.0 + f64::from(i) * 0.5, &[60][..]))
+        .collect();
+    let mut judge = Judge::new(timing_chart(1, &events));
+    judge.hit(3.0, 60);
+    judge.hit(3.5, 60);
+    let paused = judge.advance(3.7);
+    assert_eq!((paused.hits, paused.streak), (2, 2));
+
+    // The music goes on from the beat before the pause, after a bar of count-in.
+    let from = judge.resume(4);
+    near(from, 3.5);
+    assert_eq!(judge.advance(from - 2.0).feedback, "");
+    // Finding one's place again costs nothing, neither in the count-in nor over what is done.
+    judge.hit(2.2, 71);
+    judge.hit(3.5, 60);
+    let p = judge.advance(3.6);
+    assert_eq!((p.hits, p.streak, p.accuracy), (2, 2, 100));
+    judge.hit(4.0, 60);
+    let p = judge.advance(4.0);
+    assert_eq!((p.hits, p.streak, p.accuracy), (3, 3, 100));
+    // From where the pause was, wrong notes count again.
+    judge.hit(4.2, 71);
+    assert_eq!(judge.advance(4.2).streak, 0);
+}
+
+#[test]
+fn a_run_takes_up_again_before_the_first_note_that_is_still_open() {
+    let mut judge = Judge::new(timing_chart(
+        1,
+        &[(3.0, &[60]), (3.98, &[62]), (6.0, &[64])],
+    ));
+    judge.hit(3.0, 60);
+    // Just past the beat at 4.0, with the note before it still to be played.
+    judge.advance(4.02);
+    near(judge.resume(4), 3.5);
+    judge.hit(3.98, 62);
+    assert_eq!(judge.advance(4.0).streak, 2);
+    // A second pause in the count-in leads to the same place.
+    judge.advance(5.1);
+    near(judge.resume(4), 5.0);
+    judge.advance(3.4);
+    near(judge.resume(4), 5.0);
+}
+
+#[test]
+fn a_pause_in_the_first_count_in_starts_it_again() {
+    let mut judge = Judge::new(timing_chart(1, &[(2.0, &[60])]));
+    judge.advance(1.2);
+    near(judge.resume(4), 0.0);
+    judge.hit(2.0, 60);
+    assert_eq!(judge.advance(2.0).accuracy, 100);
+    assert!(Judge::new(timing_chart(1, &[(2.0, &[60])]))
+        .resume(0)
+        .is_finite());
+}
+
+#[test]
+fn files_that_cannot_be_read_say_what_to_do() {
+    let broken = Song::open("Broken.mid", b"MThd, or so it says")
+        .err()
+        .unwrap();
+    assert_eq!(broken, "Roadie cannot read this MIDI file. Export it again as a standard MIDI file, or try another one.");
+    let empty = Song::from_project(&Session::new().view().project)
+        .err()
+        .unwrap();
+    assert_eq!(
+        empty,
+        "This song has no notes yet. Record something first, or choose another song."
+    );
 }
 
 #[test]
