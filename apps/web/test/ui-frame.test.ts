@@ -434,14 +434,13 @@ describe('workspace layout dialog and workstation frame styles', () => {
     // Console dividers and bottom-docked seam remain isolated from phone and Create.
     expect(css).toContain('.app[data-transport-bottom]:not([data-create]):not([data-phone]) .top-bar');
     expect(css).toContain('.app:not([data-create]):not([data-phone]) .top-bar > :is(.transport, .position, .toggles:not(:empty), .master)::before');
-    expect(css).toContain('.second-row:has(.layout-button):has(.view-line:not(:empty)) > .line-end::before');
-    // Narrow desktop/tablet (800–1179 px) keeps scroll padding, fine-pointer scrollbar, social Session elevation, and inline edge fade.
+    expect(css).toContain('.second-row:has(.view-line:not(:empty)) > .line-end::before');
+    // Narrow desktop/tablet (800–1179 px) keeps scroll padding, fine-pointer scrollbar, and inline edge fade.
     expect(css).toContain('@media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px)');
     expect(css).toContain('scroll-padding-inline: var(--edge) var(--margin);');
     expect(css).toContain('scrollbar-width: thin;');
     expect(css).toContain('animation-timeline: scroll(self inline);');
     expect(css).toContain('.top-bar:not(.mobile-top-bar):not([data-recording])');
-    expect(css).toContain('.second-row .session-button');
     expect(css).toContain('.second-row .people');
     // Short-tablet Play rules keep macro columns >= 336 px total, wrap all 9 sound categories cleanly without clipping, and compress patch header.
     const playCss = readFileSync(join(import.meta.dirname, '../src/ui/play/play.css'), 'utf8');

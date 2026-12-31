@@ -367,59 +367,20 @@
     color: var(--ivory);
   }
 }
-/* Keep primary destination tabs crisp with tighter optical tracking and subtle active ground. */
+/* Keep primary destination tabs crisp with tighter optical tracking. */
 .second-row > .chooser.large button {
   letter-spacing: -0.01em;
-}
-.second-row > .chooser.large button[aria-checked='true'] {
-  background: color-mix(in srgb, var(--touch) 40%, transparent);
-}
-/* Give active view sub-controls (such as Sounds | Pedalboard) a subtle recessed mode bay. */
-.second-row > .view-line > .chooser {
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--chassis-well) 46%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hair) 52%, transparent);
-}
-/* Keep workspace utilities subordinate to the active destination until hovered or opened. */
-.second-row > :is(.showroom-trigger, .layout-button) {
-  color: var(--choice);
 }
 .second-row > .layout-button[aria-expanded='true'] {
   background-color: color-mix(in srgb, var(--touch) 76%, transparent);
   color: var(--ivory);
 }
-/* Give the social-jam Session trigger equal discoverability and purposeful studio-teal color beside DAW views. */
-.second-row .session-button {
-  background: color-mix(in srgb, var(--ai-signal) 12%, var(--body));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-signal) 42%, var(--hair));
-  color: var(--ivory);
-}
-.second-row .session-button > .icon {
-  color: var(--ai-signal);
-}
-.second-row .session-button[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--ai-signal) 22%, var(--touch));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-signal) 64%, var(--hair));
-}
-@media (hover: hover) {
-  .second-row .session-button:enabled:hover {
-    background: color-mix(in srgb, var(--ai-signal) 18%, var(--touch));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-signal) 58%, var(--hair));
-  }
-}
-/* Frame the live-jam room roster so active collaborative sessions stand out beside the views. */
+/* The people of a session: their rings are colour enough. People.tsx measures the room that they have. */
 .second-row .people {
-  background: color-mix(in srgb, var(--ai-signal) 10%, var(--body));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-signal) 36%, var(--hair));
+  width: fit-content;
+  max-width: 100%;
 }
-/* Give active desktop view tabs a subtle warm-amber undertone paired with their 2 px ivory rule. */
-.second-row > .chooser.large button[aria-checked='true']::after {
-  border-color: color-mix(in srgb, var(--lamp) 42%, var(--ivory));
-}
-/* A word there stands below "Cycle". */
 .view-line {
-  position: absolute;
-  left: calc(var(--column) + 16px);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -453,7 +414,7 @@
   content: '';
 }
 /* Separate active view sub-controls (such as Sounds | Pedalboard) from right-rail tools. */
-.second-row:has(.layout-button):has(.view-line:not(:empty)) > .line-end::before {
+.second-row:has(.view-line:not(:empty)) > .line-end::before {
   position: absolute;
   top: 50%;
   left: -12px;
@@ -464,13 +425,14 @@
   pointer-events: none;
   content: '';
 }
-/* Notices and the people have the room left between Showroom and the view controls. */
+/* Notices and the people have the room left between Layout and the view controls. */
 .second-row > .notice-place {
-  flex: 0 1 calc(var(--column) - var(--edge) - 436px);
+  flex: 1 1 0;
   min-width: 0;
 }
-.notice-place > * {
-  width: 100%;
+/* The people keep clear of where a finger meets the last view. */
+.second-row > .chooser + .notice-place {
+  margin-left: 8px;
 }
 
 /* ---------------------------------------------------------------- visible focus on frame chrome */
@@ -561,17 +523,6 @@
   .second-row > .chooser.large,
   .second-row > .chooser.large button {
     --pad: 9px;
-  }
-}
-@media (min-width: 1400px) and (max-width: 1599px) {
-  .second-row > .showroom-trigger {
-    width: var(--tap);
-    min-width: var(--tap);
-    padding: 0;
-    justify-content: center;
-  }
-  .second-row > .showroom-trigger .button-label {
-    display: none;
   }
 }
 
@@ -1079,28 +1030,11 @@
   .second-row > .showroom-trigger::before {
     left: -6px;
   }
-  .second-row:has(.layout-button):has(.view-line:not(:empty)) > .line-end::before {
+  .second-row:has(.view-line:not(:empty)) > .line-end::before {
     left: -6px;
   }
   .view-line {
-    left: calc(100vw - 578px);
     gap: 4px;
-  }
-  /* Collapse Showroom to an icon below 1400 px so inline notices stay two lines tall and clear Capture. */
-  .second-row > .showroom-trigger {
-    width: var(--tap);
-    min-width: var(--tap);
-    padding: 0;
-    margin-left: 8px;
-    justify-content: center;
-  }
-  .second-row > .showroom-trigger .button-label {
-    display: none;
-  }
-  /* From Showroom to the first word of the line that a view has here. */
-  .second-row > .notice-place {
-    flex-basis: calc(100vw - 578px - 328px);
-    margin-left: 0;
   }
   .second-row > .layout-button {
     margin: 0 -8px;
@@ -1234,11 +1168,6 @@
     margin: 0;
     padding: 0 8px;
   }
-  .view-line {
-    position: static;
-    left: auto;
-    gap: 4px;
-  }
   .view-line .chooser.normal,
   .view-line .chooser.normal button {
     --pad: 9px;
@@ -1260,11 +1189,6 @@
   }
   .second-row .line-end > .guitar-state span {
     white-space: nowrap;
-  }
-  .second-row > .notice-place {
-    flex: 1 1 0;
-    min-width: 0;
-    margin-left: 0;
   }
   /* Give pointer/mouse users a restrained slim horizontal scrollbar when either bar overflows. */
   @media (hover: hover) and (pointer: fine) {
@@ -1375,6 +1299,8 @@
   }
   .second-row > .showroom-trigger {
     margin-left: 4px;
+    padding: 0 6px;
+    font-size: 16px;
   }
   .second-row > .layout-button {
     gap: 4px;
@@ -1461,19 +1387,17 @@
   }
 }
 
-/* Let the notices take only the space left by Showroom, Layout and the current view's controls. */
-.second-row:has(.layout-button) > .view-line {
-  position: static;
-}
-.second-row:has(.layout-button) > .view-line > .chooser {
+.second-row > .view-line > .chooser {
   margin-inline: 0;
 }
-.second-row:has(.layout-button) > .notice-place {
-  flex: 1 1 0;
-}
+/* Where there is no room for both, the word stays and its glyph goes. */
 @media (max-width: 1399px) {
+  .second-row:has(.layout-button) > .button > .icon,
   .second-row:has(.layout-button) .line-end > .button > .icon {
     display: none;
+  }
+  .second-row:has(.layout-button) .line-end > .button[data-here]::after {
+    left: var(--pad);
   }
   .second-row:has(.layout-button) .line-end > .guitar-state {
     max-width: 150px;

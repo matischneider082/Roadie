@@ -1037,7 +1037,8 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       const names = ['Ana', 'Bartholomew', 'Chioma', 'Dee', 'Emil', 'Fatou', 'Gustav'];
       const guests = names.map((name, i) => ({ ...host.me, id: i + 2, name }));
       host.say({ type: 'players', players: [host.host, ...guests], settings: { rights: 'play', everyoneTransport: false, timing: 'auto' } });
-      await page.until('document.querySelector(".people-more")');
+      // All eight, those the strip only counts among them.
+      await page.until('document.querySelectorAll(".person").length + Number(document.querySelector(".people-more")?.textContent ?? 0) === 8');
       expect(await faults()).toEqual([]);
       await showView(page, 'arrange');
       await page.until('document.querySelector(".track")');

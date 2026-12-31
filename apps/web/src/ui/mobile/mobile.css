@@ -159,9 +159,6 @@
 .mobile-nav > .chooser.large button {
   --pad: 11px;
 }
-.mobile-nav > .chooser.large button[aria-checked='true']::after {
-  border-color: color-mix(in srgb, var(--lamp) 48%, var(--ivory));
-}
 
 /* ---------------------------------------------------------------- the foot: three switches on the signal line */
 .pedal-foot {

@@ -31,6 +31,7 @@ export function SecondRow() {
   const tuning = useView((view) => view.tuner);
   const asking = askPanel.use();
   const hasNeck = neckIsShown.use() > 0;
+  const isListener = jam?.rights === 'listen';
   return (
     <div className="second-row">
       <Chooser<ViewName | ''>
@@ -65,7 +66,7 @@ export function SecondRow() {
         {/* Normally both stand beside a neck, and they are shown once. */}
         {!hasNeck && <Chord />}
         {!hasNeck && <GuitarState />}
-        {!isWithoutInputs(jam) && (
+        {!isWithoutInputs(jam) && !isListener && (
           <Button
             icon="tuningFork"
             className="tuner-button"

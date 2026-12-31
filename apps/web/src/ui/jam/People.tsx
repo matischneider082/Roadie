@@ -138,6 +138,8 @@ function useRoom(line: { readonly current: HTMLElement | null }, key: string): R
   const [room, setRoom] = useState<Room>({ named: Infinity, shown: Infinity });
   useLayoutEffect(() => {
     const element = line.current!;
+    // In the second line of the frame it is only as wide as its people, and could never find out that there is more room.
+    const place = element.closest('.notice-place') ?? element;
     const texts = [...element.querySelectorAll<HTMLElement>('.person-text')];
     const measure = () => {
       const { paddingLeft, paddingRight } = getComputedStyle(element);
@@ -145,13 +147,13 @@ function useRoom(line: { readonly current: HTMLElement | null }, key: string): R
         // The width of what is cut off counts too. It is a whole number, and the letters may be half a pixel wider.
         Math.min(parseFloat(getComputedStyle(text).maxWidth), 1 + Math.max(...[...text.children].map((one) => one.scrollWidth))),
       );
-      const next = roomFor(element.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight), words);
+      const next = roomFor(place.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight), words);
       setRoom((before) => (before.named === next.named && before.shown === next.shown ? before : next));
     };
     measure();
     // The words change their width when the letters arrive.
     const resized = new ResizeObserver(measure);
-    for (const one of [element, ...texts]) resized.observe(one);
+    for (const one of [place, ...texts]) resized.observe(one);
     return () => resized.disconnect();
   }, [line, key]);
   return room;

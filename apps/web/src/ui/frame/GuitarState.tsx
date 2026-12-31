@@ -34,6 +34,8 @@ export function GuitarState({ inFull }: GuitarStateProps) {
   const isOpen = sheet.use() === 'guitar';
   const { text, kind } = guitarStatus(link, mode === 'unknown' ? null : mode);
   const words = (inFull && withoutGuitar(link.state)) || text;
+  // Whoever only listens plays nothing here, so nothing is missing either.
+  if (jam?.rights === 'listen') return null;
   // There is nothing to open.
   if (isWithoutInputs(jam)) return inFull ? <p className="guitar-state">{words}</p> : null;
   return (
