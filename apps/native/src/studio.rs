@@ -184,6 +184,10 @@ struct Disk {
     saving: u32,
     /// What the clerk answered when the window was closed already, for the next start.
     unsaid: Vec<String>,
+    /// The revision of this song when another one was asked for. The player may lose that much and no more.
+    given_up: Option<u32>,
+    /// A song that was read, but this one had changed by then. See [`Studio::take_late_song`].
+    late_song: Option<PathBuf>,
     recent: Vec<RecentSong>,
     settings: Settings,
     /// As last written.
@@ -771,6 +775,7 @@ impl Studio {
     /// Ask which song to open.
     pub fn open(&mut self) {
         if self.disk.dialog_free() {
+            self.disk.given_up = Some(self.session.view().revision);
             let folder = self.disk.song_folder();
             self.disk.clerk.ask_open(self.disk.dialog.clone(), &folder);
         }
@@ -778,7 +783,14 @@ impl Studio {
 
     /// Open a song without asking, for example from [`Studio::recent_songs`].
     pub fn open_path(&mut self, path: &Path) {
+        self.disk.given_up = Some(self.session.view().revision);
         self.disk.clerk.read_song(path.into());
+    }
+
+    /// The song that did not open because the player went on with this one while it was being read. Ask about the
+    /// changes, and then for that song once more. Returned once.
+    pub fn take_late_song(&mut self) -> Option<PathBuf> {
+        self.disk.late_song.take()
     }
 
     /// Songs worth offering, latest first. Kept up to date after saving and opening; call
@@ -930,7 +942,17 @@ impl Studio {
         match reply {
             Reply::Opened { path, text, seen } => {
                 self.disk.dialog_open = false;
-                self.load(path, text, seen);
+                let view = self.session.view();
+                // During a recording the core refuses, and says why.
+                let may_go = view.recording.is_some()
+                    || self.disk.given_up == Some(view.revision)
+                    || !self.has_unsaved_changes();
+                if may_go {
+                    self.load(path, text, seen);
+                } else {
+                    self.disk.late_song = Some(path);
+                    self.ctx.request_repaint();
+                }
             }
             Reply::SaveTo(path) => {
                 self.disk.dialog_open = false;
@@ -1338,6 +1360,8 @@ impl Disk {
             clean: None,
             saving: 0,
             unsaid: Vec::new(),
+            given_up: None,
+            late_song: None,
             recent: Vec::new(),
             settings_on_disk: settings.clone(),
             settings_writable,

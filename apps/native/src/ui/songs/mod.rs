@@ -104,6 +104,9 @@ impl Songs {
                 self.finish_name(studio);
             }
         }
+        if self.question.is_none() && self.after_saving.is_none() {
+            self.question = studio.take_late_song().map(Next::Open);
+        }
         if let Some(next) = self.question.clone() {
             close |= self.ask(ctx, studio, next);
         } else if !self.later && !open && self.after_saving.is_none() {

@@ -866,6 +866,43 @@ fn starting_with_a_song_file_asks_about_the_last_song() {
     assert!(!s.studio().has_unsaved_changes());
 }
 
+/// Reading the other one can take a while, and until it is there the player goes on with this one.
+#[test]
+fn a_change_made_while_another_song_is_read_is_asked_about() {
+    let mut s = Stage::new("change meanwhile");
+    let name = "Mine".to_string();
+    s.studio().dispatch(Action::RenameProject { name });
+    s.studio().save();
+    s.until("the save", |s| !s.has_unsaved_changes());
+    let theirs = put_song(&s.folder.join("songs"), "Theirs");
+    s.ui.songs.ask_to_open(theirs);
+    // Nothing is unsaved, so it is asked for at once. What comes of it is heard before the next picture.
+    s.rest(1);
+    s.studio().dispatch(Action::SetTempo { bpm: 91.0 });
+    let wait_for_the_question = |s: &mut Stage| {
+        for _ in 0..500 {
+            if s.has(SAVE_FIRST) || open_song(s) == "Theirs" {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(4));
+            s.rest(1);
+        }
+        assert_eq!(open_song(s), "Mine");
+        s.rest(20);
+        assert!(s.has(SAVE_FIRST), "{:?}", s.controls);
+    };
+    wait_for_the_question(&mut s);
+    // It is read once more, and once more there is a change.
+    let answer = s.find(Role::Button, "Don't save").center();
+    s.press(1, answer);
+    s.lift(1, answer);
+    s.studio().dispatch(Action::SetTempo { bpm: 92.0 });
+    wait_for_the_question(&mut s);
+    s.tap(Role::Button, "Don't save");
+    s.until("theirs", |s| s.view().project.name == "Theirs");
+    assert!(!s.studio().has_unsaved_changes());
+}
+
 #[test]
 fn a_file_that_is_no_song_does_not_cost_the_last_song() {
     let mut s = Stage::new("start with junk");
