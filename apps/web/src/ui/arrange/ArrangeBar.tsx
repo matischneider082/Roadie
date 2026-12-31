@@ -3,6 +3,7 @@
  * view below 1180 px there is room for one of the two, so adding and zooming step aside. A new section always does,
  * and M is the way to one while something is selected.
  */
+import { useEffect, useRef, type RefObject } from 'react';
 import { MAX_TRACKS } from '../../core/music';
 import type { SectionSpan } from '../../core/model';
 import { useJam, useStudio, useView } from '../../core/react';
@@ -21,6 +22,7 @@ import {
   SectionBar,
   SelectAction,
   useCells,
+  type Cell,
 } from './ActionBar';
 import { clipName, findRegions, findSection, namedSections, samePlaces, type Place } from './commands';
 import { useIsCompact, useIsNarrow, useIsTiny } from './room';
@@ -46,8 +48,10 @@ export function ArrangeBar({ onEdit, onRenameSection, ...rest }: Props) {
   const span = useView((view) => findSection(view, section));
   const [place] = places;
   const isFixed = place !== undefined && jam !== null && !jam.granted.track(place.track.id);
+  const line = useRef<HTMLDivElement>(null);
+  useKeptFocus(line);
   return (
-    <div className="arrange-bar">
+    <div className="arrange-bar" ref={line}>
       {!isCompact && <AddButtons {...rest} />}
       {span ? (
         <SectionBar span={span} onRename={(button) => onRenameSection(span.id, button)} onMade={onMade} />
@@ -63,6 +67,48 @@ export function ArrangeBar({ onEdit, onRenameSection, ...rest }: Props) {
       <Said places={places} span={span} />
     </div>
   );
+}
+
+const PLACES: readonly Cell[] = ['edit', 'copy', 'paste', 'duplicate', 'select', 'more', 'delete'];
+const placeOf = (element: Element): number =>
+  PLACES.indexOf(element.closest<HTMLElement>('.action')?.style.gridRowStart as Cell);
+
+/** Where the focus goes from a button that is gone: to the same place, or the nearest one before it. */
+function nextTo(gone: Element, line: HTMLElement): HTMLElement | null | undefined {
+  const buttons = [...line.querySelectorAll<HTMLElement>('.action-bar button:enabled')].filter((one) => one.getClientRects().length > 0);
+  const place = placeOf(gone);
+  const near = buttons.findLast((one) => placeOf(one) >= 0 && placeOf(one) <= place);
+  // A guest may be offered nothing at all.
+  return near ?? buttons[0] ?? line.parentElement?.querySelector<HTMLElement>('.lanes');
+}
+
+/**
+ * Delete, Paste and "+ Section" change what stands in the line, and are gone themselves. Without this the focus would be
+ * nowhere then, and the next Tab would begin at the top of the page.
+ */
+function useKeptFocus(line: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const element = line.current!;
+    let last: HTMLElement | null = null;
+    const look = ({ type, target }: Event) => {
+      const at = target as HTMLElement;
+      if (!element.contains(at)) {
+        // What a button opens gives the focus back to it.
+        if (!at.closest?.('.popover')) last = null;
+      } else if (type === 'focusin') last = at;
+    };
+    const observer = new MutationObserver(() => {
+      if (!last || last.isConnected || document.activeElement !== document.body) return;
+      nextTo(last, element)?.focus({ preventScroll: true });
+    });
+    observer.observe(element, { childList: true, subtree: true });
+    // The timeline takes the focus away without giving it to anything.
+    for (const type of ['focusin', 'pointerdown']) document.addEventListener(type, look, { capture: true });
+    return () => {
+      observer.disconnect();
+      for (const type of ['focusin', 'pointerdown']) document.removeEventListener(type, look, { capture: true });
+    };
+  }, [line]);
 }
 
 const ZOOM = 1.5;

@@ -1523,6 +1523,47 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await press('c')).toEqual([true, 2]);
     });
 
+    it.each<[string, [number, number]]>([['wide', SMALL], ['narrow', [390, 844]]])('keeps the place of the keyboard when the line changes, in a %s view', async (_, size) => {
+      await startFull(size);
+      const isWide = size === SMALL;
+      const focus = () => page.evaluate<string>(`(() => { const e = document.activeElement; return e === document.body ? 'lost' : e.ariaLabel ?? e.innerText.trim(); })()`);
+      const press = async (words: string, where = '.arrange-bar') => {
+        await page.evaluate(`[...document.querySelectorAll('${where} button')].find((e) => isThere(e) && [e.ariaLabel, e.querySelector('b')?.innerText, e.innerText.trim()].includes(${JSON.stringify(words)})).focus()`);
+        await page.key('Enter');
+      };
+      await page.key('Tab');
+      await press('Chorus, bars 13 to 20', '.section-row');
+      await press('Copy');
+      expect(await focus()).toBe('Copy');
+      await press(DELETE);
+      expect(await page.text('.arrange-said')).toBe('Nothing selected');
+      // On a phone something else can be done at that place.
+      expect(await focus()).toBe(isWide ? 'Select' : 'Zoom in');
+      await press('Paste at bar 13');
+      expect(await page.text('.arrange-said')).toBe('Section Chorus, bars 13 to 20');
+      expect(await focus()).toBe('Paste at bar 13');
+      await press(DUPLICATE);
+      expect(await focus()).toBe(DUPLICATE);
+      await press('More');
+      await press('Cut', '.menu');
+      expect(await focus()).toBe(isWide ? 'Select' : 'Zoom out');
+
+      await dispatch(page, { type: 'seek', tick: 14 * BAR });
+      if (!isWide) {
+        await press('Add');
+        await press('Section', '.menu');
+      } else await press('Section');
+      expect(await page.text('.section-panel h3')).toBe('New section at bar 15');
+      await press('Bridge', '.section-panel');
+      expect(await page.text('.arrange-said')).toBe('Section Bridge, bars 15 to 20');
+      expect(await focus()).toBe('Rename');
+      // What a finger or the mouse has left stays left.
+      const [left, top, right] = await boxOf(page, '.lanes');
+      await page.click(right - 8, top + 76 + 40);
+      expect(left).toBeLessThan(right);
+      expect(await focus()).toBe('lost');
+    });
+
     const WAYS: [how: string, size: [number, number], drums: string][] = [
       ['a finger', [390, 844], 'as they are'], ['a mouse', SMALL, 'as they are'],
       ['a finger', [390, 844], 'in one block through the whole song'], ['a mouse', SMALL, 'in one block through the whole song'],
