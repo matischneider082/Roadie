@@ -493,8 +493,9 @@
   /* How fast on the left, how it is counted and heard on the right. The footswitches stay free beside it. */
   .popover.tempo-editor {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 24px;
+    /* All of a number, such as 128.3, on the smallest phone too. */
+    grid-template-columns: minmax(212px, 1fr) minmax(0, 1fr);
+    gap: 0 16px;
     width: min(640px, 100vw - 24px - var(--mobile-foot-beside) - var(--safe-right));
   }
   .tempo-editor .time-signature {
@@ -503,6 +504,10 @@
   }
   .tempo-editor .click-settings {
     margin: 0;
+  }
+  .tempo-editor .tap-pad {
+    height: auto;
+    min-height: 80px;
   }
   /* Here the footswitches stand beside a sheet, and the names of the pedals above Roadie. */
   body:has(.app[data-phone] .pedal-foot) .sheet-layer {

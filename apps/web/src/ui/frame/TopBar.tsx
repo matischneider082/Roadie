@@ -1,11 +1,12 @@
 import { isSilent } from '../../core/jam';
-import { useLivePlayer, useJam, useStudio, useView } from '../../core/react';
-import { Button, IconButton } from '../controls';
+import { useJam, useStudio, useView } from '../../core/react';
+import { Button, Caret, IconButton } from '../controls';
 import { MobileTopBar } from '../mobile/MobileTopBar';
 import { useIsPhone } from '../mobile/viewport';
 import { Master } from './Master';
 import { Position } from './Position';
-import { sheet } from './state';
+import { FrameNews, SongHome, useAiApp } from './SongHome';
+import { redo, sheet, undo } from './state';
 import { TempoButton } from './TempoButton';
 import { Transport } from './Transport';
 import { useStatus } from './useStatus';
@@ -19,8 +20,10 @@ export function TopBar() {
 function DesktopTopBar() {
   const recording = useStatus((status) => status.state === 'recording');
   const jam = useJam();
+  const app = useAiApp();
   return (
     <header className="top-bar" data-recording={recording || undefined}>
+      <FrameNews app={app} />
       {jam ? <HostsSong host={jam.host} /> : <SongButton />}
       <Transport />
       <Position />
@@ -37,7 +40,7 @@ function DesktopTopBar() {
 function HostsSong({ host }: { host: string | null }) {
   const name = useView((view) => view.project.name);
   return (
-    <p className="song hosts-song">
+    <p className="song hosts-song" title={name}>
       <b>{name}</b>
       <small>{host ? `${host}'s song` : 'Somebody else\'s song'}</small>
     </p>
@@ -45,22 +48,24 @@ function HostsSong({ host }: { host: string | null }) {
 }
 
 function SongButton() {
-  const live = useLivePlayer();
+  const app = useAiApp();
   const name = useView((view) => view.project.name);
   const isOpen = sheet.use() === 'songs';
-  const connection = live?.status === 'live' ? 'MCP live · ' + live.project.slice(-6)
-    : live?.status === 'lost' ? 'MCP disconnected' : null;
   return (
     <button
       type="button"
       className="song song-button"
+      title={`${name}: open, save and export${app ? `. ${app.sentence}` : ''}`}
       aria-label={`Song: ${name}. Open, save and export.`}
-      aria-description={connection ?? undefined}
+      aria-description={app?.sentence}
       aria-expanded={isOpen}
       onClick={() => sheet.set(isOpen ? null : 'songs')}
     >
-      <b>{name}</b>
-      <small>{connection ?? 'In this browser'}</small>
+      <span className="song-line">
+        <b>{name}</b>
+        <Caret />
+      </span>
+      <SongHome app={app}>In this browser</SongHome>
     </button>
   );
 }
@@ -93,7 +98,7 @@ function Toggles() {
         <Button
           variant="switch"
           on={metronome.on}
-          title="Click on every beat"
+          title={jam ? 'Click on every beat. Only you hear it.' : 'Click on every beat'}
           onClick={() => studio.dispatch({ type: 'setMetronome', metronome: { ...metronome, on: !metronome.on } })}
         >
           Click
@@ -101,14 +106,21 @@ function Toggles() {
       )}
       {maySong && (
         <>
+          {/* Never `disabled`: after the last step the focus would be gone. */}
           <IconButton
             icon="undo"
             label="Undo"
-            disabled={!canUndo}
-            title={undoLabel ? `Undo: ${undoLabel}` : 'Nothing to undo'}
-            onClick={() => studio.dispatch({ type: 'undo' })}
+            aria-disabled={!canUndo || undefined}
+            title={canUndo ? `Undo${undoLabel ? `: ${undoLabel}` : ''}` : 'Nothing to undo'}
+            onClick={() => undo(studio)}
           />
-          <IconButton icon="redo" label="Redo" disabled={!canRedo} onClick={() => studio.dispatch({ type: 'redo' })} />
+          <IconButton
+            icon="redo"
+            label="Redo"
+            aria-disabled={!canRedo || undefined}
+            title={canRedo ? 'Redo' : 'Nothing to redo'}
+            onClick={() => redo(studio)}
+          />
         </>
       )}
     </div>

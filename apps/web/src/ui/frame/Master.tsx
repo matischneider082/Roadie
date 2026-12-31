@@ -9,8 +9,8 @@ export const formatVolume = (position: number): string => {
   return Number.isFinite(db) ? `${db > 0.05 ? '+' : ''}${db.toFixed(1)} dB` : 'Silent';
 };
 
-/** Output volume, below two lines that say how loud it is. */
-export function Master() {
+/** `Main`, as in the mixer: the output volume, below two lines that say how loud it is. A page with a word of its own beside it names it so. */
+export function Master({ label = 'Main volume' }: { label?: string }) {
   const studio = useStudio();
   const volume = useView((view) => view.project.masterVolume);
   const bars = [useRef<HTMLSpanElement>(null), useRef<HTMLSpanElement>(null)];
@@ -26,8 +26,11 @@ export function Master() {
   });
   return (
     <div className="master">
+      <span className="master-name" aria-hidden="true">
+        Main
+      </span>
       <Fader
-        label="Volume"
+        label={label}
         orientation="horizontal"
         value={volume}
         defaultValue={0.8}

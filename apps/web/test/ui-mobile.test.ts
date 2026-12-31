@@ -59,6 +59,7 @@ describe('controller slot and mobile UI stores', () => {
   const pretend = () => {
     const studio = {
       view: { tuner: false },
+      status: { state: 'stopped' },
       openTuner: () => void (studio.view = { tuner: true }),
       closeTuner: () => void (studio.view = { tuner: false }),
     };
@@ -211,7 +212,7 @@ describe('mobile viewport and CSS invariants', () => {
     expect(mobileCss).toContain('[data-more-after]');
   });
 
-  it('shows live MCP status in MobileTopBar only when connected or lost', () => {
+  it('says in MobileTopBar that an AI app may edit the song, or has lost it, and nothing otherwise', () => {
     const renderBar = (live: { state: { status: 'off' } | { status: 'live'; project: string } | { status: 'lost' } } | null) =>
       renderToStaticMarkup(createElement(StudioProvider, {
         studio: {
@@ -224,8 +225,11 @@ describe('mobile viewport and CSS invariants', () => {
         } as unknown as Studio,
         children: createElement(MobileTopBar),
       }));
-    expect(renderBar({ state: { status: 'off' } })).not.toContain('MCP ');
-    expect(renderBar({ state: { status: 'live', project: 'web-0123456789abcdef01234567' } })).toContain('MCP live · 234567');
-    expect(renderBar({ state: { status: 'lost' } })).toContain('MCP disconnected');
+    expect(renderBar({ state: { status: 'off' } })).not.toMatch(/AI app|MCP/);
+    const live = renderBar({ state: { status: 'live', project: 'web-0123456789abcdef01234567' } });
+    expect(live).toMatch(/can edit/);
+    // The code by which the app tells this tab from another one.
+    expect(live).toContain('An AI app can read and change this song. Tab code: 234567.');
+    expect(renderBar({ state: { status: 'lost' } })).toContain('AI app lost');
   });
 });

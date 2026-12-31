@@ -87,9 +87,33 @@ export function goAsk(studio: Studio): void {
   askFocus.set(true);
 }
 
+/** What the last Undo or Redo did, for those who hear the page. */
+export const undone = createStore('');
+function tell(words: string): void {
+  // The same words a second time are only read when something in them is new.
+  undone.set(undone.get() === words ? `${words}\u00a0` : words);
+}
+
+/** Somebody else's page answers later, so only one's own says what went. */
+export function undo(studio: Studio): void {
+  const { canUndo, undoLabel } = studio.view;
+  if (!canUndo) return;
+  studio.dispatch({ type: 'undo' });
+  if (!studio.jam) tell(undoLabel ? `Undone: ${undoLabel}` : 'Undone');
+}
+export function redo(studio: Studio): void {
+  if (!studio.view.canRedo) return;
+  studio.dispatch({ type: 'redo' });
+  // What came back is what Undo would take away next.
+  const { undoLabel } = studio.view;
+  if (!studio.jam) tell(undoLabel ? `Redone: ${undoLabel}` : 'Redone');
+}
+
 /** The Escape key, when nothing on top wants it. */
 export function goBack(studio: Studio): void {
-  if (showroomOpen.get()) showroomOpen.set(false);
+  const isAboutToRecord = studio.status.state === 'countIn' || studio.status.state === 'waiting';
+  if (isAboutToRecord && (studio.jam?.granted.transport ?? true)) studio.dispatch({ type: 'playStop' });
+  else if (showroomOpen.get()) showroomOpen.set(false);
   else if (studio.view.tuner) studio.closeTuner();
   else if (controllerOpen.get()) controllerOpen.set(false);
   else askPanel.set(false);

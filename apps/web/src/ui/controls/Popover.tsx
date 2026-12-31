@@ -90,7 +90,8 @@ export function Popover({ anchor, onClose, label, role = 'dialog', className, ch
     };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Tab') return leave(event.shiftKey);
-      if (event.key !== 'Escape') return;
+      // A field in which something was typed puts that back first; see useDraft.
+      if (event.key !== 'Escape' || document.activeElement?.hasAttribute('data-typed')) return;
       // Whatever lies below, such as a sheet, stays open.
       event.preventDefault();
       event.stopPropagation();

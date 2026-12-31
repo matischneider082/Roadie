@@ -71,6 +71,12 @@
 .hosts-song {
   padding-right: 10px;
 }
+/* Its name, and the arrow that everything has behind which more opens. */
+.song-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .song-button {
   height: var(--tap-large);
   margin-left: calc(-1 * var(--pad));
@@ -111,6 +117,41 @@
   color: var(--quiet);
   font: var(--type-second);
   letter-spacing: 0.01em;
+}
+/* An AI app has the song in hand, or has lost it: a lamp or a sign, and words that are not quiet. */
+.song .ai-app {
+  color: var(--ivory);
+}
+.ai-app > :is(.lamp, .icon) {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+.ai-app > .lamp {
+  vertical-align: 1px;
+}
+/* Rather a word less than half a word. */
+@media (max-width: 1399px) {
+  .ai-app > span {
+    display: none;
+  }
+}
+/* For the ear only. */
+.read-aloud {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Grey, and still there for the keys and for whoever asks why. */
+.top-bar .button[aria-disabled='true'] {
+  color: var(--engraved);
+  cursor: default;
+}
+.top-bar .button[aria-disabled='true']:not(.capture-button) {
+  background-color: transparent;
 }
 
 .transport {
@@ -165,6 +206,13 @@
     opacity: 0;
   }
 }
+/* A guest reads there who has the buttons. */
+.hosts-transport {
+  margin: 0;
+  color: var(--quiet);
+  font: var(--type-control);
+  white-space: nowrap;
+}
 .record-place {
   display: flex;
   align-items: center;
@@ -183,7 +231,6 @@
 }
 .capture-button {
   height: var(--tap-large);
-  margin-left: -10px;
 }
 
 .position {
@@ -271,8 +318,26 @@
 }
 
 .master {
+  display: flex;
   grid-column: 6;
+  align-items: center;
+  gap: 8px;
   height: var(--tap-large);
+}
+.master > .fader {
+  flex: 1;
+  min-width: 0;
+}
+/* In the phone's menu and beside a guest's pad it has a heading of its own, and on a tablet there is no room. */
+.master-name {
+  display: none;
+  color: var(--quiet);
+  font: var(--type-control);
+}
+@media (min-width: 1180px) {
+  .top-bar .master-name {
+    display: block;
+  }
 }
 /* Its line lies under those of the meter. */
 .master .fader {
@@ -620,12 +685,27 @@
 }
 .tempo-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
 }
-.text-field.tempo-field {
+/* Beside the middle of the field, not of the field and its hint. */
+.tempo-row > .button {
+  margin-top: 6px;
+}
+.tempo-typed {
+  display: grid;
   flex: 1;
-  width: 0;
+  gap: 8px;
+  min-width: 0;
+}
+.tempo-hint {
+  color: var(--quiet);
+  font: var(--type-second);
+  text-align: center;
+  text-wrap: balance;
+}
+.text-field.tempo-field {
+  width: 100%;
   height: 76px;
   font: var(--type-bar);
   font-variant-numeric: tabular-nums;
@@ -1026,9 +1106,6 @@
   .transport {
     gap: 1px;
   }
-  .capture-button {
-    margin-left: -3px;
-  }
   .toggles .switch + .switch {
     margin-left: 0;
   }
@@ -1098,9 +1175,16 @@
     left: -3px;
     height: 22px;
   }
-  .song {
-    flex: 0 1 112px;
-    min-width: 68px;
+  /* As wide for every name, or naming the song would move Play and Record. In a song of one's own it has what the line has
+     left, late in a long song too. */
+  .top-bar:not(.mobile-top-bar) > .song {
+    flex: 0 0 122px;
+  }
+  .top-bar:not(.mobile-top-bar) > .song:not(.hosts-song) {
+    flex-basis: clamp(122px, 100vw - 827px, 240px);
+  }
+  .hosts-transport {
+    padding: 0 10px;
   }
   .song-button {
     height: var(--tap);
@@ -1118,7 +1202,6 @@
     height: var(--tap);
   }
   .capture-button {
-    margin-left: 0;
     padding-inline: 8px;
   }
   .position {
@@ -1256,9 +1339,8 @@
   .top-bar:not(.mobile-top-bar) {
     gap: 3px;
   }
-  .song {
-    flex: 0 1 82px;
-    min-width: 60px;
+  .top-bar:not(.mobile-top-bar) > .song:not(.hosts-song) {
+    flex-basis: clamp(122px, 100vw - 696px, 240px);
   }
   .song-button {
     padding: 0 4px 0 var(--pad);
@@ -1269,7 +1351,7 @@
   }
   .song small {
     font-size: 15px;
-    line-height: 16px;
+    line-height: 18px;
   }
   .capture-button {
     padding-inline: 5px;
@@ -1358,6 +1440,22 @@
   .tempo-editor {
     width: calc(100vw - 24px);
     padding: 16px;
+  }
+  /* A little lower than in a window, so that the footswitches stay free below on a small phone too. */
+  .text-field.tempo-field {
+    height: 60px;
+    padding: 0 4px;
+  }
+  /* Below the buttons too, or a sentence has the width of a number. */
+  .tempo-hint {
+    margin: 0 calc(-12px - var(--tap-large));
+  }
+  .tempo-row > .button {
+    margin-top: -2px;
+  }
+  .tap-pad {
+    height: 80px;
+    margin-top: 8px;
   }
   .time-signature .chooser {
     flex-wrap: wrap;

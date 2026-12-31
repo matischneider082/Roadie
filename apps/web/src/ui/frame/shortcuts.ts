@@ -4,7 +4,7 @@ import { PREVIEW_TOUCH } from '../../core/session';
 import type { Studio } from '../../core/studio';
 import { isKeyboardUser } from '../controls';
 import type { ViewName } from '../selection';
-import { goAsk, goBack, isCovered, isField, keysOctave, pressRecord, sheet, showView, toggleTuner, typing } from './state';
+import { goAsk, goBack, isCovered, isField, keysOctave, pressRecord, redo, sheet, showView, toggleTuner, typing, undo } from './state';
 
 /** For the list in the songs sheet. */
 export const SHORTCUTS: readonly [keys: string, does: string][] = [
@@ -67,8 +67,8 @@ export function commandFor(event: Pressed): ((studio: Studio) => void) | null {
   const view = (name: ViewName) => (studio: Studio) => showView(studio, name);
   if (event.altKey) return null;
   if (event.ctrlKey || event.metaKey) {
-    if (key === 'z') return (s) => s.dispatch({ type: event.shiftKey ? 'redo' : 'undo' });
-    if (key === 'y') return (s) => s.dispatch({ type: 'redo' });
+    if (key === 'z') return event.shiftKey ? redo : undo;
+    if (key === 'y') return redo;
     if (key === 's') return (s) => (s.jam ? undefined : s.saveFile());
     return null;
   }

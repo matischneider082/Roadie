@@ -267,6 +267,26 @@ describe.skipIf(!browserPath)('the menu of a phone', { timeout: 60_000 }, () => 
       expect(await page.has('.tempo-editor')).toBe(false);
     });
 
+    it.each([...PHONES, ['small, on its side', [568, 320]] as [string, Size]])('and shows all of the number, and why another was not taken, on a phone %s', async (_, size) => {
+      await start(size);
+      await page.evaluate(`studio.dispatch({ type: 'setTempo', bpm: 128.3 })`);
+      await page.tap('.mobile-top-bar .tempo-button');
+      await page.until('document.querySelector(".tempo-editor")');
+      /** What is cut of the number, and how many lines stand below it. */
+      const seen = () =>
+        page.evaluate<{ number: string; cut: number; lines: number }>(`(() => {
+          const [field, hint] = ['.tempo-field', '.tempo-hint'].map((one) => document.querySelector('.tempo-editor ' + one));
+          return { number: field.value, cut: field.scrollWidth - field.clientWidth, lines: Math.round(hint.offsetHeight / parseFloat(getComputedStyle(hint).lineHeight)) };
+        })()`);
+      expect(await seen()).toEqual({ number: '128.3', cut: 0, lines: 1 });
+      await page.evaluate(`document.querySelector('.tempo-field').select()`);
+      await page.type('301');
+      await page.key('Enter');
+      await page.until(`document.querySelector('.tempo-hint').innerText.includes('too fast')`);
+      expect((await seen()).lines).toBeLessThanOrEqual(2);
+      expect(await page.evaluate(`isInSight(document.querySelector('.tempo-hint'))`)).toBe(true);
+    });
+
     it('and is found from the menu too', async () => {
       await start();
       await openMenu();

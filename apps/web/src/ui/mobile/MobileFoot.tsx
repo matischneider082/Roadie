@@ -19,7 +19,7 @@ export function MobileFoot() {
         <Button
           className="pedal-capture"
           icon="capture"
-          title="Keep what you just played"
+          title={canCapture ? 'Keep what you just played' : 'Play something first, then keep it'}
           // It can still be tapped, and then says what has to come first.
           aria-disabled={!canCapture}
           onClick={() => studio.dispatch({ type: 'capture' })}
@@ -31,7 +31,6 @@ export function MobileFoot() {
         type="button"
         className="transport-button play-button pedal-switch"
         aria-label={running ? 'Stop' : 'Play'}
-        aria-pressed={state === 'playing'}
         data-running={running || undefined}
         onClick={() => studio.dispatch({ type: 'playStop' })}
       >
@@ -61,9 +60,7 @@ function RecordSwitch({ isRecording, isArmed }: { isRecording: boolean; isArmed:
         type="button"
         className="transport-button record-button pedal-switch"
         aria-label={stops ? 'Stop recording' : 'Record'}
-        aria-pressed={isRecording}
         data-armed={isArmed || undefined}
-        aria-haspopup={isGuest ? undefined : 'menu'}
         {...press}
       >
         <LargeGlyph name={stops ? 'recording' : 'record'} />

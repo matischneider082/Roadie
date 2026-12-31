@@ -1,3 +1,8 @@
+/** Beats per minute, as the song takes them. */
+export const SLOWEST = 30;
+export const FASTEST = 300;
+export const clampTempo = (bpm: number): number => Math.min(FASTEST, Math.max(SLOWEST, bpm));
+
 const FORGET_AFTER_MS = 2000;
 const REMEMBER = 8;
 
@@ -17,7 +22,7 @@ export class TapTempo {
     const middle = gaps.toSorted((a, b) => a - b)[Math.floor(gaps.length / 2)]!;
     const close = gaps.filter((gap) => Math.abs(gap - middle) < middle * 0.2);
     const mean = close.reduce((sum, gap) => sum + gap, 0) / close.length;
-    return Math.min(300, Math.max(30, Math.round(60_000 / mean)));
+    return clampTempo(Math.round(60_000 / mean));
   }
 
   get count(): number {
@@ -25,11 +30,16 @@ export class TapTempo {
   }
 }
 
-/** What someone typed as a tempo, or null if it is not one. */
+/** The number that someone typed as a tempo, with or without "bpm" after it, or null if it is not one. */
+export function readTempo(text: string): number | null {
+  const bpm = Number(text.trim().replace(/\s*bpm\.?$/i, '').replace(',', '.'));
+  return Number.isFinite(bpm) && bpm > 0 ? Math.round(bpm * 10) / 10 : null;
+}
+
+/** The same, moved to the nearest tempo that there is. */
 export function parseTempo(text: string): number | null {
-  const bpm = Number(text.trim().replace(',', '.'));
-  if (!text.trim() || !Number.isFinite(bpm) || bpm <= 0) return null;
-  return Math.min(300, Math.max(30, Math.round(bpm * 10) / 10));
+  const bpm = readTempo(text);
+  return bpm === null ? null : clampTempo(bpm);
 }
 
 export const formatTempo = (bpm: number): string => (Math.round(bpm * 10) / 10).toString();

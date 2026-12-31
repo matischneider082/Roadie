@@ -23,13 +23,13 @@ import { DoubleTap, FaderDrag, snap } from '../src/ui/controls/drag';
 import { guitarStatus } from '../src/ui/frame/guitarStatus';
 import { Layout, LayoutEditor } from '../src/ui/frame/Layout';
 import { Needle } from '../src/ui/frame/meter';
-import { formatTempo, parseTempo, TapTempo } from '../src/ui/frame/tapTempo';
+import { formatTempo, parseTempo, readTempo, TapTempo } from '../src/ui/frame/tapTempo';
 import { PREVIEW_TOUCH } from '../src/core/session';
 import { StartupError } from '../src/StartupError';
 import { FRET_COMMANDS } from '../src/ui/guitar/commands';
 import { troubleWords } from '../src/ui/frame/Notice';
 import { commandFor, SHORTCUTS, TYPED_ID } from '../src/ui/frame/shortcuts';
-import { askFocus, folded, goAsk, goBack, sheet, showView, toggleTuner } from '../src/ui/frame/state';
+import { askFocus, folded, goAsk, goBack, redo, sheet, showView, toggleTuner, undo, undone } from '../src/ui/frame/state';
 import { recordStartWords } from '../src/ui/frame/Transport';
 import type { Studio } from '../src/core/studio';
 import { clearSelection, getSelection, setSelection, subscribeSelection } from '../src/ui/selection';
@@ -101,6 +101,10 @@ describe('tempo', () => {
     expect(parseTempo('fast')).toBeNull();
     expect(parseTempo('')).toBeNull();
     expect(formatTempo(86.04)).toBe('86');
+    // The field has to know what was meant, to say that it was moved.
+    for (const text of ['120 bpm', '120BPM', ' 120 Bpm. ']) expect(readTempo(text), text).toBe(120);
+    expect([readTempo('999'), readTempo('5')]).toEqual([999, 5]);
+    for (const text of ['bpm', '-4', '0', '1/2', 'NaN']) expect(readTempo(text), text).toBeNull();
   });
 });
 
@@ -182,6 +186,7 @@ describe('the tuner and the panel for asking', () => {
   const pretend = () => {
     const studio = {
       view: { tuner: false },
+      status: { state: 'stopped' },
       openTuner: () => void (studio.view = { tuner: true }),
       closeTuner: () => void (studio.view = { tuner: false }),
     };
@@ -221,6 +226,40 @@ describe('the tuner and the panel for asking', () => {
     expect([studio.view.tuner, askPanel.get()]).toEqual([false, true]);
     goBack(studio);
     expect(askPanel.get()).toBe(false);
+  });
+  it('Escape stops a recording that is about to begin before it closes anything, for those who may', () => {
+    const asked: string[] = [];
+    const about = (state: string, jam: object | null = null) =>
+      ({ view: { tuner: false }, status: { state }, jam, dispatch: ({ type }: { type: string }) => asked.push(type) }) as unknown as Studio;
+    askPanel.set(true);
+    goBack(about('countIn'));
+    goBack(about('waiting'));
+    goBack(about('countIn', { granted: { transport: true } }));
+    expect([asked, askPanel.get()]).toEqual([['playStop', 'playStop', 'playStop'], true]);
+    goBack(about('countIn', { granted: { transport: false } }));
+    expect(askPanel.get()).toBe(false);
+    askPanel.set(true);
+    goBack(about('recording'));
+    expect([asked.length, askPanel.get()]).toEqual([3, false]);
+  });
+  it('Undo and Redo say what they did, but only on one\'s own page, which knows it at once', () => {
+    const at = (view: object, after: object = view, jam: object | null = null) => {
+      const studio = { view, jam, dispatch: () => void (studio.view = after) };
+      return studio as unknown as Studio;
+    };
+    undone.set('');
+    undo(at({ canUndo: false, undoLabel: null }));
+    expect(undone.get()).toBe('');
+    undo(at({ canUndo: true, undoLabel: 'Change sound' }));
+    expect(undone.get()).toBe('Undone: Change sound');
+    // The same words again have to be new to be read again.
+    undo(at({ canUndo: true, undoLabel: 'Change sound' }));
+    expect(undone.get()).not.toBe('Undone: Change sound');
+    expect(undone.get().trim()).toBe('Undone: Change sound');
+    redo(at({ canRedo: true, undoLabel: null }, { canRedo: false, undoLabel: 'Move region' }));
+    expect(undone.get()).toBe('Redone: Move region');
+    undo(at({ canUndo: true, undoLabel: 'Change sound' }, {}, {}));
+    expect(undone.get()).toBe('Redone: Move region');
   });
   it('T, S and Escape do these, unless another key is held with them', () => {
     const key = (name: string, more = {}) => commandFor({ key: name, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...more });

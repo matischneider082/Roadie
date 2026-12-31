@@ -34,13 +34,13 @@ export function Pocket({ jam }: { jam: Jam }) {
         <People jam={jam} />
         <LeaveButton jam={jam} />
         <SongNow jam={jam} />
-        <Transport />
+        {jam.granted.transport && <Transport />}
         {jam.rights === 'listen' ? (
           <Listening jam={jam}>
             {!isSilent(jam) && (
               <div className="pocket-volume">
                 <span aria-hidden="true">Volume</span>
-                <Master />
+                <Master label="Volume" />
               </div>
             )}
           </Listening>

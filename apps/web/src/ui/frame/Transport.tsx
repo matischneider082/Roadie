@@ -1,4 +1,5 @@
 import { useRef, useState, type ButtonHTMLAttributes } from 'react';
+import type { TransportState } from '../../core/model';
 import { useJam, useStudio, useView } from '../../core/react';
 import { Button, IconButton, LargeGlyph, Menu, useLongPress, type LargeGlyphName, type MenuItem } from '../controls';
 import { pressRecord, recordMode, type RecordMode } from './state';
@@ -10,27 +11,45 @@ export function Transport() {
   const canCapture = useView((view) => view.canCapture);
   const jam = useJam();
   const running = state !== 'stopped';
-  // Beside a guest's name it says who starts and stops.
-  if (jam && !jam.granted.transport) return null;
+  if (jam && !jam.granted.transport) return <HostsTransport host={jam.host} state={state} />;
   return (
     <div className="transport" role="group" aria-label="Transport">
       <TransportButton glyph="rewind" label="Back to the start" onClick={() => studio.dispatch({ type: 'rewind' })} />
       <TransportButton
         className="play-button"
         glyph={running ? 'stop' : 'play'}
+        // The name says what it does now. "Stop, pressed" would be a song that has stopped.
         label={running ? 'Stop' : 'Play'}
-        aria-pressed={state === 'playing'}
         data-running={running || undefined}
         onClick={() => studio.dispatch({ type: 'playStop' })}
       />
       {(!jam || jam.granted.record) && <RecordButton state={state} />}
       {!jam && (
-        <Button className="capture-button" title="Keep what you just played" disabled={!canCapture} onClick={() => studio.dispatch({ type: 'capture' })}>
+        <Button
+          className="capture-button"
+          title={canCapture ? 'Keep what you just played' : 'Play something first, then keep it'}
+          // It can still be pressed, and then says what has to come first.
+          aria-disabled={!canCapture || undefined}
+          onClick={() => studio.dispatch({ type: 'capture' })}
+        >
           Capture
         </Button>
       )}
     </div>
   );
+}
+
+/** In place of the buttons: who has them, and what the song does. */
+function HostsTransport({ host, state }: { host: string | null; state: TransportState }) {
+  const name = host ?? 'The host';
+  const words: Record<TransportState, string> = {
+    stopped: `${name} starts the song`,
+    countIn: `${name} is counting in`,
+    waiting: 'Waiting for the first note',
+    playing: 'The song is playing',
+    recording: `${name} is recording`,
+  };
+  return <p className="transport hosts-transport">{words[state]}</p>;
 }
 
 interface TransportButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -69,9 +88,7 @@ function RecordButton({ state }: { state: string }) {
         className="record-button"
         glyph={recording || armed ? 'recording' : 'record'}
         label={recording || armed ? 'Stop recording' : 'Record'}
-        aria-pressed={recording}
         data-armed={armed || undefined}
-        aria-haspopup={isGuest ? undefined : 'menu'}
         {...press}
       />
       {!isGuest && (
