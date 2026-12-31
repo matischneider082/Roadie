@@ -2785,9 +2785,11 @@ fn clip_picker_and_screenshot_only_run_while_the_instrument_is_visible() {
         ..RawInput::default()
     };
     std::thread::sleep(std::time::Duration::from_millis(75));
-    let output = s
+    let mut output = s
         .ctx
         .run_ui(input, |ui| s.ui.show(ui, s.studio.as_mut().unwrap()));
+    // On a slow computer the countdown has gone on by now, and shows a number that was not drawn before.
+    output.textures_delta.clear();
     assert!(output
         .viewport_output
         .values()

@@ -328,6 +328,7 @@ fn a_track_deleted_in_the_middle_takes_its_notes_along() {
     wrap(&mut p);
     assert_eq!(p.notes_on(ben), [(900, 300, 64)]);
     // Another song: nothing late may end up in it.
+    p.stop_recording(2 * BAR);
     p.act(Action::NewProject {
         template: Template::SlowSoul,
     });

@@ -383,14 +383,17 @@ impl Studio {
 
     /// Do what the user asked.
     pub fn dispatch(&mut self, action: Action) {
-        let new_song = matches!(action, Action::NewProject { .. });
-        let loaded = matches!(action, Action::LoadProject { .. });
+        let replaces_song = matches!(
+            action,
+            Action::NewProject { .. } | Action::LoadProject { .. }
+        );
         let before = self.session.view().revision;
         self.carry_out(rh_jam::HOST, action);
         // A dispatch clears the previous notice, so whatever is there now is new.
         self.session_notice = None;
         self.pick_up_notice();
-        if new_song || (loaded && self.session.view().revision != before) {
+        // The core may refuse: a damaged song, or any other song during a recording.
+        if replaces_song && self.session.view().revision != before {
             self.songs_opened = self.songs_opened.wrapping_add(1);
             self.disk.song = SongFile {
                 clean: Some(self.session.view().revision),
@@ -1679,6 +1682,32 @@ mod tests {
         b.studio().open_tuner();
         let tuning = pause(&mut b, "tuning");
         assert!(tuning < Duration::from_millis(20), "it moves: {tuning:?}");
+    }
+
+    /// The core refuses. The song that stays open still belongs to its file.
+    #[test]
+    fn another_song_does_not_open_during_a_recording() {
+        let mut b = Bench::new("still-recording");
+        b.rename("Mine");
+        b.studio().save();
+        b.until("the save", |s| !s.has_unsaved_changes());
+        let path = b.studio().song_path().map(Path::to_path_buf);
+        let opened = b.studio().songs_opened();
+        b.studio().dispatch(Action::RecordOnFirstNote);
+        b.run(4);
+        b.studio().touch_on(1, 60, 100, 0);
+        b.until("the recording", |s| s.view().recording.is_some());
+        all_notices(b.studio());
+        b.studio().new_song(Template::Empty);
+        assert!(all_notices(b.studio())[0].starts_with("Finish recording first."));
+        b.studio().open_path(path.as_ref().unwrap());
+        b.until("a notice", |s| !s.notices.is_empty());
+        assert!(all_notices(b.studio())[0].starts_with("Finish recording first."));
+        let studio = b.studio();
+        assert_eq!(studio.view().project.name, "Mine");
+        assert_eq!(studio.song_path().map(Path::to_path_buf), path);
+        assert_eq!(studio.songs_opened(), opened);
+        assert!(studio.view().recording.is_some());
     }
 
     #[test]
