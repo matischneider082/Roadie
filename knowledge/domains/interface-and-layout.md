@@ -3,7 +3,7 @@ type: Contract
 title: "Interface Rules and Workspace Layout"
 description: "Shared vocabulary, responsive desktop/mobile layout, the focused song player, pedalboard mapping and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "claude-code/claude", at: "2026-12-30T22:56:47Z" }
+generated: { by: "claude-code/claude", at: "2026-12-31T00:35:00Z" }
 sources:
   - { id: "practice-guide", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/guide/play-a-song.md", title: "Play a song guide" }
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
@@ -62,6 +62,8 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 - `ArrangeBar.tsx` decides what the foot shows, and `ActionBar.tsx` holds the actions of a block, of several and of a section[^web-bar]. Each action has a `cell`, a place in a CSS grid, so nothing moves when an action is missing. Only `Paste` makes itself room in a wide view, when something was copied.
 - How much room there is depends on the width of the view and not of the window, because Roadie's panel takes some of it. `room.ts` measures it and sets `data-room`, which `arrange.css` reads[^web-room]. Its thresholds are nowhere else.
 - What a section is, what was copied and what an edit has made come from `SessionView.sections`, `clip` and `made`. A section without a name only says that none goes on there, and is not shown. After `Paste` and `Duplicate` select `made`, but only if `revision` has changed: after a refusal `made` still holds the last one.
+- Whatever moves the rest of the song says so in words that can be seen, and not only in its `aria-label`: `Below` puts a second line under a button in a wide view, `warning` of `Actions` a line beside the name in the others[^web-bar].
+- Most buttons at the foot are gone once they were pressed, because the line then is about something else. `useKeptFocus` in `ArrangeBar.tsx` moves the focus on to the same place, found by its `cell`[^web-bar].
 - `SectionRow.tsx` holds the names above the timeline. On phones it is in the list of places that do not swipe to the next pedal, in `PhoneShell.tsx`. A lower phone hides the neck strip for it, see `SHORT_PHONE_QUERY`[^viewport].
 - `selection.ts` holds a list of blocks or one section, never both. `region` is the only selected block, or null[^web-selection].
 - One selected block sends the single Actions (`moveRegion`, `duplicateRegion`), several send the group ones (`moveRegions`, `duplicate`). Guests get no group Actions, so `Timeline` ignores Shift, Ctrl and `Select` for them.

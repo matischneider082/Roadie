@@ -79,6 +79,7 @@
 }
 .section-own > .field {
   flex: 1;
+  min-width: 0;
 }
 .section-start {
   display: flex;
@@ -99,8 +100,11 @@
   flex: 1;
   min-width: 0;
 }
-/* On a phone on its side both halves stand beside each other, or one would have to scroll to the end of it. */
-@media (max-height: 559px) {
+/*
+ * On a phone on its side both halves stand beside each other, or one would have to scroll to the end of it. A window
+ * that is low and narrow has no room for that, and there it scrolls.
+ */
+@media (max-height: 559px) and (min-width: 560px) {
   .section-panel {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -525,17 +529,28 @@
 .action-bar[data-nothing][data-cells='guest'] .action-what {
   grid-column-end: more-start;
 }
-/* The words of Paste: where on the button, and below them what it does to the rest of the song. */
-.action-bar[data-cells] > .action[style*='paste'] {
+/* On the button is the deed, and below that what it does to the rest of the song. */
+.action-bar[data-cells] > .action:is([style*='paste'], :has(+ .action-line)) {
   align-items: start;
-  justify-self: stretch;
   padding-top: 5px;
+}
+.action-bar[data-cells] > .action[style*='paste'] {
+  justify-self: stretch;
+}
+.action-line {
+  align-self: center;
+  justify-self: start;
+}
+.action-line[style*='delete'] {
+  justify-self: end;
 }
 .paste-line {
   display: flex;
   grid-area: paste;
   align-self: center;
   min-width: 0;
+}
+:is(.paste-line, .action-line) {
   margin: 24px 0 0;
   padding: 0 var(--pad);
   color: var(--quiet);
@@ -611,6 +626,10 @@
   .action {
     --pad: 10px;
     font: var(--type-dense);
+  }
+  /* So that it begins only where More ends. */
+  .action-line[style*='delete'] {
+    --pad: 8px;
   }
   .action-bar[data-cells] {
     grid-template-columns: 106px 102px 81px var(--paste) 111px 90px 103px minmax(91px, 1fr);
@@ -821,6 +840,28 @@
   /* A long name gives way to the bars. */
   .action-what small {
     flex: none;
+  }
+  /* And the bars, which are lit above, to what Delete does: without room for both only the last line is in sight. */
+  .action-warning {
+    display: flex;
+    flex: 0 1000 auto;
+    flex-wrap: wrap;
+    gap: 0 5px;
+    align-content: end;
+    min-width: min-content;
+    height: 20px;
+    margin-top: 2px;
+    overflow: hidden;
+  }
+  .action-warning small {
+    font: 400 15px/20px var(--hand);
+  }
+  .action-warning small:first-child::after {
+    content: '.';
+  }
+  /* The line that is out of sight counts for the baseline, so the middle has to do. */
+  .action-bar[data-warns]:not([data-nothing]) .action-what {
+    align-items: center;
   }
   .paste-line {
     grid-area: line;
@@ -1106,14 +1147,33 @@
 /* A phone on its side can be too narrow for that, and then it stands above the actions. */
 @container view (max-width: 719px) {
   :where(.arrange[data-room~='compact']:not([data-room~='narrow'])) {
-    .arrange-bar:has([data-clip]) {
+    .arrange-bar:has(:is([data-clip], [data-warns])) {
       height: 78px;
     }
-    .action-bar[data-clip] {
+    .action-bar:is([data-clip], [data-warns]) {
+      position: relative;
       grid-template-areas:
         'line line line line line line line line'
         'what edit copy paste duplicate select more delete';
       grid-template-rows: 22px 52px;
+      align-content: center;
+    }
+    /* What Delete does is written over that end of the line, and what Paste does over the other. */
+    .action-warning {
+      height: auto;
+      margin-top: 0;
+      overflow: visible;
+    }
+    .action-warning small:first-child::after {
+      content: none;
+    }
+    .action-warning small:last-child {
+      position: absolute;
+      top: 2px;
+      right: 8px;
+    }
+    .action-bar[data-warns] .paste-line {
+      max-width: calc(100% - 226px);
     }
     .action-bar[data-clip]:not([data-nothing]) .action-what {
       display: block;

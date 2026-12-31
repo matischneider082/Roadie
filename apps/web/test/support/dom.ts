@@ -357,6 +357,7 @@ export function installDomShim() {
     requestAnimationFrame: globalThis.requestAnimationFrame,
     cancelAnimationFrame: globalThis.cancelAnimationFrame,
     ResizeObserver: globalThis.ResizeObserver,
+    MutationObserver: globalThis.MutationObserver,
     DOMRect: globalThis.DOMRect,
     getComputedStyle: globalThis.getComputedStyle,
     innerWidth: globalThis.innerWidth,
@@ -374,6 +375,11 @@ export function installDomShim() {
     cancelAnimationFrame: () => {},
     // What a menu measures itself with.
     ResizeObserver: class {
+      observe(): void {}
+      disconnect(): void {}
+    },
+    // What the foot of Arrange keeps the focus with.
+    MutationObserver: class {
       observe(): void {}
       disconnect(): void {}
     },
@@ -400,6 +406,7 @@ export function installDomShim() {
       requestAnimationFrame: prev.requestAnimationFrame,
       cancelAnimationFrame: prev.cancelAnimationFrame,
       ResizeObserver: prev.ResizeObserver,
+      MutationObserver: prev.MutationObserver,
       DOMRect: prev.DOMRect,
       getComputedStyle: prev.getComputedStyle,
       innerWidth: prev.innerWidth,

@@ -1300,9 +1300,10 @@ describe.skipIf(!browserPath)('in a real browser', () => {
         if (!e.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2))) faults.push(name(e) + ' is covered');
         const word = e.querySelector('span')?.getBoundingClientRect();
         // Nor does what is written beside them.
-        for (const text of bar.querySelectorAll('.arrange-hint, .action-what :is(b, small), .panel-note, .paste-line')) {
+        for (const text of bar.querySelectorAll('.arrange-hint, .action-what :is(b, small), .panel-note, .paste-line, .action-line')) {
           // On a large screen it is the second line of that button.
           if (text.className === 'paste-line' && e.innerText.startsWith('Paste at')) continue;
+          if (text.className === 'action-line' && e.nextElementSibling === text) continue;
           const range = document.createRange();
           range.selectNodeContents(text);
           const words = range.getBoundingClientRect();
@@ -1332,6 +1333,27 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     };
     const DUPLICATE = 'Duplicate. Moves the rest of the song later';
     const DELETE = 'Delete. Moves the rest of the song earlier';
+    /** What can be read about them without a screen reader, as far as it is in sight and nothing lies over it. */
+    const warning = () => page.evaluate<string>(`(() => {
+      const bar = document.querySelector('.arrange-bar');
+      const area = bar.getBoundingClientRect();
+      const boxOf = (e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+        // The letters that dots stand for are not in the way.
+        const isShort = getComputedStyle(e).textOverflow === 'ellipsis' || e.matches('.paste-line');
+        return { left, right: isShort ? Math.min(right, e.getBoundingClientRect().right) : right, top, bottom };
+      };
+      const others = [...bar.querySelectorAll('.action-what b, .paste-line')].map(boxOf);
+      return [...bar.querySelectorAll('.action-line, .action-warning small:last-child')].filter((e) => {
+        const { left, right, top, bottom } = boxOf(e);
+        const isCut = e.parentElement.matches('.action-warning') && getComputedStyle(e.parentElement).overflow === 'hidden';
+        const [box, inner] = [isCut ? e.parentElement.getBoundingClientRect() : area, e.getBoundingClientRect()];
+        const isIn = left >= box.left - 1 && right <= Math.min(innerWidth, box.right) + 1 && top >= box.top - 1 && bottom <= box.bottom + 1 && right <= inner.right + 1;
+        return isIn && others.every((o) => o.right <= left || o.left >= right || o.bottom <= top + 3 || o.top >= bottom - 3);
+      }).map((e) => e.innerText).join(', ');
+    })()`);
     const pasteLine = () => page.evaluate<string>(`document.querySelector('.paste-line').textContent`);
     const sectionNow = () => page.evaluate<string | null>(`document.querySelector('.section-row [aria-pressed=true]')?.ariaLabel ?? null`);
     const layoutNow = () => page.evaluate<string>(`studio.view.sections.map(({ name, start }) => (name || '-') + ' ' + (start / ${BAR} + 1)).join(', ')`);
@@ -1374,6 +1396,8 @@ describe.skipIf(!browserPath)('in a real browser', () => {
         expect(await foot(), 'a section').toEqual({
           names: [...always, 'Rename', 'Copy', paste, ...duplicate.map(() => DUPLICATE), 'Select', 'More', DELETE], faults: [],
         });
+        const said = width >= 1180 && !isPhone ? 'makes room, closes the gap' : width < 375 ? 'Delete moves the rest' : 'Duplicate and Delete move the rest';
+        expect(await warning()).toBe(said);
         await page.press('Copy');
         expect(await pasteLine()).toContain('Chorus, moves the rest later');
         expect((await foot()).faults).toEqual([]);
@@ -1407,6 +1431,164 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await page.press('Copy');
       expect((await foot()).faults).toEqual([]);
       expect((await foot()).names).toEqual(expect.arrayContaining(['Rename', 'Copy', 'Paste at bar 13', DUPLICATE, 'Select', 'More', DELETE]));
+      expect(await warning()).toBe('Duplicate and Delete move the rest');
+    });
+
+    it.each<[number, number]>([[375, 667], [667, 375], [844, 390], [820, 1180], [1180, 720]])('says before the tap that a section moves the rest of the song, at %i x %i', async (width, height) => {
+      await startFull([width, height]);
+      const said = width >= 1180 ? 'makes room, closes the gap' : 'Duplicate and Delete move the rest';
+      await page.tap('.section-row button:nth-child(3)');
+      expect(await warning(), 'before anything was copied').toBe(said);
+      expect((await foot()).faults).toEqual([]);
+      const section = await page.evaluate<number>('studio.view.sections[2].id');
+      await dispatch(page, { type: 'renameSection', section, name: 'The part where everybody sings along as loudly as they can' });
+      await page.press('Copy');
+      expect(await warning(), 'with a long name').toBe(said);
+      const [block] = await ids([0, 0]);
+      await choose({ region: block });
+      expect(await warning(), 'a block').toBe('');
+    });
+
+    it.each<[string, [number, number]]>([['a finger', [390, 844]], ['a mouse', SMALL]])('goes to a section that is selected already with %s, and lets go of it only there', async (how, size) => {
+      await startFull(size);
+      const tap = async (nth: number) => {
+        const selector = `.section-row button:nth-child(${nth})`;
+        if (how === 'a mouse') return page.tap(selector);
+        await page.fingers('touchStart', [await middleOf(page, selector)]);
+        await page.fingers('touchEnd', []);
+        await page.rest();
+      };
+      // Two taps in quick succession are a double click.
+      const pause = () => page.evaluate('new Promise((done) => setTimeout(done, 600))');
+      await tap(3);
+      await page.until(`studio.status.tick === ${12 * BAR}`);
+      // What Duplicate has made is selected, and the playhead is still at the first one.
+      await page.press('Duplicate');
+      expect(await sectionNow()).toBe('Chorus, bars 21 to 28');
+      expect(await page.evaluate('studio.status.tick')).toBe(12 * BAR);
+      await tap(4);
+      expect(await sectionNow()).toBe('Chorus, bars 21 to 28');
+      await page.until(`studio.status.tick === ${20 * BAR}`);
+      await pause();
+      await tap(4);
+      expect(await sectionNow()).toBeNull();
+      expect(await page.evaluate('studio.status.tick')).toBe(20 * BAR);
+    });
+
+    it('selects a section with a double click as with one', async () => {
+      await startFull(SMALL);
+      const [x, y] = await middleOf(page, '.section-row button:nth-child(3)');
+      for (const clickCount of [1, 2]) {
+        for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount });
+        await page.until(`studio.status.tick === ${12 * BAR}`);
+      }
+      await page.rest();
+      expect(await sectionNow()).toBe('Chorus, bars 13 to 20');
+    });
+
+    it('has its keys right after a click on the word Arrange', async () => {
+      await start(SMALL);
+      const [one] = await ids([1, 1]);
+      await choose({ region: one });
+      await showView(page, 'mix');
+      await showView(page, 'arrange');
+      const word = '.second-row [data-value=arrange]';
+      expect(await page.evaluate(`document.activeElement.matches('${word}')`)).toBe(true);
+      await page.key('c', 'ctrl');
+      expect(await page.evaluate('studio.view.clip?.regions')).toBe(1);
+      await page.key('a', 'ctrl');
+      expect((await chosen()).length).toBe(8);
+      await page.key('Escape');
+      await page.key('ArrowDown');
+      await page.key('ArrowRight');
+      expect((await chosen()).length).toBe(1);
+      await page.key('Delete');
+      expect(await page.evaluate('studio.view.project.tracks.flatMap(({ regions }) => regions).length')).toBe(7);
+      await page.key('m');
+      expect(await page.has('.section-panel')).toBe(true);
+      await page.key('Escape');
+      // Reached with the Tab key, the arrows belong to the words.
+      const block = await ids([1, 0]);
+      await choose({ regions: block });
+      const before = await page.evaluate<string>('JSON.stringify(studio.view.project)');
+      await page.key('Tab');
+      await page.evaluate(`document.querySelector('${word}').focus()`);
+      await page.key('ArrowRight');
+      expect(await page.evaluate('selection.getSelection().view')).toBe('mix');
+      expect(await page.evaluate<string>('JSON.stringify(studio.view.project)')).toBe(before);
+    });
+
+    it('leaves Ctrl + C to words that are marked, until the timeline is touched again', async () => {
+      await start(SMALL);
+      const [one, two] = await ids([1, 1], [1, 2]);
+      await choose({ region: one });
+      // As in an answer of Roadie, which stands beside the view.
+      await page.evaluate(`(() => {
+        const words = document.body.appendChild(document.createElement('p'));
+        words.id = 'answer';
+        words.style.cssText = 'position: fixed; top: 0; user-select: text';
+        words.textContent = 'An answer';
+        window.addEventListener('keydown', (event) => (window.wasTaken = event.defaultPrevented));
+      })()`);
+      const mark = () => page.evaluate<string>(`getSelection().selectAllChildren(document.querySelector('#answer')), String(getSelection())`);
+      const press = async (key: string) => {
+        await page.key(key, 'ctrl');
+        return page.evaluate<[boolean, number | null]>('[wasTaken, studio.view.clip?.regions ?? null]');
+      };
+      const before = await page.evaluate<string>('JSON.stringify(studio.view.project)');
+      expect(await mark()).toBe('An answer');
+      expect(await press('c')).toEqual([false, null]);
+      expect(await press('x')).toEqual([false, null]);
+      expect(await page.evaluate<string>('JSON.stringify(studio.view.project)')).toBe(before);
+      // A click on a block unmarks them, and so does a key that means something here.
+      const [left, top] = await boxOf(page, '.lanes');
+      await page.click(left + 40, top + 76 + 40);
+      expect(await page.evaluate('String(getSelection())')).toBe('');
+      await choose({ regions: [one, two] });
+      await mark();
+      await page.key('ArrowRight');
+      expect(await press('c')).toEqual([true, 2]);
+    });
+
+    it.each<[string, [number, number]]>([['wide', SMALL], ['narrow', [390, 844]]])('keeps the place of the keyboard when the line changes, in a %s view', async (_, size) => {
+      await startFull(size);
+      const isWide = size === SMALL;
+      const focus = () => page.evaluate<string>(`(() => { const e = document.activeElement; return e === document.body ? 'lost' : e.ariaLabel ?? e.innerText.trim(); })()`);
+      const press = async (words: string, where = '.arrange-bar') => {
+        await page.evaluate(`[...document.querySelectorAll('${where} button')].find((e) => isThere(e) && [e.ariaLabel, e.querySelector('b')?.innerText, e.innerText.trim()].includes(${JSON.stringify(words)})).focus()`);
+        await page.key('Enter');
+      };
+      await page.key('Tab');
+      await press('Chorus, bars 13 to 20', '.section-row');
+      await press('Copy');
+      expect(await focus()).toBe('Copy');
+      await press(DELETE);
+      expect(await page.text('.arrange-said')).toBe('Nothing selected');
+      // On a phone something else can be done at that place.
+      expect(await focus()).toBe(isWide ? 'Select' : 'Zoom in');
+      await press('Paste at bar 13');
+      expect(await page.text('.arrange-said')).toBe('Section Chorus, bars 13 to 20');
+      expect(await focus()).toBe('Paste at bar 13');
+      await press(DUPLICATE);
+      expect(await focus()).toBe(DUPLICATE);
+      await press('More');
+      await press('Cut', '.menu');
+      expect(await focus()).toBe(isWide ? 'Select' : 'Zoom out');
+
+      await dispatch(page, { type: 'seek', tick: 14 * BAR });
+      if (!isWide) {
+        await press('Add');
+        await press('Section', '.menu');
+      } else await press('Section');
+      expect(await page.text('.section-panel h3')).toBe('New section at bar 15');
+      await press('Bridge', '.section-panel');
+      expect(await page.text('.arrange-said')).toBe('Section Bridge, bars 15 to 20');
+      expect(await focus()).toBe('Rename');
+      // What a finger or the mouse has left stays left.
+      const [left, top, right] = await boxOf(page, '.lanes');
+      await page.click(right - 8, top + 76 + 40);
+      expect(left).toBeLessThan(right);
+      expect(await focus()).toBe('lost');
     });
 
     const WAYS: [how: string, size: [number, number], drums: string][] = [
@@ -1580,6 +1762,23 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await page.text('.section-deed')).toBe('Section ends here Chorus stops before bar 15');
       await page.tap('.section-deed');
       expect(await layoutNow()).toMatch(/^Intro 1, Verse 5, Chorus 13, - 15, Verse 21/);
+    });
+
+    it.each<[number, number]>([[412, 480], [390, 420], [568, 320], [844, 390]])('has panels for sections in which nothing is cut off sideways in a low window, at %i x %i', async (width, height) => {
+      await startFull([width, height]);
+      const cut = () => page.evaluate<string[]>(`(() => {
+        const panel = document.querySelector('.section-panel');
+        const edge = Math.min(innerWidth, panel.getBoundingClientRect().right);
+        const outside = [...panel.querySelectorAll('button, input')].filter((e) => e.getBoundingClientRect().right > edge);
+        return [...(panel.scrollWidth > panel.clientWidth ? ['it scrolls sideways'] : []), ...outside.map((e) => e.ariaLabel ?? e.innerText)];
+      })()`);
+      await dispatch(page, { type: 'seek', tick: 14 * BAR });
+      await page.key('m');
+      expect(await page.text('.section-panel h3')).toBe('New section at bar 15');
+      expect(await cut()).toEqual([]);
+      await page.press('Bridge');
+      await page.press('Rename');
+      expect(await cut()).toEqual([]);
     });
 
     it.each<[number, number]>([[320, 568], [390, 844], [820, 1180], [1180, 720]])('shortens a long name, and never what Paste will do, at %i x %i', async (width, height) => {

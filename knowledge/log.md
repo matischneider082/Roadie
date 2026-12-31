@@ -1,5 +1,9 @@
 # Roadie Knowledge Bundle Log
 
+## 2026-12-31
+
+- Added what a section says before it moves the rest of the song, and how the foot of Arrange keeps the focus, to [Interface Rules and Workspace Layout](domains/interface-and-layout.md).
+
 ## 2026-12-30
 
 - Added the rules for [exporting separate tracks](architecture/audio-and-midi.md) that add up to the mix.
