@@ -493,23 +493,23 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await home();
       await showBoard(page);
       const bypass = () => page.evaluate<Record<string, boolean>>('trackNow().patch.bypass');
-      await page.key('5');
-      expect(await bypass()).toMatchObject({ echo: true });
+      await page.key('6');
+      expect(await bypass()).toMatchObject({ space: true });
       await page.tap('[data-unit=amp] .button');
-      await page.key('5');
+      await page.key('6');
       await page.key('2');
-      expect(await bypass()).toMatchObject({ echo: true, dirt: false });
+      expect(await bypass()).toMatchObject({ space: true, dirt: false });
       expect(await page.has('.board')).toBe(true);
       await page.key('Escape');
-      await page.key('5');
-      expect(await bypass()).toMatchObject({ echo: false });
+      await page.key('6');
+      expect(await bypass()).toMatchObject({ space: false });
     });
     it('that was pressed on the board is no news in the next view', async () => {
       await home();
       await showBoard(page);
-      await page.key('5');
+      await page.key('6');
       await page.press('Sounds');
-      expect(await page.text('.macro[data-off]')).toBe('Off Echo');
+      expect(await page.text('.macro[data-off]')).toBe('Off Space');
       expect(await page.has('.pedal-notice')).toBe(false);
     });
     it('that is off shows on its slider, and a tap there switches it on again', async () => {
@@ -801,9 +801,14 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     });
     it('has the note over the band, and nothing on top of it', async () => {
       await home({ size, query: '?guitar=jamstik' });
+      await page.evaluate(`studio.dispatch({ type: 'setInput', config: { ...studio.view.input, mode: 'mpe', stringOrder: 'highFirst', cleanup: 'off' } })`);
       await page.press('Tuner');
       await page.until('document.querySelector(".tuner")');
+      // Before it is known which string is which there is no note to show.
+      await page.evaluate('guitar.pluck(1, 0, 60, 60)');
+      await page.until('studio.status.modeKnown');
       await page.tap('.tuner-strings button:nth-child(5)');
+      await page.until('document.querySelector(".tuner-note")');
       const off = await page.evaluate<number>(`(() => {
         const { left, right } = document.querySelector('.tuner-note b').getBoundingClientRect();
         return Math.abs((left + right) / 2 - innerWidth / 2);

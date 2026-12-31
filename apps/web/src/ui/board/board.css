@@ -1,39 +1,69 @@
 /*
- * Seven units on one signal line. A unit has its name, its knobs and, on the line, its footswitch. All knobs of the board
- * stand at the same distance, one share of the width; the valves take one and a half, and Motion a little more than its knob,
- * for the sake of its name. The lowest window leaves about 214 px: 48 for the name, 90 for the knobs and 64 for the footswitch.
+ * Seven units on one signal line. A unit is a plate with its name, its knobs and, on the line, its footswitch. How they stand
+ * follows from the room the board has, which is less beside a panel:
+ *
+ *     from 1116 px               in one row, with the way of the signal beside the name of the sound
+ *     from 980 px                in one row without the valves, and the way of the signal below it
+ *     from 764 px, 420 px high   in two rows
+ *     anything less              in a row that goes sideways and names at its edges what is out of sight; see Beyond.tsx
+ *     a phone                    one below the other, or in two columns on its side, from 584 px
+ *
+ * The smallest computer leaves 201 px of height: 48 at least are for the name, 72 for the knobs and 64 for the footswitch.
  */
 .board {
-  --between: 40px;
-  --share: calc((100cqw - var(--edge) - var(--margin) - 6 * var(--between)) / 14.75);
   position: relative;
-  /* Keeps unit chassis plates strictly behind knobs, valves, and signal lines. */
-  isolation: isolate;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  container: board / size;
+}
+.board-units {
+  --between: 8px;
+  /* From the edge of a plate to what is on it. */
+  --inside: 8px;
+  --knob: 52px;
+  /* What the valves take before the knobs. */
+  --valves: 0px;
+  --names: 48px;
+  --lowest: calc(var(--names) + 72px + var(--tap-large));
   display: grid;
   flex: 1;
-  grid-template-columns:
-    calc(2 * var(--share)) var(--share) calc(2 * var(--share)) calc(5.5 * var(--share)) calc(1.25 * var(--share))
-    var(--share) calc(2 * var(--share));
+  grid-template-columns: 144px 128px 128px 296px 104px 104px 128px 208px;
+  grid-auto-rows: minmax(var(--lowest), 244px);
+  align-content: safe center;
   gap: var(--between);
-  grid-auto-rows: minmax(0, 242px);
-  align-content: center;
-  min-height: 0;
+  min-width: 0;
+  /* Out to the edges of the window, where the line goes on, and with it what is pushed sideways. */
+  margin-inline: calc(-1 * var(--edge)) calc(-1 * var(--margin));
+  padding: 1px var(--margin) 6px var(--edge);
+  /* Keeps the plates behind knobs, valves and the line. */
+  isolation: isolate;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Clear of the edges that say what is out of sight. */
+  scroll-padding-inline: 112px;
+  scrollbar-width: none;
 }
 .board-unit,
 .board-empty-place {
   position: relative;
   display: grid;
-  grid-template: 52px minmax(90px, 114px) var(--tap-large) / minmax(0, 1fr);
-  /* From the line upwards, which is one for all of them. */
-  align-content: end;
-  row-gap: 6px;
   min-width: 0;
 }
-/* Tactile UAFX brushed-aluminum pedal chassis bevels and recessed shadows without altering control geometry. */
+.board :is(.board-unit, .board-empty-place) {
+  grid-template: minmax(var(--names), 66px) minmax(72px, 114px) var(--tap-large) / minmax(0, 1fr);
+  /* From the line upwards, which is one for all of them. */
+  align-content: end;
+  padding-inline: var(--inside);
+}
+.board :is(.footswitch, .board-hear-it, .board-unit-note, .board-amp-rig) {
+  grid-area: 3 / 1;
+}
+/* A chassis of brushed metal, and a recess where a unit is switched off. */
 .board-unit::before {
   position: absolute;
   z-index: -1;
-  inset: -8px calc(-0.3 * var(--between)) -4px;
+  inset: 0;
   border-radius: 12px;
   background: var(--chassis-face-on);
   box-shadow: var(--chassis-bevel);
@@ -46,7 +76,7 @@
   box-shadow: var(--chassis-recess);
   opacity: 0.78;
 }
-/* Amplifier unit carries warm walnut-and-anodized studio housing with subtle tube warmth behind the valves. */
+/* The amplifier stands in walnut, a little warmer behind the valves. */
 .board-unit[data-unit='amp']:not([data-off])::before {
   background:
     radial-gradient(64% 72% at 16% 52%, color-mix(in srgb, var(--halo) 22%, transparent), transparent 68%),
@@ -58,18 +88,16 @@
       color-mix(in srgb, var(--low) 84%, var(--walnut)) 100%
     );
 }
-/* Recessed empty slot on the signal rail awaiting a dirt or motion pedal. */
 .board-empty-place::before {
   position: absolute;
   z-index: -1;
-  inset: -8px calc(-0.3 * var(--between)) -4px;
+  inset: 0;
   border: 1px dashed color-mix(in srgb, var(--hair) 62%, transparent);
   border-radius: 12px;
   background: color-mix(in srgb, var(--chassis-well) 36%, transparent);
   pointer-events: none;
   content: '';
 }
-/* Recessed anodized dial wells behind rotary knobs so pots read as physical hardware. */
 .board .knob-dial {
   background: radial-gradient(
     circle at 50% 34%,
@@ -82,7 +110,6 @@
   background: color-mix(in srgb, var(--chassis-well) 82%, var(--low));
   opacity: 0.82;
 }
-/* Faceted amber jewel-lamp pilot glow and machined chrome stomp ring on active pedalboard footswitches. */
 .board .footswitch .lamp[data-lit] {
   background: radial-gradient(circle at 36% 32%, var(--ivory) 0%, var(--lamp) 48%, var(--halo) 100%);
   box-shadow: var(--jewel-glow);
@@ -90,66 +117,85 @@
 .board .footswitch[aria-checked='true'] .footswitch-ring {
   filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--chassis-well) 82%, transparent));
 }
-.board-unit-name {
-  align-self: end;
-  margin: 0;
-  font: 500 21px/28px var(--hand);
-}
-/* The name of the place over what stands there, and the chevron after that. */
-.board-unit-kind.button {
+
+/* ---------------------------------------------------------------- names and knobs */
+/*
+ * The name of the place over what stands there. All of it can be touched, up to the edges of the plate. The chevron stands after
+ * the lower word, or after the upper one where the lower needs all the width there is.
+ */
+.board .board-unit-kind.button {
   display: grid;
-  grid-template-columns: minmax(0, auto) auto;
-  align-content: end;
-  align-self: end;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-content: start;
   justify-content: start;
-  justify-self: start;
-  gap: 0 8px;
-  width: max-content;
-  min-width: 0;
-  /* Up to the next unit. */
-  max-width: calc(100% + var(--between) - 6px);
-  height: 52px;
-  margin-left: calc(-1 * var(--pad));
+  gap: 0 4px;
+  min-width: var(--tap);
+  margin-inline: calc(-1 * var(--inside));
+  padding: 5px var(--inside) 0;
 }
 .board-unit-kind .button-label {
   display: contents;
 }
-.board-unit-kind :is(small, b) {
+.board-unit-kind :is(small, b),
+.board-empty-place small {
   overflow: hidden;
   text-align: left;
+}
+.board-unit-kind b {
+  grid-area: 2 / 1 / auto / -1;
+}
+.board-unit-kind .caret {
+  grid-area: 1 / 2;
+}
+.board-unit-kind small,
+.board-empty-place small {
+  /* The room below is for a p, which would be cut off otherwise. */
+  margin-bottom: -3px;
+  padding-bottom: 3px;
+  color: var(--quiet);
+  font: 400 15px/15px var(--read);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.board-unit-kind small {
-  grid-column: 1 / -1;
-  color: var(--quiet);
-  font: var(--type-second);
+.board-unit-kind b,
+.board-empty-place .button {
+  font: 500 17px/17px var(--hand);
 }
+/* Two lines for the longest. */
 .board-unit-kind b {
-  font: 500 21px/28px var(--hand);
-}
-/* What plays is the longest name on the board, and may take two lines. */
-.board-unit[data-unit='instrument'] .board-unit-kind b {
   display: -webkit-box;
-  /* The room below is for a g or a p, which would be cut off otherwise. */
-  margin-block: 3px 0;
   padding-bottom: 3px;
-  line-height: 22px;
   white-space: normal;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-/* The rings of the first knobs stand at the edge of their unit, below its name. */
-.board-unit-kind b[data-long] {
-  font-size: 19px;
+.board-unit-kind b[data-longest] {
+  font-size: 16px;
+}
+.board-unit-kind .caret .icon {
+  width: 14px;
+  height: 14px;
+}
+.board-unit-more {
+  display: none;
 }
 .board-knobs {
   display: grid;
-  grid-auto-columns: var(--share);
+  grid-area: 2 / 1;
+  grid-auto-columns: minmax(var(--knob), 96px);
   grid-auto-flow: column;
   align-items: end;
-  justify-items: start;
-  margin-left: -5px;
+  justify-content: start;
+  gap: 8px;
+}
+/* As wide as its dial, in which it stands over the ring of the footswitch. */
+.board .knob {
+  width: var(--knob);
+  min-width: 0;
+}
+.board .knob-name {
+  height: 44px;
+  margin-top: -24px;
 }
 .board-unit-note {
   align-self: center;
@@ -158,35 +204,33 @@
   font: var(--type-second);
 }
 
-/* The way of the signal in words. */
-.board-path {
-  position: absolute;
-  inset: auto 0 0;
-  overflow: hidden;
-  color: var(--quiet);
-  font: var(--type-dense);
-  line-height: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
 /* ---------------------------------------------------------------- the line */
-.board .footswitch::after {
-  right: calc(2px - var(--between));
+/* A footswitch takes the whole width of its plate. The line leaves its ring and ends before the next one. */
+.board .footswitch {
+  width: auto;
+  margin-inline: calc(-1 * var(--inside));
 }
-/* Out at the right edge of the window. */
-.board-unit[data-unit='space'] .footswitch::after {
-  right: calc(-1 * var(--margin));
+.board .footswitch-ring {
+  left: calc(var(--inside) - 4px);
+}
+.board .footswitch .lamp {
+  left: calc(var(--inside) + 19px);
+}
+.board .footswitch kbd {
+  left: calc(var(--inside) + 52px);
+}
+.board .footswitch::after {
+  right: calc(2px - var(--between) - var(--inside));
+  left: calc(var(--inside) + 50px);
 }
 .board-hear-it {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 8px;
   height: var(--tap-large);
-  margin-left: calc(-1 * var(--pad));
-  padding: 0 0 0 calc(var(--pad) + 5px);
+  margin-inline: calc(-1 * var(--inside));
+  padding: 0 0 0 calc(var(--inside) + 4px);
   border: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -212,7 +256,8 @@
 @media (hover: hover) {
   .board-hear-it:hover,
   .board .footswitch:hover,
-  .board-unit-kind.button:hover {
+  .board-unit-kind.button:hover,
+  .board-amp-info:hover {
     background-color: color-mix(in srgb, var(--touch) 44%, transparent);
   }
 }
@@ -220,16 +265,22 @@
   width: 20px;
   height: 20px;
 }
-.board-hear-it::after {
+.board-hear-it::after,
+.board-amp-rig::after {
   flex: 1;
   height: 1.5px;
-  margin: 0 calc(2px - var(--between)) 0 3px;
+  margin-right: calc(2px - var(--between) - var(--inside));
   background: var(--engraved);
   content: '';
 }
 
+/* After the last of a row there is no next ring. */
+.board .board-unit[data-unit='space'] .footswitch::after {
+  right: var(--last, 0);
+}
+
 /* ---------------------------------------------------------------- switched off, or not there */
-.board-unit[data-off] :is(.board-unit-name, .board-unit-kind b) {
+.board-unit[data-off] .board-unit-kind b {
   color: var(--quiet);
 }
 .board-empty-place .button {
@@ -238,22 +289,20 @@
   justify-content: flex-start;
   min-width: 0;
   height: 100%;
-  margin: 0 calc(-1 * var(--pad));
-  padding: 4.5px 0 0 var(--pad);
-  font: 500 21px/28px var(--hand);
+  margin-inline: calc(-1 * var(--inside));
+  padding: 5px var(--inside) 0;
   text-align: left;
+  white-space: normal;
 }
 /* As over the names of the other units. */
 .board-empty-place small {
   display: block;
-  color: var(--quiet);
-  font: var(--type-second);
 }
 /* In the ring, where the lamp would be. */
 .board-empty-place .button > .icon {
   position: absolute;
   bottom: 22px;
-  left: calc(var(--pad) + 14px);
+  left: calc(var(--inside) + 14px);
   width: 20px;
   height: 20px;
 }
@@ -263,7 +312,7 @@
 .board-empty-ring {
   position: absolute;
   bottom: 11px;
-  left: 3px;
+  left: calc(var(--inside) + 3px);
   overflow: visible;
   fill: none;
   stroke: var(--quiet);
@@ -274,14 +323,15 @@
 }
 .board-empty-place::after {
   position: absolute;
-  right: calc(2px - var(--between));
+  right: calc(2px - var(--between) - var(--inside));
   bottom: 31.25px;
-  left: 50px;
+  left: calc(var(--inside) + 50px);
   height: 1.5px;
   background: var(--engraved);
   content: '';
 }
 
+/* ---------------------------------------------------------------- what a key has done */
 /* To be read from the stool, while both hands play. */
 .notice.pedal-notice {
   margin: 0;
@@ -292,124 +342,170 @@
 .app:has(.notice:not(.pedal-notice)) .notice.pedal-notice {
   top: var(--beside-message);
 }
+/* The lamp says it to the eye, so it is only read aloud. */
+.pedal-word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
-/* ---------------------------------------------------------------- the amplifier */
-/* Shared header row for the amp head, cabinet, microphone, mod pickers, and history button. */
-.board-amp-header {
-  grid-area: 1 / 1;
-  display: flex;
-  align-items: flex-end;
-  align-self: end;
-  gap: 4px;
+/* ---------------------------------------------------------------- the way of the signal */
+.board-route {
+  display: grid;
+  align-self: center;
   min-width: 0;
+  padding-left: 12px;
+  color: var(--quiet);
+  font: var(--type-second);
 }
-/* Compact horizontal padding inside the 4 amp rig pickers so full Amp, Cab, Mic and Mod names stay legible. */
-.board-amp-header .board-unit-kind.button {
-  --pad: 6px;
-  gap: 0 3px;
-  min-width: var(--tap);
-  padding: 0 6px;
+.board-path {
+  margin: 0;
 }
-.board-amp-header .board-unit-kind b {
-  font: 500 16px/22px var(--hand);
+.board-route > span {
+  margin-top: 10px;
 }
-.board-amp-header .board-unit-kind .caret .icon {
-  width: 12px;
-  height: 12px;
+.board-route .chooser {
+  flex-direction: column;
+  align-items: flex-start;
 }
-/* Keep keyboard focus clearly visible on all pedalboard dropdowns, knobs, footswitches and Info trigger. */
-.board :is(.board-unit-kind, .board-amp-info, .board-hear-it, .footswitch, .knob, .board-empty-place .button):focus-visible {
-  outline: 2px solid var(--ivory);
-  outline-offset: -2px;
+
+/* ---------------------------------------------------------------- what has no room, by name */
+.board-beyond {
+  position: absolute;
+  inset-block: 0;
+  right: calc(-1 * var(--margin));
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  width: 104px;
+  padding: 0 6px 0 0;
+  border: 0;
+  background: linear-gradient(90deg, transparent, var(--ground) 32px);
+  color: var(--ivory);
+  font: 500 17px/24px var(--hand);
+  text-align: right;
+  cursor: pointer;
 }
-/* Restrained slim horizontal scrollbar on desktop/tablet when the wide pedalboard rail scrolls sideways. */
-@media (hover: hover) and (pointer: fine) and (min-width: 800px) and (min-height: 560px) {
-  .board {
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--hair) 72%, transparent) transparent;
-  }
-  .board::-webkit-scrollbar {
-    height: 4px;
-  }
-  .board::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .board::-webkit-scrollbar-thumb {
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--hair) 72%, transparent);
-  }
-  .board:hover::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--quiet) 68%, var(--hair));
-  }
-}
-/* Opaque scrollable history container with sticky footer so Open in Showroom is never obscured by fade. */
-.rig-popover {
+.board-beyond > span {
   display: grid;
-  max-width: 320px;
-  font: var(--type-dense);
 }
-.rig-popover-body {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
+.board-beyond .icon {
+  flex: none;
+  color: var(--quiet);
+  rotate: -90deg;
 }
-.rig-popover-section {
-  display: grid;
-  gap: 3px;
+.board-beyond[data-side='before'] {
+  right: auto;
+  left: calc(-1 * var(--edge));
+  flex-direction: row-reverse;
+  padding: 0 0 0 6px;
+  background: linear-gradient(-90deg, transparent, var(--ground) 32px);
+  text-align: left;
 }
-.rig-popover-section + .rig-popover-section {
-  border-top: 1px solid var(--hair);
-  padding-top: 8px;
+.board-beyond[data-side='before'] .icon {
+  rotate: 90deg;
 }
-.rig-popover-section a {
+.board-beyond:active :is(span, .icon) {
   color: var(--lamp);
 }
-.rig-popover-footer {
-  position: sticky;
-  bottom: 0;
-  padding: 10px 12px;
-  border-top: 1px solid var(--hair);
-  background: var(--low);
+
+/* ---------------------------------------------------------------- the amplifier */
+.board-amp-header {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  margin-inline: calc(-1 * var(--inside));
 }
-/* Touch-sized trigger opening the sourced amp, cab, and mic history popover. */
+.board-amp-header .board-unit-kind.button,
+.board-amp-rig .board-unit-kind.button {
+  flex: 0 1 auto;
+  margin: 0;
+}
+/* On its wood the usual grey is too weak to be read. */
+.board-unit[data-unit='amp']:not([data-off]) :is(.board-unit-kind small, .footswitch kbd) {
+  color: var(--choice);
+}
+/* A word like the others, and nothing that changes the sound. */
 .board-amp-info {
+  flex: none;
+  align-self: start;
   min-width: var(--tap);
-  min-height: var(--tap);
-  padding-inline: 8px;
-  border: 1px solid var(--hair);
-  border-radius: 6px;
+  height: var(--tap);
+  margin-left: auto;
+  padding: 0 var(--inside);
+  border: 0;
+  border-radius: var(--radius);
   background: transparent;
-  color: var(--quiet);
+  color: var(--choice);
   font: var(--type-dense);
   cursor: pointer;
-  flex-shrink: 0;
 }
-/* Its valves stand under its name, before the knobs, and as high as there is room. */
+.board-amp-info[aria-expanded='true'] {
+  background: var(--touch);
+  color: var(--ivory);
+}
+/* Behind the amplifier comes the cabinet, and before that the microphone. */
+.board-amp-rig {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: calc(var(--tap-large) + 8px);
+}
+.board-amp-rig .board-unit-kind.button {
+  align-content: center;
+  height: var(--tap-large);
+  padding: 0 4px;
+}
+/* Why the microphone is not used takes the room that the name of the cabinet leaves. */
+.board-amp-rig .board-unit-kind.button[data-idle] {
+  flex: 1 1 88px;
+}
+.board-amp-rig .board-unit-kind b {
+  font: 500 16px/16px var(--hand);
+  -webkit-line-clamp: 3;
+}
+.board-unit-kind[data-idle] b {
+  color: var(--choice);
+}
+.board .board-unit[data-unit='amp'] .footswitch {
+  justify-self: start;
+  width: calc(var(--tap-large) + var(--inside));
+}
+.board .board-unit[data-unit='amp'] .footswitch::after {
+  display: none;
+}
+/* The knobs stand behind the valves, or at the right end where there is more room than they need. */
 .board-unit[data-unit='amp'] .board-knobs {
-  grid-area: 2 / 1;
-  margin-left: calc(1.5 * var(--share) - 5px);
+  margin-left: max(var(--valves), calc(100% - 408px));
 }
 .board-valves {
-  grid-area: 2 / 1;
-  align-self: end;
-  justify-self: start;
   height: min(112px, 100%);
-  /* Clear of the first knob. */
-  max-width: calc(1.5 * var(--share) - 14px);
   overflow: visible;
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
   pointer-events: none;
+  /* What light does to metal and glass. */
+  --hot: color-mix(in srgb, var(--lamp), var(--halo) 25%);
+}
+.board .board-valves {
+  display: none;
+  grid-area: 2 / 1;
+  align-self: end;
+  justify-self: start;
+  /* Clear of the first knob. */
+  max-width: calc(var(--valves) - 10px);
 }
 .board-valves * {
   vector-effect: non-scaling-stroke;
 }
-.board-valves {
-  /* What light does to metal and glass. */
-  --hot: color-mix(in srgb, var(--lamp), var(--halo) 25%);
-}
-/* Warm amber tube radiance cast onto the anodized amplifier faceplate proportional to drive heat. */
+/* Their light on the metal behind them. */
 .board-unit[data-unit='amp']:not([data-off]) .board-valves {
   filter: drop-shadow(0 3px 12px color-mix(in srgb, var(--halo) calc(var(--heat) * 48%), transparent));
 }
@@ -479,187 +575,413 @@
   stroke-dasharray: 0.01 4.6;
 }
 
-/* The lowest window has room for the parts, and little between them. */
-@media (max-height: 799px) {
-  .board {
-    grid-auto-rows: minmax(0, 202px);
-    align-content: end;
-  }
-  .board-unit,
-  .board-empty-place {
-    grid-template-rows: 48px minmax(72px, 78px) var(--tap-large);
-    row-gap: 4px;
-  }
-  .board-unit::before,
-  .board-empty-place::before {
-    top: -2px;
-  }
-  .board-unit-kind.button {
-    height: var(--tap);
-  }
-  .board-empty-place .button {
-    height: calc(100% + 1.5px);
-    margin-top: -1.5px;
-    padding-top: 0;
-  }
-  .board .knob-name {
-    height: 44px;
-    margin-top: -24px;
-  }
+/* Where amplifier, cabinet and microphone come from: side by side, so that nothing has to be pushed to be read. */
+.rig-popover {
+  width: 760px;
+  max-width: 100%;
+  font: var(--type-second);
 }
-@media (max-height: 839px) {
-  /* Under a pinned song the words over the names have to go, and the menus reach up beside the description of the sound. */
-  .sound[data-pinned] .board {
-    grid-auto-rows: minmax(0, 184px);
-  }
-  .sound[data-pinned] :is(.board-unit, .board-empty-place) {
-    grid-template-rows: 28px minmax(72px, 84px) var(--tap-large);
-  }
-  .sound[data-pinned] .board-unit-kind.button {
-    margin-top: -20px;
-  }
-  /* Shift the whole amp header row together under a pinned song instead of only its menu buttons. */
-  .sound[data-pinned] .board-amp-header {
-    margin-top: -20px;
-  }
-  .sound[data-pinned] .board-amp-header .board-unit-kind.button {
-    margin-top: 0;
-  }
-  .sound[data-pinned] :is(.board-unit-kind, .board-empty-place) small {
-    display: none;
-  }
-  .sound[data-pinned] .board-empty-place .button {
-    height: 100%;
-    margin-top: 0;
-    padding-top: 0;
-  }
-  /* Two lines of it have to stay clear of the description. */
-  .sound[data-pinned] .board-unit[data-unit='instrument'] .board-unit-kind b[data-long] {
-    margin: 0;
-    padding-bottom: 1px;
-    font-size: 15px;
-    line-height: 16px;
-  }
+.rig-stories {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 32px;
+  padding: 20px 24px 8px;
 }
-@container view (max-width: 1399px) {
-  .board {
-    --between: 24px;
-  }
-  .board-unit-more {
-    display: none;
-  }
-  .board-unit-name,
-  .board-unit-kind b,
-  .board-empty-place .button {
-    font-size: 18px;
-  }
-  .board-unit-kind.button {
-    gap: 0 4px;
-  }
-  .board-knobs .knob {
-    min-width: 54px;
-  }
-  .board-unit-kind b[data-long] {
-    font-size: 16px;
-  }
-  .board-unit-kind b[data-longest] {
-    line-height: 18px;
-  }
-  .board-unit-kind small:has(+ b[data-longest]) {
-    display: none;
-  }
+.rig-stories section {
+  display: grid;
+  align-content: start;
+  gap: 10px;
 }
-/* With the panel for asking open the board goes sideways. */
-@container view (max-width: 1120px) {
-  .board {
-    --share: 68px;
-    margin: 0 calc(-1 * var(--margin)) 0 calc(-1 * var(--edge));
-    padding: 0 var(--margin) 0 var(--edge);
-    overflow: auto hidden;
-    overscroll-behavior: contain;
-    scrollbar-width: none;
-    touch-action: pan-x;
-  }
+.rig-stories :is(h3, p) {
+  margin: 0;
+}
+.rig-stories h3 {
+  font: var(--type-item);
+}
+.rig-stories small {
+  margin-top: -8px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.rig-stories a {
+  min-height: 24px;
+  color: var(--ivory);
+}
+.rig-foot {
+  position: sticky;
+  bottom: 0;
+  padding: 4px 12px 8px;
+  background: var(--touch);
 }
 
-/* Tablet and narrow desktop (800..1179px): horizontal scrolling pedalboard with comfortable unit spacing. */
-@media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px) {
-  .board {
-    --share: 72px;
-    --between: 24px;
-    margin: 0 calc(-1 * var(--margin)) 0 calc(-1 * var(--edge));
-    padding: 0 calc(var(--margin) + 24px) 0 var(--edge);
-    overflow: auto hidden;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    touch-action: pan-x;
-    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+/* Keep keyboard focus clearly visible on all pedalboard dropdowns, knobs, footswitches and Info trigger. */
+.board :is(.board-unit-kind, .board-amp-info, .board-hear-it, .footswitch, .knob, .board-empty-place .button):focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: -2px;
+}
+
+@media (min-width: 800px) and (min-height: 560px) {
+  @container board (min-width: 980px) {
+    .board-units {
+      --inside: 6px;
+      --last: calc(-1 * var(--margin));
+      grid-template:
+        minmax(var(--lowest), 244px) var(--tap) / minmax(140px, 140fr) minmax(124px, 124fr) minmax(124px, 124fr) minmax(244px, 244fr)
+        minmax(88px, 88fr) minmax(88px, 88fr) minmax(124px, 124fr);
+      overflow: hidden auto;
+    }
+    .board-route {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-column: 1 / -1;
+      align-items: baseline;
+      gap: 24px;
+      padding: 0;
+    }
+    .board-route > span {
+      margin: 0;
+    }
+    .board-route .chooser {
+      flex-direction: row;
+    }
+  }
+  @container board (min-width: 764px) and (min-height: 420px) {
+    .board-units {
+      --inside: 8px;
+      --valves: 84px;
+      --last: 0;
+      grid-template: repeat(2, minmax(var(--lowest), 244px)) / minmax(148px, 148fr) minmax(128px, 128fr) minmax(128px, 128fr) minmax(336px, 336fr);
+      row-gap: 16px;
+    }
+    .board .board-valves {
+      display: block;
+    }
+    .board-route {
+      grid-template-columns: minmax(0, 1fr);
+      grid-column: auto;
+      gap: 0;
+      padding-left: 16px;
+    }
+    .board-route > span {
+      margin-top: 10px;
+    }
+    .board-route .chooser {
+      flex-direction: row;
+    }
+  }
+  @container board (min-width: 1116px) {
+    .board-units {
+      --inside: 8px;
+      --valves: 84px;
+      --last: calc(-1 * var(--margin));
+      grid-template:
+        minmax(var(--lowest), 244px) / minmax(152px, 152fr) minmax(128px, 128fr) minmax(128px, 128fr) minmax(332px, 332fr)
+        minmax(100px, 100fr) minmax(100px, 100fr) minmax(128px, 128fr);
+    }
+    .board .board-valves {
+      display: block;
+    }
+    /* In the right half of the view, beside the name of the sound. */
+    .board-route {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: calc(0.618 * (100% + var(--edge) + var(--margin)) - 29px - var(--edge));
+      grid-template-columns: max-content 1fr;
+      gap: 0 20px;
+      padding: 0;
+    }
+    .board-path {
+      grid-column: 1 / -1;
+    }
+    .board-route > span {
+      margin: 0;
+    }
+    .app[data-patch-bottom] .board-route {
+      top: calc(100% + 10px);
+      bottom: auto;
+    }
+  }
+  /* The room for the chevron after the name. */
+  @container board ((min-width: 764px) and (min-height: 420px)) or (min-width: 1116px) {
+    .board .board-unit-kind.button {
+      grid-template-columns: minmax(0, max-content) auto;
+    }
+    .board-unit-kind small {
+      grid-area: 1 / 1 / auto / -1;
+    }
+    .board-unit-kind b {
+      grid-area: 2 / 1;
+    }
+    .board-unit-kind .caret {
+      grid-area: 2 / 2;
+    }
+  }
+  /* The room for larger knobs, higher valves and larger names. */
+  @container board (min-width: 1312px) and (height >= 233px) {
+    .board-units {
+      --inside: 10px;
+      --knob: 64px;
+      --valves: 108px;
+      grid-template:
+        minmax(226px, 250px) / minmax(156px, 156fr) minmax(156px, 156fr) minmax(156px, 156fr) minmax(408px, 408fr)
+        minmax(116px, 116fr) minmax(116px, 116fr) minmax(156px, 156fr);
+    }
+    .board :is(.board-unit-kind b, .board-empty-place .button) {
+      font-size: 20px;
+      line-height: 20px;
+    }
+    .board .board-unit-kind b[data-longest] {
+      font-size: 18px;
+    }
+    .board .board-amp-rig b {
+      font-size: 17px;
+      line-height: 17px;
+    }
+    /* What lies below the instrument, where there is room for all of it. It falls into a second line otherwise, which is not seen. */
+    .board-unit-kind small:has(.board-unit-more) {
+      display: flex;
+      flex-wrap: wrap;
+      row-gap: 3px;
+      height: 18px;
+    }
+    .board-unit-more {
+      display: block;
+    }
+    .board .board-unit-kind.button:has(.board-unit-more) {
+      grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr);
+    }
+  }
+  /* Where a little of the height is missing, every name has one line, the longest have two without the word above them, and the touch areas begin above the plates. */
+  @container board (height < 191px) or ((min-width: 980px) and (max-width: 1115px) and (height < 247px)) {
+    .board-units {
+      --names: 40px;
+      margin-top: -10px;
+      padding-block: 10px 1px;
+    }
+    .board :is(.board-unit, .board-amp-header) > .board-unit-kind.button {
+      height: calc(100% + 10px);
+      margin-top: -10px;
+      padding-top: 12px;
+    }
+    .board .board-unit-kind.button:has(b[data-long]) {
+      grid-template-columns: max-content minmax(0, 1fr);
+    }
+    .board-unit-kind b[data-long] {
+      grid-area: 2 / 1 / auto / -1;
+      font-size: 15px;
+      -webkit-line-clamp: 1;
+    }
+    .board-unit-kind small:has(+ b[data-long]) {
+      grid-area: 1 / 1;
+    }
+    .board-unit-kind:has(b[data-long]) .caret {
+      grid-area: 1 / 2;
+    }
+    .board-unit-kind small:has(+ b[data-longest]) {
+      display: none;
+    }
+    .board .board-unit-kind.button:has(b[data-longest]) {
+      grid-template-columns: minmax(0, max-content) auto;
+    }
+    .board-unit-kind b[data-longest] {
+      grid-area: 2 / 1;
+      -webkit-line-clamp: 2;
+    }
+    .board-unit-kind:has(b[data-longest]) .caret {
+      grid-area: 2 / 2;
+    }
+    .board-amp-info {
+      margin-top: -10px;
+    }
+  }
+  /* The way of the signal is no higher than the units it stands beside. */
+  @container board (max-width: 979px) and (height < 191px) {
+    .board-route > span {
+      margin-top: 2px;
+    }
+  }
+  /* Lower still, a name has no line of its own and stands beside the ring, as that of the cabinet always does. */
+  @container board (min-width: 1300px) and (height < 177px) {
+    .board-units {
+      --inside: 6px;
+      --names: 0px;
+      grid-template:
+        minmax(var(--lowest), 176px) / minmax(166px, 166fr) minmax(144px, 144fr) minmax(134px, 134fr) minmax(402px, 430fr)
+        minmax(140px, 140fr) minmax(128px, 128fr) minmax(134px, 134fr);
+      margin-top: 0;
+      padding-block: 0 1px;
+    }
+    .board :is(.board-unit, .board-empty-place) {
+      grid-template: minmax(72px, 114px) var(--tap-large) / calc(var(--tap-large) + 8px - var(--inside)) minmax(0, 1fr);
+    }
+    .board .board-unit[data-unit='amp'] {
+      /* Its names share the room by the longest word of each. */
+      grid-template-columns: calc(var(--tap-large) + 8px - var(--inside)) repeat(4, minmax(min-content, auto)) auto;
+      column-gap: 8px;
+    }
+    .board :is(.board-knobs, .board-valves) {
+      grid-area: 1 / 1 / auto / -1;
+    }
+    .board :is(.footswitch, .board-hear-it) {
+      grid-area: 2 / 1;
+      width: var(--tap-large);
+      margin-right: 0;
+    }
+    .board :is(.footswitch, .board-hear-it)::after,
+    .board .footswitch kbd,
+    .board-empty-place::after,
+    .board-amp-rig::after {
+      display: none;
+    }
+    .board-hear-it {
+      font-size: 0;
+    }
+    .board :is(.board-amp-header, .board-amp-rig) {
+      display: contents;
+    }
+    .board :is(.board-unit, .board-amp-header, .board-amp-rig) > .board-unit-kind.button,
+    .board .board-unit-kind.button:has(b:is([data-long], [data-longest])) {
+      grid-row: 2;
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-content: center;
+      height: var(--tap-large);
+      margin-block: 0;
+      margin-left: 0;
+      padding: 0;
+    }
+    .board :is(.board-amp-header, .board-amp-rig) > .board-unit-kind.button {
+      grid-template-columns: max-content minmax(min-content, 1fr);
+    }
+    .board-unit-kind small:has(+ b[data-longest]) {
+      display: block;
+    }
+    .board-unit-kind small {
+      grid-area: 1 / 1;
+    }
+    .board-unit-kind b,
+    .board-unit-kind b:is([data-long], [data-longest]) {
+      grid-area: 2 / 1 / auto / -1;
+      padding-bottom: 0;
+      font: 500 15px/16px var(--hand);
+      -webkit-line-clamp: 3;
+    }
+    .board-unit-kind .caret,
+    .board-unit-kind:has(b:is([data-long], [data-longest])) .caret {
+      grid-area: 1 / 2;
+    }
+    .board-amp-info {
+      grid-area: 2 / -2;
+      align-self: center;
+      margin-top: 0;
+    }
+    /* A sentence in the place of the ring has two lines below the name, or one below the longest. */
+    .board .board-unit:has(.board-unit-note) {
+      grid-template: minmax(72px, 114px) 32px 32px / minmax(0, 1fr);
+    }
+    .board .board-unit:has(.board-unit-note) > .board-unit-kind.button {
+      grid-area: 2 / 1 / span 2 / -1;
+      align-content: start;
+    }
+    .board .board-unit-note {
+      grid-area: 3 / 1 / auto / -1;
+      align-self: start;
+      font: 400 15px/16px var(--read);
+      pointer-events: none;
+    }
+    .board .board-unit-kind:has(b[data-longest]) ~ .board-unit-note {
+      margin-top: 16px;
+    }
+    .board-empty-place .button {
+      grid-area: 1 / 1 / -1 / -1;
+      align-items: flex-end;
+      padding: 0 0 15px calc(var(--tap-large) + 8px);
+    }
+  }
+  /* The room for the word beside the play sign. */
+  @container board (min-width: 1360px) and (height < 177px) {
+    .board-units {
+      grid-template-columns: minmax(216px, 216fr) minmax(144px, 144fr) minmax(134px, 134fr) minmax(402px, 430fr) minmax(140px, 140fr) minmax(128px, 128fr) minmax(134px, 134fr);
+    }
+    .board .board-unit[data-unit='instrument'] {
+      grid-template-columns: 114px minmax(0, 1fr);
+    }
+    .board .board-hear-it {
+      width: auto;
+      font: var(--type-dense);
+    }
+  }
+}
+/* Beside a panel, in a low window, the row below the units would be out of sight. There is room beside the name of the sound for the choice alone. */
+@media (min-width: 800px) and (min-height: 700px) {
+  @container board (min-width: 980px) and (max-width: 1115px) and (max-height: 239px) {
+    .sound:not([data-pinned]) .board-units {
+      grid-template-rows: minmax(var(--lowest), 244px);
+    }
+    .sound:not([data-pinned]) .board-route {
+      position: absolute;
+      right: 148px;
+      bottom: calc(100% + 54px);
+      display: block;
+    }
+    .app[data-patch-bottom] .sound:not([data-pinned]) .board-route {
+      top: calc(100% + 2px);
+      bottom: auto;
+    }
+    .sound:not([data-pinned]) .board-path {
+      position: absolute;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 }
 
 /*
  * On a phone the units stand one below the other, in the order of the signal, and scroll with the thumb: sideways is the way
- * to the next pedal. A unit is what it is and its footswitch in one line, and its knobs below that.
+ * to the next pedal. A unit is what it is and its footswitch in one line, and its knobs below that. What lets the sound be
+ * heard stays below them, under the other thumb, while any of the knobs is turned.
  */
 @media (max-width: 799px), (max-height: 559px) {
-  .board,
-  .sound[data-pinned] .board {
-    --share: 64px;
+  .board {
+    flex-direction: column;
+  }
+  .board-units {
+    --inside: 14px;
+    --between: 12px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    margin: 0 calc(-1 * var(--margin)) 0 calc(-1 * var(--edge));
-    padding: 0 var(--margin) 16px var(--edge);
+    align-content: normal;
+    padding-block: 0 16px;
     overflow: hidden auto;
-    overscroll-behavior: contain;
-    scrollbar-width: none;
+    scroll-padding: 0;
     touch-action: pan-y;
   }
-  .board-path {
-    position: static;
-    flex: none;
-    order: 1;
-    overflow: visible;
-    font: var(--type-second);
-    white-space: normal;
-  }
-  .board-unit,
-  .board-empty-place,
-  .sound[data-pinned] :is(.board-unit, .board-empty-place) {
-    display: grid;
+  .board :is(.board-unit, .board-empty-place) {
     flex: none;
     grid-template: var(--tap-large) auto / minmax(0, 1fr) var(--tap-large);
     align-content: start;
-    gap: 0 8px;
-    height: auto;
-    padding: 6px 10px 12px 14px;
+    column-gap: 8px;
+    padding: 6px 10px 12px var(--inside);
   }
-  .board-unit::before,
-  .board-empty-place::before {
-    inset: 0;
+  .board .board-unit-kind.button {
+    grid-template-columns: minmax(0, max-content) auto;
+    align-content: center;
+    margin-right: 0;
+    padding-block: 0;
   }
-  .board-unit > .board-unit-kind.button,
-  .board-unit-name {
-    grid-area: 1 / 1;
-    align-self: center;
-    max-width: 100%;
+  .board-unit-kind small {
+    grid-area: 1 / 1 / auto / -1;
   }
-  .sound[data-pinned] :is(.board-unit-kind, .board-empty-place) small {
-    display: block;
+  .board-unit-kind b {
+    grid-area: 2 / 1;
+  }
+  .board-unit-kind .caret {
+    grid-area: 2 / 2;
   }
   .board-knobs,
   .board-unit[data-unit='amp'] .board-knobs {
     grid-area: 2 / 1 / auto / -1;
-    display: flex;
-    gap: 4px;
-    justify-content: start;
-    margin-left: -6px;
+    margin-left: 0;
   }
-  .board .knob-name {
-    height: 44px;
-    margin-top: -22px;
-  }
-  .board-hear-it,
   .board .footswitch {
     grid-area: 1 / 2;
     width: var(--tap-large);
@@ -668,11 +990,8 @@
   /* The line went from left to right. Here the order of the units says it. */
   .board .footswitch::after,
   .board-hear-it::after,
-  .board-empty-place::after {
-    display: none;
-  }
-  /* There are no keys to press. */
-  .board .footswitch kbd {
+  .board-empty-place::after,
+  .board-amp-rig::after {
     display: none;
   }
   .board .footswitch-ring {
@@ -681,71 +1000,79 @@
   .board .footswitch .lamp {
     left: 27px;
   }
+  .board .board-unit-note {
+    grid-area: 3 / 1 / auto / -1;
+    margin-top: 8px;
+  }
   .board-hear-it {
-    justify-content: center;
-    padding: 0;
-    font-size: 0;
+    flex: none;
+    margin-inline: calc(-1 * var(--pad));
+    padding: 0 var(--pad);
   }
 
-  /* The amplifier has a place for the head, and below it two in a row for what belongs to it. */
-  .board-unit[data-unit='amp'] {
-    grid-template: var(--tap-large) auto auto auto / minmax(0, 1fr) minmax(0, 1fr) var(--tap-large);
+  /* The amplifier has a line for the head, and below it two in a row for what belongs to it. */
+  .board .board-unit[data-unit='amp'] {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) var(--tap-large);
+    grid-template-rows: var(--tap-large) repeat(3, auto);
   }
-  .board-unit[data-unit='amp'] .footswitch {
+  .board .board-unit[data-unit='amp'] .footswitch {
     grid-area: 1 / 3;
+    width: var(--tap-large);
   }
-  .board-unit[data-unit='amp'] .board-knobs {
-    grid-area: 4 / 1 / auto / -1;
-  }
-  .board-amp-header {
+  .board-amp-header,
+  .board-amp-rig {
     display: contents;
   }
-  .board-amp-header > .button {
-    grid-column: auto / span 1;
-    max-width: 100%;
-    padding: 0 4px;
+  .board-amp-header .board-unit-kind.button,
+  .board-amp-rig .board-unit-kind.button {
+    grid-area: 2 / 1;
+    height: var(--tap-large);
+    margin-left: calc(-1 * var(--inside));
+    padding: 0 0 0 var(--inside);
   }
-  .board-amp-header > .button:first-child {
+  .board-amp-header .board-unit-kind.button:first-child {
     grid-area: 1 / 1 / auto / 3;
-    align-self: center;
     max-width: calc(100% - 52px);
-    padding-left: var(--pad);
-  }
-  /* Their words begin where the name of the amplifier does. */
-  .board-amp-header > .button:not(:first-child) {
-    padding-left: 0;
-  }
-  .board-amp-header > .button:nth-child(3) {
-    grid-column: 2 / -1;
   }
   .board-amp-info {
-    grid-column: 2 / -1;
-    align-self: end;
+    grid-area: 2 / 2 / auto / -1;
+    align-self: center;
     justify-self: start;
+    margin-left: calc(-1 * var(--inside));
+    padding-inline: var(--inside);
   }
-  .board-unit[data-unit='amp'] > .board-valves {
-    grid-area: auto;
+  .board .board-unit[data-unit='amp'] .board-knobs {
+    grid-area: 3 / 1 / auto / -1;
+  }
+  .board-amp-rig .board-unit-kind.button {
+    grid-area: 4 / 1;
+  }
+  .board-amp-rig .board-unit-kind.button:last-child {
+    grid-area: 4 / 2 / auto / -1;
+  }
+  .board .board-valves {
     position: absolute;
     top: 8px;
     right: 84px;
+    display: block;
+    grid-area: auto;
     height: 56px;
     max-width: 48px;
   }
 
-  .board-empty-place .button,
-  .sound[data-pinned] .board-empty-place .button {
+  .board-empty-place .button {
     grid-area: 1 / 1 / auto / -1;
     align-items: center;
     height: var(--tap-large);
-    margin: 0 0 0 calc(-1 * var(--pad));
-    padding: 0 0 0 var(--pad);
+    margin-right: 0;
+    padding-block: 0;
   }
   .board-empty-place .button > .icon {
     right: 22px;
     bottom: auto;
     left: auto;
   }
-  .board-empty-place {
+  .board :is(.board-empty-place) {
     padding-bottom: 6px;
   }
   .board-empty-ring {
@@ -754,23 +1081,63 @@
     bottom: auto;
     left: auto;
   }
+
+  .board-route {
+    flex: none;
+    align-self: stretch;
+    padding: 4px 0 0;
+  }
+  .board-route .chooser {
+    flex-direction: row;
+    justify-self: start;
+  }
+
+  .rig-stories {
+    grid-auto-flow: row;
+    gap: 24px;
+    padding: 16px 16px 8px;
+  }
   .notice.pedal-notice {
     font-size: 20px;
   }
 }
-/* Low phones have the width for two in a row. */
+/* Low phones have the width for two in a row, and for a thumb beside them. */
 @media (max-height: 559px) and (orientation: landscape) {
-  .board,
-  .sound[data-pinned] .board {
+  .board {
+    flex-direction: row;
+    gap: 12px;
+  }
+  .board-units {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template: none / repeat(2, minmax(0, 1fr));
     grid-auto-rows: auto;
     align-content: start;
+    margin-right: 0;
+    padding-right: 0;
   }
-  .board-path {
+  .board .board-unit[data-unit='amp'] {
+    grid-row: span 2;
+  }
+  .board-route {
     grid-column: 1 / -1;
   }
-  .board > .board-unit[data-unit='amp'] {
-    grid-row: span 2;
+  .board-hear-it {
+    flex-direction: column;
+    align-self: end;
+    justify-content: center;
+    gap: 6px;
+    width: var(--tap-large);
+    height: auto;
+    margin: 0 0 12px;
+    padding: 8px 0;
+  }
+  /* Half of that would be too narrow for the four knobs of the amplifier. */
+  @container board (max-width: 583px) {
+    .board-units {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .board .board-unit[data-unit='amp'] {
+      grid-row: auto;
+    }
   }
 }

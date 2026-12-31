@@ -325,7 +325,7 @@ describe.skipIf(!browserPath)('the MIDI controller sheet', () => {
       await openSheet('jamstik', size, 'remote');
       const words = await page.evaluate<[string, number, number][]>(`(() => {
         const names = [...document.querySelectorAll('.guitar-page *')].filter((e) => !e.children.length && !e.closest('.learn-buttons'));
-        return ['Leveler', 'Previous sound', 'Play or stop'].map((words) => {
+        return ['Leveller', 'Previous sound', 'Play or stop'].map((words) => {
           const e = names.find((one) => one.textContent === words);
           const scale = e?.getScreenCTM?.()?.a ?? 1;
           return [words, e ? parseFloat(getComputedStyle(e).fontSize) * scale : 0, e ? strength(e) : 0];

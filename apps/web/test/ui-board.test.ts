@@ -4,7 +4,7 @@ import type { AmpKind, CabKind, MicKind, Patch, PickupKind, SessionView } from '
 import { SessionCore } from '../src/core/session';
 import type { Bypass } from '../src/core/types/Bypass';
 import { AMPS, AMP_MODS, CABS, COMPS, DIRTS, ECHOES, kindOf, MICS, MOTIONS, PICKUPS, SPACES } from '../src/ui/board/kinds';
-import { heat, MACRO, PEDALS, pressed, resolvedCab, switchedOff, withAmp, withCab, withDirt, withMic, withMode, withMotion, withRoute, signalPath } from '../src/ui/board/pedals';
+import { haveLamps, heat, isSilent, MACRO, nothingThere, PEDALS, pressed, resolvedCab, switchedOff, withAmp, withCab, withDirt, withHeard, withMic, withMode, withMotion, withRoute, signalPath } from '../src/ui/board/pedals';
 import { SoundEdit } from '../src/ui/board/soundEdit';
 import { identify, isPlaying, voiceChoices, withVoice } from '../src/ui/board/voices';
 import { arc, onDial } from '../src/ui/controls/dial';
@@ -62,6 +62,30 @@ describe('footswitches', () => {
     expect([0, 1, 2, 3, 4, 5].map((slider) => switchedOff({ ...sound, bypass: all }, slider))).toEqual(Array(6).fill(null));
     // Nothing there to switch on.
     expect(switchedOff({ ...sound, motion: 'none' }, MACRO.motion)).toBeNull();
+  });
+  it('are lit only for what can be heard, and bring that in when it stands at nothing', () => {
+    const [plain] = catalog.patches as [Patch];
+    const nothing: Patch = { ...withMotion(withDirt(plain, 'fuzz'), 'wah'), bypass: all, macros: [0.5, 0.5, 0, 0, 0, 0.5], shape: { ...plain.shape, squash: 0, room: 0 } };
+    const silent = PEDALS.filter(({ pedal }) => isSilent(nothing, pedal)).map(({ name }) => name);
+    expect(silent).toEqual(['Leveller', 'Motion', 'Echo', 'Space']);
+    for (const { pedal } of PEDALS.filter(({ pedal }) => isSilent(nothing, pedal))) {
+      const after = withHeard({ ...nothing, bypass: { ...all, dirt: true, [pedal]: true } }, pedal);
+      expect(isSilent(after, pedal), pedal).toBe(false);
+      // Nothing else is switched, and nothing else is turned up.
+      expect(after.bypass).toEqual({ ...all, dirt: true });
+      expect(PEDALS.filter((one) => isSilent(after, one.pedal)).length).toBe(silent.length - 1);
+    }
+    // A room alone is heard, and what is only quiet stays as it is.
+    expect(isSilent({ ...nothing, shape: { ...nothing.shape, room: 0.3 } }, 'space')).toBe(false);
+    expect(isSilent({ ...nothing, macros: [0.5, 0.5, 0, 0, 0.03, 0.5] }, 'echo')).toBe(false);
+  });
+  it('have no lamp where nothing stands, so it has to be said there', () => {
+    const [plain] = catalog.patches as [Patch];
+    const without = { ...withDirt(plain, 'none'), bypass: { ...all, dirt: true } };
+    expect(haveLamps(all, without)).toBe(false);
+    expect(haveLamps(all, { ...withDirt(plain, 'fuzz'), bypass: { ...all, dirt: true } })).toBe(true);
+    expect(haveLamps(without.bypass, without)).toBe(true);
+    expect(PEDALS.map(nothingThere).slice(0, 2)).toEqual(['No leveller in this sound', 'No dirt in this sound']);
   });
   it('can all be learned by a pedal, under names no slider has', () => {
     const names = COMMANDS.map(({ name }) => name);
@@ -211,7 +235,7 @@ describe('the instrument', () => {
 
   it('can be any other one, each offered once, one family after the other and recordings first in each', () => {
     const families = choices.map(({ family }) => family);
-    expect(families.filter((family, i) => family !== families[i - 1])).toEqual(['Pianos', 'Guitars', 'Basses', 'Others']);
+    expect(families.filter((family, i) => family !== families[i - 1])).toEqual(['Pianos', 'Organs and keys', 'Guitars', 'Basses', 'Synths']);
     expect(choices[families.indexOf('Basses')]).toMatchObject({ name: 'Old bass', layer: { transpose: -12 } });
     expect(new Set(choices.map(({ name }) => name)).size).toBe(choices.length);
     expect(choices.length).toBeGreaterThan(8);
@@ -228,7 +252,35 @@ describe('the instrument', () => {
       for (const { name, about } of all) expect(about, name).toMatch(/^[^.:]{4,110}\.( [^.:]{4,40}\.)?$/);
     }
     const family = (name: string) => voiceChoices(catalog, false).find((one) => one.name === name)?.family;
-    expect([family('Grand piano'), family('Felt piano'), family('Vibraphone'), family('Synth bass')]).toEqual(['Pianos', 'Pianos', 'Others', 'Basses']);
+    expect([family('Grand piano'), family('Felt piano'), family('Vibraphone'), family('Synth bass')]).toEqual(['Pianos', 'Pianos', 'Percussion', 'Basses']);
+  });
+  it('stands where a player looks for it, and none of the instruments that come with the app is among the others', () => {
+    const all = voiceChoices(catalog, false);
+    const named = (...families: string[]) => all.filter(({ family }) => families.includes(family)).map(({ name }) => name);
+    expect(named('Strings')).toEqual(expect.arrayContaining(['Solo violin', 'Solo cello', 'String section', 'Concert harp']));
+    expect(named('Winds and brass')).toEqual(expect.arrayContaining(['Tenor sax', 'Flute', 'French horn', 'Brass section']));
+    expect(named('Voices')).toEqual(['Concert choir']);
+    expect(named('Percussion')).toEqual(expect.arrayContaining(['Vibraphone', 'Concert marimba', 'Timpani']));
+    expect(named('Organs and keys')).toEqual(expect.arrayContaining(['Organ', 'Cathedral pipe organ', 'Celesta', 'Concert harpsichord']));
+    expect(named('Guitars')).toEqual(expect.arrayContaining(['Steel-string guitar', 'Nylon strings']));
+    expect(named('Synths').sort()).toEqual(['Synth keys', 'Synth lead', 'Synth pad']);
+    expect(named('Others')).toEqual([]);
+    // The three that everybody knows come before the special ones.
+    expect(named('Pianos').slice(0, 3)).toEqual(['Grand piano', 'Stage electric piano', 'Studio upright piano']);
+  });
+  it('is told from the next one within a line of the menu, in words of the catalogue', () => {
+    for (const isDrums of [false, true]) {
+      for (const { id, name, about } of voiceChoices(catalog, isDrums)) {
+        expect(about.length, `${name}: ${about}`).toBeLessThanOrEqual(53);
+        const blurb = catalog.instruments.find((one) => id === `sampled ${one.id}`)?.blurb;
+        if (blurb) expect(blurb, name).toContain(about.slice(0, -1));
+      }
+    }
+    const about = (name: string) => voiceChoices(catalog, false).find((one) => one.name === name)?.about;
+    expect(about('Mellow reed piano')).toBe('Plucked reeds, rounder and gentler.');
+    // Never in the middle of what belongs together.
+    expect(about('Celesta')).toBe('A small keyboard with a clear, bell-like attack.');
+    expect(about('Vibraphone')).toBe('Metal bars struck with soft mallets.');
   });
   it('is exchanged alone: the rest of the sound and the second layer stay', () => {
     const before = catalog.patches.find(({ layers }) => layers.length === 2)!;

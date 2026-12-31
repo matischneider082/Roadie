@@ -529,7 +529,7 @@ describe.skipIf(!browserPath)('the controller, in a real browser', () => {
       await open(DESK);
       expect(await focused()).toMatch(/^H1 Controller/);
       await tab();
-      expect(await focused()).toMatch(/^BUTTON Leveler/);
+      expect(await focused()).toMatch(/^BUTTON Leveller/);
       await page.key('Escape');
       await page.until('!document.querySelector(".controller")', 3000);
       await page.until(`document.activeElement.matches('.guitar-button')`, 3000);

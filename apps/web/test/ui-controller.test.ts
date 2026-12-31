@@ -385,7 +385,7 @@ describe('controller UI rendering and SessionCore state flows', () => {
 
     const pedalsHtml = renderWith(studio, createElement(PedalsDeck, { track }));
     expect(pedalsHtml).toContain('Tone and rig');
-    expect(pedalsHtml).toContain('Leveler');
+    expect(pedalsHtml).toContain('Leveller');
     expect(pedalsHtml).toContain('Space');
 
     const shortcutsHtml = renderWith(studio, createElement(ShortcutsDeck, { track }));
