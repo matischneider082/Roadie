@@ -45,6 +45,8 @@ const LISTS: &[(&str, &[&str])] = &[
     ),
     ("Local commands", &["command", "commands"]),
     ("What has not been tried", &["tried", "tested"]),
+    // Only the way to other chapters.
+    ("Next", &[]),
 ];
 
 /// Up to so many words are shown as a whole.
@@ -277,6 +279,8 @@ impl Question {
             "key" if is_music && has(&["change"]) => "transpose",
             "key" if is_music => "scale",
             "songs" | "song" if is_lost => "save song",
+            // "The next track" is another one. "What do I do next?" says nothing about what.
+            "next" if said.last() == Some(w) => "",
             "mp3" | "flac" | "m4a" | "ogg" if is_export => "wav",
             w => meant(w),
         });
@@ -511,7 +515,7 @@ const SMALL: &[&str] = &[
     "between", "but", "by", "can", "change", "come", "comes", "could", "did", "do", "does", "doing", "don",
     "for", "from", "get", "gets", "getting", "go", "got", "had", "has", "have", "help", "here", "how", "if",
     "in", "into", "is", "isn", "it", "its", "just", "know", "let", "like", "ll", "make", "makes", "me",
-    "mean", "meaning", "means", "more", "much", "must", "my", "need", "needs", "next", "not", "now", "of",
+    "mean", "meaning", "means", "more", "much", "must", "my", "need", "needs", "not", "now", "of",
     "off", "on", "one", "only", "or", "our", "out", "please", "re", "really", "roadie", "see", "should", "so",
     "some", "somebody", "someone", "something", "switch", "tell", "than", "that", "the", "their", "them",
     "then", "there", "these", "they", "thing", "things", "this", "to", "turn", "up", "use", "used", "using",
@@ -562,6 +566,7 @@ fn meant(word: &str) -> &str {
         "quantize" | "quantise" => "tidy timing",
         "copy" => "duplicate",
         "export" | "bounce" | "render" => "export save",
+        "stem" | "stems" => "separate tracks",
         w => w,
     }
 }
@@ -665,8 +670,14 @@ mod tests {
             ("how do I quantize", "Arrange and mix · Move things around"),
             (
                 "how do I copy a block",
-                "Arrange and mix · Move things around",
+                "Arrange and mix · Copy and paste blocks",
             ),
+            (
+                "how do I paste the chorus once more",
+                "Arrange and mix · Work with verse and chorus",
+            ),
+            ("can I export stems", "Arrange and mix · Separate tracks"),
+            ("next track", "Play and change sounds · Shortcuts"),
             ("How do I save my song?", "Arrange and mix · Save and share"),
             (
                 "how do I export my song as audio",
@@ -740,6 +751,7 @@ mod tests {
             "",
             "?!",
             "what can you do",
+            "what should I do next",
             "who won the match",
             "Ünïcødé 🎸",
         ] {
