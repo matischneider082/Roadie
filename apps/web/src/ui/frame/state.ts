@@ -3,6 +3,7 @@ import { useLayoutEffect } from 'react';
 import { isWithoutInputs } from '../../core/jam';
 import type { Studio } from '../../core/studio';
 
+import { startTyping } from '../ai/focus';
 import { askPage } from '../ai/state';
 import { setSelection, type ViewName } from '../selection';
 import { askPanel, createSavedStore, createStore } from '../store';
@@ -85,15 +86,16 @@ export function toggleTuner(studio: Studio): void {
 /** Someone is about to type a wish: the field of the panel takes the focus and sets this back. */
 export const askFocus = createStore(false);
 
-/** The S key: from anywhere, straight to Roadie. No local tools in somebody else's song. */
-export function goAsk(studio: Studio): void {
+/** From anywhere, straight to Roadie. No local tools in somebody else's song. */
+export function goAsk(studio: Studio, byKey = false): void {
   if (studio.jam) return;
   sheet.set(null);
   if (controllerOpen.get()) showView(studio, 'play');
   showroomOpen.set(false);
   askPage.set('roadie');
   askPanel.set(true);
-  askFocus.set(true);
+  if (byKey) askFocus.set(true);
+  else startTyping();
 }
 
 /** What the last Undo or Redo did, for those who hear the page. */

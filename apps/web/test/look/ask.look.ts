@@ -170,6 +170,60 @@ describe.skipIf(!browserPath)('Roadie beside the views', () => {
     }, 60_000);
   });
 
+  describe('opened on a touchscreen', () => {
+    const at = async (size: Size, query = '') => {
+      page = await look.home({ size: [...SIZES[size]], query });
+      await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+      await page.until(`matchMedia('(pointer: coarse)').matches`, 5000);
+      if (size !== 'phone') return;
+      await page.evaluate(`import('/src/ui/mobile/state.ts').then(({ phonePart }) => phonePart.set('sounds'))`);
+      await page.rest();
+    };
+    const isOpen = async () => {
+      await page.until('document.querySelector(".roadie-talk")', 15_000);
+      await page.rest();
+    };
+
+    it.each([['phone', '.sound-ways .button:last-child'], ['tablet', '.roadie-button']] as const)(
+      'can be read first, and brings up the keyboard with a tap on the field, on %s',
+      async (size, button) => {
+        await at(size);
+        await touch(button);
+        await isOpen();
+        expect(await hasFocus('.ask-panel h2')).toBe(true);
+        await touch(FIELD);
+        expect(await hasFocus(FIELD)).toBe(true);
+      },
+      60_000,
+    );
+
+    it('takes the letters of whoever has keys as well', async () => {
+      await at('tablet');
+      await page.key('s');
+      await isOpen();
+      expect(await hasFocus(FIELD)).toBe(true);
+      await press('Escape');
+      expect(await page.has('.ask-panel')).toBe(false);
+
+      await byKeyboard('.roadie-button');
+      await press('Enter');
+      await isOpen();
+      expect(await hasFocus(FIELD)).toBe(true);
+    }, 60_000);
+
+    it('shows the wish that goes along to Sound design, and leaves it to be read', async () => {
+      await at('phone', '?ai=pretend');
+      await touch('.sound-ways .button:last-child');
+      await isOpen();
+      await say('A warm electric piano in a small club');
+      await touch(`${NEWEST} .ask-way`);
+      await page.until(`document.querySelector('.ask-panel[aria-label="Sound design"] textarea')`);
+      await page.rest();
+      expect(await value()).toBe('A warm electric piano in a small club');
+      expect(await hasFocus('.ask-panel h2')).toBe(true);
+    }, 60_000);
+  });
+
   describe('an answer', () => {
     it.each(ALL)('is read from its beginning, on %s', async (size) => {
       await open(size);
@@ -360,12 +414,17 @@ describe.skipIf(!browserPath)('Roadie beside the views', () => {
       await page.key('Enter');
       await page.press('Close');
       expect(await page.has('.ask-panel')).toBe(false);
+      const button = () => page.evaluate<string | null>('document.querySelector(".roadie-button").ariaLabel');
+      expect(await button()).toBe(null);
       await page.until('studio.ai.state.unseen === "sounds"');
       await page.rest();
       expect(await sound()).toBe(first);
       expect(await page.text('.notice')).toContain('Open Roadie to try them');
+      // The notice goes. The button looks glad for as long as they wait, and says so to those who do not see it.
+      expect(await button()).toBe('Roadie, new sounds are ready');
       await page.press('Roadie');
       await page.press('Cellar Keys, Low Lamp and Wet Brick are ready');
+      expect(await button()).toBe(null);
       expect(await page.evaluate('document.querySelectorAll(".idea").length')).toBe(3);
       expect(await sound()).toBe(first);
       await page.tap('.idea-name');

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../controls';
-import { askFocus } from '../frame/state';
 import { partsOf, withoutCommonWay, type Part } from './answer';
+import { startTyping } from './focus';
 import { askPage, wishDraft } from './state';
 
 /** An answer of Roadie. What can be sent, or opened in the guide, is a button. */
@@ -53,7 +53,7 @@ function OnePart({ part, next, onSend }: { part: Part; next: Part | undefined; o
         <Way
           onGo={() => {
             wishDraft.set(part.words);
-            askFocus.set(true);
+            startTyping();
             askPage.set('ask');
           }}
         >

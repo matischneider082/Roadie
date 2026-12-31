@@ -62,7 +62,7 @@ export const answersItself = (key: string): boolean =>
 type Pressed = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>;
 
 /** What a key does, or null when it means nothing here. The pedalboard and the search for a song take some of them first. */
-export function commandFor(event: Pressed): ((studio: Studio) => void) | null {
+export function commandFor(event: Pressed): ((studio: Studio, byKey?: boolean) => void) | null {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const view = (name: ViewName) => (studio: Studio) => showView(studio, name);
   if (event.altKey) return null;
@@ -145,7 +145,7 @@ export function useShortcuts(playingSong = false): void {
       const run = commandFor(event);
       if (!run) return;
       event.preventDefault();
-      if (!event.repeat || event.key.startsWith('Arrow') || event.key.toLowerCase() === 'z') run(studio);
+      if (!event.repeat || event.key.startsWith('Arrow') || event.key.toLowerCase() === 'z') run(studio, true);
     };
     const release = (code: string) => {
       const id = held.get(code);

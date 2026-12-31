@@ -7,11 +7,11 @@ import { askPanel } from '../store';
 type Panel = RefObject<HTMLElement | null>;
 
 /** A phone or a tablet: a finger does it all, and there is no program beside the browser. */
-export const isTouchDevice = (): boolean => matchMedia('(pointer: coarse)').matches;
+export const isTouchDevice = (): boolean => globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
 
 /** The field gets them, unless that would push the keyboard of a touchscreen over the page. */
 export function startTyping(): void {
-  askFocus.set(!isTouchDevice());
+  askFocus.set(!isTouchDevice() || isKeyboardUser());
 }
 
 /** In a conversation the arrow keys scroll for whoever came by keyboard. Everywhere else they choose the track. */

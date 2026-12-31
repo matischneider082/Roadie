@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { isWithoutInputs, type Jam } from '../../core/jam';
 import { useJam, useStudio, useView } from '../../core/react';
 import { RoadiePick } from '../ai/Pick';
+import { useAiState } from '../ai/useAiState';
 import { Button, Chooser } from '../controls';
 import { LeaveButton } from '../jam/LeaveButton';
 import { People } from '../jam/People';
@@ -30,6 +31,7 @@ export function SecondRow() {
   const chosen = useSelection((selection) => selection.view);
   const tuning = useView((view) => view.tuner);
   const asking = askPanel.use();
+  const soundsWait = useAiState().unseen === 'sounds';
   const hasNeck = neckIsShown.use() > 0;
   const isListener = jam?.rights === 'listen';
   return (
@@ -82,6 +84,8 @@ export function SecondRow() {
           <>
             <SessionButton />
             <Button className="roadie-button" picture={<RoadiePick size={40} />} here={asking} aria-expanded={asking} title="Ask Roadie (S)"
+              // The face shows it. The name says it.
+              aria-label={soundsWait ? 'Roadie, new sounds are ready' : undefined}
               onClick={() => asking ? askPanel.set(false) : goAsk(studio)}>
               Roadie
             </Button>
