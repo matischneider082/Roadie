@@ -1,5 +1,4 @@
-import type { AmpKind, CabKind, EngineCmd, MicKind, Patch, PickupKind, PluckedParams, StringMaterial } from '../../core/model';
-import { Core } from '../../core/wasm';
+import type { AmpKind, CabKind, MicKind, Patch, PickupKind, PluckedParams, StringMaterial } from '../../core/model';
 
 export type Archetype =
   | 'singleCut'
@@ -110,7 +109,7 @@ export const GUITARS: readonly Guitar[] = [
       'Body / top': 'Mahogany / flame maple',
       'Neck & board': 'Mahogany / rosewood',
       Pickups: 'Twin humbuckers',
-      'Scale length': '24.75 in',
+      'Scale length': '629 mm (24.75 in)',
       'Best for': 'Blues leads and classic rock',
     },
     voice: voice('humbuckerBridge', 0.22, 0.42, 5.8, 0.76),
@@ -131,7 +130,7 @@ export const GUITARS: readonly Guitar[] = [
       'Body / top': 'Solid alder',
       'Neck & board': 'Maple / rosewood',
       Pickups: 'Three single coils',
-      'Scale length': '25.5 in',
+      'Scale length': '648 mm (25.5 in)',
       'Best for': 'Surf and clean funk rhythms',
     },
     voice: voice('singleCoilQuack', 0.32, 0.22, 3.7, 0.81),
@@ -155,7 +154,7 @@ export const GUITARS: readonly Guitar[] = [
       'Body / top': 'Solid ash',
       'Neck & board': 'One-piece maple',
       Pickups: 'Twin single coils',
-      'Scale length': '25.5 in',
+      'Scale length': '648 mm (25.5 in)',
       'Best for': 'Country picking and twang',
     },
     voice: voice('singleCoilBridge', 0.13, 0.27, 3.9, 0.94),
@@ -175,7 +174,7 @@ export const GUITARS: readonly Guitar[] = [
       'Body / top': 'Maple / maple laminate',
       'Neck & board': 'Mahogany / rosewood',
       Pickups: 'Twin humbuckers',
-      'Scale length': '24.75 in',
+      'Scale length': '629 mm (24.75 in)',
       'Best for': 'Soul chords and blues',
     },
     voice: voice('humbuckerNeck', 0.47, 0.63, 4.9, 0.55),
@@ -199,7 +198,7 @@ export const GUITARS: readonly Guitar[] = [
       'Body / top': 'Solid mahogany',
       'Neck & board': 'Mahogany / rosewood',
       Pickups: 'One soapbar single coil',
-      'Scale length': '24.75 in',
+      'Scale length': '629 mm (24.75 in)',
       'Best for': 'Raw rhythm and garage rock',
     },
     voice: voice('p90', 0.19, 0.35, 4.1, 0.88),
@@ -228,7 +227,7 @@ export const GUITARS: readonly Guitar[] = [
       'Body / top': 'Basswood / maple',
       'Neck & board': 'Maple / ebony',
       Pickups: 'Two active humbuckers',
-      'Scale length': '25.5 in',
+      'Scale length': '648 mm (25.5 in)',
       'Best for': 'Tight riffs and fast leads',
     },
     voice: voice('active', 0.12, 0.17, 6.2, 0.98, 'steel', 0.12),
@@ -256,7 +255,7 @@ export const GUITARS: readonly Guitar[] = [
       'Body / top': 'Maple / carved spruce',
       'Neck & board': 'Mahogany / ebony',
       Pickups: 'Neck humbucker',
-      'Scale length': '25 in',
+      'Scale length': '635 mm (25 in)',
       'Best for': 'Jazz chords and octave lines',
     },
     voice: voice('humbuckerNeck', 0.64, 0.82, 4.2, 0.36),
@@ -279,7 +278,7 @@ export const GUITARS: readonly Guitar[] = [
       'Body / top': 'Rosewood / solid spruce',
       'Neck & board': 'Mahogany / ebony',
       Pickups: 'None · studio mic',
-      'Scale length': '25.4 in',
+      'Scale length': '645 mm (25.4 in)',
       'Best for': 'Open chords and folk',
     },
     voice: voice('auto', 0.36, 0.95, 4.7, 0.78),
@@ -304,7 +303,7 @@ export const GUITARS: readonly Guitar[] = [
       'Body / top': 'Rosewood / cedar',
       'Neck & board': 'Mahogany / ebony',
       Pickups: 'Under-saddle piezo',
-      'Scale length': '650 mm',
+      'Scale length': '650 mm (25.6 in)',
       'Best for': 'Classical and fingerstyle',
     },
     voice: voice('piezo', 0.58, 0.97, 3.4, 0.23, 'nylon'),
@@ -324,7 +323,7 @@ export const GUITARS: readonly Guitar[] = [
       'Body / top': 'Solid alder',
       'Neck & board': 'Maple / rosewood',
       Pickups: 'Split single coil',
-      'Scale length': '34 in',
+      'Scale length': '864 mm (34 in)',
       'Best for': 'Deep soul and steady grooves',
     },
     voice: voice('auto', 0.43, 0.37, 5.6, 0.46, 'bassFlat'),
@@ -342,53 +341,4 @@ export function guitarPatch(patch: Patch, guitar: Guitar, matched = false): Patc
   const { amp, cab, mic } = guitar.rig;
   const shape = { ...patch.shape, amp, cab, mic };
   return { ...patch, layers, shape, bypass: { ...patch.bypass, amp: false } };
-}
-
-// Render a short audition through a private Roadie engine so the song, capture buffer and undo stack stay untouched.
-export function previewStrum(
-  module: WebAssembly.Module,
-  source: Patch,
-  guitar: Guitar,
-  rate: number,
-): Float32Array<ArrayBuffer> {
-  // Use just the modelled instrument, even if the reference patch layers in a sampled voice.
-  const patch = guitarPatch(source, guitar, true);
-  patch.layers = [{ ...patch.layers[0]!, level: 0.82, transpose: 0, pan: 0 }];
-  patch.play = { ...patch.play, mono: false };
-  // Give the isolated preview a consistent level independent of the track fader.
-  const mix = { volume: 0.74, pan: 0, mute: false, solo: false };
-  const commands: EngineCmd[] = [
-    { type: 'putTrack', track: { id: 1, patch, mix, events: [] } },
-    { type: 'setArmed', id: 1 },
-  ];
-  // A spread E minor voicing lets the gauges ring together without transposing the bass up an octave.
-  const notes = guitar.id === 'studioBass' ? [28, 35, 40, 43] : [40, 47, 52, 55, 59, 64];
-  const core = new Core(module),
-    fn = core.fn,
-    handle = fn.rh_engine_new(rate);
-  const samples = new Float32Array(Math.round(rate * 2.7));
-  try {
-    core.data((engine) => engine.rh_engine_commands(handle, core.inputJson(commands)));
-    // Trigger each string only once as the strum crosses it.
-    let next = 0;
-    for (let offset = 0; offset < samples.length; offset += 256) {
-      // Align the string offsets with the same delay used in the deformation shader.
-      if (next < notes.length && offset >= rate * next * 0.036) {
-        fn.rh_engine_touch_on(handle, next + 1, notes[next]!, 78 - next * 2, notes.length - next);
-        next++;
-      }
-      // Read both channels before the next render can grow the engine memory.
-      const block = fn.rh_engine_process(handle, Math.min(256, samples.length - offset));
-      const left = new Float32Array(fn.memory.buffer, fn.rh_engine_left(handle), block);
-      const right = new Float32Array(fn.memory.buffer, fn.rh_engine_right(handle), block);
-      for (let i = 0; i < block; i++) {
-        // A short fade removes any click at the end of a sustaining note.
-        const fade = Math.min(1, (samples.length - offset - i) / (rate * 0.38));
-        samples[offset + i] = (left[i]! + right[i]!) * 0.42 * fade;
-      }
-    }
-    return samples;
-  } finally {
-    fn.rh_engine_free(handle);
-  }
 }

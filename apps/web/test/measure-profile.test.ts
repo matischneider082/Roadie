@@ -338,7 +338,7 @@ describe('browser capture', () => {
 });
 
 describe('showroom families', () => {
-  it('builds twenty-three distinct non-guitar indexed meshes with complete finite attributes', () => {
+  it('builds twenty-nine distinct non-guitar indexed meshes with complete finite attributes', () => {
     // Check the exact non-guitar set independently from the ten legacy silhouettes.
     const models = SHOWCASE_MODELS.filter((model) => !GUITARS.some((g) => g.id === model));
     expect(models).toEqual([
@@ -360,7 +360,13 @@ describe('showroom families', () => {
       'cabCombo',
       'cab2x12',
       'cabStack',
+      'cab8x10',
+      'tapeMachine',
       'studioMic',
+      'dynamicMic',
+      'ribbonMic',
+      'micPair',
+      'roomMic',
       'mutedTrumpet',
       'drumMachine',
       'signalDirect',
@@ -400,7 +406,7 @@ describe('showroom families', () => {
       bounds.add(extrema.map((n) => n.toFixed(2)).join());
     }
     // The three smaller viols are one plan in three proportions, and a mute is all that tells one trumpet from the other.
-    expect(counts.size).toBeGreaterThanOrEqual(21);
-    expect(bounds.size).toBe(23);
+    expect(counts.size).toBeGreaterThanOrEqual(27);
+    expect(bounds.size).toBe(29);
   });
 });
