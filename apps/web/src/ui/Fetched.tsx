@@ -2,7 +2,7 @@
  * A part of the app that is fetched when it is wanted, so that the first screen is there sooner. Until it is there, and
  * when it gets lost on the way, its place says so: a file that never came must not look like a button that does nothing.
  *
- *     export const showroom = part(async () => (await import('./showroom')).GuitarShowroom);
+ *     export const showroom = part(async () => (await import('./showroom/GuitarShowroom')).GuitarShowroom);
  *
  *     <Fetched part={showroom} name="the showroom" place="window" out="Close" onOut={close}>
  *       {(Showroom) => <Showroom onClose={close} />}

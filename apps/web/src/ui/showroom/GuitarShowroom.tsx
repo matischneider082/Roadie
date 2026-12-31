@@ -9,7 +9,7 @@ import { useStatus } from '../frame/useStatus';
 import { createStore } from '../store';
 import { Answer, Presses, type News } from './Actions';
 import { Card, Guide } from './Card';
-import { ampHistoryOf, cabHistoryOf, micHistoryOf, searchCatalog, type CatalogHit } from './catalog';
+import { searchCatalog, type CatalogHit } from './catalog';
 import { keyOf, modelOf, recordOf } from './models';
 import { deleteProfile, draft, editDraft, finished, isEdited, lookOf, profileOf, profileToHit, save, type Draft, type Refusal } from './profiles';
 import { ProfileStudio } from './ProfileStudio';
@@ -457,6 +457,3 @@ export function GuitarShowroom({ onClose }: { onClose?: () => void }) {
     </dialog>
   );
 }
-
-// The pedalboard looks up its gear here too.
-export { ampHistoryOf, cabHistoryOf, micHistoryOf };

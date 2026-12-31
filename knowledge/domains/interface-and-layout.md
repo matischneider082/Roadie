@@ -3,7 +3,7 @@ type: Contract
 title: "Interface Rules and Workspace Layout"
 description: "Shared vocabulary, responsive desktop/mobile layout, the focused song player, pedalboard mapping and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "claude-code/claude", at: "2026-12-31T17:46:47Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T19:16:16Z" }
 sources:
   - { id: "practice-guide", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/guide/play-a-song.md", title: "Play a song guide" }
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
@@ -31,7 +31,7 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 ## Words
 
 - Plain British English in sentence case. A control says what happens: `Capture`, `Keep this sound`, `Which song?`, `Hands-free`, `Main`[^interface-doc].
-- Both apps have `Play`, `Arrange` and `Mix`. The browser adds `Create`. A clip on the timeline is a `block` on the screen and a `region` in code; `Section` is kept for verse and chorus[^interface-doc].
+- Three views: `Play | Arrange | Mix` (the browser also offers `Create`). A clip on the timeline is a `block` on the screen and a `region` in code; `Section` is kept for verse and chorus[^interface-doc].
 - Reuse an existing term before inventing one. Where a prompt offers yes and no, yes stands on the right[^interface-doc].
 - When something fails, say what happened and then what to do next. No error codes, no blame[^interface-doc].
 
@@ -55,7 +55,7 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 | Tablet | not a phone, and width up to 1179 px | The two desktop rows, tighter |
 | Desktop | from 1180 px | Two rows; the desktop app is designed from 1180 × 720 upwards |
 
-`viewport.ts` defines the phone and tablet queries[^viewport], but the CSS files repeat the same numbers in their own `@media` rules. A breakpoint change has to reach all of them. A wide but short window counts as a phone.
+`viewport.ts` defines the phone media query and the width and height checks for phone and tablet layouts[^viewport]. Keep the breakpoints in sync with the CSS `@media` rules. A wide but short window counts as a phone.
 
 ## The foot of Arrange (browser)
 

@@ -235,9 +235,12 @@ function resolveLink(target, env) {
   const file = posix.normalize(posix.join(posix.dirname(env.source), decodeURI(path)));
   const page = pages.find((p) => p.source === file.replace(/\/$/, '/README.md') || p.source === posix.join(file, 'README.md'));
   if (page) return link(env.to, page.to) + tail;
-  if (file.startsWith('..')) wrong.push(`${env.source}: ${target} leads out of the repository`);
-  else if (!existsSync(join(root, file))) unlessLenient(`${env.source}: ${target} does not exist`);
-  const kind = file.endsWith('/') || (existsSync(join(root, file)) && statSync(join(root, file)).isDirectory()) ? 'tree' : 'blob';
+  // Use the same lookup to validate the link and choose its GitHub destination.
+  const outside = file.startsWith('..');
+  const entry = outside ? undefined : statSync(join(root, file), { throwIfNoEntry: false });
+  if (outside) wrong.push(`${env.source}: ${target} leads out of the repository`);
+  else if (!entry) unlessLenient(`${env.source}: ${target} does not exist`);
+  const kind = file.endsWith('/') || entry?.isDirectory() ? 'tree' : 'blob';
   return `${REPOSITORY}/${kind}/main/${file}${tail}`;
 }
 rules.link_open = (tokens, i, options, env, self) => {

@@ -95,7 +95,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     ['desktop', LARGE], ['phone', [390, 844] as [number, number]], ['landscape phone', [844, 390] as [number, number]],
   ])('plays a song without changing the project on a %s', async (_, size) => {
     await home({ size });
-    await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+    await page.openSlowSoul();
     const before = await page.evaluate('JSON.stringify(studio.view.project)');
     await page.tap('.song-button');
     await page.tap('.song-play-entry');
@@ -128,7 +128,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     ['desktop', SMALL], ['phone', [390, 844] as [number, number]], ['narrow phone', [320, 568] as [number, number]],
   ])('counts separate tracks and can be cancelled on a %s', async (_, size) => {
     await home({ size });
-    await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+    await page.openSlowSoul();
     const track = await page.evaluate<number>('studio.view.project.tracks[1].id');
     await dispatch(page, { type: 'renameTrack', track, name: 'A bass with a name that goes on and on and on for ever' });
     await page.evaluate('window.downloads = 0; HTMLAnchorElement.prototype.click = () => void downloads++');
@@ -559,7 +559,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
   describe('the arrow keys', { timeout: 120_000 }, () => {
     it('do not reach the tracks under an open menu', async () => {
       await home();
-      await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+      await page.openSlowSoul();
       const armed = () => page.evaluate<number>('studio.view.armed');
       const first = await armed();
       await page.key('ArrowDown');
@@ -644,7 +644,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     });
     it('a track that cannot be heard says so, whole, and offers the way out', async () => {
       await home({ size });
-      await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+      await page.openSlowSoul();
       const mixes = () => page.evaluate<{ mute: boolean; solo: boolean }[]>('studio.view.project.tracks.map(({ mix }) => mix)');
       const mix = (track: string, change: object) =>
         page.evaluate(`{ const { id, mix } = studio.view.project.tracks${track}; studio.dispatch({ type: 'setMix', track: id, mix: { ...mix, ...${JSON.stringify(change)} } }); }`).then(page.rest);
@@ -741,7 +741,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     });
     it('a notice covers nothing that can be touched', async () => {
       await home({ size, query: '?guitar=jamstik' });
-      await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+      await page.openSlowSoul();
       const covered = () => page.evaluate<string[]>(`(async () => {
         // Until its typeface is here, the words are wider.
         await document.fonts.ready;
@@ -939,7 +939,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     })()`);
     const start = async () => {
       await home({ size, query: '?guitar=jamstik' });
-      await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+        await page.openSlowSoul();
     };
 
     it('is large enough and has its place to itself, while playing', async () => {
@@ -1440,7 +1440,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     /** A song with nine blocks: the bass in four, pads and drums in two, all keys silent. */
     const start = async (size: [number, number]) => {
       await home({ size });
-      await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+      await page.openSlowSoul();
       for (const [track, bar] of [[1, 4], [1, 2], [1, 6], [2, 4], [3, 4]] as const) {
         const region = await page.evaluate<number>(`studio.view.project.tracks[${track}].regions.find((r) => r.start < ${bar * BAR} && r.start + r.len > ${bar * BAR}).id`);
         await dispatch(page, { type: 'splitRegion', region, at: bar * BAR });
@@ -1999,7 +1999,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await page.size(430, 932);
       expect(await page.has('.neck-strip')).toBe(true);
       await page.size(390, 844);
-      await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+      await page.openSlowSoul();
       expect([await page.has('.section-row'), await page.has('.neck-strip')]).toEqual([false, true]);
     });
 

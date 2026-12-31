@@ -9,7 +9,7 @@
 //! | [`Fader`] | drag; a handle on a line, or a tall column with its number and name |
 //! | [`Knob`] | drag; a ring with its name below |
 //! | [`footswitch`], [`signal`] | the pedalboard's rings and the line through them |
-//! | [`name_row`], [`Entry`], [`scrolling`] | names in a list, with or without something about them |
+//! | [`paint_name`], [`Entry`], [`scrolling`] | names in a list, with or without something about them |
 //! | [`text_field`] | type one line |
 //! | [`Sheet`] | a panel from the side |
 //! | [`menu`], [`choices`], [`popover`], [`confirm`], [`ask`] | open on top; `choices` has room for descriptions |
@@ -56,7 +56,7 @@ pub(in crate::ui) use knob::{below, bubble, place};
 pub use knob::{dial, Knob};
 pub use paint::{focus_ring, touched};
 pub use places::{places, Places};
-pub use rows::{name_row, paint_name, scrolling, Entry, NAME_AIR};
+pub use rows::{paint_name, scrolling, Entry, NAME_AIR};
 pub use sheet::{
     ask, choices, close_button, confirm, menu, popover, Choice, Item, Sheet, Side, POPOVER_MARGIN,
 };

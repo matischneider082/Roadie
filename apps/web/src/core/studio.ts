@@ -67,11 +67,11 @@ const WAV_SAMPLE_RATE = 48_000;
 /** These do nothing without an engine, so they start one. */
 const NEED_SOUND: ReadonlySet<Action['type']> = new Set(['playStop', 'toggleRecord', 'recordOnFirstNote']);
 
-// Distinguish a successful recovery from a new session so the player knows what was lost.
+// Combined refusal/recovery message so both saved-song and crash-recovery checks match cleanly.
 const RESTORED = 'Something went wrong with that, so your song was put back as it was. Earlier steps cannot be undone.';
-/** The core crashes over the song itself, or refuses it, so it could not be opened or put back. */
+/** The core crashes over the song itself, so it could not be opened or put back. */
 const STARTED_NEW =
-  'Roadie could not restore your song, so a new one is open now. What was saved of it is still under Your songs.';
+  'Roadie could not restore the open song, so a new one is open now. What was saved of it is still under Your songs. Recent edits may be lost.';
 /** Songs and sounds are text, and far smaller. Reading something huge would only make the page give up. */
 const LARGEST_FILE = 50 * 2 ** 20;
 const TOO_LARGE = 'That file is larger than 50 MB, so it is not a song or a sound from this app. Choose another one.';
@@ -108,6 +108,13 @@ export interface PracticeAccess {
   time(): number;
   file(id: string): Promise<string | undefined>;
   begin(preset: string | undefined, key: ((at: number, key: number) => void) | null, lost: () => void): () => void;
+}
+
+// Loading can return a notice without opening a song, so confirm the revision in the same core.
+function loadSnapshot(session: SessionCore, json: string): boolean {
+  const { revision } = session.view;
+  session.dispatch({ type: 'loadProject', json });
+  return session.view.revision !== revision;
 }
 
 // Only project replacements need to wait for a durable save. Musical controls stay synchronous.
@@ -593,10 +600,9 @@ export class Studio {
   listSaved(): Promise<SavedSong[]> {
     return this.#library.list();
   }
-  /** If the core does not take it, the open song stays open and `view.notice` says why. */
+  // Track the selected song as opening only once it is ready to take over.
   async openSaved(id: string): Promise<boolean> {
     if (id === this.#library.current) return true;
-    // Track the selected song as opening only once it is ready to take over.
     return this.#replace(async () => {
       const json = await this.#library.load(id);
       if (json !== undefined) return { type: 'loadProject', json };
@@ -648,10 +654,6 @@ export class Studio {
       this.#try((session) => session.transport().recording) === false;
   }
 
-  /**
-   * Open another song in place of this one. `songId` is given when it is already saved under that id. True when
-   * it is open now, and not when the core refused it or crashed over it.
-   */
   // The save, file read or another request can outlive the song, its edits or the session.
   async #replace(read: () => SongChange | null | Promise<SongChange | null>, songId?: string): Promise<boolean> {
     if (!this.#canSwitch()) return false;
@@ -673,8 +675,8 @@ export class Studio {
     this.#dispatch(action);
     // Recovery can replace the core and reset its revision without opening the requested song.
     if (before !== this.#session || this.view.revision === revision) {
-      // If it did not open, it is not to blame for what happens from here on.
-      if (songId) this.#opening.begin(this.#library.current);
+      // A refused song is not to blame for whatever happens from here on.
+      if (songId && before === this.#session) this.#opening.begin(this.#library.current);
       return false;
     }
     this.live?.disconnect();
@@ -767,8 +769,7 @@ export class Studio {
     try {
       const session = new SessionCore(this.#module);
       session.loadSettings(this.#settings);
-      // Treat both a refused snapshot and a second panic as failed recovery.
-      if (song !== undefined && !takes(session, song)) throw new Error(session.view.notice ?? 'refused');
+      if (song !== undefined && !loadSnapshot(session, song)) return null;
       if (this.#soundRow) session.dispatch(this.#soundRow);
       return session;
     } catch (error) {
@@ -779,15 +780,14 @@ export class Studio {
 
   // Restore into a fresh save slot so a rejected song survives the first edit.
   async #restore(): Promise<void> {
-    const { settings, project, id, held } = await this.#library.restore(this.#opening.suspect);
+    const { settings, id, project, held } = await this.#library.restore(this.#opening.suspect);
     this.heldBack = held ?? null;
     if (settings) this.#try((session) => session.loadSettings(settings));
     // Before the song: should the core crash over that, `#recover` puts these back.
     this.#settings = this.#session.settingsJson();
     if (id && project) {
       this.#opening.begin(id);
-      // Keep crash tracking active during the load without granting permission to overwrite it.
-      const opened = this.#try((session) => takes(session, project));
+      const opened = this.#try((session) => loadSnapshot(session, project));
       // Otherwise it stays in the list as it is, and what is played now becomes a song of its own.
       if (opened) this.#library.startNew(id, project);
       else this.#opening.begin(this.#library.current);
@@ -868,13 +868,6 @@ export class Studio {
   #saveWhenHidden = (): void => {
     if (document.visibilityState === 'hidden') this.#saveNow();
   };
-}
-
-/** Whether the core opens this song. If not, the session keeps the one it has, and `view.notice` says why. */
-function takes(session: SessionCore, json: string): boolean {
-  const { revision } = session.view;
-  session.dispatch({ type: 'loadProject', json });
-  return session.view.revision !== revision;
 }
 
 /** What an interface sees of a `Studio`. */

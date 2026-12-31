@@ -14,7 +14,6 @@ use std::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Care {
     File,
-    #[allow(dead_code)]
     FileAndIssuer,
 }
 

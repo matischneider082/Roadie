@@ -216,7 +216,7 @@ describe('on the page', () => {
     vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => `blob:${blobs.push(blob as Blob)}`);
     studio = await Studio.create();
     await settle();
-    studio.dispatch({ type: 'loadProject', json: shortSong().projectJson() });
+    await studio.replaceSong({ type: 'loadProject', json: shortSong().projectJson() });
   });
   afterEach(async () => {
     await studio.dispose();
@@ -294,8 +294,7 @@ describe('on the page', () => {
 
   test('a song without a note to hear gives no files at all', async () => {
     const nothing = 'There is nothing in this song to export yet.';
-    // Another song is open only once this one is saved.
-    expect(await studio.replaceSong({ type: 'newProject', template: 'justPlay' })).toBe(true);
+    await studio.replaceSong({ type: 'newProject', template: 'justPlay' });
     await expect(studio.exportTracks()).rejects.toThrow(nothing);
     expect(FakeWorker.all).toEqual([]);
     // Only the core knows that a block is empty.

@@ -3,7 +3,7 @@ type: Architecture
 title: "Crate Graph and Core Architecture"
 description: "Shared Rust workspace boundaries, wire contracts in `rh-model`, practice playback, native/WASM host separation and how hosts keep a song the core refuses."
 tags: [architecture, rust, wasm, workspace, contracts]
-generated: { by: "claude-code/claude", at: "2026-12-31T17:46:47Z" }
+generated: { by: "antigravity/gemini-pro-orchestrator-neon", at: "2026-12-31T18:52:00Z" }
 sources:
   - { id: "practice-wasm", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-wasm/src/play_song.rs", title: "Practice WASM interface" }
   - { id: "practice-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-practice/src/lib.rs", title: "Practice song and chart" }

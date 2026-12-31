@@ -41,9 +41,14 @@ export class Library {
 
   /**
    * The song open last time, and the settings of this device. The song `except` is only named, as `held`:
-   * the page did not survive it last time. Keep the fresh autosave id until the core accepts the song.
+   * the page did not survive it last time.
+   *
+   * `current` stays a new song. Call `startNew(id, project)` once the core has taken `project`: if it does not, the
+   * next change would be saved over a song that nobody has seen.
    */
-  async restore(except: string | null = null): Promise<{ project?: string; id?: string; settings?: string; held?: SavedSong }> {
+  async restore(
+    except: string | null = null,
+  ): Promise<{ id?: string; project?: string; settings?: string; held?: SavedSong }> {
     try {
       // Load the pointer alongside settings without committing to a save destination.
       const [settings, last] = await Promise.all([
@@ -56,7 +61,7 @@ export class Library {
       }
       // Reading a record only proves it exists. Its version and contents still need checking.
       const project = last && (await this.#storage.loadSong(last));
-      return { ...(settings && { settings }), ...(last && project && { project, id: last }) };
+      return { ...(settings && { settings }), ...(last && project && { id: last, project }) };
     } catch (error) {
       console.warn('Saved songs could not be read', error);
       return {};

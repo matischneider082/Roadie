@@ -3,7 +3,7 @@ type: Architecture
 title: "AI Sound Design and MCP Integration"
 description: "Stateless sound-designer prompts, provider bridges, input validation, and MCP tool boundaries."
 tags: [architecture, ai, mcp, ag-ui, security]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T19:10:23Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T19:16:16Z" }
 sources:
   - { id: "ai-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/lib.rs", title: "rh-ai Overview" }
   - { id: "arrange", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/arrange.rs", title: "Live Arrangement Planner" }
@@ -100,7 +100,7 @@ The desktop app, or `roadie --signin-bridge`, listens on `127.0.0.1:47621` so th
 1. Add the schema, a `ToolCall` variant and a `parse` branch in `tools.rs` or `tools/notes.rs`.
 2. Handle it in `apps/native/src/studio/agents.rs`, and decide whether it must wait while recording.
 3. Update the count, the example call and the read-only list in `tools/tests.rs`.
-4. Update `docs/develop/sound-designer.md`, which still says 26 tools and 8 resources, and run the [Verification and CI Playbook](../workflows/verification-and-ci.md).
+4. Update the tool list and counts in `docs/develop/sound-designer.md` and run the [Verification and CI Playbook](../workflows/verification-and-ci.md).
 
 [^ai-lib]: rh-ai Overview
 [^arrange]: Live Arrangement Planner

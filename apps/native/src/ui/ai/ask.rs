@@ -53,7 +53,8 @@ struct Foot {
 }
 
 impl AskPanel {
-    /// `covered` is how much of the panel lies behind the touch keyboard, below `area`.
+    /// Lay out the conversation and keep the controls for the next wish within reach. `covered` is how much of the
+    /// panel lies behind the touch keyboard, below `area`.
     pub(super) fn ask_page(
         &mut self,
         ui: &mut Ui,
@@ -119,6 +120,7 @@ impl AskPanel {
 
     // ------------------------------------------------------------ the conversation
 
+    /// Show examples before the first wish and keep the latest answer in view afterwards.
     fn talk(&mut self, ui: &mut Ui, area: Rect, seen: &Seen, deeds: &mut Vec<Deed>) {
         // What is new starts at the top, with earlier turns above it.
         let stage = match seen.state {
@@ -211,7 +213,7 @@ impl AskPanel {
     /// Wishes that one tap sends.
     fn quick(&self, ui: &mut Ui, words: &[&str], font: FontId, seen: &Seen, deeds: &mut Vec<Deed>) {
         if let Some(i) = wishes(ui, words, font, seen.can_ask()) {
-            deeds.push(Deed::Ask(words[i].into(), self.ideas));
+            deeds.push(Deed::Ask(words[i].into()));
         }
     }
 
@@ -251,6 +253,7 @@ impl AskPanel {
         }
     }
 
+    /// Offer a retry that fits the current service and the number of sounds requested.
     fn failure(
         &mut self,
         ui: &mut Ui,
@@ -262,7 +265,7 @@ impl AskPanel {
         ui.add_space(8.0);
         trouble(ui, &problem.say);
         ui.add_space(16.0);
-        let (label, remedy) = help_for(problem, self.ideas);
+        let (label, remedy) = help_for(problem, seen.ideas);
         ui.horizontal(|ui| {
             if Button::new(label).answer().show(ui).clicked() {
                 self.remedy(remedy, seen, wish, problem, deeds);
@@ -288,6 +291,7 @@ impl AskPanel {
         }
     }
 
+    /// Keep the failed wish available so the player can retry or edit it.
     fn remedy(
         &mut self,
         remedy: Remedy,
@@ -297,10 +301,10 @@ impl AskPanel {
         deeds: &mut Vec<Deed>,
     ) {
         match remedy {
-            Remedy::Again => deeds.push(Deed::Ask(wish.into(), self.ideas)),
+            Remedy::Again => deeds.push(Deed::Ask(wish.into())),
             Remedy::One => {
-                self.ideas = 1;
-                deeds.push(Deed::Ask(wish.into(), 1));
+                deeds.push(Deed::Ideas(1));
+                deeds.push(Deed::Ask(wish.into()));
             }
             Remedy::Reword => {
                 self.wish = wish.into();
@@ -389,7 +393,7 @@ impl AskPanel {
         let tapped = send.at(ui, foot.send).clicked();
         if can_send && (tapped || enter) {
             let wish = std::mem::take(&mut self.wish);
-            deeds.push(Deed::Ask(wish.trim().into(), self.ideas));
+            deeds.push(Deed::Ask(wish.trim().into()));
             self.typing.sent(ui, id, covered);
         }
     }

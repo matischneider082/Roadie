@@ -58,7 +58,7 @@ export { Chooser, type ChooserProps, type Option } from './Chooser';
 export { Fader, type FaderProps } from './Fader';
 export { Field, type FieldProps } from './Field';
 export { Footswitch, type FootswitchProps } from './Footswitch';
-export { Icon, iconNames, LargeGlyph, type IconName, type LargeGlyphName } from './icons';
+export { Icon, LargeGlyph, type IconName, type LargeGlyphName } from './icons';
 export { isKeyboardUser } from './keyboard';
 export { Knob, type KnobProps } from './Knob';
 export { Lamp } from './Lamp';

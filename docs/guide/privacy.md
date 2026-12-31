@@ -41,11 +41,11 @@ On a self-hosted studio with sign-in, **Save to cloud** copies **My sounds** and
 
 - The browser can check for updated app files. Roadie sends no crash reports.
 - Sound design does not need your recorded notes. A connected AI app can request them and may send them to its provider.
-- The tuner, optional microphone scoring in [Play a song](play-a-song.md), Profile Studio and [desktop guitar input](real-guitar.md) process audio locally. Live sessions share notes and controls, without streaming your microphone.
+- The tuner, optional microphone scoring in [Play a song](play-a-song.md), Profile Studio and [desktop guitar input](real-guitar.md) process audio locally. Live sessions share notes and controls, without streaming your microphone. Raw audio is not stored on disk either, with one exception: in the desktop app, a [video clip](play-and-change-sounds.md#share-a-video-or-gif) records Roadie's output, including a guitar you hear through Roadie. That sound is written to a temporary file, which is removed after encoding, and to the clip you choose to save.
 
 ## This website
 
-[getroadie.cloud](https://getroadie.cloud/) serves the website and guide without tracking scripts, third-party fonts or advertising cookies. The browser player opens on GitHub Pages. Its local storage is separate from [getroadie.studio](https://getroadie.studio/). The player can contact the model providers, local services and session hosts you choose. Each host receives ordinary web requests, including your IP address.
+[getroadie.cloud](https://getroadie.cloud/) serves the website and guide without tracking scripts, third-party fonts or advertising cookies. **Play** opens [getroadie.studio](https://getroadie.studio/). If you used the player on GitHub Pages, your browser keeps the songs, sounds and settings you saved there separate. The player can contact the model providers, local services and session hosts you choose. Each host receives ordinary web requests, including your IP address.
 
 ## Third-party AI providers
 

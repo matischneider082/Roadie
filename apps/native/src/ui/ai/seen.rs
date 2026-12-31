@@ -42,8 +42,10 @@ pub struct Seen<'a> {
     /// There is a track to put a sound on.
     pub has_track: bool,
     pub has_key: bool,
-    /// One sentence about where this computer keeps a key.
-    pub keeps_keys: &'static str,
+    /// Show where the key is kept, including when it lasts only until the app closes.
+    pub key_storage: &'static str,
+    /// Use the saved count for both the chooser and the advice after a failed wish.
+    pub ideas: u8,
     /// Whether this computer is signed in to Claude; `None` until known.
     pub signed_in: Option<bool>,
     pub uses_sign_in: bool,
@@ -167,6 +169,7 @@ pub fn look<R>(
             .unwrap_or_else(|| Service::of(Provider::Claude));
         let kept = |turn, idea| s.kept.contains(&(turn, idea));
         let empty_bridge = BridgeSnapshot::default();
+        // Keep staged pictures independent of the player's settings and key store.
         let seen = Seen {
             state: &s.state,
             turns: &s.turns,
@@ -181,7 +184,8 @@ pub fn look<R>(
             ready: s.ready,
             has_track: !s.no_track,
             has_key: s.has_key,
-            keeps_keys: KEEPS_KEYS,
+            key_storage: KEEPS_KEYS,
+            ideas: 3,
             signed_in: s.signed_in,
             uses_sign_in: s.uses_sign_in,
             test: &s.test,
@@ -235,7 +239,8 @@ pub fn look<R>(
         ready,
         has_track: studio.view().armed.is_some(),
         has_key,
-        keeps_keys: studio.ai_keys_are_kept(),
+        key_storage: studio.ai_keys_are_kept(),
+        ideas: studio.ai_ideas(),
         signed_in: ai.signed_in(),
         uses_sign_in,
         test: ai.test(),
@@ -268,8 +273,9 @@ pub enum Deed {
     Place(AgentPlacement),
     /// Go to Sound design, with words for its field if there are any.
     Design(Option<String>),
-    /// Send this wish for so many ideas.
-    Ask(String, u8),
+    /// Remember how many sounds to ask for so the next wish uses the same count.
+    Ideas(u8),
+    Ask(String),
     Cancel,
     /// Put an idea on the track: turn and number.
     Try(usize, usize),

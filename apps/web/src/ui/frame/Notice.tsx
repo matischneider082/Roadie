@@ -37,7 +37,6 @@ export function Notice({ beside }: { beside: Beside }) {
   /** The one that somebody points at, or has reached with the keyboard. It waits for them. */
   const [held, setHeld] = useState<{ text: string } | null>(null);
 
-  // The session clears its notice at the next action, which may come at once, so it is kept here.
   useEffect(() => {
     if (notice) setShown({ text: notice });
   }, [notice, said]);

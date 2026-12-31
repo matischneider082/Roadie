@@ -8,4 +8,4 @@ export const tuner = part(async () => (await import('./tuner/TunerView')).TunerV
 export const askRoadie = part(async () => (await import('./ai/AskPanel')).AskPanel);
 export const controller = part(async () => (await import('./controller')).ControllerView);
 export const playSong = part(async () => (await import('./songs/PlaySong')).PlaySong);
-export const guitarShowroom = part(async () => (await import('./showroom')).GuitarShowroom);
+export const guitarShowroom = part(async () => (await import('./showroom/GuitarShowroom')).GuitarShowroom);

@@ -192,10 +192,11 @@ impl AskPanel {
             ui.add_space(20.0);
             title(ui, "Sounds in one answer");
             ui.add_space(size::GAP);
+            // The chooser starts at zero and the saved count starts at one.
             let row = form::row(ui, 52.0);
-            let on = self.ideas as usize - 1;
+            let on = seen.ideas as usize - 1;
             if let Some(i) = places(ui, row, "ideas", &["One", "Two", "Three"], on) {
-                self.ideas = i as u8 + 1;
+                deeds.push(Deed::Ideas(i as u8 + 1));
             }
             ui.add_space(size::GAP);
             hint(
@@ -239,8 +240,10 @@ impl AskPanel {
         }
     }
 
+    /// Explain how long the key is kept without ever showing a saved key.
     fn key(&mut self, ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
         let who = seen.who;
+        let storage = seen.key_storage;
         if seen.has_key && !self.forms.changing {
             if self.forms.forgetting {
                 return self.forget(ui, deeds);
@@ -268,7 +271,7 @@ impl AskPanel {
                 self.forms.forgetting = true;
                 ui.ctx().request_repaint();
             }
-            hint(ui, seen.keeps_keys);
+            hint(ui, storage);
             return;
         }
         let name = if who.needs_key {
@@ -319,10 +322,7 @@ impl AskPanel {
         }
         hint(
             ui,
-            &format!(
-                "{} It is never written into songs, sounds or settings.",
-                seen.keeps_keys
-            ),
+            &format!("{storage} It is never written into songs, sounds or settings."),
         );
         if !empty || self.forms.changing {
             ui.add_space(12.0);
