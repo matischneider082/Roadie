@@ -3,21 +3,25 @@
 //! One finger on a region that is not selected scrolls, so that looking around never moves anything.
 //! Moving a region and changing the cycle are shown under the finger and dispatched when it lifts;
 //! resizing and trimming are dispatched as they happen, because loops have to be seen growing.
+//!
+//! With `Select` on, or with Shift, a tap adds and removes and a drag draws a box. Without them a finger does what
+//! it always did.
 
 use super::{
     act,
     gesture::{Gesture, Glide},
     paint::{self, Showing},
-    rolling,
+    pick, rolling,
     scene::{self, CycleGrip, Grip, Scene},
+    sections,
     time::{self, Axis},
-    words, Arrange,
+    words, Arrange, Sight,
 };
 use crate::{
     studio::Studio,
     theme::{self, size},
     ui::{
-        state::UiState,
+        state::{Selection, UiState},
         widgets::{
             line,
             paint::{fade_ends, fade_sides, ground, Lines},
@@ -30,9 +34,10 @@ use eframe::egui::{
     StrokeKind, Ui, Vec2,
 };
 use rh_model::{Action, Category, Cycle, Project, Region, RegionId, Tick, TrackId, TransportState};
+use std::collections::HashSet;
 
 /// What the finger on the timeline is doing.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum Hold {
     #[default]
     None,
@@ -46,6 +51,7 @@ pub enum Hold {
         now: Cycle,
     },
     Move(Move),
+    Box(Framing),
     Resize {
         region: RegionId,
         /// Between the finger and the edge.
@@ -59,8 +65,27 @@ pub enum Hold {
     },
 }
 
+/// Drawing a box around regions.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Framing {
+    /// Where it began: the moment, and the height in the list of tracks. It stays there when the view moves on.
+    from: (f64, f32),
+    to: Pos2,
+    /// What was selected before.
+    before: Selection,
+}
+
+impl Framing {
+    fn rect(&self, axis: &Axis, scene: &Scene, scroll: f32) -> Rect {
+        let left = scene.lanes.left() + axis.x(self.from.0);
+        let from = pos2(left, scene.row_top(0, scroll) + self.from.1);
+        Rect::from_two_pos(from, self.to)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Move {
+    /// The one under the finger. Whatever else is selected goes with it.
     pub region: RegionId,
     /// From the start of the region to the finger.
     off: f64,
@@ -68,8 +93,8 @@ pub struct Move {
     down: f32,
     at: Pos2,
     /// Where it would land.
-    row: usize,
-    start: Tick,
+    pub(super) row: usize,
+    pub(super) start: Tick,
 }
 
 /// An offer to add an empty region, made by tapping an empty lane.
@@ -107,6 +132,12 @@ fn push(at: f32, from: f32, to: f32) -> f32 {
     }
 }
 
+/// Whether the finger or the mouse chooses regions instead of using them: `Select` is on, or this key stands for it.
+/// With the notes open there is one region at a time.
+fn choosing(state: &UiState, key: bool) -> bool {
+    state.open_region.is_none() && (state.selecting || key)
+}
+
 impl Arrange {
     // ------------------------------------------------------------ fingers
 
@@ -119,13 +150,17 @@ impl Arrange {
     ) {
         self.wheel(ui, studio, scene);
         let origin = scene.lanes.left();
+        let keys = ui.input(|i| i.modifiers);
         for gesture in self.time.track(ui, scene.timed()) {
             match gesture {
                 Gesture::Down { .. } => {
                     self.glide.stop();
                     self.heading = None;
                 }
-                Gesture::Tap { pos, .. } => self.tap(studio, state, scene, pos),
+                Gesture::Tap { pos, .. } => {
+                    let choosing = choosing(state, keys.shift || keys.command);
+                    self.tap(studio, state, scene, pos, choosing);
+                }
                 Gesture::Drag {
                     from,
                     pos,
@@ -134,15 +169,16 @@ impl Arrange {
                     touch,
                 } => {
                     if first {
-                        self.hold = self.take_hold(studio, state, scene, from, touch);
+                        let choosing = choosing(state, keys.shift);
+                        self.hold = self.take_hold(studio, state, scene, from, touch, choosing);
                         if self.hold != Hold::Scroll {
                             self.slot = None;
                         }
                     }
-                    self.drag(studio, scene, pos, delta);
+                    self.drag(studio, state, scene, pos, delta);
                 }
                 Gesture::Drop { velocity } => self.drop(studio, state, scene, velocity),
-                Gesture::Cancel => self.let_go(studio),
+                Gesture::Cancel => self.let_go(studio, state),
                 Gesture::Pinch { center, pan, zoom } => {
                     self.axis.zoom(center.x - origin, zoom.x);
                     self.axis.scroll(pan.x);
@@ -152,9 +188,9 @@ impl Arrange {
             }
         }
         if !self.time.is_down() && self.hold != Hold::None {
-            self.let_go(studio);
+            self.let_go(studio, state);
         }
-        self.push_view(ui, studio, scene);
+        self.push_view(ui, studio, state, scene);
         self.point(ui, studio, state, scene);
     }
 
@@ -191,7 +227,14 @@ impl Arrange {
         }
     }
 
-    fn tap(&mut self, studio: &mut Studio, state: &mut UiState, scene: &Scene, pos: Pos2) {
+    fn tap(
+        &mut self,
+        studio: &mut Studio,
+        state: &mut UiState,
+        scene: &Scene,
+        pos: Pos2,
+        choosing: bool,
+    ) {
         let project = &studio.view().project;
         let x = pos.x - scene.lanes.left();
         let sig = project.time_sig;
@@ -210,21 +253,34 @@ impl Arrange {
         let track = usize::try_from(row)
             .ok()
             .and_then(|i| project.tracks.get(i));
+        // Who holds a key and misses keeps what was chosen so far.
+        let keeps = choosing && !state.selecting;
         let Some(track) = track else {
-            state.selected_region = None;
             self.slot = None;
+            if !keeps {
+                state.selected.clear();
+            }
             return;
         };
         if let Some(region) = scene::region_at(&track.regions, &self.axis, x) {
             let id = region.id;
             self.slot = None;
             self.panel = None;
-            if state.selected_region == Some(id) || state.open_region.is_some() {
+            if choosing {
+                state.selected.toggle(id);
+            } else if state.selected.only() == Some(id) || state.open_region.is_some() {
                 self.open_editor(studio, state, id);
             } else {
-                state.selected_region = Some(id);
+                state.selected = Selection::of(id);
                 // Not behind the bar that appears now.
-                self.reveal = Some(id);
+                self.reveal = Some(Sight::Region(id));
+            }
+            return;
+        }
+        if choosing {
+            self.slot = None;
+            if !keeps {
+                state.selected.clear();
             }
             return;
         }
@@ -247,8 +303,8 @@ impl Arrange {
             }
             return;
         }
-        if state.selected_region.take().is_some() || state.open_region.is_some() {
-            return;
+        if !state.selected.is_empty() || state.open_region.is_some() {
+            return state.selected.clear();
         }
         let bar = sig.bar_ticks();
         self.slot = scene::free_slot(&track.regions, tick, bar, 4 * bar).map(|(start, len)| Slot {
@@ -265,6 +321,7 @@ impl Arrange {
         scene: &Scene,
         from: Pos2,
         touch: bool,
+        choosing: bool,
     ) -> Hold {
         let project = &studio.view().project;
         let x = from.x - scene.lanes.left();
@@ -282,30 +339,26 @@ impl Arrange {
             return Hold::Seek(None);
         }
         let row = scene.row_at(from.y, self.scroll);
-        let Some(track) = usize::try_from(row)
+        let track = usize::try_from(row)
             .ok()
-            .and_then(|i| project.tracks.get(i))
-        else {
-            return Hold::Scroll;
-        };
-        let selected = track
-            .regions
-            .iter()
-            .find(|r| Some(r.id) == state.selected_region);
-        let grip = |r: &Region, selected| {
-            let edge = |t: Tick| self.axis.x(t as f64);
-            scene::grip(x, edge(r.start), edge(r.start + r.len), selected, touch)
-        };
-        let held = selected
-            .and_then(|r| Some((r, grip(r, true)?)))
-            .or_else(|| {
-                let region = scene::region_at(&track.regions, &self.axis, x)?;
-                (!touch).then_some((region, grip(region, false).unwrap_or(Grip::Body)))
-            });
+            .and_then(|i| project.tracks.get(i));
+        let regions = track.map_or(&[][..], |t| &t.regions);
+        let held = self.held(state, regions, x, touch, choosing);
         let Some((region, grip)) = held else {
-            return Hold::Scroll;
+            if !choosing {
+                return Hold::Scroll;
+            }
+            self.panel = None;
+            let down = from.y - scene.row_top(0, self.scroll);
+            return Hold::Box(Framing {
+                from: (tick, down),
+                to: from,
+                before: state.selected.clone(),
+            });
         };
-        state.selected_region = Some(region.id);
+        if !state.selected.has(region.id) {
+            state.selected = Selection::of(region.id);
+        }
         self.panel = None;
         match grip {
             Grip::Body => Hold::Move(Move {
@@ -329,6 +382,36 @@ impl Arrange {
         }
     }
 
+    /// The region of a track that a drag from `x` takes, and by which part of it.
+    fn held<'a>(
+        &self,
+        state: &UiState,
+        regions: &'a [Region],
+        x: f32,
+        touch: bool,
+        choosing: bool,
+    ) -> Option<(&'a Region, Grip)> {
+        let under = scene::region_at(regions, &self.axis, x);
+        // Several have no handles: they only go somewhere else, together.
+        let together = under.filter(|r| state.selected.has(r.id));
+        if let Some(region) = together.filter(|_| choosing || state.selected.only().is_none()) {
+            return Some((region, Grip::Body));
+        }
+        if choosing {
+            return None;
+        }
+        let grip = |r: &Region, selected| {
+            let edge = |t: Tick| self.axis.x(t as f64);
+            scene::grip(x, edge(r.start), edge(r.start + r.len), selected, touch)
+        };
+        let alone = regions.iter().find(|r| Some(r.id) == state.selected.only());
+        let alone = alone.and_then(|r| Some((r, grip(r, true)?)));
+        alone.or_else(|| {
+            let region = under.filter(|_| !touch)?;
+            Some((region, grip(region, false).unwrap_or(Grip::Body)))
+        })
+    }
+
     /// The part of the cycle that a drag from here takes. Its ends reach down over the bar numbers, so that they are
     /// easy to hit; only the playhead, when it stands right there, goes first.
     fn cycle_under(&self, studio: &Studio, scene: &Scene, from: Pos2) -> Option<CycleGrip> {
@@ -345,7 +428,14 @@ impl Arrange {
         (taken && scene.ruler.contains(from)).then_some(grip)
     }
 
-    fn drag(&mut self, studio: &mut Studio, scene: &Scene, pos: Pos2, delta: Vec2) {
+    fn drag(
+        &mut self,
+        studio: &mut Studio,
+        state: &mut UiState,
+        scene: &Scene,
+        pos: Pos2,
+        delta: Vec2,
+    ) {
         let project = &studio.view().project;
         let sig = project.time_sig;
         let step = self.axis.step(sig);
@@ -379,13 +469,19 @@ impl Arrange {
                     self.hold = Hold::None;
                     return;
                 };
+                let ids = state.selected.along_with(region.id);
+                let Some(group) = pick::Group::of(&pick::found(project, &ids)) else {
+                    return;
+                };
                 held.at = pos;
-                let last = project.tracks.len() as i64 - 1;
-                held.row = scene.row_at(pos.y, self.scroll).clamp(0, last) as usize;
+                if group.one_track {
+                    let last = project.tracks.len() as i64 - 1;
+                    held.row = scene.row_at(pos.y, self.scroll).clamp(0, last) as usize;
+                }
                 let near = &project.tracks[held.row].regions;
                 let ends = near
                     .iter()
-                    .filter(|r| r.id != region.id)
+                    .filter(|r| !ids.contains(&r.id))
                     .flat_map(|r| [r.start, r.start + r.len]);
                 // Either edge can meet a neighbour or the playhead.
                 let edges = ends
@@ -393,7 +489,27 @@ impl Arrange {
                     .flat_map(|e| [e, e - region.len])
                     .chain((home != held.row).then_some(region.start))
                     .filter(|e| *e >= 0);
-                held.start = self.axis.snap(tick - held.off, step, edges);
+                let start = self.axis.snap(tick - held.off, step, edges);
+                // At bar 1 they stop together.
+                held.start = start.max(region.start - group.start);
+            }
+            Hold::Box(framing) => {
+                framing.to = pos;
+                let area = framing.rect(&self.axis, scene, self.scroll);
+                let mut ids = framing.before.regions().to_vec();
+                let was: HashSet<RegionId> = ids.iter().copied().collect();
+                for (row, track) in project.tracks.iter().enumerate() {
+                    let lane = scene.lane(row, self.scroll);
+                    if !lane.y_range().intersects(area.y_range()) {
+                        continue;
+                    }
+                    let touched = track.regions.iter().filter(|r| {
+                        let place = scene.region(&self.axis, row, self.scroll, r.start, r.len);
+                        place.intersects(area) && !was.contains(&r.id)
+                    });
+                    ids.extend(touched.map(|r| r.id));
+                }
+                state.selected = ids.into();
             }
             Hold::Resize { region, off, .. } => {
                 let (id, off) = (*region, *off);
@@ -428,7 +544,7 @@ impl Arrange {
 
     fn drop(&mut self, studio: &mut Studio, state: &mut UiState, scene: &Scene, velocity: Vec2) {
         match std::mem::take(&mut self.hold) {
-            Hold::None | Hold::Seek(_) => {}
+            Hold::None | Hold::Seek(_) | Hold::Box(_) => {}
             Hold::Scroll => {
                 let deepest = scene.deepest(studio.view().project.tracks.len());
                 let up = if deepest > 0.0 { velocity.y } else { 0.0 };
@@ -444,26 +560,27 @@ impl Arrange {
                 let Some((home, region)) = scene::find(project, held.region) else {
                     return;
                 };
+                let ids = state.selected.along_with(held.region);
                 if (home, region.start) != (held.row, held.start) {
                     let to_track = project.tracks[held.row].id;
-                    act(
-                        studio,
-                        Action::MoveRegion {
-                            region: held.region,
-                            to_track,
-                            start: held.start,
-                        },
-                    );
+                    let action = pick::moved(ids.clone(), held.region, to_track, held.start);
+                    act(studio, action);
                 }
-                state.selected_region = Some(held.region);
+                state.selected = ids.into();
             }
             Hold::Resize { .. } | Hold::Trim { .. } => studio.dispatch(Action::EndGesture),
         }
     }
 
+    /// Whether a drag is about to change something, rather than the view or the playhead.
+    pub(super) fn holds_something(&self) -> bool {
+        !matches!(self.hold, Hold::None | Hold::Scroll | Hold::Seek(_))
+    }
+
     /// Put back whatever a drag was doing: it became a pinch, or the finger was lost.
-    fn let_go(&mut self, studio: &mut Studio) {
+    pub(super) fn let_go(&mut self, studio: &mut Studio, state: &mut UiState) {
         match std::mem::take(&mut self.hold) {
+            Hold::Box(framing) => state.selected = framing.before,
             Hold::Resize { region, was, .. } => {
                 act(studio, Action::ResizeRegion { region, len: was })
             }
@@ -475,8 +592,8 @@ impl Arrange {
     }
 
     /// Something held at the edge of the view pushes it along.
-    fn push_view(&mut self, ui: &Ui, studio: &mut Studio, scene: &Scene) {
-        let moves_rows = matches!(self.hold, Hold::Move(_));
+    fn push_view(&mut self, ui: &Ui, studio: &mut Studio, state: &mut UiState, scene: &Scene) {
+        let moves_rows = matches!(self.hold, Hold::Move(_) | Hold::Box(_));
         if matches!(self.hold, Hold::None | Hold::Scroll) {
             return;
         }
@@ -500,7 +617,7 @@ impl Arrange {
         self.scroll = (self.scroll - way.y * dt).clamp(0.0, deepest);
         self.axis.confine(self.song_end(studio), lanes.width());
         self.follow = false;
-        self.drag(studio, scene, pos, Vec2::ZERO);
+        self.drag(studio, state, scene, pos, Vec2::ZERO);
         theme::keep_moving(ui.ctx());
     }
 
@@ -516,7 +633,9 @@ impl Arrange {
         let project = &studio.view().project;
         let x = pos.x - scene.lanes.left();
         let edge = |t: Tick| self.axis.x(t as f64);
-        let sideways = if !scene.lanes.contains(pos) {
+        let choosing = choosing(state, ui.input(|i| i.modifiers.shift));
+        let on_lanes = scene.lanes.contains(pos);
+        let sideways = if !on_lanes {
             let grip = self.cycle_under(studio, scene, pos);
             matches!(grip, Some(CycleGrip::Start | CycleGrip::End))
         } else {
@@ -524,16 +643,27 @@ impl Arrange {
             let track = usize::try_from(row)
                 .ok()
                 .and_then(|i| project.tracks.get(i));
-            track.is_some_and(|t| {
-                t.regions.iter().any(|r| {
-                    let chosen = state.selected_region == Some(r.id);
-                    let (a, b) = (edge(r.start), edge(r.start + r.len));
-                    let grip = scene::grip(x, a, b, chosen, false);
-                    matches!(grip, Some(Grip::Left | Grip::Right))
+            let one = state.selected.only();
+            !choosing
+                && track.is_some_and(|t| {
+                    t.regions.iter().any(|r| {
+                        // One of several has no edges to pull.
+                        if one.is_none() && state.selected.has(r.id) {
+                            return false;
+                        }
+                        let (a, b) = (edge(r.start), edge(r.start + r.len));
+                        let grip = scene::grip(x, a, b, one == Some(r.id), false);
+                        matches!(grip, Some(Grip::Left | Grip::Right))
+                    })
                 })
-            })
         };
-        if sideways || matches!(self.hold, Hold::Resize { .. } | Hold::Trim { .. }) {
+        let framing = match self.hold {
+            Hold::None => choosing && on_lanes,
+            _ => matches!(self.hold, Hold::Box(_)),
+        };
+        if framing {
+            ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+        } else if sideways || matches!(self.hold, Hold::Resize { .. } | Hold::Trim { .. }) {
             ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
         } else if matches!(self.hold, Hold::Move(_) | Hold::Scroll) {
             ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
@@ -584,8 +714,17 @@ impl Arrange {
             empty(&painter, scene, count, self.scroll);
         }
         self.paint_slot(&painter, project, scene);
-        if let Hold::Move(held) = self.hold {
-            self.paint_move(&painter, project, scene, &held);
+        let lit = state.selected.section().filter(|_| !scene.in_lines());
+        if let Some(span) = lit.and_then(|id| sections::find(view, id)) {
+            self.light_section(&painter, scene, span);
+        }
+        match &self.hold {
+            Hold::Move(held) => self.paint_move(&painter, project, state, scene, held),
+            Hold::Box(framing) => {
+                let area = framing.rect(&self.axis, scene, self.scroll);
+                paint::frame(&painter, area);
+            }
+            _ => {}
         }
 
         let hidden = scene.deepest(count) - self.scroll;
@@ -632,18 +771,28 @@ impl Arrange {
         x: f32,
         taking: Option<TrackId>,
     ) {
+        let (selected, lifted) = self.marked(state);
         // The take lies on top of what was there.
         let tracks = project.tracks.iter().enumerate();
         let rows = tracks.filter(|(_, t)| Some(t.id) != taking);
         for (i, region) in rows.flat_map(|(i, t)| t.regions.iter().map(move |r| (i, r))) {
             let row = self.row_of(&project.tracks, i);
             let rect = scene.region(&self.axis, row, self.scroll, region.start, region.len);
-            let lifted = matches!(&self.hold, Hold::Move(m) if m.region == region.id);
-            if !lifted && rect.x_range().contains(x) {
-                let lit = state.selected_region == Some(region.id);
+            if !lifted.contains(&region.id) && rect.x_range().contains(x) {
+                let lit = selected.contains(&region.id);
                 paint::title(painter, rect, region, lit, Some(x));
             }
         }
+    }
+
+    /// What is selected, and what of it is on its way somewhere else.
+    fn marked(&self, state: &UiState) -> (HashSet<RegionId>, HashSet<RegionId>) {
+        let selected = state.selected.regions().iter().copied().collect();
+        let lifted = match &self.hold {
+            Hold::Move(m) => state.selected.along_with(m.region),
+            _ => vec![],
+        };
+        (selected, lifted.into_iter().collect())
     }
 
     fn shown_cycle(&self, project: &Project) -> Cycle {
@@ -693,6 +842,8 @@ impl Arrange {
         let any_solo = project.tracks.iter().any(|t| t.mix.solo);
         let origin = scene.lanes.left();
         let finger = self.time.resting().filter(|p| scene.lanes.contains(*p));
+        let (selected, lifted) = self.marked(state);
+        let alone = state.selected.only().filter(|_| !state.selecting);
         for (i, track) in project.tracks.iter().enumerate() {
             let row = self.row_of(&project.tracks, i);
             if !scene.lane(row, self.scroll).intersects(scene.lanes) {
@@ -706,8 +857,9 @@ impl Arrange {
             for region in &track.regions {
                 let rect = scene.region(&self.axis, row, self.scroll, region.start, region.len);
                 let how = Showing {
-                    selected: state.selected_region == Some(region.id),
-                    lifted: matches!(&self.hold, Hold::Move(m) if m.region == region.id),
+                    selected: selected.contains(&region.id),
+                    alone: alone == Some(region.id),
+                    lifted: lifted.contains(&region.id),
                     floating: false,
                     open: state.open_region == Some(region.id),
                     touched: finger.is_some_and(|p| rect.contains(p)),
@@ -730,7 +882,7 @@ impl Arrange {
         dashed(painter, rect, theme::QUIET);
         let see = rect.intersect(scene.lanes);
         let font = theme::label(size::LABEL);
-        let text = "Add an empty region";
+        let text = "Add an empty block";
         let wide = crate::ui::widgets::line_width(painter, text, &font);
         let room = see.width() - 24.0;
         let with_text = room > wide + 30.0;
@@ -755,44 +907,62 @@ impl Arrange {
         }
     }
 
-    fn paint_move(&self, painter: &Painter, project: &Project, scene: &Scene, held: &Move) {
-        let Some((home_row, region)) = scene::find(project, held.region) else {
+    fn paint_move(
+        &self,
+        painter: &Painter,
+        project: &Project,
+        state: &UiState,
+        scene: &Scene,
+        held: &Move,
+    ) {
+        let regions = pick::found(project, &state.selected.along_with(held.region));
+        let lead = regions.iter().find(|(_, r)| r.id == held.region);
+        let (Some((home, lead)), Some(group)) = (lead, pick::Group::of(&regions)) else {
             return;
         };
-        let place = scene.region(&self.axis, held.row, self.scroll, held.start, region.len);
-        painter.rect_filled(place, size::REGION, theme::TOUCH.gamma_multiply(0.5));
-        let edge = Stroke::new(1.5, theme::QUIET);
-        painter.rect_stroke(place, size::REGION, edge, StrokeKind::Inside);
-        let at = Axis {
-            from: self.axis.from,
-            ..self.axis
+        let place = |row: usize, region: &Region, by: Tick| {
+            let start = region.start + by;
+            scene.region(&self.axis, row, self.scroll, start, region.len)
         };
-        // The region itself stays under the finger, a little above the lanes.
+        let edge = Stroke::new(1.5, theme::QUIET);
+        for (row, region) in &regions {
+            let row = if group.one_track { held.row } else { *row };
+            let place = place(row, region, held.start - lead.start);
+            painter.rect_filled(place, size::REGION, theme::TOUCH.gamma_multiply(0.5));
+            painter.rect_stroke(place, size::REGION, edge, StrokeKind::Inside);
+        }
+        // They stay under the finger themselves, a little above the lanes. Those of several tracks keep to their rows.
         let left = held.at.x - (held.off * self.axis.scale) as f32;
-        let home = scene.lanes.left() + self.axis.x(region.start as f64);
-        let top = held.at.y - held.down + scene.pad();
-        let rect = Rect::from_min_size(pos2(left, top), place.size());
+        let across = left - scene.lanes.left() - self.axis.x(lead.start as f64);
+        let down = if group.one_track {
+            held.at.y - held.down - scene.row_top(*home, self.scroll)
+        } else {
+            0.0
+        };
         let mut air = painter.clone();
         air.set_opacity(0.82);
-        let origin = scene.lanes.left() + left - home;
-        let how = Showing {
-            floating: true,
-            drums: project.tracks[home_row].patch.category == Category::Drums,
-            ..Showing::default()
-        };
-        paint::region(&air, rect, region, &at, origin, how);
+        for (row, region) in &regions {
+            let rect = place(*row, region, 0).translate(vec2(across, down));
+            let how = Showing {
+                floating: true,
+                drums: project.tracks[*row].patch.category == Category::Drums,
+                ..Showing::default()
+            };
+            let origin = scene.lanes.left() + across;
+            paint::region(&air, rect, region, &self.axis, origin, how);
+        }
     }
 
     fn paint_tags(&self, painter: &Painter, project: &Project, scene: &Scene) {
         let sig = project.time_sig;
-        let (id, words) = match self.hold {
+        let (id, words) = match &self.hold {
             Hold::Move(m) => (m.region, words::position(m.start, sig)),
-            Hold::Trim { region, .. } => match scene::find(project, region) {
-                Some((_, r)) => (region, words::position(r.start, sig)),
+            Hold::Trim { region, .. } => match scene::find(project, *region) {
+                Some((_, r)) => (*region, words::position(r.start, sig)),
                 None => return,
             },
-            Hold::Resize { region, .. } => match scene::find(project, region) {
-                Some((_, r)) => (region, words::length(r.len, sig)),
+            Hold::Resize { region, .. } => match scene::find(project, *region) {
+                Some((_, r)) => (*region, words::length(r.len, sig)),
                 None => return,
             },
             Hold::Cycle { now, .. } => {
@@ -806,7 +976,7 @@ impl Arrange {
         let Some((row, region)) = scene::find(project, id) else {
             return;
         };
-        let (row, start) = match self.hold {
+        let (row, start) = match &self.hold {
             Hold::Move(m) => (m.row, m.start),
             _ => (row, region.start),
         };

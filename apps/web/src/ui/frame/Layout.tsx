@@ -125,7 +125,7 @@ export function LayoutEditor({ close }: { close: () => void }) {
             showMidi(!midi);
           }}
         >
-          {midi ? 'Sections' : 'MIDI learn'}
+          {midi ? 'Controls' : 'MIDI learn'}
         </Button>
         <Button variant="answer" onClick={close}>
           Done

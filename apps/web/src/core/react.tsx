@@ -9,6 +9,7 @@
  *     const tuner = useTuner();                         // open, source, microphone; not the needle
  *     const ai = useAi();                               // the sound designer; opens it when first used
  *     const piano = useInstrument('upright-piano');     // loading, ready, missing
+ *     const exporting = useExporting();                 // null, or which track it makes now
  *     const jam = useJam();                             // null, unless a guest in somebody else's song
  *     useFrame((status, playhead) => { meter.current!.style.scale = `1 ${status.masterPeak[0]}`; });
  *
@@ -20,7 +21,7 @@ import { createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useSyn
 import { isIn, type Jam } from './jam';
 import type { EngineStatus, SessionView } from './model';
 import { memoizeSelector, shallowEqual } from './select';
-import type { AiState, AudioState, InstrumentState, MidiLink, Studio, TunerState } from './studio';
+import type { AiState, AudioState, Exporting, InstrumentState, MidiLink, Studio, TunerState } from './studio';
 
 const StudioContext = createContext<Studio | null>(null);
 
@@ -85,6 +86,12 @@ export function useLivePlayer() {
 export function useLink(): MidiLink {
   const studio = useStudio();
   return useSyncExternalStore(studio.subscribe, () => studio.link);
+}
+
+/** Sound that is being made into files at the moment, or null. */
+export function useExporting(): Exporting | null {
+  const studio = useStudio();
+  return useSyncExternalStore(studio.subscribe, () => studio.exporting);
 }
 
 /** The session this page is a guest in, or null when the song is one's own. */

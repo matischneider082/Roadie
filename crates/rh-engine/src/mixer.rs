@@ -390,6 +390,11 @@ impl Mixer {
         self.master.now = self.master.target;
     }
 
+    /// So many frames after it is played, a note is heard.
+    pub fn delay(&self) -> usize {
+        self.limiter.delay()
+    }
+
     pub fn set_click_volume(&mut self, volume: f32) {
         self.click_gain = volume;
     }
@@ -442,8 +447,8 @@ impl Mixer {
         strip.peak = strip.peak.max(peak_l).max(peak_r);
     }
 
-    /// Reverb, master volume, click and limiter; overwrites `l` and `r`.
-    pub fn finish(&mut self, l: &mut [f32], r: &mut [f32]) {
+    /// Reverb and master volume; overwrites `l` and `r`.
+    pub fn sum(&mut self, l: &mut [f32], r: &mut [f32]) {
         let n = l.len();
         self.add_reverb(n);
         l.fill(0.0);
@@ -451,6 +456,11 @@ impl Mixer {
         let gain = self.master.next(self.keep);
         add_ramped(&self.bus.l[..n], l, gain);
         add_ramped(&self.bus.r[..n], r, gain);
+    }
+
+    /// Reverb, master volume, click and limiter; overwrites `l` and `r`.
+    pub fn finish(&mut self, l: &mut [f32], r: &mut [f32]) {
+        self.sum(l, r);
         // After the master fader, so the click keeps its level, and before the limiter, which
         // must have the last word.
         self.click.render_add(l, r, self.click_gain);
@@ -489,6 +499,8 @@ impl Mixer {
             } else {
                 self.reverb.reset();
             }
+        } else {
+            self.reverb.pass(n);
         }
         if self.reverb_gain.target == 0.0 && self.reverb_gain.now == 0.0 {
             self.reverb.reset();

@@ -93,6 +93,8 @@ pub fn grid(painter: &Painter, rect: Rect, axis: &Axis, lines: &[(Tick, Line)], 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Showing {
     pub selected: bool,
+    /// The only one that is selected: its ends can be pulled.
+    pub alone: bool,
     /// Being dragged somewhere else; only its place is left.
     pub lifted: bool,
     /// On its way under the finger.
@@ -155,9 +157,16 @@ pub fn region(
         Stroke::NONE
     };
     painter.rect_stroke(rect, RADIUS, edge, StrokeKind::Inside);
-    if how.selected && !how.floating {
+    if how.alone && !how.floating {
         handles(painter, rect);
     }
+}
+
+/// The box that is drawn around what is to be selected.
+pub fn frame(painter: &Painter, area: Rect) {
+    painter.rect_filled(area, size::REGION, theme::IVORY.gamma_multiply(0.08));
+    let edge = Stroke::new(1.5, theme::IVORY);
+    painter.rect_stroke(area, size::REGION, edge, StrokeKind::Inside);
 }
 
 fn surface(

@@ -66,7 +66,7 @@ fn dragging_across_a_region_does_not_eat_it() {
     }
     assert_eq!(p.spans(), [(3, 5, 2), (6, 7, 1)]);
     p.act(Action::EndGesture);
-    assert_eq!(p.s.view().undo_label, "Move region");
+    assert_eq!(p.s.view().undo_label, "Move block");
     p.act(Action::Undo);
     assert_eq!(p.project(), &before);
 }
@@ -182,7 +182,7 @@ fn a_new_region_fills_only_free_space() {
         len: BAR,
     });
     assert_eq!(p.regions().len(), 2);
-    assert!(p.notice().contains("already a region"));
+    assert!(p.notice().contains("already a block"));
 }
 
 #[test]

@@ -3,8 +3,11 @@
 const CHANNELS: u32 = 2;
 const BYTES: u32 = 3;
 const FULL_SCALE: f32 = 8_388_607.0;
+const HEADER: usize = 44;
+/// Louder samples do not fit into a file.
+pub const LOUDEST: f32 = 1.0;
 /// Louder material is turned down to this peak, a third of a decibel below full scale.
-const CEILING: f32 = 0.965;
+pub const CEILING: f32 = 0.965;
 
 /// `samples` are interleaved left and right, nominally -1..=1.
 pub fn write(samples: &[f32], sample_rate: u32) -> Vec<u8> {
@@ -14,9 +17,23 @@ pub fn write(samples: &[f32], sample_rate: u32) -> Vec<u8> {
         .fold(0.0f32, |m, s| m.max(s.abs()));
     let gain = if peak > CEILING { CEILING / peak } else { 1.0 };
     let samples = &samples[..samples.len() / 2 * 2];
-    let size = samples.len() as u32 * BYTES;
+    let mut out = Vec::new();
+    begin(&mut out, samples.len() / 2, sample_rate);
+    for sample in samples {
+        push(&mut out, sample * gain);
+    }
+    out
+}
 
-    let mut out = Vec::with_capacity(44 + size as usize);
+/// Size of a file with so many frames.
+pub fn file_bytes(frames: usize) -> u64 {
+    HEADER as u64 + frames as u64 * u64::from(CHANNELS * BYTES)
+}
+
+/// Make room in `out`, which is empty, and write what comes before the first of `frames` frames.
+pub fn begin(out: &mut Vec<u8>, frames: usize, sample_rate: u32) {
+    let size = frames as u32 * CHANNELS * BYTES;
+    out.reserve_exact(HEADER + size as usize);
     out.extend(b"RIFF");
     out.extend((36 + size).to_le_bytes());
     out.extend(b"WAVEfmt ");
@@ -29,16 +46,15 @@ pub fn write(samples: &[f32], sample_rate: u32) -> Vec<u8> {
     out.extend((BYTES as u16 * 8).to_le_bytes());
     out.extend(b"data");
     out.extend(size.to_le_bytes());
-    for sample in samples {
-        let sample = if sample.is_finite() {
-            sample * gain
-        } else {
-            0.0
-        };
-        let value = (sample.clamp(-1.0, 1.0) * FULL_SCALE).round() as i32;
-        out.extend(&value.to_le_bytes()[..3]);
-    }
-    out
+}
+
+/// Write the next sample, left and right in turn. One that is no number becomes silence.
+#[inline]
+pub fn push(out: &mut Vec<u8>, sample: f32) {
+    let sample = if sample.is_finite() { sample } else { 0.0 };
+    let value = (sample.clamp(-1.0, 1.0) * FULL_SCALE).round() as i32;
+    let [a, b, c, _] = value.to_le_bytes();
+    out.extend([a, b, c]);
 }
 
 #[cfg(test)]

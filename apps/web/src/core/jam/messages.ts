@@ -101,6 +101,7 @@ const projectHead = object({
   cycle,
   metronome,
   masterVolume: number(0, 1),
+  sections: list(object({ id, start: tick, name: text(200) }), 2 ** 10),
   nextId: whole(),
 });
 

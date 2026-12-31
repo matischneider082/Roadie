@@ -58,9 +58,9 @@ export function midiRhythmState(region: Region | null, initialQuantize: Quantize
       clearingLegacy: false,
       isPreviewing: false,
       hasChanged: false,
-      statusText: 'Select a MIDI region first',
+      statusText: 'Select a MIDI block first',
       applyLabel: 'Apply',
-      applyAriaLabel: 'Apply MIDI rhythm fix',
+      applyAriaLabel: 'Apply tidy timing',
     };
   }
   const hasNotes = region.notes.length > 0;
@@ -76,8 +76,8 @@ export function midiRhythmState(region: Region | null, initialQuantize: Quantize
 
   // State copy stays explicit about MIDI notes (never audio correction) and empty/muted guards.
   let statusText = 'MIDI notes · As played';
-  if (!hasNotes) statusText = 'No MIDI notes in this region';
-  else if (muted) statusText = 'Unmute region to fix MIDI rhythm';
+  if (!hasNotes) statusText = 'No MIDI notes in this block';
+  else if (muted) statusText = 'Unmute the block to tidy its timing';
   else if (clearingLegacy) statusText = 'MIDI notes · Previewing as played';
   else if (activeGrid) statusText = 'MIDI notes · Live preview';
 
@@ -90,7 +90,7 @@ export function midiRhythmState(region: Region | null, initialQuantize: Quantize
     hasChanged,
     statusText,
     applyLabel: clearingLegacy ? 'Clear' : 'Apply',
-    applyAriaLabel: clearingLegacy ? 'Clear MIDI rhythm setting' : 'Apply MIDI rhythm fix',
+    applyAriaLabel: clearingLegacy ? 'Clear tidy timing' : 'Apply tidy timing',
   };
 }
 

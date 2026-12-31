@@ -202,6 +202,18 @@ describe('sound', () => {
     expect(await FakeContext.last.render(0.3)).toBeGreaterThan(0.005);
   });
 
+  test('the playhead stays where it is when another engine takes over', async () => {
+    await started();
+    studio.dispatch({ type: 'seek', tick: 4 * 3840 });
+    await FakeContext.last.render(0.1);
+    expect(studio.status.tick).toBe(4 * 3840);
+    FakeContext.last.nodes[0]!.port.postMessage({ type: 'commands', json: new TextEncoder().encode('[{') });
+    await vi.waitFor(() => expect(FakeContext.all).toHaveLength(2));
+    await vi.waitFor(() => expect(studio.audio.state).toBe('running'));
+    await FakeContext.last.render(0.3);
+    expect([studio.status.tick, studio.playheadTick()]).toEqual([4 * 3840, 4 * 3840]);
+  });
+
   test('sound that keeps breaking up gets more buffering, once nothing is playing', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
     vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -652,6 +664,176 @@ describe('a song the page did not survive', () => {
     await studio.dispose();
     studio = await Studio.create();
     expect(studio.heldBack?.name).toBe('Too much');
+  });
+});
+
+describe('a saved song the core does not open', () => {
+  const NEWER = /newer version/;
+  const UNREADABLE = /could not be read/;
+  const newer = (json: string) => JSON.stringify({ ...JSON.parse(json), version: 2 });
+  const refused = [
+    ['from a newer version', newer, NEWER],
+    ['that is damaged', (json: string) => json.slice(0, -20), UNREADABLE],
+  ] as const;
+
+  async function inStorage<T>(use: (storage: Storage) => Promise<T>): Promise<T> {
+    const storage = new Storage();
+    const result = await use(storage);
+    await storage.close();
+    return result;
+  }
+  const stored = (id: string) => inStorage((storage) => storage.loadSong(id));
+
+  /** A song with a few blocks is the last one that was open. Nothing is open afterwards. */
+  async function lastSong(change = (json: string) => json): Promise<{ id: string; json: string }> {
+    await open();
+    studio.dispatch({ type: 'renameProject', name: 'Rainy day' });
+    for (const start of [0, 3840, 7680]) studio.dispatch({ type: 'addRegion', track: firstTrack().id, start, len: 3840 });
+    studio.dispatch({ type: 'setInput', config: { ...studio.view.input, transpose: -2 } });
+    const id = studio.currentSong;
+    await studio.dispose();
+    const json = change((await stored(id))!);
+    await inStorage((storage) => storage.saveSong({ id, name: 'Rainy day', savedAt: 1 }, json));
+    return { id, json };
+  }
+
+  /** What is open now is another song, which a change saves under an id of its own. */
+  async function expectUntouched({ id, json }: { id: string; json: string }, name = 'Untitled'): Promise<void> {
+    expect(studio.view.project.name).toBe(name);
+    studio.dispatch({ type: 'setTempo', bpm: 77 });
+    const songs = await studio.listSaved();
+    expect(await stored(id)).toBe(json);
+    expect(studio.currentSong).not.toBe(id);
+    expect(songs.map((song) => song.id).sort()).toEqual([id, studio.currentSong].sort());
+    expect(JSON.parse((await stored(studio.currentSong))!)).toMatchObject({ name, tempo: 77 });
+  }
+
+  /** The core crashes over this song, wherever it meets it. `over` is the call it does that in. */
+  function crashOver(name: string, over: 'dispatch' | 'instrumentsNeeded' = 'dispatch') {
+    const real = SessionCore.prototype[over] as (this: SessionCore, ...rest: unknown[]) => unknown;
+    return vi.spyOn(SessionCore.prototype, over).mockImplementation(function (this: SessionCore, ...rest: unknown[]) {
+      const [action] = rest as [{ type: string; json: string }?];
+      if (action ? action.type === 'loadProject' && action.json.includes(name) : this.view.project.name === name) this.crash();
+      return real.apply(this, rest) as never;
+    });
+  }
+
+  test.each(refused)('%s stays as it is, listed, and the player hears why', async (_what, change, why) => {
+    const song = await lastSong(change);
+    studio = await Studio.create();
+    expect(studio.view.notice).toMatch(why);
+    await studio.start();
+    await settle();
+    expect(studio.view.notice).toMatch(why);
+    expect(studio.view.input.transpose).toBe(-2);
+    await expectUntouched(song);
+  });
+
+  test('does not leave a song behind when nothing is changed, and is tried again next time', async () => {
+    const { id, json } = await lastSong(newer);
+    for (let i = 0; i < 2; i++) {
+      studio = await Studio.create();
+      expect(studio.view.notice).toMatch(NEWER);
+      expect((await studio.listSaved()).map((song) => song.id)).toEqual([id]);
+      await studio.dispose();
+    }
+    // As after an update that can read it.
+    const readable = json.replace('"version":2', '"version":1');
+    await inStorage((storage) => storage.saveSong({ id, name: 'Rainy day', savedAt: 1 }, readable));
+    studio = await Studio.create();
+    expect(studio.currentSong).toBe(id);
+    expect(firstTrack().regions).toHaveLength(3);
+  });
+
+  test('is mentioned beside what else there is to say at the start', async () => {
+    await lastSong(newer);
+    studio = await Studio.create('Something from before.');
+    expect(studio.view.notice).toMatch(/^Something from before\. .*newer version/);
+  });
+
+  test('is not blamed when the interface gives up afterwards', async () => {
+    const { id } = await lastSong(newer);
+    studio = await Studio.create();
+    studio.broke();
+    expect(localStorage.getItem('roadie.opening')).not.toBe(id);
+  });
+
+  test.each(refused)('%s and was held back after a crash is safe before and after trying it', async (_what, change, why) => {
+    const song = await lastSong(change);
+    localStorage.setItem('roadie.opening', song.id);
+    studio = await Studio.create();
+    expect(studio.heldBack?.id).toBe(song.id);
+    await studio.openSaved(song.id);
+    expect(studio.view.notice).toMatch(why);
+    expect(studio.heldBack?.id).toBe(song.id);
+    await expectUntouched(song);
+  });
+
+  test.each(refused)('%s leaves the open one alone when it is chosen from the list', async (_what, change, why) => {
+    const song = await lastSong(change);
+    await inStorage((storage) => storage.setValue('last-song', ''));
+    studio = await Studio.create();
+    studio.dispatch({ type: 'renameProject', name: 'Mine' });
+    const mine = studio.currentSong;
+    await studio.openSaved(song.id);
+    expect(studio.view.notice).toMatch(why);
+    expect(studio.currentSong).toBe(mine);
+    expect(localStorage.getItem('roadie.opening')).toBe(mine);
+    await expectUntouched(song, 'Mine');
+  });
+
+  test('because it crashes over it costs neither the song nor the settings', async () => {
+    const song = await lastSong();
+    crashOver('Rainy day');
+    studio = await Studio.create();
+    expect(studio.view.notice).toMatch(/still under Your songs/);
+    expect(studio.view.input.transpose).toBe(-2);
+    await expectUntouched(song);
+  });
+
+  test('because it crashes over it leaves the open one alone when it is chosen from the list', async () => {
+    const song = await lastSong();
+    await inStorage((storage) => storage.setValue('last-song', ''));
+    studio = await Studio.create();
+    studio.dispatch({ type: 'renameProject', name: 'Mine' });
+    // The session that takes over counts from the start, so its revision is another one although no song was opened.
+    studio.dispatch({ type: 'setTempo', bpm: 70 });
+    crashOver('Rainy day');
+    await studio.openSaved(song.id);
+    expect(studio.view.notice).toMatch(/put back/);
+    await expectUntouched(song, 'Mine');
+  });
+
+  test('is not overwritten when a crash cannot put it back', async () => {
+    const song = await lastSong();
+    studio = await Studio.create();
+    expect(studio.currentSong).toBe(song.id);
+    crashOver('Rainy day');
+    vi.spyOn(SessionCore.prototype, 'styles').mockImplementationOnce(function (this: SessionCore) {
+      this.crash();
+      return [];
+    });
+    studio.styles();
+    expect(studio.view.notice).toMatch(/still under Your songs/);
+    expect(studio.view.input.transpose).toBe(-2);
+    await expectUntouched(song);
+  });
+
+  test('is not overwritten when the core takes it and crashes right after', async () => {
+    const song = await lastSong();
+    await inStorage((storage) => storage.setValue('last-song', ''));
+    studio = await Studio.create();
+    // It opens once, and cannot be put back.
+    crashOver('Rainy day', 'instrumentsNeeded');
+    const load = SessionCore.prototype.dispatch;
+    let loads = 0;
+    vi.spyOn(SessionCore.prototype, 'dispatch').mockImplementation(function (this: SessionCore, action) {
+      if (action.type === 'loadProject' && ++loads > 1) this.crash();
+      return load.call(this, action);
+    });
+    await studio.openSaved(song.id);
+    expect(studio.view.notice).toMatch(/still under Your songs/);
+    await expectUntouched(song);
   });
 });
 

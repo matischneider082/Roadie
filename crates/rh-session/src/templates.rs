@@ -21,6 +21,7 @@ pub fn build(template: Template) -> Project {
         metronome: Metronome::default(),
         master_volume: 0.8,
         tracks: vec![],
+        sections: vec![],
         next_id: 1,
     };
     match template {

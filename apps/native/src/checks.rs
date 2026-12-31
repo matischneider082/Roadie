@@ -19,10 +19,10 @@
 //! | `beside` | `play`, `arrange`, `mix`, `tuner`, `files` or `guitar`: what is shown with the panel "Session" or under a knock |
 //! | `size` | logical pixels, default `1536x864` |
 //! | `scale` | physical pixels per logical one, default that of the screen |
-//! | `template` | `justPlay`, `slowSoul`, `empty`, `busy` (16 tracks, long names, long song), `design` (the song in the pictures of the design) |
+//! | `template` | `justPlay`, `slowSoul`, `empty`, `busy` (16 tracks, long names, long song), `sections` (a whole song as Create makes it), `design` (the song in the pictures of the design) |
 //! | `tracks` | how many of them `design` has, if not its four |
 //! | `region` | which one is meant by `region` and `editor`, counted from 0 |
-//! | `open` | what lies on top of Arrange: `track`, `drummer`, `menu`, `rename`, `tidy`, `transpose`, `grid`, `slot` |
+//! | `open` | what lies on top of Arrange: `track`, `drummer`, `menu`, `rename`, `tidy`, `transpose`, `more`, `grid`, `slot`; `select` and `several` turn `Select` on. For a song with sections: `section`, `copied`, `naming`, `renaming` |
 //! | `show` | any of [`Moment`], separated by commas |
 //! | `window` | `hidden` (default) or `visible`: next to the desktop or on it |
 //! | `hold` | seconds to keep the window after the picture, to look into it with other tools |
@@ -43,7 +43,7 @@ use crate::{
         jam,
         play::Shelf,
         tuner::{self, Ears},
-        AskPage, OpenSheet, Popup, Ui, View,
+        AskPage, OpenSheet, Popup, Selection, Ui, View,
     },
 };
 use eframe::{
@@ -694,6 +694,8 @@ struct Scene {
     template: Option<Template>,
     /// The song of the design instead, and with how many tracks when that is not 0.
     design: bool,
+    /// A whole song with verses and choruses.
+    sections: bool,
     tracks: usize,
     /// Which region is meant, counted from 0.
     region: Option<usize>,
@@ -719,6 +721,7 @@ impl Scene {
             scale: None,
             template: Some(Template::JustPlay),
             design: false,
+            sections: false,
             tracks: 0,
             region: None,
             open: None,
@@ -798,11 +801,12 @@ impl Scene {
             }
             "template" => {
                 self.design = value == "design";
+                self.sections = value == "sections";
                 self.template = match value {
                     "design" => Some(Template::SlowSoul),
                     "justPlay" => Some(Template::JustPlay),
                     "slowSoul" => Some(Template::SlowSoul),
-                    "empty" => Some(Template::Empty),
+                    "empty" | "sections" => Some(Template::Empty),
                     "busy" => None,
                     _ => return None,
                 }
@@ -947,6 +951,7 @@ impl Photographer {
         }
         match scene.template {
             _ if scene.design => design::song(studio, scene.tracks),
+            _ if scene.sections => song_with_sections(studio),
             Some(template) => studio.dispatch(Action::NewProject { template }),
             None => busy_song(studio),
         }
@@ -1058,7 +1063,7 @@ impl Photographer {
             ui.state.selected_notes = highest.map(|n| n.id).into_iter().collect();
         }
         if scene.has(Moment::Region) || scene.has(Moment::Editor) {
-            ui.state.selected_region = first;
+            ui.state.selected = first.map(Selection::of).unwrap_or_default();
         }
         if scene.has(Moment::Editor) {
             ui.state.open_region = first;
@@ -1361,6 +1366,16 @@ fn keep_some_sounds(studio: &mut Studio) {
 }
 
 /// Sixteen tracks, long names and a long song: everything that makes a layout break.
+fn song_with_sections(studio: &mut Studio) {
+    let brief = rh_session::Brief {
+        name: "Late evening".into(),
+        length: rh_session::Length::Full,
+        ..Default::default()
+    };
+    let json = serde_json::to_string(&rh_session::compose(&brief)).unwrap_or_default();
+    studio.dispatch(Action::LoadProject { json });
+}
+
 fn busy_song(studio: &mut Studio) {
     let template = Template::SlowSoul;
     studio.dispatch(Action::NewProject { template });

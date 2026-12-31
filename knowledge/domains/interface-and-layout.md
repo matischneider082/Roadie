@@ -3,7 +3,7 @@ type: Contract
 title: "Interface Rules and Workspace Layout"
 description: "Shared vocabulary, responsive desktop/mobile layout, the focused song player, pedalboard mapping and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T19:48:28Z" }
+generated: { by: "claude-code/claude", at: "2026-12-31T17:46:47Z" }
 sources:
   - { id: "practice-guide", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/guide/play-a-song.md", title: "Play a song guide" }
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
@@ -11,6 +11,9 @@ sources:
   - { id: "workspace-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/workspace.md", title: "Workspace Layout and Clips" }
   - { id: "fits-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/how-it-fits-together.md", title: "How It Fits Together" }
   - { id: "viewport", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/mobile/viewport.ts", title: "Browser Viewport Classes" }
+  - { id: "web-bar", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/arrange/ArrangeBar.tsx", title: "Browser Actions of Arrange" }
+  - { id: "web-room", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/arrange/room.ts", title: "Room at the Foot of Arrange" }
+  - { id: "web-selection", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/selection.ts", title: "Browser Selection" }
   - { id: "tokens", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/tokens.css", title: "Browser Design Tokens" }
   - { id: "theme", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/theme.rs", title: "Desktop Theme" }
   - { id: "look-test", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/test/ui-look.test.ts", title: "Browser Colour Tests" }
@@ -28,7 +31,7 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 ## Words
 
 - Plain British English in sentence case. A control says what happens: `Capture`, `Keep this sound`, `Which song?`, `Hands-free`, `Main`[^interface-doc].
-- Both apps have `Play`, `Arrange` and `Mix`. The browser adds `Create`. Timeline clips are `regions` in code and `blocks` in the player guide[^interface-doc].
+- Both apps have `Play`, `Arrange` and `Mix`. The browser adds `Create`. A clip on the timeline is a `block` on the screen and a `region` in code; `Section` is kept for verse and chorus[^interface-doc].
 - Reuse an existing term before inventing one. Where a prompt offers yes and no, yes stands on the right[^interface-doc].
 - When something fails, say what happened and then what to do next. No error codes, no blame[^interface-doc].
 
@@ -53,6 +56,17 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 | Desktop | from 1180 px | Two rows; the desktop app is designed from 1180 × 720 upwards |
 
 `viewport.ts` defines the phone and tablet queries[^viewport], but the CSS files repeat the same numbers in their own `@media` rules. A breakpoint change has to reach all of them. A wide but short window counts as a phone.
+
+## The foot of Arrange (browser)
+
+- `ArrangeBar.tsx` decides what the foot shows, and `ActionBar.tsx` holds the actions of a block, of several and of a section[^web-bar]. Each action has a `cell`, a place in a CSS grid, so nothing moves when an action is missing. Only `Paste` makes itself room in a wide view, when something was copied.
+- How much room there is depends on the width of the view and not of the window, because Roadie's panel takes some of it. `room.ts` measures it and sets `data-room`, which `arrange.css` reads[^web-room]. Its thresholds are nowhere else.
+- What a section is, what was copied and what an edit has made come from `SessionView.sections`, `clip` and `made`. A section without a name only says that none goes on there, and is not shown. After `Paste` and `Duplicate` select `made`, but only if `revision` has changed: after a refusal `made` still holds the last one.
+- Whatever moves the rest of the song says so in words that can be seen, and not only in its `aria-label`: `Below` puts a second line under a button in a wide view, `warning` of `Actions` a line beside the name in the others[^web-bar].
+- Most buttons at the foot are gone once they were pressed, because the line then is about something else. `useKeptFocus` in `ArrangeBar.tsx` moves the focus on to the same place, found by its `cell`[^web-bar].
+- `SectionRow.tsx` holds the names above the timeline. On phones it is in the list of places that do not swipe to the next pedal, in `PhoneShell.tsx`. A lower phone hides the neck strip for it, see `SHORT_PHONE_QUERY`[^viewport].
+- `selection.ts` holds a list of blocks or one section, never both. `region` is the only selected block, or null[^web-selection].
+- One selected block sends the single Actions (`moveRegion`, `duplicateRegion`), several send the group ones (`moveRegions`, `duplicate`). Guests get no group Actions, so `Timeline` ignores Shift, Ctrl and `Select` for them.
 
 ## The pedalboard is the `Patch`
 
@@ -105,6 +119,9 @@ Look at Play, Arrange and Mix at 1180 × 720 and 1536 × 864, and at a phone siz
 [^workspace-doc]: Workspace Layout and Clips
 [^fits-doc]: How It Fits Together
 [^viewport]: Browser Viewport Classes
+[^web-bar]: Browser Actions of Arrange
+[^web-room]: Room at the Foot of Arrange
+[^web-selection]: Browser Selection
 [^tokens]: Browser Design Tokens
 [^theme]: Desktop Theme
 [^look-test]: Browser Colour Tests

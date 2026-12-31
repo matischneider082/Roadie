@@ -16,7 +16,7 @@ use crate::{
     files::{ExportKind, RecentSong},
     studio::{
         held_back::{OPEN_ANYWAY, START_EMPTY},
-        Studio,
+        Exporting, Studio,
     },
     theme::{self, size},
 };
@@ -54,6 +54,8 @@ pub struct Songs {
     pub(super) practice: bool,
     /// The export that is old news: only what was made since the sheet opened is mentioned.
     old_export: Option<PathBuf>,
+    /// The sheet closed during an export, so what came of it is still news.
+    left_exporting: bool,
 }
 
 /// Of the sheet.
@@ -80,7 +82,12 @@ impl Songs {
     pub fn show(&mut self, ctx: &Context, studio: &mut Studio, open: bool) -> bool {
         if open && !self.was_open {
             studio.refresh_recent_songs();
-            self.old_export = studio.exported_file().map(Path::to_path_buf);
+            if !self.left_exporting {
+                self.old_export = studio.exported_file().map(Path::to_path_buf);
+            }
+        }
+        if self.was_open {
+            self.left_exporting = studio.exporting().is_some();
         }
         self.was_open = open;
         let mut close = self.continue_after_saving(studio);
@@ -190,11 +197,7 @@ impl Songs {
         if button.at(ui, save_as).clicked() {
             studio.save_as();
         }
-        let words = match studio.song_path() {
-            None => "Not saved yet. Your work is kept safe until you save it.".to_string(),
-            Some(_) if dirty => "Has changes that are not saved.".into(),
-            Some(path) => format!("Saved in {}.", folder_words(path)),
-        };
+        let words = where_it_is(studio.song_path(), dirty, studio.keeps_unsaved_song());
         form::note(ui, &words);
     }
 
@@ -233,43 +236,42 @@ impl Songs {
     }
 
     fn export(&mut self, ui: &mut Ui, studio: &mut Studio) {
-        let row = form::row(ui, 72.0);
-        let [audio, midi] = columns::<2>(row);
-        let busy = studio.exporting().map(|e| e.kind);
-        for (rect, kind, name, detail) in [
+        let row = form::row(ui, 80.0);
+        let exporting = studio.exporting().cloned();
+        let kinds = [
+            (ExportKind::Wav, "Audio (WAV)", "To listen to and share"),
+            (ExportKind::Midi, "Notes (MIDI)", "For other music programs"),
             (
-                audio,
-                ExportKind::Wav,
-                "Audio (WAV)",
-                "To listen to and share",
+                ExportKind::Tracks,
+                "Separate tracks",
+                "One audio file for each track",
             ),
-            (
-                midi,
-                ExportKind::Midi,
-                "Notes (MIDI)",
-                "For other music programs",
-            ),
-        ] {
-            if card(ui, rect, name, detail) && busy.is_none() {
+        ];
+        for (rect, (kind, name, detail)) in columns::<3>(row).into_iter().zip(kinds) {
+            if card(ui, rect, name, detail) && exporting.is_none() {
                 self.old_export = studio.exported_file().map(Path::to_path_buf);
                 match kind {
                     ExportKind::Wav => studio.export_wav(),
+                    ExportKind::Tracks => studio.export_tracks(),
                     ExportKind::Midi => studio.export_midi(),
                 }
             }
         }
-        if let Some(kind) = busy {
-            let words = match kind {
-                ExportKind::Wav => "Making the audio file",
-                ExportKind::Midi => "Making the MIDI file",
-            };
+        if let Some(exporting) = exporting {
             let row = form::row(ui, size::TOUCH);
-            busy_line(ui, row, words);
+            match exporting.kind {
+                ExportKind::Wav => busy_line(ui, row, "Making the audio file"),
+                ExportKind::Midi => busy_line(ui, row, "Making the MIDI file"),
+                ExportKind::Tracks => making_tracks(ui, row, studio, &exporting),
+            }
             return;
         }
         let made = studio.exported_file().map(Path::to_path_buf);
         if let Some(file) = made.filter(|f| self.old_export.as_ref() != Some(f)) {
             exported(ui, studio, &file);
+            if let Some(about) = studio.about_exported() {
+                form::note(ui, about);
+            }
         }
     }
 
@@ -380,8 +382,31 @@ fn card(ui: &Ui, rect: Rect, name: &str, detail: &str) -> bool {
     Entry::deed(name).about(detail).at(ui, rect).clicked()
 }
 
+/// Which track it is making, and the way out.
+fn making_tracks(ui: &mut Ui, row: Rect, studio: &mut Studio, exporting: &Exporting) {
+    let button = Button::new("Cancel").enabled(!exporting.stopping);
+    let end = row.right() + Button::AIR;
+    let left = end - button.size(ui).x;
+    let place = Rect::from_min_max(pos2(left, row.top()), pos2(end, row.bottom()));
+    if button.at(ui, place).clicked() {
+        studio.cancel_export();
+    }
+    let track = exporting.track.as_ref().filter(|_| !exporting.stopping);
+    let words = match track {
+        Some(track) => track.words.as_str(),
+        None if exporting.stopping => "Clearing up",
+        None => "Getting ready",
+    };
+    busy_line(ui, row.with_max_x(place.left() - 12.0), words);
+    if let Some(note) = track.and_then(|t| t.note) {
+        form::note(ui, note);
+    }
+}
+
 /// Something is happening, and nobody knows for how long.
 fn busy_line(ui: &Ui, rect: Rect, words: &str) {
+    let response = ui.interact(rect, ui.unique_id().with("busy"), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(Role::ProgressIndicator, true, words));
     progress(ui, rect.x_range(), rect.bottom() - 6.0);
     let painter = ui.painter();
     let at = rect.left_center() - vec2(0.0, 6.0);
@@ -492,9 +517,28 @@ pub fn ago(time: Duration) -> String {
     format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
 }
 
+/// Whether the open song is safe, in words. `kept`: it comes back after closing without being saved.
+fn where_it_is(path: Option<&Path>, dirty: bool, kept: bool) -> String {
+    match path {
+        None if kept => "Not saved yet. Your work is kept safe until you save it.".into(),
+        None => {
+            "Not saved yet. Changes are not kept by themselves right now, so save your song.".into()
+        }
+        Some(_) if dirty => "Has changes that are not saved.".into(),
+        Some(path) => format!("Saved in {}.", folder_words(path)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_song_is_only_called_safe_while_it_is_kept() {
+        assert!(where_it_is(None, true, true).contains("kept safe"));
+        let not_kept = where_it_is(None, true, false);
+        assert!(!not_kept.contains("safe") && not_kept.contains("save your song"));
+    }
 
     #[test]
     fn time_is_told_in_words() {

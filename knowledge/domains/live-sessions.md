@@ -3,7 +3,7 @@ type: Contract
 title: "Live Sessions and Companion Controllers"
 description: "Host/guest live-session protocol, role permissions, timing sync, and Companion Controller mode."
 tags: [live-sessions, protocol, security, timing, controller]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-26T16:31:21Z" }
+generated: { by: "claude-code/claude", at: "2026-12-30T23:45:49Z" }
 sources:
   - { id: "jam-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-jam/src/lib.rs", title: "rh-jam Overview" }
   - { id: "messages", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-jam/src/messages.rs", title: "Live Session Wire Messages" }
@@ -51,6 +51,7 @@ JSON text, one message per WebSocket frame. `PROTOCOL` is 1; raise it when an ol
 | `Change` | Edit any track and the song, but not delete a track somebody plays on |
 
 - An `Action` nobody has classified is `Touches::Host` and refused. That includes `TidyTrack`, `EditNotes`, `AddPart` and `SetTrack`, which only the host's own AI app may use[^rights].
+- Copying, pasting, group edits and everything about sections are the host's too. There is one clipboard, and most of these touch every track. Guests edit region by region and do not see sections, although `project.sections` reaches their page[^rights].
 - `Control` has its own list, `control_target`. A new pedalboard or transport action has to be added there, or controllers cannot use it.
 - `Control` sits between `Listen` and `Play` in the enum's order, but is not a step up from `Listen` to `Play`. Ask `plays_notes` or `can_change_song` instead of comparing.
 - `Play` cannot solo a track, because that silences everybody else[^rights].

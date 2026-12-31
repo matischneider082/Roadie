@@ -1,26 +1,36 @@
 //! Edits: actions that change the document and can be undone.
 //!
-//! [`apply`] is a plain function on a [`Project`]. It either makes the whole change or leaves the
-//! project untouched. Undo and the engine are handled by the caller, which compares before and after.
+//! [`apply`] is a plain function on a [`Project`]. It either makes the whole change or refuses. A refusal
+//! may come when half of it is done, and then the caller puts the project back. Undo and the engine are
+//! handled by the caller too, which compares before and after.
 
 use crate::{
+    chosen::{self, Clip, Losses},
+    files::Size,
     grooves,
     history::MergeKey,
     notes, overdub,
     regions::{self, *},
     repair,
     sanitize::sanitize,
-    sounds, timing,
+    sections, sounds, timing,
 };
 use rh_model::*;
 use std::{collections::HashMap, ops::Range};
 
+#[derive(Default)]
 pub struct Done {
     /// For the undo button.
     pub label: &'static str,
     pub merge: Option<MergeKey>,
     /// Hand the guitar to this track.
     pub arm: Option<TrackId>,
+    /// Copies the player will want to go on with.
+    pub made: Option<Chosen>,
+    /// Something the user should be told although it worked.
+    pub notice: Option<String>,
+    /// What came later in the song is somewhere else now.
+    pub moves_time: bool,
 }
 
 /// Why nothing happened.
@@ -31,32 +41,47 @@ pub enum Refusal {
     Because(String),
 }
 
-type Outcome = Result<Done, Refusal>;
+pub type Outcome = Result<Done, Refusal>;
 
-fn done(label: &'static str) -> Outcome {
+pub fn done(label: &'static str) -> Outcome {
     Ok(Done {
         label,
-        merge: None,
-        arm: None,
+        ..Done::default()
     })
 }
 
-fn merging(label: &'static str, key: MergeKey) -> Outcome {
+pub fn merging(label: &'static str, key: MergeKey) -> Outcome {
     Ok(Done {
         label,
         merge: Some(key),
-        arm: None,
+        ..Done::default()
     })
 }
 
 /// Drags that cut into their surroundings. Each step of such a gesture starts again from the
-/// project as it was before the drag, so that passing over a region does not eat it.
+/// project as it was before the drag, so that passing over a region does not eat it. The start of a
+/// section eats nothing, but dragged back to where it was it should leave nothing to undo either.
 pub fn drag_key(action: &Action) -> Option<MergeKey> {
     match *action {
-        Action::MoveRegion { region, .. } => Some(MergeKey::Move(region)),
+        Action::MoveRegion { region, .. } => Some(chosen::move_key(&[], region)),
+        Action::MoveRegions {
+            ref regions, lead, ..
+        } => Some(chosen::move_key(regions, lead)),
         Action::ResizeRegion { region, .. } => Some(MergeKey::Resize(region)),
         Action::TrimRegionStart { region, .. } => Some(MergeKey::Trim(region)),
+        Action::MoveSection { section, .. } => Some(MergeKey::SectionStart(section)),
         _ => None,
+    }
+}
+
+/// Does this put time into the song, or take some out?
+pub fn moves_time(action: &Action, clip: Option<&Clip>) -> bool {
+    match action {
+        Action::Cut { what } | Action::Duplicate { what } | Action::Delete { what } => {
+            matches!(what, Chosen::Section { .. })
+        }
+        Action::Paste { .. } => clip.is_some_and(|c| c.section.is_some()),
+        _ => false,
     }
 }
 
@@ -80,8 +105,14 @@ pub fn tidy_region_key(project: &Project, action: &Action) -> Option<MergeKey> {
 }
 
 /// `armed` is the track the player is on; drummer patterns prefer it when it is a drum track.
-/// `mine` are the player's own sounds.
-pub fn apply(p: &mut Project, action: Action, armed: Option<TrackId>, mine: &[Patch]) -> Outcome {
+/// `mine` are the player's own sounds, and `clip` is what was copied last.
+pub fn apply(
+    p: &mut Project,
+    action: Action,
+    armed: Option<TrackId>,
+    mine: &[Patch],
+    clip: Option<&Clip>,
+) -> Outcome {
     match action {
         Action::RenameProject { name } => {
             p.name = repair::name(&name, "Untitled");
@@ -177,29 +208,23 @@ pub fn apply(p: &mut Project, action: Action, armed: Option<TrackId>, mine: &[Pa
             region,
             to_track,
             start,
-        } => move_region(p, region, to_track, start),
+        } => with_room(p, |p| chosen::move_to(p, &[], region, to_track, start)),
         Action::ResizeRegion { region, len } => {
             let (regions, i) = region_place(p, region)?;
             let limit = regions.get(i + 1).map_or(MAX_TICK, |r| r.start) - regions[i].start;
             regions[i].len = len.clamp(MIN_REGION.min(limit), limit);
-            merging("Resize region", MergeKey::Resize(region))
+            merging("Resize block", MergeKey::Resize(region))
         }
         Action::TrimRegionStart { region, start } => trim_start(p, region, start),
         Action::SplitRegion { region, at } => split_region(p, region, at),
-        Action::DuplicateRegion { region } => duplicate_region(p, region),
+        Action::DuplicateRegion { region } => {
+            let what = Chosen::Regions { ids: vec![region] };
+            with_room(p, |p| chosen::duplicate(p, &what))
+        }
         Action::DeleteRegion { region } => {
-            let (regions, i) = region_place(p, region)?;
-            regions.remove(i);
-            done("Delete region")
+            chosen::delete(p, &Chosen::Regions { ids: vec![region] }, false)
         }
-        Action::MuteRegion { region, muted } => {
-            region_mut(p, region)?.muted = muted;
-            done(if muted {
-                "Mute region"
-            } else {
-                "Unmute region"
-            })
-        }
+        Action::MuteRegion { region, muted } => chosen::mute(p, &[region], muted),
         Action::QuantizeRegion { region, quantize } => {
             let region = region_mut(p, region)?;
             region.quantize = repair::quantize(quantize, region.quantize);
@@ -211,6 +236,26 @@ pub fn apply(p: &mut Project, action: Action, armed: Option<TrackId>, mine: &[Pa
             start,
             bars,
         } => add_groove(p, &groove, start, bars, armed),
+
+        Action::Cut { what } => with_room(p, |p| chosen::delete(p, &what, true)),
+        Action::Paste { at } => {
+            let clip = clip.ok_or(Refusal::Ignored)?;
+            with_room(p, |p| chosen::paste(p, clip, at))
+        }
+        Action::Duplicate { what } => with_room(p, |p| chosen::duplicate(p, &what)),
+        Action::Delete { what } => with_room(p, |p| chosen::delete(p, &what, false)),
+        Action::MuteRegions { regions, muted } => chosen::mute(p, &regions, muted),
+        Action::MoveRegions {
+            regions,
+            lead,
+            to_track,
+            start,
+        } => with_room(p, |p| chosen::move_to(p, &regions, lead, to_track, start)),
+
+        Action::AddSection { at, name } => sections::add(p, at, &name),
+        Action::RenameSection { section, name } => sections::rename(p, section, &name),
+        Action::MoveSection { section, start } => sections::move_start(p, section, start),
+        Action::RemoveSection { section } => sections::remove(p, section),
 
         Action::AddNote { region, note } => add_note(p, region, note),
         Action::UpdateNotes { region, notes } => update_notes(p, region, notes),
@@ -251,9 +296,21 @@ pub fn apply(p: &mut Project, action: Action, armed: Option<TrackId>, mine: &[Pa
     }
 }
 
+/// Doubling a song again and again must not make one that is refused when it is opened. Cutting can make a song
+/// larger too, as it writes out loops, and moving puts more regions on a track. A drag begins every step from where it
+/// started, so it can always go back there.
+fn with_room(p: &mut Project, change: impl FnOnce(&mut Project) -> Outcome) -> Outcome {
+    let before = Size::of(p);
+    let done = change(p)?;
+    if !Size::of(p).is_fine_after(before) {
+        return Err(Refusal::Because(chosen::TOO_LARGE.into()));
+    }
+    Ok(done)
+}
+
 // ---------------------------------------------------------------- finding things
 
-fn track_index(p: &Project, id: TrackId) -> Result<usize, Refusal> {
+pub fn track_index(p: &Project, id: TrackId) -> Result<usize, Refusal> {
     p.tracks
         .iter()
         .position(|t| t.id == id)
@@ -322,8 +379,8 @@ fn add_track(p: &mut Project, patch: Patch) -> Outcome {
     let id = push_track(p, patch);
     Ok(Done {
         label: "Add track",
-        merge: None,
         arm: Some(id),
+        ..Done::default()
     })
 }
 
@@ -357,8 +414,8 @@ fn duplicate_track(p: &mut Project, id: TrackId) -> Outcome {
     let arm = Some(insert_copy(p, i, p.tracks[i].clone()));
     Ok(Done {
         label: "Duplicate track",
-        merge: None,
         arm,
+        ..Done::default()
     })
 }
 
@@ -415,35 +472,13 @@ fn add_region(p: &mut Project, track: TrackId, start: Tick, len: Tick) -> Outcom
         .iter()
         .any(|r| overlaps(r, start, start + MIN_REGION))
     {
-        return Err(Refusal::Because("There is already a region here.".into()));
+        return Err(Refusal::Because("There is already a block here.".into()));
     }
     let len = len.clamp(MIN_REGION, next_start(regions, start) - start);
     let id = Ids(&mut p.next_id).next();
     let track = &mut p.tracks[i];
     insert(&mut track.regions, blank(id, &track.name, start, len));
-    done("Add region")
-}
-
-fn move_region(p: &mut Project, id: RegionId, to_track: TrackId, start: Tick) -> Outcome {
-    let to = track_index(p, to_track)?;
-    let (regions, i) = region_place(p, id)?;
-    let mut region = regions.remove(i);
-    region.start = start.clamp(0, MAX_TICK - region.len);
-    place(p, to, region);
-    merging("Move region", MergeKey::Move(id))
-}
-
-/// Put a region on a track, cutting away whatever is in its place.
-fn place(p: &mut Project, track: usize, region: Region) {
-    let regions = &mut p.tracks[track].regions;
-    carve(
-        regions,
-        region.start,
-        end(&region),
-        &mut Ids(&mut p.next_id),
-        |_| true,
-    );
-    insert(regions, region);
+    done("Add block")
 }
 
 fn trim_start(p: &mut Project, id: RegionId, start: Tick) -> Outcome {
@@ -454,7 +489,7 @@ fn trim_start(p: &mut Project, id: RegionId, start: Tick) -> Outcome {
     let latest = (end(region) - MIN_REGION).max(region.start);
     move_start(region, start.clamp(floor, latest), &mut Ids(&mut next_id));
     p.next_id = next_id;
-    merging("Trim region", MergeKey::Trim(id))
+    merging("Trim block", MergeKey::Trim(id))
 }
 
 fn split_region(p: &mut Project, id: RegionId, at: Tick) -> Outcome {
@@ -463,29 +498,13 @@ fn split_region(p: &mut Project, id: RegionId, at: Tick) -> Outcome {
     let region = &mut regions[i];
     if at < region.start + MIN_REGION || at > end(region) - MIN_REGION {
         return Err(Refusal::Because(
-            "Put the playhead inside the region to split it.".into(),
+            "Put the playhead inside the block to split it.".into(),
         ));
     }
     let right = split(region, at - region.start, &mut Ids(&mut next_id));
     regions.insert(i + 1, right);
     p.next_id = next_id;
-    done("Split region")
-}
-
-fn duplicate_region(p: &mut Project, id: RegionId) -> Outcome {
-    let (regions, i) = region_place(p, id)?;
-    let mut copy = regions[i].clone();
-    copy.start = end(&copy);
-    if end(&copy) > MAX_TICK {
-        return Err(Refusal::Because("The song cannot get any longer.".into()));
-    }
-    Ids(&mut p.next_id).renew(&mut copy);
-    let track = p
-        .tracks
-        .iter()
-        .position(|t| t.regions.iter().any(|r| r.id == id));
-    place(p, track.ok_or(Refusal::Ignored)?, copy);
-    done("Duplicate region")
+    done("Split block")
 }
 
 fn transpose(p: &mut Project, id: RegionId, semitones: i8) -> Outcome {
@@ -499,7 +518,7 @@ fn transpose(p: &mut Project, id: RegionId, semitones: i8) -> Outcome {
         ));
     }
     region_mut(p, id)?.transpose = semitones.clamp(-48, 48);
-    merging("Transpose region", MergeKey::Transpose(id))
+    merging("Transpose block", MergeKey::Transpose(id))
 }
 
 fn add_groove(
@@ -531,7 +550,7 @@ fn add_groove(
     region.notes = groove.notes(p.time_sig, bars);
     Ids(&mut p.next_id).renew(&mut region);
     let i = track_index(p, track)?;
-    place(p, i, region);
+    chosen::place(p, i, vec![region], &mut Losses::default());
     done("Add drummer")
 }
 
@@ -568,8 +587,8 @@ fn tidy_track(
     }
     Ok(Done {
         label: "Tidy timing",
-        merge: None,
         arm,
+        ..Done::default()
     })
 }
 
@@ -666,8 +685,8 @@ fn add_part(
     }
     Ok(Done {
         label: "Add part",
-        merge: None,
         arm,
+        ..Done::default()
     })
 }
 

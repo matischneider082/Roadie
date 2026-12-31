@@ -25,6 +25,8 @@
  *   instruments                                    how far each recorded instrument is, by id
  *   shareSounds(ids?), importSounds(file)          My sounds as a file
  *   saveFile, openFile, exportMidi, exportWav      browser downloads and uploads
+ *   exportTracks(), cancelExport()                 a WAV file for each track, in one ZIP
+ *   exporting                                      what of this is under way, and how far it is
  *   currentSong, listSaved, openSaved, deleteSaved songs kept in this browser, saved by themselves
  *   heldBack, dropHeldBack()                       the last song, if the page did not survive it
  *   broke()                                        the interface cannot go on; it may be the song
@@ -53,8 +55,9 @@ import type { Brief, StyleInfo, Understood } from './compose';
 import { emptyStatus, readStatus, STATUS_LEN } from './status';
 import type { SavedSong } from './storage';
 import { TunerHost, type TunerSource, type TunerState } from './tuner';
+import { gatherTracks, Refused, type TrackNow, type TracksZip } from './tracks';
 import type { Bytes } from './wasm';
-import type { WavReply, WavRequest } from './export.worker';
+import type { ExportRequest, TrackReply, WavReply } from './export.worker';
 
 export type { AiState, AudioState, InstrumentState, MidiLink, SavedSong, TunerSource, TunerState };
 
@@ -64,11 +67,15 @@ const WAV_SAMPLE_RATE = 48_000;
 const NEED_SOUND: ReadonlySet<Action['type']> = new Set(['playStop', 'toggleRecord', 'recordOnFirstNote']);
 
 // Distinguish a successful recovery from a new session so the player knows what was lost.
-const RECOVERY_FAILED = 'Roadie could not restore the open song. Any previous save is still in your songs. Recent edits may be lost.';
 const RESTORED = 'Something went wrong with that, so your song was put back as it was. Earlier steps cannot be undone.';
+/** The core crashes over the song itself, or refuses it, so it could not be opened or put back. */
+const STARTED_NEW =
+  'Roadie could not restore your song, so a new one is open now. What was saved of it is still under Your songs.';
 /** Songs and sounds are text, and far smaller. Reading something huge would only make the page give up. */
 const LARGEST_FILE = 50 * 2 ** 20;
 const TOO_LARGE = 'That file is larger than 50 MB, so it is not a song or a sound from this app. Choose another one.';
+const NOTHING_TO_EXPORT = 'There is nothing in this song to export yet.';
+const ONE_EXPORT = 'One export at a time. The current one is not finished yet.';
 const NOT_SAVED = 'Your song could not be saved in this browser. Save it as a file to be safe.';
 
 /** Beyond the touches the editor uses to let notes be heard. */
@@ -90,6 +97,9 @@ interface Touch {
   semis: number;
 }
 
+/** Sound being made into files. `now` is null until the first track is on its way. */
+export type Exporting = { what: 'mix' } | { what: 'tracks'; now: TrackNow | null };
+
 export interface PracticeAccess {
   module: WebAssembly.Module;
   startAudio(): Promise<void>;
@@ -97,13 +107,6 @@ export interface PracticeAccess {
   time(): number;
   file(id: string): Promise<string | undefined>;
   begin(preset: string | undefined, key: ((at: number, key: number) => void) | null, lost: () => void): () => void;
-}
-
-// Loading can return a notice without opening a song, so confirm the revision in the same core.
-function loadSnapshot(session: SessionCore, json: string): boolean {
-  const { revision } = session.view;
-  session.dispatch({ type: 'loadProject', json });
-  return session.view.revision !== revision;
 }
 
 // Only project replacements need to wait for a durable save. Musical controls stay synchronous.
@@ -126,7 +129,10 @@ export class Studio {
    * opens it all the same, and `dropHeldBack` goes on without it.
    */
   heldBack: SavedSong | null = null;
+  /** Replaced when it changes, and tells `subscribe`. */
+  exporting: Exporting | null = null;
 
+  #stopExport: (() => void) | null = null;
   #module: WebAssembly.Module;
   #practice: { key: ((at: number, key: number) => void) | null; lost: () => void; tick: number } | null = null;
   #session: SessionCore;
@@ -164,7 +170,8 @@ export class Studio {
     const studio = new Studio(module);
     current = studio;
     await studio.#restore();
-    if (notice) studio.#notify(notice);
+    // The core may have something to say about the last song.
+    if (notice) studio.#notify([notice, studio.view.notice].filter(Boolean).join(' '));
     void studio.#midi.connectIfAllowed();
     return studio;
   }
@@ -189,7 +196,12 @@ export class Studio {
       copied: () => this.#notify('This song changed in another tab. Your edits are saved as a separate copy in Your songs.'),
     });
     this.#audio = new AudioHost(module, {
-      ready: () => this.#engineReady(),
+      ready: () => {
+        // It begins at bar 1, wherever the one before it was.
+        const { tick } = this.status;
+        this.#engineReady();
+        if (tick > 0) this.#update((session) => session.dispatch({ type: 'seek', tick }));
+      },
       tick: (events, status, _at, origin) => this.#engineTick(events, status, origin),
       lost: () => this.#engineLost(),
       change: (audio) => {
@@ -473,16 +485,99 @@ export class Studio {
   }
   /** Resolves when the download starts, which can take a while. Rejects with a readable message. */
   async exportWav(): Promise<void> {
-    if (this.view.project.tracks.every((track) => track.regions.length === 0)) {
-      throw new Error('There is nothing in this song to export yet.');
-    }
     const name = this.#file('wav');
-    const request: WavRequest = {
+    const wav = await this.#export<WavReply, Bytes>({ what: 'mix' }, (reply) => ('wav' in reply ? reply.wav : null)).catch(
+      (error: unknown) => {
+        if (error instanceof Refused) throw error;
+        console.error('WAV export failed', error);
+        throw new Error('The song could not be turned into a WAV file.');
+      },
+    );
+    if (wav?.length === 0) throw new Refused(NOTHING_TO_EXPORT);
+    if (wav) download(name, wav, 'audio/wav');
+  }
+  /**
+   * A WAV file for each track that can be heard, all in one ZIP. For a long song this takes minutes; `exporting`
+   * tells how far it is. Resolves when the download starts, with words about what is in it, or with null after
+   * `cancelExport`. Rejects with a readable message, and then there is no download.
+   */
+  async exportTracks(): Promise<string | null> {
+    let making: TrackNow | null = null;
+    const gather = gatherTracks((now) => {
+      making = now;
+      this.#setExporting({ what: 'tracks', now });
+    });
+    let made: TracksZip | null;
+    try {
+      made = await this.#export<TrackReply, TracksZip>({ what: 'tracks', now: null }, (reply) =>
+        'error' in reply ? null : gather(reply),
+      );
+    } catch (error) {
+      if (error instanceof Refused) {
+        // After minutes of work the sheet may be closed.
+        if (making) this.#notify(error.message);
+        throw error;
+      }
+      console.error('Exporting tracks failed', error);
+      const what = (making as TrackNow | null)?.file;
+      const message = `${what ? `"${what}"` : 'The tracks'} could not be made, so nothing was saved.`;
+      // Whoever has closed the sheet meanwhile should know as well.
+      this.#notify(message);
+      throw new Error(message);
+    }
+    if (!made) return null;
+    download(made.name, made.zip, 'application/zip');
+    this.#notify(`Exported "${made.name}". ${made.summary}`);
+    return made.summary;
+  }
+  /** Nothing is left of it. */
+  cancelExport(): void {
+    this.#stopExport?.();
+  }
+
+  /**
+   * Let a worker render until `take` has made something of its replies, at once or a little later. Null after
+   * `cancelExport`.
+   */
+  async #export<Reply extends object, Result>(
+    exporting: Exporting,
+    take: (reply: Reply) => Result | null | Promise<Result | null>,
+  ): Promise<Result | null> {
+    if (this.view.project.tracks.every((track) => track.regions.length === 0)) throw new Refused(NOTHING_TO_EXPORT);
+    if (this.exporting) throw new Refused(ONE_EXPORT);
+    const request: ExportRequest = {
       module: this.#module,
       projectJson: this.#session.projectJson(),
       sampleRate: WAV_SAMPLE_RATE,
+      what: exporting.what,
     };
-    download(name, await renderInWorker(request), 'audio/wav');
+    const worker = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' });
+    this.#setExporting(exporting);
+    try {
+      return await new Promise<Result | null>((resolve, reject) => {
+        this.#stopExport = () => resolve(null);
+        worker.onerror = (event) => reject(new Error(event.message));
+        worker.onmessage = ({ data }: MessageEvent<Reply | { error: string }>) => {
+          try {
+            if ('error' in data) throw new Error(data.error);
+            Promise.resolve(take(data)).then((result) => result !== null && resolve(result), reject);
+          } catch (error) {
+            reject(error);
+          }
+        };
+        worker.postMessage(request);
+      });
+    } finally {
+      // Something it said before may still be on its way.
+      worker.onmessage = null;
+      worker.terminate();
+      this.#stopExport = null;
+      this.#setExporting(null);
+    }
+  }
+  #setExporting(exporting: Exporting | null): void {
+    this.exporting = exporting;
+    this.#changed();
   }
 
   // ------------------------------------------------------------------ songs kept in this browser
@@ -495,9 +590,10 @@ export class Studio {
   listSaved(): Promise<SavedSong[]> {
     return this.#library.list();
   }
-  // Track the selected song as opening only once it is ready to take over.
+  /** If the core does not take it, the open song stays open and `view.notice` says why. */
   async openSaved(id: string): Promise<boolean> {
     if (id === this.#library.current) return true;
+    // Track the selected song as opening only once it is ready to take over.
     return this.#replace(async () => {
       const json = await this.#library.load(id);
       if (json !== undefined) return { type: 'loadProject', json };
@@ -531,6 +627,7 @@ export class Studio {
     }
     this.#disposed = true;
     this.#opening.dispose();
+    this.cancelExport();
     this.stopDemo();
     this.tuner.dispose();
     this.ai.dispose();
@@ -548,6 +645,10 @@ export class Studio {
       this.#try((session) => session.transport().recording) === false;
   }
 
+  /**
+   * Open another song in place of this one. `songId` is given when it is already saved under that id. True when
+   * it is open now, and not when the core refused it or crashed over it.
+   */
   // The save, file read or another request can outlive the song, its edits or the session.
   async #replace(read: () => SongChange | null | Promise<SongChange | null>, songId?: string): Promise<boolean> {
     if (!this.#canSwitch()) return false;
@@ -568,7 +669,11 @@ export class Studio {
     if (songId) this.#opening.begin(songId);
     this.#dispatch(action);
     // Recovery can replace the core and reset its revision without opening the requested song.
-    if (before !== this.#session || this.view.revision === revision) return false;
+    if (before !== this.#session || this.view.revision === revision) {
+      // If it did not open, it is not to blame for what happens from here on.
+      if (songId) this.#opening.begin(this.#library.current);
+      return false;
+    }
     this.live?.disconnect();
     this.#library.startNew(songId, songId && action.type === 'loadProject' ? action.json : undefined);
     this.heldBack = null;
@@ -640,24 +745,26 @@ export class Studio {
   // Detach a blank recovery session before an engine update or pending save can replace the old song.
   #recover(): void {
     this.live?.disconnect();
-    const rebuilt = this.#rebuild();
-    if (!rebuilt) this.#library.startNew();
-    this.#session = rebuilt ?? new SessionCore(this.#module);
+    const restored = this.#rebuild(JSON.stringify(this.view.project));
+    // Another song is open now, which must not be saved over the one that is lost to this page.
+    if (!restored) this.#library.startNew();
+    this.#session = restored ?? this.#rebuild() ?? new SessionCore(this.#module);
     this.view = this.#session.view;
     this.#engineReady();
-    this.#notify(rebuilt ? RESTORED : RECOVERY_FAILED);
+    this.#notify(restored ? RESTORED : STARTED_NEW);
   }
 
-  // Treat both a refused snapshot and a second panic as failed recovery.
-  #rebuild(): SessionCore | null {
+  /** What takes the place of a crashed session, with this song or a new one. Null if that does not work. */
+  #rebuild(song?: string): SessionCore | null {
     try {
       const session = new SessionCore(this.#module);
       session.loadSettings(this.#settings);
-      if (!loadSnapshot(session, JSON.stringify(this.view.project))) return null;
+      // Treat both a refused snapshot and a second panic as failed recovery.
+      if (song !== undefined && !takes(session, song)) throw new Error(session.view.notice ?? 'refused');
       if (this.#soundRow) session.dispatch(this.#soundRow);
       return session;
     } catch (error) {
-      console.error('The song itself makes the core crash', error);
+      console.error(song === undefined ? 'The settings cannot be put back' : 'The song cannot be put back', error);
       return null;
     }
   }
@@ -667,15 +774,18 @@ export class Studio {
     const { settings, project, id, held } = await this.#library.restore(this.#opening.suspect);
     this.heldBack = held ?? null;
     if (settings) this.#try((session) => session.loadSettings(settings));
+    // Before the song: should the core crash over that, `#recover` puts these back.
+    this.#settings = this.#session.settingsJson();
     if (id && project) {
       this.#opening.begin(id);
       // Keep crash tracking active during the load without granting permission to overwrite it.
-      const opened = this.#try((session) => loadSnapshot(session, project));
+      const opened = this.#try((session) => takes(session, project));
+      // Otherwise it stays in the list as it is, and what is played now becomes a song of its own.
       if (opened) this.#library.startNew(id, project);
-      else this.#opening.forget();
+      else this.#opening.begin(this.#library.current);
+      if (opened === undefined) this.#notify(STARTED_NEW);
     }
     this.view = this.#session.view;
-    this.#settings = this.#session.settingsJson();
     this.tuner.configure({ tuning: this.view.input.tuning });
     this.#askForInstruments();
   }
@@ -751,6 +861,13 @@ export class Studio {
   };
 }
 
+/** Whether the core opens this song. If not, the session keeps the one it has, and `view.notice` says why. */
+function takes(session: SessionCore, json: string): boolean {
+  const { revision } = session.view;
+  session.dispatch({ type: 'loadProject', json });
+  return session.view.revision !== revision;
+}
+
 /** What an interface sees of a `Studio`. */
 export type StudioShape = { [K in keyof Studio]: Studio[K] };
 
@@ -777,20 +894,4 @@ async function loadCore(): Promise<WebAssembly.Module> {
     return WebAssembly.compileStreaming(response);
   }
   return WebAssembly.compile(await response.arrayBuffer());
-}
-
-function renderInWorker(request: WavRequest): Promise<Bytes> {
-  const worker = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' });
-  return new Promise<Bytes>((resolve, reject) => {
-    const failed = (reason: unknown) => {
-      console.error('WAV export failed', reason);
-      reject(new Error('The song could not be turned into a WAV file.'));
-    };
-    worker.onerror = (event) => failed(event.message);
-    worker.onmessage = ({ data }: MessageEvent<WavReply>) => {
-      if ('wav' in data && data.wav.length > 0) resolve(data.wav);
-      else failed('error' in data ? data.error : 'the core returned nothing');
-    };
-    worker.postMessage(request);
-  }).finally(() => worker.terminate());
 }

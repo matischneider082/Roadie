@@ -4,7 +4,7 @@
 use super::{invite::squares, pretend, pretend_knock, seen::Deed, words, Tab, STATES};
 use crate::{
     studio::jam::{Knock, LinkKind, LinkQuality, LinkState, QrCode, Rights, Timing},
-    ui::{tests::Stage, typing::pretend as desk, AskPage, OpenSheet, View},
+    ui::{tests::Stage, typing::pretend as desk, AskPage, OpenSheet, Selection, View},
 };
 use eframe::egui::{accesskit::Role, pos2, vec2, Event, Key, Modifiers, Rect, Vec2};
 use rh_model::{Action, Template};
@@ -213,7 +213,8 @@ fn messages_are_read_while_somebody_is_at_the_door() {
         let track = studio.view().project.tracks[0].clone();
         (0..4).for_each(|_| studio.dispatch(Action::DuplicateTrack { track: track.id }));
         pretend_knock(studio, "one");
-        s.ui.state.selected_region = track.regions.first().map(|r| r.id);
+        let first = track.regions.first();
+        s.ui.state.selected = first.map(|r| Selection::of(r.id)).unwrap_or_default();
         // For so long nothing could be said before.
         s.rest(2);
         s.wait(20.0);
@@ -540,12 +541,14 @@ fn arrange_has_room_for_its_tools_beside_the_panel() {
         s.screen = screen;
         let template = Template::SlowSoul;
         s.studio().dispatch(Action::NewProject { template });
+        // A new song begins with nothing selected.
+        s.rest(1);
         (s.ui.state.view, s.ui.state.session) = (View::Arrange, true);
         let tracks = &s.studio().view().project.tracks;
         let region = tracks.iter().flat_map(|t| &t.regions).next().unwrap().id;
-        s.ui.state.selected_region = Some(region);
+        s.ui.state.selected = Selection::of(region);
         s.rest(4);
-        assert!(s.has("Transpose"));
+        assert!(s.has("More"));
         apart(&s, screen);
         s.ui.state.open_region = Some(region);
         s.rest(4);

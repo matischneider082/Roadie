@@ -24,7 +24,7 @@ mod phrase;
 mod tuner;
 
 use crate::{
-    files::{self, Clerk, ExportKind, Places, RecentSong, Recovery, Reply, Settings},
+    files::{self, Clerk, ExportKind, Places, RecentSong, Recovery, Reply, SetAside, Settings},
     host::{
         audio::{AudioHost, Refusal, Report, StreamInfo, FAST_SILENCES_OTHERS},
         bridge::{self, is_moving, AudioEnd, Ends, EngineId, GuestLine, UiEnd},
@@ -41,7 +41,7 @@ use ai::Ai;
 use eframe::egui;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use rh_model::*;
-use rh_session::Session;
+use rh_session::{Session, TrackNow};
 use std::{
     collections::VecDeque,
     path::{Path, PathBuf},
@@ -73,10 +73,14 @@ pub enum AudioState {
 
 /// An export under way. How long it takes is not known, so show that something is happening rather
 /// than how much is left.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Exporting {
     pub kind: ExportKind,
     pub since: Instant,
+    /// Which track, when each gets a file.
+    pub track: Option<TrackNow>,
+    /// The player has cancelled it, and it is clearing up.
+    pub stopping: bool,
 }
 
 pub struct Studio {
@@ -112,6 +116,7 @@ pub struct Studio {
     shelf: instruments::Shelf,
     jam: jam::Jam,
     trial: held_back::Trial,
+    songs_opened: u32,
     _wake: WakeThread,
 }
 
@@ -172,6 +177,8 @@ struct Disk {
     settings_on_disk: Settings,
     /// False when settings could not be read or moved aside at startup, preventing overwrites.
     settings_writable: bool,
+    /// False while the recovery file still holds a last song that did not open and could not be set aside.
+    recovery_writable: bool,
     /// Avoid repeating encode-failure notices on every autosave tick.
     settings_encode_warned: bool,
     recovery_encode_warned: bool,
@@ -185,6 +192,8 @@ struct Disk {
     dialog_open: bool,
     exporting: Option<Exporting>,
     exported: Option<PathBuf>,
+    /// What there is to say about it besides its name.
+    about_exported: Option<String>,
 }
 
 #[derive(Default)]
@@ -326,6 +335,7 @@ impl Studio {
             shelf: Default::default(),
             jam: Default::default(),
             trial: Default::default(),
+            songs_opened: 0,
             _wake: wake,
         };
         studio.restore();
@@ -381,6 +391,7 @@ impl Studio {
         self.session_notice = None;
         self.pick_up_notice();
         if new_song || (loaded && self.session.view().revision != before) {
+            self.songs_opened = self.songs_opened.wrapping_add(1);
             self.disk.song = SongFile {
                 clean: Some(self.session.view().revision),
                 ..SongFile::default()
@@ -713,6 +724,12 @@ impl Studio {
         self.disk.song.clean != Some(self.session.view().revision)
     }
 
+    /// Counts the songs that were opened or started. Whatever somebody remembers about the song by its ids means
+    /// nothing once this has changed.
+    pub fn songs_opened(&self) -> u32 {
+        self.songs_opened
+    }
+
     /// Start a new song.
     pub fn new_song(&mut self, template: Template) {
         self.dispatch(Action::NewProject { template });
@@ -789,14 +806,33 @@ impl Studio {
         self.export(ExportKind::Wav);
     }
 
+    /// Render every track that can be heard to a WAV file of its own, all in a new folder in the songs folder,
+    /// in the background.
+    pub fn export_tracks(&mut self) {
+        self.export(ExportKind::Tracks);
+    }
+
+    /// Give up the export of tracks. A notice says when it has cleared up.
+    pub fn cancel_export(&mut self) {
+        self.disk.clerk.stop_export();
+        if let Some(exporting) = &mut self.disk.exporting {
+            exporting.stopping = true;
+        }
+    }
+
     /// The export under way, if any.
     pub fn exporting(&self) -> Option<&Exporting> {
         self.disk.exporting.as_ref()
     }
 
-    /// The file made by the latest export.
+    /// The file made by the latest export, or the folder with the tracks.
     pub fn exported_file(&self) -> Option<&Path> {
         self.disk.exported.as_deref()
+    }
+
+    /// How many tracks are in that folder, which were left out, and whether they had to be turned down.
+    pub fn about_exported(&self) -> Option<&str> {
+        self.disk.about_exported.as_deref()
     }
 
     /// Write own sounds to a file in the songs folder, to give to someone else; all of them when `ids` is
@@ -839,15 +875,17 @@ impl Studio {
         self.disk.exporting = Some(Exporting {
             kind,
             since: Instant::now(),
+            track: None,
+            stopping: false,
         });
         let stem = files::file_stem(&self.session.view().project.name);
-        self.disk.clerk.export(
-            kind,
-            self.session.to_json(),
-            self.session.settings_json(),
-            self.disk.places.songs.clone(),
-            stem,
-        );
+        let (song, settings) = (self.session.to_json(), self.session.settings_json());
+        let (folder, clerk) = (self.disk.places.songs.clone(), &mut self.disk.clerk);
+        match kind {
+            ExportKind::Midi => clerk.export_midi(song, settings, folder, stem),
+            ExportKind::Wav => clerk.export_wav(song, settings, folder, stem),
+            ExportKind::Tracks => clerk.export_tracks(song, settings, folder),
+        }
     }
 
     fn save_to(&mut self, path: PathBuf, replaces: Option<PathBuf>) {
@@ -887,20 +925,34 @@ impl Studio {
                 }
                 self.refresh_recent_songs();
             }
-            Reply::Exported { path, .. } => {
+            Reply::Exporting(track) => {
+                if let Some(exporting) = &mut self.disk.exporting {
+                    exporting.track = Some(track);
+                }
+            }
+            Reply::ExportStopped(message) => {
+                self.disk.exporting = None;
+                self.notify(message);
+            }
+            Reply::Exported { path, about } => {
                 self.disk.exporting = None;
                 let name = path
                     .file_name()
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned();
-                self.notify(format!("Exported \"{name}\" to your Roadie folder."));
+                let more = about
+                    .as_ref()
+                    .map_or(String::new(), |about| format!(" {about}"));
+                self.notify(format!("Exported \"{name}\" to your Roadie folder.{more}"));
                 self.disk.exported = Some(path);
+                self.disk.about_exported = about;
             }
             Reply::SoundsWritten(path) => {
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
                 self.notify(format!("Saved \"{name}\" in your Roadie folder."));
                 self.disk.exported = Some(path);
+                self.disk.about_exported = None;
             }
             Reply::Sounds(json) => {
                 self.disk.dialog_open = false;
@@ -962,6 +1014,11 @@ impl Studio {
         self.ctx.request_repaint();
     }
 
+    /// Whether the open song comes back after closing without being saved. Not so while the last song is in the way.
+    pub fn keeps_unsaved_song(&self) -> bool {
+        self.disk.recovery_writable
+    }
+
     /// Settings kept by the window rather than the session.
     pub fn window_size(&self) -> Option<[f32; 2]> {
         self.disk.settings.window
@@ -1001,6 +1058,7 @@ impl Studio {
         if self.disk.places.recovery.exists() {
             self.begin_trial(false);
         }
+        let said = self.notices.len();
         let recovered = match Recovery::load(&self.disk.places) {
             Ok(None) => true,
             Ok(Some(recovery)) => self.recover(recovery),
@@ -1008,18 +1066,51 @@ impl Studio {
         };
         if !recovered {
             self.end_trial();
-            self.notices.clear();
-            if let Some(kept) = Recovery::set_aside(&self.disk.places) {
-                self.notify(format!(
-                    "The last song could not be brought back. What is left of it is here: {}",
-                    kept.display()
-                ));
+            // Why it did not open comes last, because that notice is not hurried by another one. Only the advice to
+            // save matters more.
+            let mut why = self.notices.split_off(said);
+            if self.set_last_song_aside() {
+                if !self.disk.recovery_writable {
+                    why.append(&mut self.notices.split_off(said));
+                }
+                self.notices.append(&mut why);
             }
         }
         let view = self.session.view();
         (self.disk.input, self.disk.mappings) = (view.input, view.mappings.clone());
         self.disk.my_sounds = view.my_sounds.clone();
         self.refresh_recent_songs();
+    }
+
+    /// The last song did not open. Put it where the next recovery file does not replace it, and say where. False if
+    /// it is damaged, which is then all there is to say about it.
+    fn set_last_song_aside(&mut self) -> bool {
+        let was_writable = std::mem::replace(&mut self.disk.recovery_writable, true);
+        match Recovery::set_aside(&self.disk.places) {
+            Ok(SetAside::Song(kept)) => {
+                if let Some(kept) = kept {
+                    self.disk.settings.remember_song(&kept, &self.disk.places);
+                    self.say_where(&kept);
+                }
+                true
+            }
+            Ok(SetAside::Damaged(kept)) => {
+                self.notify(format!(
+                    "The last song could not be brought back. What is left of it is here: {}",
+                    kept.display()
+                ));
+                false
+            }
+            Err(_) => {
+                self.disk.recovery_writable = false;
+                if was_writable {
+                    self.notify(
+                        "The last song could not be opened or moved, so changes are not kept by themselves for now. Save your song to be safe.",
+                    );
+                }
+                true
+            }
+        }
     }
 
     fn recover(&mut self, recovery: Recovery) -> bool {
@@ -1082,6 +1173,26 @@ impl Studio {
     }
 
     fn write_everything(&mut self) {
+        if !self.disk.recovery_writable {
+            // Another program may have let go of it by now.
+            self.set_last_song_aside();
+        }
+        if self.disk.recovery_writable {
+            self.write_recovery();
+        }
+        if self.disk.settings_writable && self.disk.settings != self.disk.settings_on_disk {
+            if let Some(bytes) = self.disk.settings.to_bytes() {
+                self.disk.settings_encode_warned = false;
+                self.disk.clerk.keep(&self.disk.places.settings, bytes);
+                self.disk.settings_on_disk = self.disk.settings.clone();
+            } else if !self.disk.settings_encode_warned {
+                self.disk.settings_encode_warned = true;
+                self.notify("Could not prepare your settings for saving.");
+            }
+        }
+    }
+
+    fn write_recovery(&mut self) {
         let recovery = Recovery {
             path: self.disk.song.path.clone().filter(|p| p.to_str().is_some()),
             unsaved: self.has_unsaved_changes(),
@@ -1093,16 +1204,6 @@ impl Studio {
         } else if !self.disk.recovery_encode_warned {
             self.disk.recovery_encode_warned = true;
             self.notify("Could not prepare the recovery file for saving.");
-        }
-        if self.disk.settings_writable && self.disk.settings != self.disk.settings_on_disk {
-            if let Some(bytes) = self.disk.settings.to_bytes() {
-                self.disk.settings_encode_warned = false;
-                self.disk.clerk.keep(&self.disk.places.settings, bytes);
-                self.disk.settings_on_disk = self.disk.settings.clone();
-            } else if !self.disk.settings_encode_warned {
-                self.disk.settings_encode_warned = true;
-                self.notify("Could not prepare your settings for saving.");
-            }
         }
     }
 }
@@ -1125,13 +1226,16 @@ impl Drop for Studio {
 impl Disk {
     fn new(places: Places, waker: crate::host::wake::Waker) -> Self {
         let (settings, settings_writable) = Settings::load_checked(&places);
+        let clerk = Clerk::start(move || waker.wake());
+        clerk.clear_up(&places.songs);
         Self {
             places,
-            clerk: Clerk::start(move || waker.wake()),
+            clerk,
             song: SongFile::default(),
             recent: Vec::new(),
             settings_on_disk: settings.clone(),
             settings_writable,
+            recovery_writable: true,
             settings_encode_warned: false,
             recovery_encode_warned: false,
             settings,
@@ -1143,6 +1247,7 @@ impl Disk {
             dialog_open: false,
             exporting: None,
             exported: None,
+            about_exported: None,
         }
     }
 
@@ -1396,6 +1501,89 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_song_says_that_there_is_nothing_to_export() {
+        let mut b = Bench::new("export-nothing");
+        b.studio().new_song(Template::Empty);
+        for export in [Studio::export_wav, Studio::export_tracks] {
+            while b.studio().take_notice().is_some() {}
+            export(b.studio());
+            b.until("an answer", |s| s.exporting().is_none());
+            let notice = b.studio().take_notice();
+            assert_eq!(
+                notice.as_deref(),
+                Some("There is nothing in this song to export yet.")
+            );
+        }
+        assert!(b.songs().is_empty(), "{:?}", b.songs());
+        assert_eq!(b.studio().exported_file(), None);
+    }
+
+    #[test]
+    fn separate_tracks_can_be_cancelled_and_then_made() {
+        let mut b = Bench::new("export-tracks");
+        b.studio().new_song(Template::SlowSoul);
+        b.studio().export_tracks();
+        b.until("the first track", |s| {
+            s.exporting().is_some_and(|e| e.track.is_some())
+        });
+        let track = b.studio().exporting().unwrap().track.clone().unwrap();
+        assert!(track.words.starts_with("Track 1 of "), "{}", track.words);
+        while b.studio().take_notice().is_some() {}
+        b.studio().export_wav();
+        let notice = b.studio().take_notice().unwrap();
+        assert!(notice.starts_with("One export at a time."), "{notice}");
+        b.studio().cancel_export();
+        b.until("the end", |s| s.exporting().is_none());
+        let notice = b.studio().take_notice().unwrap();
+        assert!(notice.contains("cancelled"), "{notice}");
+        assert!(b.songs().is_empty(), "{:?}", b.songs());
+
+        // Whoever closes the program does not wait for it, and nothing is left behind either.
+        b.studio().export_tracks();
+        b.until("the first track", |s| {
+            s.exporting().is_some_and(|e| e.track.is_some())
+        });
+        b.close();
+        assert!(b.songs().is_empty(), "{:?}", b.songs());
+
+        b.restart();
+        b.studio().new_song(Template::SlowSoul);
+        let regions: Vec<_> = {
+            let tracks = &b.studio().view().project.tracks;
+            tracks
+                .iter()
+                .flat_map(|t| &t.regions)
+                .map(|r| r.id)
+                .collect()
+        };
+        for region in regions {
+            let len = PPQ;
+            b.studio().dispatch(Action::ResizeRegion { region, len });
+        }
+        b.studio().export_tracks();
+        b.until("the tracks", |s| s.exported_file().is_some());
+        assert_eq!(b.songs(), ["Slow soul tracks"]);
+        let about = b.studio().about_exported().unwrap().to_owned();
+        assert!(about.starts_with("Made "), "{about}");
+        let notice = b.studio().take_notice().unwrap();
+        assert!(notice.contains("Exported \"Slow soul tracks\" to your Roadie folder. Made "));
+    }
+
+    #[test]
+    fn a_new_start_clears_up_after_an_export_that_was_killed() {
+        let mut b = Bench::new("killed-export");
+        b.close();
+        let songs = b.folder.join("songs");
+        std::fs::create_dir_all(songs.join(".tracks-1-0.tmp")).unwrap();
+        std::fs::write(songs.join(".tracks-1-0.tmp/01 Drums.wav"), "music").unwrap();
+        std::fs::write(songs.join(".tracks-1-0.lock"), "").unwrap();
+        b.restart();
+        // Closing waits for the disk.
+        b.close();
+        assert!(b.songs().is_empty(), "{:?}", b.songs());
+    }
+
+    #[test]
     fn how_recording_starts_is_remembered() {
         let mut b = Bench::new("record-how");
         assert!(!b.studio().record_on_first_note());
@@ -1547,6 +1735,168 @@ mod tests {
                 "ready to play anyway"
             );
         }
+    }
+
+    /// The last song as a newer version of the app leaves it behind.
+    fn newer_song() -> Recovery {
+        let mut session = Session::new();
+        let name = "Rainy day".into();
+        session.dispatch(Action::RenameProject { name });
+        let song = session.to_json().replace("\"version\":1", "\"version\":2");
+        assert!(song.contains("\"version\":2"));
+        Recovery {
+            path: None,
+            unsaved: true,
+            song,
+        }
+    }
+
+    fn all_notices(studio: &mut Studio) -> Vec<String> {
+        std::iter::from_fn(|| studio.take_notice()).collect()
+    }
+
+    #[test]
+    fn a_last_song_from_a_newer_version_is_kept_as_a_song_and_the_player_hears_why() {
+        let mut b = Bench::new("newer");
+        b.close();
+        let places = Places::under(&b.folder);
+        let newer = newer_song();
+        files::write_atomic(&places.recovery, &newer.to_bytes().unwrap()).unwrap();
+        b.restart();
+        assert_eq!(b.studio().view().project.name, "Untitled");
+        let kept = b.folder.join("song left behind.roadie.json");
+        let said = all_notices(b.studio());
+        assert!(said[0].contains("song left behind"), "{said:?}");
+        assert!(said[1].contains("newer version"), "{said:?}");
+        b.until("the list of songs", |s| !s.recent_songs().is_empty());
+        assert_eq!(b.studio().recent_songs()[0].path, kept);
+
+        // What is played now is another song.
+        b.rename("Mine");
+        b.restart();
+        assert_eq!(b.studio().view().project.name, "Mine");
+        assert_eq!(std::fs::read_to_string(&kept).unwrap(), newer.song);
+        // It is a song like any other for the version that can read it.
+        all_notices(b.studio());
+        b.studio().open_path(&kept);
+        b.until("a notice", |s| !s.notices.is_empty());
+        assert!(all_notices(b.studio())[0].contains("newer version"));
+    }
+
+    #[test]
+    fn a_last_song_that_does_not_open_stays_in_the_file_it_was_saved_in() {
+        let mut b = Bench::new("newer-saved");
+        b.close();
+        let places = Places::under(&b.folder);
+        let path = places.songs.join("Rainy day.roadie.json");
+        let newer = Recovery {
+            path: Some(path.clone()),
+            unsaved: false,
+            ..newer_song()
+        };
+        files::write_atomic(&path, newer.song.as_bytes()).unwrap();
+        files::write_atomic(&places.recovery, &newer.to_bytes().unwrap()).unwrap();
+        b.restart();
+        let said = all_notices(b.studio());
+        assert!(
+            said.len() == 1 && said[0].contains("newer version"),
+            "{said:?}"
+        );
+        assert_eq!(b.studio().song_path(), None, "saving goes elsewhere");
+        b.rename("Rainy day");
+        b.studio().save();
+        b.until("the save", |s| !s.has_unsaved_changes());
+        b.restart();
+        assert_eq!(
+            b.songs(),
+            ["Rainy day 2.roadie.json", "Rainy day.roadie.json"]
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), newer.song);
+    }
+
+    /// A folder deep down, with room for the names of the files the app has, but not for the longer ones of those it
+    /// sets aside.
+    #[cfg(target_os = "linux")]
+    fn cramped(folder: &Path) -> Places {
+        /// The longest path there is, without the zero at its end.
+        const LONGEST: usize = 4095;
+        let length = LONGEST - "/damaged recovery.roadie.json".len() + 1;
+        let mut folder = folder.to_path_buf();
+        while folder.as_os_str().len() < length {
+            let left = length - folder.as_os_str().len() - 1;
+            // No name may be longer than 255, and none may be empty.
+            folder.push("d".repeat(if left > 201 { 200 } else { left }));
+        }
+        Places::under(&folder)
+    }
+
+    /// Closing the window writes the recovery file even when nothing was changed.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_last_song_that_cannot_be_moved_aside_is_not_overwritten() {
+        let b = Bench::new("stuck");
+        let places = cramped(&b.folder);
+        for (stuck, why) in [
+            (newer_song().to_bytes().unwrap(), Some("newer version")),
+            (b"{ half a so".to_vec(), None),
+        ] {
+            files::write_atomic(&places.recovery, &stuck).unwrap();
+            let (mut studio, _end) = Studio::detached(egui::Context::default(), places.clone());
+            let said = all_notices(&mut studio);
+            let name = "Mine".into();
+            studio.dispatch(Action::RenameProject { name });
+            studio.write_everything();
+            let later = all_notices(&mut studio);
+            assert!(!studio.keeps_unsaved_song());
+            drop(studio);
+            assert_eq!(
+                String::from_utf8(std::fs::read(&places.recovery).unwrap()).unwrap(),
+                String::from_utf8(stuck).unwrap()
+            );
+            // The advice to save comes last, because only the last notice gets its full time.
+            assert!(said.last().unwrap().contains("Save your song"), "{said:?}");
+            assert_eq!(said.len(), 1 + usize::from(why.is_some()), "{said:?}");
+            assert!(why.is_none_or(|why| said[0].contains(why)), "{said:?}");
+            assert_eq!(later, [""; 0], "said once");
+        }
+    }
+
+    /// Usually its file is thrown away once the recovery file has it.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_song_that_was_held_back_stays_while_the_recovery_file_cannot_be_written() {
+        let b = Bench::new("stuck-held");
+        let places = cramped(&b.folder);
+        files::write_atomic(&places.recovery, &newer_song().to_bytes().unwrap()).unwrap();
+        let held = Recovery {
+            song: Session::new().to_json(),
+            ..newer_song()
+        };
+        let file = Recovery::held_back_file(&places);
+        files::write_atomic(&file, &held.to_bytes().unwrap()).unwrap();
+        let (mut studio, _end) = Studio::detached(egui::Context::default(), places.clone());
+        studio.open_held_back();
+        assert_eq!(studio.held_back(), None);
+        drop(studio);
+        assert_eq!(Recovery::held_back(&places).unwrap(), Some(held));
+    }
+
+    #[test]
+    fn a_last_song_that_was_stuck_is_moved_aside_as_soon_as_that_works() {
+        let mut b = Bench::new("unstuck");
+        b.rename("Mine");
+        // As if another program had held the file at the start, and has just let go of it.
+        let places = Places::under(&b.folder);
+        let newer = newer_song();
+        files::write_atomic(&places.recovery, &newer.to_bytes().unwrap()).unwrap();
+        b.studio().disk.recovery_writable = false;
+        b.studio().write_everything();
+        assert!(all_notices(b.studio())[0].contains("song left behind"));
+        assert!(b.studio().keeps_unsaved_song());
+        b.restart();
+        assert_eq!(b.studio().view().project.name, "Mine");
+        let kept = b.folder.join("song left behind.roadie.json");
+        assert_eq!(std::fs::read_to_string(kept).unwrap(), newer.song);
     }
 
     #[test]

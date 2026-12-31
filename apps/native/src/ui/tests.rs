@@ -623,7 +623,7 @@ fn arrows_and_enter_belong_to_what_is_selected_in_arrange() {
         .find(|t| t.patch.category == Category::Bass)
         .unwrap();
     let (track, region) = (bass.id, bass.regions[0].id);
-    s.ui.state.selected_region = Some(region);
+    s.ui.state.selected = Selection::of(region);
     s.rest(2);
     s.key(Modifiers::NONE, Key::Enter);
     assert_eq!(s.ui.state.open_region, Some(region), "Enter opens it");
@@ -779,6 +779,77 @@ fn saving_first_keeps_the_old_song_on_disk() {
     }
     assert_eq!(s.studio().view().project.tracks.len(), 4);
     assert!(s.folder.join("songs").join("Keep me.roadie.json").exists());
+}
+
+#[test]
+fn separate_tracks_are_counted_and_can_be_cancelled_by_key() {
+    let mut s = Stage::new("separate tracks");
+    // Where the least is to be had, the three cards still stand side by side.
+    s.screen = vec2(1180.0, 720.0);
+    let template = Template::SlowSoul;
+    s.studio().dispatch(Action::NewProject { template });
+    s.ui.state.sheet = Some(OpenSheet::Songs);
+    s.rest(20);
+    let cards = ["Audio (WAV)", "Notes (MIDI)", "Separate tracks"];
+    let cards = cards.map(|name| s.find(Role::Button, name));
+    assert!(cards.iter().all(|c| c.top() == cards[0].top()));
+    assert!(cards.windows(2).all(|c| c[0].right() <= c[1].left()));
+    let song = s.studio().view().project.clone();
+
+    s.tap(Role::Button, "Separate tracks");
+    let making = |s: &Stage, words: &str| {
+        let mut shown = s.controls.iter();
+        shown.any(|c| c.0 == Role::ProgressIndicator && c.1.starts_with(words))
+    };
+    let until = |s: &mut Stage, done: &dyn Fn(&mut Stage) -> bool| {
+        for _ in 0..5000 {
+            if done(s) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(4));
+            s.rest(1);
+        }
+        panic!("nothing came of it: {:?}", s.controls);
+    };
+    until(&mut s, &|s| making(s, "Track 1 of "));
+    let cancel = s.find(Role::Button, "Cancel");
+    assert!(cancel.width() >= 47.9 && cancel.height() >= 47.9);
+    // Closing the sheet and coming back changes nothing about it.
+    s.key(Modifiers::NONE, Key::Escape);
+    assert_eq!(s.ui.state.sheet, None);
+    s.ui.state.sheet = Some(OpenSheet::Songs);
+    s.rest(20);
+    assert!(making(&s, "Track "));
+    let on_cancel = |s: &Stage| {
+        let focused = s.ctx.memory(|m| m.focused());
+        let response = focused.and_then(|id| s.ctx.read_response(id));
+        response.is_some_and(|r| r.rect.center() == s.find(Role::Button, "Cancel").center())
+    };
+    for _ in 0..60 {
+        if on_cancel(&s) {
+            break;
+        }
+        s.key(Modifiers::NONE, Key::Tab);
+    }
+    assert!(on_cancel(&s), "Tab leads there");
+    s.key(Modifiers::NONE, Key::Enter);
+    until(&mut s, &|s| s.studio().exporting().is_none());
+    s.rest(2);
+    assert!(!s.has("Cancel") && !s.has("Show in folder"));
+    assert!(s.studio().view().project == song);
+
+    // What is finished behind a closed sheet is still there when it opens again.
+    let tracks = s.studio().view().project.tracks.clone();
+    for region in tracks.iter().flat_map(|t| &t.regions) {
+        let (region, len) = (region.id, PPQ);
+        s.studio().dispatch(Action::ResizeRegion { region, len });
+    }
+    s.tap(Role::Button, "Separate tracks");
+    s.key(Modifiers::NONE, Key::Escape);
+    until(&mut s, &|s| s.studio().exporting().is_none());
+    s.ui.state.sheet = Some(OpenSheet::Songs);
+    s.rest(20);
+    assert!(s.has("Show in folder"), "{:?}", s.controls);
 }
 
 #[test]
@@ -2019,27 +2090,30 @@ fn the_input_of_a_real_guitar_is_switched_on_at_the_board() {
 fn check_touch_areas(s: &Stage, what: &str) {
     let touched = [Role::Button, Role::RadioButton, Role::Switch, Role::Slider];
     // As far as they are in sight: a list cuts off what is scrolled out of it.
-    let seen: Vec<(Rect, Rect)> = s.ctx.viewport(|view| {
+    // A small panel lies over other things, and nothing under it reacts.
+    let top = s.ctx.memory(|m| m.top_modal_layer());
+    let seen: Vec<(Rect, Rect, bool)> = s.ctx.viewport(|view| {
         let layers = view.prev_pass.widgets.layers();
         // A sheet covers everything else.
         let sheet = s.ui.state.sheet.is_some();
         let layers = layers.filter(|(id, _)| !sheet || id.order != eframe::egui::Order::Background);
         let all = layers.flat_map(|(_, layer)| layer);
-        all.map(|w| (w.rect, w.interact_rect)).collect()
+        all.map(|w| (w.rect, w.interact_rect, Some(w.layer_id) == top))
+            .collect()
     });
-    let all: Vec<(Role, &str, Rect, Rect)> = s
+    let all: Vec<(Role, &str, Rect, (Rect, bool))> = s
         .controls
         .iter()
         .filter(|(role, ..)| touched.contains(role))
         .filter_map(|(role, name, rect)| {
             let same = |r: &Rect| (r.min - rect.min).length() + (r.max - rect.max).length() < 0.1;
-            let (_, seen) = seen.iter().find(|(whole, _)| same(whole))?;
+            let (_, seen, on_top) = seen.iter().find(|(whole, ..)| same(whole))?;
             let there = seen.width() > 0.5 && seen.height() > 0.5;
-            there.then_some((*role, name.as_str(), *rect, *seen))
+            there.then_some((*role, name.as_str(), *rect, (*seen, *on_top)))
         })
         .collect();
     assert!(all.len() > 6, "{what}: {all:?}");
-    for (i, (role, name, rect, seen)) in all.iter().enumerate() {
+    for (i, (role, name, rect, (seen, on_top))) in all.iter().enumerate() {
         let (w, h) = (rect.width(), rect.height());
         assert!(w >= 47.9 && h >= 47.9, "{what}: {name} is {rect:?}");
         let hit = [
@@ -2056,7 +2130,8 @@ fn check_touch_areas(s: &Stage, what: &str) {
             !(hit || foot) || w.min(h) >= 63.9,
             "{what}: {name} is {rect:?}"
         );
-        for (_, other, _, there) in &all[i + 1..] {
+        let same_layer = all[i + 1..].iter().filter(|(.., (_, top))| top == on_top);
+        for (_, other, _, (there, _)) in same_layer {
             let both = seen.intersect(*there);
             let apart = both.width() < 0.6 || both.height() < 0.6;
             // The name of a changed control is a button inside it.
@@ -2284,10 +2359,23 @@ fn the_song_has_large_touch_areas_as_well() {
         s.tap(Role::RadioButton, "Arrange");
         check_touch_areas(&s, "arrange");
         let region = s.studio().view().project.tracks[1].regions[0].id;
-        s.ui.state.selected_region = Some(region);
+        s.ui.state.selected = Selection::of(region);
         s.rest(3);
-        assert!(s.has("Split at playhead") && s.has("Delete"));
-        check_touch_areas(&s, "selected region");
+        assert!(s.has("Edit") && s.has("Delete"));
+        check_touch_areas(&s, "selected block");
+        s.tap(Role::Button, "More");
+        assert!(s.has("Split at playhead") && s.has("Tidy timing"));
+        check_touch_areas(&s, "more for a block");
+        s.key(Modifiers::NONE, Key::Escape);
+        s.find(Role::Status, "Bass, bars 1 to 8, on Molasses Bass");
+        let tracks = &s.studio().view().project.tracks;
+        let all: Vec<_> = tracks.iter().flat_map(|t| &t.regions).collect();
+        let all: Vec<_> = all.into_iter().map(|r| r.id).collect();
+        s.ui.state.selected = all.into();
+        s.rest(3);
+        s.find(Role::Status, "3 blocks, bars 1 to 8");
+        assert!(s.has("Select") && s.has("Duplicate") && !s.has("Edit"));
+        check_touch_areas(&s, "several blocks");
         s.ui.state.open_region = Some(region);
         s.rest(3);
         assert!(s.has("An octave higher"));
@@ -2295,6 +2383,10 @@ fn the_song_has_large_touch_areas_as_well() {
         s.ui.state.open_region = None;
         s.tap(Role::Button, "Session");
         check_touch_areas(&s, "arrange beside the session");
+        s.ui.state.selected = Selection::of(region);
+        s.rest(3);
+        assert!(s.has("Edit") && s.has("Select") && s.has("More"));
+        check_touch_areas(&s, "selected block beside the session");
         s.tap(Role::RadioButton, "Mix");
         check_touch_areas(&s, "mix beside the session");
         s.tap(Role::Button, "Close");
@@ -2319,6 +2411,294 @@ fn the_song_has_large_touch_areas_as_well() {
             }
         }
     }
+}
+
+/// Arrange with a song as Create makes it: `Intro`, `Verse`, `Chorus`, `Ending`.
+fn song_with_sections(name: &str, screen: Vec2) -> Stage {
+    let mut s = Stage::new(name);
+    s.screen = screen;
+    let song = rh_session::compose(&rh_session::Brief::default());
+    let json = serde_json::to_string(&song).unwrap();
+    s.studio().dispatch(Action::LoadProject { json });
+    s.ui.state.view = View::Arrange;
+    s.rest(3);
+    s
+}
+
+fn section_names(s: &mut Stage) -> Vec<String> {
+    let sections = s.studio().view().sections.iter();
+    sections.map(|s| s.name.clone()).collect()
+}
+
+/// The row of sections, everything that can be done with one, and the panels for its name.
+#[test]
+fn sections_have_large_touch_areas_and_say_their_bars() {
+    for screen in [SCREEN, vec2(1180.0, 720.0), vec2(1140.0, 660.0)] {
+        let mut s = song_with_sections(&format!("sections {}", screen.x), screen);
+        check_touch_areas(&s, "sections");
+        for name in [
+            "Intro, bars 1 to 4",
+            "Verse, bars 5 to 12",
+            "Ending, bars 21 to 24",
+        ] {
+            s.find(Role::Button, name);
+        }
+        s.tap(Role::Button, "Chorus, bars 13 to 20");
+        s.find(Role::Status, "Section Chorus, bars 13 to 20");
+        for name in [
+            "Rename",
+            "Copy",
+            "Duplicate. Moves the rest of the song later",
+            "Select",
+            "More",
+            "Delete. Moves the rest of the song earlier",
+        ] {
+            s.find(Role::Button, name);
+        }
+        s.tap(Role::Button, "Copy");
+        s.find(
+            Role::Button,
+            "Paste at bar 13. Chorus, moves the rest later",
+        );
+        check_touch_areas(&s, "a copied section");
+        s.tap(Role::Button, "More");
+        s.find(Role::MenuItem, "Cut. Moves the rest of the song earlier");
+        s.key(Modifiers::NONE, Key::Escape);
+        s.rest(20);
+        s.tap(Role::Button, "Rename");
+        s.rest(20);
+        s.find(Role::TextInput, "Own name");
+        s.find(Role::Status, "Starts at bar 13");
+        s.tap(Role::Button, "Starts at bar, more");
+        s.find(Role::Status, "Starts at bar 14");
+        check_touch_areas(&s, "renaming a section");
+        s.tap(Role::Button, "Done");
+        s.rest(20);
+        s.tap(Role::Button, "Section");
+        s.rest(20);
+        assert!(s.has("Own name") && s.has("Section ends here"));
+        check_touch_areas(&s, "a new section");
+        s.key(Modifiers::NONE, Key::Escape);
+        s.rest(20);
+        s.tap(Role::Button, "Session");
+        assert!(s.has("Copy") && s.has("Delete. Moves the rest of the song earlier"));
+        check_touch_areas(&s, "sections beside the session");
+    }
+}
+
+/// More names than fit: they can be pushed along, and the one that was made last comes into sight.
+#[test]
+fn a_long_row_of_sections_scrolls() {
+    let mut s = song_with_sections("many sections", vec2(1140.0, 660.0));
+    s.tap(Role::Button, "Chorus, bars 13 to 20");
+    let row = s.find(Role::Button, "Chorus, bars 13 to 20").y_range();
+    for _ in 0..14 {
+        s.key(Modifiers::COMMAND, Key::D);
+    }
+    s.rest(30);
+    let last = s.find(Role::Button, "Chorus, bars 125 to 132");
+    assert!(last.right() <= s.screen.x, "{last:?}");
+    let first = "Intro, bars 1 to 4";
+    let was = s.find(Role::Button, first);
+    assert!(was.right() < 270.0, "out of sight by now: {was:?}");
+    let from = pos2(500.0, row.center());
+    s.press(1, from);
+    (1..=8).for_each(|i| s.drag(1, from + vec2(60.0 * i as f32, 0.0)));
+    s.lift(1, from + vec2(480.0, 0.0));
+    s.rest(4);
+    assert!(s.find(Role::Button, first).left() > was.left() + 300.0);
+    let chosen = s.ui.state.selected.section();
+    assert_eq!(
+        chosen,
+        s.studio().view().sections.iter().rev().nth(1).map(|s| s.id),
+        "pushing the row along taps nothing"
+    );
+}
+
+/// Press Tab until this button has the focus.
+#[track_caller]
+fn tab_to(s: &mut Stage, name: &str) {
+    for _ in 0..120 {
+        s.key(Modifiers::NONE, Key::Tab);
+        let focused = s.ctx.memory(|m| m.focused());
+        let place = focused.and_then(|id| s.ctx.read_response(id));
+        let there = place.map(|r| r.rect.center());
+        if there.is_some_and(|at| at.distance(s.find(Role::Button, name).center()) < 1.0) {
+            return;
+        }
+    }
+    panic!("Tab never comes to {name}");
+}
+
+#[test]
+fn a_chorus_is_repeated_without_a_mouse() {
+    let mut s = song_with_sections("keyboard only", SCREEN);
+    let before = s.studio().view().project.clone();
+    tab_to(&mut s, "Chorus, bars 13 to 20");
+    s.key(Modifiers::NONE, Key::Enter);
+    // The button still has the focus.
+    s.frame(vec![Event::Copy]);
+    assert_eq!(typing::pretend::copied(), "Copied in Roadie: Chorus");
+    tab_to(&mut s, "Ending, bars 21 to 24");
+    s.key(Modifiers::NONE, Key::Enter);
+    // Windows' Ctrl+V: without a clipboard of its own, egui only hears the key come up.
+    s.frame(vec![Event::Key {
+        key: Key::V,
+        physical_key: None,
+        pressed: false,
+        repeat: false,
+        modifiers: Modifiers::COMMAND,
+    }]);
+    s.rest(3);
+    let wanted = ["Intro", "Verse", "Chorus", "Chorus", "Ending"];
+    assert_eq!(section_names(&mut s), wanted);
+    s.key(Modifiers::NONE, Key::Escape);
+    s.key(Modifiers::COMMAND, Key::Z);
+    assert_eq!(s.studio().view().project, before);
+
+    // And a new one, from the key to its name.
+    s.studio().dispatch(Action::Seek { tick: 8 * PPQ * 4 });
+    s.rest(3);
+    s.key(Modifiers::NONE, Key::M);
+    s.rest(20);
+    tab_to(&mut s, "Bridge");
+    s.key(Modifiers::NONE, Key::Enter);
+    let wanted = ["Intro", "Verse", "Bridge", "Chorus", "Ending"];
+    assert_eq!(section_names(&mut s), wanted);
+}
+
+/// Whoever has come to a button with Tab still has the keys for the song. The button only keeps those that press it or
+/// go on from it.
+#[test]
+fn a_button_with_the_focus_leaves_the_other_keys_alone() {
+    let mut s = song_with_sections("keys beside the focus", SCREEN);
+    let before = s.studio().view().project.clone();
+    let chorus = "Chorus, bars 13 to 20";
+    tab_to(&mut s, chorus);
+    s.key(Modifiers::NONE, Key::Enter);
+    s.frame(vec![Event::Copy]);
+    s.frame(vec![Event::Paste("a word".into())]);
+    s.rest(3);
+    let twice = ["Intro", "Verse", "Chorus", "Chorus", "Ending"];
+    assert_eq!(section_names(&mut s), twice);
+    let after = s.studio().view().project.clone();
+    // Without an Escape before it.
+    s.key(Modifiers::COMMAND, Key::Z);
+    assert_eq!(s.studio().view().project, before);
+    s.key(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::Z);
+    assert_eq!(s.studio().view().project, after);
+    s.key(Modifiers::COMMAND, Key::Z);
+    s.key(Modifiers::NONE, Key::K);
+    assert_ne!(s.studio().view().project.metronome, before.metronome);
+
+    tab_to(&mut s, chorus);
+    let tick = 2 * PPQ * 4;
+    let chorus = s.studio().view().sections[2].id;
+    for key in [Key::Space, Key::Enter] {
+        s.ui.state.selected = Selection::default();
+        s.studio().dispatch(Action::Seek { tick });
+        s.rest(3);
+        s.key(Modifiers::NONE, key);
+        assert_eq!(s.ui.state.selected.section(), Some(chorus), "{key:?}");
+        assert_eq!(s.state(), TransportState::Stopped, "{key:?}");
+        assert_eq!(s.studio().status().tick, 12.0 * (PPQ * 4) as f64);
+    }
+}
+
+/// On Windows only the way up of Ctrl + V and Ctrl + Insert arrives.
+#[test]
+fn copying_with_insert_pastes_nothing_and_an_empty_clipboard_stops_nobody() {
+    for focus in [true, false] {
+        let mut s = song_with_sections(&format!("windows clipboard {focus}"), SCREEN);
+        let once = ["Intro", "Verse", "Chorus", "Ending"];
+        let up = |key| Event::Key {
+            key,
+            physical_key: None,
+            pressed: false,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        };
+        if focus {
+            tab_to(&mut s, "Chorus, bars 13 to 20");
+            s.key(Modifiers::NONE, Key::Enter);
+        } else {
+            s.tap(Role::Button, "Chorus, bars 13 to 20");
+        }
+        s.frame(vec![Event::Copy]);
+        s.frame(vec![up(Key::Insert)]);
+        s.rest(3);
+        assert_eq!(section_names(&mut s), once, "{focus}");
+        // Meanwhile somebody has copied a picture elsewhere.
+        typing::pretend::put("");
+        s.frame(vec![up(Key::V)]);
+        s.rest(3);
+        let twice = ["Intro", "Verse", "Chorus", "Chorus", "Ending"];
+        assert_eq!(section_names(&mut s), twice, "{focus}");
+    }
+}
+
+/// In the smallest window the list above the notes is hardly higher than one track.
+#[test]
+fn a_track_can_be_held_above_open_notes_in_the_smallest_window() {
+    for way in [90.0, -90.0, 4.0] {
+        let mut s = Stage::new(&format!("low list {way}"));
+        s.screen = vec2(1140.0, 660.0);
+        let template = Template::SlowSoul;
+        s.studio().dispatch(Action::NewProject { template });
+        s.rest(3);
+        s.tap(Role::RadioButton, "Arrange");
+        let region = s.studio().view().project.tracks[1].regions[0].id;
+        s.ui.state.selected = Selection::of(region);
+        s.ui.state.open_region = Some(region);
+        s.rest(20);
+        for y in (190..=250).step_by(10) {
+            // Left of its name, where a track is taken to another place.
+            let from = pos2(10.0, y as f32);
+            s.press(1, from);
+            for i in 1..=10 {
+                s.drag(1, from + vec2(0.0, way * i as f32 / 10.0));
+            }
+            s.rest(10);
+            s.lift(1, from + vec2(0.0, way));
+            s.rest(4);
+        }
+        assert_eq!(s.ui.state.open_region, Some(region));
+    }
+}
+
+#[test]
+fn in_a_text_field_the_keys_of_the_clipboard_are_for_the_text() {
+    let mut s = song_with_sections("clipboard in a field", SCREEN);
+    let before = s.studio().view().project.clone();
+    let region = before.tracks[0].regions[0].id;
+    s.ui.state.selected = Selection::of(region);
+    s.tap(Role::Button, "Session");
+    s.tap(Role::TextInput, "Your name");
+    s.frame(vec![Event::Text("Mira".into())]);
+    s.key(Modifiers::COMMAND, Key::A);
+    assert_eq!(s.ui.state.selected.only(), Some(region));
+    s.frame(vec![Event::Cut]);
+    s.rest(2);
+    assert_eq!(typing::pretend::copied(), "Mira");
+    s.frame(vec![Event::Paste("Mira".into())]);
+    s.frame(vec![Event::Text("m".into())]);
+    s.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(s.studio().host_name(), "Miram");
+    assert_eq!(s.studio().view().clip, None);
+    assert_eq!(s.studio().view().project, before);
+    // Outside of it they are for the block again.
+    s.frame(vec![Event::Copy]);
+    assert!(s.studio().view().clip.is_some());
+    // A key that comes up after copying with Ctrl + Insert pastes nothing.
+    s.frame(vec![Event::Key {
+        key: Key::Insert,
+        physical_key: None,
+        pressed: false,
+        repeat: false,
+        modifiers: Modifiers::COMMAND,
+    }]);
+    s.rest(2);
+    assert_eq!(s.studio().view().project, before);
 }
 
 /// The last song took the app down while it opened: nothing happens to it before the player has decided.

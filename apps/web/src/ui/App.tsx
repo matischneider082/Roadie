@@ -193,7 +193,7 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
             {front}
           </div>
         )}
-        <Notice beside={open} />
+        <Notice beside={open} covered={!started} />
         <PedalNotice beside={open} />
         <Boundary resetKey={`${open ?? ''}-${moreOpen ? 'more' : ''}`} fallback={null}>
           {open === 'songs' && !jam && !playingSong && <SongsSheet onClose={close} onPlaySong={() => setPlayingSong(true)} />}

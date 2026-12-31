@@ -63,6 +63,10 @@ export interface CoreExports {
   rh_session_project_json(session: number): number;
   rh_session_export_midi(session: number): number;
   rh_session_export_wav(session: number, sampleRate: number): number;
+  rh_session_track_files(session: number, sampleRate: number): number;
+  rh_session_track_now(session: number): number;
+  rh_session_track_make(session: number): number;
+  rh_session_track_summary(session: number): number;
   rh_session_export_sounds(session: number, len: number): number;
   rh_session_instruments_needed(session: number): number;
   rh_session_refresh_instrument(session: number, len: number): number;

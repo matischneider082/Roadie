@@ -153,7 +153,7 @@ impl Touches {
 }
 
 /// Where the notes of a region are heard the first time round, in the time of the song and in order.
-fn first_time(region: &Region) -> Vec<(NoteId, Tick)> {
+pub fn first_time(region: &Region) -> Vec<(NoteId, Tick)> {
     let mut out = vec![];
     compile::sound(region, 0, &mut |repeat, s| {
         if repeat == 0 {
@@ -432,7 +432,7 @@ pub fn edit(track: &mut Track, edits: &[NoteEdit]) -> Result<(), Refusal> {
             if let Some(start) = edit.start {
                 if !place.contains(&start) {
                     return Err(Refusal::Because(
-                        "A note cannot be moved out of its region.".into(),
+                        "A note cannot be moved out of its block.".into(),
                     ));
                 }
                 note.start = (start - place.start) % region.content_len;

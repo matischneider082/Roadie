@@ -3,7 +3,7 @@
 #![allow(dead_code)]
 
 use rh_model::*;
-use rh_session::{sanitize, Session};
+use rh_session::{sanitize, Session, MAX_TICK};
 use std::collections::{HashMap, HashSet};
 
 pub const BAR: Tick = PPQ * 4;
@@ -165,6 +165,41 @@ pub fn check_project(p: &Project) {
             }
         }
     }
+    assert!(p.sections.len() <= MAX_SECTIONS);
+    assert!(p.sections.windows(2).all(|w| w[0].start < w[1].start));
+    for s in &p.sections {
+        unique(s.id);
+        assert!((0..MAX_TICK).contains(&s.start), "{s:?}");
+        assert!(!s.name.chars().any(char::is_control) && s.name.trim() == s.name);
+    }
+}
+
+/// What the view adds to the project belongs to that project.
+pub fn check_view(view: &SessionView) {
+    let p = &view.project;
+    let bar = p.time_sig.bar_ticks();
+    for (i, s) in view.sections.iter().enumerate() {
+        assert!(s.start % bar == 0 && s.end % bar == 0 && s.start < s.end);
+        let next = view.sections.get(i + 1);
+        assert!(next.is_none_or(|n| n.start == s.end), "{:?}", view.sections);
+        let mark = p.sections.iter().find(|m| m.id == s.id).expect("a mark");
+        assert_eq!(mark.name, s.name);
+        assert!(2 * (mark.start - s.start).abs() <= bar || s.start + 2 * bar > MAX_TICK);
+    }
+    assert_eq!(view.sections.is_empty(), p.sections.is_empty());
+    if let Some(clip) = &view.clip {
+        assert!(clip.len > 0 && clip.len % bar == 0);
+        assert!(clip.section || clip.regions > 0);
+    }
+    let regions = || p.tracks.iter().flat_map(|t| &t.regions);
+    match &view.made {
+        None => {}
+        Some(Chosen::Regions { ids }) => {
+            assert!(!ids.is_empty());
+            assert!(ids.iter().all(|id| regions().any(|r| r.id == *id)));
+        }
+        Some(Chosen::Section { id }) => assert!(view.sections.iter().any(|s| s.id == *id)),
+    }
 }
 
 /// Every promise about the player's own sounds.
@@ -286,6 +321,7 @@ impl Player {
         self.books.apply(cmds);
         self.books.check(&self.s);
         check_project(&self.s.view().project);
+        check_view(self.s.view());
     }
 
     pub fn status(&mut self, state: TransportState, tick: f64) {
@@ -460,7 +496,91 @@ pub fn assert_same(a: &Project, b: &Project) {
     let bare = |p: &Project| Project {
         name: p.name.clone(),
         tracks: vec![],
+        sections: p.sections.clone(),
         ..*p
     };
     assert_eq!(bare(a), bare(b));
+}
+
+/// An empty region. Its content is as long as it is.
+pub fn region(id: RegionId, start: Tick, len: Tick) -> Region {
+    Region {
+        id,
+        start,
+        len,
+        content_len: len,
+        name: format!("Block {id}"),
+        muted: false,
+        quantize: Quantize::default(),
+        transpose: 0,
+        notes: vec![],
+    }
+}
+
+pub fn note(id: NoteId, start: Tick, len: Tick, key: u8) -> Note {
+    Note {
+        id,
+        start,
+        len,
+        key,
+        vel: 90,
+        string: 0,
+        bends: vec![],
+        expr: vec![],
+    }
+}
+
+/// A song with these tracks: the first one is drums, the others are not.
+pub fn song(tracks: Vec<Vec<Region>>) -> Project {
+    let sounds = rh_session::catalog().patches;
+    let is_drums = |p: &&Patch| p.category == Category::Drums;
+    let drums = sounds.iter().find(is_drums).expect("drums");
+    let others = sounds.iter().filter(|p| !is_drums(p)).cycle();
+    let sounds = std::iter::once(drums).chain(others);
+    let mut song = Session::new().view().project.clone();
+    song.tracks = (1..)
+        .zip(tracks.into_iter().zip(sounds))
+        .map(|(id, (regions, sound))| Track {
+            id,
+            name: format!("Track {id}"),
+            patch: sound.clone(),
+            mix: Mix::default(),
+            regions,
+        })
+        .collect();
+    song.next_id = 1_000_000;
+    song
+}
+
+/// Open a song the way a file is opened. It has to be a healthy one.
+pub fn open(song: &Project) -> Player {
+    let mut p = Player::new(Template::Empty);
+    let json = serde_json::to_string(song).unwrap();
+    p.act(Action::LoadProject { json });
+    assert_eq!(p.notice(), "");
+    assert_same(p.project(), song);
+    p
+}
+
+/// Mark sections, each with the bar line where it begins.
+pub fn mark(p: &mut Player, sections: &[(Tick, &str)]) {
+    for (at, name) in sections {
+        let name = (*name).to_owned();
+        p.act(Action::AddSection { at: *at, name });
+    }
+}
+
+/// `(name, first bar, bar after the last)`, counted from 0 in bars of the song.
+pub fn sections(p: &Player) -> Vec<(String, Tick, Tick)> {
+    let bar = p.project().time_sig.bar_ticks();
+    let spans = p.s.view().sections.iter();
+    spans
+        .map(|s| (s.name.clone(), s.start / bar, s.end / bar))
+        .collect()
+}
+
+pub fn section(p: &Player, name: &str) -> Chosen {
+    let mut spans = p.s.view().sections.iter();
+    let span = spans.find(|s| s.name == name).expect("a section");
+    Chosen::Section { id: span.id }
 }

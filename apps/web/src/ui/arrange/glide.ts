@@ -32,7 +32,8 @@ export class Glide {
   step(position: number, now: number, dt: number): number {
     if (this.#ease) {
       const { from, to, began } = this.#ease;
-      const t = Math.min(1, (now - began) / EASE_MS);
+      // The first frame can carry a time from before the tap, and must not go the other way.
+      const t = Math.min(1, Math.max(0, now - began) / EASE_MS);
       if (t >= 1) this.#ease = null;
       return from + (to - from) * (1 - (1 - t) ** 3);
     }
