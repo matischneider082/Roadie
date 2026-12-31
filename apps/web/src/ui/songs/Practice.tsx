@@ -6,7 +6,6 @@ import { importPracticeFile } from '../../core/practiceFiles';
 import { scoreProject, type ImportedScore, MAX_TICK } from '../../core/practiceImport';
 import { Button, Chooser, MenuButton } from '../controls';
 import { useStatus } from '../frame/useStatus';
-import { toChosenRow } from '../guitar/menuKeys';
 import { setSelection } from '../selection';
 import { createStore } from '../store';
 
@@ -202,7 +201,7 @@ export function PracticeControls() {
       <Button variant="switch" on={project.cycle.on} disabled={start + bar > MAX_TICK} onClick={() => studio.dispatch({ type: 'setCycle', cycle: { on: !project.cycle.on, start, end: Math.min(MAX_TICK, start + bar) } })}>Loop bar</Button>
       <Button variant="switch" on={project.metronome.on} onClick={() => studio.dispatch({ type: 'setMetronome', metronome: { ...project.metronome, on: !project.metronome.on } })}>Click</Button>
     </div>
-    <div className="practice-row" onClick={toChosenRow}>
+    <div className="practice-row">
       <span id="practice-part">Part</span>
       <MenuButton id="practice-part-now" aria-labelledby="practice-part practice-part-now" label="Part"
         items={tracks.map(t => ({ label: t.name, checked: t.id === track.id, onSelect: () => setPart(t.id) }))}>{track.name}</MenuButton>

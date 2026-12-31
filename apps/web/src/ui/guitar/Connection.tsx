@@ -9,7 +9,6 @@ import { useStatus } from '../frame/useStatus';
 import { GET_APP } from '../jam/links';
 import type { PartProps } from './GuitarSheet';
 import { KeyMeters } from './KeyMeters';
-import { toChosenRow } from './menuKeys';
 import { kindOf } from './settings';
 import { PlainMeter, StringMeters } from './StringMeters';
 
@@ -63,8 +62,6 @@ export function Connection({ config, set, hasTuner, onClose }: PartProps & { has
           href={GUIDE}
           target="_blank"
           rel="noopener noreferrer"
-          // Everywhere else but on a button, Enter takes the song back to its start.
-          onKeyDown={(event) => event.key === 'Enter' && event.stopPropagation()}
         >
           More in the guide: Connect a controller or guitar
         </a>
@@ -196,7 +193,7 @@ function Input() {
 function Setting({ name, detail, value, items }: { name: string; detail: ReactNode; value: string; items: readonly MenuItem[] }) {
   const id = useId();
   return (
-    <div className="setting-row" onClick={toChosenRow}>
+    <div className="setting-row">
       <div>
         <b id={`${id}name`}>{name}</b>
         <p className="explain">{detail}</p>

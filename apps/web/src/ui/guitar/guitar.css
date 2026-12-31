@@ -340,10 +340,6 @@
     margin-right: 10px;
     vertical-align: middle;
   }
-  /* The margin it hangs in is narrower than elsewhere. */
-  .guitar-page .row.setting > .lamp {
-    left: 13px;
-  }
   .string-tunings {
     gap: 4px;
   }
