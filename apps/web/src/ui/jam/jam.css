@@ -515,11 +515,15 @@ p.people-news {
   .now-song span:first-child {
     display: none;
   }
-  /* The list of the people can wait until it has been read. */
+  /* The list of the people can wait until it has been read. That the connection is gone cannot. */
   .pocket .dark-screen {
     grid-area: people;
     align-self: center;
     margin: 0 8px;
+  }
+  .pocket:has(> .dark-screen[data-open]) .people,
+  .people-lost ~ .dark-screen {
+    visibility: hidden;
   }
   .pocket .dark-screen-more {
     display: none;

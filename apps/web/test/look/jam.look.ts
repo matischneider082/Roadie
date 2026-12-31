@@ -301,9 +301,9 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
           return {
             words: strip.querySelector('[role=status]').innerText,
             isWithin: isInside(strip) && isWhole(strip.querySelector('[role=status]')) && isWhole(strip.querySelector('button')),
-            // On its side it stands where the people are, whose list can wait.
-            under: [...document.querySelectorAll('.pocket :is(button:not(.people), canvas, h1, [role=slider])')].filter((e) => {
-              if (!e.getClientRects().length || strip.contains(e)) return false;
+            // On its side it stands where the people are, whose list can wait. Nobody comes to it by the keyboard either.
+            under: [...document.querySelectorAll('.pocket :is(button, canvas, h1, [role=slider])')].filter((e) => {
+              if (!e.checkVisibility({ visibilityProperty: true }) || strip.contains(e)) return false;
               const box = boxOf(e);
               return Math.min(right, box.right) - Math.max(left, box.left) > 0.5 && Math.min(bottom, box.bottom) - Math.max(top, box.top) > 0.5;
             }).map((e) => e.ariaLabel ?? (e.innerText || e.tagName)),
@@ -315,6 +315,7 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
         await page.press('Got it');
         expect(await page.evaluate('Boolean(darkScreen())')).toBe(false);
         expect(await places()).toEqual(at);
+        expect(await page.evaluate('isFree(document.querySelector(".people"))')).toBe(true);
       },
       60_000,
     );
@@ -358,8 +359,9 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       expect(await page.has('main [role=slider][aria-label=Volume]')).toBe(false);
     }, 60_000);
 
-    it('says while the connection is gone who is waited for, and nothing that is untrue', async () => {
-      const host = await onPhone(size);
+    it.each([['', false], [', also where the screen may go dark', true]])('says while the connection is gone who is waited for, and nothing that is untrue%s', async (_, plain) => {
+      const host = await onPhone(size, {}, {}, plain);
+      if (plain) await page.until('darkScreen()', 4000);
       host.reachable = false;
       host.line?.cut();
       await page.until('/Connecting again/.test(document.querySelector(".people-lost")?.innerText)', 5000);
