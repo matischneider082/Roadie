@@ -5,7 +5,8 @@
 //!
 //! An own sound's id is `my-`, its first name, and six digits made from its contents, for example
 //! `my-dusty-tape-3f9a1c`. The digits keep sounds of the same name apart, also those that arrive
-//! inside songs from another computer.
+//! inside songs from another computer. The browser app gives one that was changed in two tabs an id of
+//! `my-` and a random part. Any id is fine that begins with `my-`.
 
 use crate::{
     files, repair,

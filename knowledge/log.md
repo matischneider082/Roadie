@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- Added [a song that changes somewhere else](architecture/crate-graph.md#a-song-that-changes-somewhere-else): how both apps keep every version when another computer or tab changes a song, and when a song may be left.
+- Extended the [song switching and upgrade checks](workflows/verification-and-ci.md) to quick taps on a full disk, songs deleted in another tab and notices.
 - Aligned the developer guide with the [MCP tools and card resources](architecture/ai-and-mcp.md) and clarified which [viewport checks](domains/interface-and-layout.md) the browser uses.
 - Added what a section says before it moves the rest of the song, and how the foot of Arrange keeps the focus, to [Interface Rules and Workspace Layout](domains/interface-and-layout.md).
 

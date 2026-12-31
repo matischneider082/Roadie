@@ -14,9 +14,9 @@ The browser app adapts to laptops, tablets and phones. On a phone, every part of
 
 Once the browser has cached the app, you can play offline while it keeps that data. Recorded instruments download on first use. If a recording is unavailable, Roadie plays a modelled sound. Live sessions and online services need a connection.
 
-When you switch songs, the current browser build waits for unsaved changes, including a song you just made in **Create**. If a save fails, keep the tab open and [export a file copy](arrange-and-mix.md#save-and-share) before trying again. If you start recording or edit the song while it saves, finish your take or edit and choose the other song again.
+Another song opens only when the open one is saved, including a song you just made in **Create**. If the browser has no room left, the open song stays and Roadie says so. Choose [**Save as a file**](arrange-and-mix.md#save-and-share), then open the other song again. If you edit the song while it is being saved, it stays open too. No other song opens while you record, during the count-in or while you practise.
 
-Close older tabs before you edit. In the current source, if another tab has changed or deleted your song, Roadie saves your next edit as a separate copy in **Your songs**. Older tabs can still overwrite changes.
+You can have Roadie open in two tabs. If you change the same song in both, both versions are kept in **Your songs**. A song you deleted in one tab does not come back, but if you go on with it in the other, that version is kept as a new entry. My sounds from both tabs are kept as well: a sound you changed in both is kept twice, and each tab shows the other's sounds after you reload it. Close tabs that have been open since before an update: they can still overwrite changes.
 
 If a song will not open, keep its site data. Use a version of Roadie that can read the song before editing it. Older players can save over an unreadable song when you change sounds. If you have a backup, keep the original and open a copy.
 
