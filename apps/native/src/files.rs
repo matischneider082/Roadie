@@ -2065,18 +2065,33 @@ mod tests {
     fn finished_files_are_kept_when_their_folder_cannot_get_its_name() {
         let dir = Scratch::new("nameless tracks");
         let held = |_: &Path, _: &Path| Err(io::ErrorKind::PermissionDenied.into());
+
+        // Whoever holds them lets go in time.
         let (unfinished, files) = all_made(&dir.0);
-        let asked = std::cell::Cell::new(0);
-        let wait = || {
-            asked.set(asked.get() + 1);
-            true
+        let tries = std::cell::Cell::new(0);
+        let twice_held = |from: &Path, to: &Path| {
+            tries.set(tries.get() + 1);
+            if tries.get() <= 2 {
+                held(from, to)
+            } else {
+                fs::rename(from, to)
+            }
         };
-        let patience = Duration::from_millis(100);
-        let reply = hand_over(unfinished, &files, patience, wait, held);
+        let reply = hand_over(unfinished, &files, FOLDER_PATIENCE, || true, twice_held);
         let Reply::Exported { path, about } = reply else {
             panic!("{reply:?}");
         };
-        assert!(asked.get() > 1, "it tried more than once");
+        assert_eq!(tries.get(), 3);
+        assert!(!about.unwrap().contains("could not be renamed"));
+        assert_eq!(inside(&path).len(), 2);
+        fs::remove_dir_all(path).unwrap();
+
+        // The time is over. How long that is does not matter here, and a busy computer has no say in it.
+        let (unfinished, files) = all_made(&dir.0);
+        let reply = hand_over(unfinished, &files, Duration::ZERO, || true, held);
+        let Reply::Exported { path, about } = reply else {
+            panic!("{reply:?}");
+        };
         assert!(about.unwrap().contains("could not be renamed"));
         assert_eq!(inside(&path).len(), 2);
         // Neither the next export nor the next start takes it for rubbish.
