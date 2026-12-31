@@ -5,8 +5,15 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  clearConfirmedBridgeUrl,
+  confirmBridgeUrl,
   DEFAULT_BRIDGE_URL,
+  isLoopbackBridgeUrl,
+  requestedBridgeUrl,
+  resolveBridgeUrl,
   SignInBridge,
+  validateApprovalUrl,
+  validateExternalUrl,
   type KeyProviderId,
   type KeyVaultProvider,
   type PairStartResult,
@@ -16,7 +23,7 @@ import {
 } from '../../core/ai/signin';
 import { BrowserVault, MIN_PASSPHRASE_LENGTH } from '../../core/ai/vault';
 import { useAi, useStudio, useView } from '../../core/react';
-import { Button, Lamp } from '../controls';
+import { Button, Lamp, Switch } from '../controls';
 import { askPage, ideaCount, wishDraft } from './state';
 
 const PROVIDER_NAMES: Record<SubscriptionProviderId, string> = {
@@ -30,6 +37,38 @@ const VAULT_PROVIDERS: { id: KeyProviderId; label: string; placeholder: string }
   { id: 'openAi', label: 'OpenAI', placeholder: 'sk-…' },
 ];
 
+/** Pure trust-boundary presentation & consent policy used by `SignInPage`. */
+export interface BridgeUiPolicy {
+  readonly bridgeUrl: string;
+  readonly isLocal: boolean;
+  readonly pendingBridge: string | null;
+  readonly pendingIsLocal: boolean;
+  readonly heading: string;
+  readonly pairLabel: string;
+  readonly canUploadKey: boolean;
+  readonly showResetToLocal: boolean;
+}
+
+/** Derive consistent headings, labels, and remote key-upload gating from the active bridge URL. */
+export function bridgeUiPolicy(
+  bridgeUrl: string,
+  pendingBridge: string | null,
+  allowRemoteKeyUpload: boolean,
+): BridgeUiPolicy {
+  const isLocal = isLoopbackBridgeUrl(bridgeUrl);
+  const pending = pendingBridge && pendingBridge !== bridgeUrl ? pendingBridge : null;
+  return {
+    bridgeUrl,
+    isLocal,
+    pendingBridge: pending,
+    pendingIsLocal: pending ? isLoopbackBridgeUrl(pending) : false,
+    heading: isLocal ? "This computer's sign-in bridge" : 'Remote sign-in bridge',
+    pairLabel: isLocal ? 'Pair with this computer' : 'Pair with remote bridge',
+    canUploadKey: isLocal || allowRemoteKeyUpload,
+    showResetToLocal: bridgeUrl !== DEFAULT_BRIDGE_URL,
+  };
+}
+
 /** Subscription sign-in, bridge pairing, and zero-install chat-app fallback page. */
 export function SignInPage() {
   const studio = useStudio();
@@ -37,7 +76,15 @@ export function SignInPage() {
   const currentPatch = useView((v) => v.project.tracks.find((t) => t.id === v.armed)?.patch ?? null);
   const bridgeRef = useRef<SignInBridge | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const refreshSeqRef = useRef(0);
 
+  const [bridgeUrl, setBridgeUrl] = useState<string>(() => resolveBridgeUrl());
+  const [pendingBridge, setPendingBridge] = useState<string | null>(() => {
+    const requested = requestedBridgeUrl();
+    const active = resolveBridgeUrl();
+    return requested && requested !== active ? requested : null;
+  });
+  const [allowRemoteKeyUpload, setAllowRemoteKeyUpload] = useState(false);
   const [bridgeUp, setBridgeUp] = useState<'checking' | 'online' | 'offline'>('checking');
   const [paired, setPaired] = useState(false);
   const [pairing, setPairing] = useState<{ pair: PairStartResult; verifier: string } | null>(null);
@@ -58,6 +105,9 @@ export function SignInPage() {
   const [promptCopied, setPromptCopied] = useState(false);
   const [pasted, setPasted] = useState('');
 
+  const policy = bridgeUiPolicy(bridgeUrl, pendingBridge, allowRemoteKeyUpload);
+  const isLocalBridge = policy.isLocal;
+
   const clearPoll = () => {
     if (pollRef.current) {
       clearInterval(pollRef.current);
@@ -68,12 +118,16 @@ export function SignInPage() {
   const refresh = useCallback(async () => {
     const bridge = bridgeRef.current;
     if (!bridge) return;
+    const seq = ++refreshSeqRef.current;
+    const wasPaired = bridge.paired;
     try {
       await bridge.hello();
+      if (refreshSeqRef.current !== seq) return;
       setBridgeUp('online');
       setPaired(bridge.paired);
       if (bridge.paired) {
         const [res, keys] = await Promise.all([bridge.accounts(), bridge.keys().catch(() => null)]);
+        if (refreshSeqRef.current !== seq) return;
         setAccounts(res.providers);
         setFlows(res.flows);
         if (keys) {
@@ -83,7 +137,8 @@ export function SignInPage() {
         setPaired(true);
       }
     } catch (err) {
-      if (bridge.paired) {
+      if (refreshSeqRef.current !== seq) return;
+      if (wasPaired || bridge.paired) {
         setPaired(false);
         setError(err instanceof Error ? err.message : 'Bridge check failed.');
       } else {
@@ -92,16 +147,54 @@ export function SignInPage() {
     }
   }, []);
 
+  const connectBridge = useCallback(
+    (targetUrl?: string) => {
+      clearPoll();
+      setPairing(null);
+      setPaired(false);
+      setAccounts([]);
+      setFlows([]);
+      setKeyStatus([]);
+      setAllowRemoteKeyUpload(false);
+      setError(null);
+      setNote(null);
+      setBridgeUp('checking');
+      try {
+        const bridge = new SignInBridge(targetUrl ? { baseUrl: targetUrl } : {});
+        bridgeRef.current = bridge;
+        setBridgeUrl(bridge.baseUrl);
+        void refresh();
+      } catch (err) {
+        setBridgeUp('offline');
+        setError(err instanceof Error ? err.message : 'Invalid bridge address.');
+      }
+    },
+    [refresh],
+  );
+
   useEffect(() => {
-    try {
-      bridgeRef.current = new SignInBridge();
-      void refresh();
-    } catch (err) {
-      setBridgeUp('offline');
-      setError(err instanceof Error ? err.message : 'Invalid bridge address.');
-    }
+    connectBridge();
     return () => clearPoll();
-  }, [refresh]);
+  }, [connectBridge]);
+
+  /** Activate a `?bridge=` address only after the player explicitly reviews and confirms it. */
+  const approveRequestedBridge = () => {
+    if (!pendingBridge) return;
+    const confirmed = confirmBridgeUrl(pendingBridge);
+    setPendingBridge(null);
+    if (!confirmed) {
+      setError('Invalid bridge address.');
+      return;
+    }
+    connectBridge(confirmed);
+  };
+
+  /** Return to the default loopback bridge on this computer. */
+  const useLocalDefaultBridge = () => {
+    clearConfirmedBridgeUrl();
+    setPendingBridge(null);
+    connectBridge(DEFAULT_BRIDGE_URL);
+  };
 
   const startPairing = async () => {
     const bridge = bridgeRef.current;
@@ -110,11 +203,14 @@ export function SignInPage() {
     clearPoll();
     try {
       const started = await bridge.startPair('Roadie Web');
-      setPairing(started);
-      window.open(started.pair.approvalUrl, '_blank', 'noopener,noreferrer');
+      const safeApprovalUrl = validateApprovalUrl(started.pair.approvalUrl, bridge.baseUrl);
+      if (!safeApprovalUrl) throw new Error('Bridge returned an unexpected approval URL.');
+      const validated = { ...started, pair: { ...started.pair, approvalUrl: safeApprovalUrl } };
+      setPairing(validated);
+      window.open(safeApprovalUrl, '_blank', 'noopener,noreferrer');
       pollRef.current = setInterval(async () => {
         try {
-          const outcome = await bridge.pollPairFinish(started.pair.pairId, started.verifier);
+          const outcome = await bridge.pollPairFinish(validated.pair.pairId, validated.verifier);
           if (outcome.status === 'approved') {
             clearPoll();
             setPairing(null);
@@ -143,20 +239,26 @@ export function SignInPage() {
     setAccounts([]);
     setFlows([]);
     setKeyStatus([]);
+    setAllowRemoteKeyUpload(false);
     studio.ai.designer?.clearSubscription();
     studio.ai.designer?.clearKeychainApi();
   };
 
-  /** Send a pasted key straight into the OS Keychain and wipe React input state immediately. */
+  /** Send a pasted key to the paired bridge (requiring explicit consent for remote bridges) and wipe input state. */
   const saveKeychainKey = async (provider: KeyProviderId) => {
     const raw = keyDrafts[provider]?.trim() ?? '';
-    if (!raw || !bridgeRef.current) return;
+    const bridge = bridgeRef.current;
+    if (!raw || !bridge) return;
+    if (!bridge.isLoopback && !allowRemoteKeyUpload) {
+      setError(`Confirm that you want to send API keys to remote bridge ${bridge.baseUrl} first.`);
+      return;
+    }
     setError(null);
     setNote(null);
     setKeyBusy(provider);
     setKeyDrafts((prev) => ({ ...prev, [provider]: '' }));
     try {
-      const result = await bridgeRef.current.saveKey(provider, raw, true);
+      const result = await bridge.saveKey(provider, raw, true, { allowRemoteKeyUpload });
       if (result.error) setError(result.error);
       else if (result.say) setNote(result.say);
       await refresh();
@@ -343,9 +445,9 @@ export function SignInPage() {
       )}
       {note && <p className="hint">{note}</p>}
 
-      <section className="signin-section" aria-label="Local subscription bridge">
+      <section className="signin-section" aria-label={isLocalBridge ? 'Local subscription bridge' : 'Remote subscription bridge'}>
         <div className="signin-row-head">
-          <h3>This computer&apos;s sign-in bridge</h3>
+          <h3>{policy.heading}</h3>
           <span className="signin-badge">
             <Lamp on={bridgeUp === 'online' && paired} />
             {bridgeUp === 'checking'
@@ -358,11 +460,54 @@ export function SignInPage() {
           </span>
         </div>
 
+        <p className="hint">
+          {isLocalBridge ? (
+            <>
+              Bridge address: <code>{bridgeUrl}</code> (this computer).
+            </>
+          ) : (
+            <>
+              Remote bridge address: <code>{bridgeUrl}</code> — <strong>not this computer</strong>. Prompts and
+              sign-in requests go to this server.
+            </>
+          )}
+        </p>
+
+        {policy.pendingBridge && (
+          <div className="signin-sas-card" role="region" aria-label="Confirm bridge address from link">
+            <span className="signin-kicker">
+              {policy.pendingIsLocal
+                ? 'Local bridge port requested by link'
+                : 'Remote bridge requested by link'}
+            </span>
+            <p className="hint">
+              This link asked to use <code>{policy.pendingBridge}</code>.
+              {policy.pendingIsLocal
+                ? ' Confirm to switch to that local port on this computer.'
+                : ' That server is not this computer. Only continue if you control and trust it.'}
+            </p>
+            <div className="ask-row">
+              <Button variant="answer" onClick={approveRequestedBridge}>
+                Use {policy.pendingBridge}
+              </Button>
+              <Button onClick={() => setPendingBridge(null)}>Ignore</Button>
+            </div>
+          </div>
+        )}
+
         {bridgeUp === 'offline' && (
           <p className="hint">
-            Turn on <strong>Allow browser sign-in bridge</strong> in Roadie Desktop (Sign in), or run{' '}
-            <code>roadie --signin-bridge</code>, then tap Check again. Default address:{' '}
-            <code>{bridgeRef.current?.baseUrl ?? DEFAULT_BRIDGE_URL}</code>
+            {isLocalBridge ? (
+              <>
+                Turn on <strong>Allow browser sign-in bridge</strong> in Roadie Desktop (Sign in), or run{' '}
+                <code>roadie --signin-bridge</code>, then tap Check again.
+              </>
+            ) : (
+              <>
+                Could not reach <code>{bridgeUrl}</code>. Check that the server is running or switch back to the local
+                default (<code>{DEFAULT_BRIDGE_URL}</code>).
+              </>
+            )}
           </p>
         )}
 
@@ -373,7 +518,10 @@ export function SignInPage() {
             <div className="ask-row">
               <Button
                 variant="answer"
-                onClick={() => window.open(pairing.pair.approvalUrl, '_blank', 'noopener,noreferrer')}
+                onClick={() => {
+                  const safeUrl = validateApprovalUrl(pairing.pair.approvalUrl, bridgeUrl);
+                  if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
+                }}
               >
                 Open approval card
               </Button>
@@ -392,7 +540,7 @@ export function SignInPage() {
         <div className="ask-row">
           {bridgeUp === 'online' && !paired && !pairing && (
             <Button variant="answer" onClick={() => void startPairing()}>
-              Pair with this computer
+              {policy.pairLabel}
             </Button>
           )}
           {paired && (
@@ -404,6 +552,9 @@ export function SignInPage() {
           {bridgeUp !== 'online' && (
             <Button onClick={() => void refresh()}>Check again</Button>
           )}
+          {policy.showResetToLocal && (
+            <Button onClick={useLocalDefaultBridge}>Use local default</Button>
+          )}
         </div>
       </section>
 
@@ -414,6 +565,11 @@ export function SignInPage() {
             {accounts.map((acct) => {
               const flow = flows.find((f) => f.provider === acct.provider)?.state;
               const active = designer?.subscription?.provider === acct.provider;
+              const safeFlowUrl =
+                flow?.kind === 'waiting' && flow.url
+                  ? validateExternalUrl(flow.url, { allowLoopbackHttp: true })
+                  : null;
+              const safeInstallUrl = acct.installUrl ? validateExternalUrl(acct.installUrl) : null;
               return (
                 <article key={acct.provider} className="signin-card">
                   <div className="signin-row-head">
@@ -437,10 +593,10 @@ export function SignInPage() {
                         </div>
                       )}
                       <div className="ask-row">
-                        {flow.url && (
+                        {safeFlowUrl && (
                           <Button
                             variant="answer"
-                            onClick={() => window.open(flow.url!, '_blank', 'noopener,noreferrer')}
+                            onClick={() => window.open(safeFlowUrl, '_blank', 'noopener,noreferrer')}
                           >
                             Open sign-in link
                           </Button>
@@ -452,8 +608,8 @@ export function SignInPage() {
 
                   {flow?.kind !== 'waiting' && (
                     <div className="ask-row">
-                      {!acct.installed && (
-                        <Button onClick={() => window.open(acct.installUrl, '_blank', 'noopener,noreferrer')}>
+                      {!acct.installed && safeInstallUrl && (
+                        <Button onClick={() => window.open(safeInstallUrl, '_blank', 'noopener,noreferrer')}>
                           Install
                         </Button>
                       )}
@@ -491,21 +647,46 @@ export function SignInPage() {
           <h3>API Key Vault (Claude &amp; OpenAI)</h3>
           <span className="signin-badge">
             <Lamp on={paired ? keyStatus.some((k) => k.stored) : vaultUnlocked} />
-            {paired ? keyStore : vaultUnlocked ? 'Unlocked' : vaultSaved ? 'Encrypted' : 'Standalone'}
+            {paired
+              ? isLocalBridge
+                ? keyStore
+                : 'Remote bridge'
+              : vaultUnlocked
+                ? 'Unlocked'
+                : vaultSaved
+                  ? 'Encrypted'
+                  : 'Standalone'}
           </span>
         </div>
 
         {paired ? (
           <>
-            <p className="hint">
-              Keys go straight into <strong>{keyStore}</strong> on this computer. Raw keys are never sent back to this page.
-            </p>
+            {isLocalBridge ? (
+              <p className="hint">
+                Keys go straight into <strong>{keyStore}</strong> on this computer (<code>{bridgeUrl}</code>). Raw
+                keys are never sent back to this page.
+              </p>
+            ) : (
+              <>
+                <p className="ask-trouble" role="alert">
+                  Paired with remote bridge <code>{bridgeUrl}</code>, not this computer (bridge reports store:{' '}
+                  <strong>{keyStore}</strong>). Any key saved here is sent to that remote server.
+                </p>
+                <Switch
+                  label={`Allow sending API keys to ${bridgeUrl}`}
+                  detail="Off by default. Leave off unless you control this remote bridge; otherwise use your local desktop bridge or the standalone encrypted browser vault."
+                  on={allowRemoteKeyUpload}
+                  onChange={setAllowRemoteKeyUpload}
+                />
+              </>
+            )}
             <div className="signin-cards">
               {VAULT_PROVIDERS.map(({ id, label, placeholder }) => {
                 const stored = keyStatus.find((k) => k.id === id)?.stored ?? false;
                 const active = designer?.keychainApi?.provider === id;
                 const draft = keyDrafts[id] ?? '';
                 const busy = keyBusy === id;
+                const canUploadKey = policy.canUploadKey;
                 return (
                   <article key={id} className="signin-card">
                     <div className="signin-row-head">
@@ -527,7 +708,7 @@ export function SignInPage() {
                     <div className="ask-row">
                       <Button
                         variant="answer"
-                        disabled={!draft.trim() || busy}
+                        disabled={!draft.trim() || busy || !canUploadKey}
                         onClick={() => void saveKeychainKey(id)}
                       >
                         Save &amp; test
@@ -539,7 +720,7 @@ export function SignInPage() {
                           </Button>
                           {!active ? (
                             <Button variant="answer" disabled={busy} onClick={() => useKeychainProvider(id)}>
-                              Use via Keychain
+                              {isLocalBridge ? 'Use via Keychain' : 'Use via remote bridge'}
                             </Button>
                           ) : (
                             <Button variant="answer" onClick={() => askPage.set('ask')}>
