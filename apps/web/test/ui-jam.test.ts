@@ -7,10 +7,11 @@ import { byName, MUTED } from '../src/core/jam/words';
 import { Timeline } from '../src/ui/arrange/timeline';
 import { xOf } from '../src/ui/arrange/axis';
 import { TOP_H } from '../src/ui/arrange/drawTimeline';
-import { commandFor } from '../src/ui/frame/shortcuts';
+import { commandFor, SHORTCUTS } from '../src/ui/frame/shortcuts';
 import { sheet, toggleTuner } from '../src/ui/frame/state';
 import { PLAY_HERE } from '../src/ui/jam/links';
 import { doorWords, isNo, turnedAwayUntil, waitedFor } from '../src/ui/jam/doorWords';
+import { keysFor } from '../src/ui/jam/keys';
 import { connection, news, ownRights, ownRightsInFull, shortState, timing, whoIsHere } from '../src/ui/jam/peopleWords';
 import { roomFor } from '../src/ui/jam/room';
 import { withSound, type Sounds } from '../src/ui/jam/soundsBefore';
@@ -166,6 +167,33 @@ describe('a guest on a plain address', () => {
     vi.stubGlobal('isSecureContext', false);
     expect([isWithoutInputs(jam), isWithoutInputs(null)]).toEqual([true, false]);
     expect([isSilent(jam), isSilent({ ...jam, sound: 'here' }), isSilent(null)]).toEqual([true, false, false]);
+  });
+});
+
+/** The list in the songs sheet is only for one's own songs. */
+describe('the keys that a guest is told about', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const keys = (me: Partial<JamPlayer>, everyoneTransport = false, sound: Jam['sound'] = 'here') =>
+    keysFor({ me: { ...ana, ...me }, settings: { ...settings, everyoneTransport }, sound }).map(([key]) => key);
+  const OWN = ['K', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'N'];
+
+  it('are those that somebody may use', () => {
+    vi.stubGlobal('isSecureContext', true);
+    expect(keys({})).toEqual(OWN);
+    // To be quiet for a while takes nothing away from what they may do.
+    expect(keys({ muted: true })).toEqual(OWN);
+    expect(keys({}, true)).toEqual(['Space', 'Enter or ,', ...OWN]);
+    expect(keys({ rights: 'change' })).toEqual(['C', 'K', 'Ctrl + Z', 'Ctrl + Shift + Z', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'N']);
+    expect(keys({ rights: 'listen' })).toEqual(['K', '1, 2, 3', 'Up, Down']);
+  });
+  it('leave out only what belongs to the computer of the host, for somebody who may do everything', () => {
+    vi.stubGlobal('isSecureContext', true);
+    const all = SHORTCUTS.map(([key]) => key).filter((key) => !['Shift + R', 'S', 'Ctrl + S'].includes(key));
+    expect(keys({ rights: 'change' }, true)).toEqual(all);
+  });
+  it('leave out the click and the tuner on a plain link, where neither can be had', () => {
+    vi.stubGlobal('isSecureContext', false);
+    expect(keys({}, false, 'atTheHost')).toEqual(['1, 2, 3', '1 to 6', 'Up, Down', 'N']);
   });
 });
 

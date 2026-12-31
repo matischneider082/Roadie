@@ -195,8 +195,9 @@ p.people-news {
 .people-list li:not(:last-child) {
   box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--hair) 44%, transparent);
 }
+/* Where there is little room the words about the connection take a second line, rather than cut the name off. */
 .people-list .person-text {
-  flex: 1;
+  flex: 1 1 auto;
 }
 .people-list b {
   display: flex;
@@ -211,7 +212,7 @@ p.people-news {
   font-style: normal;
 }
 .person-link {
-  flex: 0 1 auto;
+  flex: 0 99 auto;
   max-width: 190px;
   color: var(--quiet);
   font: 400 16px/1.3 var(--read);
@@ -223,6 +224,34 @@ p.people-news {
 }
 .people-list p + p {
   color: var(--quiet);
+}
+/* The words, not what can be touched round them, stand in line with the rest. */
+.people-list .people-help {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 18px calc(-1 * var(--pad)) -10px;
+}
+.people-list h2 {
+  margin: 4px 0 10px;
+  font: var(--type-heading);
+}
+.people-list dl {
+  margin: 0;
+}
+.people-list dl div {
+  display: flex;
+  gap: 14px;
+  padding: 5px 0;
+}
+.people-list dt {
+  flex: 0 0 150px;
+  font: var(--type-dense);
+  line-height: 1.4;
+}
+.people-list dd {
+  margin: 0;
+  color: var(--quiet);
+  font: 400 17px/1.4 var(--read);
 }
 
 /* ---------------------------------------------------------------- on a phone */
@@ -344,6 +373,14 @@ p.people-news {
 .pocket .count {
   font-size: min((100cqh - 16px) / 0.7, 90cqw);
 }
+/* On top of what the song does, where nothing is pressed. It comes when somebody already plays, so it moves nothing. */
+.pocket .dark-screen {
+  z-index: 2;
+  grid-area: now;
+  align-self: end;
+  margin: 0 8px 4px;
+  border-radius: var(--radius);
+}
 
 /* The way back to a sound. Its place is kept, so that nothing moves when it comes and goes. */
 .pocket-back {
@@ -462,9 +499,10 @@ p.people-news {
   top: calc(68px + var(--safe-top));
 }
 /* On its side: what the song does and who is there in one line, and the sound in the line over the neck. */
-@media (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 480px) {
   .pocket {
     --back: var(--tap);
+    --bar: var(--tap-large);
     grid-template:
       'now transport people leave' 64px
       'surface surface surface surface' minmax(0, 1fr) / auto auto minmax(0, 1fr) auto;
@@ -499,6 +537,15 @@ p.people-news {
   .now-song span:first-child {
     display: none;
   }
+  /* The list of the people can wait until it has been read. */
+  .pocket .dark-screen {
+    grid-area: people;
+    align-self: center;
+    margin: 0 8px;
+  }
+  .pocket .dark-screen-more {
+    display: none;
+  }
   .pocket .record-overlay {
     grid-area: surface;
     background: color-mix(in srgb, var(--low) 66%, transparent);
@@ -528,10 +575,6 @@ p.people-news {
     min-height: var(--bar);
     font-size: clamp(17px, (100cqw - 24px) / (var(--letters) * 0.53), 24px);
   }
-  .pocket-sound .icon-button {
-    min-width: 56px;
-    min-height: var(--bar);
-  }
   .pocket .listening {
     grid-area: surface;
   }
@@ -550,9 +593,17 @@ p.people-news {
     font-size: 15px;
   }
 }
-@media (orientation: landscape) and (max-width: 639px) {
+@media (orientation: landscape) and (min-width: 480px) and (max-width: 639px) {
   .pocket-sound {
     margin-right: 104px;
+  }
+}
+
+/* A window that is lower than it is wide because everything in it is four times as large: one thing under the other. */
+@media (orientation: landscape) and (max-width: 479px) {
+  .pocket {
+    grid-template-rows: 64px 120px minmax(var(--tap), auto) 64px 240px;
+    overflow-y: auto;
   }
 }
 

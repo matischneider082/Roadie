@@ -19,6 +19,7 @@ const SMALL: Size = [1180, 720];
 const DESK: Size = [1536, 864];
 const SIZES: [string, Size][] = [...PHONES, ['a tablet', TABLET], ['a small window', SMALL], ['a desk', DESK]];
 
+const ABOUT_SESSIONS = 'https://getroadie.cloud/guide/live-sessions/';
 const SETTINGS: JamSettings = { rights: 'play', everyoneTransport: false, timing: 'auto' };
 
 /** In the page. `isInside`: it is whole within the window. `isFree`: and nothing that a finger would hit lies over its middle. */
@@ -39,7 +40,15 @@ const HELP = `
     && e.scrollHeight <= e.clientHeight + Math.max(2, 0.1 * parseFloat(getComputedStyle(e).fontSize));
   window.cutShort = (selector) => [...document.querySelectorAll(selector)].filter((e) => !isWhole(e))
     .map((e) => [e.innerText, isInside(e), isFree(e), e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight].join(' | '));
+  // Help at the foot of the list of people, once it has been scrolled there.
+  window.helpOf = (words) => {
+    const help = [...document.querySelectorAll('.people-list :is(a, button)')].find((e) => e.innerText.trim() === words);
+    if (!help) return null;
+    help.scrollIntoView({ block: 'nearest' });
+    return { to: help.href, tab: help.target, large: help.offsetHeight >= 48, free: isWhole(help) };
+  };
   window.boxOf = (e) => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { left, top, right, bottom }; };
+  window.darkScreen = () => document.querySelector('.dark-screen[data-open]');
   window.announced = () => [...document.querySelectorAll('main [role=status]')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim()).filter(Boolean);
   window.said = (words) => [...document.querySelectorAll('[role=status]')].some((e) => e.innerText.replace(/\\s+/g, ' ').includes(words));
   window.button = (words) => [...document.querySelectorAll('button')]
@@ -191,6 +200,29 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       expect(cut).toBe(0);
     }, 60_000);
 
+    it('has a list of people in which every name, sound and connection can be read', async () => {
+      const host = await onPhone(size);
+      people(host, CROWD);
+      await page.until('/^8 people/.test(document.querySelector(".people")?.ariaLabel)', 5000);
+      await page.tap('.people');
+      await page.until('document.querySelector(".people-list")', 5000);
+      const cut = await page.evaluate(`[...document.querySelectorAll('.people-list :is(b > span, small, .person-link)')].filter((e) => {
+        e.scrollIntoView({ block: 'nearest' });
+        return e.innerText && !isWhole(e);
+      }).map((e) => e.innerText)`);
+      expect(cut).toEqual([]);
+    }, 60_000);
+
+    it('leads from the list of people to the guide, and not to keys that a phone does not have', async () => {
+      const host = await onPhone(size);
+      people(host, CROWD);
+      await page.until('/^8 people/.test(document.querySelector(".people")?.ariaLabel)', 5000);
+      await page.tap('.people');
+      await page.until('document.querySelector(".people-list")', 5000);
+      expect(await page.evaluate('helpOf("How sessions work")')).toEqual({ to: ABOUT_SESSIONS, tab: '_blank', large: true, free: true });
+      expect(await page.evaluate('helpOf("Keyboard shortcuts")')).toBe(null);
+    }, 60_000);
+
     it('opens the list of sounds with a tap on the name', async () => {
       const host = await onPhone(size);
       await page.press('Molasses Bass');
@@ -225,6 +257,16 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       await page.until('!button("Back to Molasses Bass")', 5000);
     }, 60_000);
 
+    it('has arrows beside the sound that are found without looking', async () => {
+      await onPhone(size);
+      const sizes = await page.evaluate<number[]>(`['Previous sound', 'Next sound'].flatMap((words) => {
+        const { width, height } = button(words).getBoundingClientRect();
+        return [width, height];
+      })`);
+      expect(Math.min(...sizes)).toBeGreaterThanOrEqual(64);
+      expect(await page.evaluate('cutShort(".pocket-sound h1 .button-label")')).toEqual([]);
+    }, 60_000);
+
     it('says whether the MIDI controller has been found, and opens its settings', async () => {
       await onPhone(size);
       // No browser of these tests has one, and it is refused.
@@ -243,6 +285,39 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       await onPhone(size, {}, {}, true);
       expect(await page.evaluate(`Boolean(document.querySelector('main [aria-label$="MIDI settings."]'))`)).toBe(false);
     }, 60_000);
+
+    it.each<[string, Partial<JamPlayer>]>([['who plays', {}], ['who listens', { rights: 'listen', track: null }]])(
+      'says to somebody %s that the screen may go dark, on nothing that they press, and moves nothing',
+      async (_, me) => {
+        await onPhone(size, me, {}, true);
+        await page.until('darkScreen()', 4000);
+        const places = () => page.evaluate<unknown[]>(`[...document.querySelectorAll('.pocket :is(button, canvas, h1, p, [role=slider])')]
+          .filter((e) => e.getClientRects().length && !e.closest('.dark-screen'))
+          .map((e) => ({ what: e.ariaLabel ?? (e.innerText || e.tagName), ...boxOf(e) }))`);
+        const at = await places();
+        const { words, isWithin, under } = await page.evaluate<{ words: string; isWithin: boolean; under: string[] }>(`(() => {
+          const strip = darkScreen();
+          const { left, top, right, bottom } = boxOf(strip);
+          return {
+            words: strip.querySelector('[role=status]').innerText,
+            isWithin: isInside(strip) && isWhole(strip.querySelector('[role=status]')) && isWhole(strip.querySelector('button')),
+            // On its side it stands where the people are, whose list can wait.
+            under: [...document.querySelectorAll('.pocket :is(button:not(.people), canvas, h1, [role=slider])')].filter((e) => {
+              if (!e.getClientRects().length || strip.contains(e)) return false;
+              const box = boxOf(e);
+              return Math.min(right, box.right) - Math.max(left, box.left) > 0.5 && Math.min(bottom, box.bottom) - Math.max(top, box.top) > 0.5;
+            }).map((e) => e.ariaLabel ?? (e.innerText || e.tagName)),
+          };
+        })()`);
+        expect(words).toContain('This screen may go dark during a song.');
+        expect(isWithin).toBe(true);
+        expect(under).toEqual([]);
+        await page.press('Got it');
+        expect(await page.evaluate('Boolean(darkScreen())')).toBe(false);
+        expect(await places()).toEqual(at);
+      },
+      60_000,
+    );
 
     it('has the whole numbers of the frets', async () => {
       await onPhone(size);
@@ -310,6 +385,36 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       expect(long.letters).toMatch(/^MM/);
       expect(long.letters.length + Number(long.more)).toBe(8);
       expect(long.cut).toBe(0);
+    }, 60_000);
+
+    it('leads from the list of people to the guide and to the keys that work for this guest', async () => {
+      const host = new PretendHost();
+      page = await look.guest({ host, size });
+      await page.evaluate(HELP);
+      people(host, CROWD);
+      await page.until('/^8 people/.test(document.querySelector(".people")?.ariaLabel)', 5000);
+      await page.tap('.people');
+      await page.until('document.querySelector(".people-list")', 5000);
+      expect(await page.evaluate('helpOf("How sessions work")')).toEqual({ to: ABOUT_SESSIONS, tab: '_blank', large: true, free: true });
+      expect(await page.evaluate('helpOf("Keyboard shortcuts")')).toMatchObject({ large: true, free: true });
+      await page.press('Keyboard shortcuts');
+      await page.until('document.querySelector("[role=dialog][aria-label=\\"Keyboard shortcuts\\"]")', 5000);
+      // One panel at a time, whole, and it has the focus.
+      const { panels, inside, focused, keys, does } = await page.evaluate<{ panels: number; inside: boolean; focused: boolean; keys: string[]; does: string[] }>(`(() => {
+        const [panel, ...others] = document.querySelectorAll('.popover');
+        return {
+          panels: 1 + others.length, inside: isInside(panel) && panel.scrollHeight <= panel.clientHeight, focused: panel.contains(document.activeElement),
+          keys: [...panel.querySelectorAll('dt')].map((e) => e.innerText), does: [...panel.querySelectorAll('dd')].map((e) => e.innerText),
+        };
+      })()`);
+      expect({ panels, inside, focused }).toEqual({ panels: 1, inside: true, focused: true });
+      expect(keys).toEqual(['K', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'N']);
+      expect(does.at(-1)).toBe('Letters play notes, on or off');
+      expect(await page.evaluate('cutShort(".popover :is(dt, dd)")')).toEqual([]);
+      // Escape leads back to the line of people.
+      await page.key('Escape');
+      await page.until('!document.querySelector(".popover")', 5000);
+      expect(await page.evaluate('document.activeElement === document.querySelector(".people")')).toBe(true);
     }, 60_000);
 
     it('can be read to its end what a lost connection means', async () => {
@@ -786,4 +891,50 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
     for (const { left, right } of [amp, words]) expect(Math.abs((left + right) / 2 - 410)).toBeLessThan(24);
     expect(Math.abs((amp.top + words.bottom) / 2 - 590)).toBeLessThan(200);
   }, 60_000);
+
+  it('says to a listener on a tablet, under the words, that the screen may go dark', async () => {
+    const host = new PretendHost();
+    host.me = { ...host.me, rights: 'listen' };
+    page = await look.guest({ host, plain: true, size: [820, 1180] });
+    await page.evaluate(HELP);
+    await page.until('darkScreen()', 4000);
+    const { words, strip } = await page.evaluate<Record<'words' | 'strip', { left: number; top: number; right: number }>>(
+      `({ words: boxOf(document.querySelector('.listening p')), strip: boxOf(darkScreen()) })`,
+    );
+    expect(strip.top).toBeGreaterThan(words.top);
+    expect(Math.abs((strip.left + strip.right) / 2 - 410)).toBeLessThan(24);
+    expect(await page.evaluate('isInside(darkScreen())')).toBe(true);
+    await page.press('Got it');
+    expect(await page.evaluate('Boolean(darkScreen())')).toBe(false);
+  }, 60_000);
+
+  // What is left of 1280 x 1024 and of 1536 x 864 at 400 per cent.
+  describe.each<[string, Size]>([['320 x 256', [320, 256]], ['384 x 216', [384, 216]]])('at %s', (_, size) => {
+    it.each<[string, Partial<JamPlayer>]>([['who plays', {}], ['who listens', { rights: 'listen', track: null }]])(
+      'has nothing on top of anything else for somebody %s, and everything within reach',
+      async (_, me) => {
+        await onPhone(size, me);
+        const { over, hidden } = await page.evaluate<{ over: string[]; hidden: string[] }>(`(() => {
+          const things = [...document.querySelectorAll('.pocket :is(button, [role=radio], [role=timer], h1, .now-state, .now-song, .listening p)')]
+            .filter((e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible');
+          const words = (e) => e.ariaLabel ?? (e.innerText || e.tagName);
+          const over = things.flatMap((a, i) => things.slice(i + 1).filter((b) => {
+            if (a.contains(b) || b.contains(a)) return false;
+            const [p, q] = [boxOf(a), boxOf(b)];
+            return Math.max(p.left - q.right, q.left - p.right, p.top - q.bottom, q.top - p.bottom) < -1;
+          }).map((b) => words(a) + ' and ' + words(b)));
+          const hidden = things.filter((e) => e.matches('button, [role=radio]')).filter((e) => {
+            e.scrollIntoView({ block: 'center' });
+            return !isFree(e);
+          }).map(words);
+          return { over, hidden };
+        })()`);
+        expect(over).toEqual([]);
+        expect(hidden).toEqual([]);
+        // The letters of the strings need room of their own, too.
+        if (!me.rights) expect(await page.evaluate(`document.querySelector('.surface canvas').clientHeight`)).toBeGreaterThanOrEqual(120);
+      },
+      60_000,
+    );
+  });
 });

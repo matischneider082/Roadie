@@ -9,3 +9,5 @@ export const GET_APP = `${HOME}guide/get-roadie/`;
 export const PLAY_HERE = import.meta.env.VITE_STUDIO_SYNC === '1' && typeof location !== 'undefined' && location.protocol === 'https:'
   ? location.origin + '/'
   : HOME + 'play/';
+/** What guests want to know about a live session. */
+export const ABOUT_SESSIONS = `${HOME}guide/live-sessions/`;

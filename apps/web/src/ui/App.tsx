@@ -24,6 +24,7 @@ import { useJam, useStudio, useView } from '../core/react';
 import { PRESET_FRAGMENT } from '../core/presetShare';
 import { PedalNotice } from './board/PedalNotice';
 import { playShows } from './board/pedals';
+import { DarkScreen } from './controller/DarkScreen';
 import { CreateNav } from './create/CreateNav';
 import { useExtra } from './extras/extras';
 import { Fetched } from './Fetched';
@@ -136,7 +137,7 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
       <div className="view-main">
         {/* Everything drawn on a canvas is drawn anew in another look. */}
         <Boundary key={graphite ? 'graphite' : 'slate'} resetKey={view}>
-          {view === 'play' && (jam?.rights === 'listen' ? <Listening jam={jam} /> : <PlayView />)}
+          {view === 'play' && (jam?.rights === 'listen' ? <Listening jam={jam}><DarkScreen /></Listening> : <PlayView />)}
           {view === 'create' && <Fetched part={create} name="Create">{(Create) => <Create />}</Fetched>}
           {view === 'arrange' && <Fetched part={arrange} name="Arrange">{(Arrange) => <Arrange />}</Fetched>}
           {view === 'mix' && <Fetched part={mix} name="Mix">{(Mix) => <Mix />}</Fetched>}

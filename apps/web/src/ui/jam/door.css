@@ -318,6 +318,11 @@ a.door-way {
 .listening .door-amp {
   margin-top: 12px;
 }
+.listening .dark-screen[data-open] {
+  margin-top: 20px;
+  border-radius: var(--radius);
+  text-align: left;
+}
 /* Nothing stands below it, so it has the middle of the page. */
 @media (min-width: 800px) and (min-height: 560px) and (orientation: portrait) {
   .listening .door-page {

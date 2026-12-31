@@ -1,5 +1,6 @@
 import { isSilent, isWithoutInputs, type Jam } from '../../core/jam';
 import { useLink, useView } from '../../core/react';
+import { DarkScreen } from '../controller/DarkScreen';
 import { Button, Lamp } from '../controls';
 import { Boundary } from '../frame/Boundary';
 import { guitarStatus } from '../frame/guitarStatus';
@@ -51,6 +52,7 @@ export function Pocket({ jam }: { jam: Jam }) {
           </>
         )}
         <RecordOverlay overNeck={false} />
+        <DarkScreen />
       </main>
       <Notice beside={open} />
       {open === 'guitar' && (

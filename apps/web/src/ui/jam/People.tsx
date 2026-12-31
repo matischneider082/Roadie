@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isSilent, type Jam, type JamPlayer } from '../../core/jam';
 import { useView } from '../../core/react';
-import { Popover } from '../controls';
+import { Button, Popover } from '../controls';
 import { useStatus } from '../frame/useStatus';
 import { useIsPhone } from '../mobile/viewport';
 import './jam.css';
+import { keysFor } from './keys';
+import { ABOUT_SESSIONS } from './links';
 import { connection, detailOf, inOrder, news, ownRights, ownRightsInFull, timing, waitingFor, whoIsHere } from './peopleWords';
 import { PlayerDot } from './PlayerDot';
 import { roomFor, type Room } from './room';
@@ -59,21 +61,22 @@ function ConnectingAgain({ jam }: { jam: Jam }) {
  */
 function Line({ jam }: { jam: Jam }) {
   const isPhone = useIsPhone();
-  const [isOpen, setOpen] = useState(false);
+  const [shown, setShown] = useState<'people' | 'keys' | null>(null);
+  const close = () => setShown(null);
   const button = useRef<HTMLButtonElement>(null);
   const people = inOrder(jam).map((player) => ({
     player,
     own: player.id === jam.me?.id,
     detail: player.id === jam.me?.id ? ownRights(jam, isPhone) : detailOf(player),
   }));
-  const { named, shown } = useRoom(button, people.map(({ player, detail }) => `${player.id} ${player.name} ${detail}`).join());
+  const { named, shown: fitting } = useRoom(button, people.map(({ player, detail }) => `${player.id} ${player.name} ${detail}`).join());
   const line = people.map(({ player, own, detail }, i) => (
-    <Person key={player.id} player={player} detail={detail} own={own} words={i < named} hidden={i >= shown} />
+    <Person key={player.id} player={player} detail={detail} own={own} words={i < named} hidden={i >= fitting} />
   ));
-  if (shown < people.length) {
-    line.splice(shown, 0, (
+  if (fitting < people.length) {
+    line.splice(fitting, 0, (
       <span key="more" className="people-more">
-        +{people.length - shown}
+        +{people.length - fitting}
       </span>
     ));
   }
@@ -84,15 +87,24 @@ function Line({ jam }: { jam: Jam }) {
         type="button"
         className="people"
         aria-haspopup="dialog"
-        aria-expanded={isOpen}
+        aria-expanded={shown !== null}
         aria-label={whoIsHere(jam, isPhone)}
-        onClick={() => setOpen(!isOpen)}
+        onClick={() => setShown(shown ? null : 'people')}
       >
         {line}
       </button>
-      {isOpen && (
-        <Popover anchor={button} label="People in this session" className="people-list" onClose={() => setOpen(false)}>
+      {shown === 'people' && (
+        <Popover anchor={button} label="People in this session" className="people-list" onClose={close}>
           <PeopleList jam={jam} />
+          <p className="people-help">
+            {!isPhone && <Button onClick={() => setShown('keys')}>Keyboard shortcuts</Button>}
+            <a className="button" href={ABOUT_SESSIONS} target="_blank" rel="noopener noreferrer">How sessions work</a>
+          </p>
+        </Popover>
+      )}
+      {shown === 'keys' && (
+        <Popover anchor={button} label="Keyboard shortcuts" className="people-list" onClose={close}>
+          <Keys jam={jam} />
         </Popover>
       )}
     </>
@@ -174,6 +186,22 @@ function PeopleList({ jam }: { jam: Jam }) {
       <p>{ownRightsInFull(jam, isPhone)}</p>
       <p>{timing(jam)}</p>
       {!isPhone && !isSilent(jam) && <p>Volume, Main and Click change only what you hear yourself.</p>}
+    </>
+  );
+}
+
+function Keys({ jam }: { jam: Jam }) {
+  return (
+    <>
+      <h2>Keyboard shortcuts</h2>
+      <dl>
+        {keysFor(jam).map(([keys, does]) => (
+          <div key={keys}>
+            <dt>{keys}</dt>
+            <dd>{does}</dd>
+          </div>
+        ))}
+      </dl>
     </>
   );
 }
