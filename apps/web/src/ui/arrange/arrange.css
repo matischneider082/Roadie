@@ -36,6 +36,98 @@
   margin-left: 2px;
 }
 
+/* ---------------------------------------------------------------- the names of the sections */
+/* One line of words, whatever the size of the window. Too many of them scroll sideways. */
+.section-row {
+  flex: none;
+  height: 48px;
+  margin: 0;
+  padding: 0 calc(var(--margin) - var(--pad)) 0 calc(var(--side) - var(--pad));
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  /* A word that is brought into sight shows some of the next one as well. */
+  scroll-padding-inline: 48px;
+  mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+}
+.section-row span {
+  max-width: 220px;
+  overflow: hidden;
+  /* Room for the tail of a g. */
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
+
+.section-panel {
+  width: 360px;
+  padding: 20px 20px 12px;
+}
+.section-panel h3 {
+  margin: 0 0 8px;
+  font: var(--type-heading);
+}
+.section-names {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 0 12px;
+}
+.section-own {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+.section-own > .field {
+  flex: 1;
+  min-width: 0;
+}
+.section-start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  font: var(--type-control);
+}
+.section-panel .section-deed {
+  margin-top: 8px;
+}
+.section-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.section-end > .section-deed {
+  flex: 1;
+  min-width: 0;
+}
+/*
+ * On a phone on its side both halves stand beside each other, or one would have to scroll to the end of it. A window
+ * that is low and narrow has no room for that, and there it scrolls.
+ */
+@media (max-height: 559px) and (min-width: 560px) {
+  .section-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 28px;
+    width: 640px;
+    padding-bottom: 20px;
+  }
+  .section-panel > :is(h3, .section-names) {
+    grid-column: 1;
+  }
+  .section-panel > .section-names {
+    grid-row: 2 / span 3;
+    align-content: start;
+  }
+  .section-panel > :not(h3, .section-names) {
+    grid-column: 2;
+  }
+  .section-panel > .section-own {
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+}
+
 /* ---------------------------------------------------------------- track headers */
 .track-column {
   position: relative;
@@ -281,6 +373,10 @@
   overflow: hidden;
   touch-action: none;
 }
+/* Its ring would lie outside, where nothing of it is seen. */
+:root[data-keyboard] .lanes:focus-visible {
+  outline-offset: -2px;
+}
 .lanes canvas {
   position: absolute;
   inset: 0 auto auto 0;
@@ -362,6 +458,15 @@
 .arrange-bar > :first-child:not(.add-buttons, .editor-shown) {
   margin-left: var(--side);
 }
+/* Only heard. */
+.arrange-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .arrange-hint {
   margin: 0;
   color: var(--quiet);
@@ -380,6 +485,87 @@
   flex: 0 1 170px;
   min-width: 80px;
   margin: 0 12px 0 0;
+}
+/*
+ * Every action has a place, as wide as the widest word that goes there. So Select, say, stays under the pointer
+ * whatever is selected and however far the playhead has gone. Only Paste makes itself room, when it comes.
+ */
+.action-bar[data-cells] {
+  --paste: 0px;
+  display: grid;
+  grid-template-areas: 'what edit copy paste duplicate select more delete';
+  grid-template-columns: 170px 112px 90px var(--paste) 122px 100px 112px minmax(100px, 1fr);
+}
+.action-bar[data-cells='guest'] {
+  grid-template-areas: 'what edit duplicate more delete';
+  grid-template-columns: 170px 112px 122px 112px minmax(100px, 1fr);
+}
+.action-bar[data-clip] {
+  --paste: 220px;
+}
+.action-bar[data-cells] > .action {
+  justify-self: start;
+}
+.action-bar[data-cells] > .action.danger {
+  justify-self: end;
+}
+.action-bar[data-cells] .action-what {
+  grid-area: what;
+}
+.action-bar[data-nothing] .action-what {
+  display: flex;
+  grid-column-end: select-start;
+  align-items: center;
+}
+.action-bar[data-nothing]:where([data-clip]) .action-what {
+  grid-column-end: paste-start;
+}
+.action-bar[data-nothing] .action-what > .action {
+  margin-left: calc(-1 * var(--pad));
+}
+.action-what > .action + .arrange-hint {
+  margin-left: 12px;
+}
+.action-bar[data-nothing][data-cells='guest'] .action-what {
+  grid-column-end: more-start;
+}
+/* On the button is the deed, and below that what it does to the rest of the song. */
+.action-bar[data-cells] > .action:is([style*='paste'], :has(+ .action-line)) {
+  align-items: start;
+  padding-top: 5px;
+}
+.action-bar[data-cells] > .action[style*='paste'] {
+  justify-self: stretch;
+}
+.action-line {
+  align-self: center;
+  justify-self: start;
+}
+.action-line[style*='delete'] {
+  justify-self: end;
+}
+.paste-line {
+  display: flex;
+  grid-area: paste;
+  align-self: center;
+  min-width: 0;
+}
+:is(.paste-line, .action-line) {
+  margin: 24px 0 0;
+  padding: 0 var(--pad);
+  color: var(--quiet);
+  font: 400 15px/20px var(--hand);
+  white-space: pre;
+  pointer-events: none;
+}
+.paste-line > span {
+  display: flex;
+  min-width: 0;
+}
+/* A long name gives way, and never what will happen. */
+.paste-line > span > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .action-what b,
 .action-what small {
@@ -417,9 +603,12 @@
   background-color: var(--touch);
   transition-duration: 0s;
 }
-/* Already applied. */
+/* Already applied, or switched on. */
 .action[data-on] .icon {
   color: var(--lamp);
+}
+.action[aria-pressed='true'] {
+  background: var(--touch);
 }
 .action[data-dim] {
   color: var(--engraved);
@@ -438,15 +627,21 @@
     --pad: 10px;
     font: var(--type-dense);
   }
-  .action-what {
-    flex-basis: 124px;
+  /* So that it begins only where More ends. */
+  .action-line[style*='delete'] {
+    --pad: 8px;
+  }
+  .action-bar[data-cells] {
+    grid-template-columns: 106px 102px 81px var(--paste) 111px 90px 103px minmax(91px, 1fr);
+  }
+  .action-bar[data-cells='guest'] {
+    grid-template-columns: 136px 102px 111px 103px minmax(91px, 1fr);
+  }
+  .action-bar[data-clip] {
+    --paste: 208px;
   }
   .action > .icon {
     width: 20px;
-  }
-  /* What is read aloud keeps all of its words. */
-  .action [data-more] {
-    display: none;
   }
 }
 
@@ -580,29 +775,175 @@
 }
 
 /* ---------------------------------------------------------------- tablet and mobile Arrange */
-.arrange-mobile-zoom {
-  display: flex;
-  flex: none;
-  align-items: center;
-}
-@media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px) {
+/*
+ * Below 1180 px a word stands under its icon, and every action has a place of its own: nothing scrolls sideways, and
+ * nothing moves when others come and go. room.ts says how wide which of these is.
+ */
+:where(.arrange[data-room~='compact']) {
   .arrange-bar {
-    overflow-x: auto;
-    scrollbar-width: none;
-    touch-action: pan-x;
+    padding: 0 max(calc(var(--margin) - 12px), 8px) 0 var(--edge);
   }
-  .add-buttons {
-    width: auto;
-    margin-right: 12px;
-  }
-  .arrange-bar > :first-child:not(.add-buttons, .editor-shown) {
-    margin-left: var(--edge);
+  .arrange-bar > :first-child:not(.editor-shown) {
+    margin-left: 0;
   }
   .action-bar {
+    margin-right: 0;
+  }
+  .action {
+    --pad: 2px;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    height: 52px;
+    font-size: 15px;
+  }
+  .action > .icon {
+    width: 22px;
+  }
+  .action .caret {
+    display: none;
+  }
+  .action-bar[data-cells] {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 58px) 66px repeat(3, 58px);
+  }
+  .action-bar[data-cells='guest'] {
+    grid-template-columns: minmax(0, 1fr) 58px 66px 58px 58px;
+  }
+  .action-bar[data-cells] > .action {
+    justify-self: stretch;
+  }
+  .action-bar[data-nothing] .action-what {
+    margin-right: 0;
+  }
+  .action-bar[data-nothing] .action-what > .action {
     flex: none;
+    min-width: 58px;
+    margin-left: 0;
+  }
+  /* A button has no room for the bar and for what happens there, so both stand below what is selected. */
+  .action-bar[data-clip] {
+    grid-template-areas:
+      'what edit copy paste duplicate select more delete'
+      'line edit copy paste duplicate select more delete';
+    align-content: center;
+  }
+  .action-bar[data-cells] > .action[style*='paste'] {
+    align-items: center;
+    padding-top: 0;
+  }
+  .action-bar[data-clip]:not([data-nothing]) .action-what {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  /* A long name gives way to the bars. */
+  .action-what small {
+    flex: none;
+  }
+  /* And the bars, which are lit above, to what Delete does: without room for both only the last line is in sight. */
+  .action-warning {
+    display: flex;
+    flex: 0 1000 auto;
+    flex-wrap: wrap;
+    gap: 0 5px;
+    align-content: end;
+    min-width: min-content;
+    height: 20px;
+    margin-top: 2px;
+    overflow: hidden;
+  }
+  .action-warning small {
+    font: 400 15px/20px var(--hand);
+  }
+  .action-warning small:first-child::after {
+    content: '.';
+  }
+  /* The line that is out of sight counts for the baseline, so the middle has to do. */
+  .action-bar[data-warns]:not([data-nothing]) .action-what {
+    align-items: center;
+  }
+  .paste-line {
+    grid-area: line;
+    align-self: start;
+    margin: 0 12px 0 0;
+    padding: 0;
+  }
+
+  /* A panel takes the lines it needs: how to leave it in the first, what it sets below. */
+  .arrange-bar:has(.panel-bar) {
+    height: auto;
+    padding-block: 4px;
+  }
+  .panel-bar {
+    flex-wrap: wrap;
+    gap: 0 12px;
+    height: auto;
+  }
+  .panel-bar > .icon-button:first-child {
+    margin-left: 0;
+  }
+  .panel-bar .action {
+    flex: 0 1 72px;
+  }
+  .panel-actions,
+  .panel-done {
+    margin-right: 0;
+  }
+  .tidy-bar::after {
+    order: 1;
+    flex-basis: 100%;
+    content: '';
+  }
+  .tidy-bar > :is(.chooser, .panel-slider) {
+    order: 2;
+  }
+  .tidy-bar > .chooser {
+    flex-wrap: wrap;
+    margin-inline: 0;
+  }
+  .tidy-bar > .panel-slider {
+    max-width: none;
+    height: 58px;
+  }
+  /* Cancel says the same as the arrow. */
+  .tidy-bar > .icon-button:first-child {
+    display: none;
+  }
+  .editor .arrange-bar:has(.panel-bar) .editor-shown {
+    display: none;
+  }
+  .editor-shown {
+    gap: 4px;
+    width: auto;
+    padding-left: 0;
+  }
+  .editor .action-bar[role='toolbar'] {
+    margin-left: 0;
+  }
+  .editor-shown .button:not(.answer) {
+    flex-direction: column;
+    gap: 4px;
+    justify-content: center;
+    width: 68px;
+    height: 52px;
+    padding: 0;
+    font-size: 15px;
+    line-height: 1;
   }
 }
 @media (max-width: 799px), (max-height: 559px) {
+  /* There is no room to spare beside the tracks, so the names have all of the width. */
+  .section-row {
+    padding: 0 8px;
+  }
+  /* What was just done is told below them, because the next tap often goes to one. */
+  .app:has(.section-row) .notice {
+    top: calc(var(--top-bar) + 58px);
+  }
+  .section-panel {
+    padding: 16px 20px 8px;
+  }
   .arrange-side {
     width: 120px;
     min-width: 112px;
@@ -612,7 +953,6 @@
     min-width: 56px;
   }
   .arrange-corner {
-    height: 56px;
     padding-left: 4px;
   }
   .arrange-corner .show-all {
@@ -677,35 +1017,11 @@
     left: 64px;
   }
   .arrange-bar {
-    gap: 4px;
     height: 56px;
-    padding: 0 var(--margin) 0 max(8px, var(--safe-left));
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    touch-action: pan-x;
-  }
-  .add-buttons {
-    width: auto;
-    padding-left: 0;
-  }
-  .arrange-bar > :first-child:not(.add-buttons, .editor-shown) {
-    margin-left: 0;
+    padding: 0 8px 0 max(8px, var(--safe-left));
   }
   .arrange-hint {
-    white-space: nowrap;
     font: var(--type-second);
-  }
-  .action-bar {
-    flex: none;
-    margin-right: 0;
-  }
-  .action-what {
-    flex: none;
-    max-width: 140px;
-  }
-  .action.danger {
-    margin-left: 8px;
   }
   .panel-value {
     min-width: 112px;
@@ -717,5 +1033,176 @@
   .drummer-footer {
     flex-wrap: wrap;
     gap: 12px;
+  }
+}
+/* An upright phone: what is selected in a line of its own, and seven places below it. */
+:where(.arrange[data-room~='narrow']) {
+  .arrange-bar {
+    height: 80px;
+  }
+  .action-bar[data-cells] {
+    grid-template-areas:
+      'what what what what what what what'
+      'edit copy paste duplicate select more delete';
+    grid-template-rows: 26px 52px;
+    grid-template-columns: repeat(3, minmax(48px, 1fr)) minmax(54px, 1.2fr) repeat(3, minmax(48px, 1fr));
+  }
+  .action-bar[data-cells] .action-what {
+    display: flex;
+    grid-area: what;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0;
+    padding-left: 10px;
+  }
+  .arrange-bar:has([data-clip]) {
+    height: 102px;
+  }
+  .action-bar[data-clip] {
+    grid-template-areas:
+      'what what what what what what what'
+      'line line line line line line line'
+      'edit copy paste duplicate select more delete';
+    grid-template-rows: 26px 22px 52px;
+  }
+  .paste-line {
+    margin: 0;
+    padding-left: 10px;
+  }
+  /* The words that have two are written below each other, and so all of them fit in one line. */
+  .editor .arrange-bar {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 4px;
+  }
+  .editor-shown .button,
+  .editor .action-bar:not(.panel-bar) .action {
+    width: auto;
+    min-width: 48px;
+    height: 60px;
+    white-space: normal;
+  }
+  .editor .action-bar:not(.panel-bar) {
+    flex: 1 1 240px;
+    height: auto;
+  }
+  .editor .action-bar:not(.panel-bar) .action {
+    flex: 1 1 0;
+    line-height: 1;
+  }
+  .editor-shown .button:not(.answer) {
+    width: 48px;
+  }
+  .editor-shown {
+    gap: 0;
+    align-items: center;
+  }
+  .editor-shown .button.answer {
+    min-width: 60px;
+    height: 48px;
+    padding: 0 10px;
+  }
+  .tidy-bar > .chooser button {
+    --pad: 3px;
+    font-size: 15px;
+  }
+  .tidy-bar > .panel-note {
+    order: 3;
+    flex-basis: 100%;
+    font: var(--type-second);
+  }
+  .transpose-bar::after {
+    order: 1;
+    flex-basis: 100%;
+    content: '';
+  }
+  .transpose-bar > .action {
+    order: 2;
+    flex: 1 1 0;
+  }
+  .panel-value {
+    flex: 1;
+  }
+}
+/* While nothing is selected, what Paste does takes the place of the hint. */
+:where(.arrange[data-room~='compact']:not([data-room~='narrow'])) {
+  .action-bar[data-clip][data-nothing] {
+    .action-what {
+      grid-row: 1 / -1;
+    }
+    .arrange-hint {
+      display: none;
+    }
+    .paste-line {
+      flex-direction: column;
+      grid-row: 1 / -1;
+      grid-column: 1 / paste-start;
+      align-self: center;
+      justify-self: end;
+      max-width: calc(100% - 190px);
+      line-height: 18px;
+    }
+  }
+}
+/* A phone on its side can be too narrow for that, and then it stands above the actions. */
+@container view (max-width: 719px) {
+  :where(.arrange[data-room~='compact']:not([data-room~='narrow'])) {
+    .arrange-bar:has(:is([data-clip], [data-warns])) {
+      height: 78px;
+    }
+    .action-bar:is([data-clip], [data-warns]) {
+      position: relative;
+      grid-template-areas:
+        'line line line line line line line line'
+        'what edit copy paste duplicate select more delete';
+      grid-template-rows: 22px 52px;
+      align-content: center;
+    }
+    /* What Delete does is written over that end of the line, and what Paste does over the other. */
+    .action-warning {
+      height: auto;
+      margin-top: 0;
+      overflow: visible;
+    }
+    .action-warning small:first-child::after {
+      content: none;
+    }
+    .action-warning small:last-child {
+      position: absolute;
+      top: 2px;
+      right: 8px;
+    }
+    .action-bar[data-warns] .paste-line {
+      max-width: calc(100% - 226px);
+    }
+    .action-bar[data-clip]:not([data-nothing]) .action-what {
+      display: block;
+    }
+    .action-bar[data-clip][data-nothing] {
+      .action-what {
+        grid-row: what;
+      }
+      .paste-line {
+        flex-direction: row;
+        grid-area: line;
+        align-self: start;
+        justify-self: start;
+        max-width: none;
+      }
+    }
+  }
+}
+:where(.arrange[data-room~='tiny']) {
+  .action-bar[data-cells='own'] {
+    grid-template-areas:
+      'what what what what what what'
+      'edit copy paste select more delete';
+    grid-template-columns: repeat(6, minmax(48px, 1fr));
+  }
+  .action-bar[data-clip] {
+    grid-template-areas:
+      'what what what what what what'
+      'line line line line line line'
+      'edit copy paste select more delete';
   }
 }

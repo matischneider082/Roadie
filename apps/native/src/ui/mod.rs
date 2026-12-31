@@ -42,7 +42,7 @@ use crate::{studio::Studio, theme};
 use eframe::egui::{pos2, vec2, Context, Rect, Ui as EguiUi, UiBuilder};
 pub use frame::{Popup, Pretend};
 use rh_model::Action;
-pub use state::{AskPage, OpenSheet, SongWish, UiState, View};
+pub use state::{AskPage, OpenSheet, Selection, SongWish, UiState, View};
 
 #[derive(Default)]
 pub struct Ui {
@@ -112,7 +112,7 @@ impl Ui {
         }
         self.shell.heard.listen(studio.status(), now);
         self.typing.before(&ctx);
-        self.state.tidy(studio.view());
+        self.state.tidy(studio.view(), studio.songs_opened());
         let before = self.state.view;
         keys::handle(&ctx, studio, &mut self.state);
 

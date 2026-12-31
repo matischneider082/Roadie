@@ -180,7 +180,7 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
         <div className="editor-side">
           <p className="editor-title" {...handle}>
             <b>{region.name}</b>
-            <small>{none ? barsOf(region, studio.view.project.timeSig) : `${count} note${count === 1 ? '' : 's'} selected`}</small>
+            <small>{none ? barsOf([region], studio.view.project.timeSig) : `${count} note${count === 1 ? '' : 's'} selected`}</small>
           </p>
           <Chooser<Tool> label="Tool" options={TOOLS} value={editor.tool} onChange={(tool) => (editor.tool = tool)} />
           <MenuButton
@@ -249,8 +249,8 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
                 </Action>
               </>
             )}
-            <Action icon="clock" opens on={region.quantize.grid > 0} label="MIDI rhythm fix" onClick={() => setTidying(true)}>
-              MIDI rhythm
+            <Action icon="clock" opens on={region.quantize.grid > 0} onClick={() => setTidying(true)}>
+              Tidy timing
             </Action>
             <Action icon="trash" className="danger" dim={none} onClick={() => editor.delete()}>
               Delete

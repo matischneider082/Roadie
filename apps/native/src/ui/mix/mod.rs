@@ -429,7 +429,20 @@ fn track_strip(
     }
     let mix = track.mix;
     let mut pan = mix.pan;
-    let drag = knob(ui, at.pan, "Pan", id, -1.0..=1.0, 0.0, &mut pan, pan_words);
+    // Every strip has the same words, so a screen reader also says whose they are.
+    let named = |what: &str| format!("{what}, {}", track.name);
+    let of = &track.name;
+    let drag = knob(
+        ui,
+        at.pan,
+        "Pan",
+        of,
+        id,
+        -1.0..=1.0,
+        0.0,
+        &mut pan,
+        pan_words,
+    );
     let action = Action::SetMix {
         track: id,
         mix: Mix { pan, ..mix },
@@ -441,6 +454,7 @@ fn track_strip(
         ui,
         at.space,
         "Space",
+        of,
         id,
         0.0..=1.0,
         0.0,
@@ -459,7 +473,8 @@ fn track_strip(
         marks(painter, at);
         meter(painter, at.meter, &[look.meter]);
     }
-    let fader = Fader::vertical("Volume").tag(id).neutral(0.8);
+    let says = named("Volume");
+    let fader = Fader::vertical(&says).tag(id).neutral(0.8);
     let drag = fader.at(ui, at.fader, &mut volume);
     let action = Action::SetMix {
         track: id,
@@ -470,16 +485,18 @@ fn track_strip(
         readout(painter, desk, at, volume, drag.held, ink);
     }
 
-    let mute = Button::new("Mute").lamp(mix.mute).left().tag(id);
-    if mute.at(ui, at.mute).clicked() {
+    let says = named("Mute");
+    let mute = Button::new("Mute").says(&says).lamp(mix.mute).left();
+    if mute.tag(id).at(ui, at.mute).clicked() {
         let mix = Mix {
             mute: !mix.mute,
             ..mix
         };
         wanted.extend([Action::SetMix { track: id, mix }, Action::EndGesture]);
     }
-    let solo = Button::new("Solo").lamp(mix.solo).left().tag(id);
-    if solo.at(ui, at.solo).clicked() {
+    let says = named("Solo");
+    let solo = Button::new("Solo").says(&says).lamp(mix.solo).left();
+    if solo.tag(id).at(ui, at.solo).clicked() {
         let mix = Mix {
             solo: !mix.solo,
             ..mix

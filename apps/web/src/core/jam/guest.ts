@@ -576,6 +576,7 @@ export class GuestStudio implements StudioShape {
   /** Selections of the interface belong to a song by this name. */
   readonly currentSong = 'jam';
   readonly heldBack = null;
+  readonly exporting = null;
   dropHeldBack(): void {}
   broke(): void {}
 
@@ -606,6 +607,10 @@ export class GuestStudio implements StudioShape {
   exportWav(): Promise<void> {
     return Promise.reject(new Error(words.HOSTS_SONG));
   }
+  exportTracks(): Promise<never> {
+    return Promise.reject(new Error(words.HOSTS_SONG));
+  }
+  cancelExport(): void {}
   async openFile(_file: File): Promise<void> {
     this.#notify(words.NO_SONGS);
   }
@@ -913,6 +918,10 @@ export class GuestStudio implements StudioShape {
       learning: null,
       tuner: isController ? (this.#song?.view.tuner ?? false) : desk.tuner,
       mySounds: desk.mySounds,
+      // Guests do not arrange whole sections yet.
+      sections: [],
+      clip: null,
+      made: null,
       notice: this.#notice,
     };
     this.#changed();

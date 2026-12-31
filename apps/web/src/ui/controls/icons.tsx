@@ -52,6 +52,29 @@ const drawings = {
       <path d="M9 4.5h9A1.5 1.5 0 0 1 19.5 6v9" />
     </>
   ),
+  /** Two sheets, one behind the other. */
+  copy: (
+    <>
+      <path d="M9.5 3.5h6l4 4V15a1.5 1.5 0 0 1-1.5 1.5H9.5A1.5 1.5 0 0 1 8 15V5a1.5 1.5 0 0 1 1.5-1.5z" />
+      <path d="M15.5 3.5v4h4" />
+      <path d="M4.5 8v11A1.5 1.5 0 0 0 6 20.5h8.5" />
+    </>
+  ),
+  /** A board with a clip. */
+  paste: (
+    <>
+      <path d="M9 5H6.5A1.5 1.5 0 0 0 5 6.5v12A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-12A1.5 1.5 0 0 0 17.5 5H15" />
+      <rect x="9" y="3.5" width="6" height="3.5" rx="1" />
+      <path d="M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5" />
+    </>
+  ),
+  cut: (
+    <>
+      <circle cx="6" cy="6.5" r="2.5" />
+      <circle cx="6" cy="17.5" r="2.5" />
+      <path d="M8 8l12 9.5M8 16l12-9.5" />
+    </>
+  ),
   split: (
     <>
       <path d="M12 3v18" strokeDasharray="3 3" />
@@ -199,6 +222,13 @@ const drawings = {
       <path d="M8 9.5h5M11 14.5h5" />
     </>
   ),
+  /** Choose several: the frame, with a tick. */
+  select: (
+    <>
+      <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" />
+      <path d="m8.5 12.3 2.5 2.5 4.5-5" />
+    </>
+  ),
   reset: (
     <>
       <path d="M5 5v4.5h4.5" />
@@ -224,6 +254,18 @@ const drawings = {
     <>
       <circle cx="10.5" cy="10.5" r="6.5" />
       <path d="m15.5 15.5 5 5" />
+    </>
+  ),
+  zoomIn: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m15.5 15.5 5 5M10.5 7.8v5.4M7.8 10.5h5.4" />
+    </>
+  ),
+  zoomOut: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m15.5 15.5 5 5M7.8 10.5h5.4" />
     </>
   ),
   /** The few settings of one thing, as opposed to a sheet. */

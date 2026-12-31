@@ -6,6 +6,7 @@ import type { Action, Catalog, Patch, SessionView } from './model';
 import type { Brief, StyleInfo, Understood } from './compose';
 import type { Lesson, Study } from './harmony';
 import { STATUS_LEN } from './status';
+import type { TrackNow } from './tracks';
 import { applyDelta, type ViewDelta } from './view';
 import { Core, CoreCrash, decode, encode, type Bytes, type CoreExports } from './wasm';
 
@@ -111,9 +112,27 @@ export class SessionCore {
   exportMidi(): Bytes {
     return this.core.data((fn) => fn.rh_session_export_midi(this.#session));
   }
-  /** Takes seconds for a long song. */
+  /** Takes seconds for a long song. Empty if there is nothing in it to hear. */
   exportWav(sampleRate: number): Bytes {
     return this.core.data((fn) => fn.rh_session_export_wav(this.#session, sampleRate));
+  }
+
+  /**
+   * Begin to make a file for each track that can be heard. Go on with `makeTrack` until `trackNow` is null;
+   * `makeTracks` in `tracks.ts` does all of it.
+   */
+  trackFiles(sampleRate: number): { folder: string; names: string[]; fileBytes: number } | { refused: string } {
+    return this.core.json((fn) => fn.rh_session_track_files(this.#session, sampleRate));
+  }
+  trackNow(): TrackNow | null {
+    return this.core.json<TrackNow | null>((fn) => fn.rh_session_track_now(this.#session));
+  }
+  /** The next WAV file. Empty when a track is too loud, so that none of those made before can be used. */
+  makeTrack(): Bytes {
+    return this.core.data((fn) => fn.rh_session_track_make(this.#session));
+  }
+  trackSummary(): string {
+    return this.core.text((fn) => fn.rh_session_track_summary(this.#session));
   }
 
   catalog(): Catalog {

@@ -19,7 +19,7 @@ Name a style, a mood, an instrument, a key or a tempo: “Lo-fi for a rainy nigh
 
 ## Go on with it
 
-The song is like any other. **Edit the tracks** opens it in [Arrange](arrange-and-mix.md), where every part is a row of blocks named Intro, Verse, Chorus and Ending. Change notes, swap sounds, play along or export it as MIDI or WAV.
+The song is like any other. **Edit the tracks** opens it in [Arrange](arrange-and-mix.md), where every part is a row of blocks named Intro, Verse, Chorus and Ending. The same names stand above the timeline, so you can [copy a whole chorus](arrange-and-mix.md#work-with-verse-and-chorus) in a few taps. A loop has none. Change notes, swap sounds, play along or export it as MIDI or WAV.
 
 **Another take** writes other notes from the same wishes. The song before it stays under **Your songs**.
 

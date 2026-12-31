@@ -4,9 +4,12 @@ use serde::{Deserialize, Serialize};
 pub type TrackId = u32;
 pub type RegionId = u32;
 pub type NoteId = u32;
+pub type SectionId = u32;
 
 pub const MAX_TRACKS: usize = 16;
 pub const PROJECT_VERSION: u32 = 1;
+/// Marks beyond this are left out when a song is read.
+pub const MAX_SECTIONS: usize = 128;
 
 /// The saved document. Both apps read and write the same `.roadie.json` file.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -22,7 +25,11 @@ pub struct Project {
     /// 0..=1 fader position; 0.8 is unity. See [`fader_gain`].
     pub master_volume: f32,
     pub tracks: Vec<Track>,
-    /// Source of unique ids for tracks, regions and notes.
+    /// Verse, chorus and so on, sorted by start and no two at one place. A build from before 2027 does not
+    /// know them: it plays the song and leaves them out when it saves.
+    #[serde(default)]
+    pub sections: Vec<Section>,
+    /// Source of unique ids for tracks, regions, notes and sections.
     pub next_id: u32,
 }
 
@@ -114,6 +121,19 @@ pub fn fader_gain(pos: f32) -> f32 {
     } else {
         (p / 0.8).powi(3)
     }
+}
+
+/// Where a part of the song begins. It lasts until the next one, the last until the music ends. Marks belong
+/// to time: moving regions leaves them where they are.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct Section {
+    pub id: SectionId,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub start: Tick,
+    /// Shown to the player. Empty means that no section goes on from here.
+    pub name: String,
 }
 
 /// A block of notes on the timeline.

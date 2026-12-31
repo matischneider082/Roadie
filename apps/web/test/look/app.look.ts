@@ -103,6 +103,33 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate('studio.view.recording')).toBeNull();
   }, 30_000);
 
+  it.each([
+    ['desktop', SMALL], ['phone', [390, 844] as [number, number]], ['narrow phone', [320, 568] as [number, number]],
+  ])('counts separate tracks and can be cancelled on a %s', async (_, size) => {
+    await home({ size });
+    await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+    const track = await page.evaluate<number>('studio.view.project.tracks[1].id');
+    await dispatch(page, { type: 'renameTrack', track, name: 'A bass with a name that goes on and on and on for ever' });
+    await page.evaluate('window.downloads = 0; HTMLAnchorElement.prototype.click = () => void downloads++');
+    await page.tap('.song-button');
+    const button = `[...document.querySelectorAll('.song-actions .button')].find((b) => b.innerText.trim() === 'Export separate tracks')`;
+    expect(await page.evaluate(`isWhole(${button}.querySelector('.button-label'))`)).toBe(true);
+    await page.evaluate(`${button}.scrollIntoView({ block: 'center' })`);
+    await page.press('Export separate tracks');
+    await page.until(`document.querySelector('[role=progressbar]')?.ariaValueText.startsWith('Track 1 of 3: A bass')`);
+    const cancel = '.making-tracks .button';
+    const [left, top, right, bottom] = await boxOf(page, cancel);
+    expect(Math.min(right - left, bottom - top)).toBeGreaterThanOrEqual(48);
+    expect(right).toBeLessThanOrEqual(size[0]);
+    expect(await page.evaluate(`document.activeElement === document.querySelector('${cancel}')`)).toBe(true);
+    await page.evaluate(`document.querySelector('${cancel}').scrollIntoView({ block: 'center' })`);
+    await page.tap(cancel);
+    await page.until(`!document.querySelector('.making-tracks') && studio.exporting === null`);
+    await page.rest();
+    expect(await page.evaluate(`document.activeElement === ${button}`)).toBe(true);
+    expect(await page.evaluate('downloads')).toBe(0);
+  }, 30_000);
+
   it('imports a local MIDI exercise and saves a best after the full run', async () => {
     await home({ size: SMALL });
     const revision = await page.evaluate('studio.view.revision');
@@ -272,7 +299,11 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.until('document.querySelector(".action-bar")');
     const undo = () => page.evaluate<string | null>('studio.view.undoLabel');
     const before = await undo();
-    await page.press('MIDI rhythm');
+    const tidy = async () => {
+      await page.press('More');
+      await page.press('Tidy timing');
+    };
+    await tidy();
     await page.press('Fix it');
     // Every second triplet.
     expect(await grid()).toBe(320);
@@ -281,9 +312,9 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.press('Cancel');
     expect([await grid(), await undo()]).toEqual([0, before]);
 
-    await page.press('MIDI rhythm');
+    await tidy();
     await page.press('Fix it');
-    await page.press('Apply MIDI rhythm fix');
+    await page.press('Apply tidy timing');
     expect(await page.has('.panel-bar')).toBe(false);
     expect(await undo()).not.toBe(before);
     await page.tap('[aria-label^="Undo"]');
@@ -903,7 +934,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await faults(), 'the note editor').toEqual([]);
       await page.press('Full height');
       expect(await faults(), 'the note editor over all of the view').toEqual([]);
-      await page.press('MIDI rhythm');
+      await page.press('Tidy timing');
       expect(await faults(), 'tidying in the note editor').toEqual([]);
       await showView(page, 'mix');
       await page.until('document.querySelector(".strip")');
@@ -1234,6 +1265,696 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await drag(page, await middleOf(page, '.slider-column .fader'), -60);
       expect(await pane()).toBe('sliders');
       expect(await tone()).toBeGreaterThan(before);
+    });
+  });
+
+  describe('the foot of Arrange', { timeout: 120_000 }, () => {
+    const BAR = 3840;
+    /** A song with nine blocks: the bass in four, pads and drums in two, all keys silent. */
+    const start = async (size: [number, number]) => {
+      await home({ size });
+      await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+      for (const [track, bar] of [[1, 4], [1, 2], [1, 6], [2, 4], [3, 4]] as const) {
+        const region = await page.evaluate<number>(`studio.view.project.tracks[${track}].regions.find((r) => r.start < ${bar * BAR} && r.start + r.len > ${bar * BAR}).id`);
+        await dispatch(page, { type: 'splitRegion', region, at: bar * BAR });
+      }
+      await page.evaluate(`import('/src/ui/selection.ts').then((m) => { window.selection = m; m.setSelection({ view: 'arrange' }); })`);
+      await page.until('document.querySelector(".track") && document.querySelector(".arrange-bar")');
+      await page.rest();
+    };
+    const ids = (...places: [track: number, index: number][]) =>
+      page.evaluate<number[]>(`${JSON.stringify(places)}.map(([track, index]) => studio.view.project.tracks[track].regions[index].id)`);
+    const choose = (change: object) => page.evaluate(`selection.setSelection(${JSON.stringify(change)})`).then(page.rest);
+    const chosen = () => page.evaluate<number[]>('selection.getSelection().regions');
+    /** What can be pressed there, and what is wrong with it. */
+    const foot = () => page.evaluate<{ names: string[]; faults: string[] }>(`(() => {
+      const bar = document.querySelector('.arrange-bar');
+      const area = bar.getBoundingClientRect();
+      const all = [...bar.querySelectorAll('button')].filter(isThere);
+      const name = (e) => e.ariaLabel ?? e.innerText.trim();
+      const faults = bar.scrollWidth > bar.clientWidth ? ['it scrolls sideways'] : [];
+      for (const e of all) {
+        const { left, right, top, bottom, width, height } = e.getBoundingClientRect();
+        if (width < 47.5 || height < 47.5) faults.push(name(e) + ' is ' + width + ' x ' + height);
+        if (left < Math.max(0, area.left) || right > Math.min(innerWidth, area.right) || top < area.top || bottom > Math.min(innerHeight, area.bottom)) faults.push(name(e) + ' is cut off');
+        if (!e.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2))) faults.push(name(e) + ' is covered');
+        const word = e.querySelector('span')?.getBoundingClientRect();
+        // Nor does what is written beside them.
+        for (const text of bar.querySelectorAll('.arrange-hint, .action-what :is(b, small), .panel-note, .paste-line, .action-line')) {
+          // On a large screen it is the second line of that button.
+          if (text.className === 'paste-line' && e.innerText.startsWith('Paste at')) continue;
+          if (text.className === 'action-line' && e.nextElementSibling === text) continue;
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const words = range.getBoundingClientRect();
+          // Some of it is only read aloud.
+          if (getComputedStyle(text).clipPath !== 'none') continue;
+          if (words.width > 0 && Math.min(words.right, right) - Math.max(words.left, left) > 1 && Math.min(words.bottom, bottom) - Math.max(words.top, top) > 3) faults.push('"' + text.innerText + '" runs into ' + name(e));
+        }
+        for (const other of all) {
+          const next = other === e ? null : other.querySelector('span')?.getBoundingClientRect();
+          if (word && next && word.left < next.left && word.right > next.left - 2 && word.bottom > next.top && word.top < next.bottom) faults.push(name(e) + ' runs into ' + name(other));
+        }
+      }
+      const line = bar.querySelector('.paste-line');
+      if (line) {
+        const { left, right } = line.getBoundingClientRect();
+        if (left < area.left || right > area.right || [line, ...line.querySelectorAll('span')].some((e) => e.scrollWidth > e.clientWidth + 1)) faults.push('"' + line.innerText + '" is cut off');
+      }
+      if (document.documentElement.scrollWidth > innerWidth) faults.push('the page scrolls sideways');
+      return { names: all.map(name), faults };
+    })()`);
+    /** Song and names as Create writes them: 52 bars, with the chorus at 13, 29 and 41 and the ending at 49. */
+    const startFull = async (size: [number, number]) => {
+      await start(size);
+      await page.evaluate(`studio.create({ ...studio.understand('Slow soul in D minor').brief, length: 'full' })`);
+      await page.until('document.querySelector(".section-row")');
+      await page.rest();
+    };
+    const DUPLICATE = 'Duplicate. Moves the rest of the song later';
+    const DELETE = 'Delete. Moves the rest of the song earlier';
+    /** What can be read about them without a screen reader, as far as it is in sight and nothing lies over it. */
+    const warning = () => page.evaluate<string>(`(() => {
+      const bar = document.querySelector('.arrange-bar');
+      const area = bar.getBoundingClientRect();
+      const boxOf = (e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+        // The letters that dots stand for are not in the way.
+        const isShort = getComputedStyle(e).textOverflow === 'ellipsis' || e.matches('.paste-line');
+        return { left, right: isShort ? Math.min(right, e.getBoundingClientRect().right) : right, top, bottom };
+      };
+      const others = [...bar.querySelectorAll('.action-what b, .paste-line')].map(boxOf);
+      return [...bar.querySelectorAll('.action-line, .action-warning small:last-child')].filter((e) => {
+        const { left, right, top, bottom } = boxOf(e);
+        const isCut = e.parentElement.matches('.action-warning') && getComputedStyle(e.parentElement).overflow === 'hidden';
+        const [box, inner] = [isCut ? e.parentElement.getBoundingClientRect() : area, e.getBoundingClientRect()];
+        const isIn = left >= box.left - 1 && right <= Math.min(innerWidth, box.right) + 1 && top >= box.top - 1 && bottom <= box.bottom + 1 && right <= inner.right + 1;
+        return isIn && others.every((o) => o.right <= left || o.left >= right || o.bottom <= top + 3 || o.top >= bottom - 3);
+      }).map((e) => e.innerText).join(', ');
+    })()`);
+    const pasteLine = () => page.evaluate<string>(`document.querySelector('.paste-line').textContent`);
+    const sectionNow = () => page.evaluate<string | null>(`document.querySelector('.section-row [aria-pressed=true]')?.ariaLabel ?? null`);
+    const layoutNow = () => page.evaluate<string>(`studio.view.sections.map(({ name, start }) => (name || '-') + ' ' + (start / ${BAR} + 1)).join(', ')`);
+
+    it.each<[number, number]>([[320, 568], [360, 780], [390, 844], [667, 375], [844, 390], [820, 1180], [1024, 768], [1180, 720], [1536, 864]])(
+      'shows every action, large enough and without scrolling, at %i x %i',
+      async (width, height) => {
+        await start([width, height]);
+        const isPhone = width < 800 || height < 560;
+        const adding = width < 600 ? ['Add'] : ['Track', 'Drummer', 'Section'];
+        const always = width >= 1180 && !isPhone ? ['Track', 'Drummer'] : [];
+        // Below 375 px it stands in More.
+        const duplicate = width < 375 ? [] : ['Duplicate'];
+        const zoom = isPhone ? ['Zoom out', 'Zoom in'] : [];
+        expect(await foot()).toEqual({ names: [...adding, 'Select', ...zoom], faults: [] });
+        await page.press('Select');
+        expect(await foot(), 'with Select on').toEqual({ names: [...adding, 'Select', ...zoom], faults: [] });
+        await page.press('Select');
+        const [one, two] = await ids([1, 1], [2, 0]);
+        await choose({ region: one });
+        expect(await foot()).toEqual({ names: [...always, 'Edit', 'Copy', ...duplicate, 'Select', 'More', 'Delete'], faults: [] });
+        expect(await page.text('.action-what')).toBe('Bass Bars 3 to 4');
+        const [selectAt] = await boxOf(page, '.arrange-bar .action[aria-pressed]');
+        await choose({ regions: [one, two] });
+        expect(await foot()).toEqual({ names: [...always, 'Copy', ...duplicate, 'Select', 'More', 'Delete'], faults: [] });
+        expect(await page.text('.action-what')).toBe('2 blocks Bars 1 to 4');
+        expect((await boxOf(page, '.arrange-bar .action[aria-pressed]'))[0]).toBe(selectAt);
+
+        // With something to paste, as far on as the longest words go.
+        await page.press('Copy');
+        await dispatch(page, { type: 'seek', tick: 128 * BAR });
+        await page.until(`document.querySelector('[aria-label="Paste at bar 129"]')`);
+        const paste = 'Paste at bar 129';
+        expect(await foot()).toEqual({ names: [...always, 'Copy', paste, ...duplicate, 'Select', 'More', 'Delete'], faults: [] });
+        expect(await pasteLine()).toBe(`${width >= 1180 && !isPhone ? '' : `${paste}: `}2 blocks, replace what is there`);
+        await choose({ regions: [] });
+        expect(await foot()).toEqual({ names: [...adding, paste, 'Select', ...zoom], faults: [] });
+        await dispatch(page, { type: 'addSection', at: 0, name: 'Chorus' });
+        await choose({ section: await page.evaluate('studio.view.sections[0].id') });
+        expect(await foot(), 'a section').toEqual({
+          names: [...always, 'Rename', 'Copy', paste, ...duplicate.map(() => DUPLICATE), 'Select', 'More', DELETE], faults: [],
+        });
+        const said = width >= 1180 && !isPhone ? 'makes room, closes the gap' : width < 375 ? 'Delete moves the rest' : 'Duplicate and Delete move the rest';
+        expect(await warning()).toBe(said);
+        await page.press('Copy');
+        expect(await pasteLine()).toContain('Chorus, moves the rest later');
+        expect((await foot()).faults).toEqual([]);
+        const [left, top, right, bottom] = await boxOf(page, '.section-row button');
+        expect([right - left >= 48, bottom - top >= 48]).toEqual([true, true]);
+
+        await choose({ region: one });
+        await page.press('More');
+        const items = await page.evaluate<string[]>(`[...document.querySelectorAll('.menu b')].map((e) => e.innerText)`);
+        expect(items).toEqual([...(width < 375 ? ['Duplicate'] : []), 'Cut', 'Split at playhead', 'Tidy timing', 'Transpose', 'Mute']);
+        await page.press('Tidy timing');
+        expect((await foot()).faults, 'Tidy timing').toEqual([]);
+        await page.press('Cancel');
+        await page.press('More');
+        await page.press('Transpose');
+        expect((await foot()).faults, 'Transpose').toEqual([]);
+        await page.press('Done');
+        await page.press('Edit');
+        await page.until('document.querySelector(".editor .arrange-bar")');
+        expect((await foot()).faults, 'the note editor').toEqual([]);
+        // The names of the sections make room for the notes.
+        expect(await page.has('.section-row')).toBe(false);
+      },
+    );
+
+    it.each<[number, number]>([[820, 1180], [1180, 720], [1536, 864]])('has room for all of it beside Roadie at %i x %i', async (width, height) => {
+      await startFull([width, height]);
+      await page.key('s');
+      await page.until('document.querySelector(".roadie-talk")');
+      await page.tap('.section-row button:nth-child(3)');
+      await page.press('Copy');
+      expect((await foot()).faults).toEqual([]);
+      expect((await foot()).names).toEqual(expect.arrayContaining(['Rename', 'Copy', 'Paste at bar 13', DUPLICATE, 'Select', 'More', DELETE]));
+      expect(await warning()).toBe('Duplicate and Delete move the rest');
+    });
+
+    it.each<[number, number]>([[375, 667], [667, 375], [844, 390], [820, 1180], [1180, 720]])('says before the tap that a section moves the rest of the song, at %i x %i', async (width, height) => {
+      await startFull([width, height]);
+      const said = width >= 1180 ? 'makes room, closes the gap' : 'Duplicate and Delete move the rest';
+      await page.tap('.section-row button:nth-child(3)');
+      expect(await warning(), 'before anything was copied').toBe(said);
+      expect((await foot()).faults).toEqual([]);
+      const section = await page.evaluate<number>('studio.view.sections[2].id');
+      await dispatch(page, { type: 'renameSection', section, name: 'The part where everybody sings along as loudly as they can' });
+      await page.press('Copy');
+      expect(await warning(), 'with a long name').toBe(said);
+      const [block] = await ids([0, 0]);
+      await choose({ region: block });
+      expect(await warning(), 'a block').toBe('');
+    });
+
+    it.each<[string, [number, number]]>([['a finger', [390, 844]], ['a mouse', SMALL]])('goes to a section that is selected already with %s, and lets go of it only there', async (how, size) => {
+      await startFull(size);
+      const tap = async (nth: number) => {
+        const selector = `.section-row button:nth-child(${nth})`;
+        if (how === 'a mouse') return page.tap(selector);
+        await page.fingers('touchStart', [await middleOf(page, selector)]);
+        await page.fingers('touchEnd', []);
+        await page.rest();
+      };
+      // Two taps in quick succession are a double click.
+      const pause = () => page.evaluate('new Promise((done) => setTimeout(done, 600))');
+      await tap(3);
+      await page.until(`studio.status.tick === ${12 * BAR}`);
+      // What Duplicate has made is selected, and the playhead is still at the first one.
+      await page.press('Duplicate');
+      expect(await sectionNow()).toBe('Chorus, bars 21 to 28');
+      expect(await page.evaluate('studio.status.tick')).toBe(12 * BAR);
+      await tap(4);
+      expect(await sectionNow()).toBe('Chorus, bars 21 to 28');
+      await page.until(`studio.status.tick === ${20 * BAR}`);
+      await pause();
+      await tap(4);
+      expect(await sectionNow()).toBeNull();
+      expect(await page.evaluate('studio.status.tick')).toBe(20 * BAR);
+    });
+
+    it('selects a section with a double click as with one', async () => {
+      await startFull(SMALL);
+      const [x, y] = await middleOf(page, '.section-row button:nth-child(3)');
+      for (const clickCount of [1, 2]) {
+        for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount });
+        await page.until(`studio.status.tick === ${12 * BAR}`);
+      }
+      await page.rest();
+      expect(await sectionNow()).toBe('Chorus, bars 13 to 20');
+    });
+
+    it('has its keys right after a click on the word Arrange', async () => {
+      await start(SMALL);
+      const [one] = await ids([1, 1]);
+      await choose({ region: one });
+      await showView(page, 'mix');
+      await showView(page, 'arrange');
+      const word = '.second-row [data-value=arrange]';
+      expect(await page.evaluate(`document.activeElement.matches('${word}')`)).toBe(true);
+      await page.key('c', 'ctrl');
+      expect(await page.evaluate('studio.view.clip?.regions')).toBe(1);
+      await page.key('a', 'ctrl');
+      expect((await chosen()).length).toBe(8);
+      await page.key('Escape');
+      await page.key('ArrowDown');
+      await page.key('ArrowRight');
+      expect((await chosen()).length).toBe(1);
+      await page.key('Delete');
+      expect(await page.evaluate('studio.view.project.tracks.flatMap(({ regions }) => regions).length')).toBe(7);
+      await page.key('m');
+      expect(await page.has('.section-panel')).toBe(true);
+      await page.key('Escape');
+      // Reached with the Tab key, the arrows belong to the words.
+      const block = await ids([1, 0]);
+      await choose({ regions: block });
+      const before = await page.evaluate<string>('JSON.stringify(studio.view.project)');
+      await page.key('Tab');
+      await page.evaluate(`document.querySelector('${word}').focus()`);
+      await page.key('ArrowRight');
+      expect(await page.evaluate('selection.getSelection().view')).toBe('mix');
+      expect(await page.evaluate<string>('JSON.stringify(studio.view.project)')).toBe(before);
+    });
+
+    it('leaves Ctrl + C to words that are marked, until the timeline is touched again', async () => {
+      await start(SMALL);
+      const [one, two] = await ids([1, 1], [1, 2]);
+      await choose({ region: one });
+      // As in an answer of Roadie, which stands beside the view.
+      await page.evaluate(`(() => {
+        const words = document.body.appendChild(document.createElement('p'));
+        words.id = 'answer';
+        words.style.cssText = 'position: fixed; top: 0; user-select: text';
+        words.textContent = 'An answer';
+        window.addEventListener('keydown', (event) => (window.wasTaken = event.defaultPrevented));
+      })()`);
+      const mark = () => page.evaluate<string>(`getSelection().selectAllChildren(document.querySelector('#answer')), String(getSelection())`);
+      const press = async (key: string) => {
+        await page.key(key, 'ctrl');
+        return page.evaluate<[boolean, number | null]>('[wasTaken, studio.view.clip?.regions ?? null]');
+      };
+      const before = await page.evaluate<string>('JSON.stringify(studio.view.project)');
+      expect(await mark()).toBe('An answer');
+      expect(await press('c')).toEqual([false, null]);
+      expect(await press('x')).toEqual([false, null]);
+      expect(await page.evaluate<string>('JSON.stringify(studio.view.project)')).toBe(before);
+      // A click on a block unmarks them, and so does a key that means something here.
+      const [left, top] = await boxOf(page, '.lanes');
+      await page.click(left + 40, top + 76 + 40);
+      expect(await page.evaluate('String(getSelection())')).toBe('');
+      await choose({ regions: [one, two] });
+      await mark();
+      await page.key('ArrowRight');
+      expect(await press('c')).toEqual([true, 2]);
+    });
+
+    it.each<[string, [number, number]]>([['wide', SMALL], ['narrow', [390, 844]]])('keeps the place of the keyboard when the line changes, in a %s view', async (_, size) => {
+      await startFull(size);
+      const isWide = size === SMALL;
+      const focus = () => page.evaluate<string>(`(() => { const e = document.activeElement; return e === document.body ? 'lost' : e.ariaLabel ?? e.innerText.trim(); })()`);
+      const press = async (words: string, where = '.arrange-bar') => {
+        await page.evaluate(`[...document.querySelectorAll('${where} button')].find((e) => isThere(e) && [e.ariaLabel, e.querySelector('b')?.innerText, e.innerText.trim()].includes(${JSON.stringify(words)})).focus()`);
+        await page.key('Enter');
+      };
+      await page.key('Tab');
+      await press('Chorus, bars 13 to 20', '.section-row');
+      await press('Copy');
+      expect(await focus()).toBe('Copy');
+      await press(DELETE);
+      expect(await page.text('.arrange-said')).toBe('Nothing selected');
+      // On a phone something else can be done at that place.
+      expect(await focus()).toBe(isWide ? 'Select' : 'Zoom in');
+      await press('Paste at bar 13');
+      expect(await page.text('.arrange-said')).toBe('Section Chorus, bars 13 to 20');
+      expect(await focus()).toBe('Paste at bar 13');
+      await press(DUPLICATE);
+      expect(await focus()).toBe(DUPLICATE);
+      await press('More');
+      await press('Cut', '.menu');
+      expect(await focus()).toBe(isWide ? 'Select' : 'Zoom out');
+
+      await dispatch(page, { type: 'seek', tick: 14 * BAR });
+      if (!isWide) {
+        await press('Add');
+        await press('Section', '.menu');
+      } else await press('Section');
+      expect(await page.text('.section-panel h3')).toBe('New section at bar 15');
+      await press('Bridge', '.section-panel');
+      expect(await page.text('.arrange-said')).toBe('Section Bridge, bars 15 to 20');
+      expect(await focus()).toBe('Rename');
+      // What a finger or the mouse has left stays left.
+      const [left, top, right] = await boxOf(page, '.lanes');
+      await page.click(right - 8, top + 76 + 40);
+      expect(left).toBeLessThan(right);
+      expect(await focus()).toBe('lost');
+    });
+
+    const WAYS: [how: string, size: [number, number], drums: string][] = [
+      ['a finger', [390, 844], 'as they are'], ['a mouse', SMALL, 'as they are'],
+      ['a finger', [390, 844], 'in one block through the whole song'], ['a mouse', SMALL, 'in one block through the whole song'],
+    ];
+    it.each(WAYS)('repeats a chorus before the ending with %s at %j, with the drums %s', async (how, size, drums) => {
+      await startFull(size);
+      if (drums !== 'as they are') {
+        await page.evaluate(`(() => {
+          const track = studio.view.project.tracks.find(({ patch }) => patch.category === 'drums');
+          const [first, ...others] = track.regions;
+          for (const { id } of others) studio.dispatch({ type: 'deleteRegion', region: id });
+          studio.dispatch({ type: 'moveRegion', region: first.id, toTrack: track.id, start: 0 });
+          studio.dispatch({ type: 'resizeRegion', region: first.id, len: ${52 * BAR} });
+          studio.dispatch({ type: 'endGesture' });
+        })()`);
+      }
+      const press = async (selector: string) => {
+        if (how === 'a mouse') return page.tap(selector);
+        await page.fingers('touchStart', [await middleOf(page, selector)]);
+        await page.fingers('touchEnd', []);
+        await page.rest();
+      };
+      const button = (label: string) => `.arrange-bar .action[aria-label="${label}"]`;
+      /** All notes that are heard in some bars, track by track. A first beat can come a hair early. */
+      const heard = (from: number, to: number) => page.evaluate<string[][]>(`studio.view.project.tracks.map(({ regions }) => regions.flatMap((r) => {
+        const notes = [];
+        for (let at = 0; at < r.len; at += r.contentLen) {
+          for (const n of r.notes) if (n.start < r.contentLen && at + n.start < r.len) notes.push([r.start + at + n.start - ${(from - 1) * BAR}, n.key + r.transpose, n.vel]);
+        }
+        return notes;
+      }).filter(([at]) => at >= -120 && at < ${(to - from + 1) * BAR - 120}).map((n) => n.join(' ')).sort())`);
+      const song = () => page.evaluate<string>('JSON.stringify(studio.view.project)');
+      const [before, chorus, rest, ending] = [await song(), await heard(13, 20), await heard(1, 48), await heard(49, 52)];
+      expect(chorus.every((notes) => notes.length > 0)).toBe(true);
+
+      await press('.section-row button:nth-child(3)');
+      expect(await sectionNow()).toBe('Chorus, bars 13 to 20');
+      await page.until(`studio.status.tick === ${12 * BAR}`);
+      await press('.arrange-bar .action:nth-of-type(2)');
+      expect(await page.text('.arrange-said:nth-of-type(2)')).toBe('Copied: Chorus');
+      expect(await song()).toBe(before);
+      // It is the last one of the row, beyond the edge of a phone.
+      await page.evaluate(`document.querySelector('.section-row').scrollLeft = 9999`);
+      await press('.section-row button:last-child');
+      await page.until(`document.querySelector('${button('Paste at bar 49')}')`);
+      expect(await pasteLine()).toContain('Chorus, moves the rest later');
+      await press(button('Paste at bar 49'));
+
+      expect(await layoutNow()).toBe('Intro 1, Verse 5, Chorus 13, Verse 21, Chorus 29, Break 37, Chorus 41, Chorus 49, Ending 57');
+      expect(await sectionNow()).toBe('Chorus, bars 49 to 56');
+      expect(await heard(49, 56)).toEqual(chorus);
+      expect(await heard(1, 48)).toEqual(rest);
+      expect(await heard(57, 60)).toEqual(ending);
+      await press('[aria-label^="Undo"]');
+      expect(await song()).toBe(before);
+      expect(await sectionNow()).toBeNull();
+    });
+
+    it('copies, cuts, pastes and names sections with the keyboard alone', async () => {
+      await startFull(SMALL);
+      const count = () => page.evaluate<number>('studio.view.project.tracks.flatMap(({ regions }) => regions).length');
+      const blocks = await count();
+      const said = () => page.text('.arrange-said');
+      const focus = (nth: number) => page.evaluate(`document.querySelector('.section-row button:nth-child(${nth})').focus()`);
+      await page.key('Tab');
+      await focus(3);
+      await page.key('Enter');
+      expect(await said()).toBe('Section Chorus, bars 13 to 20');
+      // These two are for blocks. A section goes only with its button.
+      await page.key('Delete');
+      await page.key('Backspace');
+      expect(await count()).toBe(blocks);
+      await page.key('c', 'ctrl');
+      await focus(8);
+      await page.key('Enter');
+      await page.until(`studio.status.tick === ${48 * BAR}`);
+      await page.key('v', 'ctrl');
+      expect(await said()).toBe('Section Chorus, bars 49 to 56');
+      await page.key('d', 'ctrl');
+      expect(await said()).toBe('Section Chorus, bars 57 to 64');
+      await page.key('x', 'ctrl');
+      expect(await said()).toBe('Nothing selected');
+      expect(await layoutNow()).toMatch(/Chorus 49, Ending 57$/);
+
+      // Blocks: the bass of the verse once more behind the song.
+      await page.key('ArrowDown');
+      await page.key('ArrowRight');
+      expect(await said()).toMatch(/, bars \d+ to \d+, on /);
+      const before = await count();
+      await page.key('c', 'ctrl');
+      await dispatch(page, { type: 'seek', tick: 70 * BAR });
+      await page.key('v', 'ctrl');
+      expect(await count()).toBe(before + 1);
+      expect(await said()).toContain('bars 71 to ');
+      await page.key('Delete');
+      expect(await count()).toBe(before);
+      await page.key('z', 'ctrl');
+      await page.key('z', 'ctrl');
+      expect(await count()).toBe(before);
+
+      // A name of one's own for a new section, and then that is what M is about.
+      await dispatch(page, { type: 'seek', tick: 9 * BAR });
+      await page.key('m');
+      expect(await page.text('.section-panel h3')).toBe('New section at bar 10');
+      await page.evaluate(`document.querySelector('.section-panel input').focus()`);
+      await page.type('My bridge');
+      await page.key('Enter');
+      expect(await page.has('.section-panel')).toBe(false);
+      expect(await said()).toBe('Section My bridge, bars 10 to 12');
+      await page.key('m');
+      expect(await page.text('.section-panel h3')).toBe('Rename section');
+      expect(await page.evaluate(`document.querySelector('.section-panel input').value`)).toBe('My bridge');
+      await page.key('Escape');
+      expect(await page.has('.section-panel')).toBe(false);
+      await page.key('Escape');
+      expect(await said()).toBe('Nothing selected');
+    });
+
+    it('keeps the keys of the note editor to itself', async () => {
+      await start(SMALL);
+      const [one] = await ids([1, 1]);
+      await choose({ region: one, editor: one });
+      await page.until('document.querySelector(".editor .arrange-bar")');
+      const song = () => page.evaluate<string>('JSON.stringify([studio.view.project, studio.view.clip])');
+      const before = await song();
+      for (const key of ['c', 'x', 'v']) await page.key(key, 'ctrl');
+      await page.key('m');
+      expect(await song()).toBe(before);
+      expect(await page.has('.section-panel')).toBe(false);
+    });
+
+    it.each<[number, number]>([[320, 568], [390, 844], [844, 390], [820, 1180], [1180, 720]])('has panels for sections that fit at %i x %i', async (width, height) => {
+      await startFull([width, height]);
+      const faults = () => page.evaluate<string[]>(`(() => {
+        const panel = document.querySelector('.section-panel');
+        const box = panel.getBoundingClientRect();
+        const found = [];
+        if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) found.push('it is cut off');
+        if (panel.scrollWidth > panel.clientWidth + 1 || panel.scrollHeight > panel.clientHeight + 1) found.push('it scrolls');
+        for (const e of panel.querySelectorAll('button, input')) {
+          const { width, height } = e.getBoundingClientRect();
+          if (width < 47.5 || height < 47.5) found.push((e.ariaLabel ?? e.innerText) + ' is ' + width + ' x ' + height);
+        }
+        return found;
+      })()`);
+      const open = async () => {
+        if (width >= 600) return page.press('Section');
+        await page.press('Add');
+        await page.press('Section');
+      };
+      await dispatch(page, { type: 'seek', tick: 14 * BAR });
+      await open();
+      expect(await page.text('.section-panel h3')).toBe('New section at bar 15');
+      expect(await faults()).toEqual([]);
+      await page.press('Bridge');
+      expect(await sectionNow()).toBe('Bridge, bars 15 to 20');
+      await page.press('Rename');
+      expect(await faults()).toEqual([]);
+      await page.press('Starts at bar: more');
+      await page.tap('.section-names button:nth-child(5)');
+      expect(await sectionNow()).toBe('Break, bars 16 to 20');
+      await page.press('Done');
+      expect(await page.has('.section-panel')).toBe(false);
+      await page.press('Rename');
+      await page.tap('.section-end .row');
+      expect(await sectionNow()).toBeNull();
+      expect(await layoutNow()).toMatch(/^Intro 1, Verse 5, Chorus 13, Verse 21/);
+      await open();
+      expect(await page.text('.section-deed')).toBe('Section ends here Chorus stops before bar 15');
+      await page.tap('.section-deed');
+      expect(await layoutNow()).toMatch(/^Intro 1, Verse 5, Chorus 13, - 15, Verse 21/);
+    });
+
+    it.each<[number, number]>([[412, 480], [390, 420], [568, 320], [844, 390]])('has panels for sections in which nothing is cut off sideways in a low window, at %i x %i', async (width, height) => {
+      await startFull([width, height]);
+      const cut = () => page.evaluate<string[]>(`(() => {
+        const panel = document.querySelector('.section-panel');
+        const edge = Math.min(innerWidth, panel.getBoundingClientRect().right);
+        const outside = [...panel.querySelectorAll('button, input')].filter((e) => e.getBoundingClientRect().right > edge);
+        return [...(panel.scrollWidth > panel.clientWidth ? ['it scrolls sideways'] : []), ...outside.map((e) => e.ariaLabel ?? e.innerText)];
+      })()`);
+      await dispatch(page, { type: 'seek', tick: 14 * BAR });
+      await page.key('m');
+      expect(await page.text('.section-panel h3')).toBe('New section at bar 15');
+      expect(await cut()).toEqual([]);
+      await page.press('Bridge');
+      await page.press('Rename');
+      expect(await cut()).toEqual([]);
+    });
+
+    it.each<[number, number]>([[320, 568], [390, 844], [820, 1180], [1180, 720]])('shortens a long name, and never what Paste will do, at %i x %i', async (width, height) => {
+      await startFull([width, height]);
+      const section = await page.evaluate<number>('studio.view.sections[2].id');
+      await dispatch(page, { type: 'renameSection', section, name: 'The part where everybody sings along as loudly as they can' });
+      await page.tap('.section-row button:nth-child(3)');
+      await page.press('Copy');
+      await page.until(`studio.status.tick === ${12 * BAR}`);
+      const ends = await page.evaluate<[string, number, number][]>(`(() => {
+        const last = (e) => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          return range.getBoundingClientRect().right;
+        };
+        const line = document.querySelector('.paste-line');
+        const bars = document.querySelector('.action-what small');
+        const next = document.querySelector('.arrange-bar .action').getBoundingClientRect();
+        const isBelow = next.top >= bars.getBoundingClientRect().bottom;
+        return [
+          ['what Paste does', last(line.querySelector('span').lastChild), line.getBoundingClientRect().right],
+          ['the bars', last(bars), isBelow ? innerWidth : next.left],
+        ];
+      })()`);
+      for (const [what, right, room] of ends) expect(right, what).toBeLessThanOrEqual(room + 1);
+      expect(await page.evaluate(`document.querySelector('.section-row [aria-pressed=true]').clientWidth`)).toBeLessThan(260);
+      // Those about words count the letters that are left out as well.
+      expect((await foot()).faults.filter((fault) => !fault.startsWith('"'))).toEqual([]);
+    });
+
+    it('gives the names of the sections the width of a phone, where they scroll and no pedal is changed', async () => {
+      await startFull([390, 844]);
+      const [left, top, right, bottom] = await boxOf(page, '.section-row');
+      expect([right - left > 360, bottom - top]).toEqual([true, 48]);
+      expect(await page.evaluate(`[...document.querySelectorAll('.section-row span')].every(isWhole)`)).toBe(true);
+      const scrolled = () => page.evaluate<number>(`document.querySelector('.section-row').scrollLeft`);
+      expect(await scrolled()).toBe(0);
+      const y = (top + bottom) / 2;
+      await page.fingers('touchStart', [[340, y]]);
+      for (let x = 320; x >= 80; x -= 20) {
+        await page.fingers('touchMove', [[x, y]]);
+        await page.evaluate('new Promise((done) => requestAnimationFrame(done))');
+      }
+      await page.fingers('touchEnd', []);
+      await page.rest();
+      expect(await scrolled()).toBeGreaterThan(50);
+      expect(await page.evaluate('document.querySelector(".mobile-nav [aria-checked=true]").dataset.value')).toBe('arrange');
+      // The strip with the neck pays for them. Without them, and on a longer phone, it is there.
+      expect(await page.has('.neck-strip')).toBe(false);
+      await page.size(430, 932);
+      expect(await page.has('.neck-strip')).toBe(true);
+      await page.size(390, 844);
+      await dispatch(page, { type: 'newProject', template: 'slowSoul' });
+      expect([await page.has('.section-row'), await page.has('.neck-strip')]).toEqual([false, true]);
+    });
+
+    it('selects a section while recording, but leaves the playhead and the song where they are', async () => {
+      await startFull(SMALL);
+      await dispatch(page, { type: 'setMetronome', metronome: { ...(await page.evaluate<object>('studio.view.project.metronome')), countInBars: 0 } });
+      await dispatch(page, { type: 'toggleRecord' });
+      await page.until('studio.status.state === "recording"');
+      const sections = await layoutNow();
+      await page.tap('.section-row button:last-child');
+      expect(await sectionNow()).toBe('Ending, bars 49 to 52');
+      expect(await page.evaluate('[studio.status.state, studio.view.notice]')).toEqual(['recording', null]);
+      expect(await page.evaluate<number>('studio.status.tick')).toBeLessThan(8 * BAR);
+      await page.press('Duplicate');
+      expect(await page.evaluate('studio.view.notice')).toBe('Finish recording first. This moves the rest of the song.');
+      expect(await layoutNow()).toBe(sections);
+      await dispatch(page, { type: 'toggleRecord' });
+      await page.until('studio.status.state !== "recording"');
+    });
+
+    it.each<[number, number]>([[390, 844], [844, 390], [820, 1180], [1180, 720]])('has every track header beside its lane at %i x %i', async (width, height) => {
+      await start([width, height]);
+      const [, lanes] = await boxOf(page, '.lanes');
+      const [, header] = await boxOf(page, '.track');
+      // The cycle and the bar numbers, see TOP_H.
+      expect(header - lanes).toBeCloseTo(76, 0);
+    });
+
+    it('selects by finger: Select, taps, a box and two fingers', async () => {
+      await start([390, 844]);
+      const [left, top, right] = await boxOf(page, '.lanes');
+      const row = await page.evaluate<number>('document.querySelector(".track").getBoundingClientRect().height');
+      // "Fit" puts the eight bars and some air into the width.
+      const px = (await page.evaluate<number>('document.querySelector(".lanes").clientWidth') - 28) / 10.7;
+      expect(left + 28 + 8 * px).toBeLessThan(right);
+      const at = (bar: number, track: number): [number, number] => [left + 28 + bar * px, top + 76 + (track + 0.6) * row];
+      const tap = async (spot: [number, number]) => {
+        await page.fingers('touchStart', [spot]);
+        await page.fingers('touchEnd', []);
+        await page.rest();
+      };
+      const [first, second, pad, otherPad] = await ids([1, 0], [1, 1], [2, 0], [2, 1]);
+      await tap(at(1, 1));
+      expect(await chosen()).toEqual([first]);
+      await page.press('Select');
+      expect(await page.evaluate('document.querySelector(".action[aria-pressed=true]").innerText.trim()')).toBe('Select');
+      await tap(at(1, 2));
+      await tap(at(1, 1));
+      expect(await chosen()).toEqual([pad]);
+      const [a, b] = [at(3, 0), at(5, 2)];
+      await page.fingers('touchStart', [a]);
+      for (let i = 1; i <= 6; i++) await page.fingers('touchMove', [[a[0] + ((b[0] - a[0]) * i) / 6, a[1] + ((b[1] - a[1]) * i) / 6]]);
+      await page.fingers('touchEnd', []);
+      await page.rest();
+      expect(new Set(await chosen())).toEqual(new Set([pad, second, otherPad, ...(await ids([1, 2]))]));
+      const before = await chosen();
+      const line = () => page.evaluate<string>('document.querySelector(".playhead").style.translate');
+      const stood = await line();
+      await page.fingers('touchStart', [a]);
+      await page.fingers('touchStart', [a, b]);
+      for (let i = 1; i <= 6; i++) await page.fingers('touchMove', [[a[0] - 5 * i, a[1]], [b[0] + 5 * i, b[1]]]);
+      await page.fingers('touchEnd', []);
+      await page.rest();
+      expect(await line()).not.toBe(stood);
+      expect(await chosen()).toEqual(before);
+      await page.press('Select');
+      expect(await page.has('.action[aria-pressed=true]')).toBe(false);
+    });
+
+    it('works with the keyboard alone, and says what is selected', async () => {
+      await start(SMALL);
+      const said = () => page.text('.arrange-said');
+      expect(await said()).toBe('Nothing selected');
+      // The keys have no blocks; the bass below them has.
+      await page.key('ArrowRight');
+      expect(await chosen()).toEqual([]);
+      await page.key('ArrowDown');
+      const bass = await ids([1, 0], [1, 1], [1, 2]);
+      await page.key('ArrowRight');
+      expect(await chosen()).toEqual([bass[0]]);
+      expect(await said()).toBe('Bass, bars 1 to 2, on Molasses Bass');
+      // Let go and on to the next one.
+      await page.key('Escape');
+      await page.key('ArrowRight');
+      expect(await chosen()).toEqual([bass[1]]);
+      await page.key('ArrowRight', 'shift');
+      expect(await chosen()).toEqual([bass[1], bass[2]]);
+      expect(await said()).toBe('2 blocks, bars 3 to 6');
+      await page.key('ArrowDown', 'shift');
+      expect((await chosen()).length).toBe(3);
+      await page.key('a', 'ctrl');
+      expect((await chosen()).length).toBe(8);
+      await page.key('Escape');
+      expect(await said()).toBe('Nothing selected');
+
+      await choose({ region: bass[1] });
+      await page.key('Enter');
+      expect(await page.has('.editor')).toBe(true);
+      await page.key('Escape');
+      expect(await page.has('.editor')).toBe(false);
+      expect(await chosen()).toEqual([bass[1]]);
+      // Enter presses a button that was reached with the Tab key, and then it is not for the block.
+      await page.key('Tab');
+      await page.evaluate(`[...document.querySelectorAll('.arrange-bar button')].find((e) => e.innerText.trim() === 'More').focus()`);
+      await page.key('Enter');
+      expect(await page.has('.menu')).toBe(true);
+      expect(await page.has('.editor')).toBe(false);
+    });
+
+    // On a phone guests have a page of their own, without Arrange.
+    it.each<[string, [number, number]]>([['tablet', [820, 1180]], ['small', SMALL]])('shows a guest what they had, and no Select, on a %s screen', async (_, size) => {
+      const host = new PretendHost();
+      host.do({ type: 'addRegion', track: host.me.track!, start: 0, len: BAR });
+      await guest({ size, host });
+      await page.evaluate(`import('/src/ui/selection.ts').then((m) => { window.selection = m; m.setSelection({ view: 'arrange' }); })`);
+      await page.until('document.querySelector(".arrange-bar")');
+      await page.rest();
+      expect((await foot()).names).not.toContain('Select');
+      const own = await page.evaluate<number>('studio.view.project.tracks.find(({ id }) => id === studio.jam.me.track).regions[0].id');
+      await choose({ region: own });
+      expect(await foot()).toEqual({ names: ['Edit', 'Duplicate', 'More', 'Delete'], faults: [] });
+      await page.key('a', 'ctrl');
+      expect(await chosen()).toEqual([own]);
     });
   });
 

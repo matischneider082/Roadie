@@ -15,6 +15,8 @@ pub const RULER: f32 = 40.0;
 pub const ZONE: f32 = CYCLE + RULER;
 /// What can be added, and the deeds of the selected region beside it.
 pub const FOOT: f32 = 64.0;
+/// What a deed will do to the rest of the song, above the foot, when there is no room for it on the button.
+pub const LINE_ABOVE_FOOT: f32 = 24.0;
 /// How far a handle reaches out of its region, and into it.
 const REACH_OUT: f32 = 26.0;
 const REACH_IN: f32 = 24.0;
@@ -73,6 +75,22 @@ impl Scene {
                 area.left() + look.left,
                 x - if look.wide { 22.0 } else { 16.0 },
             ),
+        }
+    }
+
+    /// The same with room for so many lines of words above the foot. What can be touched there stays where it is.
+    pub fn with_lines_above_foot(self, lines: usize, tracks: usize) -> Self {
+        if lines == 0 {
+            return self;
+        }
+        let bottom = self.foot.top() - lines as f32 * LINE_ABOVE_FOOT;
+        let share = (bottom - self.lanes.top()) / tracks.max(1) as f32;
+        let end = |r: Rect| r.with_max_y(bottom.max(r.top()));
+        Self {
+            heads: end(self.heads),
+            lanes: end(self.lanes),
+            row: self.row.min(share.floor().max(ROW)),
+            ..self
         }
     }
 

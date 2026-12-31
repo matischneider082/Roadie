@@ -1,6 +1,6 @@
 //! Positions, lengths and pitches in the words a player uses.
 
-use rh_model::{Tick, TimeSig, PPQ};
+use rh_model::{ClipInfo, Tick, TimeSig, PPQ};
 
 fn plural(n: i64, one: &str) -> String {
     if n == 1 {
@@ -45,6 +45,29 @@ pub fn length(len: Tick, sig: TimeSig) -> String {
         (0, b) => plural(b, "beat"),
         (n, 0) => plural(n, "bar"),
         (n, b) => format!("{} {}", plural(n, "bar"), plural(b, "beat")),
+    }
+}
+
+/// `5 blocks`, as a player calls regions.
+pub fn blocks(count: usize) -> String {
+    plural(count as i64, "block")
+}
+
+/// What was copied, as the player knows it.
+pub fn copied(clip: &ClipInfo) -> String {
+    match (clip.section, clip.regions) {
+        (true, _) if clip.name.is_empty() => "Section".into(),
+        (false, count) if count != 1 || clip.name.is_empty() => blocks(count as usize),
+        _ => clip.name.clone(),
+    }
+}
+
+/// What pasting it does to the song that is there. It goes on from the name.
+pub fn landing(clip: &ClipInfo) -> &'static str {
+    match (clip.section, clip.regions) {
+        (true, _) => "moves the rest later",
+        (false, 1) => "replaces what is there",
+        _ => "replace what is there",
     }
 }
 
@@ -143,6 +166,25 @@ mod tests {
     }
 
     #[test]
+    fn paste_says_beforehand_what_it_will_do() {
+        let clip = |name: &str, section, regions| {
+            let name = name.into();
+            let clip = ClipInfo {
+                name,
+                section,
+                regions,
+                len: 1,
+            };
+            format!("{}, {}", copied(&clip), landing(&clip))
+        };
+        assert_eq!(clip("Chorus", true, 5), "Chorus, moves the rest later");
+        assert_eq!(clip("", true, 0), "Section, moves the rest later");
+        assert_eq!(clip("Bass", false, 1), "Bass, replaces what is there");
+        assert_eq!(clip("", false, 1), "1 block, replaces what is there");
+        assert_eq!(clip("", false, 5), "5 blocks, replace what is there");
+    }
+
+    #[test]
     fn a_player_can_read_it() {
         let four = TimeSig::default();
         assert_eq!(position(0, four), "Bar 1");
@@ -151,6 +193,10 @@ mod tests {
         assert_eq!(bars(PPQ * 16, PPQ * 16, four), "Bars 5 to 8");
         assert_eq!(bars(PPQ * 16, PPQ * 4, four), "Bar 5");
         assert_eq!(bars(0, PPQ * 4 + 1, four), "Bars 1 to 2");
+        assert_eq!(
+            (blocks(1), blocks(5)),
+            ("1 block".into(), "5 blocks".into())
+        );
         assert_eq!(length(PPQ * 32, four), "8 bars");
         assert_eq!(length(PPQ * 11, four), "2 bars 3 beats");
         assert_eq!(length(PPQ, four), "1 beat");

@@ -70,6 +70,7 @@ pub fn project() -> Project {
             track(2, vec![region(21, 0, riff(120).collect())]),
             track(3, vec![]),
         ],
+        sections: vec![],
         next_id: 1000,
     }
 }
@@ -89,6 +90,9 @@ pub fn view() -> SessionView {
         learning: None,
         tuner: false,
         my_sounds: vec![],
+        sections: vec![],
+        clip: None,
+        made: None,
         notice: None,
     }
 }
@@ -98,7 +102,14 @@ pub fn scramble(dice: &mut Dice, p: &mut Project) {
     p.next_id += 1;
     let id = p.next_id;
     let at = dice.below(p.tracks.len() as u64) as usize;
-    match dice.below(10) {
+    match dice.below(13) {
+        10 => p.sections.push(Section {
+            id,
+            start: id as Tick * PPQ,
+            name: ["Verse", "Chorus", ""][dice.below(3) as usize].into(),
+        }),
+        11 => p.sections.truncate(dice.below(3) as usize),
+        12 => p.sections.iter_mut().for_each(|s| s.name.push('!')),
         0 => p.tempo = 60.0 + dice.below(100) as f32,
         1 if p.tracks.len() < MAX_TRACKS => p.tracks.push(track(id, vec![])),
         2 if p.tracks.len() > 2 => drop(p.tracks.remove(at)),

@@ -16,6 +16,7 @@ export interface Press extends Point2 {
   id: number;
   kind: PointerKind;
   shift: boolean;
+  /** Ctrl, or Command on a Mac. */
   ctrl: boolean;
 }
 

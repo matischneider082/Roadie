@@ -742,6 +742,7 @@ describe('changing the song', () => {
       studio.dispatch({ type: 'endGesture' });
     }
     await expect(studio.exportWav()).rejects.toThrow(/belongs to the host/);
+    await expect(studio.exportTracks()).rejects.toThrow(/belongs to the host/);
     expect(await studio.listSaved()).toEqual([]);
     expect(studio.view.project).toBe(view.project);
     await pass(50);

@@ -3,6 +3,8 @@
 //!
 //! ```text
 //! dispatch(Action) --> edit.rs        changes the project
+//!                      chosen.rs      several regions at once, copy and paste
+//!                      sections.rs    verse and chorus, and whatever moves the rest of the song
 //!                      notes.rs       of whole tracks: timing, single notes, new parts
 //!                      timing.rs      find the rhythm of a track and pull its notes toward it
 //!                  --> transport.rs   play, record, rewind
@@ -23,10 +25,12 @@
 //! Sounds from outside pass through [`sanitize`] before anything else sees them.
 
 mod brief;
+mod chosen;
 mod compile;
 mod compose;
 mod curve;
 mod edit;
+mod file_names;
 mod files;
 mod grooves;
 mod guests;
@@ -41,6 +45,7 @@ mod regions;
 mod remote;
 mod repair;
 mod sanitize;
+mod sections;
 mod smf;
 mod songs;
 mod sounds;
@@ -49,6 +54,7 @@ mod strain;
 mod take;
 mod templates;
 mod timing;
+mod track_files;
 mod transport;
 mod tuner;
 mod wav;
@@ -57,6 +63,7 @@ pub use brief::{understand, Brief, Length, Part, Understood};
 use compile::LeftOut;
 pub use compile::{cost, engine_project, nearest_line};
 pub use compose::{compose, styles, StyleInfo};
+pub use file_names::file_stem;
 pub use files::{read_project, MAX_FILE_BYTES};
 use history::{History, MergeKey, Pass, Snapshot};
 pub use notes::{heard, HeardNote};
@@ -66,6 +73,7 @@ use rh_dsp::factory_patches;
 use rh_model::*;
 pub use sanitize::sanitize;
 pub use timing::{find_timing, Timing};
+pub use track_files::{Made, TrackFiles, TrackNow, NOTHING_TO_EXPORT};
 
 pub struct Session {
     view: SessionView,
@@ -84,6 +92,8 @@ pub struct Session {
     last_author: Option<String>,
     /// The last new track that was given the guitar, and the one that had it.
     handed_over: Option<[TrackId; 2]>,
+    /// What was copied last. It belongs to this song: another one has other tracks.
+    clip: Option<chosen::Clip>,
     /// What of the song the engine cannot play, as last told.
     left_out: LeftOut,
     /// How hard the computer finds it to play the song.
@@ -93,6 +103,8 @@ pub struct Session {
     /// Own sounds only a newer version of the app can read. Kept so that saving loses nothing.
     unreadable_sounds: Vec<serde_json::Value>,
 }
+
+const FINISH_RECORDING: &str = "Finish recording first. This moves the rest of the song.";
 
 impl Default for Session {
     fn default() -> Self {
@@ -114,6 +126,7 @@ impl Session {
             author: None,
             last_author: None,
             handed_over: None,
+            clip: None,
             left_out: LeftOut::Nothing,
             strain: Default::default(),
             knobs: Default::default(),
@@ -133,6 +146,9 @@ impl Session {
                 learning: None,
                 tuner: false,
                 my_sounds: vec![],
+                sections: vec![],
+                clip: None,
+                made: None,
                 notice: None,
             },
         }
@@ -230,6 +246,14 @@ impl Session {
             },
             Action::Redo => self.redo(),
             Action::EndGesture => vec![],
+            Action::Copy { what } => {
+                match chosen::copy(&self.view.project, &what) {
+                    Ok(clip) => self.remember(clip),
+                    Err(edit::Refusal::Because(notice)) => self.view.notice = Some(notice),
+                    Err(edit::Refusal::Ignored) => {}
+                }
+                vec![]
+            }
             Action::SetInput { config } => self.set_input(config),
             Action::SetTuner { open } => self.set_tuner(open),
             Action::SetSoundRow { presets } => {
@@ -377,14 +401,25 @@ impl Session {
         smf::export(&self.view.project)
     }
 
-    /// 24-bit stereo WAV of the whole song.
+    /// 24-bit stereo WAV of the whole song. Empty if there is nothing to play in it; say
+    /// [`NOTHING_TO_EXPORT`] then.
     pub fn export_wav(&self, sample_rate: u32) -> Vec<u8> {
-        let sample_rate = sample_rate.clamp(8_000, 192_000);
+        let sample_rate = sane_rate(sample_rate);
         let project = compile::engine_project(&self.view.project, None, self.engine_input());
-        wav::write(
-            &rh_engine::render_project(&project, sample_rate as f32),
-            sample_rate,
-        )
+        let samples = rh_engine::render_project(&project, sample_rate as f32);
+        if samples.is_empty() {
+            return vec![];
+        }
+        wav::write(&samples, sample_rate)
+    }
+
+    /// The song as it is now as one file for each track that can be heard, see [`TrackFiles`]. `Err` says in
+    /// plain words why there is none.
+    pub fn track_files(&self, sample_rate: u32) -> Result<TrackFiles, &'static str> {
+        let project = &self.view.project;
+        // From the whole song, because the tracks share what the engine can take of repeats and bends.
+        let song = compile::engine_project(project, None, self.engine_input());
+        TrackFiles::new(project, song, sane_rate(sample_rate))
     }
 
     // ------------------------------------------------------------ the document
@@ -396,9 +431,11 @@ impl Session {
         self.take = None;
         self.guests.forget();
         self.memory.release_takes();
+        self.clip = None;
         self.view.recording = None;
         self.view.armed = project.tracks.first().map(|t| t.id);
         self.view.project = project;
+        self.follow_song();
         self.left_out = compile::left_out(self.history.now());
         self.strain = Default::default();
         self.view.revision = self.view.revision.wrapping_add(1);
@@ -427,7 +464,36 @@ impl Session {
         }
     }
 
+    fn remember(&mut self, clip: chosen::Clip) {
+        self.view.clip = Some(clip.info(self.view.project.time_sig.bar_ticks()));
+        self.clip = Some(clip);
+    }
+
+    /// Notes that are being recorded have places in the song but are not in it yet, so the song must not move
+    /// under them.
+    fn may_move_time(&mut self) -> bool {
+        let recording = self.is_recording();
+        if recording {
+            self.view.notice = Some(FINISH_RECORDING.into());
+        }
+        !recording
+    }
+
+    /// Everything else that remembers places in the song has old ones now: notes of guests that are still on their
+    /// way, and what was played along and can be captured.
+    fn time_has_moved(&mut self) {
+        self.guests.forget();
+        self.memory.forget_places();
+    }
+
     fn edit(&mut self, action: Action) -> Vec<EngineCmd> {
+        if edit::moves_time(&action, self.clip.as_ref()) && !self.may_move_time() {
+            return vec![];
+        }
+        let cut = match &action {
+            Action::Cut { what } => chosen::copy(&self.view.project, what).ok(),
+            _ => None,
+        };
         // Rebase live quantize previews onto the gesture's starting snapshot so explicit apply is one undo step.
         let preview_key = edit::tidy_region_key(&self.view.project, &action)
             .filter(|key| self.history.gesture_base(key).is_some());
@@ -435,14 +501,40 @@ impl Session {
             .or_else(|| preview_key.clone())
             .and_then(|key| self.history.gesture_base(&key));
         let rebased = base.map(Snapshot::restore);
-        let dragging = rebased.is_some();
         if let Some(project) = rebased {
             self.view.project = project;
         }
         let (armed, mine) = (self.view.armed, &self.view.my_sounds);
-        match edit::apply(&mut self.view.project, action, armed, mine) {
-            Ok(edit::Done { label, merge, arm }) => {
+        match edit::apply(
+            &mut self.view.project,
+            action,
+            armed,
+            mine,
+            self.clip.as_ref(),
+        ) {
+            Ok(edit::Done {
+                label,
+                merge,
+                arm,
+                made,
+                notice,
+                moves_time,
+            }) => {
+                let revision = self.view.revision;
                 let mut cmds = self.commit(label, merge.or(preview_key), None);
+                if moves_time && self.view.revision != revision {
+                    self.history.time_has_moved();
+                    self.time_has_moved();
+                }
+                if let Some(clip) = cut {
+                    self.remember(clip);
+                }
+                // What somebody else has made is not for the player at this computer to go on with.
+                self.view.made = made
+                    .filter(|_| self.author.is_none())
+                    .or(self.view.made.take());
+                let said = self.view.notice.take();
+                self.view.notice = said.into_iter().chain(notice).reduce(|a, b| a + " " + &b);
                 // Adding a track in the middle of a take does not take the guitar away, and nor does
                 // somebody else's.
                 let free = self.take.is_none() && self.author.is_none();
@@ -453,7 +545,8 @@ impl Session {
                 cmds
             }
             Err(refusal) => {
-                if dragging {
+                // Some edits find out half way that they cannot be done, and a drag has begun again from its start.
+                if !self.history.is_now(&self.view.project) {
                     self.view.project = self.history.now().restore();
                 }
                 if let edit::Refusal::Because(notice) = refusal {
@@ -493,8 +586,15 @@ impl Session {
     }
 
     fn undo(&mut self) -> Vec<EngineCmd> {
+        let moves_time = self.history.undo_moves_time();
+        if moves_time && !self.may_move_time() {
+            return vec![];
+        }
         let armed = self.view.armed;
         let before = self.history.undo();
+        if moves_time {
+            self.time_has_moved();
+        }
         let mut cmds = self.went_to_another_step(before);
         // Without the new track the guitar goes back to where it was, not to a neighbour.
         let came_from = self.handed_over.filter(|[to, _]| Some(*to) == armed);
@@ -505,7 +605,14 @@ impl Session {
     }
 
     fn redo(&mut self) -> Vec<EngineCmd> {
+        let moves_time = self.history.redo_moves_time();
+        if moves_time && !self.may_move_time() {
+            return vec![];
+        }
         let before = self.history.redo();
+        if moves_time {
+            self.time_has_moved();
+        }
         self.went_to_another_step(before)
     }
 
@@ -517,6 +624,7 @@ impl Session {
 
     fn changed_from(&mut self, before: Snapshot) -> Vec<EngineCmd> {
         self.view.revision = self.view.revision.wrapping_add(1);
+        self.follow_song();
         let mut cmds = compile::difference(&before, self.history.now());
         cmds.extend(self.replace_missing_armed(&before));
         let left_out = compile::left_out(self.history.now());
@@ -525,6 +633,15 @@ impl Session {
         }
         self.left_out = left_out;
         cmds
+    }
+
+    /// Bring those parts of the view up to date that change only with the song.
+    fn follow_song(&mut self) {
+        let project = &self.view.project;
+        let bar = project.time_sig.bar_ticks();
+        self.view.sections = sections::spans(project);
+        self.view.clip = self.clip.as_ref().map(|c| c.info(bar));
+        self.view.made = None;
     }
 
     // ------------------------------------------------------------ the armed track
@@ -630,6 +747,11 @@ impl Session {
         self.view.can_redo = self.history.can_redo();
         self.view.can_capture = self.memory.has_news() && self.view.armed.is_some();
     }
+}
+
+/// Of an audio file.
+fn sane_rate(sample_rate: u32) -> u32 {
+    sample_rate.clamp(8_000, 192_000)
 }
 
 /// "Change sound" as the end of a sentence.

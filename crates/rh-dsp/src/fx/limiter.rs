@@ -46,6 +46,11 @@ impl Limiter {
         }
     }
 
+    /// So many frames later everything comes out.
+    pub fn delay(&self) -> usize {
+        self.delay.len()
+    }
+
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
         for (a, b) in l.iter_mut().zip(r) {
             // Anything not a number becomes silence; infinities become very loud but finite.

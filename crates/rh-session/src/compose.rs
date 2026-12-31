@@ -119,6 +119,18 @@ pub fn compose(brief: &Brief) -> Project {
             end: sections.iter().map(|s| s.bars).sum::<Tick>() * BAR,
         };
     }
+    if brief.length != Length::Loop {
+        let mut start = 0;
+        for section in &sections {
+            let id = regions::Ids(&mut song.next_id).next();
+            song.sections.push(rh_model::Section {
+                id,
+                start,
+                name: section.name.into(),
+            });
+            start += section.bars * BAR;
+        }
+    }
     for part in &wanted {
         // Each part has its own luck, so that leaving one out does not change the others.
         let mut dice = Dice(brief.seed.wrapping_mul(31).wrapping_add(*part as u32 + 7));

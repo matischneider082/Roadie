@@ -16,6 +16,7 @@ use crate::{
     ui::{
         jam::Dot,
         mix::level,
+        state::UiState,
         widgets::{
             icon_button, line,
             paint::{answer, fade_ends, ground, handle, lamp, surface, Lines},
@@ -23,7 +24,7 @@ use crate::{
         },
     },
 };
-use eframe::egui::{pos2, vec2, Align2, Painter, Pos2, Rect, Ui, UiBuilder, Vec2};
+use eframe::egui::{pos2, vec2, Align2, Painter, Pos2, Rangef, Rect, Ui, UiBuilder, Vec2};
 use rh_model::{Action, Category, Mix, Track, TrackId};
 use std::borrow::Cow;
 
@@ -113,6 +114,14 @@ fn rail(scene: &Scene, volume: Rect) -> Rect {
         pos2(volume.left() + 10.0, y - 3.0),
         pos2(scene.text.max, y + 3.0),
     )
+}
+
+/// How fast the list moves while a track is held at one of its ends, in pixels per second. Above open notes it can be
+/// hardly higher than one track, and even then it rests under a finger in the middle.
+fn push(y: f32, list: Rangef) -> f32 {
+    let end = (list.span() / 3.0).clamp(0.0, 30.0);
+    let depth = (y - list.max + end).max(0.0) + (y - list.min - end).min(0.0);
+    depth.clamp(-40.0, 40.0) * 12.0
 }
 
 /// Where a dragged track belongs: the row whose middle is nearest.
@@ -279,8 +288,7 @@ impl Arrange {
         let Some(pos) = ui.input(|i| i.pointer.latest_pos()) else {
             return;
         };
-        let (top, bottom) = (scene.heads.top() + 30.0, scene.heads.bottom() - 30.0);
-        let speed = (pos.y - pos.y.clamp(top, bottom)).clamp(-40.0, 40.0) * 12.0;
+        let speed = push(pos.y, scene.heads.y_range());
         if speed != 0.0 {
             let deepest = scene.deepest(studio.view().project.tracks.len());
             let dt = ui.input(|i| i.stable_dt).min(0.05);
@@ -296,6 +304,7 @@ impl Arrange {
         &mut self,
         ui: &mut Ui,
         studio: &mut Studio,
+        state: &mut UiState,
         scene: &Scene,
         editing: bool,
     ) {
@@ -352,7 +361,7 @@ impl Arrange {
         }
         ground(ui.painter(), scene.corner);
         self.corner(ui, studio, scene, editing);
-        self.foot(ui, studio, scene);
+        self.foot(ui, studio, state, scene);
     }
 
     /// Zoom without a gesture. "Show all" means the notes below as well.
@@ -393,23 +402,32 @@ impl Arrange {
         }
     }
 
-    fn foot(&mut self, ui: &Ui, studio: &Studio, scene: &Scene) {
+    /// What can be added. The words stand under their glyphs, or there would be no room for the third.
+    fn foot(&mut self, ui: &Ui, studio: &Studio, state: &mut UiState, scene: &Scene) {
         if scene.foot.height() < 1.0 {
             return;
         }
-        let add = |label| Button::new(label).icon(Icon::Plus);
-        let place = |left: f32, label| {
-            let size = vec2(add(label).size(ui).x - 4.0, 52.0);
-            Rect::from_min_size(pos2(left, scene.foot.center().y - 26.0), size)
+        let y = scene.foot.center().y;
+        let mut left = scene.text.min - 8.0;
+        let mut add = |label| {
+            let button = Button::new(label).icon(Icon::Plus).icon_size(20.0).over();
+            let size = vec2(button.size(ui).x, 52.0);
+            let place = Rect::from_min_size(pos2(left, y - 26.0), size);
+            left = place.right() + 12.0;
+            (button.at(ui, place).clicked(), place)
         };
-        let left = place(scene.text.min - Button::AIR - 2.0, "Track");
-        let right = place(left.right(), "Drummer");
-        if add("Track").at(ui, left).clicked() {
+        let ((track, _), (drummer, _), (section, place)) =
+            (add("Track"), add("Drummer"), add("Section"));
+        self.section_button = place;
+        if track {
             self.open = Some(Open::AddTrack(first_category(studio)));
         }
-        if add("Drummer").at(ui, right).clicked() {
+        if drummer {
             let bars = drummer_bars(studio);
             self.open = Some(Open::AddDrummer { bars });
+        }
+        if section {
+            self.name_section(studio, state, place);
         }
     }
 }
@@ -644,6 +662,21 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn only_the_ends_of_the_list_push_however_low_it_is() {
+        for high in [0.0, 1.0, 56.0, 60.0, 400.0] {
+            let list = Rangef::new(196.0, 196.0 + high);
+            assert_eq!(push(list.center(), list), 0.0, "{high}");
+            assert!(push(list.min - 1.0, list) < 0.0, "{high}");
+            assert!(push(list.max + 1.0, list) > 0.0, "{high}");
+        }
+        // In a list with room for it the last thirty pixels do, more the further out.
+        let list = Rangef::new(200.0, 600.0);
+        assert_eq!((push(230.0, list), push(570.0, list)), (0.0, 0.0));
+        assert_eq!((push(220.0, list), push(580.0, list)), (-120.0, 120.0));
+        assert_eq!((push(0.0, list), push(900.0, list)), (-480.0, 480.0));
     }
 
     #[test]

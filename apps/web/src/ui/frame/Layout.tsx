@@ -50,7 +50,7 @@ function Editor({ close }: { close: () => void }) {
       {!midi && <ExtraSwitches />}
       <div className="layout-actions">
         <Button onClick={() => { select(undefined); workspace.set(readWorkspace(null)); folded.set('none'); }}>Reset layout</Button>
-        <Button onClick={() => { select(undefined); showMidi(!midi); }}>{midi ? 'Sections' : 'MIDI learn'}</Button>
+        <Button onClick={() => { select(undefined); showMidi(!midi); }}>{midi ? 'Controls' : 'MIDI learn'}</Button>
         <Button variant="answer" onClick={close}>Done</Button>
       </div>
     </>
