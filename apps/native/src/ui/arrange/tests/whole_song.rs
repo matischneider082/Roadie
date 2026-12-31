@@ -415,8 +415,11 @@ fn a_tap_on_a_section_lights_it_and_a_tap_on_a_block_lets_go() {
     b.rest(2);
     assert_eq!(b.state.selected.section(), Some(verse));
     b.tap_section("Verse", 1);
-    assert!(b.state.selected.is_empty(), "a second tap lets go");
-    assert_eq!(bar_of_the_playhead(&b), 3, "and leaves the playhead");
+    assert_eq!(b.state.selected.section(), Some(verse));
+    assert_eq!(bar_of_the_playhead(&b), 21, "a tap leads there again");
+    b.tap_section("Verse", 1);
+    assert!(b.state.selected.is_empty(), "and one more lets go");
+    assert_eq!(bar_of_the_playhead(&b), 21);
 
     b.tap_section("Verse", 0);
     let id = b.region(1).id;

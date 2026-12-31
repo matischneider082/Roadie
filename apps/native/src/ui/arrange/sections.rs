@@ -115,7 +115,8 @@ impl Arrange {
         }
     }
 
-    /// Tapping a section is also the way there. A second tap lets go of it and leaves the playhead.
+    /// Tapping a section is the way there, also for one that Duplicate has just made and selected. Once the playhead is
+    /// there, or while it has to stay where it is, another tap lets go of the section.
     fn choose_section(
         &mut self,
         studio: &mut Studio,
@@ -124,13 +125,15 @@ impl Arrange {
         start: Tick,
     ) {
         (self.slot, self.panel) = (None, None);
-        if state.selected.section() == Some(id) {
+        let now = studio.status();
+        let goes_there = matches!(now.state, TransportState::Stopped | TransportState::Playing);
+        let is_there = now.tick.round() as Tick == start;
+        if state.selected.section() == Some(id) && (is_there || !goes_there) {
             return state.selected.clear();
         }
         state.selected = Chosen::Section { id }.into();
         self.reveal = Some(Sight::Section(id));
-        let state = studio.status().state;
-        if matches!(state, TransportState::Stopped | TransportState::Playing) {
+        if goes_there {
             studio.dispatch(Action::Seek { tick: start });
         }
     }
