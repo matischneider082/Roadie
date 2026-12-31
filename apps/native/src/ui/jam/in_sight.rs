@@ -98,11 +98,17 @@ fn both_ways_say_what_can_be_played_and_heard() {
 
 #[test]
 fn the_question_about_cloudflare_is_a_few_short_lines() {
+    // On Windows Roadie fetches the program itself.
+    let program = if cfg!(windows) {
+        "fetches it from GitHub"
+    } else {
+        "has to be on this computer"
+    };
     for screen in SCREENS {
         let mut s = stage("asking", screen);
         let (all, words) = read(&mut s);
         assert!(all.iter().all(|t| t.lines <= 3 && !t.cut), "{all:#?}");
-        for said in ["Cloudflare", "could", "this computer"] {
+        for said in ["Cloudflare", "could", program] {
             assert!(words.contains(said), "{said}: {words}");
         }
         assert!(!words.contains("cloudflared"), "{words}");

@@ -134,8 +134,9 @@ fn what_was_hit_keeps_its_colour_and_what_was_missed_is_empty() {
     until(&mut stage, |run| run.time() >= run.judge.chart.cues[0].time);
     let time = run(&mut stage).time();
     run(&mut stage).strike(time, 60);
+    // Where movement is switched off in the system, the picture goes on from beat to beat.
     until(&mut stage, |run| {
-        run.time() >= run.judge.chart.cues[1].time + 0.4
+        run.time() >= run.judge.chart.cues[1].time + run.beat()
     });
     let fates = [(0, 60), (1, 64), (2, 67)].map(|(cue, key)| run(&mut stage).fate(cue, key));
     assert!(matches!(fates[0], Fate::Struck(_)));
@@ -260,10 +261,17 @@ fn the_key_with_the_name_of_the_next_note_plays_it() {
 #[test]
 fn a_microphone_that_fails_stops_the_run_and_says_why() {
     let mut stage = at("no-microphone", "setup");
-    let page = practice(&mut stage);
-    page.input.way = Way::Mic;
+    practice(&mut stage).input.way = Way::Mic;
+    stage.rest(1);
+    // The system says in its own time which inputs there are, and then one it does not know is given up.
+    let begun = Instant::now();
+    while practice(&mut stage).input.is_looking() {
+        assert!(begun.elapsed() < Duration::from_secs(30), "it still looks");
+        std::thread::sleep(Duration::from_millis(5));
+        stage.rest(1);
+    }
     // Whatever there is on this computer, this one is not, and none is opened in its place.
-    page.input.microphone = Some("no such input".into());
+    practice(&mut stage).input.microphone = Some("no such input".into());
     start(&mut stage);
     let begun = Instant::now();
     while !is_paused(&mut stage) {

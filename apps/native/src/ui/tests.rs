@@ -31,6 +31,8 @@ pub struct Stage {
     pub down: Vec<u64>,
     pub screen: Vec2,
     pub folder: PathBuf,
+    /// The keys of [`Stage::heard`], as the engine counts them.
+    heard: [u32; 4],
 }
 
 impl Stage {
@@ -59,6 +61,7 @@ impl Stage {
             down: vec![],
             screen: SCREEN,
             folder,
+            heard: [0; 4],
         };
         stage.rest(3);
         stage
@@ -75,6 +78,9 @@ impl Stage {
                 .render(&mut self.rig, &mut [0.0; 128], &mut [0.0; 128]);
         }
         studio.tick();
+        for (heard, now) in self.heard.iter_mut().zip(studio.status().keys) {
+            *heard |= now;
+        }
         self.time += 1.0 / 60.0;
         let input = RawInput {
             events,
@@ -234,15 +240,24 @@ impl Stage {
     }
 
     pub fn sounding(&mut self) -> Vec<u8> {
-        let keys = self.studio().status().keys;
-        (0..128u8)
-            .filter(|k| keys[*k as usize / 32] >> (k % 32) & 1 == 1)
-            .collect()
+        keys(self.studio().status().keys)
+    }
+
+    /// What sounded in any frame since this was last asked. A note of a lesson rings for a third of a
+    /// second by the clock, and on a busy computer that is over before the frames of a tap are.
+    pub fn heard(&mut self) -> Vec<u8> {
+        keys(std::mem::take(&mut self.heard))
     }
 
     pub fn preset(&mut self) -> String {
         self.studio().view().project.tracks[0].patch.id.clone()
     }
+}
+
+fn keys(bits: [u32; 4]) -> Vec<u8> {
+    (0..128u8)
+        .filter(|k| bits[*k as usize / 32] >> (k % 32) & 1 == 1)
+        .collect()
 }
 
 impl Drop for Stage {
@@ -2180,7 +2195,7 @@ fn learn_turns_the_same_notes_and_hit_boxes_with_the_neck() {
                 let octave = s.find(Role::Button, "String 6, fret 12, E");
                 assert!(low.right() < high.left() && octave.top() > low.bottom());
                 s.tap_at(octave.center());
-                assert_eq!(s.sounding(), [52]);
+                assert_eq!(s.heard(), [52]);
             }
             s.tap(Role::RadioButton, "Horizontal");
             assert_eq!(notes(&s), before);
@@ -2221,7 +2236,7 @@ fn learn_keyboard_plays_the_focused_fret_with_a_panel_open() {
     let high = s.find(Role::Button, "String 1, fret 0, E");
     assert!(low.right() < high.left());
     activate(&mut s, Role::Button, "String 6, fret 0, E");
-    assert_eq!(s.sounding(), [40]);
+    assert_eq!(s.heard(), [40]);
 }
 
 #[test]
@@ -2788,9 +2803,10 @@ fn clip_picker_and_screenshot_only_run_while_the_instrument_is_visible() {
         ..RawInput::default()
     };
     std::thread::sleep(std::time::Duration::from_millis(75));
-    let output = s
+    let mut output = s
         .ctx
         .run_ui(input, |ui| s.ui.show(ui, s.studio.as_mut().unwrap()));
+    output.textures_delta.clear();
     assert!(output
         .viewport_output
         .values()

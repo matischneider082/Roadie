@@ -6,7 +6,10 @@ use super::{
 };
 use crate::{
     files::Workspace,
-    host::instruments::{self, InstrumentState},
+    host::{
+        instruments::{self, InstrumentState},
+        system::SOUND_SETTINGS,
+    },
     theme,
     ui::{
         guitar, jam::pretend_knock, layout, songs, state::AskPage, tests::Stage,
@@ -187,8 +190,10 @@ fn no_sound_is_said_whole_or_leads_to_the_rest() {
                 assert_eq!(s.ui.state.sheet, Some(OpenSheet::Guitar), "{told}");
                 s.wait(1.0);
                 let all = s.read();
+                // Its last words are where this system keeps the setting.
+                let end = format!("{SOUND_SETTINGS}.");
                 let whole = all.iter().any(|t| {
-                    t.words.starts_with("No sound. No speakers") && t.words.ends_with("settings.")
+                    t.words.starts_with("No sound. No speakers") && t.words.ends_with(&end)
                 });
                 assert!(whole && s.has("Try again"), "{told}");
                 s.key(Modifiers::NONE, Key::Escape);
