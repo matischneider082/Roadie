@@ -222,6 +222,29 @@ describe.skipIf(!browserPath)('a message', { timeout: 60_000 }, () => {
     });
   });
 
+  describe('in Arrange, where the next tap often goes to the name of a section', () => {
+    it.each([...PHONES, ...SIDEWAYS, ...TABLETS, ...DESKS])('leaves all of them free, however long it is, %s %j', async (_, size) => {
+      page = await look.home({ size });
+      await page.evaluate(HELP);
+      await page.evaluate(`studio.create({ ...studio.understand('Slow soul in D minor').brief, length: 'full' })`);
+      await page.evaluate(`import('/src/ui/frame/state.ts').then(({ showView }) => showView(studio, 'arrange'))`);
+      await page.until('document.querySelector(".section-row")');
+      await page.evaluate('document.fonts.ready.then(() => {})');
+      for (const words of [SHORT, LONG]) {
+        await say(words);
+        expect(await under('.section-row'), words).toEqual([]);
+        expect(await isWhole(), words).toBe(true);
+        // Nor does the news of a footswitch lie on them, which stands beside it.
+        await page.evaluate(`studio.dispatch({ type: 'runRemote', command: 'stomp5' })`);
+        await page.until('document.querySelector(".pedal-notice")');
+        const [, top, , bottom] = await boxOf('.pedal-notice');
+        const names = await boxOf('.section-row');
+        expect(top < names[3] && names[1] < bottom, words).toBe(false);
+        await page.until('!document.querySelector(".pedal-notice")');
+      }
+    });
+  });
+
   describe('for a guest', () => {
     it.each([...DESKS, ...TABLETS])('lies over the people and over nothing else, %s %j', async (_, size) => {
       page = await look.guest({ plain: true, size });

@@ -14,6 +14,8 @@ const GAP = 4;
 const MARGIN = 16;
 /** So much of the dimmed view is enough beside a sheet. */
 const ENOUGH = 300;
+/** Where there is room to spare, words are easier to read in lines that are not too long. */
+const WIDE = 520;
 /** What is pressed blindly or in a hurry. The state of the guitar is a word too, and gives way like a name; so does the tempo of a phone. */
 const PRESSED = 'button:not(.guitar-state, .mobile-place > *), a[href], input, select, textarea, [role=slider]';
 
@@ -68,6 +70,15 @@ function ofPhone(app: Element): Place[] {
   return arrows ? [line, { ...line, right: Math.min(line.right, boxOf(arrows).left - GAP) }] : [line];
 }
 
+/** Below the names of the sections in Arrange, because the next tap often goes to one of them. */
+function belowSections(app: Element): Place[] {
+  const names = app.querySelector('.section-row');
+  if (!names) return [];
+  const { left, right, bottom } = boxOf(names);
+  const top = bottom + 2 * GAP;
+  return [{ of: names, left: left + GAP, right: Math.min(right - GAP, left + WIDE), top, bottom: top + LINE }];
+}
+
 function ofFrame(app: Element): Place[] {
   const view = app.querySelector('.view-main')!;
   const from = boxOf(view);
@@ -84,8 +95,9 @@ function ofFrame(app: Element): Place[] {
   const line = name && lineOf(name, name.closest('.sound-title, .create-head')!);
   // It may have been scrolled away.
   if (line && line.top >= from.top - LINE / 2 && line.top < from.bottom - LINE) places.push(line);
-  const corner = { of: view, left: from.left + MARGIN, right: Math.min(from.right - MARGIN, from.left + 520), top: from.top + 8, bottom: from.top + 8 + LINE };
-  return places.length ? places : [corner];
+  const below = belowSections(app);
+  if (places.length + below.length > 0) return [...places, ...below];
+  return [{ of: view, left: from.left + MARGIN, right: Math.min(from.right - MARGIN, from.left + WIDE), top: from.top + 8, bottom: from.top + 8 + LINE }];
 }
 
 /** The best place first. The last one also takes what fits nowhere. */
@@ -94,7 +106,7 @@ function placesFor(message: Element): Place[] {
   if (sheet) return ofSheet(sheet);
   const app = message.closest('.app');
   if (!app) return [];
-  return app.matches('[data-phone]') ? ofPhone(app) : ofFrame(app);
+  return app.matches('[data-phone]') ? [...ofPhone(app), ...belowSections(app)] : ofFrame(app);
 }
 
 function put(message: HTMLElement, { left, right, top, isFree, side }: Place, size: number, whiteSpace: string): void {
@@ -143,11 +155,13 @@ function settle(message: HTMLElement, words: HTMLElement, isTrouble: boolean): E
   return last.of;
 }
 
-/** Where the news of a footswitch stands meanwhile: below it, or above it at the foot of the window. */
+/** Where the news of a footswitch stands meanwhile: below it and the names of the sections, or above it at the foot of the window. */
 function leaveRoom(message: HTMLElement): void {
   const { top, bottom } = boxOf(message);
   const isAtFoot = bottom + 2 * GAP + LINE > innerHeight;
-  document.documentElement.style.setProperty('--beside-message', `${isAtFoot ? top - 2 * GAP - LINE : bottom + 2 * GAP}px`);
+  const names = document.querySelector('.section-row');
+  const below = Math.max(bottom, names ? boxOf(names).bottom : 0) + 2 * GAP;
+  document.documentElement.style.setProperty('--beside-message', `${isAtFoot ? top - 2 * GAP - LINE : below}px`);
 }
 
 /** Keeps a message in its place, whatever opens, closes or changes its size around it. */
