@@ -4,10 +4,11 @@ import { useJam, useStudio, useView } from '../../core/react';
 import type { SectionSpan } from '../../core/model';
 import type { Studio } from '../../core/studio';
 import { BandPlace } from '../band/BandPlace';
-import { Button, IconButton, type Anchor } from '../controls';
+import { Button, IconButton, isKeyboardUser, type Anchor } from '../controls';
 import { EditorPanel } from '../editor/EditorPanel';
 import { NeckStrip } from '../frame/NeckStrip';
 import { isKeyboardFocused } from '../frame/shortcuts';
+import { isField } from '../frame/state';
 import { arrangeSideCollapsed } from '../mobile/state';
 import { SHORT_PHONE_QUERY, useIsPhone, useMediaQuery } from '../mobile/viewport';
 import { getSelection, setSelection, useSelection } from '../selection';
@@ -53,6 +54,9 @@ type Naming = { anchor: Anchor } & ({ section: number } | { bar: number });
 const shortPhone = globalThis.matchMedia?.(SHORT_PHONE_QUERY) ?? null;
 
 const ARROWS: Partial<Record<string, Way>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+
+/** Nothing here unmarks words elsewhere, as a click on text does. After it Ctrl + C is about the song again. */
+const forgetWords = (): void => window.getSelection()?.removeAllRanges();
 
 /** Where the view was when it was last left, per song. */
 let remembered: { song: string; axis: TimeAxis; scrollY: number } | null = null;
@@ -225,7 +229,9 @@ export function ArrangeView() {
     let last: { region: number; playhead: number } | null = null;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as Element | null;
-      if (event.defaultPrevented || target?.closest?.('input, textarea, [role=slider], [role=radiogroup]')) return;
+      if (event.defaultPrevented || target?.closest?.('input, textarea, [role=slider], .panel-bar [role=radiogroup]')) return;
+      // The word `Arrange` keeps the focus after a click. Only for somebody who came with Tab do the arrows move on from it.
+      if (ARROWS[event.key] && isKeyboardUser() && target?.closest?.('[role=radiogroup]')) return;
       // Sheets and menus come first.
       if (document.querySelector('.sheet, .popover')) return;
       if (event.key === 'Escape' && gestures.current?.dragging) return gestures.current.reset();
@@ -246,6 +252,8 @@ export function ArrangeView() {
         const [first] = places;
         const sideways = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : null;
         const letter = event.key.toLowerCase();
+        // Words that are marked, such as an answer of Roadie, are what is copied then.
+        if (command && (letter === 'c' || letter === 'x') && window.getSelection()?.toString()) return false;
         if (!studio.jam && !event.shiftKey) {
           const what = chosenIn(view, getSelection());
           if (command && letter === 'a') {
@@ -321,7 +329,9 @@ export function ArrangeView() {
         }
         return false;
       };
-      if (act()) event.preventDefault();
+      if (!act()) return;
+      event.preventDefault();
+      forgetWords();
     };
     const onKeyUp = () => {
       if (nudging) studio.dispatch({ type: 'endGesture' });
@@ -344,7 +354,7 @@ export function ArrangeView() {
   }, [editorId, timeline]);
 
   return (
-    <div className="arrange" ref={root} data-room={roomWords(room)}>
+    <div className="arrange" ref={root} data-room={roomWords(room)} onPointerDownCapture={({ target }) => isField(target) || forgetWords()}>
       {hasSections && !edited && <SectionRow onChoose={chooseSection} />}
       <div className="arrange-main" ref={main} data-collapsed={collapsed || undefined}>
         <div className="arrange-side">

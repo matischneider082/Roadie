@@ -1459,6 +1459,70 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await sectionNow()).toBe('Chorus, bars 13 to 20');
     });
 
+    it('has its keys right after a click on the word Arrange', async () => {
+      await start(SMALL);
+      const [one] = await ids([1, 1]);
+      await choose({ region: one });
+      await showView(page, 'mix');
+      await showView(page, 'arrange');
+      const word = '.second-row [data-value=arrange]';
+      expect(await page.evaluate(`document.activeElement.matches('${word}')`)).toBe(true);
+      await page.key('c', 'ctrl');
+      expect(await page.evaluate('studio.view.clip?.regions')).toBe(1);
+      await page.key('a', 'ctrl');
+      expect((await chosen()).length).toBe(8);
+      await page.key('Escape');
+      await page.key('ArrowDown');
+      await page.key('ArrowRight');
+      expect((await chosen()).length).toBe(1);
+      await page.key('Delete');
+      expect(await page.evaluate('studio.view.project.tracks.flatMap(({ regions }) => regions).length')).toBe(7);
+      await page.key('m');
+      expect(await page.has('.section-panel')).toBe(true);
+      await page.key('Escape');
+      // Reached with the Tab key, the arrows belong to the words.
+      const block = await ids([1, 0]);
+      await choose({ regions: block });
+      const before = await page.evaluate<string>('JSON.stringify(studio.view.project)');
+      await page.key('Tab');
+      await page.evaluate(`document.querySelector('${word}').focus()`);
+      await page.key('ArrowRight');
+      expect(await page.evaluate('selection.getSelection().view')).toBe('mix');
+      expect(await page.evaluate<string>('JSON.stringify(studio.view.project)')).toBe(before);
+    });
+
+    it('leaves Ctrl + C to words that are marked, until the timeline is touched again', async () => {
+      await start(SMALL);
+      const [one, two] = await ids([1, 1], [1, 2]);
+      await choose({ region: one });
+      // As in an answer of Roadie, which stands beside the view.
+      await page.evaluate(`(() => {
+        const words = document.body.appendChild(document.createElement('p'));
+        words.id = 'answer';
+        words.style.cssText = 'position: fixed; top: 0; user-select: text';
+        words.textContent = 'An answer';
+        window.addEventListener('keydown', (event) => (window.wasTaken = event.defaultPrevented));
+      })()`);
+      const mark = () => page.evaluate<string>(`getSelection().selectAllChildren(document.querySelector('#answer')), String(getSelection())`);
+      const press = async (key: string) => {
+        await page.key(key, 'ctrl');
+        return page.evaluate<[boolean, number | null]>('[wasTaken, studio.view.clip?.regions ?? null]');
+      };
+      const before = await page.evaluate<string>('JSON.stringify(studio.view.project)');
+      expect(await mark()).toBe('An answer');
+      expect(await press('c')).toEqual([false, null]);
+      expect(await press('x')).toEqual([false, null]);
+      expect(await page.evaluate<string>('JSON.stringify(studio.view.project)')).toBe(before);
+      // A click on a block unmarks them, and so does a key that means something here.
+      const [left, top] = await boxOf(page, '.lanes');
+      await page.click(left + 40, top + 76 + 40);
+      expect(await page.evaluate('String(getSelection())')).toBe('');
+      await choose({ regions: [one, two] });
+      await mark();
+      await page.key('ArrowRight');
+      expect(await press('c')).toEqual([true, 2]);
+    });
+
     const WAYS: [how: string, size: [number, number], drums: string][] = [
       ['a finger', [390, 844], 'as they are'], ['a mouse', SMALL, 'as they are'],
       ['a finger', [390, 844], 'in one block through the whole song'], ['a mouse', SMALL, 'in one block through the whole song'],
