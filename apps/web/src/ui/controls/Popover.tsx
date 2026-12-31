@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackCloses } from './back';
 
 /** Where a popover points: an element, or a place on the screen such as a long press. */
 export type Anchor = RefObject<HTMLElement | null> | { x: number; y: number };
@@ -24,12 +25,14 @@ const anchorBox = (anchor: Anchor): DOMRect =>
 
 /**
  * A small panel next to what opened it: below if there is room, otherwise above, and always inside
- * the window. It scrolls if it is too tall. A tap anywhere else, Escape, or Tab beyond its last control closes it.
+ * the window. It scrolls if it is too tall. A tap anywhere else, Escape, the way back of the phone, or Tab beyond its
+ * last control closes it.
  * Render it only while it is open.
  */
 export function Popover({ anchor, onClose, label, role = 'dialog', className, children }: PopoverProps) {
   const panel = useRef<HTMLDivElement>(null);
   const close = useEffectEvent(onClose);
+  useBackCloses(onClose);
   const place = useEffectEvent(() => {
     const element = panel.current;
     if (!element) return;

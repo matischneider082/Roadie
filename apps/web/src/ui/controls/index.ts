@@ -31,6 +31,8 @@
  *     {isOpen && <Sheet title="Guitar" onClose={close}>...</Sheet>}       side: right (default), left, bottom
  *     {isOpen && <SidePanel title="Session" onClose={close}>...</SidePanel>}   beside the view, not over it
  *     {isOpen && <Popover anchor={buttonRef} label="Tempo" onClose={close}>...</Popover>}
+ *         The way back of a phone closes these as well, see back.ts. `{isOpen && <BackCloses onClose={close} />}` does
+ *         it for anything else that covers the view.
  *     <MenuButton label="More for Bass" icon="more" items={[{ label: 'Delete', icon: 'trash', danger: true, onSelect }]} />
  *     {at && <Menu label="Add track" items={items} anchor={at} onClose={close} />}   anchor: a ref, or { x, y }
  *
@@ -49,6 +51,7 @@
  */
 import './controls.css';
 
+export { BackCloses, dropFragment, useBackCloses } from './back';
 export { Button, Caret, IconButton, type ButtonProps, type IconButtonProps } from './Button';
 export { lengthOf, useCanvas, type CanvasSize } from './canvas';
 export { Chooser, type ChooserProps, type Option } from './Chooser';

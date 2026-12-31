@@ -4,7 +4,7 @@ import type { Track } from '../../core/model';
 import { Pedalboard } from '../board/Pedalboard';
 import { playShows } from '../board/pedals';
 import { RoadiePick } from '../ai/Pick';
-import { Button } from '../controls';
+import { BackCloses, Button } from '../controls';
 import { goAsk, surface } from '../frame/state';
 import { phonePart } from '../mobile/state';
 import { Learn } from './Learn';
@@ -28,7 +28,14 @@ export function PhonePlay({ track }: { track: Track }) {
   useEffect(() => () => {
     if (pinnedSong.get()) stopPreview(studio);
   }, [studio, isLearning]);
-  if (pane === 'sounds' && searching) return <SongSearch />;
+  if (pane === 'sounds' && searching) {
+    return (
+      <>
+        <BackCloses onClose={() => isSearching.set(false)} />
+        <SongSearch />
+      </>
+    );
+  }
   if (isLearning) return <Learn />;
   const hasSong = pinned && (pane === 'sounds' || pane === 'play');
   return (

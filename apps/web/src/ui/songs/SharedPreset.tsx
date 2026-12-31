@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStudio } from '../../core/react';
 import { PRESET_FRAGMENT, readPresetLink } from '../../core/presetShare';
-import { Button } from '../controls';
+import { Button, dropFragment } from '../controls';
 
 /** Never import a preset simply because its link was opened. */
 export function SharedPreset() {
@@ -18,7 +18,7 @@ export function SharedPreset() {
   // Clear only this sound, leaving a later navigation intact.
   const dismiss = () => {
     if (location.hash !== hash) return;
-    history.replaceState(history.state, '', location.pathname + location.search);
+    dropFragment();
     setHash('');
   };
   try {

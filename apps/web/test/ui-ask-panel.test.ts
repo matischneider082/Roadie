@@ -6,7 +6,7 @@ import { Designer } from '../src/core/ai/designer';
 import type { Patch } from '../src/core/model';
 import { Studio } from '../src/core/studio';
 import { faceFor, moodAfter } from '../src/ui/ai/pickLook';
-import { pageBehind, pageFor } from '../src/ui/ai/state';
+import { pageBehind, pageFor, pagesBehind } from '../src/ui/ai/state';
 import { helpFor, phaseLine, whoAnswers } from '../src/ui/ai/words';
 import { fakeBrowser, settle } from './support/browser';
 
@@ -32,6 +32,15 @@ describe('pages', () => {
       // Without anybody to ask, and nothing answered yet, there is none.
       expect(pageBehind(page, { ready: false, turns: [] }, page)).toBe(page === 'models' ? 'service' : 'services');
     }
+  });
+
+  it('are known all the way back, for the way back of a phone', () => {
+    expect(pagesBehind('roadie', { ready: true })).toEqual([]);
+    expect(pagesBehind('models', { ready: true })).toEqual(['roadie', 'ask', 'services', 'service']);
+    expect(pagesBehind('models', { ready: false, turns: [] })).toEqual(['roadie', 'services', 'service']);
+    // Past those that a button in the conversation has skipped.
+    expect(pagesBehind('service', { ready: true }, 'service')).toEqual(['roadie', 'ask']);
+    expect(pagesBehind('models', { ready: true }, 'service')).toEqual(['roadie', 'ask', 'service']);
   });
 });
 

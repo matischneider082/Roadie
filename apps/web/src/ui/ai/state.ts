@@ -57,3 +57,9 @@ export function pageBehind(page: AskPage, talk: Talk, cut: AskPage | null = null
       return 'service';
   }
 }
+
+/** All pages that the arrow leads over on the way to the first one, which comes first. */
+export function pagesBehind(page: AskPage, talk: Talk, cut: AskPage | null = null): AskPage[] {
+  const behind = pageBehind(page, talk, cut);
+  return behind ? [...pagesBehind(behind, talk, cut), behind] : [];
+}

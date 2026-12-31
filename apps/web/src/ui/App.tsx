@@ -28,6 +28,7 @@ import { CreateNav } from './create/CreateNav';
 import { useExtra } from './extras/extras';
 import { Fetched } from './Fetched';
 import { workspace } from './frame/workspace';
+import { BackCloses } from './controls';
 import { Boundary } from './frame/Boundary';
 import './frame/devGuitar';
 import './frame/frame.css';
@@ -81,6 +82,7 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   /** Create has a frame of its own: ways to go at the left, the song along the bottom. Phones keep theirs. */
   const hasOwnFrame = view === 'create' && !isPhone;
   const close = () => sheet.set(null);
+  const leaveShowroom = () => showroomOpen.set(false);
   const leaveSong = () => {
     setPlayingSong(false);
     requestAnimationFrame(() => document.querySelector<HTMLElement>('.song-play-entry')?.focus());
@@ -119,10 +121,14 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   }
   if (jam && isPhone) return <Pocket jam={jam} />;
   if (view === 'controller') {
+    const exit = () => controllerOpen.set(false);
     return (
-      <Fetched part={controller} name="the controller" place="window" out="Exit" onOut={() => controllerOpen.set(false)}>
-        {(Controller) => <Controller onExit={() => controllerOpen.set(false)} />}
-      </Fetched>
+      <>
+        <BackCloses onClose={exit} />
+        <Fetched part={controller} name="the controller" place="window" out="Exit" onOut={exit}>
+          {(Controller) => <Controller onExit={exit} />}
+        </Fetched>
+      </>
     );
   }
   const front = (
@@ -137,6 +143,8 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
           {view === 'tuner' && <Fetched part={tuner} name="the tuner">{(Tuner) => <Tuner />}</Fetched>}
         </Boundary>
       </div>
+      {/* On a phone it lies over the pedal, elsewhere it stands beside the view. */}
+      {asking && !jam && isPhone && <BackCloses onClose={() => askPanel.set(false)} />}
       {asking && !jam && (
         <Fetched part={askRoadie} name="Roadie" place="panel" onOut={() => askPanel.set(false)}>
           {(Panel) => <Panel />}
@@ -177,15 +185,23 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
           </Boundary>
         )}
         {showroom && !jam && (
-          <Fetched part={guitarShowroom} name="the showroom" place="window" out="Close" onOut={() => showroomOpen.set(false)}>
-            {(Showroom) => <Showroom onClose={() => showroomOpen.set(false)} />}
-          </Fetched>
+          <>
+            <BackCloses onClose={leaveShowroom} />
+            <Fetched part={guitarShowroom} name="the showroom" place="window" out="Close" onOut={leaveShowroom}>
+              {(Showroom) => <Showroom onClose={leaveShowroom} />}
+            </Fetched>
+          </>
         )}
       </div>
       {playingSong && !jam && (
-        <Fetched part={playSong} name="Play a song" place="window" out="Back to songs" onOut={leaveSong}>
-          {(PlaySong) => <PlaySong onExit={leaveSong} />}
-        </Fetched>
+        <>
+          {/* It leads back to the sheet it was opened from. */}
+          {open && <BackCloses onClose={close} />}
+          <BackCloses onClose={leaveSong} />
+          <Fetched part={playSong} name="Play a song" place="window" out="Back to songs" onOut={leaveSong}>
+            {(PlaySong) => <PlaySong onExit={leaveSong} />}
+          </Fetched>
+        </>
       )}
     </>
   );

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Jam } from '../../core/jam';
-import { Button, Popover, type ButtonProps } from '../controls';
+import { Button, Popover, useBackCloses, type ButtonProps } from '../controls';
 import './jam.css';
 import { hostName } from './peopleWords';
 
@@ -9,11 +9,12 @@ interface LeaveButtonProps extends Pick<ButtonProps, 'size' | 'variant'> {
   label?: string;
 }
 
-/** Asks once, because coming back takes another yes from the host. */
+/** Asks once, because coming back takes another yes from the host. The way back of the phone asks the same. */
 export function LeaveButton({ jam, label = 'Leave', ...look }: LeaveButtonProps) {
   const [asking, setAsking] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const host = hostName(jam);
+  useBackCloses(() => setAsking(true), !asking);
   return (
     <>
       <Button ref={button} {...look} className="leave-button" aria-haspopup="dialog" aria-expanded={asking} onClick={() => setAsking(!asking)}>

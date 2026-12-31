@@ -16,7 +16,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { DesignerState } from '../../core/ai';
 import { useStudio } from '../../core/react';
-import { Button, SidePanel } from '../controls';
+import { BackCloses, Button, SidePanel } from '../controls';
+import { useIsPhone } from '../mobile/viewport';
 import { askPanel } from '../store';
 import { AppsPage } from './AppsPage';
 import './ask.css';
@@ -28,7 +29,7 @@ import { Roadie } from './Roadie';
 import { ServicePage } from './ServicePage';
 import { ServicesPage } from './ServicesPage';
 import { SignInPage } from './SignInPage';
-import { askedBefore, askPage, lastInUse, pageBehind, pageFor, shortcut, type AskPage as PageName } from './state';
+import { askedBefore, askPage, lastInUse, pageFor, pagesBehind, shortcut, type AskPage as PageName } from './state';
 import { useAiState } from './useAiState';
 import { usePlace } from './usePlace';
 
@@ -43,7 +44,9 @@ export function AskPanel() {
 
   /** Null while the sound designer is being made ready. */
   const page = wanted === 'roadie' ? wanted : designer && pageFor(wanted, designer, before);
-  const back = page === 'roadie' ? null : page && designer ? pageBehind(page, designer, cut) : 'roadie';
+  const behind: readonly PageName[] = page === 'roadie' ? [] : page && designer ? pagesBehind(page, designer, cut) : ['roadie'];
+  const back = behind.at(-1);
+  const isPhone = useIsPhone();
   useAboveTouchKeyboard(panel);
   useFocusBack(panel);
   useFocusOnTitle(panel, page);
@@ -79,28 +82,32 @@ export function AskPanel() {
   const isBusy = page !== 'roadie' && designer !== null && designer.phase !== 'idle';
 
   return (
-    <SidePanel
-      ref={panel}
-      className={['ask-panel', isBusy && 'ask-panel-busy', className].filter(Boolean).join(' ')}
-      {...place}
-      label={page === 'roadie' ? 'Roadie' : 'Sound design'}
-      title={page ? titleOf(page, designer) : 'Sound design'}
-      back={back ? { to: BACK_TO[back], onClick: () => goTo(back) } : undefined}
-      onClose={() => askPanel.set(false)}
-      onKeyDown={onKeyDown}
-      actions={
-        <>
-          {page === 'roadie' && (
-            <Button className="ask-service" opens onClick={toSounds}>
-              Sound design
-            </Button>
-          )}
-          {button}
-        </>
-      }
-    >
-      {page === 'roadie' ? <Roadie /> : <SoundDesign page={page} designer={designer} />}
-    </SidePanel>
+    <>
+      {/* On a phone its way back does the same as the arrow, page by page. */}
+      {isPhone && behind.map((to) => <BackCloses key={to} onClose={() => goTo(to)} />)}
+      <SidePanel
+        ref={panel}
+        className={['ask-panel', isBusy && 'ask-panel-busy', className].filter(Boolean).join(' ')}
+        {...place}
+        label={page === 'roadie' ? 'Roadie' : 'Sound design'}
+        title={page ? titleOf(page, designer) : 'Sound design'}
+        back={back ? { to: BACK_TO[back], onClick: () => goTo(back) } : undefined}
+        onClose={() => askPanel.set(false)}
+        onKeyDown={onKeyDown}
+        actions={
+          <>
+            {page === 'roadie' && (
+              <Button className="ask-service" opens onClick={toSounds}>
+                Sound design
+              </Button>
+            )}
+            {button}
+          </>
+        }
+      >
+        {page === 'roadie' ? <Roadie /> : <SoundDesign page={page} designer={designer} />}
+      </SidePanel>
+    </>
   );
 }
 
