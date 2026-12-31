@@ -62,6 +62,7 @@ function RecordSwitch({ isRecording, isArmed }: { isRecording: boolean; isArmed:
         className="transport-button record-button pedal-switch"
         aria-label={stops ? 'Stop recording' : 'Record'}
         data-armed={isArmed || undefined}
+        data-recording={isRecording || undefined}
         {...press}
       >
         <LargeGlyph name={stops ? 'recording' : 'record'} />

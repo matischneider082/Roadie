@@ -93,12 +93,12 @@
 :is(.song-button, .tempo-button)[aria-expanded='true'] {
   background-color: color-mix(in srgb, var(--touch) 76%, transparent);
 }
-:is(.song-button, .transport-button, .tempo-button, .guitar-button):enabled:active {
+:is(.song-button, .transport-button:where(:not(.play-button, .record-button)), .tempo-button, .guitar-button):enabled:active {
   background-color: var(--touch);
   transition-duration: 0s;
 }
 @media (hover: hover) {
-  :is(.song-button, .transport-button, .tempo-button, .guitar-button):enabled:hover {
+  :is(.song-button, .transport-button:where(:not(.play-button, .record-button)), .tempo-button, .guitar-button):enabled:hover {
     background-color: color-mix(in srgb, var(--touch) 46%, transparent);
   }
 }
@@ -174,30 +174,57 @@
   cursor: pointer;
   transition: background-color var(--fade);
 }
-.play-button[data-running] {
-  color: var(--lamp);
-}
-.play-button {
+/* Give the two transport keys a common face without shrinking the area a musician can hit. */
+.transport-button:is(.play-button, .record-button) {
   position: relative;
 }
-.play-button[data-running]::before {
+.transport-button:is(.play-button, .record-button)::before {
   position: absolute;
-  inset: 8px;
-  border-radius: 50%;
-  background: var(--glow);
-  opacity: 0.6;
+  inset: 4px;
+  border: 1px solid var(--engraved);
+  border-radius: var(--radius);
+  background: var(--anodized);
+  box-shadow: var(--bay-sheen);
+  transition: border-color var(--fade), background-color var(--fade);
   content: '';
 }
-.play-button .icon {
+.transport-button .icon {
   position: relative;
 }
-.play-button[data-running] .icon {
-  filter: drop-shadow(0 1px 8px color-mix(in srgb, var(--halo) 56%, transparent));
+/* Change the light Play key to amber when it becomes Stop, including during count-in. */
+.transport-button.play-button {
+  color: var(--chassis-well);
+}
+.transport-button.play-button::before {
+  border-color: transparent;
+  background: var(--ivory);
+}
+.transport-button.play-button[data-running]::before {
+  background: var(--lamp);
 }
 .record-button {
   color: var(--record);
 }
-/* About to: the ring blinks with the count. */
+/* Keep the count-in ring distinct from a solid recording key even with motion disabled. */
+.transport-button.record-button[data-armed]::before {
+  border-color: var(--record);
+  background: var(--chassis-well);
+}
+.transport-button.record-button[data-recording] {
+  color: var(--chassis-well);
+}
+.transport-button.record-button[data-recording]::before {
+  border-color: transparent;
+  background: var(--record);
+}
+@media (hover: hover) {
+  .transport-button:is(.play-button, .record-button):hover::before {
+    border-color: var(--quiet);
+  }
+}
+.transport-button:is(.play-button, .record-button):active::before {
+  box-shadow: var(--chassis-recess);
+}
 .record-button[data-armed] circle + circle {
   animation: blink 0.8s steps(2, jump-none) infinite;
 }
@@ -221,10 +248,13 @@
   height: var(--tap-large);
   color: var(--quiet);
 }
+.record-place .record-start[aria-expanded='true'] {
+  background-color: var(--touch);
+  color: var(--ivory);
+}
 .record-start .icon {
-  width: 16px;
-  height: 16px;
-  margin-left: -16px;
+  width: 20px;
+  height: 20px;
 }
 .record-start .icon path {
   stroke-width: 2.25;

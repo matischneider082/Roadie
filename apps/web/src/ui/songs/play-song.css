@@ -493,13 +493,27 @@
   font: 500 clamp(16px, 1.8vw, 24px) var(--hand);
 }
 
-.stage-pause-button {
+/* Reserve the same width for Pause and Resume so the song title stays put. */
+.stage-player .stage-toggle {
   grid-area: pause;
-  margin-inline-end: calc(-1 * var(--pad));
+  justify-content: center;
+  width: 112px;
+  padding-inline: 10px;
+  border-radius: var(--radius);
 }
 
-.stage-run[data-paused] .stage-pause-button {
-  visibility: hidden;
+/* Use a solid face for secondary actions so note lanes and captions cannot read as buttons. */
+.stage-player :is(.stage-toggle.deed, .stage-timeline-actions .button, .stage-turn-options .button) {
+  background: var(--anodized-hi);
+  box-shadow: var(--bay-sheen);
+}
+
+.stage-player :is(.stage-toggle.deed, .stage-timeline-actions .button, .stage-turn-options .button):enabled:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--ivory) 12%, var(--anodized-hi));
+}
+
+.stage-player :is(.stage-toggle.deed, .stage-timeline-actions .button, .stage-turn-options .button):active {
+  box-shadow: var(--chassis-recess);
 }
 
 .stage-pause-icon {
@@ -610,10 +624,11 @@
   text-wrap: balance;
 }
 
-.stage-pause-deeds {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
+.stage-timeline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 
 .stage-rhythm {
@@ -622,8 +637,21 @@
   justify-items: center;
 }
 
-.stage-tap {
-  width: min(100%, 420px);
+.stage-rhythm .button {
+  width: clamp(180px, 55vw, 340px);
+  background: var(--lamp);
+  color: var(--chassis-well);
+  font: var(--type-view);
+}
+
+.stage-rhythm .button:enabled:active {
+  background: var(--ivory);
+  box-shadow: var(--chassis-recess);
+}
+
+.stage-rhythm .button:disabled {
+  background: var(--touch);
+  color: var(--quiet);
 }
 
 .stage-run .surface {
@@ -652,7 +680,7 @@
 
 /* ---------------------------------------------------------------- the result */
 .stage-results {
-  gap: clamp(18px, 4dvh, 40px);
+  gap: 12px;
 }
 
 .stage-results-title {
@@ -664,7 +692,7 @@
   display: grid;
   justify-items: center;
   gap: 2px;
-  margin-block-start: auto;
+  margin-block: clamp(12px, 5dvh, 48px);
   text-align: center;
   text-wrap: balance;
 }
@@ -692,18 +720,22 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 20px;
+  gap: 8px;
 }
 
 .stage-results .stage-actions {
-  margin-block-start: auto;
-  padding-block: 0 36px;
+  justify-content: center;
+  gap: 12px;
+  padding-block-end: 16px;
 }
 
 /* Of one width, and never narrower than their words. */
 .stage-results .stage-actions > .button {
-  flex: 1;
+  flex: 1 1 0;
   min-width: max-content;
+  max-width: 176px;
+  min-height: 48px;
+  padding-inline: 14px;
 }
 
 /* ---------------------------------------------------------------- narrow and low windows */
@@ -718,9 +750,14 @@
     min-height: 56px;
   }
 
-  .stage-run-artist,
-  .stage-pause-button .button-label {
+  .stage-run-artist {
     display: none;
+  }
+
+  .stage-player .stage-toggle {
+    gap: 5px;
+    width: 100px;
+    padding-inline: 6px;
   }
 
   .stage-run-status {
@@ -744,7 +781,31 @@
   }
 }
 
-@media (width >= 640px) and (height <= 559px) {
+/* On a small phone, and between the bars of a browser: all of it is in sight, and which instrument is chosen in a pause. */
+@media (width <= 479px) and (height <= 599px) {
+  .stage-run {
+    grid-template-rows: auto 4px auto minmax(96px, 1fr) auto;
+    gap: 8px;
+  }
+
+  .stage-run .surface {
+    --surface: 40dvh;
+  }
+
+  .stage-run[data-rhythm] .surface {
+    --surface: 28dvh;
+  }
+
+  .stage-run:not([data-paused]) .surface-bar {
+    display: none;
+  }
+
+  .stage-run[data-paused] .surface {
+    --surface: calc(100dvh - 386px);
+  }
+}
+
+@media (width >= 480px) and (height <= 559px) {
   /* Lanes and neck get the room: the name is read out, and the rest stands in one line. */
   .stage-run {
     grid-template:
@@ -757,21 +818,23 @@
   }
 
   .stage-run[data-rhythm] {
-    grid-template-areas:
-      'progress progress'
-      'status header'
-      'lanes tap'
-      'neck neck';
+    grid-template:
+      'progress progress progress' 4px
+      'status header header' auto
+      'lanes lanes tap' minmax(74px, 1fr)
+      'neck neck neck' auto
+      / minmax(0, 1fr) auto auto;
   }
 
   .stage-run > .stage-progress { grid-area: progress; }
   .stage-run-status { grid-area: status; min-height: 48px; }
   .stage-highway { grid-area: lanes; }
-  .stage-rhythm { grid-area: tap; align-content: center; }
+  .stage-rhythm { grid-area: tap; align-content: center; justify-items: stretch; }
+  .stage-rhythm .button { width: auto; min-width: clamp(150px, 26vw, 340px); }
 
   .stage-run-header {
     grid-area: header;
-    grid-template: 'options pause' auto / auto auto;
+    grid-template: 'options pause' auto / 1fr auto;
     min-height: 48px;
   }
 
@@ -790,7 +853,7 @@
   }
 
   .stage-run[data-paused] .surface {
-    --surface: calc(100dvh - 176px);
+    --surface: calc(100dvh - 180px);
   }
 
   .stage-run:has(.stage-pause .problem) .surface {
@@ -800,13 +863,11 @@
   .stage-pause {
     flex-flow: wrap;
     align-content: safe center;
-    gap: 8px 24px;
+    gap: 2px 24px;
   }
 
-  .stage-pause-deeds {
-    display: flex;
+  .stage-timeline-actions {
     flex-basis: 100%;
-    justify-content: center;
   }
 
   .stage-foot {
@@ -832,7 +893,24 @@
 
   .stage-results .stage-page-header { grid-area: back; }
   .stage-results .stage-results-title { grid-area: title; }
-  .stage-results-score { grid-area: score; margin-block-start: 0; }
-  .stage-turn-options { grid-area: retry; justify-content: start; margin-inline-start: -12px; }
+  .stage-results-score { grid-area: score; margin: 0; }
+  .stage-turn-options { grid-area: retry; justify-content: start; }
   .stage-results .stage-actions { grid-area: actions; padding-block: 0; }
+}
+
+/* The lowest windows. How the part was moved is said in the count-in, so in a pause its room goes to the strings. */
+@media (width <= 479px) and (height <= 499px), (width >= 480px) and (height <= 359px) {
+  .stage-pause .stage-subtle {
+    display: none;
+  }
+
+  .stage-run[data-paused] .surface {
+    --surface: calc(100dvh - 156px);
+  }
+}
+
+@media (width <= 479px) and (height <= 499px) {
+  .stage-run[data-paused] .surface {
+    --surface: calc(100dvh - 328px);
+  }
 }

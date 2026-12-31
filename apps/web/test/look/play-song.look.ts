@@ -14,6 +14,12 @@ const SIZES: [string, [number, number]][] = [
   ['a computer', LARGE], ['a small computer', [1180, 720]], ['an upright tablet', [820, 1180]],
   ['a phone', PHONE], ['a phone on its side', LANDSCAPE], ['a narrow phone', [320, 640]],
 ];
+/** With less height, on older phones and between the bars of a browser. */
+const LOW_SIZES: [string, [number, number]][] = [
+  ['a phone under the bars of its browser', [390, 664]], ['a small phone', [375, 553]], ['the smallest phone', [320, 568]],
+  ['the smallest phone under the bars of its browser', [320, 454]], ['a small phone on its side', [667, 375]],
+  ['a small phone on its side under the bars of its browser', [667, 331]], ['the smallest phone on its side', [568, 320]],
+];
 
 /** One bar of a simple tune, as a MIDI file. */
 const TUNE = (() => {
@@ -278,16 +284,51 @@ describe.skipIf(!browserPath)('playing a song', () => {
     await page.until('now() > run.chart.countIn + run.chart.bar * 1.8', 15_000);
     await page.key('Escape');
     expect(await focused()).toBe('Resume');
-    expect(await page.evaluate('document.activeElement.closest("[role=group]").ariaLabel')).toBe('Paused');
+    expect(await page.evaluate('document.querySelector(".stage-pause").ariaLabel')).toBe('Paused');
     expect(await page.evaluate(`[...document.querySelectorAll('.stage-run button')].filter((one) => one.checkVisibility({ visibilityProperty: true }) && /Resume/.test(one.ariaLabel ?? one.innerText)).length`)).toBe(1);
     expect(await page.text('.stage-pause')).toMatch(/Next, from bar 2: [A-G]/);
     await page.key('Escape');
     // A bar is counted in before the music goes on where it was.
     expect(await page.text('.stage-count')).toBe('4');
     expect(await page.text('.stage-run-position')).toBe('2.4');
-    expect(await focused()).toBe('stage-run-title');
+    // The same button pauses again.
+    expect(await focused()).toBe('Pause');
     await page.until('!document.querySelector(".stage-count")', 15_000);
     expect(await page.has('.stage-run')).toBe(true);
+  }, 60_000);
+
+  it.each(SIZES)('has Pause and Resume in one place on %s', async (_, size) => {
+    await enter(size);
+    await example();
+    await start();
+    const toggle = () => page.evaluate('boxOf(".stage-toggle")');
+    const place = await toggle();
+    await page.press('Pause');
+    expect(await toggle()).toEqual(place);
+    expect(await page.evaluate('isFree(document.querySelector(".stage-toggle"))')).toBe(true);
+    await page.press('Resume');
+    expect(await toggle()).toEqual(place);
+  }, 60_000);
+
+  it.each([...SIZES, ...LOW_SIZES])('shows all of a run and of its pause at once on %s', async (_, size) => {
+    await enter(size);
+    await example();
+    /** What has to be scrolled to, or lies beyond the window. */
+    const hidden = () => page.evaluate<string[]>(`[
+      ...['.stage-player', '.stage-pause'].filter((one) => { const box = document.querySelector(one); return box && box.scrollHeight > box.clientHeight; }),
+      ...[...document.querySelectorAll('.stage-run button')].filter((one) => { const { top, bottom } = one.getBoundingClientRect(); return top < 0 || bottom > innerHeight; }).map((one) => one.innerText),
+    ]`);
+    for (const level of ['Notes', 'Rhythm']) {
+      await choose(level);
+      await start();
+      expect(await hidden(), `${level}, a run`).toEqual([]);
+      await page.press('Pause');
+      await page.rest();
+      expect(await hidden(), `${level}, a pause`).toEqual([]);
+      await page.press('Change settings and start over');
+      await page.until('document.querySelector(".stage-setup")');
+      await page.rest();
+    }
   }, 60_000);
 
   it('takes the beat from the lanes and from Space, also after a pause', async () => {
@@ -299,7 +340,10 @@ describe.skipIf(!browserPath)('playing a song', () => {
     await page.tap('.stage-highway');
     await page.until('/^1 /.test(document.querySelector(".stage-streak").innerText)', 3000);
     await page.key('Escape');
+    expect(await page.evaluate('document.querySelector(".stage-tap").disabled')).toBe(true);
     await page.key('Enter');
+    // Space would pause again, were the focus still there.
+    expect(await focused()).toBe('Tap a beat');
     await page.until('!document.querySelector(".stage-count") && !document.querySelector(".stage-pause")', 15_000);
     const next = 'run.chart.cues.find(({ time }) => time > now() + 0.2).time';
     await page.evaluate(`(async () => { const time = ${next}; while (now() < time) await new Promise((done) => setTimeout(done, 4)); })()`);

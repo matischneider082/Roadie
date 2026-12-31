@@ -90,6 +90,7 @@ function RecordButton({ state }: { state: string }) {
         glyph={recording || armed ? 'recording' : 'record'}
         label={recording || armed ? 'Stop recording' : 'Record'}
         data-armed={armed || undefined}
+        data-recording={recording || undefined}
         {...press}
       />
       {!isGuest && (

@@ -501,6 +501,7 @@ function useFit(root: RefObject<HTMLElement | null>, run: Run, practice: SongPra
   return { chart: fitted?.chart ?? run.chart, frets, moved };
 }
 
+// Keep one pause toggle mounted so resuming does not move the player's target or keyboard focus.
 function Performance({ song, artist, run, maxBar, way, practice, paused, busy, error, onPause, onFinish, onSettings, onInputLost }: {
   song: PracticeSong;
   artist: string;
@@ -519,9 +520,12 @@ function Performance({ song, artist, run, maxBar, way, practice, paused, busy, e
   const { settings, rounds } = run;
   const isRhythm = settings.level === 0;
   const root = useRef<HTMLElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const pad = useRef<HTMLButtonElement>(null);
+  const wasPaused = useRef(false);
   const { chart, frets, moved } = useFit(root, run, practice, way, song.parts[settings.part]?.name ?? 'This part');
   const bars = useMemo(() => inBars(chart, song.beats), [chart, song.beats]);
+  // Read the practice clock so the position and count-in stay in step with the notes.
   const [now, setNow] = useState(() => practice.time());
   const [progress, setProgress] = useState(INITIAL);
   const onDone = useEffectEvent(() => onFinish(false));
@@ -530,9 +534,15 @@ function Performance({ song, artist, run, maxBar, way, practice, paused, busy, e
   const count = paused ? 0 : Math.ceil((practice.setsIn - now) / (chart.bar / song.beats) - 1e-6);
   const isFirstCount = count > 0 && !rounds && practice.setsIn <= chart.countIn;
 
+  // A pause leads to the button that ends it, and that keeps the focus. Only a beat is tapped with Space, so in Rhythm its pad gets it.
+  useLayoutEffect(() => {
+    if (paused) toggle.current?.focus({ preventScroll: true });
+    else if (wasPaused.current) pad.current?.focus({ preventScroll: true });
+    wasPaused.current = paused;
+  }, [paused]);
+
   useLayoutEffect(() => {
     if (paused) return;
-    title.current?.focus({ preventScroll: true });
     setNow(practice.time());
     let frame = 0;
     let last = -Infinity;
@@ -564,12 +574,14 @@ function Performance({ song, artist, run, maxBar, way, practice, paused, busy, e
       data-paused={paused || undefined} data-counting={count > 0 || undefined} data-rhythm={isRhythm || undefined}>
       <header className="stage-run-header">
         <div className="stage-run-name">
-          <h1 id="stage-run-title" tabIndex={-1} ref={title}>{song.name}</h1>
+          <h1 id="stage-run-title" tabIndex={-1}>{song.name}</h1>
           {artist && <span className="stage-run-artist stage-subtle">{artist}</span>}
         </div>
         <p className="stage-run-options">{optionWords(settings, maxBar, run.loops, '')}</p>
-        <Button className="stage-pause-button" aria-label="Pause" onClick={onPause} disabled={paused}
-          picture={<span className="stage-pause-icon" aria-hidden="true" />}>Pause</Button>
+        <Button ref={toggle} className="stage-toggle" variant={paused ? 'answer' : 'deed'} icon={paused ? 'play' : undefined}
+          picture={!paused && <span className="stage-pause-icon" aria-hidden="true" />} aria-disabled={busy || undefined} onClick={onPause}>
+          {paused ? 'Resume' : 'Pause'}
+        </Button>
       </header>
       <ProgressBar value={share} />
       <div className="stage-run-status">
@@ -583,8 +595,7 @@ function Performance({ song, artist, run, maxBar, way, practice, paused, busy, e
         {count > 0 && <output className="stage-count" aria-label="Count-in">{count}</output>}
         {paused && <div className="stage-pause" role="group" aria-label="Paused">
           {error && <p className="problem" role="alert">{error}</p>}
-          <div className="stage-pause-deeds">
-            <Button icon="play" variant="answer" autoFocus onClick={onPause}>Resume</Button>
+          <div className="stage-timeline-actions">
             <Button onClick={onSettings}>Change settings and start over</Button>
             <Button onClick={() => onFinish(true)}>Finish this run</Button>
           </div>
@@ -593,8 +604,8 @@ function Performance({ song, artist, run, maxBar, way, practice, paused, busy, e
           {moved && <p className="stage-subtle">{moved}</p>}
         </div>}
       </div>
-      {isRhythm && !paused && <div className="stage-rhythm">
-        <Button className="stage-tap" variant="answer" size="large" aria-label="Tap a beat (Space)"
+      {isRhythm && <div className="stage-rhythm">
+        <Button ref={pad} className="stage-tap" variant="answer" size="large" aria-label="Tap a beat (Space)" disabled={paused}
           onPointerDown={(event) => { if (event.button === 0) practice.tap(); }}
           onClick={(event) => { if (event.detail === 0) practice.tap(); }}
           // Some browsers press a button when Space comes up, whatever became of it going down.

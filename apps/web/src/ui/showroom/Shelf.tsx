@@ -28,12 +28,9 @@ export const isTab = (id: string): id is TabId => TABS.some((tab) => tab.id === 
 const ACROSS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
 const EVERY_WAY: Record<string, number> = { ...ACROSS, ArrowUp: -1, ArrowDown: 1 };
 
-/**
- * Several that share one stop of the Tab key: the arrows, Home and End lead from one to the next. Only for those who
- * came with the Tab key. After a tap the arrows mean the next thing on the shelf, wherever the finger was.
- */
+/** Several that share one stop of the Tab key: the arrows, Home and End lead from one to the next. */
 function rove(event: KeyboardEvent<HTMLElement>, steps: Record<string, number>, count: number, at: number, go: (to: number) => void): void {
-  if (!isKeyboardUser() || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
   const by = steps[event.key];
   const to = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : by && (at + by + count) % count;
   if (to === undefined) return;
@@ -114,7 +111,10 @@ export function Shelf({ label, items, shown, isOn, onTrack, finishOf, onChoose }
       className="showroom-items scrolls"
       role="radiogroup"
       aria-label={label}
-      onKeyDown={(event) => rove(event, EVERY_WAY, items.length, at, (to) => onChoose(items[to]!))}
+      // After a tap the arrows mean the next thing on the shelf, wherever the finger was, and the room sees to that.
+      onKeyDown={(event) => {
+        if (isKeyboardUser()) rove(event, EVERY_WAY, items.length, at, (to) => onChoose(items[to]!));
+      }}
     >
       {items.map((hit, i) => {
         const finish = finishOf(hit);

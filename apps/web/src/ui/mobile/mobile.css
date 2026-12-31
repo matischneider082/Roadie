@@ -160,58 +160,26 @@
   --pad: 11px;
 }
 
-/* ---------------------------------------------------------------- the foot: three switches on the signal line */
+/* Keep Play centred under the instrument and leave the full recording target clear of the safe area. */
 .pedal-foot {
-  position: relative;
   display: grid;
   flex: none;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   height: calc(var(--mobile-foot) + var(--safe-bottom));
-  padding: 0 max(20px, var(--safe-right)) calc(8px + var(--safe-bottom)) max(8px, var(--safe-left));
-}
-/* It runs from edge to edge and stops short of what stands on it, which has the colour of the window behind it. */
-.pedal-foot::before {
-  position: absolute;
-  top: calc((var(--mobile-foot) - 8px) / 2 - 0.75px);
-  right: 0;
-  left: 0;
-  height: 1.5px;
-  background: var(--engraved);
-  opacity: 0.7;
-  content: '';
+  padding: 0 max(12px, var(--safe-right)) calc(8px + var(--safe-bottom)) max(12px, var(--safe-left));
 }
 .pedal-foot .pedal-capture {
-  position: relative;
   justify-self: start;
-  background-color: var(--board);
-}
-.pedal-foot .pedal-capture:enabled:active {
-  background-color: var(--touch);
 }
 .pedal-foot .pedal-capture[aria-disabled='true'] {
   color: var(--quiet);
 }
+/* Keep the same key faces as the desktop bar, with full-size targets even in landscape. */
 .pedal-foot .pedal-switch {
-  position: relative;
+  grid-column: 2;
   width: var(--tap-large);
   height: var(--tap-large);
-  border: 1.75px solid var(--engraved);
-  border-radius: 50%;
-  outline: 6px solid var(--board);
-  background: radial-gradient(circle at 38% 30%, color-mix(in srgb, var(--anodized-hi) 60%, var(--body)), var(--chassis-well));
-  box-shadow: var(--chassis-bevel);
-}
-.pedal-foot .pedal-switch[data-running],
-.pedal-foot .pedal-switch:is([aria-pressed='true'], [data-armed]) {
-  border-color: currentcolor;
-}
-.pedal-foot .pedal-switch:active {
-  background: var(--touch);
-}
-.pedal-foot .pedal-switch .icon {
-  width: 40px;
-  height: 40px;
 }
 .pedal-foot .pedal-switch:focus-visible,
 .mobile-top-bar :is(button, a):focus-visible,
@@ -464,13 +432,8 @@
     height: 100%;
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
   }
-  .pedal-foot::before {
-    top: 0;
-    right: calc(50% + var(--safe-right) / 2 - 0.75px);
-    bottom: 0;
-    left: auto;
-    width: 1.5px;
-    height: auto;
+  .pedal-foot .pedal-switch {
+    grid-column: auto;
   }
   .pedal-foot .pedal-capture {
     flex-direction: column;

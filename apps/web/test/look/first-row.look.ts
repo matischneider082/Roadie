@@ -206,6 +206,21 @@ describe.skipIf(!browserPath)('the first line', { timeout: 60_000 }, () => {
       expect(await read(`document.querySelector('.record-start').ariaHasPopup`)).toBe('menu');
     });
 
+    it.each([['at a desk', DESK], ['on a phone', [390, 844] as Size]])('and Record is hollow before a take and filled during it, %s', async (_, size) => {
+      await home(size);
+      const face = `getComputedStyle(document.querySelector('.record-button'), '::before').backgroundColor`;
+      const red = await read<string>(`inkOf('record')`);
+      expect(await read(face)).not.toBe(red);
+      await page.tap('.record-button');
+      await page.until(`studio.status.state === 'countIn'`);
+      await page.rest();
+      expect(await read(face)).not.toBe(red);
+      await page.until(`studio.status.state === 'recording'`, 10_000);
+      await page.until(`${face} === '${red}'`, 3000);
+      await page.tap('.record-button');
+      await page.until(`studio.status.state === 'stopped'`);
+    });
+
     it('and says why there is nothing to capture', async () => {
       await home();
       const capture = '.capture-button';
