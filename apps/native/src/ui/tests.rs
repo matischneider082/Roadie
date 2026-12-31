@@ -984,6 +984,37 @@ fn a_question_about_the_song_goes_away_when_a_recording_begins() {
     assert_eq!(s.ui.state.sheet, Some(OpenSheet::Songs));
 }
 
+/// Both versions can be reached afterwards, and only the open one is marked.
+#[test]
+fn the_sheet_shows_both_versions_after_a_song_was_changed_elsewhere() {
+    let mut s = Stage::new("sheet both");
+    s.screen.y = 1800.0;
+    let name = "Mine".to_string();
+    s.studio().dispatch(Action::RenameProject { name });
+    s.studio().save();
+    s.until("the save", |s| !s.has_unsaved_changes());
+    let mut theirs = rh_session::Session::new();
+    let name = "Theirs".into();
+    theirs.dispatch(Action::RenameProject { name });
+    let songs = s.folder.join("songs");
+    std::fs::write(songs.join("Mine.roadie.json"), theirs.to_json()).unwrap();
+    s.studio().dispatch(Action::SetTempo { bpm: 91.0 });
+    s.ui.state.sheet = Some(OpenSheet::Songs);
+    s.rest(3);
+    s.tap(Role::Button, "Save");
+    s.until("the other save", |s| !s.has_unsaved_changes());
+    s.wait(30.0);
+    s.until("the list", |s| s.recent_songs().len() == 2);
+    assert!(s.has("Song: Mine, Saved"));
+    // The row of the open song does nothing.
+    s.tap(Role::Button, "Open Mine 2");
+    s.rest(20);
+    assert_eq!(s.ui.state.sheet, Some(OpenSheet::Songs));
+    s.tap(Role::Button, "Open Mine");
+    s.until("theirs", |s| s.view().project.name == "Theirs");
+    assert_eq!(s.ui.state.sheet, None);
+}
+
 #[test]
 fn separate_tracks_are_counted_and_can_be_cancelled_by_key() {
     let mut s = Stage::new("separate tracks");

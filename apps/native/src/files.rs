@@ -10,6 +10,10 @@
 //!
 //! Every file is replaced in one step, so a crash or a full disk never leaves half a song. Slow work
 //! happens on a [`Clerk`] thread; neither the UI nor the sound ever waits for the disk.
+//!
+//! The songs folder is often shared between computers, so a song's file can change without this app. A [`Seen`]
+//! remembers what the app last read or wrote there, and saving never replaces anything else: then both versions
+//! are kept.
 
 use crate::{
     host::{
@@ -56,6 +60,8 @@ const WAV_RATE: u32 = 48_000;
 /// Windows renames no folder while something looks into one of its files. A virus scanner that finds a gigabyte
 /// of new audio takes its time, and all that audio took minutes to make.
 const FOLDER_PATIENCE: Duration = Duration::from_secs(30);
+/// For a single file. Whoever looks into one of ours is soon done with it.
+const FILE_PATIENCE: Duration = Duration::from_millis(600);
 /// Files nobody wants any more can also be deleted at the next start.
 const CLEARING_PATIENCE: Duration = Duration::from_secs(3);
 
@@ -187,13 +193,78 @@ fn free_folder(folder: &Path, name: &str) -> PathBuf {
 }
 
 fn free(folder: &Path, stem: &str, ending: &str) -> PathBuf {
-    (1..)
-        .map(|n| match n {
-            1 => folder.join(format!("{stem}{ending}")),
-            n => folder.join(format!("{stem} {n}{ending}")),
-        })
-        .find(|p| !p.exists())
-        .expect("there is always a free number")
+    let mut free = free_names(folder, stem, ending);
+    free.next().expect("there is always a free number")
+}
+
+fn free_names<'a>(
+    folder: &'a Path,
+    stem: &'a str,
+    ending: &'a str,
+) -> impl Iterator<Item = PathBuf> + 'a {
+    let names = (1..).map(move |n| match n {
+        1 => folder.join(format!("{stem}{ending}")),
+        n => folder.join(format!("{stem} {n}{ending}")),
+    });
+    names.filter(|p| !p.exists())
+}
+
+// ---------------------------------------------------------------- a song's file
+
+/// What a file held, short enough to remember: its length and a hash of its bytes.
+///
+/// It is kept on disk, so it has to come out the same in every version. Rust's own hashers promise that to nobody.
+/// This one is FNV-1a with 64 bits. It tells versions of a song apart; it is no protection against forgery.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Seen {
+    length: u64,
+    hash: u64,
+}
+
+impl Default for Seen {
+    /// Of nothing.
+    fn default() -> Self {
+        Self {
+            length: 0,
+            hash: 0xcbf2_9ce4_8422_2325,
+        }
+    }
+}
+
+impl Seen {
+    pub fn of(bytes: &[u8]) -> Self {
+        let mut seen = Self::default();
+        seen.add(bytes);
+        seen
+    }
+
+    fn add(&mut self, bytes: &[u8]) {
+        self.length += bytes.len() as u64;
+        for byte in bytes {
+            self.hash = (self.hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+}
+
+impl Write for Seen {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.add(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Where a song is saved, as far as this app knows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SongFile {
+    pub path: Option<PathBuf>,
+    /// The song's name when `path` was chosen; a renamed song moves to a new file name.
+    pub name: String,
+    /// What this app last read or wrote there. Nothing else may be replaced without asking.
+    pub seen: Option<Seen>,
 }
 
 // ---------------------------------------------------------------- reading and writing
@@ -216,16 +287,31 @@ pub(crate) fn read_up_to(path: &Path, most: usize) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// The bytes of a song, and what to remember of them.
+pub fn read_seen(path: &Path) -> io::Result<(Vec<u8>, Seen)> {
+    let bytes = read_up_to(path, MAX_FILE_BYTES)?;
+    let seen = Seen::of(&bytes);
+    Ok((bytes, seen))
+}
+
 /// The text of a song or a file with sounds.
 fn read_text(path: &Path) -> io::Result<String> {
-    let bytes = read_up_to(path, MAX_FILE_BYTES)?;
+    as_text(read_up_to(path, MAX_FILE_BYTES)?)
+}
+
+fn as_text(bytes: Vec<u8>) -> io::Result<String> {
     String::from_utf8(bytes).map_err(|_| io::ErrorKind::InvalidData.into())
 }
 
 /// Replace a file in one step: write beside it, flush to disk, then rename over it.
 pub fn write_atomic(path: &Path, contents: &[u8]) -> io::Result<()> {
+    let temporary = write_temporary(folder_of(path), contents)?;
+    or_delete(&temporary, rename_patiently(&temporary, path))
+}
+
+/// Everything slow about writing a file. It still has to get its name.
+fn write_temporary(folder: &Path, contents: &[u8]) -> io::Result<PathBuf> {
     static COUNTER: AtomicU32 = AtomicU32::new(0);
-    let folder = folder_of(path);
     fs::create_dir_all(folder)?;
     let unique = format!(
         ".saving-{}-{}.tmp",
@@ -233,12 +319,97 @@ pub fn write_atomic(path: &Path, contents: &[u8]) -> io::Result<()> {
         COUNTER.fetch_add(1, Ordering::Relaxed)
     );
     let temporary = folder.join(unique);
-    let result =
-        write_and_flush(&temporary, contents).and_then(|_| rename_patiently(&temporary, path));
+    or_delete(&temporary, write_and_flush(&temporary, contents))?;
+    Ok(temporary)
+}
+
+fn or_delete<T, E>(temporary: &Path, result: Result<T, E>) -> Result<T, E> {
     if result.is_err() {
-        let _ = fs::remove_file(&temporary);
+        let _ = fs::remove_file(temporary);
     }
     result
+}
+
+/// Write a song under the first name that is free, `folder/stem.roadie.json` or one with a number. Taking the name
+/// is one step, so a file that arrives from another computer at the same moment is not replaced.
+fn write_new_song(folder: &Path, stem: &str, contents: &[u8]) -> io::Result<PathBuf> {
+    let temporary = write_temporary(folder, contents)?;
+    let ending = format!(".{SONG_EXTENSION}");
+    let taken = free_names(folder, stem, &ending)
+        .find_map(|path| match fs::File::create_new(&path) {
+            Ok(_) => Some(Ok(path)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => None,
+            Err(e) => Some(Err(e)),
+        })
+        .expect("there is always a free number");
+    let path = or_delete(&temporary, taken)?;
+    let named = or_delete(&temporary, rename_patiently(&temporary, &path));
+    if named.is_err() {
+        // Give the name back, which so far is an empty file.
+        remove_known(&path, Some(Seen::default()));
+    }
+    named.map(|()| path)
+}
+
+/// Why a song's own file was not replaced.
+#[derive(Debug)]
+enum Spared {
+    /// It holds something this app has not seen.
+    Changed,
+    /// Nobody can tell what it holds.
+    Unreadable(io::Error),
+    /// The usual reasons.
+    Failed(io::Error),
+}
+
+/// Replace a song's file, but only while it holds one of `known`. One that is gone is no obstacle.
+///
+/// No system can replace a file on the condition that it still holds the same. So everything slow is done before
+/// the look, and whoever holds the file and makes us wait may be changing it, so each attempt looks again. What is
+/// left is the moment between the look and the rename right after it.
+fn replace_known(path: &Path, known: &[Seen], contents: &[u8]) -> Result<(), Spared> {
+    let temporary = write_temporary(folder_of(path), contents).map_err(Spared::Failed)?;
+    let (mut has_looked, mut is_known) = (false, false);
+    let attempt = || {
+        has_looked = false;
+        is_known = holds_known(path, known)?;
+        has_looked = true;
+        if is_known {
+            fs::rename(&temporary, path)
+        } else {
+            Ok(())
+        }
+    };
+    let result = match patiently(FILE_PATIENCE, || true, attempt) {
+        Ok(()) if is_known => Ok(()),
+        Ok(()) => Err(Spared::Changed),
+        Err(e) if has_looked => Err(Spared::Failed(e)),
+        Err(e) => Err(Spared::Unreadable(e)),
+    };
+    or_delete(&temporary, result)
+}
+
+/// Whether nothing unknown is lost with this file: it holds one of `known`, or it is gone.
+fn holds_known(path: &Path, known: &[Seen]) -> io::Result<bool> {
+    match look_for_known(path, known) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(true),
+        result => result,
+    }
+}
+
+fn look_for_known(path: &Path, known: &[Seen]) -> io::Result<bool> {
+    let file = fs::File::open(path)?;
+    let info = file.metadata()?;
+    // So nothing is read that is larger than what was seen.
+    if !known.iter().any(|seen| seen.length == info.len()) {
+        return Ok(false);
+    }
+    let mut now = Seen::default();
+    io::copy(&mut file.take(info.len() + 1), &mut now)?;
+    // Another file may have come in its place while this one was read.
+    let after = fs::metadata(path)?;
+    let same_file = after.len() == info.len() && after.modified().ok() == info.modified().ok();
+    Ok(same_file && known.contains(&now))
 }
 
 fn folder_of(file: &Path) -> &Path {
@@ -274,7 +445,7 @@ fn is_in_use(e: &io::Error) -> bool {
 }
 
 fn rename_patiently(from: &Path, to: &Path) -> io::Result<()> {
-    patiently(Duration::from_millis(600), || true, || fs::rename(from, to))
+    patiently(FILE_PATIENCE, || true, || fs::rename(from, to))
 }
 
 /// Cloud sync and virus scanners hold files open for a while. Try again until they let go, `most` is over or
@@ -648,6 +819,14 @@ pub struct Recovery {
     pub path: Option<PathBuf>,
     /// True when it held changes that were not saved there.
     pub unsaved: bool,
+    /// What the app last saw in that file. Versions before this one did not say, and what a later one says is not
+    /// worth losing the song for.
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub seen: Option<Seen>,
     /// The song's own `.roadie.json` text.
     pub song: String,
 }
@@ -718,7 +897,7 @@ impl Recovery {
     /// Delete `file`, which holds this, once the song is safe without it: where it was saved, or else in a file of
     /// its own beside it, whose place is returned.
     fn let_go(&self, file: &Path) -> io::Result<Option<PathBuf>> {
-        let is_safe = !self.unsaved && self.path.as_ref().is_some_and(|p| p.exists());
+        let is_safe = !self.unsaved && self.path.as_ref().is_some_and(|p| self.is_in(p));
         let kept = if is_safe {
             None
         } else {
@@ -729,6 +908,13 @@ impl Recovery {
         };
         let _ = fs::remove_file(file);
         Ok(kept)
+    }
+
+    /// Whether this file still holds what the app last saw there. Another computer may have saved something else.
+    /// The song may be one that takes the app down, so nobody tries to understand it here.
+    fn is_in(&self, path: &Path) -> bool {
+        read_seen(path)
+            .is_ok_and(|(_, now)| self.seen == Some(now) || now == Seen::of(self.song.as_bytes()))
     }
 
     /// Where it waits. To be deleted once the song is open and well.
@@ -856,6 +1042,7 @@ pub enum Reply {
     Opened {
         path: PathBuf,
         text: String,
+        seen: Seen,
     },
     /// Where to save, picked in the dialog.
     SaveTo(PathBuf),
@@ -863,9 +1050,16 @@ pub enum Reply {
     Cancelled,
     /// The song is on disk as it was at `revision`.
     Saved {
-        path: PathBuf,
+        /// See [`Save::song`].
+        song: u32,
+        /// Where it is now. Not always where it was meant to go.
+        file: SongFile,
         revision: u32,
+        /// For the player.
+        words: String,
     },
+    /// Its file is as it was. Says why.
+    NotSaved(String),
     /// The export of tracks makes this one now.
     Exporting(TrackNow),
     /// `about` says more than the name of the file or the folder does.
@@ -893,12 +1087,7 @@ enum Errand {
     ThrowAway {
         path: PathBuf,
     },
-    SaveSong {
-        path: PathBuf,
-        replaces: Option<PathBuf>,
-        contents: Vec<u8>,
-        revision: u32,
-    },
+    SaveSong(Save),
     ReadSong {
         path: PathBuf,
     },
@@ -914,6 +1103,22 @@ enum Errand {
     ClearUp {
         folder: PathBuf,
     },
+}
+
+/// A song to be saved.
+pub struct Save {
+    /// A number for the song that is open. Another song has another one.
+    pub song: u32,
+    /// Where it is saved so far.
+    pub file: SongFile,
+    /// Picked in the dialog, which has asked about a file that is already there.
+    pub chosen: Option<PathBuf>,
+    /// For a song that has no file yet.
+    pub folder: PathBuf,
+    /// Of the song, now.
+    pub name: String,
+    pub text: String,
+    pub revision: u32,
 }
 
 /// Does everything slow in the background: one thread for the disk, in order, and a passing one for
@@ -939,9 +1144,10 @@ impl Clerk {
             .spawn(move || {
                 // Settings and recovery are written again and again; complain once per trouble.
                 let mut complained = false;
+                let mut last_saved = None;
                 for errand in inbox {
                     let quiet = matches!(errand, Errand::Keep { .. });
-                    let reply = run(errand);
+                    let reply = run(errand, &mut last_saved);
                     let repeated = quiet && complained;
                     if quiet {
                         complained = reply.is_some();
@@ -967,6 +1173,17 @@ impl Clerk {
         self.replies.try_recv().ok()
     }
 
+    /// Like [`Clerk::next_reply`], but wait for one. `None` when there will not be any, because the thread is gone.
+    pub fn wait_for_reply(&self) -> Option<Reply> {
+        loop {
+            match self.replies.recv_timeout(Duration::from_millis(20)) {
+                Ok(reply) => return Some(reply),
+                Err(_) if self.thread.as_ref().is_some_and(|t| !t.is_finished()) => {}
+                Err(_) => return self.next_reply(),
+            }
+        }
+    }
+
     /// Write a settings or recovery file.
     pub fn keep(&self, path: &Path, contents: Vec<u8>) {
         self.send(Errand::Keep {
@@ -980,14 +1197,12 @@ impl Clerk {
         self.send(Errand::ThrowAway { path: path.into() });
     }
 
-    /// Save a song. `replaces` is the song's previous file, removed once the new one is safe.
-    pub fn save_song(&self, path: PathBuf, replaces: Option<PathBuf>, text: String, revision: u32) {
-        self.send(Errand::SaveSong {
-            path,
-            replaces,
-            contents: text.into_bytes(),
-            revision,
-        });
+    /// Save a song: to the file that was chosen, or else its own, or else a new one. A renamed song gets a new
+    /// file, and its old one is removed. Answers with [`Reply::Saved`] or [`Reply::NotSaved`].
+    ///
+    /// What another computer has put in one of these files in the meantime stays, see [`Seen`].
+    pub fn save_song(&self, save: Save) {
+        self.send(Errand::SaveSong(save));
     }
 
     pub fn read_song(&self, path: PathBuf) {
@@ -1139,7 +1354,11 @@ impl Drop for Clerk {
     }
 }
 
-fn run(errand: Errand) -> Option<Reply> {
+/// The song that was saved last, by its number, and where it is now. When the player saves twice in a row, the
+/// second time is asked for before the window has heard what became of the first.
+type LastSaved = Option<(u32, SongFile)>;
+
+fn run(errand: Errand, last_saved: &mut LastSaved) -> Option<Reply> {
     match errand {
         Errand::Keep { path, contents } => {
             if contents.is_empty() {
@@ -1152,20 +1371,7 @@ fn run(errand: Errand) -> Option<Reply> {
                 .err()
                 .map(|e| Reply::Failed(explain("write", &path, &e)))
         }
-        Errand::SaveSong {
-            path,
-            replaces,
-            contents,
-            revision,
-        } => Some(match write_atomic(&path, &contents) {
-            Ok(()) => {
-                if let Some(old) = replaces.filter(|old| *old != path) {
-                    let _ = fs::remove_file(old);
-                }
-                Reply::Saved { path, revision }
-            }
-            Err(e) => Reply::Failed(explain("save", &path, &e)),
-        }),
+        Errand::SaveSong(save) => Some(save.carry_out(last_saved)),
         Errand::ThrowAway { path } => {
             let _ = fs::remove_file(path);
             None
@@ -1190,6 +1396,91 @@ fn run(errand: Errand) -> Option<Reply> {
             None
         }
     }
+}
+
+impl Save {
+    fn carry_out(mut self, last: &mut LastSaved) -> Reply {
+        if let Some((_, file)) = last.as_ref().filter(|(song, _)| *song == self.song) {
+            self.file = file.clone();
+        }
+        match self.write() {
+            Ok((path, words)) => {
+                let file = SongFile {
+                    path: Some(path),
+                    seen: Some(Seen::of(self.text.as_bytes())),
+                    name: self.name,
+                };
+                *last = Some((self.song, file.clone()));
+                Reply::Saved {
+                    song: self.song,
+                    file,
+                    revision: self.revision,
+                    words,
+                }
+            }
+            Err(words) => Reply::NotSaved(words),
+        }
+    }
+
+    /// Where the song is now, and what to tell the player.
+    fn write(&self) -> Result<(PathBuf, String), String> {
+        let contents = self.text.as_bytes();
+        let saved = |path: PathBuf| {
+            let words = format!("Saved \"{}\".", song_title(&path));
+            (path, words)
+        };
+        if let Some(path) = &self.chosen {
+            return match write_atomic(path, contents) {
+                Ok(()) => Ok(saved(path.clone())),
+                Err(e) => Err(explain("save", path, &e)),
+            };
+        }
+        let new = |folder: &Path, stem: &str| {
+            write_new_song(folder, stem, contents)
+                .map_err(|e| explain("save", &folder.join(format!("{stem}.{SONG_EXTENSION}")), &e))
+        };
+        let Some(old) = &self.file.path else {
+            return new(&self.folder, &file_stem(&self.name)).map(saved);
+        };
+        let title = song_title(old);
+        if self.name != self.file.name && title == file_stem(&self.file.name) {
+            let (path, mut words) = saved(new(folder_of(old), &file_stem(&self.name))?);
+            if !remove_known(old, self.file.seen) {
+                words +=
+                    &format!(" \"{title}\" was kept too, because it may hold another version.");
+            }
+            return Ok((path, words));
+        }
+        // Nothing is lost either when the file holds just what is about to be written.
+        let known = [Some(Seen::of(contents)), self.file.seen];
+        let known: Vec<Seen> = known.into_iter().flatten().collect();
+        match replace_known(old, &known, contents) {
+            Ok(()) => Ok(saved(old.clone())),
+            Err(Spared::Changed) => {
+                let path = new(folder_of(old), &title)?;
+                let words = format!(
+                    "\"{title}\" was changed somewhere else, so your song was saved as \"{}\". Both versions are kept.",
+                    song_title(&path)
+                );
+                Ok((path, words))
+            }
+            Err(Spared::Unreadable(e)) => Err(format!(
+                "{} So your song was not saved there. Try again, or choose \"Save as\".",
+                explain("read", old, &e)
+            )),
+            Err(Spared::Failed(e)) => Err(explain("save", old, &e)),
+        }
+    }
+}
+
+/// Remove a file that a song has moved away from. False when it is still there because nobody knows what is in it.
+/// As with [`replace_known`], the moment between the look and the removal is left.
+fn remove_known(path: &Path, seen: Option<Seen>) -> bool {
+    let is_known = holds_known(path, seen.as_slice()).unwrap_or(false);
+    if is_known {
+        let _ = fs::remove_file(path);
+    }
+    is_known
 }
 
 // ---------------------------------------------------------------- exports
@@ -1466,8 +1757,9 @@ fn read_sounds(path: &Path) -> Reply {
 }
 
 fn read_song(path: PathBuf) -> Reply {
-    match read_text(&path) {
-        Ok(text) => Reply::Opened { path, text },
+    let read = read_seen(&path).and_then(|(bytes, seen)| Ok((as_text(bytes)?, seen)));
+    match read {
+        Ok((text, seen)) => Reply::Opened { path, text, seen },
         Err(e) if e.kind() == io::ErrorKind::InvalidData => {
             Reply::Failed(format!("\"{}\" is not a Roadie song.", song_title(&path)))
         }
@@ -1637,6 +1929,7 @@ mod tests {
         let recovery = |path: Option<&str>, song: &str| Recovery {
             path: path.map(PathBuf::from),
             unsaved: true,
+            seen: None,
             song: song.into(),
         };
         let title = |path, song: &str| recovery(path, song).title();
@@ -1717,11 +2010,205 @@ mod tests {
         let old = dir.0.join("Before.roadie.json");
         let new = dir.0.join("After.roadie.json");
         let clerk = Clerk::start(|| {});
-        clerk.save_song(old.clone(), None, "one".into(), 1);
-        clerk.save_song(new.clone(), Some(old.clone()), "two".into(), 2);
+        let save = |name: &str, text: &str| Save {
+            song: 1,
+            file: SongFile::default(),
+            chosen: None,
+            folder: dir.0.clone(),
+            name: name.into(),
+            text: text.into(),
+            revision: 1,
+        };
+        clerk.save_song(save("Before", "one"));
+        clerk.save_song(save("After", "two"));
         drop(clerk);
         assert_eq!(fs::read(&new).unwrap(), b"two");
         assert!(!old.exists(), "a renamed song moves");
+    }
+
+    /// What is on disk already was written with these numbers.
+    #[test]
+    fn what_was_seen_is_the_same_in_every_version() {
+        for (text, hash) in [
+            ("", 0xcbf2_9ce4_8422_2325),
+            ("a", 0xaf63_dc4c_8601_ec8c),
+            ("foobar", 0x8594_4171_f739_67e8),
+        ] {
+            let length = text.len() as u64;
+            assert_eq!(Seen::of(text.as_bytes()), Seen { length, hash });
+        }
+        let written = "{\"length\":6,\"hash\":9625390261332436968}";
+        let seen: Seen = serde_json::from_str(written).unwrap();
+        assert_eq!(seen, Seen::of(b"foobar"));
+        assert_eq!(serde_json::to_string(&seen).unwrap(), written);
+    }
+
+    #[test]
+    fn a_recovery_file_is_read_with_or_without_what_was_seen() {
+        let read = |seen: &str| -> Recovery {
+            let text = format!("{{\"path\":\"a\",\"unsaved\":false,{seen}\"song\":\"{{}}\"}}");
+            serde_json::from_str(&text).unwrap()
+        };
+        assert_eq!(read("").seen, None, "from before");
+        assert_eq!(read("\"seen\":\"in another way\",").seen, None);
+        let with = Recovery {
+            seen: Some(Seen::of(b"{}")),
+            ..read("")
+        };
+        let again: Recovery = serde_json::from_slice(&with.to_bytes().unwrap()).unwrap();
+        assert_eq!(again, with);
+    }
+
+    /// Song number 1, saved in `file` the last time this app saw it, with `seen` in it.
+    fn save(file: &Path, seen: &str, name: &str, text: &str) -> Save {
+        Save {
+            song: 1,
+            file: SongFile {
+                path: Some(file.into()),
+                name: song_title(file),
+                seen: Some(Seen::of(seen.as_bytes())),
+            },
+            chosen: None,
+            folder: "nowhere".into(),
+            name: name.into(),
+            text: text.into(),
+            revision: 1,
+        }
+    }
+
+    fn carry_out(save: Save) -> (PathBuf, String) {
+        match save.carry_out(&mut None) {
+            Reply::Saved { file, words, .. } => (file.path.unwrap(), words),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_file_is_only_replaced_while_it_holds_what_was_seen() {
+        let dir = Scratch::new("seen");
+        let file = dir.0.join("Blue.roadie.json");
+        let text = |name: &str| fs::read_to_string(dir.0.join(name)).unwrap();
+        fs::write(&file, "one").unwrap();
+        assert_eq!(carry_out(save(&file, "one", "Blue", "two")).0, file);
+        // As long as before, so only the hash tells.
+        fs::write(&file, "six").unwrap();
+        let (path, words) = carry_out(save(&file, "two", "Blue", "three"));
+        assert_eq!(path, dir.0.join("Blue 2.roadie.json"));
+        assert!(words.contains("\"Blue 2\"") && words.ends_with("Both versions are kept."));
+        assert_eq!(text("Blue.roadie.json"), "six");
+        assert_eq!(text("Blue 2.roadie.json"), "three");
+        assert_eq!(inside(&dir.0).len(), 2, "no temporary files left");
+
+        // Nobody has changed anything when it already holds the same.
+        assert_eq!(carry_out(save(&file, "two", "Blue", "six")).0, file);
+        // A file that is gone is no other version.
+        fs::remove_file(&file).unwrap();
+        assert_eq!(carry_out(save(&file, "two", "Blue", "four")).0, file);
+        assert_eq!(text("Blue.roadie.json"), "four");
+        // One that nobody has looked into is.
+        let mut unknown = save(&file, "", "Blue", "five");
+        unknown.file.seen = None;
+        assert_eq!(carry_out(unknown).0, dir.0.join("Blue 3.roadie.json"));
+        assert_eq!(text("Blue.roadie.json"), "four");
+        // The player has just said yes to this one.
+        let mut chosen = save(&file, "", "Blue", "six");
+        chosen.chosen = Some(file.clone());
+        assert_eq!(carry_out(chosen).0, file);
+        assert_eq!(text("Blue.roadie.json"), "six");
+    }
+
+    /// Nothing has to be read to know that this is not what was seen, and nothing has to fit into memory.
+    #[test]
+    fn a_huge_file_in_the_place_of_a_song_stays() {
+        let dir = Scratch::new("seen-huge");
+        let path = dir.0.join("Blue.roadie.json");
+        let length = MAX_FILE_BYTES as u64 + 1;
+        fs::File::create(&path).unwrap().set_len(length).unwrap();
+        let (saved, _) = carry_out(save(&path, "one", "Blue", "two"));
+        assert_eq!(saved, dir.0.join("Blue 2.roadie.json"));
+        assert_eq!(fs::metadata(&path).unwrap().len(), length);
+    }
+
+    #[test]
+    fn a_renamed_song_leaves_a_file_behind_that_was_changed_elsewhere() {
+        let dir = Scratch::new("seen-renamed");
+        let file = dir.0.join("Blue.roadie.json");
+        fs::write(&file, "theirs").unwrap();
+        let (path, words) = carry_out(save(&file, "mine", "Green", "newer"));
+        assert_eq!(path, dir.0.join("Green.roadie.json"));
+        assert_eq!(fs::read(&file).unwrap(), b"theirs");
+        assert!(words.starts_with("Saved \"Green\". \"Blue\" was kept"));
+        // When it is as it was, the song moves.
+        let (path, words) = carry_out(save(&path, "newer", "Red", "newest"));
+        assert_eq!(words, "Saved \"Red\".");
+        assert_eq!(inside(&dir.0), ["Blue.roadie.json", "Red.roadie.json"]);
+        assert_eq!(path, dir.0.join("Red.roadie.json"));
+    }
+
+    /// The second one was asked for before anybody knew where the first one went.
+    #[test]
+    fn a_second_save_follows_the_first() {
+        let dir = Scratch::new("seen-twice");
+        let file = dir.0.join("Blue.roadie.json");
+        fs::write(&file, "theirs").unwrap();
+        let mut last = None;
+        for text in ["mine", "mine again"] {
+            save(&file, "before", "Blue", text).carry_out(&mut last);
+        }
+        assert_eq!(inside(&dir.0), ["Blue 2.roadie.json", "Blue.roadie.json"]);
+        let second = dir.0.join("Blue 2.roadie.json");
+        assert_eq!(fs::read(&second).unwrap(), b"mine again");
+        // Another song has nothing to do with it.
+        let mut other = save(&file, "theirs", "Blue", "other");
+        other.song = 2;
+        other.carry_out(&mut last);
+        assert_eq!(fs::read(&second).unwrap(), b"mine again");
+        assert_eq!(fs::read(&file).unwrap(), b"other");
+    }
+
+    /// A link that leads to itself: there is something, and nobody can read it.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_that_cannot_be_read_is_not_replaced() {
+        let dir = Scratch::new("seen-unreadable");
+        let file = dir.0.join("Blue.roadie.json");
+        std::os::unix::fs::symlink(&file, &file).unwrap();
+        let reply = save(&file, "one", "Blue", "two").carry_out(&mut None);
+        let Reply::NotSaved(words) = reply else {
+            panic!("{reply:?}");
+        };
+        assert!(words.starts_with("Could not read \"Blue.roadie.json\""));
+        assert!(words.contains("not saved") && words.contains("Save as"));
+        assert!(fs::symlink_metadata(&file).unwrap().is_symlink());
+        assert_eq!(inside(&dir.0).len(), 1);
+        // Nor is it removed when the song moves away from it.
+        assert!(!remove_known(&file, Some(Seen::of(b"one"))));
+        assert!(fs::symlink_metadata(&file).unwrap().is_symlink());
+    }
+
+    #[test]
+    fn a_song_that_is_left_behind_is_only_let_go_while_its_file_has_it() {
+        let dir = Scratch::new("let-go");
+        let places = Places::under(&dir.0);
+        let file = dir.0.join("Blue.roadie.json");
+        let recovery = Recovery {
+            path: Some(file.clone()),
+            unsaved: false,
+            seen: Some(Seen::of(b"as opened")),
+            song: "as written".into(),
+        };
+        let held = Recovery::held_back_file(&places);
+        let leave = |text: &str| {
+            fs::write(&file, text).unwrap();
+            write_atomic(&held, &recovery.to_bytes().unwrap()).unwrap();
+            let kept = Recovery::leave_behind(&places);
+            assert!(!held.exists());
+            kept
+        };
+        assert_eq!(leave("as opened"), None);
+        assert_eq!(leave("as written"), None);
+        let kept = leave("something else").unwrap();
+        assert_eq!(fs::read(kept).unwrap(), b"as written");
     }
 
     #[test]
@@ -1734,10 +2221,13 @@ mod tests {
         drop(clerk);
         assert_eq!(fs::read(&target).unwrap(), b"{\"ok\":true}");
         assert!(matches!(
-            run(Errand::Keep {
-                path: target,
-                contents: Vec::new(),
-            }),
+            run(
+                Errand::Keep {
+                    path: target,
+                    contents: Vec::new(),
+                },
+                &mut None
+            ),
             Some(Reply::Failed(_))
         ));
     }
@@ -1757,6 +2247,7 @@ mod tests {
         let recovery = Recovery {
             path: Some(bad),
             unsaved: true,
+            seen: None,
             song: "{}".into(),
         };
         assert!(recovery.to_bytes().is_none());

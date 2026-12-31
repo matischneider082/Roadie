@@ -281,6 +281,40 @@ mod tests {
         assert_eq!(b.studio().held_back(), None);
     }
 
+    /// The player opens the song from the list instead, goes on with it and saves. Then the question comes back.
+    #[test]
+    fn an_old_copy_that_was_held_back_does_not_take_the_place_of_newer_work() {
+        let mut b = Bench::new("crash-older");
+        rename(&mut b, "Heavy");
+        b.studio().save();
+        b.until("the save", |s| !s.has_unsaved_changes());
+        let file = b.studio().song_path().unwrap().to_path_buf();
+        b.run(2);
+        b.restart();
+        crash(&mut b);
+        b.restart();
+        b.studio().open_path(&file);
+        b.until("the song", |s| s.view().project.name == "Heavy");
+        b.studio().dispatch(Action::SetTempo { bpm: 91.0 });
+        b.studio().save();
+        b.until("the save", |s| !s.has_unsaved_changes());
+        let newer = std::fs::read(&file).unwrap();
+        b.restart();
+        while b.studio().take_notice().is_some() {}
+        b.studio().open_held_back();
+        assert_ne!(b.studio().view().project.tempo, 91.0, "the old one");
+        assert_eq!(b.studio().song_path(), None);
+        assert!(b.studio().has_unsaved_changes());
+        assert!(b
+            .studio()
+            .take_notice()
+            .is_some_and(|n| n.contains("has changed in the meantime")));
+        b.studio().save();
+        b.until("the save", |s| !s.has_unsaved_changes());
+        assert!(b.studio().song_path().is_some_and(|p| p != file));
+        assert_eq!(std::fs::read(&file).unwrap(), newer);
+    }
+
     /// The core refuses it then, which does not mean that something is wrong with it.
     #[test]
     fn a_song_that_was_held_back_waits_for_the_end_of_a_recording() {
