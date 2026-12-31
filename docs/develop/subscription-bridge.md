@@ -58,7 +58,7 @@ roadie --signin-bridge [--port 47621]
 9. `STEP_FINISHED` (`render_cards`)
 10. `RUN_FINISHED` (`{ reply, cards }`) — or `RUN_ERROR` on failure
 
-On the web, `apps/web/src/core/ai/agui.ts` parses chunked SSE frames and applies RFC 6902 ops safely (blocking `__proto__`, `constructor`, and `prototype`). `apps/web/src/ui/ai/GearCard.tsx` renders interactive Amp Head and Stompbox Pedal cards directly inside the Sound design panel for AG-UI, API-key, and pasted chat-app turns.
+On the web, `apps/web/src/core/ai/agui.ts` parses chunked SSE frames and applies RFC 6902 ops safely (blocking `__proto__`, `constructor`, and `prototype`). Whoever answers, the Sound design panel shows the same list of up to three sounds, and **Tune** opens the pedalboard with the one that is on the track (`apps/web/src/ui/ai/useBoard.ts`). The cards in the stream are for MCP apps.
 
 ## 4. MCP Apps interactive cards (`crates/rh-ai/src/cards.rs`)
 
@@ -91,7 +91,7 @@ Because the bridge runs locally on the player's own computer and binds tokens to
 3. Optionally override the bridge URL using `?bridge=http://127.0.0.1:48000` (or `https://your-tunneled-bridge.example`) or by setting `window.__ROADIE_BRIDGE__` before loading Roadie.
 4. Click **Pair with this computer**, verify the matching `XXX-XXX` code, and approve in the opened tab (or directly inside Roadie Desktop).
 
-On phones or devices without Roadie Desktop, **Sign in** also includes a zero-install **Copy sound-design prompt / Paste JSON reply** workflow backed by `rh_ai_build_prompt` and `rh_ai_read_reply` in `roadie.wasm`, plus a zero-dependency **Encrypted Browser Vault** (`apps/web/src/core/ai/vault.ts`: `PBKDF2-SHA256`, 310,000 iterations, random 16-byte salt, `AES-256-GCM`, random 12-byte IV) that never stores plaintext keys.
+On phones or devices without Roadie Desktop, **Sign in** also includes a zero-install **Copy sound-design prompt / Paste JSON reply** workflow backed by `rh_ai_build_prompt` and `rh_ai_read_reply` in `roadie.wasm`, plus a zero-dependency **Encrypted browser vault** (`apps/web/src/core/ai/vault.ts`: `PBKDF2-SHA256`, 310,000 iterations, random 16-byte salt, `AES-256-GCM`, random 12-byte IV) that never stores plaintext keys.
 
 ## 7. Headless setup CLI helpers (`apps/native/src/main.rs`)
 

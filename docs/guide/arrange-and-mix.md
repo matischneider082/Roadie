@@ -8,9 +8,9 @@ The **Arrange** view shows the whole song: one row per track, and blocks of note
 
 - **Move** a block by dragging it along the timeline or onto another track.
 - **Shorten or loop** it by dragging its right edge.
-- **Tap a block** to show its actions along the bottom: **Edit**, **Copy**, **Duplicate**, **More** and, at the far right, **Delete**. **More** holds **Cut**, **Split at playhead**, **Tidy timing**, **Transpose** and **Mute**.
+- **Tap a block** to show its actions along the bottom: **Edit**, **Copy**, **Duplicate**, **More** and, at the far right, **Delete**. **More** holds **Cut**, **Split at playhead**, **Tidy timing**, **Transpose** and **Mute**. **Transpose** raises or lowers the notes by semitones or octaves, so you can change the key of a part.
 - **Take several blocks** with **Select**: tap the ones you want, or draw a box around them. Drag one of them and all move together. With a mouse, hold Shift or Ctrl (Command on a Mac) and click instead.
-- **Zoom** with a two-finger pinch or the plus and minus buttons. **Show all** fits the entire song on screen.
+- **Zoom** with a two-finger pinch or the plus and minus buttons. **Show all** (**Fit** on a phone) fits the entire song on screen.
 
 **Tidy timing** pulls notes toward the beat grid by the strength you set, while keeping your original performance so you can loosen or undo it later. In the browser app, listen to a change while the song plays, then keep it with **Apply** or drop it with **Cancel**. **Fix it** finds the grid and the swing you played in and shows you those. When there is no steady rhythm to find, it says so and changes nothing.
 
@@ -46,6 +46,8 @@ An older version of Roadie still opens and plays a song with sections, but the n
 
 Your MIDI controller always plays the armed track marked with the warm light beside its name. Tap another track header to arm it instead.
 
+To delete a track, open the three dots beside its name and choose **Delete track**. **Undo** brings it back with everything on it.
+
 ## Edit notes
 
 Select a block and tap **Edit**, or press Enter.
@@ -60,13 +62,15 @@ Select a block and tap **Edit**, or press Enter.
 
 ## Mix
 
-In the **Mix** view, every track gets a fader, level meter, stereo pan, and a **Space** send knob for reverb. **Solo** isolates a track, and **Mute** silences it (shown as headphone and muted-speaker icons in Arrange). **Main**, on the right, sets the overall output volume.
+In the **Mix** view, every track gets a fader, level meter, stereo pan, and a **Space** send knob for reverb. **Solo** isolates a track, and **Mute** silences it (shown as headphone and muted-speaker icons in Arrange). **Main**, on the right, sets the overall output volume. While a track is on solo, the silent ones say so, and **Solo** under **Main** ends every solo at once.
+
+Tap a name to play that track. Tap the number under a fader to go back to 0 dB; in the desktop app you can type a level there, too. Tap **Pan** to go back to the centre, and **Space** to go back to the amount the sound came with. In the desktop app, hold Shift to move a fader or a knob in small steps. If **Too loud** appears under **Main** there, turn **Main** down, or some of the tracks.
 
 ![The Mix view: a channel strip with a fader and meter for each track, and Main on the right](../../site/pictures/mix.webp)
 
 ## Save and share
 
-Open the song panel by tapping the song's title at the top left (or **Controls -> Songs and files** on a phone).
+Open the song panel by tapping the song's title at the top left (on a phone also under **Menu → Songs and files**).
 
 | | Desktop app | Browser app |
 |---|---|---|

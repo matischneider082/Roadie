@@ -1,13 +1,13 @@
 # Extras: what can be switched on and off as a whole
 
-Try it: open **Layout** beside Mix and turn on **The band**, then **Graphite look**. Go to Arrange and play a song. Turn both off again, and everything is as it was. On a phone the switches are under **More controls**.
+Try it: open **Layout** beside Mix and turn on **The band**, then **Graphite look**. Go to Arrange and play a song. Turn both off again, and everything is as it was. On a phone the switches are under **Menu**.
 
 An extra is off until somebody turns it on. The app is complete without it. The choice stays on the device: it does not go into a song, a session or an undo step. So far there are extras in the browser app only.
 
 | Extra | What it is | Where it lives |
 |---|---|---|
 | Graphite look | The same tokens with other values, for styles and canvas alike | `:root[data-graphite]` in [tokens.css](../../apps/web/src/ui/tokens.css) and `PALETTES` in [palette.ts](../../apps/web/src/ui/controls/palette.ts) |
-| The band | A roadie for each track, at the foot of Arrange and Mix, and the sheet that changes how yours looks | [apps/web/src/ui/band](../../apps/web/src/ui/band) |
+| The band | A roadie for each track, at the foot of Arrange and Mix (on phones of Arrange only), and the sheet that changes how yours looks | [apps/web/src/ui/band](../../apps/web/src/ui/band) |
 
 ## Add one
 
