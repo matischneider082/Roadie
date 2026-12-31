@@ -52,6 +52,9 @@ pub use crate::host::{ear::Input, instruments::InstrumentState, midi::GuitarLink
 
 /// How long an on-screen note may outlive the last finger.
 pub const LOST_AFTER: Duration = Duration::from_secs(2);
+/// What the core says when another song would replace the one that is being recorded.
+const FINISH_RECORDING: &str =
+    "Finish recording first. Opening another song would lose what you are recording.";
 /// How long closing the program may wait for the end of a recording.
 const FAREWELL: Duration = Duration::from_millis(400);
 
@@ -715,6 +718,16 @@ impl Studio {
     }
 
     // ------------------------------------------------------------ songs
+
+    /// During a recording no other song can take the place of this one, and then a notice says so. The core refuses
+    /// as well, in the same words, but only when the other song is there. So ask this before anything else is asked.
+    pub fn must_finish_recording(&mut self) -> bool {
+        let is_recording = self.session.view().recording.is_some();
+        if is_recording {
+            self.notify(FINISH_RECORDING);
+        }
+        is_recording
+    }
 
     /// Where the song is saved, if it has been.
     pub fn song_path(&self) -> Option<&Path> {
@@ -1708,6 +1721,11 @@ mod tests {
         assert_eq!(studio.song_path().map(Path::to_path_buf), path);
         assert_eq!(studio.songs_opened(), opened);
         assert!(studio.view().recording.is_some());
+        // The interface says it earlier, in the words of the core.
+        studio.new_song(Template::Empty);
+        assert!(studio.must_finish_recording());
+        let said = all_notices(studio);
+        assert!(said.len() == 2 && said[0] == said[1], "{said:?}");
     }
 
     #[test]

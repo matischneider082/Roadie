@@ -92,6 +92,12 @@ impl Stage {
         panic!("waited too long for {what}");
     }
 
+    /// The messages on the screen that start like this.
+    pub fn says(&self, start: &str) -> bool {
+        let mut said = self.controls.iter().filter(|c| c.0 == Role::Status);
+        said.any(|c| c.1.starts_with(start))
+    }
+
     pub fn frame(&mut self, events: Vec<Event>) {
         let studio = self.studio.as_mut().unwrap();
         for _ in 0..6 {
@@ -921,6 +927,61 @@ fn a_song_file_opens_at_once_when_the_last_song_did_not() {
     s.until("theirs", |s| s.view().project.name == "Theirs");
     let kept = s.folder.join("song left behind.roadie.json");
     assert!(std::fs::read_to_string(kept).unwrap().contains("Mine"));
+}
+
+/// Nothing opens during a recording, so nothing is asked, and the sheet does not close as if it had.
+#[test]
+fn the_songs_sheet_waits_for_the_end_of_a_recording() {
+    let mut s = Stage::new("sheet recording");
+    // So that the whole sheet is in sight.
+    s.screen.y = 1800.0;
+    put_song(&s.folder.join("songs"), "Theirs");
+    // First without and then with something to save.
+    for unsaved in [false, true] {
+        if unsaved {
+            s.studio().dispatch(Action::SetTempo { bpm: 91.0 });
+        }
+        assert_eq!(s.studio().has_unsaved_changes(), unsaved);
+        s.studio().dispatch(Action::RecordOnFirstNote);
+        s.rest(4);
+        s.studio().touch_on(1, 60, 100, 0);
+        s.until("the recording", |s| s.view().recording.is_some());
+        s.ui.state.sheet = Some(OpenSheet::Songs);
+        s.rest(3);
+        s.until("the list", |s| !s.recent_songs().is_empty());
+        for wish in ["Slow soul", "Open Theirs", "Browse for a song"] {
+            s.wait(30.0);
+            assert!(!s.says("Finish recording first."));
+            s.tap(Role::Button, wish);
+            assert!(s.says("Finish recording first."), "{wish}");
+            assert!(!s.has(SAVE_FIRST), "{wish}");
+            assert_eq!(s.ui.state.sheet, Some(OpenSheet::Songs), "{wish}");
+        }
+        assert_eq!(open_song(&mut s), "Untitled");
+        s.studio().dispatch(Action::PlayStop);
+        s.until("the end", |s| s.view().recording.is_none());
+        s.studio().touch_off(1);
+        // The take is in the song now. Without it nothing is unsaved.
+        s.studio().dispatch(Action::NewProject {
+            template: Template::JustPlay,
+        });
+    }
+}
+
+/// The first note comes while the question is still there. No answer to it would open anything any more.
+#[test]
+fn a_question_about_the_song_goes_away_when_a_recording_begins() {
+    let mut s = Stage::new("recording meanwhile");
+    s.studio().dispatch(Action::SetTempo { bpm: 91.0 });
+    s.studio().dispatch(Action::RecordOnFirstNote);
+    s.ui.state.sheet = Some(OpenSheet::Songs);
+    s.rest(3);
+    s.tap(Role::Button, "Slow soul");
+    assert!(s.has(SAVE_FIRST), "waiting for a note is no recording yet");
+    s.studio().touch_on(1, 60, 100, 0);
+    s.until("the recording", |s| s.view().recording.is_some());
+    assert!(!s.has(SAVE_FIRST) && s.says("Finish recording first."));
+    assert_eq!(s.ui.state.sheet, Some(OpenSheet::Songs));
 }
 
 #[test]

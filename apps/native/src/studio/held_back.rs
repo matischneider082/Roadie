@@ -58,9 +58,11 @@ impl Studio {
     /// "Open it anyway". It takes the place of the song that is open now, so ask first when that
     /// [`Studio::has_unsaved_changes`]. Should it take the app down once more, the next start asks again.
     pub fn open_held_back(&mut self) {
-        if self.trial.held_back.take().is_none() {
+        // A song that is refused because of a recording is not a damaged one.
+        if self.trial.held_back.is_none() || self.must_finish_recording() {
             return;
         }
+        self.trial.held_back = None;
         self.begin_trial(true);
         let opened = match Recovery::held_back(&self.disk.places) {
             // Only a picture of the question.
@@ -277,6 +279,30 @@ mod tests {
         assert!(b.folder.join("songs/Heavy.roadie.json").exists());
         b.restart();
         assert_eq!(b.studio().held_back(), None);
+    }
+
+    /// The core refuses it then, which does not mean that something is wrong with it.
+    #[test]
+    fn a_song_that_was_held_back_waits_for_the_end_of_a_recording() {
+        let mut b = Bench::new("crash-recording");
+        rename(&mut b, "Heavy");
+        b.restart();
+        crash(&mut b);
+        b.restart();
+        b.studio().dispatch(Action::RecordOnFirstNote);
+        b.run(4);
+        b.studio().touch_on(1, 60, 100, 0);
+        b.until("the recording", |s| s.view().recording.is_some());
+        while b.studio().take_notice().is_some() {}
+        b.studio().open_held_back();
+        assert!(b.studio().held_back().is_some());
+        let said = b.studio().take_notice().unwrap();
+        assert!(said.starts_with("Finish recording first."), "{said}");
+        assert_eq!(b.studio().take_notice(), None);
+        b.studio().dispatch(Action::PlayStop);
+        b.until("the end", |s| s.view().recording.is_none());
+        b.studio().open_held_back();
+        assert_eq!(name(&mut b), "Heavy");
     }
 
     #[test]

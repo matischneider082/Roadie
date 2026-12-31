@@ -313,6 +313,11 @@ impl Songs {
 
     /// Returns true when the sheet has done its work.
     fn ask(&mut self, ctx: &Context, studio: &mut Studio, next: Next) -> bool {
+        // Before any question, because no answer to it would lead to the other song.
+        if studio.must_finish_recording() {
+            self.question = None;
+            return false;
+        }
         if !studio.has_unsaved_changes() {
             self.question = None;
             return go(studio, next);
@@ -355,6 +360,10 @@ impl Songs {
 
 /// Returns true when the sheet has done its work.
 fn go(studio: &mut Studio, next: Next) -> bool {
+    // It may have begun while the song was being saved.
+    if studio.must_finish_recording() {
+        return false;
+    }
     match next {
         Next::New(template) => studio.new_song(template),
         Next::Open(path) => studio.open_path(&path),
@@ -537,6 +546,24 @@ fn where_it_is(path: Option<&Path>, dirty: bool, kept: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::{tests::Stage, OpenSheet};
+
+    #[test]
+    fn a_recording_that_begins_during_the_save_is_not_lost() {
+        let mut s = Stage::new("recording during save");
+        s.studio().dispatch(Action::RecordOnFirstNote);
+        s.rest(4);
+        s.studio().touch_on(1, 60, 100, 0);
+        s.until("the recording", |s| s.view().recording.is_some());
+        s.ui.state.sheet = Some(OpenSheet::Songs);
+        // The answer was "Save first", and now the song is saved.
+        s.ui.songs.after_saving = Some((Next::New(Template::SlowSoul), Instant::now()));
+        s.rest(3);
+        assert!(s.ui.songs.after_saving.is_none());
+        assert!(s.says("Finish recording first."));
+        assert_eq!(s.ui.state.sheet, Some(OpenSheet::Songs));
+        assert!(s.studio().view().recording.is_some());
+    }
 
     #[test]
     fn a_song_is_only_called_safe_while_it_is_kept() {
