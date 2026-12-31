@@ -32,7 +32,7 @@ type Switch = fn(&mut Bypass) -> &mut bool;
 /// The part of the pedalboard a footswitch belongs to.
 fn stomp(command: RemoteCommand) -> Option<(&'static str, Switch)> {
     Some(match command {
-        RemoteCommand::Stomp1 => ("Leveler", |b| &mut b.leveler),
+        RemoteCommand::Stomp1 => ("Leveller", |b| &mut b.leveler),
         RemoteCommand::Stomp2 => ("Dirt", |b| &mut b.dirt),
         RemoteCommand::Stomp3 => ("Amp", |b| &mut b.amp),
         RemoteCommand::Stomp4 => ("Motion", |b| &mut b.motion),
@@ -61,7 +61,7 @@ fn describe(command: RemoteCommand) -> &'static str {
         RemoteCommand::PrevTrack => "Previous track",
         RemoteCommand::TrackVolume => "Track volume",
         RemoteCommand::Tuner => "Tuner on or off",
-        RemoteCommand::Stomp1 => "Leveler on or off",
+        RemoteCommand::Stomp1 => "Leveller on or off",
         RemoteCommand::Stomp2 => "Dirt on or off",
         RemoteCommand::Stomp3 => "Amp on or off",
         RemoteCommand::Stomp4 => "Motion on or off",

@@ -269,7 +269,7 @@ fn does(string: u8, fret: u8) -> &'static str {
         Some(Undo) => "Undo",
         Some(PlayStop) => "Play or stop",
         Some(Record) => "Record",
-        Some(Stomp1) => "Leveler",
+        Some(Stomp1) => "Leveller",
         Some(Stomp2) => "Dirt",
         Some(Stomp3) => "Amp",
         Some(Stomp4) => "Motion",
@@ -361,7 +361,7 @@ mod tests {
                 assert_eq!(button, !does(string, fret).is_empty(), "{string}, {fret}");
             }
         }
-        assert_eq!(does(5, 15), "Leveler");
+        assert_eq!(does(5, 15), "Leveller");
         assert_eq!(does(6, 20), "Record");
     }
 }

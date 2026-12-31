@@ -451,7 +451,7 @@ fn what_each_fret_does_can_be_read_while_that_is_off() {
     let mut s = sheet("frets", ENDLESS, Tab::HandsFree);
     let all = read(&mut s);
     let neck = said(&all, "Pedals and knobs").place.top();
-    for name in ["15", "20", "Capture", "Record", "Leveler", "Space"] {
+    for name in ["15", "20", "Capture", "Record", "Leveller", "Space"] {
         let text = said(&all, name);
         assert!(text.place.top() < neck);
         let contrast = contrast(text.ink, theme::GROUND);
@@ -502,7 +502,7 @@ fn the_commands_stand_under_what_they_are_about() {
         (
             "Pedalboard",
             [
-                "Leveler on or off",
+                "Leveller on or off",
                 "Dirt on or off",
                 "Echo on or off",
                 "Space on or off",

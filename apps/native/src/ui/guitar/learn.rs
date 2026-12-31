@@ -39,7 +39,7 @@ const COMMANDS: [(RemoteCommand, &str); 19] = [
 
 /// The pedalboard, from left to right. They work in every view.
 const SWITCHES: [(RemoteCommand, &str); 6] = [
-    (RemoteCommand::Stomp1, "Leveler on or off"),
+    (RemoteCommand::Stomp1, "Leveller on or off"),
     (RemoteCommand::Stomp2, "Dirt on or off"),
     (RemoteCommand::Stomp3, "Amp on or off"),
     (RemoteCommand::Stomp4, "Motion on or off"),

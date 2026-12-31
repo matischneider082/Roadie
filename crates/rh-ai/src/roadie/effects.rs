@@ -443,7 +443,7 @@ fn units(patch: &Patch) -> Vec<String> {
         }
     };
     unit(true, "Gate".into(), shape.gate);
-    unit(!bypass.leveler, "Leveler".into(), shape.squash);
+    unit(!bypass.leveler, "Leveller".into(), shape.squash);
     unit(
         !bypass.dirt && dirt.kind != DirtKind::None,
         words(dirt.kind),
