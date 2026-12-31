@@ -60,7 +60,10 @@ function ofPhone(app: Element): Place[] {
   const song = app.querySelector('.mobile-song')!;
   const names = app.querySelector('.mobile-nav-bar')!;
   const { left, right, top, bottom } = boxOf(names);
-  const line = top < boxOf(song).bottom ? { of: names, left, right, top, bottom } : lineOf(song, song.closest('.top-bar')!);
+  const first = boxOf(song);
+  // On its side they stand beside the song, or below it where that is too narrow. There they can be scrolled away.
+  const isAbove = Math.abs(top - first.top) < LINE / 2 || (top >= first.bottom - 1 && top < innerHeight / 2);
+  const line = isAbove ? { of: names, left, right, top, bottom } : lineOf(song, song.closest('.top-bar')!);
   const arrows = app.querySelector('.sound-steps');
   return arrows ? [line, { ...line, right: Math.min(line.right, boxOf(arrows).left - GAP) }] : [line];
 }

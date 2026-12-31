@@ -81,6 +81,20 @@ export function PhoneShell({ children }: { children: ReactNode }) {
     element.addEventListener('touchmove', onTouchMove, { passive: false });
     return () => element.removeEventListener('touchmove', onTouchMove);
   }, []);
+  // Only a window at 400 per cent shows less than a view, and there the page scrolls. The wheel first brings all of the view,
+  // and then does what it does in there: it turns from track to track, or moves the timeline.
+  useLayoutEffect(() => {
+    const element = shell.current!;
+    const page = element.parentElement!;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.shiftKey || event.deltaX !== 0 || getComputedStyle(page).overflowY !== 'auto') return;
+      const { scrollTop, clientHeight, scrollHeight } = page;
+      const canMove = event.deltaY < 0 ? scrollTop > 0 : scrollTop + clientHeight < scrollHeight - 1;
+      if (canMove) event.stopPropagation();
+    };
+    element.addEventListener('wheel', onWheel, { capture: true, passive: true });
+    return () => element.removeEventListener('wheel', onWheel, { capture: true });
+  }, []);
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     const target = event.target as Element;

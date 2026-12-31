@@ -529,3 +529,57 @@
     visibility: visible;
   }
 }
+
+/*
+ * What is left of a laptop's window at 400 per cent: too narrow for all of that in one line, and lower than any phone. The
+ * names stand below the song, a view keeps the height that it has on the smallest phone, and everything scrolls under the
+ * song, beside the switches.
+ */
+@media (max-width: 559px) and (max-height: 559px) and (orientation: landscape) {
+  .app[data-phone] {
+    --view-height: 264px;
+    grid-template:
+      'song foot' var(--top-bar)
+      'names foot' var(--mobile-nav)
+      'pedal foot' minmax(calc(var(--view-height) + 8px + var(--safe-bottom)), 1fr) / minmax(0, 1fr) auto;
+    overflow: hidden auto;
+    /* What the Tab key reaches comes to stand below the song, not under it. */
+    scroll-padding: calc(var(--top-bar) + 4px) 0 4px;
+    scrollbar-color: var(--hair) transparent;
+    scrollbar-width: thin;
+    touch-action: pan-y;
+  }
+  .app[data-phone]:has(> [data-own-line]) {
+    grid-template:
+      'song foot' var(--top-bar)
+      'notice foot' auto
+      'names foot' var(--mobile-nav)
+      'pedal foot' minmax(calc(var(--view-height) + 8px + var(--safe-bottom)), 1fr) / minmax(0, 1fr) auto;
+  }
+  .top-bar.mobile-top-bar {
+    position: sticky;
+    z-index: var(--layer-overlay);
+    top: 0;
+    background: var(--board);
+  }
+  .mobile-nav-bar {
+    margin-top: 0;
+  }
+  .pedal-foot {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+  }
+  /* What scrolls in the view hands on to the page when it is at its end. */
+  .app[data-phone] .view-main * {
+    overscroll-behavior: auto;
+  }
+  /* In the window, wherever the view has been scrolled to. */
+  .app[data-phone] .record-overlay {
+    position: fixed;
+    inset: var(--top-bar) calc(var(--mobile-foot-beside) + var(--safe-right)) 0 0;
+  }
+  .app[data-phone]:has(.view > .side-panel) .mobile-nav-bar {
+    visibility: hidden;
+  }
+}
