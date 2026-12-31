@@ -1,39 +1,82 @@
-import type { Jam } from '../../core/jam';
-import { useStudio, useView } from '../../core/react';
-import { IconButton } from '../controls';
+import { isSilent, isWithoutInputs, type Jam } from '../../core/jam';
+import { useLink, useView } from '../../core/react';
+import { Button, Lamp } from '../controls';
+import { Boundary } from '../frame/Boundary';
+import { guitarStatus } from '../frame/guitarStatus';
+import { Master } from '../frame/Master';
 import { Notice } from '../frame/Notice';
+import { RecordOverlay } from '../frame/RecordOverlay';
+import { sheet } from '../frame/state';
+import { Transport } from '../frame/Transport';
 import { useStatus } from '../frame/useStatus';
+import { GuitarSheet } from '../guitar/GuitarSheet';
 import { Surface } from '../play/Surface';
 import './jam.css';
 import { LeaveButton } from './LeaveButton';
 import { Listening } from './Listening';
+import { OwnSound } from './OwnSound';
 import { People } from './People';
+import { SongNow } from './SongNow';
 
 /**
- * The whole app on a phone, for a guest: an instrument, its sound, and the people around it. What needs
- * more room than a phone has is left to larger screens.
+ * The whole app on a phone, for a guest: the people around them, what the song does, their sound and an instrument. What
+ * needs more room than a phone has is left to larger screens.
  */
 export function Pocket({ jam }: { jam: Jam }) {
-  const studio = useStudio();
   const own = jam.me?.track ?? null;
-  const sound = useView((view) => view.project.tracks.find((track) => track.id === own)?.patch.name);
+  const track = useView((view) => view.project.tracks.find(({ id }) => id === own));
   const recording = useStatus((status) => status.state === 'recording');
-  const step = (offset: number) => own !== null && studio.dispatch({ type: 'stepPreset', track: own, offset });
+  const open = sheet.use();
   return (
-    <div className="pocket" data-recording={recording || undefined}>
-      <People jam={jam} />
-      <LeaveButton jam={jam} />
-      <div className="pocket-sound">
-        {sound && jam.rights !== 'listen' && (
+    <>
+      <main className="pocket" data-behind-sheets data-recording={recording || undefined}>
+        <People jam={jam} />
+        <LeaveButton jam={jam} />
+        <SongNow jam={jam} />
+        <Transport />
+        {jam.rights === 'listen' ? (
+          <Listening jam={jam}>
+            {!isSilent(jam) && (
+              <div className="pocket-volume">
+                <span aria-hidden="true">Volume</span>
+                <Master />
+              </div>
+            )}
+          </Listening>
+        ) : (
           <>
-            <IconButton icon="left" label="Previous sound" onClick={() => step(-1)} />
-            <h1>{sound}</h1>
-            <IconButton icon="right" label="Next sound" onClick={() => step(1)} />
+            {track && <OwnSound key={track.id} track={track} />}
+            {!isWithoutInputs(jam) && <Midi />}
+            <Surface hasLessons={false} />
           </>
         )}
-      </div>
-      {jam.rights === 'listen' ? <Listening jam={jam} /> : <Surface hasLessons={false} />}
-      <Notice beside={null} />
-    </div>
+        <RecordOverlay overNeck={false} />
+      </main>
+      <Notice beside={open} />
+      {open === 'guitar' && (
+        <Boundary fallback={null}>
+          <GuitarSheet onClose={() => sheet.set(null)} />
+        </Boundary>
+      )}
+    </>
+  );
+}
+
+/** Whether a controller has been found, in the line over the neck. A phone has no room there for a sentence. */
+function Midi() {
+  const link = useLink();
+  const mode = useStatus((status) => (status.modeKnown ? status.mode : 'unknown'));
+  const { text, kind } = guitarStatus(link, mode === 'unknown' ? null : mode);
+  return (
+    <Button
+      className="pocket-midi"
+      picture={<Lamp on={kind === 'ok'} />}
+      aria-label={`${text}. MIDI settings.`}
+      aria-haspopup="dialog"
+      title={text}
+      onClick={() => sheet.set('guitar')}
+    >
+      MIDI
+    </Button>
   );
 }

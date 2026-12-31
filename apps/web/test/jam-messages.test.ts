@@ -38,11 +38,11 @@ describe('the way in', () => {
   };
   const secret = 'ab'.repeat(16);
 
-  test('the secret is taken out of the address and kept nowhere', () => {
+  test('the secret is taken out of the address and kept in this tab only', () => {
     const { address, items } = page(`#join=${secret}`);
     expect(takeEntry(address)).toEqual({ secret });
     expect(address.history.replaceState).toHaveBeenCalledWith(7, '', '/?x=1');
-    expect(items.size).toBe(0);
+    expect([...items.keys()]).toEqual(['roadie.jam-invitation']);
   });
   test('a link may say who invites, which is only a name', () => {
     expect(takeEntry(page(`#join=${secret}&from=Sam%20P%C3%A9rez`).address)).toEqual({ secret, from: 'Sam Pérez' });
@@ -52,7 +52,8 @@ describe('the way in', () => {
     const { address, items } = page(`#join=${secret}&from=Sam&mode=controller`);
     expect(takeEntry(address)).toEqual({ secret, from: 'Sam', controller: true });
     expect(address.history.replaceState).toHaveBeenCalledWith(7, '', '/?x=1');
-    expect(items.size).toBe(0);
+    // A page that is loaded again in this tab knows as much.
+    expect(takeEntry(page('', Object.fromEntries(items)).address)).toEqual({ secret, from: 'Sam', controller: true });
     // Any other mode value is ignored.
     expect(takeEntry(page(`#join=${secret}&mode=player`).address)).toEqual({ secret });
   });
@@ -73,13 +74,30 @@ describe('the way in', () => {
     expect(takeEntry(address)).toEqual({ ticket: 't1', name: 'Ana', host: 'Sam' });
     const again = page(`#join=${secret}`, Object.fromEntries(items));
     expect(takeEntry(again.address)).toEqual({ secret });
-    expect(again.items.size).toBe(0);
+    expect([...again.items.keys()]).toEqual(['roadie.jam-invitation']);
     for (const broken of ['{', '3', 'null', '{"ticket":5,"name":"x"}']) {
       expect(takeEntry(page('', { 'roadie.jam-ticket': broken }).address)).toBeNull();
     }
     const ctrl = page('');
     keepTicket('t2', 'iPad', 'Sam', ctrl.address, true);
     expect(takeEntry(ctrl.address)).toEqual({ ticket: 't2', name: 'iPad', host: 'Sam', controller: true });
+  });
+  test('an invitation that this page has not written itself is none, and half a link does not bring an older one back', () => {
+    for (const broken of ['{', '3', 'null', '{"secret":null}', '{"secret":"abc"}', `{"secret":["${secret}"]}`]) {
+      expect(takeEntry(page('', { 'roadie.jam-invitation': broken }).address)).toBeNull();
+    }
+    const odd = JSON.stringify({ secret, from: 5, name: {}, asked: 'now', controller: 'yes' });
+    expect(takeEntry(page('', { 'roadie.jam-invitation': odd }).address)).toEqual({ secret });
+    const { address, items } = page('#join=abc', { 'roadie.jam-invitation': JSON.stringify({ secret }) });
+    expect(takeEntry(address)).toEqual({ secret: null });
+    expect(items.size).toBe(0);
+  });
+  test('a browser without room for it still opens the link', () => {
+    const { address } = page(`#join=${secret}`);
+    address.sessionStorage.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+    expect(takeEntry(address)).toEqual({ secret });
   });
 });
 

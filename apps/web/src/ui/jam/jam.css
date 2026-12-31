@@ -21,13 +21,31 @@
 }
 
 /* ---------------------------------------------------------------- the line of people */
+/* Only read aloud: everybody else sees it. The line that it stands in makes its children as wide as itself. */
+p.people-news {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A heading has the focus so that it is read aloud; nothing can be done with it. */
+:root[data-keyboard] main h1:focus-visible {
+  outline: none;
+}
+/* room.ts reckons with these distances. */
 .people {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 8px;
+  width: 100%;
   min-width: 0;
   height: var(--tap);
   padding: 0 var(--pad);
+  overflow: hidden;
   border: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -46,22 +64,15 @@
     background-color: color-mix(in srgb, var(--touch) 46%, transparent);
   }
 }
-.people-others {
-  position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  gap: 18px;
-  min-width: 0;
-  overflow: hidden;
-}
 .person {
   display: flex;
   flex: none;
   align-items: center;
   gap: 10px;
 }
-.person[data-hidden] {
-  visibility: hidden;
+/* The next one keeps clear of the words. */
+.person[data-words] + * {
+  margin-left: 10px;
 }
 .person-text {
   min-width: 0;
@@ -86,16 +97,22 @@
 .people .person[data-own] .person-text {
   max-width: 220px;
 }
+/* The own words are the only ones that give way. */
+.person[data-own] {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.person[data-hidden],
+.person:not([data-words]) .person-text {
+  position: absolute;
+  width: max-content;
+  visibility: hidden;
+}
 .person[data-away] b {
   color: var(--quiet);
 }
 .people-more {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  margin-left: 14px;
+  flex: none;
   color: var(--quiet);
   font: var(--type-control);
   font-variant-numeric: tabular-nums;
@@ -115,15 +132,13 @@
 .people-lost small {
   display: block;
 }
+/* All of the sentence has to be read, and one line is too short for it in many a window. */
 .people-lost b {
-  font: 500 18px/1.2 var(--read);
+  font: 500 17px/18px var(--read);
 }
 .people-lost small {
-  overflow: hidden;
   color: var(--quiet);
-  font: var(--type-second);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font: 400 15px/15px var(--read);
 }
 .people-lost-mark {
   flex: none;
@@ -132,18 +147,6 @@
   border-radius: 50%;
   background: var(--ivory);
   animation: people-lost 1.1s ease-in-out infinite alternate;
-}
-/* All of the sentence has to be read, also where one line is too short for it. */
-@media (max-width: 1399px) {
-  .people-lost b {
-    font-size: 17px;
-    line-height: 18px;
-  }
-  .people-lost small {
-    font-size: 15px;
-    line-height: 15px;
-    white-space: normal;
-  }
 }
 @keyframes people-lost {
   to {
@@ -195,6 +198,18 @@
 .people-list .person-text {
   flex: 1;
 }
+.people-list b {
+  display: flex;
+  gap: 5px;
+}
+.people-list b > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.people-list b > i {
+  flex: none;
+  font-style: normal;
+}
 .person-link {
   flex: 0 1 auto;
   max-width: 190px;
@@ -211,16 +226,28 @@
 }
 
 /* ---------------------------------------------------------------- on a phone */
+/* Upright: the people, what the song does, the sound, and half of the height for the instrument. */
 .pocket {
   --edge: 16px;
   --margin: 16px;
   --nut: 54px;
+  /* The line over the neck, how far its Neck and Keys reach, and the lamp of the MIDI controller beside them. */
+  --bar: 54px;
+  --tools: 120px;
+  --midi: 62px;
+  /* The further apart the strings, the lower stand the numbers of the frets. */
+  --numbers: 32px;
+  position: relative;
   display: grid;
-  grid-template: 'sound people leave' 60px 'surface surface surface' minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 2fr) auto;
+  grid-template:
+    'people people leave' 64px
+    'now now now' minmax(120px, 1fr)
+    'transport back back' minmax(var(--tap), auto)
+    'sound sound sound' 64px
+    'surface surface surface' minmax(0, 51%) / auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0 6px;
   height: 100%;
-  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
 /* As in the first line of a larger window. */
 .pocket[data-recording]::before,
@@ -244,29 +271,140 @@
 .pocket .people,
 .pocket .people-lost {
   grid-area: people;
+  margin-left: calc(var(--edge) - var(--pad));
+  width: auto;
 }
 .pocket .leave-button {
   grid-area: leave;
-  margin-right: 4px;
+  margin-right: calc(var(--margin) - var(--pad));
+}
+
+/* What the song does. Its figures take what height there is. */
+.now {
+  display: grid;
+  grid-area: now;
+  align-content: center;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0 var(--margin) 0 var(--edge);
+  container-type: size;
+}
+.now p {
+  margin: 0;
+}
+.now > :not(:first-child) {
+  margin-top: clamp(4px, 5cqh, 10px);
+}
+.now-state b {
+  display: block;
+  font: 500 clamp(26px, 8cqw, 36px) / 1.1 var(--read);
+  letter-spacing: -0.01em;
+}
+.now-state small {
+  display: block;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.now .position {
+  grid-column: 1;
+  font-size: clamp(80px, min(36cqw, 56cqh), 190px);
+  /* The height of a figure is 0.7 of its size. */
+  line-height: 0.76;
+}
+.now-song {
+  display: flex;
+  gap: 14px;
+  color: var(--quiet);
+  font: 400 17px/1.25 var(--read);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.now-song span:first-child {
+  overflow: hidden;
+  color: var(--choice);
+  text-overflow: ellipsis;
+}
+.now-song span:not(:first-child) {
+  flex: none;
+}
+.pocket[data-recording] :is(.now-state b, .position) {
+  color: var(--record);
+}
+.pocket .transport {
+  grid-area: transport;
+}
+/* The beats before a recording take the place of the figures, or lie over the strings: they are played on. */
+.pocket .record-overlay {
+  position: relative;
+  inset: auto;
+  grid-area: now;
+  align-self: stretch;
+  container-type: size;
+}
+.pocket .count {
+  font-size: min((100cqh - 16px) / 0.7, 90cqw);
+}
+
+/* The way back to a sound. Its place is kept, so that nothing moves when it comes and goes. */
+.pocket-back {
+  grid-area: back;
+  justify-self: start;
+  max-width: 100%;
+  margin-left: calc(var(--edge) - var(--pad));
+}
+.pocket .transport ~ .pocket-back {
+  justify-self: end;
+  margin: 0 calc(var(--margin) - var(--pad)) 0 0;
+}
+.pocket-back .button-label {
+  min-width: 0;
+  text-align: left;
+}
+.pocket-back :is(small, b) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pocket-back small {
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.pocket-back b {
+  font: 500 16px/1.25 var(--read);
 }
 .pocket-sound {
   display: flex;
   grid-area: sound;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  height: 100%;
-  padding-left: 4px;
+  min-width: 0;
 }
 .pocket-sound h1 {
+  /* How long the name is. OwnSound.tsx counts its letters. */
+  --letters: 16;
   flex: 1;
   min-width: 0;
   margin: 0;
+  container-type: inline-size;
+}
+/* As large as it fits into one line, and a long one in two. */
+.pocket-sound h1 .button {
+  width: 100%;
+  min-height: 60px;
+  padding: 0;
+  font: 500 clamp(20px, (100cqw - 24px) / (var(--letters) * 0.53), 28px) / 1.1 var(--read);
+  white-space: normal;
+}
+.pocket-sound h1 .button-label {
+  display: -webkit-box;
   overflow: hidden;
-  font: 500 24px/1.15 var(--read);
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-wrap: balance;
+}
+.pocket-sound .icon-button {
+  min-width: var(--tap-large);
+  min-height: var(--tap-large);
 }
 .pocket .surface {
   grid-area: surface;
@@ -274,13 +412,8 @@
   height: auto;
   min-width: 0;
 }
-.pocket .listening {
-  grid-area: 2 / 1 / -1 / -1;
-}
 .pocket .surface-bar {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  gap: 16px;
-  height: 54px;
+  height: var(--bar);
 }
 .pocket .chord {
   margin: 0;
@@ -288,37 +421,142 @@
 .pocket .chord b {
   font-size: 26px;
 }
-.pocket .chord small,
-.pocket .surface-bar .guitar-state {
+.pocket-midi {
+  --pad: 8px;
+  z-index: 2;
+  grid-area: surface;
+  align-self: start;
+  justify-self: start;
+  min-height: var(--bar);
+  margin-left: var(--tools);
+  color: var(--choice);
+  font: var(--type-dense);
+}
+.pocket-midi ~ .surface .surface-tools {
+  margin-right: var(--midi);
+}
+/* They lead to pages that are not here. */
+body:has(.pocket) .guitar-quick-actions {
   display: none;
 }
-.pocket .surface-bar .chooser {
-  grid-column: 1;
+
+/* For somebody who listens. */
+.pocket .listening {
+  --edge: 16px;
+  --margin: 16px;
+  grid-area: 3 / 1 / -1 / -1;
+  align-self: stretch;
 }
-.pocket .surface-bar .chord {
-  grid-column: 3;
+.pocket-volume {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 420px;
+  margin-top: 12px;
+  color: var(--quiet);
+  font: var(--type-control);
 }
-.pocket .surface-bar .surface-options {
-  grid-column: 4;
+.pocket-volume .master {
+  flex: 1;
 }
+
 /* Below the way out. */
-.pocket .notice {
-  top: 68px;
+.pocket ~ .notice,
+.pocket ~ * > .notice {
+  top: calc(68px + var(--safe-top));
 }
-@media (orientation: portrait) {
+/* On its side: what the song does and who is there in one line, and the sound in the line over the neck. */
+@media (orientation: landscape) {
   .pocket {
-    grid-template: 'people leave' 64px 'sound sound' minmax(0, 1fr) 'surface surface' minmax(0, 1.4fr) / minmax(0, 1fr) auto;
+    --back: var(--tap);
+    grid-template:
+      'now transport people leave' 64px
+      'surface surface surface surface' minmax(0, 1fr) / auto auto minmax(0, 1fr) auto;
+  }
+  .pocket .people,
+  .pocket .people-lost {
+    margin-left: 0;
+  }
+  .now {
+    grid-template: 'place state' auto 'place song' auto / auto 118px;
+    justify-content: start;
+    column-gap: 14px;
+    padding-right: 0;
+    container-type: normal;
+  }
+  .now > :not(:first-child) {
+    margin-top: 0;
+  }
+  .now .position {
+    grid-area: place;
+    align-self: center;
+    min-width: 3.4ch;
+    font-size: 54px;
+  }
+  .now-state b {
+    font-size: 20px;
+  }
+  .now-song {
+    font-size: 15px;
+  }
+  /* There is room for the name on the desk of the host. */
+  .now-song span:first-child {
+    display: none;
+  }
+  .pocket .record-overlay {
+    grid-area: surface;
+    background: color-mix(in srgb, var(--low) 66%, transparent);
+  }
+  .pocket-sound,
+  .pocket-back,
+  .pocket .transport ~ .pocket-back {
+    z-index: 2;
+    grid-area: surface;
+    align-self: start;
+    height: var(--bar);
   }
   .pocket-sound {
-    padding: 0 8px;
+    /* First the place for the way back, and at the end that of the chord or the octave. */
+    margin: 0 140px 0 calc(var(--tools) + var(--midi) + var(--back));
   }
-  .pocket-sound h1 {
-    font-size: 34px;
-    white-space: normal;
+  .pocket-back,
+  .pocket .transport ~ .pocket-back {
+    justify-self: start;
+    width: var(--back);
+    margin: 0 0 0 calc(var(--tools) + var(--midi));
   }
-  .pocket-sound .button {
-    min-width: var(--tap-large);
-    min-height: var(--tap-large);
+  .pocket-back .button-label {
+    display: none;
+  }
+  .pocket-sound h1 .button {
+    min-height: var(--bar);
+    font-size: clamp(17px, (100cqw - 24px) / (var(--letters) * 0.53), 24px);
+  }
+  .pocket-sound .icon-button {
+    min-width: 56px;
+    min-height: var(--bar);
+  }
+  .pocket .listening {
+    grid-area: surface;
+  }
+}
+@media (orientation: landscape) and (min-width: 800px) {
+  .pocket {
+    --back: 148px;
+  }
+  .pocket-back {
+    --pad: 6px;
+  }
+  .pocket-back .button-label {
+    display: block;
+  }
+  .pocket-back b {
+    font-size: 15px;
+  }
+}
+@media (orientation: landscape) and (max-width: 639px) {
+  .pocket-sound {
+    margin-right: 104px;
   }
 }
 

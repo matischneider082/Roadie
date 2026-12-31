@@ -5,10 +5,13 @@
  *     naming --join--> waiting --the host says yes--> joined <--> reconnecting
  *                         |                              |              |
  *                         +--> refused --join--> ...     +--> ended <---+
+ *
+ * Somebody who waits may lose the connection as well. They stay `waiting`, with a message that says so,
+ * and are asked for again as soon as the host's computer answers.
  */
 import type { JamState, JamWhy } from './index';
 import { HostClock } from './clock';
-import { forgetTicket, keepTicket, type Entry, type Invitation } from './address';
+import { forgetInvitation, forgetTicket, keepInvitation, keepTicket, type Entry, type Invitation } from './address';
 import {
   HOST_ID,
   PROTOCOL,
@@ -56,10 +59,21 @@ const RETRY_MS = [250, 1000, 2000, 4000, 8000] as const;
 const GIVE_UP_MS = 10 * 60_000;
 /** Attempts to get to the door at all. */
 const KNOCKS = 5;
+/** Whoever was there already is tried for this long, because the host may be deciding about them. */
+const BACK_TO_DOOR_MS = 60_000;
+/** The host's computer may take this long to notice that a line is dead. Until then somebody else seems to be at the door. */
+const OLD_LINE_MS = 40_000;
+/** The host's computer forgets a question after this long. A page that is loaded later does not ask by itself. */
+const KNOCK_MS = 5 * 60_000;
+/** A line that takes longer to open, or a host's computer that takes longer to say `waiting`, never will. Browsers would wait for minutes. */
+const OPEN_MS = 10_000;
 /** No answer to a ping for this long: the connection is dead, whatever the browser thinks. */
 const DEAD_MS = 8000;
 /** The same just after the computer woke up or the page came back, when that is likely. */
 const DEAD_AFTER_WAKING_MS = 2500;
+/** Both at the door. The host's yes comes with the whole song, and nothing else gets through until all of it is here. */
+const DEAD_AT_DOOR_MS = 20_000;
+const DEAD_AT_DOOR_AFTER_WAKING_MS = 6000;
 /** Fetching the song anew this often in a minute does not help. */
 const MOST_REPAIRS = 4;
 const REPAIRS_WINDOW_MS = 60_000;
@@ -72,9 +86,15 @@ export const LONGEST_NAME = 24;
 
 const NO_SECRET = 'This page needs the whole link. Open it once more, or ask for a new one.';
 const NOT_FOUND = "The host's computer cannot be reached. Ask whether the session is still on, then try again.";
+const OUT_OF_REACH = "Trying to reach the host's computer again.";
 const LOST = 'The connection is gone and could not be made again. Ask for the link to come back.';
 const MISMATCH = 'This page and the host no longer understand each other. Reload the page, or ask for a new link.';
 const LEFT = 'You have left the session.';
+
+/** Where a page that is loaded anew may get further than this one. What brings it back is kept for that. */
+const HELPED_BY_RELOAD: ReadonlySet<JamWhy> = new Set(['otherVersion', 'mismatch', 'misbehaved']);
+/** Outside, with an invitation that is as good as before. */
+const STILL_INVITED: ReadonlySet<JamWhy> = new Set([...HELPED_BY_RELOAD, 'notNow', 'full', 'unreachable']);
 
 /** One line, without what cannot be seen, and not too long. */
 const cleanName = (name: string): string => {
@@ -113,6 +133,8 @@ export class Visit {
   #retry: ReturnType<typeof setTimeout> | undefined;
   #attempts = 0;
   #lostAt = 0;
+  /** The host's computer has heard this question before, from this page or from the one before a reload. */
+  #wasAtDoor = false;
   #seq = 0;
   #repairs: number[] = [];
   #pinger: ReturnType<typeof setTimeout> | undefined;
@@ -134,12 +156,13 @@ export class Visit {
     } else this.#take(entry);
   }
 
-  /** Come back after a reload; without a ticket there is a name to be typed first. */
+  /** After a reload, go on where the page before was. Otherwise there is a name to be typed first. */
   begin(): void {
     document.addEventListener('visibilitychange', this.#wake);
     window.addEventListener('online', this.#wake);
     window.addEventListener('pageshow', this.#wake);
-    if (this.#ticket === null) return;
+    if (this.#ticket !== null) return this.#comeBack();
+    if (this.state !== 'waiting') return;
     this.#lostAt = performance.now();
     this.#connect();
   }
@@ -152,30 +175,72 @@ export class Visit {
     this.me = null;
     this.players = [];
     this.#take(invitation);
+    this.#keepInvitation(false);
     this.#handlers.changed();
   }
 
-  #take({ secret, from = '', controller = false }: Invitation): void {
+  #take({ secret, from = '', controller = false, name = this.name, asked = -Infinity }: Invitation): void {
     this.host = cleanName(from) || null;
     this.#secret = secret;
     this.controller = controller;
-    this.state = secret === null ? 'refused' : 'naming';
-    this.message = secret === null ? NO_SECRET : null;
+    this.name = cleanName(name);
+    this.#wasAtDoor = Date.now() - asked < KNOCK_MS;
+    this.state = secret === null ? 'refused' : this.#wasAtDoor ? 'waiting' : 'naming';
+    this.message = secret === null ? NO_SECRET : this.#wasAtDoor ? OUT_OF_REACH : null;
     this.why = secret === null ? 'noSecret' : null;
   }
 
-  /** `join` would ask the host. */
+  /** `join` would ask the host, or take a place back that is still this guest's. */
   get canAsk(): boolean {
-    return this.#secret !== null && ['naming', 'refused', 'ended'].includes(this.state);
+    return (this.#secret !== null || this.#ticket !== null) && ['naming', 'refused', 'ended'].includes(this.state);
+  }
+
+  /** False after a reload inside, when there is only the ticket. */
+  get hasLink(): boolean {
+    return this.#secret !== null;
+  }
+
+  /** What the form says so far, for a page that is reloaded before `join`. */
+  draft(name: string, options?: { controller?: boolean }): void {
+    if (options?.controller !== undefined) this.controller = options.controller;
+    this.name = cleanName(name);
+    // Whoever has left may be typing as well, and their invitation is kept nowhere any more.
+    if (this.why === null || STILL_INVITED.has(this.why)) this.#keepInvitation(false);
+    this.#handlers.changed();
   }
 
   join(name: string, options?: { controller?: boolean }): void {
+    if (this.state === 'reconnecting' || (this.state === 'waiting' && this.message !== null)) return this.#tryNow();
     if (!this.canAsk) return;
+    if (this.#ticket !== null) return this.#comeBack();
     if (options?.controller !== undefined) this.controller = options.controller;
     this.name = cleanName(name) || 'Guest';
     this.#attempts = 0;
+    this.#wasAtDoor = false;
+    this.#keepInvitation(true);
     this.#become('waiting', null);
     this.#connect();
+  }
+
+  #comeBack(): void {
+    this.#attempts = 0;
+    this.#lostAt = performance.now();
+    this.#become('reconnecting', null);
+    this.#connect();
+  }
+
+  /** Somebody looks at the page, so do not wait for the next attempt. */
+  #tryNow(): void {
+    this.#attempts = 0;
+    if (this.state === 'waiting') this.#lostAt = performance.now();
+    this.#connect();
+  }
+
+  /** For a page that is loaded anew. Whoever has a ticket needs no more than that. */
+  #keepInvitation(isAsking: boolean): void {
+    if (this.#ticket !== null) return;
+    const { host, name, controller } = this;
+    keepInvitation({ secret: this.#secret, from: host ?? undefined, name, controller, asked: isAsking ? Date.now() : undefined });
   }
 
   /** Out of the session, or away from its door. */
@@ -183,9 +248,16 @@ export class Visit {
     this.send({ type: 'leave' });
     if (this.state === 'waiting' && this.#secret !== null) {
       this.#hangUp();
+      this.#forgetPlace();
+      this.#keepInvitation(false);
       return this.#become('naming', null);
     }
     this.#end('ended', LEFT, 'left');
+  }
+
+  #forgetPlace(): void {
+    this.#ticket = null;
+    forgetTicket();
   }
 
   dispose(): void {
@@ -223,7 +295,12 @@ export class Visit {
       return this.#end('refused', NOT_FOUND, 'unreachable');
     }
     this.#socket = socket;
-    socket.onopen = () => this.#sayHello();
+    this.#pinger = setTimeout(() => this.#lost(), OPEN_MS);
+    socket.onopen = () => {
+      // What somebody who comes back hears first is the whole song, which may take its time.
+      if (this.state === 'reconnecting') clearTimeout(this.#pinger);
+      this.#sayHello();
+    };
     socket.onmessage = ({ data }) => {
       if (this.#socket === socket) this.#hear(data);
     };
@@ -268,9 +345,15 @@ export class Visit {
       this.#attempts = 0;
       this.#lostAt = now;
       this.#become('reconnecting', null);
+    } else if (this.state === 'waiting' && this.message === null) {
+      this.#lostAt = now;
+      this.#become('waiting', OUT_OF_REACH);
     }
-    if (this.state === 'reconnecting' ? now - this.#lostAt > GIVE_UP_MS : this.#attempts >= KNOCKS - 1) {
-      return this.state === 'reconnecting' ? this.#end('ended', LOST, 'lost') : this.#end('refused', NOT_FOUND, 'unreachable');
+    const since = now - this.#lostAt;
+    if (this.state === 'reconnecting') {
+      if (since > GIVE_UP_MS) return this.#end('ended', LOST, 'lost');
+    } else if (this.#wasAtDoor ? since > BACK_TO_DOOR_MS : this.#attempts >= KNOCKS - 1) {
+      return this.#end('refused', NOT_FOUND, 'unreachable');
     }
     const pause = RETRY_MS[Math.min(this.#attempts++, RETRY_MS.length - 1)]!;
     // Not everybody at the same moment when it was the host's connection that broke.
@@ -289,17 +372,26 @@ export class Visit {
 
   #end(state: 'refused' | 'ended', message: string, why: JamWhy): void {
     this.#hangUp();
-    this.#ticket = null;
-    forgetTicket();
+    const isReloadable = HELPED_BY_RELOAD.has(why);
+    // Another window has the place now. This one may ask for it back, but no page that comes after it.
+    if (why === 'movedElsewhere') forgetTicket();
+    else if (!isReloadable) this.#forgetPlace();
+    if (this.#ticket === null && STILL_INVITED.has(why)) this.#keepInvitation(isReloadable);
+    else forgetInvitation();
+    // Whoever knocks again may be let in as somebody else, or not at all.
+    this.me = null;
+    this.players = [];
     this.#become(state, message, why);
   }
 
   /** The page is looked at again, or the network is back. Do not wait for timers that slept. */
   #wake = (): void => {
     if (document.visibilityState === 'hidden') return;
-    if (this.state === 'reconnecting' && !this.#socket) return this.#connect();
-    if (this.state !== 'joined') return;
-    this.#patience = DEAD_AFTER_WAKING_MS;
+    if (this.state !== 'waiting' && this.state !== 'joined' && this.state !== 'reconnecting') return;
+    if (!this.#socket) return this.#tryNow();
+    // A line on which nothing has been heard yet is being waited for already.
+    if (this.#pingAt === Infinity) return;
+    this.#patience = this.state === 'joined' ? DEAD_AFTER_WAKING_MS : DEAD_AT_DOOR_AFTER_WAKING_MS;
     this.#unanswered = null;
     this.#ping();
   };
@@ -349,7 +441,11 @@ export class Visit {
       case 'waiting':
         this.host = message.host;
         this.#attempts = 0;
-        return this.#become('waiting', null);
+        this.#wasAtDoor = true;
+        this.#keepInvitation(true);
+        this.#patience = DEAD_AT_DOOR_MS;
+        this.#become('waiting', null);
+        return this.#ping();
       case 'welcome':
         return this.#welcome(message);
       case 'players': {
@@ -375,7 +471,7 @@ export class Visit {
       case 'pong': {
         const { t0: sent, t1: hostReceived, t2: hostSent } = message;
         this.#unanswered = null;
-        this.#patience = DEAD_MS;
+        this.#patience = this.state === 'joined' ? DEAD_MS : DEAD_AT_DOOR_MS;
         this.clock.add({ sent, hostReceived, hostSent, received: performance.now() });
         return;
       }
@@ -394,15 +490,20 @@ export class Visit {
     const isController = welcome.players.find(({ id }) => id === welcome.you)?.rights === 'control';
     this.controller = isController;
     keepTicket(welcome.ticket, this.name, this.host, undefined, isController);
+    forgetInvitation();
     this.#seq = welcome.seq;
     this.#attempts = 0;
     if (!this.#handlers.welcome(welcome)) return this.#end('ended', MISMATCH, 'mismatch');
     this.#become('joined', null);
+    this.#unanswered = null;
+    this.#patience = DEAD_MS;
     this.#ping();
   }
 
   #closed({ why, text, comeBack }: Extract<HostMsg, { type: 'closed' }>): void {
     if (comeBack && this.#ticket) return this.#lost();
+    const isOldLine = this.#wasAtDoor && this.message === OUT_OF_REACH && performance.now() - this.#lostAt < OLD_LINE_MS;
+    if (why === 'full' && isOldLine) return this.#lost();
     this.#end(this.#ticket || this.state === 'joined' ? 'ended' : 'refused', text, why as JamWhy);
   }
 
