@@ -553,6 +553,21 @@ export function GuitarShowroom({ onClose }: { onClose?: () => void }) {
     if (modal) event.stopPropagation();
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
+    // Navigate the tabs themselves while they own focus, leaving carousel keys for the catalogue.
+    if (event.target instanceof HTMLButtonElement && event.target.matches('.showroom-tabs [role="tab"]')) {
+      // Follow the rendered order so wrapping and Home/End also work when a search is active.
+      const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('.showroom-tabs [role="tab"]'));
+      const index = tabs.indexOf(event.target);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+        : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
+        : event.key === 'ArrowRight' ? (index + 1) % tabs.length : -1;
+      if (next >= 0) {
+        event.preventDefault();
+        tabs[next]?.focus();
+        tabs[next]?.click();
+        return;
+      }
+    }
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
       choose(safeIndex + (event.key === 'ArrowLeft' ? -1 : 1));
@@ -637,6 +652,7 @@ export function GuitarShowroom({ onClose }: { onClose?: () => void }) {
                   key={id}
                   type="button"
                   role="tab"
+                  tabIndex={tab === id ? 0 : -1}
                   aria-selected={!query.trim() && tab === id}
                   onClick={() => changeTab(id)}
                 >
