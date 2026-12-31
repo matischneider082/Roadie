@@ -77,6 +77,8 @@ Open the song panel by tapping the song's title at the top left (or **Controls -
 
 Songs saved in either app open directly in the other, and unsaved work is restored automatically the next time you open Roadie.
 
+Many people keep their Documents in a folder that several computers share. The desktop app never saves over a version of a song that it has not seen. If the file was changed on another computer in the meantime, your song gets a file of its own beside it, such as `Rainy day 2`, and Roadie tells you so. Both versions stay, and you can open either from the song panel.
+
 Exported WAV files render everything on your tracks. [Your real guitar](real-guitar.md) on a live audio input is not included, because Roadie records notes rather than live audio streams.
 
 ### Separate tracks

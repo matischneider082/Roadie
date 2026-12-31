@@ -100,3 +100,8 @@ The core can also refuse the last song, because a newer version saved it or beca
 
 - The browser app takes over the id of a stored song only once the core has opened it. Until then changes belong to a new id, and the refused song stays under **Your songs** as it was. The same holds when the core crashes over a song and cannot put it back.
 - The desktop app moves a whole song out of the recovery file, into a file that can be opened like any other, unless its own file already has it. A damaged recovery file is renamed and kept as it is. While that fails the app does not write the recovery file, and asks the player to save.
+
+A song's file can also change while the song is open, because folders are often shared between computers. Neither app may save over a version it has not seen; when in doubt, both are kept:
+
+- The desktop app remembers the length and a hash (FNV-1a, 64 bits) of what it last read or wrote in a song's file, also in the recovery file. Before it replaces or removes that file it looks again. If it holds anything else, the song goes into a new file beside it and a notice says so. Everything slow is done before that look, so only the moment until the rename is left. **Save as** is different: there the player has just agreed to replace the file.
+- At the start the desktop app compares the restored song with its file. If the file was changed or is gone, the song goes on without it and counts as unsaved. A drive that does not answer within 0.8 seconds does not hold up the start: the song keeps its file and counts as unsaved until it is saved.
