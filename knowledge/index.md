@@ -15,13 +15,13 @@ license: MIT
 
 * [Crate Graph and Core Architecture](architecture/crate-graph.md) - Shared Rust workspace boundaries, wire contracts in `rh-model`, practice playback, native/WASM host separation and how hosts keep a song the core refuses.
 * [Audio and MIDI Pipeline](architecture/audio-and-midi.md) - Real-time lock-free audio thread guarantees, MIDI/MPE handling, live input, tuner, practice timing and export of separate tracks.
-* [AI Sound Design and MCP Integration](architecture/ai-and-mcp.md) - Sound design, provider bridges, private import links and live MCP validation.
+* [AI Sound Design and MCP Integration](architecture/ai-and-mcp.md) - Sound design, provider bridges, MCP tools and resources, private import links and live MCP validation.
 
 # Domains
 
 * [Presets, Encyclopedia, and Derivations](domains/presets-and-derivations.md) - Factory preset schema, recording maps, loudness calibration, sourced gear encyclopedia, and `roadie-derivation/v1` lockfile parity.
 * [Live Sessions and Companion Controllers](domains/live-sessions.md) - Host/guest live-session protocol, role permissions, timing sync, and Companion Controller mode.
-* [Interface Rules and Workspace Layout](domains/interface-and-layout.md) - Shared vocabulary, responsive layout and browser docking, the focused song player, pedalboard mapping and identical song search rules.
+* [Interface Rules and Workspace Layout](domains/interface-and-layout.md) - Shared vocabulary, viewport breakpoints and browser docking, the focused song player, pedalboard mapping and identical song search rules.
 
 # Workflows
 

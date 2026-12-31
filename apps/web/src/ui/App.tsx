@@ -58,7 +58,7 @@ const [TunerView, loadTuner] = ahead(async () => (await import('./tuner/TunerVie
 const AskPanel = lazy(async () => ({ default: (await import('./ai/AskPanel')).AskPanel }));
 const ControllerView = lazy(async () => ({ default: (await import('./controller')).ControllerView }));
 const PlaySong = lazy(async () => ({ default: (await import('./songs/PlaySong')).PlaySong }));
-const GuitarShowroom = lazy(async () => ({ default: (await import('./showroom')).GuitarShowroom }));
+const GuitarShowroom = lazy(async () => ({ default: (await import('./showroom/GuitarShowroom')).GuitarShowroom }));
 
 /**
  * Like `lazy`, and the second part fetches it before it is wanted. What is there by then is shown at once: React would
@@ -184,7 +184,7 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
             {front}
           </div>
         )}
-        <Notice beside={open} covered={!started} />
+        <Notice beside={open} />
         <PedalNotice beside={open} />
         <Boundary resetKey={`${open ?? ''}-${moreOpen ? 'more' : ''}`} fallback={null}>
           {open === 'songs' && !jam && !playingSong && <SongsSheet onClose={close} onPlaySong={() => setPlayingSong(true)} />}

@@ -416,18 +416,17 @@
     grid-template-areas: "back name pause" ". options .";
   }
 
-  .stage-run-header .button:first-child { grid-area: back; }
+  .stage-run-header .button:first-child {
+    grid-area: back;
+    width: 48px;
+    justify-content: center;
+  }
   .stage-run-name { grid-area: name; }
   .stage-run-options { grid-area: options; }
   .stage-run-header .button:last-child { grid-area: pause; }
   .stage-run-artist,
   .stage-run-header .button:first-child .stage-button-text {
     display: none;
-  }
-
-  .stage-run-header .button:first-child {
-    width: 48px;
-    justify-content: center;
   }
 
   .stage-run-header .stage-toggle.button {

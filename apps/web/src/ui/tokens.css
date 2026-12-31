@@ -72,12 +72,6 @@
     inset 0 2px 5px color-mix(in srgb, var(--chassis-well) 78%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--chassis-well) 85%, transparent),
     0 1px 0 color-mix(in srgb, var(--ivory) 7%, transparent);
-  --walnut-sheen: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--walnut-edge) 55%, var(--hair)) 0%,
-    color-mix(in srgb, var(--brass) 26%, var(--hair)) 50%,
-    color-mix(in srgb, var(--walnut-edge) 55%, var(--hair)) 100%
-  );
   --glow: radial-gradient(
     closest-side,
     color-mix(in srgb, var(--halo) 54%, transparent),
@@ -230,7 +224,6 @@
   /* What lies over what. */
   --layer-overlay: 10;
   --layer-sheet: 20;
-  --layer-bar: 30;
   --layer-popover: 40;
   --layer-toast: 50;
   --layer-start: 60;

@@ -45,7 +45,7 @@ On a self-hosted studio with sign-in, **Save to cloud** copies **My sounds** and
 
 ## This website
 
-[getroadie.cloud](https://getroadie.cloud/) serves the website and guide without tracking scripts, third-party fonts or advertising cookies. The browser player opens on GitHub Pages. Its local storage is separate from [getroadie.studio](https://getroadie.studio/). The player can contact the model providers, local services and session hosts you choose. Each host receives ordinary web requests, including your IP address.
+[getroadie.cloud](https://getroadie.cloud/) serves the website and guide without tracking scripts, third-party fonts or advertising cookies. **Play** opens [getroadie.studio](https://getroadie.studio/). If you used the player on GitHub Pages, your browser keeps the songs, sounds and settings you saved there separate. The player can contact the model providers, local services and session hosts you choose. Each host receives ordinary web requests, including your IP address.
 
 ## Third-party AI providers
 

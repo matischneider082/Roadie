@@ -17,9 +17,6 @@ import { CircuitMods, FinishPicker, inWords, SpecList, ToneBars } from '../../de
 import { Room } from '../../design/Room';
 import { showroomTarget } from '../frame/state';
 import {
-  ampHistoryOf,
-  cabHistoryOf,
-  micHistoryOf,
   searchCatalog,
   type AmpEntry,
   type CatalogHit,
@@ -842,6 +839,3 @@ export function GuitarShowroom({ onClose }: { onClose?: () => void }) {
     </dialog>
   );
 }
-
-// Re-export catalog lookup helpers so Pedalboard and other surfaces share one module boundary.
-export { ampHistoryOf, cabHistoryOf, micHistoryOf };

@@ -403,6 +403,30 @@ fn a_key_goes_to_windows_and_leaves_no_trace() {
     s.studio().ai_forget_key(Provider::Custom);
 }
 
+/// Restore the saved count before drawing so a tap on the old default still changes it.
+#[test]
+fn the_service_page_reads_and_remembers_the_number_of_sounds() {
+    // Give the service page room to show the choices below the key and model.
+    let (mut s, service) = stage("sound-count");
+    s.screen = vec2(1536.0, 1200.0);
+    s.studio().set_ai_ideas(1);
+    s.ui.state.show_ask(AskPage::Service);
+    s.rest(3);
+    s.tap(Role::RadioButton, "Three");
+    assert_eq!(s.studio().ai_ideas(), 3);
+    s.tap(Role::RadioButton, "Two");
+    assert_eq!(s.studio().ai_ideas(), 2);
+
+    // Check the outgoing wish as well as the choice shown in settings.
+    s.tap(Role::Button, "Sound design");
+    s.tap(Role::Button, "Darker");
+    let body = service
+        .wishes
+        .recv_timeout(Duration::from_secs(20))
+        .unwrap();
+    assert!(body.contains("Sounds to return: 2"));
+}
+
 #[test]
 fn a_local_service_gets_its_first_model_by_itself() {
     let (mut s, _service) = stage("model");

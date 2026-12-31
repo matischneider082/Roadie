@@ -54,7 +54,7 @@ describe.skipIf(!browserPath)('player buttons', { timeout: 30_000 }, () => {
 
   it('keeps the paused rhythm actions between the status and the keyboard', async () => {
     page = await look.home({ size: [844, 390] });
-    await page.evaluate("studio.dispatch({ type: 'newProject', template: 'slowSoul' })");
+    await page.openSlowSoul();
     await page.tap('.song-button');
     await page.tap('.song-play-entry');
     await page.until('document.querySelector("#stage-title")');

@@ -13,22 +13,10 @@ use eframe::egui::{
 };
 use std::sync::Arc;
 
-/// From the left end of what can be touched to the first letter of a [`name_row`]. The lamp hangs in between.
+/// From the left end of what can be touched to the first letter of a name row. The lamp hangs in between.
 pub const NAME_AIR: f32 = 22.0;
 
-/// A name in a list. The current one is ivory and has the lamp before it, the others can be chosen. `rect` is what can
-/// be touched; the letters begin [`NAME_AIR`] after its left edge. `size` is that of the letters.
-pub fn name_row(ui: &Ui, rect: Rect, name: &str, size: f32, on: bool) -> Response {
-    let id = ui.unique_id().with(("name", name));
-    let response = ui.interact(rect, id, Sense::click());
-    response.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, name));
-    if ui.is_rect_visible(rect) {
-        paint_name(ui, rect, &response, name, size, on);
-    }
-    response
-}
-
-/// What a [`name_row`] looks like, for rows that have more to them. Returns where the name is.
+/// Paints a name row with its lamp and focus ring, returning where the name sits.
 pub fn paint_name(
     ui: &Ui,
     rect: Rect,

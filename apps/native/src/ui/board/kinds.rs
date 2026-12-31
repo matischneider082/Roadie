@@ -1,8 +1,7 @@
 //! What can stand in each place of the pedalboard, in plain words. The web app uses the same ones.
 
 use rh_model::{
-    AmpKind, AmpMod, CabKind, CompKind, DirtKind, EchoKind, MicKind, MotionKind, PickupKind,
-    SpaceKind,
+    AmpKind, AmpMod, CabKind, CompKind, DirtKind, EchoKind, MicKind, MotionKind, SpaceKind,
 };
 
 pub struct Kind<T: 'static> {
@@ -336,52 +335,6 @@ pub const MICS: [Kind<MicKind>; 6] = [
     ),
 ];
 
-/// All nine plucked-string pickup modes in canonical contract order.
-#[allow(dead_code)]
-pub const PICKUPS: [Kind<PickupKind>; 9] = [
-    kind(
-        PickupKind::Auto,
-        "Auto",
-        "Follows the string material as before.",
-    ),
-    kind(
-        PickupKind::SingleCoilNeck,
-        "Neck single",
-        "Round and glassy near the neck.",
-    ),
-    kind(
-        PickupKind::SingleCoilBridge,
-        "Bridge single",
-        "Crisp and biting near the bridge.",
-    ),
-    kind(
-        PickupKind::SingleCoilQuack,
-        "Two singles",
-        "Hollow, bright notch between two coils.",
-    ),
-    kind(PickupKind::P90, "Fat single", "Growly, punchy midrange."),
-    kind(
-        PickupKind::HumbuckerNeck,
-        "Neck double",
-        "Warm, thick and smooth.",
-    ),
-    kind(
-        PickupKind::HumbuckerBridge,
-        "Bridge double",
-        "Strong mids built to push an amp.",
-    ),
-    kind(
-        PickupKind::Active,
-        "Active",
-        "Tight, even and loud for heavy playing.",
-    ),
-    kind(
-        PickupKind::Piezo,
-        "Piezo",
-        "Bright under-saddle acoustic attack.",
-    ),
-];
-
 pub const MOTIONS: [Kind<MotionKind>; 10] = [
     kind(MotionKind::None, "No motion", "The sound stands still."),
     kind(MotionKind::Tremolo, "Tremolo", "The volume pulses."),
@@ -428,19 +381,20 @@ pub fn name_of<T: PartialEq>(kinds: &[Kind<T>], value: &T) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rh_model::PickupKind;
 
     /// A new kind in the contract has to be told about here as well.
     #[test]
     fn every_kind_has_words() {
+        // Check the sizes of the lists offered by the board.
         let all = [
             DIRTS.len(),
             AMPS.len(),
             CABS.len(),
             MICS.len(),
-            PICKUPS.len(),
             MOTIONS.len(),
         ];
-        assert_eq!(all, [8, 19, 16, 6, 9, 10]);
+        assert_eq!(all, [8, 19, 16, 6, 10]);
         match DirtKind::None {
             DirtKind::None | DirtKind::Overdrive | DirtKind::Distortion | DirtKind::Fuzz => {}
             DirtKind::Boost | DirtKind::Transparent | DirtKind::Rodent | DirtKind::OctaveFuzz => {}

@@ -41,8 +41,8 @@ export default defineConfig({
     environment: 'node',
     projects: [
       { extends: true, test: { name: 'core', include: ['test/**/*.test.ts'] } },
-      // In a real browser, so not part of `npm test`.
-      { extends: true, test: { name: 'look', include: ['test/look/*.look.ts'] } },
+      // Each browser suite starts its own server on the same loopback port.
+      { extends: true, test: { name: 'look', include: ['test/look/*.look.ts'], fileParallelism: false } },
       // In several of them at once, with the desktop app as their host.
       { extends: true, test: { name: 'guests', include: ['test/guests/*.guests.ts'], testTimeout: 45_000 } },
     ],

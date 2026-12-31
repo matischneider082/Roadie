@@ -147,8 +147,6 @@ pub struct AskPanel {
     renamed: Vec<((usize, usize), String)>,
     /// What there is to say about it.
     news: Vec<String>,
-    /// How many sounds to ask for at a time.
-    ideas: u8,
     /// Put the cursor into the field of the page.
     wants_cursor: bool,
     /// The details of a problem are shown.
@@ -175,6 +173,7 @@ pub struct AskPanel {
 }
 
 impl Default for AskPanel {
+    /// Start with an empty conversation panel so no previous wish or key is shown.
     fn default() -> Self {
         Self {
             local: Default::default(),
@@ -182,7 +181,6 @@ impl Default for AskPanel {
             song: None,
             renamed: vec![],
             news: vec![],
-            ideas: 3,
             wants_cursor: false,
             details: false,
             shown: (0, 0),
@@ -430,6 +428,7 @@ impl AskPanel {
 
     // ------------------------------------------------------------ what the player did
 
+    /// Apply the player's choices in order so a retry uses the newly chosen sound count.
     fn carry_out(&mut self, ui: &Ui, studio: &mut Studio, state: &mut UiState, deed: Deed) {
         match deed {
             Deed::Go(page) => {
@@ -448,10 +447,11 @@ impl AskPanel {
                 self.only_looked(studio);
                 close_ask(studio, state);
             }
-            Deed::Ask(wish, ideas) => {
+            Deed::Ideas(count) => studio.set_ai_ideas(count),
+            Deed::Ask(wish) => {
                 self.details = false;
                 studio.stop_demo();
-                studio.ai_ask(&wish, ideas);
+                studio.ai_ask(&wish, studio.ai_ideas());
                 let state = studio.ai().state();
                 if matches!(state, Designing::Thinking { .. } | Designing::Failed { .. }) {
                     self.note_song(&wish, studio.ai().turns().len());
