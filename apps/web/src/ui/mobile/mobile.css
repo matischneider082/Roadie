@@ -352,6 +352,17 @@
     display: grid;
     grid-template: 'song names foot' var(--top-bar) 'pedal pedal foot' minmax(0, 1fr) / minmax(0, 260px) minmax(0, 1fr) auto;
   }
+  /* Trouble with the sound has a line of its own. */
+  .app[data-phone]:has(> [data-own-line]) {
+    grid-template: 'song names foot' var(--top-bar) 'notice notice foot' auto 'pedal pedal foot' minmax(0, 1fr) / minmax(0, 260px) minmax(0, 1fr) auto;
+  }
+  .notice[data-own-line] {
+    grid-area: notice;
+  }
+  /* What a footswitch says hides none of those on the screen. */
+  .app[data-phone] .notice.pedal-notice {
+    right: calc(var(--mobile-foot-beside) + var(--safe-right) + 8px);
+  }
   .phone-shell {
     display: contents;
   }
@@ -374,7 +385,7 @@
     grid-template-columns: auto;
     align-content: space-evenly;
     justify-items: center;
-    width: calc(88px + var(--safe-right));
+    width: calc(var(--mobile-foot-beside) + var(--safe-right));
     height: 100%;
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
   }

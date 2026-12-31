@@ -196,10 +196,12 @@
   /* Their middles are at 40 and 100. */
   --top-bar: 72px;
   --second-row: 52px;
-  /* On a phone: the song's line, the names of the pedals, the footswitches, and the corners of a pedal. */
+  /* On a phone: the song's line, the names of the pedals, the footswitches (below, or beside when it lies on its side),
+     and the corners of a pedal. */
   --mobile-bar: 48px;
   --mobile-nav: 48px;
   --mobile-foot: 80px;
+  --mobile-foot-beside: 88px;
   --pedal-corner: 18px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);

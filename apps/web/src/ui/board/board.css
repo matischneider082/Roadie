@@ -288,9 +288,9 @@
   font: 500 26px/1.2 var(--read);
   pointer-events: none;
 }
-/* Another notice has the line, so this one stands below it, over the view. */
+/* While another message has the line, this one stands beside it. See noticePlace.ts. */
 .app:has(.notice:not(.pedal-notice)) .notice.pedal-notice {
-  top: calc(var(--top-bar) + var(--second-row) + 8px);
+  top: var(--beside-message);
 }
 
 /* ---------------------------------------------------------------- the amplifier */
@@ -756,9 +756,6 @@
   }
   .notice.pedal-notice {
     font-size: 20px;
-  }
-  .app:has(.notice:not(.pedal-notice)) .notice.pedal-notice {
-    top: calc(var(--top-bar) + 64px);
   }
 }
 /* Low phones have the width for two in a row. */

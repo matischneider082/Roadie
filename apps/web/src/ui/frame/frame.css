@@ -743,6 +743,11 @@
 .notice.narrowed {
   max-width: calc(100vw - var(--sheet-width) - 2 * var(--margin));
 }
+@media (min-width: 800px) and (min-height: 560px) {
+  .notice.at-right.narrowed {
+    right: var(--margin);
+  }
+}
 .notice.trouble {
   padding: 2px 6px 2px 20px;
 }
@@ -754,6 +759,39 @@
   border: 5px solid transparent;
   background-clip: padding-box;
 }
+/* In the place of a name; see noticePlace.ts, which also chooses the size of its letters. */
+.notice[data-placed] {
+  gap: 12px;
+  min-height: var(--tap);
+  padding: 4px 14px;
+  line-height: 1.25;
+}
+.notice.trouble[data-placed] {
+  padding: 0 2px 0 14px;
+}
+/* Nothing else stands there, so that it needs no body. */
+.notice[data-bare] {
+  justify-content: center;
+  padding: 0 8px;
+  background: none;
+  box-shadow: none;
+  font-weight: 500;
+  text-align: center;
+  text-wrap: balance;
+}
+/* No place is free for as long as trouble may last, so it gets a line between the first one and the view. */
+.notice[data-own-line] {
+  position: static;
+  flex: none;
+  order: -1;
+  max-width: none;
+  padding: 2px 8px 2px var(--edge);
+  border-radius: 0;
+  box-shadow: none;
+}
+.app:has(> [data-own-line]):not([data-transport-bottom]) > .top-bar {
+  order: -2;
+}
 
 /* Nothing else stands there, so that it needs no body. */
 @media (min-width: 1100px) and (min-height: 560px) {
@@ -762,15 +800,6 @@
     min-height: var(--tap);
     text-align: center;
     text-wrap: balance;
-  }
-  .notice.in-line:not(.pedal-notice) {
-    font: 500 18px/1.25 var(--read);
-  }
-  /* A long sentence and a button in one line. */
-  .notice.in-line.trouble {
-    gap: 12px;
-    font: 500 18px/1.2 var(--hand);
-    text-align: left;
   }
   .notice.in-line:not(.app:has(.notice:not(.pedal-notice)) .pedal-notice) {
     /* Its middle is that of the words beside it. */
@@ -1092,22 +1121,6 @@
   }
   .view-line .chooser + .button {
     margin-left: 0;
-  }
-}
-@media (min-width: 1100px) and (max-width: 1399px) {
-  .notice.in-line.trouble {
-    padding: 0 4px;
-  }
-  .notice.in-line.trouble > .icon {
-    display: none;
-  }
-  /* The sentence needs the room, so the answer is only a word here. */
-  .notice.in-line.trouble .button.answer {
-    min-width: var(--tap);
-    padding: 0 8px;
-    border: 0;
-    background: none;
-    color: var(--ivory);
   }
 }
 /* Tablet and narrow desktop (800..1179px): compact 48 px rhythm, visible scroll affordances and zero clipped focus. */
