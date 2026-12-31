@@ -1,6 +1,8 @@
 /** Where the pages about the app live. The same addresses as in `site/build.mjs`. */
 const HOME = 'https://getroadie.cloud/';
 
+/** For whoever has just arrived. */
+export const WHAT_IT_IS = `${HOME}guide/what-roadie-is/`;
 /** How to get the desktop app. */
 export const GET_APP = `${HOME}guide/get-roadie/`;
 /** The browser version, for a guest who wants to play on. */

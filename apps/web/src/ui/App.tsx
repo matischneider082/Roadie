@@ -16,7 +16,7 @@
  * For a guest in somebody else's song it is slimmer: the people stand beside the views, and what guests cannot
  * have is left out. What they see before and after is in jam/Door.tsx.
  */
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import './tokens.css';
 import './App.css';
 import { isControllerMode } from '../core/jam';
@@ -86,17 +86,6 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
     requestAnimationFrame(() => document.querySelector<HTMLElement>('.song-play-entry')?.focus());
   };
   useShortcuts(playingSong);
-  // The start screen comes first: nothing behind it hears a key, and Enter is the tap it asks for. This ends in the
-  // very moment in which the screen is gone. A plain effect ends later, and the next key would be lost.
-  useLayoutEffect(() => {
-    if (started) return;
-    document.querySelector<HTMLElement>('.start-screen button')?.focus();
-    // Tab goes on, because the ring around what has the focus follows it.
-    const keep = (event: KeyboardEvent) => event.key !== 'Tab' && event.stopImmediatePropagation();
-    const both = ['keydown', 'keyup'] as const;
-    both.forEach((type) => window.addEventListener(type, keep, { capture: true }));
-    return () => both.forEach((type) => window.removeEventListener(type, keep, { capture: true }));
-  }, [started]);
   const start = !started && <StartScreen projectLink={jam ? null : projectLink} onDone={() => setStarted(true)} />;
   useNoBrowserGestures();
   useFreshSelection();

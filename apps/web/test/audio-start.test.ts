@@ -62,7 +62,7 @@ test('a browser that cannot run the engine is named as the cause', async () => {
   await open();
   engineHasNoPlace();
   await studio.start();
-  expect(studio.audio).toMatchObject({ state: 'failed', message: expect.stringMatching(/^This browser cannot/) });
+  expect(studio.audio).toMatchObject({ state: 'failed', message: expect.stringMatching(/^This browser cannot/), isFinal: true });
 });
 
 test('on a plain http address it is the link, and no other browser would help', async () => {
@@ -70,7 +70,7 @@ test('on a plain http address it is the link, and no other browser would help', 
   vi.stubGlobal('isSecureContext', false);
   engineHasNoPlace();
   await studio.start();
-  expect(studio.audio).toMatchObject({ state: 'failed', message: expect.stringMatching(/this link.*https/) });
+  expect(studio.audio).toMatchObject({ state: 'failed', message: expect.stringMatching(/this link.*https/), isFinal: true });
   expect(studio.audio.message).not.toMatch(/browser cannot|another one|speakers/);
 });
 
@@ -90,4 +90,6 @@ test('an engine that breaks as it starts sends nobody to their cables', async ()
   await studio.start();
   expect(studio.audio).toMatchObject({ state: 'failed', message: expect.stringMatching(/sound engine/) });
   expect(studio.audio.message).not.toMatch(/speakers|connection|out of memory/);
+  // Another try may well help.
+  expect(studio.audio.isFinal).toBeFalsy();
 });

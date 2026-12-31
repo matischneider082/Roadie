@@ -849,11 +849,14 @@
 .start-strings line {
   translate: 0 calc(var(--at) * var(--pitch));
 }
+/* Struck once by the tap, and then one string after the other for as long as it takes. */
 .start-screen[data-plucked] .start-strings line {
-  animation: pluck 0.5s ease-out;
+  animation:
+    pluck 0.5s ease-out,
+    ring-on 3s calc(1s + var(--at) * 0.16s) ease-out infinite;
 }
-.start-strings line:nth-child(even) {
-  animation-delay: 0.04s;
+.start-screen[data-plucked] .start-strings line:nth-child(even) {
+  animation-delay: 0.04s, calc(1s + var(--at) * 0.16s);
 }
 @keyframes pluck {
   10% {
@@ -867,6 +870,20 @@
   }
   60% {
     transform: translateY(-2px);
+  }
+}
+@keyframes ring-on {
+  2% {
+    transform: translateY(3px);
+  }
+  5% {
+    transform: translateY(-2px);
+  }
+  9% {
+    transform: translateY(1px);
+  }
+  14% {
+    transform: none;
   }
 }
 .start-button,
@@ -926,7 +943,7 @@
   color: var(--quiet);
   font: var(--type-blurb);
 }
-.start-text p b {
+.start-text :is(p, span) b {
   color: var(--ivory);
   font-weight: 500;
 }
@@ -946,6 +963,41 @@
 .start-actions {
   display: flex;
   gap: 16px;
+}
+.button.start-guide {
+  position: absolute;
+  top: calc((var(--top-bar) - var(--tap)) / 2);
+  right: calc(var(--margin) - var(--pad));
+  color: var(--quiet);
+}
+/* Only for those who hear the page. */
+.start-news {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* Too low for the strings, as with letters four times as large: the words stand one below the other, and scroll. */
+@media (max-height: 340px) {
+  .start-screen {
+    overflow-y: auto;
+  }
+  .start-strings {
+    display: none;
+  }
+  .start-button,
+  .start-screen > .start-text {
+    position: relative;
+    min-height: 100%;
+    padding-bottom: 12px;
+  }
+  .start-hint {
+    position: static;
+    height: auto;
+    margin-top: 12px;
+  }
 }
 
 /* ---------------------------------------------------------------- smaller windows */

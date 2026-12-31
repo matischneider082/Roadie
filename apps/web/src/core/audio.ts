@@ -17,6 +17,8 @@ export interface AudioState {
   state: 'off' | 'starting' | 'running' | 'failed';
   /** Plain words for the user, when there is something to say. */
   message?: string;
+  /** With `failed`: another try on this page cannot help. */
+  isFinal?: boolean;
   /** From a note reaching the engine to the speaker, as far as the browser knows. */
   latencyMs?: number;
 }
@@ -75,7 +77,14 @@ const NOT_ON_THIS_LINK = 'Browsers allow no sound on this link. Open Roadie at a
 const NOT_STARTED = 'The sound engine did not start. If it fails again, restart the browser.';
 
 /** A start that failed for another reason than the output, in words for the player. */
-class NoEngine extends Error {}
+class NoEngine extends Error {
+  /** This page will never have a place for the engine. */
+  readonly isFinal: boolean;
+  constructor(message: string, { cause, isFinal = false }: { cause: unknown; isFinal?: boolean }) {
+    super(message, { cause });
+    this.isFinal = isFinal;
+  }
+}
 
 const decoder = new TextDecoder();
 
@@ -208,7 +217,7 @@ export class AudioHost {
         const isEngine = error instanceof NoEngine;
         console.error('Audio could not start', isEngine ? error.cause : error);
         this.#close();
-        this.#set({ state: 'failed', message: isEngine ? error.message : NO_OUTPUT });
+        this.#set({ state: 'failed', message: isEngine ? error.message : NO_OUTPUT, isFinal: isEngine && error.isFinal });
       })
       .finally(() => {
         // An engine that dies this early has already been followed by another attempt.
@@ -224,7 +233,8 @@ export class AudioHost {
     context.resume().catch(() => {});
     try {
       if (!context.audioWorklet) {
-        throw new NoEngine(globalThis.isSecureContext === false ? NOT_ON_THIS_LINK : NOT_ABLE, { cause: 'There is no AudioWorklet.' });
+        const words = globalThis.isSecureContext === false ? NOT_ON_THIS_LINK : NOT_ABLE;
+        throw new NoEngine(words, { cause: 'There is no AudioWorklet.', isFinal: true });
       }
       await within(START_TIMEOUT_MS, context.audioWorklet.addModule(workletUrl)).catch((cause: unknown) => {
         throw new NoEngine(NOT_FETCHED, { cause });
