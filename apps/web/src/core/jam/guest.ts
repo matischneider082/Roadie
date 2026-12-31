@@ -22,7 +22,7 @@ import { CoreCrash, PREVIEW_TOUCH, SessionCore } from '../session';
 import type { Study } from '../harmony';
 import { emptyStatus, readStatus } from '../status';
 import type { SavedSong } from '../storage';
-import type { StudioShape } from '../studio';
+import type { Said, StudioShape } from '../studio';
 import { TunerHost, type TunerSource } from '../tuner';
 import { decode, type Bytes } from '../wasm';
 import { takeInvitation, type Entry } from './address';
@@ -107,6 +107,7 @@ export class GuestStudio implements StudioShape {
   /** The volume and the click this guest has chosen for themselves. */
   #own: OwnChoices = {};
   #notice: string | null = null;
+  said: Said | null = null;
   #adviceAt = -Infinity;
   /** Something was asked for since the last drag ended. */
   #dragging = false;
@@ -352,6 +353,7 @@ export class GuestStudio implements StudioShape {
 
   dispatch(action: Action): void {
     this.#notice = null;
+    this.said = null;
     this.#do(action);
     this.#refresh();
   }
@@ -940,9 +942,10 @@ export class GuestStudio implements StudioShape {
 
   #say(notice: string): void {
     this.#notice = words.byName(notice, this.#host);
+    this.said = { text: this.#notice };
   }
-  #notify(notice: string | null): void {
-    this.#notice = notice && words.byName(notice, this.#host);
+  #notify(notice: string): void {
+    this.#say(notice);
     this.#refresh();
   }
 

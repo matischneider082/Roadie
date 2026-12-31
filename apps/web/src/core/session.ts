@@ -43,6 +43,8 @@ export type RoadieEvent =
 export class SessionCore {
   /** Replaced, never mutated, when something changes. */
   view!: SessionView;
+  /** What the core says at the moment. `view.notice` may come from the page instead. */
+  notice: string | null = null;
   /** The instance the session lives in, for calls that need no session. */
   readonly core: Core;
   #session: number;
@@ -66,7 +68,7 @@ export class SessionCore {
     const [events, delta] = this.core.json<[RoadieEvent[], ViewDelta | null]>((fn) =>
       fn.rh_session_roadie(this.#session, run, Number(ready), this.core.inputJson(request)),
     );
-    if (delta) this.view = applyDelta(this.view, delta);
+    if (delta) this.#take(delta);
     return { events, commands: this.core.commands() };
   }
 
@@ -176,8 +178,12 @@ export class SessionCore {
   #update(f: (fn: CoreExports) => number): Bytes | null {
     const changes = this.core.data(f);
     if (changes.length > 0) {
-      this.view = applyDelta(this.view ?? null, JSON.parse(decode(changes)) as ViewDelta);
+      this.#take(JSON.parse(decode(changes)) as ViewDelta);
     }
     return this.core.commands();
+  }
+  #take(delta: ViewDelta): void {
+    this.view = applyDelta(this.view ?? null, delta);
+    this.notice = delta.notice;
   }
 }

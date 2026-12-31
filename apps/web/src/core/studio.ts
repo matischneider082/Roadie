@@ -11,6 +11,7 @@
  *
  * Public interface:
  *   catalog, view, status, audio, link             what to draw
+ *   said                                           the last notice, new each time that something is said
  *   subscribe(fn)                                  returns the function that unsubscribes
  *   dispatch(action)                               fractions of a tick are rounded for you
  *   start()                                        also resumes, and retries after a failure
@@ -98,6 +99,11 @@ interface Touch {
 /** Sound being made into files. `now` is null until the first track is on its way. */
 export type Exporting = { what: 'mix' } | { what: 'tracks'; now: TrackNow | null };
 
+/** Something the player was told. A new one each time, so that the same words said twice are not taken for one. */
+export interface Said {
+  readonly text: string;
+}
+
 export interface PracticeAccess {
   module: WebAssembly.Module;
   startAudio(): Promise<void>;
@@ -125,6 +131,8 @@ export class Studio {
   heldBack: SavedSong | null = null;
   /** Replaced when it changes, and tells `subscribe`. */
   exporting: Exporting | null = null;
+  /** What was said last, until the player does the next thing. `view.notice` has only the words. */
+  said: Said | null = null;
 
   #stopExport: (() => void) | null = null;
   #module: WebAssembly.Module;
@@ -604,6 +612,7 @@ export class Studio {
     const replacesSong = action.type === 'newProject' || action.type === 'loadProject';
     if (replacesSong) void this.#library.flush();
     if (this.#ownNotice) this.#notify(null);
+    this.said = null;
     if (action.type === 'setSoundRow') this.#soundRow = action;
     const { current } = this.#library;
     let opened = false;
@@ -613,7 +622,7 @@ export class Studio {
       const commands = session.dispatch(action);
       opened = replacesSong && session.view.revision !== revision;
       return commands;
-    });
+    }, true);
     // The core can still crash over a song it has just taken. `#recover` may have gone on with a new one.
     if (!opened || this.#library.current !== current) return false;
     this.#library.startNew(songId);
@@ -624,14 +633,30 @@ export class Studio {
     return true;
   }
 
-  /** Let the session do something, then pass on its commands and show what changed. */
-  #update(f: (session: SessionCore) => Bytes | null): void {
-    const commands = this.#try(f);
+  /**
+   * Let the session do something, then pass on its commands and show what changed. An action of the player takes away
+   * what the session said before it, so whatever it says then is news, even in the same words. It does not tell of
+   * those, because nothing in the view is different. Anything else leaves the old words where they are.
+   */
+  #update(f: (session: SessionCore) => Bytes | null, isAction = false): void {
+    const known = this.#session.notice;
+    let isDone = false;
+    const commands = this.#try((session) => {
+      const made = f(session);
+      isDone = true;
+      return made;
+    });
     if (commands) this.#audio.send({ type: 'commands', json: commands }, [commands.buffer]);
     const before = this.view;
-    const view = this.#session.view;
+    const { notice } = this.#session;
+    const isNews = isDone && notice !== null && (isAction || notice !== known);
+    if (isNews) {
+      this.said = { text: notice };
+      if (this.#session.view.notice !== notice) this.#session.view = { ...this.#session.view, notice };
+    }
+    const { view } = this.#session;
     // After a crash the session is a new one and has nothing in common with the old view.
-    if (view === before) return;
+    if (view === before && !isNews) return;
     this.view = view;
     if (view.project !== before.project) this.#library.songChanged();
     if (view.project !== before.project || view.armed !== before.armed) {
@@ -714,6 +739,7 @@ export class Studio {
       if (opened === undefined) this.#notify(STARTED_NEW);
     }
     this.view = this.#session.view;
+    if (this.view.notice && !this.said) this.said = { text: this.view.notice };
     this.tuner.configure({ tuning: this.view.input.tuning });
     this.#askForInstruments();
   }
@@ -770,6 +796,7 @@ export class Studio {
   /** Show a message the way the session shows its own. */
   #notify(notice: string | null): void {
     this.#ownNotice = notice !== null;
+    if (notice !== null) this.said = { text: notice };
     this.view = { ...this.view, notice };
     this.#session.view = this.view;
     this.#changed();
