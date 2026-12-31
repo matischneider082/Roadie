@@ -184,14 +184,20 @@ impl Session {
             return vec![];
         }
         let mut label = None;
+        let mut moves_time = false;
         for action in actions {
+            // Remote edits never read the player's local clipboard.
             match edit::apply(
                 &mut self.view.project,
                 action,
                 self.view.armed,
                 &self.view.my_sounds,
+                None,
             ) {
-                Ok(done) => label = Some(done.label),
+                Ok(done) => {
+                    label = Some(done.label);
+                    moves_time |= done.moves_time;
+                }
                 // One field of a compound edit may already have its requested value.
                 Err(edit::Refusal::Ignored) => (),
                 Err(edit::Refusal::Because(reason)) => {
@@ -204,7 +210,12 @@ impl Session {
         let Some(label) = label else { return vec![] };
         self.author = Some(repair::name(author, "A guest"));
         self.history.end_gesture();
+        let revision = self.view.revision;
         let cmds = self.commit(label, None, None);
+        if moves_time && self.view.revision != revision {
+            self.history.time_has_moved();
+            self.time_has_moved();
+        }
         self.author = None;
         self.refresh();
         cmds
