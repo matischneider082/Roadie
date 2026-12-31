@@ -1479,6 +1479,17 @@ mod tests {
             }
         }
 
+        /// What the player hears next. All tests share the one place for keys, so what it has to say can belong to
+        /// another test that runs at the same time.
+        fn hears(&mut self) -> String {
+            loop {
+                let notice = self.studio().take_notice().expect("a notice");
+                if !notice.starts_with("This computer has no safe place for keys") {
+                    return notice;
+                }
+            }
+        }
+
         fn rename(&mut self, name: &str) {
             self.studio()
                 .dispatch(Action::RenameProject { name: name.into() });
@@ -2058,11 +2069,11 @@ mod tests {
         assert!(track.words.starts_with("Track 1 of "), "{}", track.words);
         while b.studio().take_notice().is_some() {}
         b.studio().export_wav();
-        let notice = b.studio().take_notice().unwrap();
+        let notice = b.hears();
         assert!(notice.starts_with("One export at a time."), "{notice}");
         b.studio().cancel_export();
         b.until("the end", |s| s.exporting().is_none());
-        let notice = b.studio().take_notice().unwrap();
+        let notice = b.hears();
         assert!(notice.contains("cancelled"), "{notice}");
         assert!(b.songs().is_empty(), "{:?}", b.songs());
 
@@ -2093,7 +2104,7 @@ mod tests {
         assert_eq!(b.songs(), ["Slow soul tracks"]);
         let about = b.studio().about_exported().unwrap().to_owned();
         assert!(about.starts_with("Made "), "{about}");
-        let notice = b.studio().take_notice().unwrap();
+        let notice = b.hears();
         assert!(notice.contains("Exported \"Slow soul tracks\" to your Roadie folder. Made "));
     }
 
