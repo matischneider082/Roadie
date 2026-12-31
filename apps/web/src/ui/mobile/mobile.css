@@ -381,9 +381,6 @@
   }
 
   /* Wide desktop popovers & 2-column menus collapse to single-column full-width menus on phones. */
-  .popover {
-    max-width: calc(100vw - 16px);
-  }
   .popover .menu.wide,
   .popover.menu.wide {
     width: calc(100vw - 24px);
@@ -490,7 +487,16 @@
     display: flex;
     justify-content: space-between;
   }
-  /* How fast on the left, how it is counted and heard on the right. The footswitches stay free beside it. */
+  /* What opens beside a button leaves the footswitches free. */
+  .popover {
+    max-width: calc(100vw - 24px - var(--mobile-foot-beside) - var(--safe-right));
+  }
+  .popover .menu.wide,
+  .popover.menu.wide {
+    width: calc(100vw - 24px - var(--mobile-foot-beside) - var(--safe-right));
+    max-width: none;
+  }
+  /* How fast on the left, how it is counted and heard on the right. */
   .popover.tempo-editor {
     display: grid;
     /* All of a number, such as 128.3, on the smallest phone too. */

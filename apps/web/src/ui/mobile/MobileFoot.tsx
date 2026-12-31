@@ -15,7 +15,7 @@ export function MobileFoot() {
   const running = state !== 'stopped';
   if (jam && !jam.granted.transport) return null;
   return (
-    <div className="pedal-foot" role="group" aria-label="Transport">
+    <div className="pedal-foot" role="group" aria-label="Transport" data-stays-free>
       {!jam && (
         <Button
           className="pedal-capture"

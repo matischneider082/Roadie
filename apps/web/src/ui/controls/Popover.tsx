@@ -28,15 +28,19 @@ const STOPS = 'a[href], button:not(:disabled), input:not(:disabled), select:not(
 const anchorBox = (anchor: Anchor): DOMRect =>
   'x' in anchor ? new DOMRect(anchor.x, anchor.y, 0, 0) : (anchor.current?.getBoundingClientRect() ?? new DOMRect());
 
-/** From where to where the window is free, between bars at its upper and at its lower edge. */
-function freeRows(bars: string | undefined): [top: number, bottom: number] {
-  let [top, bottom] = [0, innerHeight];
-  for (const bar of bars ? document.querySelectorAll(bars) : []) {
+/** What stays in reach whatever is open: Play and Record on a phone. */
+const ALWAYS_FREE = '[data-stays-free]';
+
+/** The part of the window that is left between bars at its edges. */
+function freeRoom(bars: string | undefined): { top: number; right: number; bottom: number } {
+  const room = { top: 0, right: innerWidth, bottom: innerHeight };
+  for (const bar of document.querySelectorAll(bars ? `${ALWAYS_FREE}, ${bars}` : ALWAYS_FREE)) {
     const box = bar.getBoundingClientRect();
-    if (box.top + box.bottom < innerHeight) top = Math.max(top, box.bottom);
-    else bottom = Math.min(bottom, box.top);
+    if (box.height > box.width) room.right = Math.min(room.right, box.left);
+    else if (box.top + box.bottom < innerHeight) room.top = Math.max(room.top, box.bottom);
+    else room.bottom = Math.min(room.bottom, box.top);
   }
-  return [top, bottom];
+  return room;
 }
 
 /**
@@ -55,13 +59,12 @@ export function Popover({ anchor, onClose, label, role = 'dialog', className, ke
     const element = panel.current;
     if (!element) return;
     const box = anchorBox(anchor);
-    const [top, bottom] = freeRows(keepsFree);
+    const { top, right, bottom } = freeRoom(keepsFree);
     const at = opened.current ?? { middle: box.left + box.width / 2, above: Math.min(box.top, bottom), below: Math.max(box.bottom, top) };
     if (keepsFree) opened.current = at;
     // Without its limit there is nothing to scroll for a moment, and it would forget where it was.
     const scrolled = [element, ...element.querySelectorAll('.scrolls')].map((one) => [one, one.scrollTop] as const);
     element.style.maxHeight = '';
-    const width = element.offsetWidth;
     // Rounded up, or half a pixel too little would make it scroll.
     const height = Math.ceil(element.getBoundingClientRect().height);
     const begin = Math.max(at.below, top) + DISTANCE;
@@ -69,15 +72,20 @@ export function Popover({ anchor, onClose, label, role = 'dialog', className, ke
     const roomBelow = bottom - begin - MARGIN;
     const roomAbove = end - top - MARGIN;
     const isBelow = height <= roomBelow || roomBelow >= roomAbove;
+    // What opened it may stand in such a bar itself. Beside that there is all of the height.
+    const isBeside = box.left >= right;
     // What does not fit scrolls, rather than cover the thing it belongs to.
-    const shown = Math.min(height, isBelow ? roomBelow : roomAbove);
+    const shown = Math.min(height, isBeside ? bottom - top - 2 * MARGIN : isBelow ? roomBelow : roomAbove);
+    const middle = Math.max(top + MARGIN, Math.min((box.top + box.bottom - shown) / 2, bottom - MARGIN - shown));
+    element.style.maxHeight = `${shown}px`;
+    for (const [one, scrollTop] of scrolled) one.scrollTop = scrollTop;
+    // With the scroll bar that it may have by now.
+    const width = element.offsetWidth;
     const left = at.middle - width / 2;
     // Not beyond the edge at which everything else ends, unless there is hardly any room.
     const edge = innerWidth < width + 200 ? MARGIN : parseFloat(getComputedStyle(element).getPropertyValue('--margin')) || MARGIN;
-    element.style.maxHeight = `${shown}px`;
-    for (const [one, scrollTop] of scrolled) one.scrollTop = scrollTop;
-    element.style.top = `${isBelow ? begin : end - shown}px`;
-    element.style.left = `${Math.max(MARGIN, Math.min(left, innerWidth - width - edge))}px`;
+    element.style.top = `${isBeside ? middle : isBelow ? begin : end - shown}px`;
+    element.style.left = `${Math.max(MARGIN, Math.min(left, right - width - edge))}px`;
   });
 
   useLayoutEffect(() => {
