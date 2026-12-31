@@ -31,7 +31,7 @@ self.onmessage = async ({ data: { module, sound, sampleRate, bpm } }: MessageEve
         installPack(core);
       } catch (error) {
         if (error instanceof CoreCrash) throw error;
-        if (!(error instanceof MissingPack)) console.warn(`Playing a stand-in for ${id}`, error);
+        if (!(error instanceof MissingPack)) console.warn('Playing a stand-in for a recording:', id, error);
         isStandIn = true;
       }
     }

@@ -5,7 +5,7 @@
  *     npm run test:look
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { browserPath, Look, type Page } from './browser';
+import { browserPath, Look, quoted, type Page } from './browser';
 
 type Size = [number, number];
 const LARGE: Size = [1536, 864];
@@ -66,7 +66,7 @@ describe.skipIf(!browserPath)('the showroom', () => {
   });
 
   const enter = async (tab?: string, item?: string) => {
-    await page.evaluate(`import('/src/ui/frame/state.ts').then((state) => state.openShowroom(${JSON.stringify(tab)}, ${JSON.stringify(item)}))`);
+    await page.evaluate(`import('/src/ui/frame/state.ts').then((state) => state.openShowroom(${quoted(tab)}, ${quoted(item)}))`);
     await page.until(`document.querySelector('${ROOM} h1')`, 15_000);
     await page.rest();
   };

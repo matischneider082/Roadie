@@ -5,7 +5,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { PretendHost } from '../jam-host';
-import { browserPath, Look, type Page } from './browser';
+import { browserPath, Look, quoted, type Page } from './browser';
 
 type Size = [number, number];
 const LAPTOP: Size = [1536, 864];
@@ -565,7 +565,7 @@ describe.skipIf(!browserPath)('the gear', () => {
       // Where the least room is left for it.
       await page.size(...SMALL);
       await pinSong();
-      await dispatch({ type: 'setPreset', track: 1, preset: await page.evaluate(`studio.catalog.patches.find(({ layers }) => layers[0].voice.instrument === ${JSON.stringify(id)}).id`) });
+      await dispatch({ type: 'setPreset', track: 1, preset: await page.evaluate(`studio.catalog.patches.find(({ layers }) => layers[0].voice.instrument === ${quoted(id)}).id`) });
       await state('missing');
       expect(await page.evaluate(`isThere(document.querySelector('[data-unit=instrument] .button small'))`)).toBe(true);
       expect(await unit()).toEqual(['Stand-in for', name]);

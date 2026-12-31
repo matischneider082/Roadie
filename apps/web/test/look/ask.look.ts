@@ -4,7 +4,7 @@
  *     npm run test:look
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { browserPath, Look, type Page } from './browser';
+import { browserPath, Look, quoted, type Page } from './browser';
 
 const SIZES = {
   desktop: [1536, 864],
@@ -89,7 +89,7 @@ describe.skipIf(!browserPath)('Roadie beside the views', () => {
   };
   /** Words that stand further down in the panel. */
   const find = async (words: string) => {
-    await page.evaluate(`[...document.querySelectorAll('.ask-panel button')].find((one) => (one.ariaLabel ?? one.innerText).trim() === ${JSON.stringify(words)}).scrollIntoView({ block: 'nearest' })`);
+    await page.evaluate(`[...document.querySelectorAll('.ask-panel button')].find((one) => (one.ariaLabel ?? one.innerText).trim() === ${quoted(words)}).scrollIntoView({ block: 'nearest' })`);
     await page.rest();
     await page.press(words);
   };
@@ -461,7 +461,7 @@ describe.skipIf(!browserPath)('Roadie beside the views', () => {
         play: { mono: false, glideMs: 0, velocityCurve: 0.75, expression: 0 },
       };
       const reply = JSON.stringify({ say: 'Here you are.', sounds: [piano, { ...piano, name: 'Low Lamp' }] });
-      await page.evaluate(`studio.ai.open().then(() => studio.ai.designer.importReply('worn piano', ${JSON.stringify(reply)}))`);
+      await page.evaluate(`studio.ai.open().then(() => studio.ai.designer.importReply('worn piano', ${quoted(reply)}))`);
       await go('ask');
       expect(await title()).toBe('Sound design');
       expect(await page.evaluate('document.querySelectorAll(".idea").length')).toBe(2);

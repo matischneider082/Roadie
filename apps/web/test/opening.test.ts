@@ -38,7 +38,9 @@ describe('the page before the app', () => {
   });
 
   it('is not taken for the start screen by those who wait for its button', () => {
-    expect(html.replace(/<!--.*?-->/gs, '')).not.toContain('start-button');
+    const classes = [...html.matchAll(/class="([^"]*)"/g)].flatMap(([, names]) => names!.split(' '));
+    expect(classes).toContain('start-screen');
+    expect(classes).not.toContain('start-button');
   });
 
   // Whoever cannot read the app has to be told so by this.

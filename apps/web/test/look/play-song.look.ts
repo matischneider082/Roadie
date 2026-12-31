@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { browserPath, Look, type Page } from './browser';
+import { browserPath, Look, quoted, type Page } from './browser';
 
 const LARGE: [number, number] = [1536, 864];
 const PHONE: [number, number] = [390, 844];
@@ -177,7 +177,7 @@ describe.skipIf(!browserPath)('playing a song', () => {
     await page.press('Start playing');
     await page.until('document.querySelector(".stage-count")');
   };
-  const choose = (words: string) => page.evaluate(`[...document.querySelectorAll('.stage-choices label')].find((one) => one.innerText.startsWith(${JSON.stringify(words)})).click()`).then(page.rest);
+  const choose = (words: string) => page.evaluate(`[...document.querySelectorAll('.stage-choices label')].find((one) => one.innerText.startsWith(${quoted(words)})).click()`).then(page.rest);
   const give = (name: string, content = TUNE) => page.evaluate(`(() => {
     const files = new DataTransfer();
     files.items.add(${name.endsWith('.wav') ? `recording(${JSON.stringify(name)})` : `new File([new Uint8Array(${JSON.stringify(content)})], ${JSON.stringify(name)}, { type: 'audio/midi' })`});
@@ -519,10 +519,10 @@ describe.skipIf(!browserPath)('playing a song', () => {
   };
   /** Scrolls there first, as one does. */
   const reach = async (words: string) => {
-    await page.evaluate(`[...document.querySelectorAll('.stage-setup button')].find((one) => [one.ariaLabel, one.innerText.trim()].includes(${JSON.stringify(words)})).scrollIntoView({ block: 'center' })`);
+    await page.evaluate(`[...document.querySelectorAll('.stage-setup button')].find((one) => [one.ariaLabel, one.innerText.trim()].includes(${quoted(words)})).scrollIntoView({ block: 'center' })`);
     await page.press(words);
   };
-  const fix = (selector: string, text: string) => page.evaluate(`(() => { const field = document.querySelector(${JSON.stringify(selector)}); field.focus(); field.select(); })()`)
+  const fix = (selector: string, text: string) => page.evaluate(`(() => { const field = document.querySelector(${quoted(selector)}); field.focus(); field.select(); })()`)
     .then(() => page.type(text)).then(() => page.key('Enter')).then(page.rest);
   /** What is kept of the corrections on this device. */
   const kept = () => page.evaluate<{ bpm: number; offset: number; notes: Record<string, { time?: number; key?: number; removed?: boolean }> } | null>(

@@ -23,6 +23,10 @@ const INSTALLED = [
 ].filter((path): path is string => path !== undefined);
 export const browserPath = INSTALLED.find((path) => existsSync(path));
 
+/** A value as it stands in code that runs in the page. */
+export const quoted = (value: unknown): string =>
+  String(JSON.stringify(value)).replace(/[<>\u2028\u2029]/g, (one) => `\\u${one.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 const PORT = Number(process.env.LOOK_PORT ?? 5205);
 /** Not this computer by name, so the page is as insecure as that of the "Same Wi-Fi" link. */
 const PLAIN = 'band.test';
