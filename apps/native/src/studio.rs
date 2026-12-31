@@ -2,7 +2,8 @@
 //!
 //! It holds the session and connects it to the audio thread, the guitar and the disk. The interface
 //! calls [`Studio::tick`] once per frame, draws [`Studio::view`] and [`Studio::status`], and
-//! dispatches [`Action`]s. Nothing here waits for anything.
+//! dispatches [`Action`]s. Nothing here waits for anything, but for a moment for the file of the last song, see
+//! [`Look`].
 //!
 //! * [`ai`]: asking a language model for sounds.
 //! * [`agents`]: AI apps that connect from outside.
@@ -25,7 +26,7 @@ mod tuner;
 
 use crate::{
     files::{
-        self, Clerk, ExportKind, Places, RecentSong, Recovery, Reply, Save, Seen, SetAside,
+        self, Clerk, ExportKind, Look, Places, RecentSong, Recovery, Reply, Save, Seen, SetAside,
         Settings, SongFile,
     },
     host::{
@@ -1176,52 +1177,52 @@ impl Studio {
             return false;
         }
         unsaid.into_iter().for_each(|words| self.notify(words));
-        let was_saved = path.is_some();
-        let file = path.and_then(|path| self.file_since(path, seen, own, unsaved));
-        // Without its file, this is the only place that has the song.
-        let is_safe = !unsaved && file.is_some() == was_saved;
+        let is_safe = match path {
+            Some(path) => self.tie_to_file(path, seen, own, unsaved),
+            None => !unsaved,
+        };
         self.disk.clean = is_safe.then_some(self.session.view().revision);
-        self.disk.song = file.unwrap_or_default();
         true
     }
 
-    /// The file of the song that was just restored, if it still holds what the app last saw there. The songs
-    /// folder may have brought another version from another computer. Then the song goes on without a file, so that
-    /// both are kept, and a notice says so.
+    /// Give the song that was just restored its file back, if that still holds what the app last saw there. The
+    /// songs folder may have brought another version from another computer. Then the song goes on without a file,
+    /// so that both are kept, and a notice says so. Returns whether the song is safe in its file.
     ///
     /// `seen` comes from the recovery file, and `own` is the song in there.
-    fn file_since(
-        &mut self,
-        path: PathBuf,
-        seen: Option<Seen>,
-        own: Seen,
-        unsaved: bool,
-    ) -> Option<SongFile> {
-        use std::io::ErrorKind::{FileTooLarge, NotFound};
-        let seen = match files::read_seen(&path) {
-            Ok((_, now)) if now == own || seen == Some(now) => Some(now),
+    fn tie_to_file(&mut self, path: PathBuf, seen: Option<Seen>, own: Seen, unsaved: bool) -> bool {
+        let title = files::song_title(&path);
+        let (seen, is_safe) = match Look::at(&path) {
+            Look::Holds(_, now) if now == own => (Some(now), true),
+            Look::Holds(_, now) if seen == Some(now) => (Some(now), !unsaved),
             // From a version that did not write down what it saw. A song that was only opened is written in
             // other words in its file, and with unsaved changes there is nothing to compare with.
-            Ok((text, now)) if seen.is_none() && (unsaved || self.is_open_song(&text)) => Some(now),
-            // Moved or deleted.
-            Err(e) if e.kind() == NotFound => return None,
-            // Nobody can tell right now. Saving looks again.
-            Err(e) if e.kind() != FileTooLarge => seen.or((!unsaved).then_some(own)),
-            _ => {
+            Look::Holds(text, now) if seen.is_none() && (unsaved || self.is_open_song(&text)) => {
+                (Some(now), !unsaved)
+            }
+            // Saving looks again. Until then this may be the only place that has the song.
+            Look::Unknown => (seen.or((!unsaved).then_some(own)), false),
+            Look::Gone => {
+                self.notify(format!(
+                    "The file of \"{title}\" is no longer there. The version you see is not saved yet."
+                ));
+                return false;
+            }
+            Look::Holds(..) | Look::TooLarge => {
                 self.disk.settings.remember_song(&path, &self.disk.places);
                 self.notify(format!(
-                    "The file of \"{}\" has changed in the meantime. The version you see is not saved yet. \
-                     You can open the other one under Songs.",
-                    files::song_title(&path)
+                    "The file of \"{title}\" has changed in the meantime. The version you see is not saved yet. \
+                     You can open the other one under Songs."
                 ));
-                return None;
+                return false;
             }
         };
-        Some(SongFile {
+        self.disk.song = SongFile {
             path: Some(path),
             name: self.session.view().project.name.clone(),
             seen,
-        })
+        };
+        is_safe
     }
 
     /// Whether this text is the song that is open, however it is written.
@@ -1773,9 +1774,103 @@ mod tests {
         b.restart();
         assert_eq!(b.studio().song_path(), None);
         assert!(b.studio().has_unsaved_changes());
+        let said = all_notices(b.studio());
+        assert!(
+            said.len() == 1 && said[0].contains("\"Mine\" is no longer there"),
+            "{said:?}"
+        );
         b.studio().save();
         b.until("the save", |s| !s.has_unsaved_changes());
         assert_eq!(b.songs(), ["Mine.roadie.json"]);
+    }
+
+    /// A stick, say, is not always there. The song must not end up in two places because of that.
+    #[test]
+    fn a_last_song_on_a_drive_that_is_away_goes_back_to_its_file() {
+        let mut b = Bench::new("stick");
+        b.rename("Mine");
+        let (stick, away) = (b.folder.join("stick"), b.folder.join("stick away"));
+        let file = stick.join("Mine.roadie.json");
+        b.studio().hear_from_clerk(Reply::SaveTo(file.clone()));
+        b.until("the save", |s| !s.has_unsaved_changes());
+        all_notices(b.studio());
+        b.close();
+        std::fs::rename(&stick, &away).unwrap();
+        b.restart();
+        assert_eq!(b.studio().song_path(), Some(&*file));
+        assert!(b.studio().has_unsaved_changes());
+        b.studio().save();
+        b.until("a notice", |s| !s.notices.is_empty());
+        let said = all_notices(b.studio());
+        assert!(
+            said[0].contains("Its folder is not there right now"),
+            "{said:?}"
+        );
+        assert!(!stick.exists(), "a folder there would hide under the stick");
+        b.close();
+        std::fs::rename(&away, &stick).unwrap();
+        b.restart();
+        assert!(!b.studio().has_unsaved_changes(), "it is all there");
+        b.studio().dispatch(Action::SetTempo { bpm: 91.0 });
+        b.studio().save();
+        b.until("the save", |s| !s.has_unsaved_changes());
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("\"tempo\":91"));
+        assert_eq!(b.songs(), [""; 0]);
+    }
+
+    /// Another computer may have changed it, and then this version is nowhere else.
+    #[cfg(unix)]
+    #[test]
+    fn a_last_song_whose_file_cannot_be_read_counts_as_unsaved() {
+        let mut b = Bench::new("unreadable-at-start");
+        let mine = save_mine(&mut b);
+        b.close();
+        let file = b.song("Mine");
+        std::fs::remove_file(&file).unwrap();
+        std::os::unix::fs::symlink(&file, &file).unwrap();
+        b.restart();
+        assert_eq!(b.studio().song_path(), Some(&*file));
+        assert!(b.studio().has_unsaved_changes());
+        // As soon as it can be read, everybody can see that it is in there.
+        b.close();
+        std::fs::remove_file(&file).unwrap();
+        std::fs::write(&file, mine).unwrap();
+        b.restart();
+        assert_eq!(b.studio().song_path(), Some(&*file));
+        assert!(!b.studio().has_unsaved_changes());
+    }
+
+    /// A song's file as a drive that is asleep or a cloud service has it: a pipe that gives nothing away for a while.
+    #[cfg(unix)]
+    pub(super) fn make_slow(file: &Path) {
+        let text = std::fs::read(file).unwrap();
+        std::fs::remove_file(file).unwrap();
+        let made = std::process::Command::new("mkfifo").arg(file).status();
+        assert!(made.unwrap().success());
+        let file = file.to_path_buf();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(3));
+            let pipe = std::fs::OpenOptions::new().write(true).open(file);
+            let _ = pipe.and_then(|mut pipe| std::io::Write::write_all(&mut pipe, &text));
+        });
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_slow_drive_does_not_hold_up_the_start() {
+        let mut b = Bench::new("slow-start");
+        save_mine(&mut b);
+        b.close();
+        let file = b.song("Mine");
+        make_slow(&file);
+        let since = Instant::now();
+        b.restart();
+        let took = since.elapsed();
+        assert!(took < Duration::from_secs(2), "{took:?}");
+        assert_eq!(b.studio().view().project.name, "Mine");
+        assert_eq!(b.studio().song_path(), Some(&*file));
+        assert!(b.studio().has_unsaved_changes(), "nobody can tell yet");
     }
 
     /// It does not say what was in the song's file.

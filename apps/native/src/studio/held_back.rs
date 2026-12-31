@@ -281,6 +281,41 @@ mod tests {
         assert_eq!(b.studio().held_back(), None);
     }
 
+    /// Both buttons stand for a window that has to go on.
+    #[cfg(unix)]
+    #[test]
+    fn a_slow_drive_does_not_hold_up_the_answer() {
+        for anyway in [true, false] {
+            let mut b = Bench::new(&format!("crash-slow-{anyway}"));
+            rename(&mut b, "Heavy");
+            b.studio().save();
+            b.until("the save", |s| !s.has_unsaved_changes());
+            let file = b.studio().song_path().unwrap().to_path_buf();
+            b.run(2);
+            b.restart();
+            crash(&mut b);
+            crate::studio::tests::make_slow(&file);
+            b.restart();
+            while b.studio().take_notice().is_some() {}
+            let since = Instant::now();
+            if anyway {
+                b.studio().open_held_back();
+            } else {
+                b.studio().start_empty();
+            }
+            let took = since.elapsed();
+            assert!(took < Duration::from_secs(2), "{anyway}: {took:?}");
+            if anyway {
+                assert_eq!(name(&mut b), "Heavy");
+                assert!(b.studio().has_unsaved_changes());
+            } else {
+                // Nobody knows whether it is in its file, so it is kept.
+                let said = b.studio().take_notice().unwrap();
+                assert!(said.contains("song left behind"), "{said}");
+            }
+        }
+    }
+
     /// The player opens the song from the list instead, goes on with it and saves. Then the question comes back.
     #[test]
     fn an_old_copy_that_was_held_back_does_not_take_the_place_of_newer_work() {

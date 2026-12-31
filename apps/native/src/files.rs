@@ -62,6 +62,9 @@ const WAV_RATE: u32 = 48_000;
 const FOLDER_PATIENCE: Duration = Duration::from_secs(30);
 /// For a single file. Whoever looks into one of ours is soon done with it.
 const FILE_PATIENCE: Duration = Duration::from_millis(600);
+/// For how long the window may stand still while the disk is asked about a song's file. A disk in this computer
+/// answers at once. A drive in the network may be asleep, and a cloud service may have to fetch the file first.
+const LOOK_PATIENCE: Duration = Duration::from_millis(800);
 /// Files nobody wants any more can also be deleted at the next start.
 const CLEARING_PATIENCE: Duration = Duration::from_secs(3);
 
@@ -265,6 +268,43 @@ pub struct SongFile {
     pub name: String,
     /// What this app last read or wrote there. Nothing else may be replaced without asking.
     pub seen: Option<Seen>,
+}
+
+/// What there is to see of a song's file, for the thread that draws, which cannot wait long for the answer.
+pub enum Look {
+    /// The bytes, and what to remember of them.
+    Holds(Vec<u8>, Seen),
+    /// More than any song has.
+    TooLarge,
+    /// Moved or deleted.
+    Gone,
+    /// Nobody can tell right now.
+    Unknown,
+}
+
+impl Look {
+    pub fn at(path: &Path) -> Self {
+        let (answer, answers) = mpsc::channel();
+        let path = path.to_path_buf();
+        // It is over when the disk answers. After a while nobody waits for that, not even the end of the program.
+        let look = move || {
+            let _ = answer.send(Self::in_peace(&path));
+        };
+        let _ = thread::Builder::new().name("look".into()).spawn(look);
+        let look = answers.recv_timeout(LOOK_PATIENCE);
+        look.unwrap_or(Self::Unknown)
+    }
+
+    fn in_peace(path: &Path) -> Self {
+        use io::ErrorKind::{FileTooLarge, NotFound};
+        match read_seen(path) {
+            Ok((bytes, seen)) => Self::Holds(bytes, seen),
+            Err(e) if e.kind() == FileTooLarge => Self::TooLarge,
+            // When its folder is gone too, it is rather a drive that is away.
+            Err(e) if e.kind() == NotFound && folder_of(path).is_dir() => Self::Gone,
+            Err(_) => Self::Unknown,
+        }
+    }
 }
 
 // ---------------------------------------------------------------- reading and writing
@@ -918,10 +958,11 @@ impl Recovery {
     }
 
     /// Whether this file still holds what the app last saw there. Another computer may have saved something else.
-    /// The song may be one that takes the app down, so nobody tries to understand it here.
+    /// The song may be one that takes the app down, so nobody tries to understand it here. When nobody can tell
+    /// soon, the answer is no, and the song is kept.
     fn is_in(&self, path: &Path) -> bool {
-        read_seen(path)
-            .is_ok_and(|(_, now)| self.seen == Some(now) || now == Seen::of(self.song.as_bytes()))
+        let known = [self.seen, Some(Seen::of(self.song.as_bytes()))];
+        matches!(Look::at(path), Look::Holds(_, now) if known.contains(&Some(now)))
     }
 
     /// Where it waits. To be deleted once the song is open and well.
@@ -1468,6 +1509,13 @@ impl Save {
             return new(&self.folder, &file_stem(&self.name)).map(|path| (path, None));
         };
         let (folder, title) = (folder_of(old), song_title(old));
+        // Its drive may be away. A new folder in that place would hide under the drive once that is back.
+        if folder != self.folder && !folder.is_dir() {
+            return Err(format!(
+                "Could not save \"{title}\". Its folder is not there right now. Try again when it is back, or \
+                 choose \"Save as\"."
+            ));
+        }
         if self.name != self.file.name && title == file_stem(&self.file.name) {
             let path = new(folder, &file_stem(&self.name))?;
             let news = (!remove_known(old, self.file.seen)).then(|| {
@@ -2213,6 +2261,24 @@ mod tests {
         next.carry_out(&mut last);
         assert_eq!(inside(&dir.0), ["Blue.roadie.json", "Green.roadie.json"]);
         assert_eq!(fs::read(&file).unwrap(), b"one");
+    }
+
+    /// It would hide under the drive once that is back.
+    #[test]
+    fn nothing_is_put_in_the_place_of_a_drive_that_is_away() {
+        let dir = Scratch::new("seen-away");
+        let stick = dir.0.join("stick");
+        for name in ["Blue", "Green"] {
+            let save = save(&stick.join("Blue.roadie.json"), "one", name, "two");
+            let reply = save.carry_out(&mut None);
+            assert!(!stick.exists(), "{name}: {reply:?}");
+        }
+        // The folder for songs is another matter: whoever has deleted it gets a new one.
+        let songs = dir.0.join("songs");
+        let mut save = save(&songs.join("Blue.roadie.json"), "one", "Blue", "two");
+        save.folder = songs.clone();
+        carry_out(save);
+        assert_eq!(inside(&songs), ["Blue.roadie.json"]);
     }
 
     /// A link that leads to itself: there is something, and nobody can read it.
