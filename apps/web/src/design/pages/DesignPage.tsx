@@ -1,16 +1,17 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Heading } from '@astryxdesign/core/Heading';
-import { Link } from '@astryxdesign/core/Link';
 import { proportional, Table } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import type { ReactNode } from 'react';
 import { ampHistoryOf, instrumentHistoryOf } from '../../ui/showroom/catalog';
 import { GUITARS } from '../../ui/showroom/guitars';
-import { AmpCard, AmpDrawing, CircuitMods, GuitarCard, GuitarPicture, Room } from '../gear';
+import { AmpCard, AmpDrawing, Away, CircuitMods, GuitarCard, GuitarPicture, Room } from '../gear';
+import { roadieTheme } from '../theme/roadieTheme';
 import { LiveAmp } from './LiveAmp';
-import { LiveFinish } from './LiveFinish';
 import { Chapter, Opening } from './parts';
+
+type Mode = 'paper' | 'stage';
 
 /** Roles, not colours: what a page asks for, and what it is for. */
 const SURFACES: [token: string, use: string][] = [
@@ -29,29 +30,40 @@ const KEPT: [token: string, use: string][] = [
 ];
 const STRINGS = ['High e', 'B', 'G', 'D', 'A', 'Low E'];
 
+/** What a role comes to, out of the theme. */
+function valueOf(token: string, mode: Mode): string {
+  const value = String({ ...roadieTheme.tokens, ...roadieTheme.localTokens }[token]);
+  const [, paper, stage] = /^light-dark\((.+), (.+)\)$/.exec(value) ?? [];
+  return (mode === 'paper' ? paper : stage) ?? value;
+}
+
 const TYPE: { sample: string; what: string; use: string; draw: (sample: string) => ReactNode }[] = [
   { sample: 'Velvet Lounge', what: 'Display 1', use: 'The name of what is playing', draw: (s) => <Text type="display-1">{s}</Text> },
   { sample: 'Pick a cabinet', what: 'Heading 1', use: 'A page, a sheet', draw: (s) => <Text type="body" className="as-h1">{s}</Text> },
   { sample: 'Amber hall', what: 'Heading 3', use: 'One thing among others', draw: (s) => <Text type="body" className="as-h3">{s}</Text> },
   { sample: 'Small and warm. Breaks up early.', what: 'Body, 18 px', use: 'Whatever is read', draw: (s) => <Text>{s}</Text> },
-  { sample: '1960s, British lineage', what: 'Supporting, 15 px', use: 'Second lines. Nothing is smaller', draw: (s) => <Text type="supporting">{s}</Text> },
+  { sample: '1960s, British', what: 'Supporting, 15 px', use: 'Second lines. Nothing is smaller', draw: (s) => <Text type="supporting">{s}</Text> },
   { sample: 'Play  Arrange  Mix', what: 'Semi Condensed', use: 'Whatever is touched', draw: (s) => <span className="as-hand">{s}</span> },
 ];
 
-const Swatches = ({ rows }: { rows: [string, string][] }) => (
-  <ul className="swatches">
+const SAID: Record<Mode, string> = { paper: 'By day', stage: 'On stage' };
+
+const Swatches = ({ rows, mode }: { rows: [string, string][]; mode: Mode }) => (
+  <ul className="swatches" aria-label={SAID[mode]}>
     {rows.map(([token, use]) => (
       <li key={token}>
         <span className="swatch" style={{ background: `var(${token})` }} />
         <code>{token}</code>
-        <span>{use}</span>
+        <span>
+          <code>{valueOf(token, mode)}</code> {use}
+        </span>
       </li>
     ))}
   </ul>
 );
 
 /** The same thing by day and on stage. */
-const Both = ({ children }: { children: (mode: 'paper' | 'stage') => ReactNode }) => (
+const Both = ({ children }: { children: (mode: Mode) => ReactNode }) => (
   <div className="both">
     <Room on="paper">{children('paper')}</Room>
     <Room on="stage">{children('stage')}</Room>
@@ -67,26 +79,28 @@ export function DesignPage() {
       <Opening title="The parts Roadie is made of" picture={<AmpDrawing amp={ampHistoryOf('plexi')!} on />}>
         <p>
           One set of colours, type and controls for the website and for the amps and guitars in the app. It is a theme for{' '}
-          <Link color="inherit" href="https://github.com/meta/astryx">Astryx</Link>, with a kit of its own for gear.
+          <Away href="https://github.com/meta/astryx">Astryx</Away>, an open-source library of React components, with a kit of its own for
+          gear.
         </p>
         <p className="go">
-          <Button variant="primary" label="Build with it" href="develop/design-system/" />
-          <Button label="See the gear page" href="gear/" />
+          <a className="button" href="develop/design-system/">Build with it</a>
+          <a className="button" href="gear/">See the gear page</a>
         </p>
       </Opening>
 
       <Room>
         <Chapter id="colour" title="Colour" lead="Ivory paper by day, slate enamel on stage. Ask for a role and both are right.">
-          <Both>{() => <Swatches rows={SURFACES} />}</Both>
+          <Both>{(mode) => <Swatches rows={SURFACES} mode={mode} />}</Both>
           <Heading level={3}>Kept for one thing</Heading>
           <p>Seen from the corner of an eye, a colour has to mean one thing. So these are never used for looks.</p>
           <Room on="stage" className="slab">
-            <Swatches rows={KEPT} />
+            <Swatches rows={KEPT} mode="stage" />
             <ol className="string-colors">
               {STRINGS.map((name, i) => (
                 <li key={name}>
                   <span style={{ background: `var(--roadie-string-${i + 1})` }}>{i + 1}</span>
                   {name}
+                  <code>{valueOf(`--roadie-string-${i + 1}`, 'stage')}</code>
                 </li>
               ))}
             </ol>
@@ -97,32 +111,42 @@ export function DesignPage() {
           <Table
             data={TYPE.map(({ sample, what, use }) => ({ sample, what, use }))}
             idKey="what"
+            aria-label="Type"
             columns={[
               { key: 'sample', header: 'Looks like this', width: proportional(2, { minWidth: 300 }), renderCell: ({ what, sample }) => TYPE.find((one) => one.what === what)!.draw(sample) },
               { key: 'what', header: 'Name', width: proportional(1, { minWidth: 150 }) },
-              { key: 'use', header: 'For', width: proportional(1.4, { minWidth: 200 }) },
+              { key: 'use', header: 'For', width: proportional(1.4, { minWidth: 200 }), renderCell: ({ use }) => <Text color="secondary">{use}</Text> },
             ]}
           />
         </Chapter>
 
-        <Chapter id="answers" title="Answers" lead="One filled button on a screen, for the answer Roadie is waiting for. The others are in outline, and the rest are plain words.">
+        <Chapter
+          id="answers"
+          title="Answers"
+          lead="One filled button on a screen, for the answer Roadie is waiting for. The others are in outline, and the rest are plain words. These are samples, and do nothing."
+        >
           <Both>
-            {() => (
-              <div className="answers">
-                <Button variant="primary" label="Let in" />
-                <Button label="Not now" />
-                <Button variant="ghost" label="Copy the link" />
-                <Button label="Waiting" isDisabled />
+            {(mode) => (
+              <div role="img" aria-label={`${SAID[mode]}: “Let in” is filled, “Not now” in outline, “Copy the link” plain words, and “Waiting” dim`}>
+                <div className="answers" inert>
+                  <Button variant="primary" label="Let in" />
+                  <Button label="Not now" />
+                  <Button variant="ghost" label="Copy the link" />
+                  <Button label="Waiting" isDisabled />
+                </div>
               </div>
             )}
           </Both>
         </Chapter>
 
-        <Chapter
-          id="controls"
-          title="Knobs, valves and a footswitch"
-          lead="What Astryx has nothing like comes from the app itself. Drag a knob up or down, or use the arrow keys. A small ring marks where the sound had it, and a tap on the name goes back."
-        >
+        <Chapter id="controls" title="Knobs, valves and a footswitch" lead="What Astryx has nothing like comes from the app itself.">
+          <div className="invitation">
+            <p>
+              Drag a knob up or down, or use the arrow keys. A small ring marks where the sound had it, and a tap on the name goes back. It
+              makes no sound here.
+            </p>
+            <p>The knobs need JavaScript, and it has not loaded.</p>
+          </div>
           <div id="live-amp" inert>
             <LiveAmp />
           </div>
@@ -138,9 +162,7 @@ export function DesignPage() {
           <div className="gear-pair">
             <GuitarCard guitar={guitar} source={instrumentHistoryOf(guitar.id)?.source} />
             <VStack gap={6}>
-              <div id="live-finish" inert>
-                <LiveFinish />
-              </div>
+              <GuitarPicture guitar={GUITARS[1]!} />
               <GuitarPicture guitar={GUITARS[6]!} />
               <GuitarPicture guitar={GUITARS[9]!} finish={1} />
             </VStack>

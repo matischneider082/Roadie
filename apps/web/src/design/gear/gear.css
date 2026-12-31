@@ -59,28 +59,27 @@
 }
 
 /* ---------------------------------------------------------------- facts */
-/* Name, line and number on one row, as in a list to compare. Astryx puts the first and the last over the line. */
+/* Name, line and number on one row, as in a list to compare. */
+:where(.gear-tone) {
+  margin: 0;
+  padding: 0;
+}
 .gear-tone {
   display: grid;
   gap: 10px;
+  list-style: none;
 }
-.gear-tone .astryx-progress-bar {
+.gear-tone li {
   display: grid;
   grid-template-columns: 5.75rem minmax(0, 1fr) 2rem;
   align-items: center;
   gap: 10px;
-}
-.gear-tone .astryx-progress-bar > :first-child {
-  display: contents;
-}
-.gear-tone .astryx-progress-bar > :first-child > * {
   font: 500 1rem/1.2 var(--roadie-hand);
 }
-.gear-tone .astryx-progress-bar > :first-child > :first-child {
+.gear-tone li > :first-child {
   color: var(--color-text-secondary);
 }
-.gear-tone .astryx-progress-bar > :first-child > :last-child {
-  order: 3;
+.gear-tone li > :last-child {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -88,7 +87,7 @@
 .gear-finishes {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   color: var(--color-text-secondary);
 }
 .gear-finishes > div {
@@ -131,32 +130,77 @@
   outline: 2px solid var(--color-text-primary);
   outline-offset: 3px;
 }
-.gear-finish-names {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
+/* As radio buttons: the finger meets the button, and the eye the drop on top of it. */
+.gear-finishes label {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-element-md);
+  height: var(--size-element-md);
+  border-radius: 50%;
+}
+.gear-finishes input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
-  padding: 0;
-  color: var(--color-text-secondary);
-  font: 400 var(--text-supporting-size) / var(--text-supporting-leading) var(--font-family-body);
-  list-style: none;
+  opacity: 0;
+  cursor: pointer;
 }
-.gear-finish-names li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.gear-finishes input + .gear-drop {
+  pointer-events: none;
 }
-.gear-finish-names .gear-drop {
-  width: 18px;
-  height: 18px;
+.gear-finishes :checked + .gear-drop {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 3px;
+}
+.gear-finishes input:not(:checked) + .gear-drop > .icon {
+  visibility: hidden;
+}
+.gear-finishes label:has(:focus-visible) {
+  outline: 2px solid var(--focus-outline-color);
+  outline-offset: 2px;
+}
+/*
+ * One rule for each finish that a guitar can have. The others keep their place, unseen: a picture without one is fetched
+ * only after the choice, and the guitar would be gone until it is there.
+ */
+.gear-by-finish {
+  position: relative;
+}
+.gear-card:has(label:nth-of-type(1) > :checked) .gear-by-finish > :not(:nth-child(1)),
+.gear-card:has(label:nth-of-type(2) > :checked) .gear-by-finish > :not(:nth-child(2)),
+.gear-card:has(label:nth-of-type(3) > :checked) .gear-by-finish > :not(:nth-child(3)) {
+  position: absolute;
+  inset: 0 auto auto 0;
+  visibility: hidden;
 }
 
 /* ---------------------------------------------------------------- one among others */
 .gear-card {
   padding-top: 20px;
 }
+.gear-card > * + * {
+  margin-top: 16px;
+}
 .gear-card .gear-amp {
   max-width: 260px;
+}
+/* 48 px for a finger, however small the letters are: a line of Barlow is 1.2 em high. Inline, so no line moves for it. */
+.gear-away {
+  position: relative;
+  display: inline;
+  padding-block: calc((3rem - 1.2em) / 2);
+}
+/* The sign, of 12 px, has its room at the last word and stands there. In the flow it could wrap, and be on a line alone. */
+.gear-away > .astryx-text {
+  padding-inline-end: calc(12px + 0.35em);
+}
+.gear-away > .astryx-icon {
+  position: absolute;
+  inset: auto 0 calc(1.5rem - 6px - 0.1em) auto;
 }
 
 @media (forced-colors: active) {
