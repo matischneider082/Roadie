@@ -23,7 +23,14 @@ export function Practice({ onOpened }: { onOpened: () => void }) {
   const [showText, setShowText] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => () => pending.current?.abort(), []);
+  // What was read stands below the explanations, where nobody would look for it.
+  useEffect(() => {
+    if (!score) return;
+    title.current?.parentElement?.scrollIntoView({ block: 'nearest' });
+    title.current?.focus({ preventScroll: true });
+  }, [score]);
   const open = async (file: File) => {
     pending.current?.abort();
     const controller = new AbortController();
@@ -63,7 +70,7 @@ export function Practice({ onOpened }: { onOpened: () => void }) {
   const stopped = useStatus(s => s.state === 'stopped');
   const tuner = useView(v => v.tuner);
   return (
-    <section className="practice">
+    <section className="score-import">
       <p className="hint">Open a file you have permission to use. Import runs on this device. Keep imported songs private unless you have rights to share them.</p>
       <div className="practice-row">
         <Button icon="folder" disabled={busy} onClick={() => picker.current?.click()}>Choose a score</Button>
@@ -82,7 +89,7 @@ export function Practice({ onOpened }: { onOpened: () => void }) {
         <Button onClick={() => { setShowText(false); setText(''); }}>Clear reference</Button>
       </label>}
       {score && <div className="practice-preview">
-        <h3>{score.name}</h3>
+        <h3 ref={title} tabIndex={-1}>{score.name}</h3>
         <p>{Math.round(score.tempo)} BPM · {score.timeSig.num}/{score.timeSig.den} · {score.parts.length} parts</p>
         {score.parts.map((part, i) => <label key={i} className="practice-part">
           <input type="checkbox" checked={selected.includes(i)} onChange={e => { const checked = e.currentTarget.checked; setSelected(old => checked ? [...old, i] : old.filter(n => n !== i)); }} />

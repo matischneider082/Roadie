@@ -43,10 +43,9 @@ const readingTime = (text: string) => 3500 + text.length * 60;
 /**
  * What the app has to say: in the second row, where it covers nothing you play or edit, and next
  * to an open sheet rather than on it. A notice leaves by itself or with a tap; trouble with the
- * sound stays until it is over. While it is `covered` by the start screen nobody can read it, so its time
- * begins after that: why the last song did not open is said before the first tap.
+ * sound stays until it is over.
  */
-export function Notice({ beside, covered = false }: { beside: Beside; covered?: boolean }) {
+export function Notice({ beside }: { beside: Beside }) {
   const className = useNoticeClass(beside);
   const studio = useStudio();
   const notice = useView((view) => view.notice);
@@ -58,10 +57,10 @@ export function Notice({ beside, covered = false }: { beside: Beside; covered?: 
     if (notice) setShown({ text: notice });
   }, [notice]);
   useEffect(() => {
-    if (!shown || covered) return;
+    if (!shown) return;
     const timer = setTimeout(() => setShown(null), readingTime(shown.text));
     return () => clearTimeout(timer);
-  }, [shown, covered]);
+  }, [shown]);
 
   const trouble = audio.state === 'failed' ? troubleWords(audio.message ?? '') : undefined;
   const text = trouble ?? shown?.text ?? (audio.state === 'off' ? audio.message : undefined);

@@ -4,9 +4,10 @@ import { createRoot } from 'react-dom/client';
 import { bringOver, NOT_HERE_YET } from './core/moving';
 import { takeProjectLink } from './core/projectLink';
 import { StudioProvider } from './core/react';
+import { KEEPS_NOTHING, standInForSiteData } from './core/siteData';
 import { Studio } from './core/studio';
 import './fonts.css';
-import { StartupError } from './StartupError';
+import { causeOf, StartupError } from './StartupError';
 import { App } from './ui/App';
 
 /** Only for those who come through an invitation. */
@@ -20,7 +21,7 @@ function giveUp(error: unknown, isLate = false): void {
   console.error(error);
   studio?.broke();
   const reason = error instanceof Error ? error.message : String(error);
-  createRoot(element).render(<StartupError reason={reason} isLate={isLate} />);
+  createRoot(element).render(<StartupError reason={reason} cause={causeOf(error, isLate)} isLate={isLate} />);
 }
 
 /** Works without a network from the second visit on. A session has an address of its own that never comes back. */
@@ -38,8 +39,9 @@ try {
     location.reload();
     await new Promise(() => {});
   }
+  const forgets = standInForSiteData();
   const projectLink = takeProjectLink();
-  studio = await Studio.create(isMissing ? NOT_HERE_YET : null);
+  studio = await Studio.create(isMissing ? NOT_HERE_YET : forgets ? KEEPS_NOTHING : null);
   // For looking around from the browser's console.
   if (import.meta.env.DEV) Object.assign(window, { studio });
   const root = createRoot(element, {
@@ -56,7 +58,8 @@ try {
       <StudioProvider
         studio={studio}
         door={
-          <Suspense fallback={null}>
+          // The words in index.html, until the door is there as well.
+          <Suspense fallback={<p role="status">Opening Roadie…</p>}>
             <Door />
           </Suspense>
         }

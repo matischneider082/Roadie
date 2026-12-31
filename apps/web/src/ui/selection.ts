@@ -13,6 +13,7 @@
  */
 import { useMemo, useRef, useSyncExternalStore } from 'react';
 import { memoizeSelector, shallowEqual } from '../core/select';
+import { remember, remembered } from './store';
 
 export type ViewName = 'create' | 'play' | 'arrange' | 'mix';
 
@@ -34,7 +35,8 @@ const VIEW_KEY = 'roadie.view';
 const VIEWS: readonly ViewName[] = ['create', 'play', 'arrange', 'mix'];
 
 const nothing = { regions: [], region: null, section: null, selecting: false, notes: [], editor: null };
-let current: Selection = { view: VIEWS.find((v) => v === globalThis.localStorage?.getItem(VIEW_KEY)) ?? 'play', ...nothing };
+const last = remembered(VIEW_KEY);
+let current: Selection = { view: VIEWS.find((view) => view === last) ?? 'play', ...nothing };
 const listeners = new Set<() => void>();
 
 export const getSelection = (): Selection => current;
@@ -42,7 +44,7 @@ export const getSelection = (): Selection => current;
 export function setSelection(change: Partial<Selection>): void {
   const next = { ...current, ...change, ...chosenBy(change) };
   if (shallowEqual(next, current)) return;
-  if (next.view !== current.view) globalThis.localStorage?.setItem(VIEW_KEY, next.view);
+  if (next.view !== current.view) remember(VIEW_KEY, next.view);
   current = next;
   for (const listener of listeners) listener();
 }

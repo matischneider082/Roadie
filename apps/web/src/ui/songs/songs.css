@@ -227,7 +227,9 @@
 
 .practice-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .practice-row label, .practice-controls label { display: inline-flex; align-items: center; gap: 10px; }
-.practice select { background: var(--touch); color: var(--ivory); border: 1px solid var(--engraved); padding: 10px; max-width: 100%; font: var(--type-control); }
+.practice-controls select { min-height: var(--tap); max-width: 100%; padding: 10px; border: 1px solid var(--engraved); border-radius: var(--radius); background: var(--touch); color: var(--ivory); font: var(--type-control); }
+/* It has the focus so that it is read aloud; nothing can be done with it. */
+:root[data-keyboard] .practice-preview h3:focus-visible { outline: none; }
 .practice-part { display: flex; align-items: center; gap: 12px; min-height: 48px; overflow-wrap: anywhere; }
 .practice-part input { width: 20px; height: 20px; flex: none; }
 .practice-preview, .practice-controls, .practice-pdf { margin-top: 16px; padding-block: 16px; border-top: 1px solid var(--engraved); }
@@ -237,4 +239,4 @@
 .practice-label { display: flex; flex-direction: column; gap: 8px; }
 .practice-tab { width: 100%; background: var(--touch); color: var(--ivory); font: 15px/1.5 monospace; border: 1px solid var(--engraved); padding: 10px; white-space: pre; }
 .practice-notes { display: flex; flex-wrap: wrap; gap: 4px; }
-.practice-notes button { min-width: 48px; min-height: 48px; background: var(--touch); color: var(--ivory); border: 1px solid var(--engraved); }
+.practice-notes button { min-width: var(--tap); min-height: var(--tap); border: 1px solid var(--engraved); border-radius: var(--radius); background: var(--touch); color: var(--ivory); font: var(--type-control); }
