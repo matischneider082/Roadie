@@ -35,14 +35,15 @@ export async function openBrowser() {
     '--enable-unsafe-swiftshader',
     'about:blank',
   ]);
+  let said = '';
+  const stopped = () => new Error(`The browser stopped: ${said.slice(-2000)}`);
   const address = await new Promise((found, failed) => {
-    let said = '';
     child.stderr.on('data', (text) => {
       said += text;
       const match = /DevTools listening on (ws:\S+)/.exec(said);
       if (match) found(match[1]);
     });
-    child.on('exit', () => failed(new Error(`The browser stopped: ${said}`)));
+    child.on('exit', () => failed(stopped()));
   });
 
   const socket = new WebSocket(address);
@@ -59,8 +60,16 @@ export async function openBrowser() {
       else done(message.result);
     } else for (const listener of listeners) listener(message);
   };
+  // Whoever still waits for an answer hears that there will be none.
+  let isGone = false;
+  child.on('exit', () => {
+    isGone = true;
+    for (const { failed } of waiting.values()) failed(stopped());
+    waiting.clear();
+  });
   const send = (method, params = {}, sessionId) =>
     new Promise((done, failed) => {
+      if (isGone) return failed(stopped());
       waiting.set(++last, { done, failed });
       socket.send(JSON.stringify({ id: last, method, params, sessionId }));
     });
@@ -97,9 +106,11 @@ export async function openBrowser() {
       return page;
     },
     async close() {
-      const gone = new Promise((done) => child.on('exit', done));
-      await send('Browser.close').catch(() => child.kill());
-      await gone;
+      if (!isGone) {
+        const gone = new Promise((done) => child.on('exit', done));
+        await send('Browser.close').catch(() => child.kill());
+        await gone;
+      }
       rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
     },
   };
