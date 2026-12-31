@@ -65,7 +65,7 @@ impl<'a> Button<'a> {
     /// The same inside an answer.
     const ANSWER_AIR: f32 = 22.0;
     /// The same beside a word under its glyph.
-    const OVER_AIR: f32 = 6.0;
+    pub const OVER_AIR: f32 = 6.0;
     /// How far the line under the word may reach out on each side.
     pub const OVERHANG: f32 = 8.0;
     /// Between a glyph and the word after it.

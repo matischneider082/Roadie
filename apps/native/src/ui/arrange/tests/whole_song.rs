@@ -604,6 +604,64 @@ fn stepper(b: &Bench, number: &str) -> [Pos2; 2] {
 }
 
 #[test]
+fn a_section_says_before_the_tap_that_it_makes_room_or_closes_the_gap() {
+    let mut b = whole_song("which of the two");
+    let [duplicate, delete] = ["Makes room", "Closes the gap"];
+    // In a wide window under each word, and in a smaller one in the line above the row.
+    let above = "Duplicate makes room, Delete closes the gap";
+    let place = |b: &Bench, word: &str| b.texts.iter().rev().find(|(t, _)| t == word).unwrap().1;
+    for (size, wide) in [
+        (vec2(1500.0, 740.0), true),
+        (vec2(1180.0, 600.0), true),
+        (vec2(1140.0, 540.0), false),
+        // As much as is left beside a panel.
+        (vec2(740.0, 540.0), false),
+    ] {
+        b.size = size;
+        b.state.selected.clear();
+        b.rest(2);
+        let says = |b: &Bench| [duplicate, delete, above].map(|words| b.says(words));
+        assert_eq!(says(&b), [false; 3], "{size}: nothing is selected");
+        let lanes = b.arrange(|a| a.row);
+        b.tap_section("Chorus", 0);
+        assert_eq!(says(&b), [wide, wide, !wide], "{size}");
+        assert_eq!(b.arrange(|a| a.row), lanes, "{size}: the tracks stay");
+        for copied in [false, true] {
+            if copied {
+                b.press("Copy");
+            }
+            let paste = b
+                .texts
+                .iter()
+                .filter(|(t, _)| t.ends_with(", moves the rest later"));
+            let paste: Vec<Rect> = paste.map(|(_, rect)| *rect).collect();
+            assert_eq!(paste.len(), copied as usize, "{size}: {:?}", b.texts);
+            let words = if wide {
+                vec![duplicate, delete]
+            } else {
+                vec![above]
+            };
+            for words in words {
+                let said = place(&b, words);
+                assert!(said.right() <= size.x && said.bottom() <= size.y, "{size}");
+                let apart = paste
+                    .iter()
+                    .all(|p| !p.expand2(vec2(12.0, 0.0)).intersects(said));
+                assert!(apart, "{size}: {paste:?} {said:?}");
+            }
+        }
+        // Blocks replace what they land on, and leave a gap.
+        let bass = b.region(1).id;
+        b.select(&[bass]);
+        assert_eq!(says(&b), [false; 3], "{size}: that is about sections");
+        b.studio.dispatch(Action::LoadProject {
+            json: serde_json::to_string(b.project()).unwrap(),
+        });
+        b.rest(2);
+    }
+}
+
+#[test]
 fn a_smaller_window_says_above_the_row_what_paste_will_do() {
     let mut b = whole_song("small window");
     b.size = vec2(1140.0, 540.0);

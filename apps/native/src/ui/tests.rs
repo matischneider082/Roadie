@@ -2387,6 +2387,10 @@ fn sections_have_large_touch_areas_and_say_their_bars() {
             "Paste at bar 13. Chorus, moves the rest later",
         );
         check_touch_areas(&s, "a copied section");
+        s.tap(Role::Button, "More");
+        s.find(Role::MenuItem, "Cut. Moves the rest of the song earlier");
+        s.key(Modifiers::NONE, Key::Escape);
+        s.rest(20);
         s.tap(Role::Button, "Rename");
         s.rest(20);
         s.find(Role::TextInput, "Own name");

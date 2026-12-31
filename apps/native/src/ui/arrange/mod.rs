@@ -221,8 +221,11 @@ impl Arrange {
             names
         });
         let mut scene = Scene::new(above, window, tracks, editing);
-        if !editing && studio.view().clip.is_some() && !actions::has_room(ui, &scene) {
-            scene = scene.with_line_above_foot(tracks);
+        if !editing {
+            // For every song with sections, so that the tracks stand still when one is tapped.
+            let clip = studio.view().clip.is_some();
+            let lines = actions::lines_above_foot(ui, &scene, names.is_some(), clip);
+            scene = scene.with_lines_above_foot(lines, tracks);
         }
         if std::mem::replace(&mut self.row, scene.row) != scene.row {
             // The tracks became higher or lower: stay with the one that matters.
