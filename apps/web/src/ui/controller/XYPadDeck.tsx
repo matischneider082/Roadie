@@ -1,228 +1,249 @@
 /**
- * XY Pad Expression surface: full-size dual-axis touch pad with `setPointerCapture`, `touch-action: none`,
- * quick pair presets, arbitrary X/Y macro selection, `Latch` vs `Spring` return-to-neutral mode, and live crosshair.
+ * Two of the six sliders under one finger: one goes sideways, the other upwards. What belongs to them, such as a pedal that
+ * is off, stands beside their names, and the ring on the pad is the sound as it was made.
  */
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import type { Track } from '../../core/model';
+import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import type { Patch, Track } from '../../core/model';
 import { MACRO_NAMES } from '../../core/music';
-import { useStudio } from '../../core/react';
-import { Chooser, Lamp } from '../controls';
+import { useJam, useStudio } from '../../core/react';
+import { Button, Chooser, Lamp, type ButtonProps } from '../controls';
 import { useUsual } from '../play/useUsual';
+import { AddKind } from './AddKind';
 import {
+  chooseAxis,
   clamp01,
   formatMacroReadout,
   haptic,
+  whatStops,
+  whyStopped,
   XY_PRESETS,
   xySpringNeutral,
   xyValuesFromPoint,
-  type XYMode,
 } from './logic';
+import { lettingGo, setKnobs, useKnobs } from './state';
 
-const MODE_OPTIONS = [
+const MODES = [
   { value: 'latch', label: 'Latch' },
   { value: 'spring', label: 'Spring' },
 ] as const;
+
+/** Nobody could have made a smaller difference by hand. */
+const SAME = 0.004;
+/** A finger that comes down so near to the ring means the ring, */
+const NEAR = 24;
+/** until it has moved so far. */
+const STILL = 5;
+
+interface Point {
+  x: number;
+  y: number;
+}
 
 export interface XYPadDeckProps {
   track: Track;
 }
 
-/** Dual-axis continuous expression pad controlling any two of the six tone macros in real time. */
 export function XYPadDeck({ track }: XYPadDeckProps) {
   const studio = useStudio();
-  const usual = useUsual(track.patch);
-  const [xIndex, setXIndex] = useState<number>(XY_PRESETS[0]!.x);
-  const [yIndex, setYIndex] = useState<number>(XY_PRESETS[0]!.y);
-  const [mode, setMode] = useState<XYMode>('latch');
-  const [dragging, setDragging] = useState(false);
-  const padRef = useRef<HTMLDivElement>(null);
-  const pointerIdRef = useRef<number | null>(null);
+  const isStopped = whyStopped(useJam()) !== null;
+  const sound = track.patch;
+  const usual = useUsual(sound);
+  const knobs = useKnobs();
+  const mode = lettingGo.use();
+  const [isAdding, setAdding] = useState(false);
+  if (isStopped && isAdding) setAdding(false);
+  const [isDragging, setDragging] = useState(false);
+  /** `at` in the window, `before` on the pad. */
+  const drag = useRef<{ pointer: number; at: Point; isStill: boolean; before: Point } | null>(null);
+  const keyed = useRef(false);
+  const keys = useId();
 
-  const xVal = clamp01(track.patch.macros[xIndex] ?? 0.5);
-  const yVal = clamp01(track.patch.macros[yIndex] ?? 0.5);
-  const neutral = xySpringNeutral(usual?.macros, { x: xIndex, y: yIndex });
+  const now: Point = { x: clamp01(sound.macros[knobs.x] ?? 0.5), y: clamp01(sound.macros[knobs.y] ?? 0.5) };
+  const own = usual && xySpringNeutral(usual.macros, knobs);
 
-  /** Push new X and Y macro values to the active track. */
-  const sendPair = (nx: number, ny: number) => {
-    studio.dispatch({ type: 'setMacro', track: track.id, index: xIndex, value: nx });
-    if (yIndex !== xIndex) {
-      studio.dispatch({ type: 'setMacro', track: track.id, index: yIndex, value: ny });
-    }
+  const send = ({ x, y }: Point) => {
+    studio.dispatch({ type: 'setMacro', track: track.id, index: knobs.x, value: x });
+    studio.dispatch({ type: 'setMacro', track: track.id, index: knobs.y, value: y });
   };
-
-  /** Convert a pointer event on the pad surface into live macro updates. */
-  const applyEvent = (event: PointerEvent<HTMLDivElement>) => {
-    const pad = padRef.current;
-    if (!pad) return;
-    const { x, y } = xyValuesFromPoint(event.clientX, event.clientY, pad.getBoundingClientRect());
-    sendPair(x, y);
-  };
+  const endGesture = () => studio.dispatch({ type: 'endGesture' });
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    const pad = event.currentTarget;
+    if (event.button !== 0 || (drag.current && pad.hasPointerCapture(drag.current.pointer))) return;
     event.preventDefault();
     haptic(8);
-    pointerIdRef.current = event.pointerId;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
+    pad.setPointerCapture(event.pointerId);
+    const at = { x: event.clientX, y: event.clientY };
+    const box = pad.getBoundingClientRect();
+    const isOnRing = own !== null && Math.hypot(box.left + own.x * box.width - at.x, box.bottom - own.y * box.height - at.y) <= NEAR;
+    drag.current = { pointer: event.pointerId, at, isStill: isOnRing, before: now };
     setDragging(true);
-    applyEvent(event);
+    send(isOnRing ? own : xyValuesFromPoint(at.x, at.y, box));
   };
-
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (pointerIdRef.current !== event.pointerId) return;
-    event.preventDefault();
-    applyEvent(event);
+    const active = drag.current;
+    if (active?.pointer !== event.pointerId) return;
+    if (active.isStill && Math.hypot(event.clientX - active.at.x, event.clientY - active.at.y) < STILL) return;
+    active.isStill = false;
+    send(xyValuesFromPoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect()));
   };
-
-  const finishGesture = (event: PointerEvent<HTMLDivElement>) => {
-    if (pointerIdRef.current !== event.pointerId) return;
-    pointerIdRef.current = null;
-    try {
-      event.currentTarget.releasePointerCapture?.(event.pointerId);
-    } catch {
-      // Capture may already be released on pointercancel.
-    }
+  const onLostPointerCapture = (event: PointerEvent<HTMLDivElement>) => {
+    const active = drag.current;
+    if (active?.pointer !== event.pointerId) return;
+    drag.current = null;
     setDragging(false);
-    if (mode === 'spring') {
-      sendPair(neutral.x, neutral.y);
-    }
-    studio.dispatch({ type: 'endGesture' });
+    if (mode === 'spring') send(xySpringNeutral(usual?.macros, knobs, active.before));
+    endGesture();
   };
 
-  /** Support keyboard nudging for accessibility. */
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.shiftKey ? 0.01 : 0.05;
-    if (event.key === 'Home') {
-      event.preventDefault();
-      sendPair(neutral.x, neutral.y);
-      studio.dispatch({ type: 'endGesture' });
-      return;
-    }
-    const dx = event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
-    const dy = event.key === 'ArrowUp' ? step : event.key === 'ArrowDown' ? -step : 0;
-    if (dx === 0 && dy === 0) return;
+    const [dx, dy] =
+      { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[event.key] ?? [0, 0];
+    const isHome = event.key === 'Home' && own;
+    if (!dx && !dy && !isHome) return;
+    // The arrows also change the track and must not do both.
     event.preventDefault();
-    sendPair(clamp01(xVal + dx), clamp01(yVal + dy));
-    studio.dispatch({ type: 'endGesture' });
+    event.stopPropagation();
+    keyed.current = true;
+    send(isHome ? own : { x: clamp01(now.x + dx!), y: clamp01(now.y + dy!) });
+  };
+  /** However long a key was held, it was one step. */
+  const onKeyUp = () => {
+    if (keyed.current) endGesture();
+    keyed.current = false;
   };
 
-  const activePreset = XY_PRESETS.find((preset) => preset.x === xIndex && preset.y === yIndex)?.id ?? '';
+  const letGo =
+    mode === 'latch'
+      ? 'The pad stays where you leave it.'
+      : own
+        ? "It goes back to the sound's own values."
+        : 'It goes back to where it was.';
+  const axes = { onAdd: () => setAdding(true), sound, usual, track };
+  const stops = { x: whatStops(sound, knobs.x), y: whatStops(sound, knobs.y) };
+  const onPad = (axis: 'x' | 'y') => {
+    const why = stops[axis];
+    const name = MACRO_NAMES[knobs[axis]]!;
+    return why ? `${name} is ${'empty' in why ? 'empty' : 'off'}` : formatMacroReadout(knobs[axis], now[axis]);
+  };
 
   return (
     <div className="ctrl-xy">
-      <div className="ctrl-xy-toolbar">
-        <div className="ctrl-xy-presets scrolls" role="group" aria-label="XY axis presets">
-          {XY_PRESETS.map((preset) => {
-            const active = preset.id === activePreset;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                className="ctrl-kind-choice"
-                data-active={active || undefined}
-                aria-pressed={active}
-                onClick={() => {
-                  haptic(8);
-                  setXIndex(preset.x);
-                  setYIndex(preset.y);
-                }}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
+      <div className="ctrl-xy-tools scrolls">
+        <Chooser
+          label="Pair of sliders"
+          size="dense"
+          className="ctrl-wraps"
+          options={XY_PRESETS.map(({ id, label }) => ({ value: id, label }))}
+          value={XY_PRESETS.find(({ x, y }) => x === knobs.x && y === knobs.y)?.id ?? ''}
+          onChange={(id) => {
+            haptic(8);
+            setKnobs(XY_PRESETS.find((pair) => pair.id === id)!);
+          }}
+        />
+        <div className="ctrl-axes">
+          <Axis name="Horizontal" slider={knobs.x} onChoose={(slider) => setKnobs(chooseAxis(knobs, 'x', slider))} {...axes} />
+          <Axis name="Vertical" slider={knobs.y} onChoose={(slider) => setKnobs(chooseAxis(knobs, 'y', slider))} {...axes} />
         </div>
-
-        <div className="ctrl-xy-controls">
-          <div className="ctrl-xy-axes">
-            <label className="ctrl-axis-pick">
-              <span>X</span>
-              <select
-                aria-label="Horizontal axis macro"
-                value={xIndex}
-                onChange={(event) => setXIndex(Number(event.currentTarget.value))}
-              >
-                {MACRO_NAMES.map((name, i) => (
-                  <option key={name} value={i}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="ctrl-axis-pick">
-              <span>Y</span>
-              <select
-                aria-label="Vertical axis macro"
-                value={yIndex}
-                onChange={(event) => setYIndex(Number(event.currentTarget.value))}
-              >
-                {MACRO_NAMES.map((name, i) => (
-                  <option key={name} value={i}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <Chooser label="XY release behavior" size="dense" options={MODE_OPTIONS} value={mode} onChange={setMode} />
+        <div className="ctrl-letting-go">
+          <span>When you let go</span>
+          <Chooser label="When you let go" size="dense" options={MODES} value={mode} onChange={lettingGo.set} />
+          <small>{letGo}</small>
         </div>
       </div>
 
       <div
-        ref={padRef}
         role="application"
         tabIndex={0}
-        aria-label={`XY expression pad: ${formatMacroReadout(xIndex, xVal)}, ${formatMacroReadout(yIndex, yVal)}`}
+        aria-label={`XY pad: ${onPad('x')}, ${onPad('y')}`}
+        aria-describedby={keys}
         className="ctrl-xy-pad"
-        data-dragging={dragging || undefined}
-        data-spring={mode === 'spring' || undefined}
+        data-dragging={isDragging || undefined}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={finishGesture}
-        onPointerCancel={finishGesture}
+        onLostPointerCapture={onLostPointerCapture}
         onKeyDown={onKeyDown}
+        onKeyUp={onKeyUp}
+        onBlur={onKeyUp}
       >
-        {/* Subtle hairline reference grid */}
-        <span className="ctrl-xy-grid-v" style={{ left: '25%' }} aria-hidden="true" />
-        <span className="ctrl-xy-grid-v ctrl-xy-grid-mid" style={{ left: '50%' }} aria-hidden="true" />
-        <span className="ctrl-xy-grid-v" style={{ left: '75%' }} aria-hidden="true" />
-        <span className="ctrl-xy-grid-h" style={{ top: '25%' }} aria-hidden="true" />
-        <span className="ctrl-xy-grid-h ctrl-xy-grid-mid" style={{ top: '50%' }} aria-hidden="true" />
-        <span className="ctrl-xy-grid-h" style={{ top: '75%' }} aria-hidden="true" />
-
-        {/* Neutral anchor ring shown when Spring mode is active */}
-        {mode === 'spring' && (
-          <span
-            className="ctrl-xy-neutral"
-            style={{ left: `${neutral.x * 100}%`, top: `${(1 - neutral.y) * 100}%` }}
-            aria-hidden="true"
-          />
-        )}
-
-        {/* Live ivory crosshair */}
-        <span className="ctrl-xy-cross-v" style={{ left: `${xVal * 100}%` }} aria-hidden="true" />
-        <span className="ctrl-xy-cross-h" style={{ top: `${(1 - yVal) * 100}%` }} aria-hidden="true" />
-
-        {/* Active expression puck with warm lamp */}
-        <span
-          className="ctrl-xy-puck"
-          style={{ left: `${xVal * 100}%`, top: `${(1 - yVal) * 100}%` }}
-          aria-hidden="true"
-        >
-          <Lamp on />
+        {[25, 50, 75].map((at) => (
+          <span key={`v${at}`} className={`ctrl-xy-grid-v ${at === 50 ? 'ctrl-xy-grid-mid' : ''}`} style={{ left: `${at}%` }} />
+        ))}
+        {[25, 50, 75].map((at) => (
+          <span key={`h${at}`} className={`ctrl-xy-grid-h ${at === 50 ? 'ctrl-xy-grid-mid' : ''}`} style={{ top: `${at}%` }} />
+        ))}
+        {own && <span className="ctrl-xy-neutral" style={{ left: `${own.x * 100}%`, top: `${(1 - own.y) * 100}%` }} />}
+        <span className="ctrl-xy-cross-v" data-idle={stops.x ? '' : undefined} style={{ left: `${now.x * 100}%` }} />
+        <span className="ctrl-xy-cross-h" data-idle={stops.y ? '' : undefined} style={{ top: `${(1 - now.y) * 100}%` }} />
+        <span className="ctrl-xy-puck" style={{ left: `${now.x * 100}%`, top: `${(1 - now.y) * 100}%` }}>
+          <Lamp on={!stops.x || !stops.y} />
         </span>
-
-        {/* Edge axis labels and live numeric readout */}
-        <span className="ctrl-xy-label-y" aria-hidden="true">
-          {MACRO_NAMES[yIndex]}
+        <span className="ctrl-xy-label-y" data-idle={stops.y ? '' : undefined} aria-hidden="true">
+          {onPad('y')}
         </span>
-        <span className="ctrl-xy-label-x" aria-hidden="true">
-          {MACRO_NAMES[xIndex]}
-        </span>
-        <span className="ctrl-xy-readout" aria-live="off">
-          {formatMacroReadout(xIndex, xVal)} · {formatMacroReadout(yIndex, yVal)}
+        <span className="ctrl-xy-label-x" data-idle={stops.x ? '' : undefined} aria-hidden="true">
+          {onPad('x')}
         </span>
       </div>
+      <p id={keys} className="ctrl-spoken">
+        The arrow keys move it, and with Shift in smaller steps.{own && " Home goes back to the sound's own values."}
+      </p>
+      {isAdding && <AddKind place="motion" track={track} onClose={() => setAdding(false)} />}
+    </div>
+  );
+}
+
+interface AxisProps {
+  name: 'Horizontal' | 'Vertical';
+  /** The slider that this way moves. */
+  slider: number;
+  onChoose: (slider: number) => void;
+  onAdd: () => void;
+  sound: Patch;
+  usual: Patch | null;
+  track: Track;
+}
+
+/**
+ * Which slider it is, and the one thing that can be done about it: back to the sound's own value, or switch it on. It is the
+ * same button throughout, so whoever pressed it with a key is still there afterwards.
+ */
+function Axis({ name, slider, onChoose, onAdd, sound, usual, track }: AxisProps) {
+  const studio = useStudio();
+  const what = MACRO_NAMES[slider]!;
+  const why = whatStops(sound, slider);
+  const own = usual?.macros[slider];
+  const isChanged = own !== undefined && Math.abs((sound.macros[slider] ?? 0) - own) > SAME;
+  const reset = () => {
+    if (!isChanged) return;
+    haptic(10);
+    studio.dispatch({ type: 'setMacro', track: track.id, index: slider, value: own });
+    studio.dispatch({ type: 'endGesture' });
+  };
+  let deed: ButtonProps = { icon: 'reset', 'aria-disabled': !isChanged, 'aria-label': `Reset ${what}`, onClick: reset, children: 'Reset' };
+  if (why && 'command' in why) {
+    const switchOn = () => {
+      haptic(12);
+      studio.dispatch({ type: 'runRemote', command: why.command });
+    };
+    deed = { 'aria-label': `${what} is off. Switch it on`, onClick: switchOn, children: 'Switch it on' };
+  } else if (why) {
+    deed = { 'aria-haspopup': 'dialog', 'aria-label': `${what} is empty. Add ${why.empty}`, onClick: onAdd, children: `Add ${why.empty}` };
+  }
+  return (
+    <div className="ctrl-axis">
+      <label>
+        <span>{name}</span>
+        <select aria-label={`${name} axis`} value={slider} onChange={(event) => onChoose(Number(event.currentTarget.value))}>
+          {MACRO_NAMES.map((label, value) => (
+            <option key={label} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button {...deed} />
     </div>
   );
 }

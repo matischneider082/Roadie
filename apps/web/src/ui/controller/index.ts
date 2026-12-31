@@ -3,6 +3,7 @@ export { isControllerMode } from '../../core/jam';
 export { ControllerView, type ControllerViewProps } from './ControllerView';
 export {
   buildRecallSlots,
+  chooseAxis,
   clamp01,
   connectionSummary,
   formatAmpRig,
@@ -13,11 +14,14 @@ export {
   pedalSubtitle,
   RECALL_SLOT_COUNT,
   TapTempo,
+  whatStops,
+  whyStopped,
   XY_PRESETS,
   xySpringNeutral,
   xyValuesFromPoint,
   type ConnectionSummary,
   type ControllerSurface,
+  type Knobs,
   type RecallKind,
   type RecallSlot,
   type XYMode,
