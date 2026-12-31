@@ -552,6 +552,24 @@
   line-height: 1.25;
   text-overflow: ellipsis;
 }
+/* Two at the foot of a view, which is 72 px high. */
+.neck-strip .guitar-state span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+/* One line in the row. Where there is no more room at all, the name of a device gives way. */
+.second-row .guitar-state span {
+  white-space: nowrap;
+}
+.second-row > .line-end {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.line-end > .chord {
+  flex: none;
+}
 /* Nothing is wrong, there is only no guitar. */
 .guitar-state:not([data-kind='ok']) span {
   color: var(--quiet);
@@ -1179,16 +1197,8 @@
     gap: 4px;
     margin-right: -4px;
   }
-  .line-end > .button {
+  .line-end > :is(.button, .guitar-state) {
     --pad: 8px;
-  }
-  /* Keep inline controller status on a single clean line in Arrange/Mix at tablet widths. */
-  .second-row .line-end > .guitar-state {
-    max-width: 148px;
-    white-space: nowrap;
-  }
-  .second-row .line-end > .guitar-state span {
-    white-space: nowrap;
   }
   /* Give pointer/mouse users a restrained slim horizontal scrollbar when either bar overflows. */
   @media (hover: hover) and (pointer: fine) {
@@ -1318,7 +1328,7 @@
     gap: 2px;
     margin-right: -4px;
   }
-  .line-end > .button {
+  .line-end > :is(.button, .guitar-state) {
     --pad: 6px;
     gap: 5px;
     font-size: 16px;
@@ -1399,7 +1409,10 @@
   .second-row:has(.layout-button) .line-end > .button[data-here]::after {
     left: var(--pad);
   }
-  .second-row:has(.layout-button) .line-end > .guitar-state {
-    max-width: 150px;
+}
+/* On a tablet every word for what is missing fits. The name of a device may be longer. */
+@media (max-width: 1179px) {
+  .second-row .line-end > .guitar-state {
+    max-width: 160px;
   }
 }

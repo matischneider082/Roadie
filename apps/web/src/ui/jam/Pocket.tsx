@@ -3,7 +3,7 @@ import { useLink, useView } from '../../core/react';
 import { DarkScreen } from '../controller/DarkScreen';
 import { Button, Lamp } from '../controls';
 import { Boundary } from '../frame/Boundary';
-import { guitarStatus } from '../frame/guitarStatus';
+import { guitarStatus, missing } from '../frame/guitarStatus';
 import { Master } from '../frame/Master';
 import { Notice } from '../frame/Notice';
 import { RecordOverlay } from '../frame/RecordOverlay';
@@ -69,13 +69,14 @@ function Midi() {
   const link = useLink();
   const mode = useStatus((status) => (status.modeKnown ? status.mode : 'unknown'));
   const { text, kind } = guitarStatus(link, mode === 'unknown' ? null : mode);
+  const words = missing(link)?.join('') ?? `${text}.`;
   return (
     <Button
       className="pocket-midi"
       picture={<Lamp on={kind === 'ok'} />}
-      aria-label={`${text}. MIDI settings.`}
+      aria-label={`${words} MIDI settings.`}
       aria-haspopup="dialog"
-      title={text}
+      title={words}
       onClick={() => sheet.set('guitar')}
     >
       MIDI

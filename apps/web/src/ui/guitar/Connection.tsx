@@ -12,13 +12,6 @@ import { KeyMeters } from './KeyMeters';
 import { kindOf } from './settings';
 import { PlainMeter, StringMeters } from './StringMeters';
 
-/** Where the word for the state alone would send somebody the wrong way. */
-const STATES: { [reason in NonNullable<MidiLink['reason']>]?: string } = {
-  device: 'No MIDI on iPhone and iPad',
-  unanswered: 'MIDI is not allowed yet',
-  failed: 'MIDI did not start',
-};
-
 /** What came of trying again, when it changed nothing. */
 const STILL: { [state in NonNullable<MidiLink['reason']> | MidiLink['state']]?: string } = {
   blocked: 'Still blocked.',
@@ -108,7 +101,7 @@ function State({ config }: Pick<PartProps, 'config'>) {
     <section className="connection">
       <p className="connection-state" data-kind={kind} ref={state} tabIndex={-1}>
         <Lamp on={kind === 'ok'} />
-        {(link.reason && STATES[link.reason]) ?? text}
+        {text}
       </p>
       {message && <p className="hint">{message}</p>}
       {canAsk && (

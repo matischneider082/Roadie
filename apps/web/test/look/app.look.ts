@@ -2136,7 +2136,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       for (const nothing of ['.tuner-button', '.guitar-button', '.master', '.toggles .button']) expect(await page.has(nothing), nothing).toBe(false);
       await page.key('t');
       expect(await page.evaluate('studio.view.tuner')).toBe(false);
-      expect(await page.text('.guitar-state')).toBe('No guitar on this link. Tap the neck to play.');
+      expect(await page.text('.guitar-state')).toBe('No MIDI on this page. Tap below to play.');
       await showBoard(page);
       expect(await page.text('[data-unit=instrument]')).not.toMatch(/Hear it/);
       await showView(page, 'mix');

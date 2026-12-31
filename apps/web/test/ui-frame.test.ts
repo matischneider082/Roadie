@@ -113,8 +113,8 @@ describe('MIDI controller status', () => {
     expect(guitarStatus(link('connected', { isJamstik: true }), null).text).toBe('MIDI controller is ready');
   });
   it('calls keyboards and other controllers by their name', () => {
-    expect(guitarStatus(link('connected', { name: 'Keystation' }), 'single').text).toBe('Keystation');
-    expect(guitarStatus(link('connected'), null).text).toBe('MIDI controller ready');
+    expect(guitarStatus(link('connected', { name: 'Keystation' }), 'single').text).toBe('Keystation is ready');
+    expect(guitarStatus(link('connected'), null).text).toBe('MIDI controller is ready');
   });
   it('says what to do generically for keyboards and MIDI guitars', () => {
     expect(guitarStatus(link('none'), null)).toEqual({ text: 'Plug in a MIDI controller', kind: 'idle' });

@@ -55,7 +55,7 @@ const HELP = `
     return all.flatMap(({ name, box }, i) => all.slice(i + 1).filter((other) => box.right - other.box.left > 0.5).map((other) => name + ' | ' + other.name));
   };
   // A name that is cut, stands outside of the line, or lies below something else.
-  window.unread = () => touched().filter(({ e }) => !e.matches('.guitar-state')).filter(({ e, box }) => {
+  window.unread = () => touched().filter(({ e, box }) => {
     const label = e.querySelector('.button-label, .person-text, span') ?? e;
     const line = row().getBoundingClientRect();
     const over = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
@@ -96,8 +96,8 @@ describe.skipIf(!browserPath)('the second line', { timeout: 60_000 }, () => {
     await page.until('document.querySelector(".view-main > *")');
     await moveAway();
   };
-  const home = async (size: Size) => {
-    page = await look.home({ size });
+  const home = async (size: Size, query = '') => {
+    page = await look.home({ size, query });
     await page.evaluate(HELP);
     await page.evaluate(`studio.replaceSong({ type: 'newProject', template: 'slowSoul' })`);
     await page.until('studio.view.project.tracks.length === 4');
@@ -182,6 +182,87 @@ describe.skipIf(!browserPath)('the second line', { timeout: 60_000 }, () => {
       if (name !== WINDOWS.at(-1)![0]) await page.close();
     }
   }, 180_000);
+
+  describe('has the state of the instrument', () => {
+    /** Low windows have no neck at the foot of Arrange, so it stands in this line. */
+    const IN_THE_LINE: Size[] = [[800, 700], [1024, 768], [1180, 720], [1366, 768], [1536, 760]];
+    const AT_THE_FOOT: Size[] = [[390, 844], [820, 1180], [1180, 860], [1536, 864]];
+    const state = () => read<{ shown: string; name: string; lines: number; isCut: boolean; place: string; isLit: boolean }>(`(() => {
+      const e = [...document.querySelectorAll('.guitar-state')].filter(isSeen)[0];
+      const words = e.querySelector('span:not(.lamp)');
+      return {
+        shown: words.innerText, name: e.ariaLabel ?? words.innerText, place: e.closest('.second-row') ? 'line' : e.closest('.neck-strip') ? 'foot' : 'elsewhere',
+        lines: Math.round(wordsOf(words).height / parseFloat(getComputedStyle(words).lineHeight)),
+        isCut: words.scrollWidth > words.clientWidth + 1 || words.scrollHeight > words.clientHeight + 3
+          || e.getBoundingClientRect().bottom > e.parentElement.getBoundingClientRect().bottom + 0.5 || e.getBoundingClientRect().top < e.parentElement.getBoundingClientRect().top - 0.5,
+        isLit: !!e.querySelector('.lamp[data-lit]'),
+      };
+    })()`);
+
+    it.each([
+      ['none', 'No MIDI', 'No MIDI controller yet. Plug one in, or tap below. MIDI settings.'],
+      ['busy', 'MIDI is busy', 'MIDI is busy in another program. Close it there. MIDI settings.'],
+      ['denied', 'MIDI is blocked', 'MIDI is blocked by the browser. Allow it. MIDI settings.'],
+    ])('in words that are never cut, wherever it stands: %s', async (query, shown, name) => {
+      await home([1536, 760], `?guitar=${query}`);
+      await show('arrange');
+      for (const [place, sizes] of [['line', IN_THE_LINE], ['foot', AT_THE_FOOT]] as const) {
+        for (const size of sizes) {
+          await page.size(...size);
+          await page.rest();
+          expect(await state(), size.join(' x ')).toMatchObject({ shown, name, place, isCut: false, isLit: false });
+          if (place === 'line') expect((await state()).lines, size.join(' x ')).toBe(1);
+          expect(await read('row() ? row().scrollWidth - row().clientWidth : 0'), size.join(' x ')).toBeLessThanOrEqual(0);
+        }
+      }
+    });
+
+    it('beside the name of a chord, without pushing anything out of the line', async () => {
+      await home([1536, 760], '?guitar=jamstik');
+      await show('arrange');
+      await page.evaluate('guitar.strum([3, 2, 0, 0, 0, 3], 90, 50_000)');
+      await page.until('document.querySelector(".line-end .chord b")?.innerText');
+      for (const size of IN_THE_LINE) {
+        await page.size(...size);
+        await page.rest();
+        expect(await read('overlaps()'), size.join(' x ')).toEqual([]);
+        expect(await read('row().scrollWidth - row().clientWidth'), size.join(' x ')).toBeLessThanOrEqual(0);
+        const now = await state();
+        expect(now, size.join(' x ')).toMatchObject({ isLit: true, lines: 1, place: 'line' });
+        expect(now.shown).toMatch(/^Jamstik MIDI OUT/);
+        // Only a tablet has no room for the whole name.
+        if (size[0] >= 1180) expect(now.isCut, size.join(' x ')).toBe(false);
+      }
+      // The longest name gives way to everything else in the line.
+      const long = 'USB MIDI interface with sixteen channels and a very long name, port 1';
+      for (const size of IN_THE_LINE) {
+        await page.size(...size);
+        await page.rest();
+        await page.evaluate(`document.querySelector('.line-end .guitar-state span:not(.lamp)').textContent = '${long}'`);
+        expect(await read('overlaps()'), size.join(' x ')).toEqual([]);
+        expect((await read<string[]>('unread()')).filter((name) => name !== long), size.join(' x ')).toEqual([]);
+        expect(await read('row().scrollWidth - row().clientWidth'), size.join(' x ')).toBeLessThanOrEqual(0);
+      }
+      // At the foot of a view the name has two lines, and neither of them is cut above or below.
+      for (const size of AT_THE_FOOT) {
+        await page.size(...size);
+        await page.rest();
+        const { lines, place, isLit, inside } = await read<{ lines: number; place: string; isLit: boolean; inside: number }>(`(() => {
+          const e = [...document.querySelectorAll('.guitar-state')].filter(isSeen)[0];
+          const words = e.querySelector('span:not(.lamp)').getBoundingClientRect();
+          const strip = e.closest('.neck-strip')?.getBoundingClientRect();
+          return {
+            lines: Math.round(words.height / parseFloat(getComputedStyle(e.querySelector('span:not(.lamp)')).lineHeight)),
+            place: strip ? 'foot' : 'line', isLit: !!e.querySelector('.lamp[data-lit]'),
+            inside: Math.min(words.top - strip?.top, strip?.bottom - words.bottom),
+          };
+        })()`);
+        expect({ place, isLit }, size.join(' x ')).toEqual({ place: 'foot', isLit: true });
+        expect(lines, size.join(' x ')).toBeLessThanOrEqual(2);
+        expect(inside, size.join(' x ')).toBeGreaterThanOrEqual(4);
+      }
+    });
+  });
 
   it('offers those who only listen neither a tuner nor an instrument', async () => {
     const host = await guest([1366, 768], { rights: 'listen', track: null });

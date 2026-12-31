@@ -269,9 +269,9 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
 
     it('says whether the MIDI controller has been found, and opens its settings', async () => {
       await onPhone(size);
-      // No browser of these tests has one, and it is refused.
+      // No browser of these tests has one, and nobody answers its question.
       const words = await page.evaluate<string>(`document.querySelector('main [aria-label$="MIDI settings."]')?.ariaLabel`);
-      expect(words).toBe('MIDI controller is blocked. MIDI settings.');
+      expect(words).toBe('Allow MIDI to play your own instrument. MIDI settings.');
       expect(await page.evaluate(`isWhole(button(${JSON.stringify(words)}))`)).toBe(true);
       await page.press(words);
       expect(await page.text('[role=dialog] h2')).toBe('MIDI controller');
