@@ -205,8 +205,9 @@ export class Look {
     let ids = 0;
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(data as string) as Message;
-      if (message.id === undefined) for (const listener of this.#listeners) listener(message);
-      else waiting.get(message.id)?.(message);
+      if (message.id === undefined) return this.#listeners.forEach((listener) => listener(message));
+      const answer = waiting.get(message.id);
+      if (typeof answer === 'function') answer(message);
     };
     this.#send = (method, params = {}, sessionId) =>
       new Promise((resolve, reject) => {
