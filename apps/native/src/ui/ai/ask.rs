@@ -1,10 +1,13 @@
-//! The conversation: earlier wishes, the newest answer with its ideas, the way back, and the field for the
-//! next wish.
+//! The conversation: earlier wishes, the newest answer with its ideas, and what can be asked next. At the foot are the
+//! field for the next wish and, above it, the way back to the sound from before.
 
 use super::{
-    parts::{field_id, hint, name_field, paragraph, say, title, trouble, Chips, TALK},
+    parts::{
+        aloud, arrive, asked, field_id, hint, name_field, paragraph, say, say_as, scrolls, title,
+        trouble, wishes, Chips, TALK,
+    },
     seen::{Deed, Seen},
-    words::{help_for, progress, waited_for, Remedy, EXAMPLES, STARTERS},
+    words::{going_on, help_for, progress, waited_for, who_answers, Remedy, EXAMPLES, STARTERS},
     AskPanel,
 };
 use crate::{
@@ -12,16 +15,16 @@ use crate::{
     theme::{self, size},
     ui::{
         widgets::{
-            field, focus_ring, icon_button, line,
-            paint::{self, divider, fade_sides, lamp, side_margin, touched},
-            Button, Icon,
+            among, field, focus_ring, icon_button, line, line_width,
+            paint::{self, divider, lamp, side_margin, touched},
+            Button, Entry, Icon,
         },
         AskPage,
     },
 };
 use eframe::egui::{
-    accesskit::Role, pos2, scroll_area::ScrollBarVisibility, vec2, Align, Align2, Frame, Key,
-    KeyboardShortcut, Margin, Modifiers, Rect, ScrollArea, Sense, TextEdit, Ui, UiBuilder, Vec2,
+    accesskit::Role, pos2, scroll_area::ScrollBarVisibility, vec2, Align2, FontId, Frame, Key,
+    KeyboardShortcut, Margin, Modifiers, Rect, ScrollArea, Sense, TextEdit, Ui, UiBuilder,
     WidgetInfo,
 };
 use rh_ai::{provider::Problem, Turn};
@@ -31,43 +34,60 @@ use std::time::Duration;
 /// Of a wish, in characters.
 const LONGEST: usize = 600;
 
+const WELCOME: &str =
+    "Describe a sound in your own words. It goes straight onto the track you are playing, and the \
+                       one you have now stays one tap away.";
+const CLEARED: &str = "Conversation cleared.";
+const NO_TRACK: &str = "Add a track first, so there is something to put the sound on.";
+
 /// What the lower part of the page needs, from the bottom up.
-struct Layout {
-    talk: Rect,
-    ways: Rect,
+struct Foot {
+    /// The line between the conversation and all this.
     rule: f32,
-    starters: Rect,
+    /// The way back, or what is missing. Often there is neither.
+    above: Rect,
     field: Rect,
     send: Rect,
-    chips: Option<Chips>,
+    /// Between the field and the words in it.
+    air: f32,
 }
 
 impl AskPanel {
-    pub(super) fn ask_page(&mut self, ui: &mut Ui, area: Rect, seen: &Seen, deeds: &mut Vec<Deed>) {
-        let layout = self.layout(ui, area, seen);
+    /// `covered` is how much of the panel lies behind the touch keyboard, below `area`.
+    pub(super) fn ask_page(
+        &mut self,
+        ui: &mut Ui,
+        area: Rect,
+        covered: f32,
+        seen: &Seen,
+        deeds: &mut Vec<Deed>,
+    ) {
+        let foot = self.foot(ui, area, seen);
         let across = area.x_range().shrink(side_margin(ui));
-        divider(ui.painter(), across, layout.rule);
-        self.talk(ui, layout.talk, seen, deeds);
-        if layout.ways.height() > 0.0 {
-            ways(ui, layout.ways, seen, deeds);
+        divider(ui.painter(), across, foot.rule);
+        self.talk(ui, area.with_max_y(foot.rule), seen, deeds);
+        if !seen.has_track {
+            no_track(ui, foot.above, deeds);
+        } else if let (Some(name), false) = (seen.before, seen.is_waiting()) {
+            way_back(ui, foot.above, name, deeds);
         }
-        self.starters(ui, &layout, seen, deeds);
-        self.field(ui, &layout, seen, deeds);
+        self.field(ui, &foot, covered, seen, deeds);
     }
 
-    fn layout(&self, ui: &Ui, area: Rect, seen: &Seen) -> Layout {
+    fn foot(&self, ui: &Ui, area: Rect, seen: &Seen) -> Foot {
         let low = area.height() < 600.0;
-        // Once there are sounds, they need the room more than the starters.
-        let one_row = low || !seen.is_new();
+        let (least, air, below) = if low {
+            (56.0, 14.0, 12.0)
+        } else {
+            (76.0, 12.0, 16.0)
+        };
         let inside = area.shrink2(vec2(side_margin(ui), 0.0));
-        let (above, below) = if low { (10.0, 12.0) } else { (12.0, 16.0) };
         let send_width = 76.0;
         let room = inside.width() - send_width - size::GAP - 28.0;
         let typed = ui
             .painter()
             .layout(self.wish.clone(), theme::text(20.0), theme::IVORY, room);
-        let least = if low { 56.0 } else { 76.0 };
-        let high = (typed.size().y + 24.0).clamp(least, 152.0);
+        let high = (typed.size().y + 2.0 * air).clamp(least, 152.0);
         let bottom = area.bottom() - below;
         let field = Rect::from_min_max(
             pos2(inside.left(), bottom - high),
@@ -77,26 +97,23 @@ impl AskPanel {
             pos2(inside.right() - send_width, field.top()),
             pos2(inside.right(), bottom),
         );
-        let chips = Chips::new(ui, &STARTERS, inside.min, inside.width());
-        let rows = if one_row { size::TOUCH } else { chips.height };
-        let starters = Rect::from_min_max(
-            pos2(area.left(), field.top() - 10.0 - rows),
-            pos2(area.right(), field.top() - 10.0),
+        let (above, line) = if !seen.has_track {
+            (missing(ui, inside.width()).size().y + 60.0, 14.0)
+        } else if seen.before.is_some() && !seen.is_waiting() {
+            (size::TOUCH, 4.0)
+        } else {
+            (0.0, 4.0)
+        };
+        let above = Rect::from_min_max(
+            pos2(inside.left(), field.top() - size::GAP - above),
+            pos2(inside.right(), field.top() - size::GAP),
         );
-        let rule = starters.top() - above;
-        let shown = !seen.is_new() && !seen.is_waiting() && !seen.turns.is_empty();
-        let ways = if shown { size::TOUCH + 10.0 } else { 0.0 };
-        Layout {
-            talk: Rect::from_min_max(area.min, pos2(area.right(), rule - ways)),
-            ways: Rect::from_min_max(
-                pos2(inside.left(), rule - ways),
-                pos2(inside.right(), rule - ways + ways.min(size::TOUCH)),
-            ),
-            rule,
-            starters,
+        Foot {
+            rule: above.top() - line,
+            above,
             field,
             send,
-            chips: (!one_row).then_some(chips),
+            air,
         }
     }
 
@@ -109,71 +126,129 @@ impl AskPanel {
             Designing::Failed { .. } => 2,
             Designing::Idle | Designing::Ready => 0,
         };
-        let news = (seen.turns.len(), stage);
+        let news = (seen.turns.len(), stage, seen.cleared);
+        let has_changed = self.shown != news;
         // The same when the touch keyboard comes or goes, or the window changes.
         let resized = (self.talk_height - area.height()).abs() > 60.0;
-        if self.shown != news || resized {
+        if has_changed || resized {
             (self.shown, self.talk_height, self.reveal) = (news, area.height(), 3);
         }
+        let keys = has_changed && self.had_keys && !self.wants_cursor;
         let current = match stage {
             0 => seen.turns.len().checked_sub(1),
             _ => None,
         };
-        let mut part = ui.new_child(UiBuilder::new().max_rect(area).id_salt("talk"));
-        ScrollArea::vertical()
-            .id_salt("talk")
-            .auto_shrink(false)
-            .show(&mut part, |ui| {
-                Frame::new()
-                    .inner_margin(Margin {
-                        left: side_margin(ui) as i8,
-                        right: side_margin(ui) as i8,
-                        top: 6,
-                        bottom: 14,
-                    })
-                    .show(ui, |ui| {
-                        ui.spacing_mut().item_spacing.y = 0.0;
-                        ui.set_width(area.width() - 2.0 * side_margin(ui));
-                        if !seen.has_track {
-                            hint(
-                                ui,
-                                "Add a track first, so there is something to put the sound on.",
-                            );
-                            ui.add_space(18.0);
-                        }
-                        if seen.is_new() {
-                            return welcome(ui, seen, self.ideas, deeds);
-                        }
-                        for (i, turn) in seen.turns.iter().enumerate() {
-                            if Some(i) != current {
-                                earlier(ui, i, turn, seen, deeds);
-                            }
-                        }
-                        let top = ui.cursor().min;
-                        match seen.state {
-                            Designing::Thinking { wish, since, busy } => {
-                                waiting(ui, seen, wish, since.elapsed(), *busy, deeds)
-                            }
-                            Designing::Failed { wish, problem } => {
-                                self.failure(ui, seen, wish, problem, deeds)
-                            }
-                            Designing::Idle | Designing::Ready => {
-                                if let Some(i) = current {
-                                    answer(ui, i, &seen.turns[i], seen, deeds);
-                                }
-                            }
-                        }
-                        if self.reveal > 0 {
-                            // More than once, as egui may throw a frame away and draw it again.
-                            self.reveal -= 1;
-                            ui.scroll_to_rect(
-                                Rect::from_min_size(top, Vec2::ZERO),
-                                Some(Align::Min),
-                            );
-                            ui.ctx().request_repaint();
-                        }
-                    });
-            });
+        scrolls(ui, area, "talk", [6, 14], |ui| {
+            for (i, turn) in seen.turns.iter().enumerate() {
+                if Some(i) != current {
+                    earlier(ui, i, turn, seen, deeds);
+                }
+            }
+            let ((), has_keys) = among(ui, |ui| self.newest(ui, current, seen, keys, deeds));
+            self.had_keys = has_keys.is_some();
+        });
+    }
+
+    /// What came last: a welcome, a wish on its way, an answer, or what went wrong.
+    fn newest(
+        &mut self,
+        ui: &mut Ui,
+        current: Option<usize>,
+        seen: &Seen,
+        keys: bool,
+        deeds: &mut Vec<Deed>,
+    ) {
+        let mut arrives = |ui: &mut Ui, wish: &str| {
+            let first = asked(ui, wish);
+            arrive(ui, first, wish, &mut self.reveal, keys);
+        };
+        match (seen.state, current) {
+            (Designing::Thinking { wish, since, busy }, _) => {
+                arrives(ui, wish);
+                waiting(ui, seen, since.elapsed(), *busy, deeds);
+            }
+            (Designing::Failed { wish, problem }, _) => {
+                arrives(ui, wish);
+                self.failure(ui, seen, wish, problem, deeds);
+            }
+            (_, Some(i)) => {
+                arrives(ui, &seen.turns[i].wish);
+                self.answer(ui, i, &seen.turns[i], seen, deeds);
+            }
+            (_, None) => self.welcome(ui, seen, keys, deeds),
+        }
+    }
+
+    /// Before the first wish, and after starting over.
+    fn welcome(&mut self, ui: &mut Ui, seen: &Seen, keys: bool, deeds: &mut Vec<Deed>) {
+        let (large, ink) = (theme::text(TALK), theme::IVORY);
+        if seen.cleared {
+            let first = say_as(ui, Role::Status, CLEARED, large.clone(), ink);
+            arrive(ui, first, CLEARED, &mut self.reveal, keys);
+            let button = Button::new("Bring it back").icon(Icon::Undo);
+            if button.icon_size(20.0).under(ui).clicked() {
+                deeds.push(Deed::BringBack);
+            }
+            ui.add_space(size::GAP);
+        }
+        let first = say(ui, WELCOME, large, ink);
+        if !seen.cleared {
+            arrive(ui, first, WELCOME, &mut self.reveal, keys);
+        }
+        ui.add_space(size::GAP);
+        who(ui, seen, deeds);
+        if !seen.has_track {
+            return;
+        }
+        ui.add_space(14.0);
+        title(ui, "For example");
+        self.quick(ui, &EXAMPLES, theme::text(TALK), seen, deeds);
+        ui.add_space(14.0);
+        title(ui, "Or change the sound you have");
+        self.quick(ui, &STARTERS, theme::label(size::LABEL), seen, deeds);
+    }
+
+    /// Wishes that one tap sends.
+    fn quick(&self, ui: &mut Ui, words: &[&str], font: FontId, seen: &Seen, deeds: &mut Vec<Deed>) {
+        if let Some(i) = wishes(ui, words, font, seen.can_ask()) {
+            deeds.push(Deed::Ask(words[i].into(), self.ideas));
+        }
+    }
+
+    /// The sounds come first, because they are what one came for. What is said about them stands below.
+    fn answer(&self, ui: &mut Ui, i: usize, turn: &Turn, seen: &Seen, deeds: &mut Vec<Deed>) {
+        ui.add_space(4.0);
+        for (n, sound) in turn.reply.sounds.iter().enumerate() {
+            if n > 0 {
+                ui.add_space(size::GAP);
+            }
+            idea(ui, (i, n), sound, seen, deeds);
+        }
+        if seen.trying.is_none() {
+            ui.add_space(6.0);
+            let several = turn.reply.sounds.len() > 1;
+            hint(
+                ui,
+                if several {
+                    "Tap one to put it on your track."
+                } else {
+                    "Tap it to put it on your track."
+                },
+            );
+        }
+        ui.add_space(14.0);
+        let (said, large) = (&turn.reply.say, theme::text(TALK));
+        say_as(ui, Role::Status, said, large, theme::IVORY);
+        if seen.has_track {
+            ui.add_space(18.0);
+            title(ui, "Go on from here");
+            self.quick(ui, &STARTERS, theme::label(size::LABEL), seen, deeds);
+        }
+        ui.add_space(14.0);
+        who(ui, seen, deeds);
+        if Button::new("Start over").under(ui).clicked() {
+            deeds.push(Deed::StartOver);
+        }
     }
 
     fn failure(
@@ -184,7 +259,6 @@ impl AskPanel {
         problem: &Problem,
         deeds: &mut Vec<Deed>,
     ) {
-        asked(ui, wish);
         ui.add_space(8.0);
         trouble(ui, &problem.say);
         ui.add_space(16.0);
@@ -193,15 +267,23 @@ impl AskPanel {
             if Button::new(label).answer().show(ui).clicked() {
                 self.remedy(remedy, seen, wish, problem, deeds);
             }
-            if !problem.detail.is_empty() {
-                let button = Button::new("Details").ink(theme::QUIET);
-                if button.show(ui).clicked() {
-                    self.details = !self.details;
-                }
+            // The page is somewhere else, and nobody here can know when things are put right there.
+            if remedy == Remedy::Link && Button::new("Try again").show(ui).clicked() {
+                self.remedy(Remedy::Again, seen, wish, problem, deeds);
+            }
+        });
+        ui.add_space(size::GAP);
+        ui.horizontal(|ui| {
+            if Button::new("Ask another service").under(ui).clicked() {
+                self.keep_wish(wish);
+                deeds.push(Deed::Go(AskPage::Services));
+            }
+            if !problem.detail.is_empty() && Button::new("Details").show(ui).clicked() {
+                self.details = !self.details;
             }
         });
         if self.details && !problem.detail.is_empty() {
-            ui.add_space(8.0);
+            ui.add_space(size::GAP);
             hint(ui, &problem.detail);
         }
     }
@@ -224,11 +306,9 @@ impl AskPanel {
                 self.wish = wish.into();
                 self.wants_cursor = true;
             }
+            // It is waiting in the field when the player comes back.
             Remedy::Service | Remedy::Models => {
-                // It is waiting in the field when the player comes back.
-                if self.wish.is_empty() {
-                    self.wish = wish.into();
-                }
+                self.keep_wish(wish);
                 // Without a key there are no models to look at.
                 let can_list = seen.has_key || !seen.who.needs_key || seen.uses_sign_in;
                 deeds.push(Deed::Go(if remedy == Remedy::Models && can_list {
@@ -237,71 +317,33 @@ impl AskPanel {
                     AskPage::Service
                 }));
             }
-            Remedy::Link => deeds.push(Deed::Page(problem.link.clone())),
+            Remedy::Link => {
+                self.keep_wish(wish);
+                deeds.push(Deed::Page(problem.link.clone()));
+            }
         }
     }
 
     // ------------------------------------------------------------ the next wish
 
-    fn starters(&self, ui: &mut Ui, layout: &Layout, seen: &Seen, deeds: &mut Vec<Deed>) {
-        let mut tapped = None;
-        let enabled = seen.can_ask();
-        match &layout.chips {
-            Some(chips) => {
-                let down = layout.starters.top() - chips.places[0].top();
-                for (words, place) in STARTERS.iter().zip(&chips.places) {
-                    let button = Button::new(words).enabled(enabled);
-                    if button.at(ui, place.translate(vec2(0.0, down))).clicked() {
-                        tapped = Some(words);
-                    }
-                }
-            }
-            None => {
-                // One row to push along.
-                let mut part = ui.new_child(
-                    UiBuilder::new()
-                        .max_rect(layout.starters)
-                        .id_salt("starters"),
-                );
-                part.set_clip_rect(layout.starters);
-                let out = ScrollArea::horizontal()
-                    .id_salt("starters")
-                    .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
-                    .auto_shrink(false)
-                    .show(&mut part, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.add_space(side_margin(ui) - Button::AIR);
-                            for words in &STARTERS {
-                                if Button::new(words).enabled(enabled).show(ui).clicked() {
-                                    tapped = Some(words);
-                                }
-                            }
-                            ui.add_space(side_margin(ui));
-                        });
-                    });
-                let before = out.state.clamped_offset().x;
-                let after = out.content_size.x - before - out.inner_rect.width();
-                // Up to the hairline at the edge of the panel, which stays.
-                let row = layout.starters.with_min_x(layout.starters.left() + 1.0);
-                fade_sides(ui.painter(), row, [before, after]);
-            }
-        }
-        if let Some(words) = tapped {
-            deeds.push(Deed::Ask((*words).into(), self.ideas));
-        }
-    }
-
     /// Enter sends. A plain field, so that Windows can write down what is said.
-    fn field(&mut self, ui: &mut Ui, layout: &Layout, seen: &Seen, deeds: &mut Vec<Deed>) {
+    fn field(
+        &mut self,
+        ui: &mut Ui,
+        foot: &Foot,
+        covered: f32,
+        seen: &Seen,
+        deeds: &mut Vec<Deed>,
+    ) {
         let id = field_id("wish");
-        let rect = layout.field;
+        let rect = foot.field;
         if std::mem::take(&mut self.wants_cursor) {
             ui.memory_mut(|m| m.request_focus(id));
         }
         let typing = ui.memory(|m| m.has_focus(id));
         field(ui, rect, typing);
         let enter = typing && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
-        let inside = rect.shrink2(vec2(14.0, 10.0));
+        let inside = rect.shrink2(vec2(14.0, foot.air));
         // The whole surface takes a tap, not only the lines that have text.
         if ui
             .interact(rect, id.with("surface"), Sense::CLICK)
@@ -316,6 +358,8 @@ impl AskPanel {
             .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
             .auto_shrink(false)
             .show(&mut part, |ui| {
+                // No higher than its lines, or it would move up and down in its field.
+                ui.spacing_mut().interact_size.y = 0.0;
                 let edit = TextEdit::multiline(&mut self.wish)
                     .id(id)
                     .font(theme::text(20.0))
@@ -328,7 +372,7 @@ impl AskPanel {
                     .char_limit(LONGEST)
                     .frame(Frame::NONE)
                     .margin(Margin::ZERO)
-                    .desired_rows(if rect.height() < 70.0 { 1 } else { 2 })
+                    .desired_rows(1)
                     .desired_width(inside.width())
                     .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter));
                 ui.add(edit);
@@ -336,60 +380,33 @@ impl AskPanel {
         name_field(ui, id, "Your wish");
         let can_send = seen.can_ask() && !self.wish.trim().is_empty();
         let send = Button::new("Ask").enabled(can_send);
-        let send = if can_send {
+        // Under a message the button that helps is the answer.
+        let send = if can_send && !matches!(seen.state, Designing::Failed { .. }) {
             send.answer()
         } else {
             send.second()
         };
-        let tapped = send.at(ui, layout.send).clicked();
+        let tapped = send.at(ui, foot.send).clicked();
         if can_send && (tapped || enter) {
             let wish = std::mem::take(&mut self.wish);
             deeds.push(Deed::Ask(wish.trim().into(), self.ideas));
-            // The touch keyboard goes away, and Space plays again.
-            ui.memory_mut(|m| m.surrender_focus(id));
+            self.typing.sent(ui, id, covered);
         }
     }
 }
 
-/// Before the first wish.
-fn welcome(ui: &mut Ui, seen: &Seen, ideas: u8, deeds: &mut Vec<Deed>) {
-    say(
-        ui,
-        "Describe a sound in your own words. It goes straight onto the track you are playing, and the one you \
-         have now stays one tap away.",
-        theme::text(TALK),
-        theme::IVORY,
-    );
-    ui.add_space(22.0);
-    title(ui, "For example");
-    for wish in EXAMPLES {
-        ui.add_space(size::GAP);
-        let width = ui.available_width();
-        let ink = if seen.can_ask() {
-            theme::CHOICE
-        } else {
-            theme::ENGRAVED
-        };
-        let text = paragraph(ui, wish, theme::text(19.0), ink, width);
-        let (_, rect) = ui.allocate_space(vec2(width, (text.size().y + 18.0).max(size::TOUCH)));
-        let response = ui.interact(rect, ui.unique_id().with(wish), Sense::click());
-        response.widget_info(|| WidgetInfo::labeled(Role::Button, seen.can_ask(), wish));
-        let around = rect.expand2(vec2(14.0, 0.0));
-        touched(ui, around, &response);
-        if response.has_focus() {
-            focus_ring(ui, around);
-        }
-        let at = pos2(rect.left(), rect.center().y - text.size().y / 2.0);
-        ui.painter().galley(at, text, ink);
-        if response.clicked() && seen.can_ask() {
-            deeds.push(Deed::Ask(wish.into(), ideas));
-        }
+/// Who gets the wish, and what else, said where it is typed. Leads to the page about them.
+fn who(ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
+    let (name, gets) = who_answers(seen.who, seen.subscription.map(|s| s.provider));
+    let answers = format!("{name} answers");
+    let says = format!("{answers}. Change that");
+    let entry = Entry::leads(&answers).about(&gets).says(&says);
+    if entry.show(ui).clicked() {
+        deeds.push(Deed::Go(match seen.subscription {
+            Some(_) => AskPage::SignIn,
+            None => AskPage::Service,
+        }));
     }
-}
-
-/// What the player had asked for.
-fn asked(ui: &mut Ui, wish: &str) {
-    hint(ui, wish);
 }
 
 /// A wish from before and what came of it, small. The sounds can still be tried.
@@ -427,31 +444,6 @@ fn earlier(ui: &mut Ui, i: usize, turn: &Turn, seen: &Seen, deeds: &mut Vec<Deed
     ui.add_space(14.0);
 }
 
-fn answer(ui: &mut Ui, i: usize, turn: &Turn, seen: &Seen, deeds: &mut Vec<Deed>) {
-    asked(ui, &turn.wish);
-    ui.add_space(4.0);
-    say(ui, &turn.reply.say, theme::text(TALK), theme::IVORY);
-    ui.add_space(14.0);
-    for (n, sound) in turn.reply.sounds.iter().enumerate() {
-        if n > 0 {
-            ui.add_space(size::GAP);
-        }
-        idea(ui, (i, n), sound, seen, deeds);
-        rig_strip(ui, sound);
-    }
-    if seen.trying.is_none() {
-        ui.add_space(10.0);
-        hint(
-            ui,
-            if turn.reply.sounds.len() > 1 {
-                "Tap one to put it on your track."
-            } else {
-                "Tap it to put it on your track."
-            },
-        );
-    }
-}
-
 /// One sound of an answer. A tap puts it on the track; the one that is there has the lamp.
 fn idea(ui: &mut Ui, at: (usize, usize), sound: &Patch, seen: &Seen, deeds: &mut Vec<Deed>) {
     let on = seen.trying == Some(at);
@@ -459,21 +451,23 @@ fn idea(ui: &mut Ui, at: (usize, usize), sound: &Patch, seen: &Seen, deeds: &mut
     let called = seen.name_of(at.0, at.1, &sound.name);
     let width = ui.available_width();
     let keep_width = if kept { 88.0 } else { 68.0 };
-    let room = width - 8.0 - size::TOUCH - keep_width + 10.0;
+    let beside = width - 8.0 - size::TOUCH - keep_width + 10.0;
     let (font, ink) = if on {
         (theme::medium(22.0), theme::IVORY)
     } else {
         (theme::text(22.0), theme::CHOICE)
     };
+    // A long name has the whole width, and the buttons stand below it.
+    let is_long = line_width(ui.painter(), called, &font) > beside;
+    let room = if is_long { width } else { beside };
     let name = paragraph(ui, called, font, ink, room);
-    let blurb = paragraph(
-        ui,
-        &sound.blurb,
-        theme::text(size::SMALL),
-        theme::QUIET,
-        room,
-    );
-    let text = name.size().y + blurb.size().y;
+    let small = theme::text(size::SMALL);
+    let blurb = paragraph(ui, &sound.blurb, small, theme::QUIET, beside);
+    let (first, mut second) = (name.size().y, blurb.size().y);
+    if is_long {
+        second = second.max(size::TOUCH);
+    }
+    let text = first + second;
     let (_, rect) = ui.allocate_space(vec2(width, (text + 22.0).max(84.0)));
     let tile = ui.interact(rect, ui.unique_id().with(("idea", at)), Sense::click());
     tile.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, called));
@@ -485,15 +479,19 @@ fn idea(ui: &mut Ui, at: (usize, usize), sound: &Patch, seen: &Seen, deeds: &mut
     }
     let left = rect.left();
     let top = rect.center().y - text / 2.0;
-    let below = top + name.size().y;
+    let below = top + first;
     if on {
-        let first = top + name.rows.first().map_or(28.0, |r| r.height()) / 2.0;
-        lamp(painter, pos2(left - 14.0, first), true, 1.0);
+        let line = top + name.rows.first().map_or(28.0, |r| r.height()) / 2.0;
+        lamp(painter, pos2(left - 14.0, line), true, 1.0);
     }
     painter.galley(pos2(left, top), name, ink);
     painter.galley(pos2(left, below), blurb, theme::QUIET);
 
-    let y = rect.center().y;
+    let y = if is_long {
+        below + second / 2.0
+    } else {
+        rect.center().y
+    };
     let keep = Rect::from_center_size(
         pos2(rect.right() + 14.0 - keep_width / 2.0, y),
         vec2(keep_width, size::TOUCH),
@@ -539,24 +537,20 @@ fn idea(ui: &mut Ui, at: (usize, usize), sound: &Patch, seen: &Seen, deeds: &mut
     }
 }
 
-fn waiting(
-    ui: &mut Ui,
-    seen: &Seen,
-    wish: &str,
-    time: Duration,
-    busy: bool,
-    deeds: &mut Vec<Deed>,
-) {
-    asked(ui, wish);
+fn waiting(ui: &mut Ui, seen: &Seen, time: Duration, busy: bool, deeds: &mut Vec<Deed>) {
     ui.add_space(4.0);
     let width = ui.available_width();
     let waited = waited_for(time);
     let font = theme::label(20.0);
     let taken = if waited.is_empty() { 0.0 } else { 90.0 };
-    let words = progress(seen.who, busy);
+    let words = match seen.subscription {
+        Some(account) => going_on(account.provider.name(), busy),
+        None => progress(seen.who, busy),
+    };
     let galley = paragraph(ui, &words, theme::medium(22.0), theme::IVORY, width - taken);
     let (_, rect) = ui.allocate_space(vec2(width, galley.size().y));
     ui.painter().galley(rect.min, galley, theme::IVORY);
+    aloud(ui, rect, "progress", Role::Status, &words);
     theme::tabular(
         ui.painter(),
         pos2(rect.right(), rect.top() + 15.0),
@@ -590,61 +584,33 @@ fn progress_line(ui: &mut Ui) {
     }
 }
 
-/// The sound from before, always one tap away, and a fresh start.
-fn ways(ui: &Ui, rect: Rect, seen: &Seen, deeds: &mut Vec<Deed>) {
-    let over = Button::new("Start over").ink(theme::QUIET);
-    // Without a surface, its words end where everything else ends.
-    let end = rect.right() + Button::AIR;
-    let corner = pos2(end - over.size(ui).x, rect.top());
-    let place = Rect::from_min_max(corner, pos2(end, rect.bottom()));
-    if over.at(ui, place).clicked() {
-        deeds.push(Deed::StartOver);
-    }
-    if let Some(name) = seen.before {
-        let label = format!("Back to {name}");
-        let back = Button::new(&label).icon(Icon::Undo).icon_size(20.0);
-        let start = rect.left() - Button::AIR;
-        let wide = back.size(ui).x.min(place.left() - start - size::GAP);
-        let place = Rect::from_min_size(pos2(start, rect.top()), vec2(wide, rect.height()));
-        if back.at(ui, place).clicked() {
-            deeds.push(Deed::Back);
-        }
+/// The sound from before, always one tap away.
+fn way_back(ui: &Ui, rect: Rect, name: &str, deeds: &mut Vec<Deed>) {
+    let label = format!("Back to {name}");
+    let back = Button::new(&label).icon(Icon::Undo).icon_size(20.0);
+    // Without a surface, its words begin and end where everything else does.
+    let around = rect.expand2(vec2(Button::AIR, 0.0));
+    let wide = back.size(ui).x.min(around.width());
+    let place = Rect::from_min_size(around.min, vec2(wide, rect.height()));
+    if back.at(ui, place).clicked() {
+        deeds.push(Deed::Back);
     }
 }
 
-/// Compact hardware summary line showing the amp head, cabinet, and active pedals under a designed sound.
-fn rig_strip(ui: &mut Ui, sound: &Patch) {
-    let mut parts = Vec::new();
-    if sound.shape.amp != rh_model::AmpKind::None && !sound.bypass.amp {
-        parts.push(format!("{:?} amp", sound.shape.amp));
-    }
-    if sound.shape.cab != rh_model::CabKind::Matched && !sound.bypass.amp {
-        parts.push(format!("{:?}", sound.shape.cab));
-    }
-    if sound.dirt.kind != rh_model::DirtKind::None && !sound.bypass.dirt {
-        parts.push(format!("{:?}", sound.dirt.kind));
-    }
-    if sound.motion != rh_model::MotionKind::None && sound.macros[2] > 0.01 && !sound.bypass.motion
-    {
-        parts.push(format!("{:?}", sound.motion));
-    }
-    if sound.macros[4] > 0.01 && !sound.bypass.echo {
-        parts.push(format!("{:?} echo", sound.shape.echo_kind));
-    }
-    if (sound.macros[3] > 0.01 || sound.shape.room > 0.01) && !sound.bypass.space {
-        parts.push(format!("{:?} space", sound.shape.space_kind));
-    }
-    if !parts.is_empty() {
-        let summary = parts.join(" · ");
-        line(
-            ui.painter(),
-            ui.cursor().min,
-            Align2::LEFT_TOP,
-            &summary,
-            &theme::text(size::SMALL),
-            theme::QUIET,
-            ui.available_width(),
-        );
-        ui.add_space(18.0);
+fn missing(ui: &Ui, width: f32) -> std::sync::Arc<eframe::egui::Galley> {
+    paragraph(ui, NO_TRACK, theme::text(TALK), theme::IVORY, width)
+}
+
+/// Why nothing can be asked, and the way out.
+fn no_track(ui: &Ui, rect: Rect, deeds: &mut Vec<Deed>) {
+    let text = missing(ui, rect.width());
+    let said = Rect::from_min_size(rect.min, text.size());
+    ui.painter().galley(rect.min, text, theme::IVORY);
+    aloud(ui, said, "no track", Role::Label, NO_TRACK);
+    let button = Button::new("Add a track").icon(Icon::Plus).second();
+    let corner = pos2(rect.left(), said.bottom() + size::GAP);
+    let place = Rect::from_min_size(corner, button.size(ui));
+    if button.at(ui, place).clicked() {
+        deeds.push(Deed::AddTrack);
     }
 }

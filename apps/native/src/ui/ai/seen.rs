@@ -4,9 +4,11 @@
 //! a language model, and nothing is drawn from a studio that has already moved on.
 
 use crate::{
+    files::AgentPlacement,
     host::{
         llm::BridgeSnapshot,
         signin::{AccountStatus, SignInFlow, SubscriptionChoice, SubscriptionProvider},
+        system::KEEPS_KEYS,
     },
     studio::{
         ai::{about, Designing, Lookup},
@@ -23,6 +25,8 @@ use std::{path::PathBuf, time::Duration};
 pub struct Seen<'a> {
     pub state: &'a Designing,
     pub turns: &'a [Turn],
+    /// The player has just started over. The conversation can still be brought back.
+    pub cleared: bool,
     /// The idea on the track: turn and number.
     pub trying: Option<(usize, usize)>,
     pub before: Option<&'a str>,
@@ -38,6 +42,8 @@ pub struct Seen<'a> {
     /// There is a track to put a sound on.
     pub has_track: bool,
     pub has_key: bool,
+    /// One sentence about where this computer keeps a key.
+    pub keeps_keys: &'static str,
     /// Whether this computer is signed in to Claude; `None` until known.
     pub signed_in: Option<bool>,
     pub uses_sign_in: bool,
@@ -56,10 +62,37 @@ pub struct Seen<'a> {
 pub struct Apps<'a> {
     pub allowed: bool,
     pub failed: Option<&'a str>,
-    /// Name, and how long it has been connected.
-    pub visitors: Vec<(&'a str, Duration)>,
-    /// The latest change, and how long ago it was.
-    pub last: Option<(&'a str, Duration)>,
+    /// Name, and how long it has been connected; `None` when the player has sent it away.
+    pub here: Vec<(&'a str, Option<Duration>)>,
+    /// What they changed, the latest first: that one, and others that can still be taken back.
+    pub changes: Vec<Change<'a>>,
+}
+
+/// Something an AI app has changed.
+pub struct Change<'a> {
+    pub text: &'a str,
+    pub ago: Duration,
+    /// Its place among the deeds of AI apps, while it can be taken back.
+    pub back: Option<usize>,
+}
+
+impl<'a> Apps<'a> {
+    /// The others come up when these have been dealt with.
+    const MOST_CHANGES: usize = 5;
+
+    fn changes(studio: &'a Studio) -> Vec<Change<'a>> {
+        let deeds = studio.agents().deeds().iter().enumerate().rev();
+        let changes = deeds.map(|(place, deed)| Change {
+            text: &deed.text,
+            ago: deed.at.elapsed(),
+            back: studio.can_take_back(deed).then_some(place),
+        });
+        let mut latest = true;
+        changes
+            .filter(|c| std::mem::take(&mut latest) || c.back.is_some())
+            .take(Self::MOST_CHANGES)
+            .collect()
+    }
 }
 
 impl Seen<'_> {
@@ -82,11 +115,6 @@ impl Seen<'_> {
     pub fn can_ask(&self) -> bool {
         self.has_track && !self.is_waiting()
     }
-
-    /// Nobody has asked for anything yet.
-    pub fn is_new(&self) -> bool {
-        self.turns.is_empty() && matches!(self.state, Designing::Idle | Designing::Ready)
-    }
 }
 
 /// The state of a picture. Everything is empty at first.
@@ -94,12 +122,15 @@ impl Seen<'_> {
 pub struct Staged {
     pub state: Designing,
     pub turns: Vec<Turn>,
+    pub cleared: bool,
     pub trying: Option<(usize, usize)>,
     pub before: Option<String>,
     pub kept: Vec<(usize, usize)>,
     pub phrase: bool,
     /// What stands in the field.
     pub typed: String,
+    /// What Roadie was asked last.
+    pub asked: String,
     pub service: Option<Service>,
     pub ready: bool,
     pub no_track: bool,
@@ -107,18 +138,26 @@ pub struct Staged {
     pub signed_in: Option<bool>,
     pub uses_sign_in: bool,
     pub test: Lookup<String>,
+    /// The page asks whether the key shall be forgotten.
+    pub forgetting: bool,
     pub models: Lookup<Vec<ModelInfo>>,
+    /// The ways to an answer that few people need are shown too.
+    pub more_ways: bool,
     pub allowed: bool,
     pub failed: Option<String>,
-    pub visitors: Vec<(String, Duration)>,
-    pub last: Option<(String, Duration)>,
+    pub here: Vec<(String, Option<Duration>)>,
+    /// What AI apps changed, how long ago, and whether it can be taken back.
+    pub changes: Vec<(String, Duration, bool)>,
+    /// How connecting an AI app automatically went.
+    pub connected: Option<bool>,
 }
 
-/// Look at the studio, or at the made-up state of a picture.
+/// Look at the studio, or at the made-up state of a picture. `cleared`: as if there were no conversation.
 pub fn look<R>(
     studio: &mut Studio,
     staged: Option<&Staged>,
     renamed: &[((usize, usize), String)],
+    cleared: bool,
     show: impl FnOnce(&Seen, &Studio) -> R,
 ) -> R {
     if let Some(s) = staged {
@@ -131,6 +170,7 @@ pub fn look<R>(
         let seen = Seen {
             state: &s.state,
             turns: &s.turns,
+            cleared: s.cleared,
             trying: s.trying,
             before: s.before.as_deref(),
             kept: &kept,
@@ -141,6 +181,7 @@ pub fn look<R>(
             ready: s.ready,
             has_track: !s.no_track,
             has_key: s.has_key,
+            keeps_keys: KEEPS_KEYS,
             signed_in: s.signed_in,
             uses_sign_in: s.uses_sign_in,
             test: &s.test,
@@ -154,8 +195,14 @@ pub fn look<R>(
             apps: Apps {
                 allowed: s.allowed,
                 failed: s.failed.as_deref(),
-                visitors: s.visitors.iter().map(|(n, t)| (n.as_str(), *t)).collect(),
-                last: s.last.as_ref().map(|(text, t)| (text.as_str(), *t)),
+                here: s.here.iter().map(|(n, t)| (n.as_str(), *t)).collect(),
+                changes: (s.changes.iter().enumerate())
+                    .map(|(place, (text, ago, back))| Change {
+                        text,
+                        ago: *ago,
+                        back: back.then_some(place),
+                    })
+                    .collect(),
             },
         };
         return show(&seen, studio);
@@ -170,11 +217,15 @@ pub fn look<R>(
     let studio = &*studio;
     let (ai, agents) = (studio.ai(), studio.agents());
     let kept = |turn, idea| ai.is_kept(turn, idea);
-    let visitors = agents.visitors().iter();
+    let (state, turns, trying) = match cleared {
+        true => (&Designing::Idle, &[][..], None),
+        false => (ai.state(), ai.turns(), ai.trying()),
+    };
     let seen = Seen {
-        state: ai.state(),
-        turns: ai.turns(),
-        trying: ai.trying(),
+        state,
+        turns,
+        cleared,
+        trying,
         before: ai.before(),
         kept: &kept,
         renamed,
@@ -184,6 +235,7 @@ pub fn look<R>(
         ready,
         has_track: studio.view().armed.is_some(),
         has_key,
+        keeps_keys: studio.ai_keys_are_kept(),
         signed_in: ai.signed_in(),
         uses_sign_in,
         test: ai.test(),
@@ -200,12 +252,8 @@ pub fn look<R>(
                 crate::studio::agents::LinkState::Failed(why) => Some(why),
                 _ => None,
             },
-            visitors: visitors
-                .map(|v| (v.name.as_str(), v.since.elapsed()))
-                .collect(),
-            last: agents
-                .last_deed()
-                .map(|d| (d.text.as_str(), d.at.elapsed())),
+            here: agents.here(),
+            changes: Apps::changes(studio),
         },
     };
     show(&seen, studio)
@@ -216,6 +264,10 @@ pub fn look<R>(
 pub enum Deed {
     Go(AskPage),
     Close,
+    /// Let the panel stand here from now on.
+    Place(AgentPlacement),
+    /// Go to Sound design, with words for its field if there are any.
+    Design(Option<String>),
     /// Send this wish for so many ideas.
     Ask(String, u8),
     Cancel,
@@ -226,7 +278,10 @@ pub enum Deed {
     Hush,
     Keep(usize, usize),
     Back,
+    /// Something to put the sound on.
+    AddTrack,
     StartOver,
+    BringBack,
     Choose(Provider),
     LookForSignIn,
     Model(String),
@@ -236,6 +291,11 @@ pub enum Deed {
     Test,
     LookForModels,
     Allow(bool),
+    /// The AI app of this name.
+    SendAway(String),
+    LetInAgain(String),
+    /// What an AI app has changed: its place among their deeds.
+    TakeBack(usize),
     RefreshAccounts,
     StartSubSignIn(SubscriptionProvider),
     CancelSubSignIn(SubscriptionProvider),

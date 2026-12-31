@@ -1,7 +1,8 @@
 //! Fingers and keys on the panel, with a pretend service on this computer that answers with real sounds.
 
-use super::{parts::field_id, Staged, STATES};
+use super::{parts::field_id, player_tests::reach, service_tests::tap, Staged, STATES};
 use crate::ui::{
+    practice::player_tests::turn,
     tests::Stage,
     typing::pretend as desk,
     {AskPage, OpenSheet, View},
@@ -21,12 +22,12 @@ use std::{
 };
 
 /// Speaks the OpenAI chat format, has two models, and answers each wish when told to.
-struct Pretender {
+pub(super) struct Pretender {
     address: String,
     /// Let one wish be answered with these sounds.
-    answer: mpsc::Sender<Vec<Patch>>,
+    pub(super) answer: mpsc::Sender<Vec<Patch>>,
     /// The body of every wish.
-    wishes: mpsc::Receiver<String>,
+    pub(super) wishes: mpsc::Receiver<String>,
 }
 
 fn service() -> Pretender {
@@ -64,7 +65,7 @@ fn service() -> Pretender {
 }
 
 /// Whether it is a wish, and its body.
-fn read(stream: &TcpStream) -> Option<(bool, String)> {
+pub(super) fn read(stream: &TcpStream) -> Option<(bool, String)> {
     let mut from = BufReader::new(stream);
     let mut head = String::new();
     while !head.ends_with("\r\n\r\n") {
@@ -93,7 +94,7 @@ fn respond(mut stream: TcpStream, body: &str) {
 }
 
 /// A panel that asks the pretend service.
-fn stage(name: &str) -> (Stage, Pretender) {
+pub(super) fn stage(name: &str) -> (Stage, Pretender) {
     let service = service();
     let mut s = Stage::new(&format!("ask-{name}"));
     s.studio().ai_choose(Provider::Custom);
@@ -105,7 +106,7 @@ fn stage(name: &str) -> (Stage, Pretender) {
 }
 
 #[track_caller]
-fn until(s: &mut Stage, what: &str, mut done: impl FnMut(&mut Stage) -> bool) {
+pub(super) fn until(s: &mut Stage, what: &str, mut done: impl FnMut(&mut Stage) -> bool) {
     let start = Instant::now();
     while !done(s) {
         assert!(
@@ -118,7 +119,7 @@ fn until(s: &mut Stage, what: &str, mut done: impl FnMut(&mut Stage) -> bool) {
     s.rest(3);
 }
 
-fn sound(name: &str, tone: f32) -> Patch {
+pub(super) fn sound(name: &str, tone: f32) -> Patch {
     // A named modelled voice makes the pretend answers independent of release packs.
     let mut patch = rh_dsp::find_patch("soft-electric").unwrap().clone();
     patch.name = name.into();
@@ -126,11 +127,11 @@ fn sound(name: &str, tone: f32) -> Patch {
     patch
 }
 
-fn playing(s: &mut Stage) -> String {
+pub(super) fn playing(s: &mut Stage) -> String {
     s.studio().view().project.tracks[0].patch.name.clone()
 }
 
-fn type_in(s: &mut Stage, text: &str) {
+pub(super) fn type_in(s: &mut Stage, text: &str) {
     s.frame(vec![Event::Text(text.into())]);
     s.rest(2);
 }
@@ -151,7 +152,8 @@ fn a_wish_becomes_ideas_that_can_be_tried_kept_and_taken_back() {
     assert_eq!(s.ui.ask.wish, "", "the field is free for the next wish");
     assert!(s.has("Cancel"));
     assert_eq!(playing(&mut s), first, "nothing changes while waiting");
-    // Enter has given the keyboard back to the studio.
+    // Whoever types goes on typing. Escape gives the keyboard back to the studio.
+    s.key(Modifiers::NONE, Key::Escape);
     s.key(Modifiers::NONE, Key::Space);
     assert_eq!(s.state(), TransportState::Playing);
     s.key(Modifiers::NONE, Key::Space);
@@ -178,8 +180,8 @@ fn a_wish_becomes_ideas_that_can_be_tried_kept_and_taken_back() {
     assert!(s.studio().demo_is_playing());
     s.tap(Role::Button, "Stop the phrase");
     assert!(!s.studio().demo_is_playing());
-    s.tap(Role::Button, "Start over");
-    assert!(s.studio().ai().turns().is_empty());
+    reach(&mut s, "Start over");
+    assert!(!s.has("Wet Brick") && s.has("Bring it back"));
     assert_eq!(playing(&mut s), "Low Lamp", "sounds stay as they are");
 }
 
@@ -217,8 +219,8 @@ fn a_song_that_is_not_in_the_list_gives_its_name_to_what_is_kept() {
     );
 
     // The next wish is about something else.
-    s.tap(Role::Button, "Start over");
-    s.tap(Role::Button, "Darker");
+    reach(&mut s, "Start over");
+    reach(&mut s, "Darker");
     service.answer.send(vec![sound("Coal", 0.0)]).unwrap();
     until(&mut s, "the idea", |s| s.has("Coal"));
     s.tap(Role::Button, "Keep Coal in My sounds");
@@ -344,7 +346,7 @@ fn keys_open_the_panel_and_the_tuner_but_not_while_typing() {
 fn looking_at_another_service_keeps_the_one_that_works() {
     let (mut s, _service) = stage("look");
     let provider = |s: &mut Stage| s.studio().ai_service().provider;
-    s.tap(Role::Button, "Other answers. Change that");
+    s.tap(Role::Button, "Your own service answers. Change that");
     s.tap(Role::Button, "Back");
     s.tap(Role::Button, "OpenAI");
     assert_eq!(provider(&mut s), Provider::OpenAi);
@@ -467,13 +469,15 @@ fn an_ai_app_is_let_in_with_a_switch_and_set_up_with_copy() {
     assert_eq!(s.ui.state.ask, Some(AskPage::Apps));
     assert!(!s.studio().agents_allowed(), "looking allows nothing");
     let set_ups = s.studio().agent_set_ups();
-    s.tap(Role::Button, "Copy");
+    tap(&mut s, "Copy");
     assert_eq!(desk::copied(), set_ups[0].copy);
     assert!(s.has("Copied"));
-    s.tap(Role::Button, "Claude Desktop");
-    s.tap(Role::Button, "Copy");
-    let claude = set_ups.iter().find(|s| s.app == "Claude Desktop").unwrap();
+    tap(&mut s, "Claude Code");
+    tap(&mut s, "Copy");
+    let claude = set_ups.iter().find(|s| s.app == "Claude Code").unwrap();
     assert_eq!(desk::copied(), claude.copy);
+    let over = vec2(s.screen.x - 100.0, 400.0);
+    turn(&mut s, over, 2000.0);
     s.tap(Role::Switch, crate::host::agent::SWITCH);
     assert!(s.studio().agents_allowed());
     s.tap(Role::Switch, crate::host::agent::SWITCH);
@@ -536,9 +540,7 @@ fn check(s: &Stage, screen: Vec2, state: &str) {
         found += 1;
         let (w, h) = (rect.width(), rect.height());
         assert!(w >= 47.9 && h >= 47.9, "{state}: {name} is {w} x {h}");
-        // Beside a conversation, the starters are a row to push along.
-        let pushed = super::words::STARTERS.contains(&name.as_str());
-        if rect.top() > 140.0 && !pushed {
+        if rect.top() > 140.0 {
             assert!(
                 rect.left() >= panel.left() - 0.5 && rect.right() <= panel.right() + 0.5,
                 "{state}: {name} sticks out, {rect:?}"
