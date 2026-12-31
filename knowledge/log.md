@@ -1,5 +1,9 @@
 # Roadie Knowledge Bundle Log
 
+## 2026-12-31
+
+- Added what a section says before it moves the rest of the song, and how the foot of Arrange keeps the focus, to [Interface Rules and Workspace Layout](domains/interface-and-layout.md).
+
 ## 2026-12-30
 
 - Described the actions at the foot of Arrange, selecting several blocks and the words `block` and `section` in [Interface Rules and Workspace Layout](domains/interface-and-layout.md).
