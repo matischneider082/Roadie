@@ -216,7 +216,7 @@ impl AskPanel {
     fn bridge_section(&mut self, ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
         title(ui, "Browser & AG-UI bridge");
         ui.add_space(size::GAP);
-        let desc = "Lets Roadie Web (localhost, GitHub Pages, or self-hosted) use your signed-in subscriptions with PKCE pairing and live Amp/Pedal cards. Listens only on 127.0.0.1:47621.";
+        let desc = "Lets the browser app use the subscriptions you are signed in to here, once a code has matched on both sides. Only programs on this computer can reach it (127.0.0.1:47621).";
         if let Some(on) = switch(
             ui,
             "Allow browser sign-in bridge",

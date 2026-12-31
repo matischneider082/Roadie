@@ -193,7 +193,7 @@ export class Designer {
   async buildCopyPrompt(wish: string, current: Patch, ideas = 3): Promise<string> {
     return buildChatAppPrompt({ wish, current, turns: [...this.#state.turns], ideas }, this.#brain);
   }
-  /** Validate, level, and turn a pasted chat-app reply into a live turn with interactive Amp/Pedal cards. */
+  /** Validate, level, and turn a pasted chat-app reply into a live turn with up to three sounds. */
   async importReply(wish: string, rawText: string): Promise<Reply | null> {
     this.#change({ phase: 'listening', since: performance.now(), wish: wish.trim(), problem: null });
     const outcome = await parseChatAppReply(rawText, this.#brain);

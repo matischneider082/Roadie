@@ -595,7 +595,7 @@ describe.skipIf(!browserPath)('Roadie beside the views', () => {
       await at('signin', { size });
       await page.evaluate(`document.querySelector('.signin-paste').focus()`);
       await page.type('Here is a nice recipe');
-      await find('Build sound & cards');
+      await find('Build the sounds');
       await page.until(`document.querySelector('.ask-trouble')`);
       await page.rest();
       const [message, whole] = [await box('.ask-trouble'), await box('.ask-page')];

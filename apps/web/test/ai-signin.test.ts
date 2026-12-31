@@ -231,7 +231,7 @@ describe('SignInBridge end-to-end mocked pairing and AG-UI stream', () => {
 });
 
 describe('zero-install chat-app copy/paste fallback via WASM', () => {
-  it('builds a prompt and parses/levels a pasted JSON reply into a GearCard', async () => {
+  it('builds a prompt and parses/levels a pasted JSON reply into sounds', async () => {
     const brain = localBrain(coreModule);
     const replyJson = JSON.stringify({
       say: 'Warm studio upright.',

@@ -627,8 +627,8 @@ export function SignInPage() {
       <section className="signin-section" aria-label="Use with your chat app">
         <h3>On a phone or without Desktop?</h3>
         <p className="hint">
-          Copy a ready-made prompt into Antigravity, Claude, or ChatGPT, then paste the JSON reply back here to build the
-          sound and interactive Amp &amp; Pedal cards.
+          Copy a ready-made prompt into Antigravity, Claude, or ChatGPT, then paste the JSON reply back here. You get up to
+          three sounds to choose from.
         </p>
         <div className="ask-row">
           <Button disabled={!currentPatch || !designer} onClick={() => void copyPrompt()}>
@@ -645,7 +645,7 @@ export function SignInPage() {
         />
         <div className="ask-row">
           <Button variant="answer" disabled={!pasted.trim() || !designer} onClick={() => void importReply()}>
-            Build sound &amp; cards
+            Build the sounds
           </Button>
         </div>
       </section>
