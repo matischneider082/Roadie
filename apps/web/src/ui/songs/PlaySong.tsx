@@ -299,6 +299,7 @@ export function PlaySong({ onExit }: { onExit: () => void }) {
   );
 }
 
+// Keep one pause toggle mounted so resuming does not move the player's target or keyboard focus.
 function Performance({ song, artist, run, practice, paused, busy, error, onBack, onPause, onFinish, onSettings, onInputLost }: {
   song: PracticeSong;
   artist: string;
@@ -313,6 +314,7 @@ function Performance({ song, artist, run, practice, paused, busy, error, onBack,
   onSettings: () => void;
   onInputLost: (reason: string) => void;
 }) {
+  // Read the practice clock so the position and count-in stay in step with the notes.
   const { chart, settings } = run;
   const [now, setNow] = useState(() => practice.time());
   const [progress, setProgress] = useState(INITIAL);
@@ -353,7 +355,8 @@ function Performance({ song, artist, run, practice, paused, busy, error, onBack,
           {artist && <span className="stage-run-artist stage-subtle">{artist}</span>}
         </div>
         <p className="stage-run-options">{LEVELS[settings.level]} <span aria-hidden="true">·</span> {settings.speed}%</p>
-        <Button icon={paused ? 'play' : undefined} aria-label={paused ? 'Resume' : 'Pause'} onClick={onPause} disabled={busy}>
+        <Button className="stage-toggle" variant={paused ? 'answer' : 'deed'} icon={paused ? 'play' : undefined}
+          aria-label={paused ? 'Resume' : 'Pause'} onClick={onPause} disabled={busy}>
           {!paused && <span className="stage-pause-icon" aria-hidden="true" />}
           <span className="stage-button-text">{paused ? 'Resume' : 'Pause'}</span>
         </Button>
@@ -372,7 +375,6 @@ function Performance({ song, artist, run, practice, paused, busy, error, onBack,
         {(paused || busy) && <div className="stage-timeline-actions">
           {error && <p className="problem" role="alert">{error}</p>}
           {busy ? <p role="status">Getting ready…</p> : <>
-            <Button icon="play" variant="answer" onClick={onPause}>Resume</Button>
             <Button onClick={onSettings}>Song settings</Button>
             <Button onClick={() => onFinish(false)}>Finish this run</Button>
           </>}

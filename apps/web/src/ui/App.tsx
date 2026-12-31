@@ -74,6 +74,7 @@ function ahead(load: () => Promise<ComponentType>): [ComponentType, () => Promis
 
 /** Top-level application frame switching cleanly between desktop, tablet, and phone workstation shells. */
 export function App({ projectLink = null }: { projectLink?: string | null }) {
+  // A guest who has already joined can use the studio without another audio gesture.
   const studio = useStudio();
   const layout = workspace.use();
   const jam = useJam();
@@ -100,7 +101,8 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   /** Create has a frame of its own: ways to go at the left, the song along the bottom. Phones keep theirs. */
   const hasOwnFrame = view === 'create' && !isPhone;
   const close = () => sheet.set(null);
-  useShortcuts(playingSong);
+  // Suspend studio commands while the start screen or song player owns the keyboard.
+  useShortcuts(!started || playingSong);
   useNoBrowserGestures();
   useFreshSelection();
   useEffect(() => {
@@ -118,36 +120,25 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
     if (isPhone && started) void Promise.allSettled([loadArrange(), loadMix(), loadTuner()]);
   }, [isPhone, started]);
 
+  // Keep covered buttons and their dialogs out of the tab order until the first gesture.
+  if (!started) return <StartScreen projectLink={jam ? null : projectLink} onDone={() => setStarted(true)} />;
   if (isControllerMode(jam)) {
     return (
-      <>
-        <Boundary fallback={null}>
-          <Suspense fallback={null}>
-            <ControllerView />
-          </Suspense>
-        </Boundary>
-        {!started && <StartScreen onDone={() => setStarted(true)} />}
-      </>
+      <Boundary fallback={null}>
+        <Suspense fallback={null}>
+          <ControllerView />
+        </Suspense>
+      </Boundary>
     );
   }
-  if (jam && isPhone) {
-    return (
-      <>
-        <Pocket jam={jam} />
-        {!started && <StartScreen onDone={() => setStarted(true)} />}
-      </>
-    );
-  }
+  if (jam && isPhone) return <Pocket jam={jam} />;
   if (view === 'controller') {
     return (
-      <>
-        <Boundary fallback={null}>
-          <Suspense fallback={null}>
-            <ControllerView onExit={() => controllerOpen.set(false)} />
-          </Suspense>
-        </Boundary>
-        {!started && <StartScreen projectLink={jam ? null : projectLink} onDone={() => setStarted(true)} />}
-      </>
+      <Boundary fallback={null}>
+        <Suspense fallback={null}>
+          <ControllerView onExit={() => controllerOpen.set(false)} />
+        </Suspense>
+      </Boundary>
     );
   }
   const front = (
@@ -205,7 +196,6 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
           )}
           {moreOpen && isPhone && <MobileMoreSheet onClose={() => mobileMoreOpen.set(false)} />}
         </Boundary>
-        {!started && <StartScreen projectLink={jam ? null : projectLink} onDone={() => setStarted(true)} />}
       </div>
       {playingSong && !jam && (
         <Boundary fallback={<button type="button" onClick={() => setPlayingSong(false)}>Back to songs</button>}>
