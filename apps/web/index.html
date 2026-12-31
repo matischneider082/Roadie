@@ -24,10 +24,34 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
+    <!-- Before every other file, so that it hears when one of them gets lost on the way. -->
+    <script src="/opening.js"></script>
   </head>
   <body>
-    <div id="root"><p role="status">Opening Roadie…</p></div>
-    <noscript>Roadie needs JavaScript.</noscript>
+    <div id="root">
+      <!--
+        There until the app is, in the look of the start screen that follows it; see src/opening.css and public/opening.js.
+        The strings are those of ui/controls/palette.ts. Tests wait for a "start-button", so nothing here is called that.
+      -->
+      <main id="opening" class="start-screen">
+        <svg class="start-strings" width="0" height="0" aria-hidden="true">
+          <line x2="100%" stroke="#755e9b" stroke-width="1.2" />
+          <line x2="100%" stroke="#3c6f97" stroke-width="1.5" />
+          <line x2="100%" stroke="#44805a" stroke-width="1.9" />
+          <line x2="100%" stroke="#92873c" stroke-width="2.4" />
+          <line x2="100%" stroke="#986734" stroke-width="2.9" />
+          <line x2="100%" stroke="#974a42" stroke-width="3.4" />
+        </svg>
+        <div class="start-text" role="status" data-waiting>
+          <h1>Opening Roadie…</h1>
+          <noscript>Roadie needs JavaScript.</noscript>
+          <div class="start-late">
+            <p>The first time this can take a minute. If nothing happens, check your connection, then try again.</p>
+            <button type="button" class="button answer large" hidden><span class="button-label">Try again</span></button>
+          </div>
+        </div>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
