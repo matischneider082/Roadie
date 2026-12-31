@@ -116,11 +116,10 @@
   min-width: 0;
   margin-right: 0;
 }
+/* All of the name: two takes may differ only at its end. */
 .saved-song b {
-  overflow: hidden;
   font: 400 20px/1.25 var(--read);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .saved-song[data-current] b {
   font-weight: 500;
@@ -209,7 +208,12 @@
   }
   .confirm {
     flex-wrap: wrap;
+    justify-content: flex-end;
     padding-block: 8px;
+  }
+  /* The answers stand beside the words only where both have room. */
+  .confirm p {
+    flex-basis: 280px;
   }
   .shortcuts div {
     flex-wrap: wrap;
@@ -225,18 +229,26 @@
   }
 }
 
+.song-score-import summary { display: list-item; align-content: center; min-height: var(--tap); font: 500 18px var(--hand); cursor: pointer; }
 .practice-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.practice-row label, .practice-controls label { display: inline-flex; align-items: center; gap: 10px; }
-.practice-controls select { min-height: var(--tap); max-width: 100%; padding: 10px; border: 1px solid var(--engraved); border-radius: var(--radius); background: var(--touch); color: var(--ivory); font: var(--type-control); }
+.practice-row label { display: inline-flex; align-items: center; gap: 10px; }
+.practice-row select { min-height: var(--tap); max-width: 100%; padding: 10px; border: 1px solid var(--engraved); border-radius: var(--radius); background: var(--touch); color: var(--ivory); font: var(--type-control); }
 /* It has the focus so that it is read aloud; nothing can be done with it. */
 :root[data-keyboard] .practice-preview h3:focus-visible { outline: none; }
 .practice-part { display: flex; align-items: center; gap: 12px; min-height: 48px; overflow-wrap: anywhere; }
-.practice-part input { width: 20px; height: 20px; flex: none; }
+.practice-part input { width: 20px; height: 20px; flex: none; accent-color: var(--ivory); }
 .practice-preview, .practice-controls, .practice-pdf { margin-top: 16px; padding-block: 16px; border-top: 1px solid var(--engraved); }
 .practice-paper { overflow: auto; background: var(--ivory); max-height: 65vh; }
 .practice-paper canvas { display: block; max-width: none; height: auto; }
 .practice-paper canvas[hidden] { display: none; }
 .practice-label { display: flex; flex-direction: column; gap: 8px; }
 .practice-tab { width: 100%; background: var(--touch); color: var(--ivory); font: 15px/1.5 monospace; border: 1px solid var(--engraved); padding: 10px; white-space: pre; }
-.practice-notes { display: flex; flex-wrap: wrap; gap: 4px; }
-.practice-notes button { min-width: var(--tap); min-height: var(--tap); border: 1px solid var(--engraved); border-radius: var(--radius); background: var(--touch); color: var(--ivory); font: var(--type-control); }
+.practice-label + .hint { margin-top: 8px; }
+.practice-controls .chooser { flex-wrap: wrap; }
+/* The chooser begins with a word, not with the room around it. */
+.practice-row > span:has(+ .chooser) { margin-right: 12px; }
+.practice-notes { display: flex; flex-wrap: wrap; margin-inline: calc(-1 * var(--pad)); }
+.practice-notes .button { min-width: var(--tap); }
+.score-import .problem { overflow-wrap: anywhere; }
+/* As deep as the fade at the end of a sheet, which would dim what has just come into view. */
+.practice-preview, .score-import .problem { scroll-margin-block: 26px; }

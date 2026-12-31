@@ -234,7 +234,7 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       await page.press(words);
       expect(await page.text('[role=dialog] h2')).toBe('MIDI controller');
       // They lead to what this page does not have.
-      expect(await page.evaluate('Boolean(button("Open the tuner") ?? button("Open controller"))')).toBe(false);
+      expect(await page.evaluate('Boolean(button("Open the tuner") ?? button("Open the stage controller"))')).toBe(false);
       await page.key('Escape');
       expect(await page.evaluate('document.activeElement?.ariaLabel')).toBe(words);
     }, 60_000);

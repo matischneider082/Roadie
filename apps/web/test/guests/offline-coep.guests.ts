@@ -169,7 +169,7 @@ for (const kind of browsers) {
       await page.getByText('Import a score or tab', { exact: true }).click();
       const scoreInput = page.locator('input[aria-label="Local score file"]');
       await scoreInput.setInputFiles({ name: 'test.mid', mimeType: 'audio/midi', buffer: SAMPLE_MIDI });
-      await page.getByRole('button', { name: /Open 1 selected parts in Arrange/i }).waitFor();
+      await page.getByRole('button', { name: 'Open this part in Arrange' }).waitFor();
 
       // The notation parser is loaded on demand by the same isolated worker.
       await scoreInput.setInputFiles({ name: 'test.musicxml', mimeType: 'application/xml', buffer: SAMPLE_XML });

@@ -9,6 +9,11 @@
   color: var(--quiet);
   font: 400 17px/1.4 var(--read);
 }
+.guitar-page .explain + :is(.row, .setting-row) {
+  margin-top: 10px;
+}
+
+/* ---------------------------------------------------------------- connection */
 .sheet-body section.connection {
   padding-top: 0;
 }
@@ -27,19 +32,24 @@
   background: radial-gradient(circle at 36% 32%, var(--ivory) 0%, var(--lamp) 48%, var(--halo) 100%);
   box-shadow: var(--jewel-glow);
 }
-.connection > .button {
+.connection-retry {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   margin: 4px 0 12px;
-}
-.ports {
-  margin: 4px 0 8px;
+  font: var(--type-text);
 }
 
+.string-meters,
+.plain-meter,
+.key-meters {
+  margin-top: 18px;
+}
 .string-meters {
   display: grid;
   gap: 4px;
-  margin-top: 18px;
 }
-.string-meters > div {
+.string-meter {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -48,12 +58,13 @@
   width: 14px;
   font: 500 18px/24px var(--hand);
 }
-.string-meters svg {
+.string-meter svg {
   flex: 1;
   min-width: 0;
+  height: 24px;
   overflow: visible;
 }
-.string-meters path {
+.string-meter path {
   vector-effect: non-scaling-stroke;
 }
 .string-swing {
@@ -77,93 +88,84 @@
   height: 24px;
   font: 600 18px/24px var(--hand);
 }
-.button.guitar-tuner {
-  margin-top: 14px;
+/* Cut into the enamel like the keys of the Play view. */
+.key-meters svg {
+  display: block;
+  width: 100%;
+  height: 56px;
+}
+.key-meters rect {
+  fill: color-mix(in srgb, var(--ivory) 13%, var(--ground));
+}
+.key-meters rect[data-black] {
+  fill: var(--low);
+  stroke: var(--hair);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.key-meters rect[data-sounds] {
+  fill: var(--ivory);
+}
+.key-names {
+  min-height: 24px;
+  margin: 6px 0 0;
+  font: 600 18px/24px var(--hand);
+}
+.guitar-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 14px calc(-1 * var(--pad)) 0;
+}
+.guide-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ivory);
+  font: var(--type-control);
+  line-height: 1.3;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
 }
 
-/* ---------------------------------------------------------------- the switch */
-.mode-switch {
-  display: grid;
-  grid-template-columns: 96px 1fr;
-  gap: 16px;
+/* ---------------------------------------------------------------- one line for a setting */
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 72px;
 }
-.mode-switch button {
-  position: relative;
-  height: 100%;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--choice);
-  font: var(--type-value);
-  cursor: pointer;
+/* What stands in it ends with its word, not with its touch area. */
+.setting-row > .stepper:last-child {
+  margin-right: calc(-1 * var(--pad));
 }
-.mode-switch button:active {
-  background-color: var(--touch);
+.setting-row .chooser,
+.setting-row .chooser button {
+  --pad: 10px;
 }
-@media (hover: hover) {
-  .mode-switch button:hover {
-    background-color: color-mix(in srgb, var(--touch) 44%, transparent);
-  }
+.setting-row > .button {
+  flex: 0 1 auto;
 }
-.mode-switch .mode-auto {
-  margin-left: calc(-1 * var(--pad));
-  padding: 0 var(--pad);
-  font: var(--type-view);
-  text-align: left;
+.setting-row > .button .button-label {
+  overflow: hidden;
+  line-height: 1.3;
+  text-overflow: ellipsis;
 }
-.mode-switch button[aria-checked='true'] {
-  color: var(--ivory);
+.setting-row b,
+.mappings b {
+  font: var(--type-control);
+  line-height: 1.3;
 }
-.mode-switch button[aria-checked='true']::after {
-  position: absolute;
-  bottom: 8px;
-  left: calc(50% - 12px);
-  width: 24px;
-  height: 2px;
-  background: var(--ivory);
-  content: '';
+.setting-row .explain {
+  margin: 0;
+  font: var(--type-second);
 }
-.mode-switch .mode-auto[aria-checked='true']::after {
-  bottom: 36px;
-  left: var(--pad);
-  width: 38px;
-}
-/* Seen from the front: a slot and a lever in one of three places. */
-.mode-slot {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  height: 104px;
-}
-.mode-slot button {
-  padding: 48px 0 0;
-}
-/* Machined recessed 3-way hardware toggle slot and sculpted anodized lever. */
-.mode-groove {
-  position: absolute;
-  top: 26px;
-  right: calc(100% / 6);
-  left: calc(100% / 6);
-  height: 4px;
-  border-radius: 2px;
-  background: var(--chassis-well);
-  box-shadow: var(--chassis-recess);
-}
-.mode-lever {
-  position: absolute;
-  top: 12px;
-  width: 7px;
-  height: 32px;
-  margin-left: -3.5px;
-  border-radius: 3.5px;
-  background: linear-gradient(180deg, var(--ivory) 0%, var(--choice) 100%);
-  box-shadow:
-    0 2px 6px color-mix(in srgb, var(--chassis-well) 76%, transparent),
-    inset 0 1px 0 var(--ivory);
-  transition: left 0.12s;
-}
-.mode-slot[data-auto] .mode-lever {
-  background: linear-gradient(180deg, var(--choice) 0%, var(--quiet) 100%);
+.way-back {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 24px calc(-1 * var(--pad)) 0;
 }
 
 /* ---------------------------------------------------------------- tuning */
@@ -172,7 +174,6 @@
   flex-wrap: wrap;
   margin: 0 calc(-1 * var(--pad));
 }
-
 .tunings .button:not([data-here]) {
   color: var(--choice);
 }
@@ -194,52 +195,8 @@
 .string-tunings output {
   font: var(--type-value);
 }
-.setting-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 72px;
-}
-.setting-row > :is(.stepper, .chooser):last-child {
-  margin-right: calc(-1 * var(--pad));
-}
-.string-order {
-  padding-bottom: 12px;
-}
-.setting-row b,
-.string-order b,
-.mappings b {
-  font: var(--type-control);
-  line-height: 1.3;
-}
-.setting-row .explain {
-  margin: 0;
-  font: var(--type-second);
-}
-.setting-row .chooser button {
-  --pad: 10px;
-}
 
-/* ---------------------------------------------------------------- remote control */
-.fret-remote {
-  display: block;
-  width: 100%;
-  margin-top: 8px;
-}
-.fret-remote-box[data-off] {
-  opacity: 0.55;
-}
-.fret-remote text {
-  text-anchor: middle;
-}
-.fret-number {
-  fill: var(--quiet);
-  font: 500 17px var(--hand);
-}
-.fret-command {
-  font: 500 16px var(--hand);
-}
+/* ---------------------------------------------------------------- pedals and knobs */
 .mappings {
   margin: 0 0 12px;
   padding: 0;
@@ -259,27 +216,121 @@
 .mappings b {
   width: 150px;
 }
+.forgotten {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+  margin-bottom: 12px;
+}
+.forgotten .button {
+  margin-left: calc(-1 * var(--pad));
+}
+.guitar-page h4 {
+  margin: 16px 0 0;
+  color: var(--quiet);
+  font: var(--type-second);
+}
 .learn-buttons {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  margin: 10px calc(-1 * var(--pad)) 0;
+  margin: 0 calc(-1 * var(--pad));
 }
+/* The words of a row stand on one line, whichever of them has a pedal below it. */
 .learn-buttons .button {
+  align-items: flex-start;
   justify-content: flex-start;
+  padding-top: calc((var(--tap) - 1lh) / 2);
+  text-align: left;
 }
-.guitar-quick-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+.learn-buttons small {
+  display: block;
+  margin: 6px 0 8px;
+  color: var(--quiet);
+  font: var(--type-second);
+  white-space: normal;
+}
+/* As wide as its word, and right under it. */
+.learn-buttons .button[data-here] {
+  justify-self: start;
+}
+.learn-buttons .button[data-here]::after {
+  inset-block: calc((var(--tap) + 1lh) / 2 + 3px) auto;
+}
+.learn-prompt {
+  flex: 1;
+  margin: 0;
+  font: var(--type-text);
+}
+.learn-prompt b {
+  font-weight: 500;
 }
 
-/* Phones: horizontally scrollable page chooser, wrapping rows, and touch-safe tuning grids. */
+/* ---------------------------------------------------------------- frets as buttons */
+.fret-remote {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.fret-remote li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.fret-number {
+  color: var(--quiet);
+  font: 500 17px/1 var(--hand);
+}
+.fret-remote svg {
+  width: 100%;
+  background: rgb(8 11 10 / 0.26);
+}
+.fret-remote li + li svg {
+  border-left: 1px solid var(--hair);
+}
+.fret-remote[data-off] svg {
+  opacity: 0.55;
+}
+.fret-command {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font: 500 16px/1.2 var(--hand);
+  text-align: center;
+}
+/* Six columns would be narrower than their words: a list says the same. */
+@media (max-width: 599px) {
+  .fret-remote {
+    display: block;
+  }
+  .fret-remote li {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 4fr) minmax(0, 5fr);
+    gap: 12px;
+    min-height: 40px;
+  }
+  .fret-remote svg {
+    display: none;
+  }
+  .fret-command {
+    flex-direction: row;
+    gap: 8px;
+    text-align: left;
+  }
+}
+
+/* Phones: the page chooser wraps, and so do rows. */
 @media (max-width: 799px), (max-height: 559px) {
   .chooser.guitar-pages {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    touch-action: pan-x;
+    flex-wrap: wrap;
+  }
+  .chooser.guitar-pages,
+  .chooser.guitar-pages button {
+    --pad: 10px;
   }
   .connection-state .lamp {
     position: relative;
@@ -289,21 +340,32 @@
     margin-right: 10px;
     vertical-align: middle;
   }
-  .mode-switch {
-    grid-template-columns: 72px 1fr;
-    gap: 8px;
+  /* The margin it hangs in is narrower than elsewhere. */
+  .guitar-page .row.setting > .lamp {
+    left: 13px;
   }
   .string-tunings {
     gap: 4px;
   }
+  /* What stands in it goes below its words where they would have too little room beside it. */
   .setting-row {
     flex-wrap: wrap;
     gap: 8px 16px;
     min-height: var(--tap);
     padding-block: 8px;
   }
-  .setting-row > :is(.stepper, .chooser):last-child {
-    margin-right: 0;
+  .setting-row > :first-child {
+    flex: 1 1 170px;
+  }
+  .setting-row > :is(.button, .stepper) {
+    margin-left: calc(-1 * var(--pad));
+  }
+  .setting-row > .button {
+    max-width: 50%;
+  }
+  .setting-row > .button .button-label {
+    text-align: left;
+    white-space: normal;
   }
   .mappings li {
     flex-wrap: wrap;
@@ -323,5 +385,36 @@
   }
   .learn-buttons {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* A phone on its side: what arrives and what can be set, side by side. */
+@media (max-height: 559px) and (min-width: 640px) {
+  .connection-page {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 36px;
+  }
+  .sheet-body .connection-page > section {
+    padding-top: 0;
+  }
+  .string-meters {
+    gap: 2px;
+  }
+  .string-meters,
+  .plain-meter,
+  .key-meters {
+    margin-top: 6px;
+  }
+  .string-meter svg {
+    height: 18px;
+  }
+  .string-letter,
+  .string-note {
+    height: 20px;
+    font-size: 17px;
+    line-height: 20px;
+  }
+  .learn-buttons {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

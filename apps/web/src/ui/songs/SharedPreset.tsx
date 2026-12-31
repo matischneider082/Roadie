@@ -28,8 +28,8 @@ export function SharedPreset() {
       <h3>Shared sound</h3>
       <p>Import <b>{preset.name}</b> into My sounds? This link contains settings only, not a recording or song. Only import sounds you trust.</p>
       <div className="practice-row">
+        <Button variant="second" onClick={dismiss}>Dismiss</Button>
         <Button variant="answer" onClick={() => { if (location.hash !== hash) return; studio.dispatch({ type: 'importSounds', json: preset.json }); dismiss(); }}>Import sound</Button>
-        <Button onClick={dismiss}>Dismiss</Button>
       </div>
     </section>;
   } catch {

@@ -55,7 +55,7 @@ export function Pocket({ jam }: { jam: Jam }) {
       <Notice beside={open} />
       {open === 'guitar' && (
         <Boundary fallback={null}>
-          <GuitarSheet onClose={() => sheet.set(null)} />
+          <GuitarSheet hasTuner={false} onClose={() => sheet.set(null)} />
         </Boundary>
       )}
     </>

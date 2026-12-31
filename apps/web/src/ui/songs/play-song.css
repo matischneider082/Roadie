@@ -1,11 +1,3 @@
-.song-score-import summary {
-  min-height: 48px;
-  display: list-item;
-  align-content: center;
-  cursor: pointer;
-  font: 500 18px var(--hand);
-}
-
 .stage-player {
   --stage-gutter: clamp(20px, 3vw, 48px);
   --stage-above: env(safe-area-inset-top, 0px);

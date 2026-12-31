@@ -435,10 +435,6 @@ p.people-news {
 .pocket-midi ~ .surface .surface-tools {
   margin-right: var(--midi);
 }
-/* They lead to pages that are not here. */
-body:has(.pocket) .guitar-quick-actions {
-  display: none;
-}
 
 /* For somebody who listens. */
 .pocket .listening {

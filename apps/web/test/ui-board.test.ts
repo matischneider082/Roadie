@@ -66,7 +66,7 @@ describe('footswitches', () => {
   it('can all be learned by a pedal, under names no slider has', () => {
     const names = COMMANDS.map(({ name }) => name);
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toContain('Echo');
+    expect(names).toContain('Echo slider');
     expect(names).toContain('Echo on or off');
     for (const { command } of PEDALS) expect(COMMANDS.some((one) => one.command === command)).toBe(true);
   });
