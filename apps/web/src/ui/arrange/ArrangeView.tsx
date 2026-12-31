@@ -74,7 +74,7 @@ function createTimeline(studio: Studio): Timeline {
       return studio.view;
     },
     get song() {
-      return studio.currentSong;
+      return studio.opened;
     },
     dispatch: (action) => studio.dispatch(action),
     seek: (tick) => seekTo(studio, tick),

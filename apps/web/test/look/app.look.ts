@@ -176,6 +176,72 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.until('!document.querySelector(".notice")');
   }, 30_000);
 
+  it('keeps a song that was changed in two tabs twice, and says so', async () => {
+    await home();
+    await dispatch(page, { type: 'renameProject', name: 'Rainy day' });
+    await page.evaluate('studio.listSaved()');
+    const id = await page.evaluate<string>('studio.currentSong');
+    const second = await look.home({ profile: page.profile });
+    // Quick enough for the first to have only just opened it, which is no sign of trouble.
+    expect(await second.evaluate('[studio.currentSong, studio.heldBack]')).toEqual([id, null]);
+    await second.evaluate(`studio.dispatch({ type: 'addRegion', track: studio.view.project.tracks[0].id, start: 0, len: 3840 })`);
+    await second.evaluate('studio.listSaved()');
+    await dispatch(page, { type: 'setTempo', bpm: 77 });
+    await page.until('document.querySelector(".notice")');
+    expect(await page.text('.notice')).toBe('"Rainy day" was also changed in another tab. Both are kept under Your songs.');
+    const songs = `studio.listSaved().then((all) => Promise.all(all.map(async ({ id }) => {
+      const { tempo, tracks } = JSON.parse(await studio.practice.file(id));
+      return [id, tempo === 77, tracks[0].regions.length];
+    })))`;
+    expect(await page.evaluate(songs)).toEqual([[await page.evaluate('studio.currentSong'), true, 0], [id, false, 1]]);
+    expect(await page.evaluate('studio.view.canUndo')).toBe(true);
+    expect(await second.has('.notice')).toBe(false);
+    expect(second.errors).toEqual([]);
+    await second.close();
+  }, 60_000);
+
+  it.each([
+    ['large window', LARGE], ['small window', SMALL], ['phone', [390, 844] as [number, number]],
+  ])('does not leave a song that cannot be saved before there is a file of it, on a %s', async (_, size) => {
+    await home({ size });
+    await dispatch(page, { type: 'renameProject', name: 'Rainy day' });
+    await page.evaluate('studio.listSaved()');
+    await page.evaluate(`(async () => {
+      await studio.replaceSong({ type: 'newProject', template: 'empty' });
+      studio.dispatch({ type: 'renameProject', name: 'Mine' });
+      // As with a full disk, and the browser does not open its database again by itself either.
+      const start = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (stores, mode) {
+        const transaction = start.call(this, stores, mode);
+        if (mode === 'readwrite') setTimeout(() => { try { transaction.abort(); } catch {} this.close(); });
+        return transaction;
+      };
+      window.files = 0;
+      HTMLAnchorElement.prototype.click = () => { files++; };
+    })()`);
+    await page.tap('.song-button');
+    await page.until('document.querySelector(".saved-song")');
+    const choose = async () => {
+      await page.evaluate(`document.querySelector('.saved-song:not([aria-current])').scrollIntoView({ block: 'center' })`);
+      await page.tap('.saved-song:not([aria-current])');
+    };
+    for (let i = 0; i < 2; i++) {
+      await choose();
+      await page.until('document.querySelector(".notice")');
+      expect(await page.text('.notice')).toBe('"Mine" could not be saved in this browser, so it stays open. Save it as a file, then open the other one again.');
+      expect(await page.evaluate('studio.view.project.name')).toBe('Mine');
+      expect(await page.has('.sheet')).toBe(true);
+      // Read, and put away.
+      await page.tap('.notice');
+      expect(await page.has('.notice')).toBe(false);
+    }
+    await page.evaluate(`document.querySelector('.song-actions').scrollIntoView({ block: 'center' })`);
+    await page.press('Save as a file');
+    expect(await page.evaluate('files')).toBe(1);
+    await choose();
+    await page.until('studio.view.project.name === "Rainy day" && !document.querySelector(".sheet")');
+  }, 60_000);
+
   it('imports a local MIDI exercise and saves a best after the full run', async () => {
     await home({ size: SMALL });
     const revision = await page.evaluate('studio.view.revision');

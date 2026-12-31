@@ -181,6 +181,18 @@ export class FakeMidi {
   }
 }
 
+/** Only what is asked for with `mode: 'shared'`: everybody gets it, and has it until their promise is done. */
+class FakeLocks {
+  #held: { name: string }[] = [];
+  async request(name: string, _options: LockOptions, use: () => Promise<void>): Promise<void> {
+    const lock = { name };
+    this.#held.push(lock);
+    await use();
+    this.#held.splice(this.#held.indexOf(lock), 1);
+  }
+  query = async () => ({ held: [...this.#held], pending: [] });
+}
+
 class FakeStorage {
   #items = new Map<string, string>();
   getItem = (key: string) => this.#items.get(key) ?? null;
@@ -207,7 +219,7 @@ export function fakeBrowser(midi = new FakeMidi()): { document: FakeDocument; mi
   const globals = {
     document,
     window: new EventTarget(),
-    navigator: { ...midi.navigator(), mediaDevices: new EventTarget() },
+    navigator: { ...midi.navigator(), mediaDevices: new EventTarget(), locks: new FakeLocks() },
     localStorage: new FakeStorage(),
     sessionStorage: new FakeStorage(),
     indexedDB: new IDBFactory(),

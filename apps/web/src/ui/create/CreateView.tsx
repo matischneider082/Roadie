@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { Brief } from '../../core/compose';
-import { useStudio, useView } from '../../core/react';
+import { useOpened, useStudio, useView } from '../../core/react';
 import { Button, Chooser, Icon } from '../controls';
 import { AdvancedForm } from './AdvancedForm';
 import './create.css';
@@ -23,25 +23,32 @@ export function CreateView() {
   const recording = useView((view) => view.recording !== null);
   /** A song that waits for an answer, because the open one has undo steps to lose. */
   const [waiting, setWaiting] = useState<Brief | null>(null);
-  /** Read aloud, and shown under the button. */
-  const [news, setNews] = useState('');
+  /** Read aloud, and shown under the button. It is about the song that was open then. */
+  const [news, setNews] = useState({ text: '', opened: '' });
+  const opened = useOpened();
+  const tell = (text: string) => setNews({ text, opened: studio.opened });
 
-  // Only announce and play a new arrangement after the previous one has been saved.
   const make = async (brief: Brief) => {
-    setWaiting(null);
+    tell('');
     if (!(await studio.create(brief))) {
-      setNews('That did not work. Your song is as it was.');
+      // The notice says why, and a question that was asked stays for another try.
+      tell('That did not work. Your song is as it was.');
       return;
     }
+    setWaiting(null);
     lastMade.set({ song: studio.currentSong, brief });
     const { name, tracks, tempo } = studio.view.project;
-    setNews(`${name} is ready: ${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'} at ${tempo} bpm.`);
+    tell(`${name} is ready: ${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'} at ${tempo} bpm.`);
     const track = trackToPlay(studio.view.project);
     if (track !== undefined) studio.dispatch({ type: 'armTrack', track });
     // The tap on Create allows sound, so the song starts by itself.
     studio.dispatch({ type: 'playStop' });
   };
-  const ask = (brief: Brief) => (losesWork(studio.view) ? setWaiting(brief) : make(brief));
+  const ask = (brief: Brief) => {
+    if (!losesWork(studio.view)) return void make(brief);
+    tell('');
+    setWaiting(brief);
+  };
   const wanted = (): Brief => {
     const written = mode === 'advanced' ? fields.get() : null;
     return written ?? studio.understand(description.get())!.brief;
@@ -78,7 +85,7 @@ export function CreateView() {
                 <Button variant="second" autoFocus onClick={() => setWaiting(null)}>
                   Keep it open
                 </Button>
-                <Button variant="answer" onClick={() => make(waiting)}>
+                <Button variant="answer" onClick={() => void make(waiting)}>
                   Create anyway
                 </Button>
               </div>
@@ -90,7 +97,7 @@ export function CreateView() {
             )}
           </div>
           <p className="create-news" role="status">
-            {recording ? 'Stop recording first. Creating opens a new song.' : !waiting && news}
+            {recording ? 'Stop recording first. Creating opens a new song.' : news.opened === opened && news.text}
           </p>
           <p className="create-note">
             Roadie writes the notes on this device, from patterns of its own. Nothing is sent anywhere. It cannot sing

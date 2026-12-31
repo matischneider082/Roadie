@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { useExporting, useLivePlayer, useStudio, useView } from '../../core/react';
+import { useCurrentSong, useExporting, useLivePlayer, useStudio, useView } from '../../core/react';
 import type { Template } from '../../core/model';
 import type { SavedSong } from '../../core/studio';
 import type { TrackNow } from '../../core/tracks';
@@ -99,7 +99,7 @@ function Files({ onOpened }: { onOpened: () => void }) {
   };
   const open = async (file: File | undefined) => {
     if (!file) return;
-    // An unrelated edit during the read does not mean the file opened.
+    // If it did not open, the notice says why and this stays open for another try. So it is with all songs below.
     if (await studio.openFile(file)) onOpened();
   };
   return (
@@ -190,7 +190,6 @@ function NewSong({ onDone }: { onDone: () => void }) {
     hasWork: view.project.tracks.some((track) => track.regions.length > 0),
   }));
   const [asking, setAsking] = useState<Template | null>(null);
-  // Keep the confirmation open if the current take cannot be saved.
   const create = async (template: Template) => {
     if (await studio.replaceSong({ type: 'newProject', template })) onDone();
   };
@@ -203,7 +202,7 @@ function NewSong({ onDone }: { onDone: () => void }) {
             key={template}
             aria-pressed={asking === template}
             detail={detail}
-            onClick={() => (hasWork ? setAsking(template) : create(template))}
+            onClick={() => (hasWork ? setAsking(template) : void create(template))}
           >
             {label}
           </Row>
@@ -217,7 +216,7 @@ function NewSong({ onDone }: { onDone: () => void }) {
           <Button variant="second" onClick={() => setAsking(null)}>
             Keep playing
           </Button>
-          <Button variant="answer" onClick={() => create(asking)}>
+          <Button variant="answer" onClick={() => void create(asking)}>
             Start new
           </Button>
         </div>
@@ -228,17 +227,22 @@ function NewSong({ onDone }: { onDone: () => void }) {
 
 function SavedSongs({ onOpened }: { onOpened: () => void }) {
   const studio = useStudio();
+  const current = useCurrentSong();
   const [songs, setSongs] = useState<SavedSong[] | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const refresh = () =>
-    studio.listSaved().then(setSongs, (error: unknown) => {
+  const refresh = async () => {
+    try {
+      setSongs(await studio.listSaved());
+      setFailed(false);
+    } catch (error) {
       console.error(error);
       setFailed(true);
-    });
-  useEffect(() => void refresh(), []);
+    }
+  };
+  // The open song can get a place of its own while this is on the screen.
+  useEffect(() => void refresh(), [current]);
 
-  // Leave the list available for a retry after a failed switch.
   const open = async (id: string) => {
     if (await studio.openSaved(id)) onOpened();
   };
@@ -270,9 +274,9 @@ function SavedSongs({ onOpened }: { onOpened: () => void }) {
             <li key={song.id}>
               <Row
                 className="saved-song"
-                current={song.id === studio.currentSong}
-                aria-current={song.id === studio.currentSong || undefined}
-                detail={song.id === studio.currentSong ? 'Open now' : savedWhen(song.savedAt, Date.now())}
+                current={song.id === current}
+                aria-current={song.id === current || undefined}
+                detail={song.id === current ? 'Open now' : savedWhen(song.savedAt, Date.now())}
                 onClick={() => void open(song.id)}
               >
                 {song.name}
