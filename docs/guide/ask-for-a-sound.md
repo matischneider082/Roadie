@@ -50,7 +50,7 @@ On first use, **Who should answer?** asks which one you can use. **Sign in with 
 Open **Sound design → Sign in with your subscription** to use your existing **Antigravity**, **Claude**, or **ChatGPT** account via its official local CLI — Roadie never sees, copies, or stores your OAuth tokens.
 
 - **Desktop app:** Click **Sign in** beside a provider to open browser OAuth or show a copyable one-time device code, then click **Use for Sound design** and pick a model. Switch on **Allow browser sign-in bridge** to let the browser app, at whichever address you open it, pair securely over `127.0.0.1:47621` with PKCE + a matching code.
-- **Browser app:** Click **Pair with this computer**, confirm the matching code in the approval card, and ask for sounds as with any other service.
+- **Browser app:** Click **Pair with this computer**, confirm the matching code in the approval card, and ask for sounds as with any other service. The page shows the address of the bridge. If a link names another one, Roadie asks before it uses it.
 - **Phone or no Desktop app:** Copy a ready-made prompt into the Antigravity, Claude, or ChatGPT app, then paste the reply back. Roadie makes the sounds from it and matches their loudness, and **Tune** opens the one on your track on the **Pedalboard**.
 
 See [Subscription bridge, AG-UI, and MCP Apps cards](../develop/subscription-bridge.md) for the open protocol and self-hosting guide.
@@ -79,7 +79,7 @@ Paid APIs bill per request; set a monthly spend cap in your provider dashboard.
 - **Desktop app & paired browser (`API Key Vault`):** stores keys directly in your operating system's credential store — Windows Credential Manager, macOS Keychain, or Linux Secret Service (on Linux systems without a keyring, keys stay in memory only until Roadie closes). Raw keys are never sent back to the browser page. You can also store keys from stdin with `roadie --set-key <claude|openai|gemini|openrouter> --verify`, check status with `roadie --check-setup`, and [connect an AI app](let-an-ai-app-do-it.md#connect-the-desktop-app).
 - **Browser app, page of a service:** a key you paste there is forgotten when you close the page. **Remember on this device** keeps it in this browser instead. It is not encrypted there, so others who use this device could find it. The switch is missing at web addresses that other pages share, such as `github.io`.
 - **Browser app, vault:** when the desktop bridge is not running, the page **Sign in with your subscription** also has a vault, which encrypts Claude and OpenAI keys locally in your browser using `PBKDF2-SHA256` (310,000 iterations) and `AES-256-GCM` with a passphrase you choose. While it is locked, the pages of Claude and OpenAI offer **Unlock the vault**. Unlocked keys are in memory only while the tab stays open. On public shared domains such as `github.io`, vault ciphertext and pairing tokens are kept in `sessionStorage` rather than `localStorage`.
-- Keys are sent exclusively to the provider you selected and are never written into `.roadie.json` songs, `.rhsound.json` sounds, `.rhprofile.json` profiles or preferences.
+- Keys are sent exclusively to the provider you selected and are never written into `.roadie.json` songs, `.rhsound.json` sounds, `.rhprofile.json` profiles or preferences. A sign-in bridge on another computer gets a key only after you allow it on the page **Sign in with your subscription**.
 
 ## What has not been tried
 

@@ -80,7 +80,7 @@ Tools `get_studio`, `match_tone`, `choose_sound`, `set_sound`, and `change_sound
 - **CSRF & clickjacking:** Approval page sends `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `default-src 'none'`, and validates a 256-bit CSRF nonce in constant time alongside same-origin checks.
 - **Phishing & token theft:** Pairing requires PKCE `S256` + human SAS visual match, single-use consumption, exact-origin Bearer binding (`403` on cross-origin replay), and per-origin rate limits (20/min design & AG-UI, 60/min status).
 - **Shared-host browser safety:** `SignInBridge` stores pairing tokens in `sessionStorage` on shared domains (`github.io`, `vercel.app`, etc.) and `localStorage` only on private origins.
-- **Bridge URL validation:** `?bridge=` and `window.__ROADIE_BRIDGE__` accept only loopback HTTP (`127.0.0.1`, `localhost`, `[::1]`) or `https://` — arbitrary plain `http://` hosts are rejected.
+- **Bridge URL validation & consent:** A bridge named in `?bridge=` is never used by itself. **Sign in** always shows the address of the bridge in use, and asks before it switches to the one from the link. A pairing token belongs to the exact origin of its bridge. Redirects are refused (`redirect: 'manual'`), and links that a bridge returns, for the approval or to a provider, are checked before they are opened. A remote `https://` bridge is never restored from storage. A raw API key goes to a bridge on another computer only after the player has allowed it. `?bridge=` and `window.__ROADIE_BRIDGE__` accept only loopback HTTP (`127.0.0.1`, `localhost`, `[::1]`) or `https://` origins; any other `http://` address is rejected.
 
 ## 6. Self-hosting any open-source Roadie instance
 
@@ -88,8 +88,8 @@ Because the bridge runs locally on the player's own computer and binds tokens to
 
 1. Deploy `apps/web/dist` to your own domain or run it locally.
 2. On the player's computer, enable **Allow browser sign-in bridge** in Roadie Desktop (**Sound design → Sign in**), or run `roadie --signin-bridge --port 47621`.
-3. Optionally override the bridge URL using `?bridge=http://127.0.0.1:48000` (or `https://your-tunneled-bridge.example`) or by setting `window.__ROADIE_BRIDGE__` before loading Roadie.
-4. Click **Pair with this computer**, verify the matching `XXX-XXX` code, and approve in the opened tab (or directly inside Roadie Desktop).
+3. Optionally use another bridge: open the page with `?bridge=http://127.0.0.1:48000` (or `https://your-tunneled-bridge.example`), then check the address in **Sign in** and confirm it. Or set `window.__ROADIE_BRIDGE__` in the page you serve yourself, before it loads Roadie.
+4. Click **Pair with this computer** (**Pair with remote bridge** for one that runs elsewhere), verify the matching `XXX-XXX` code, and approve in the opened tab (or directly inside Roadie Desktop).
 
 On phones or devices without Roadie Desktop, **Sign in** also includes a zero-install **Copy sound-design prompt / Paste JSON reply** workflow backed by `rh_ai_build_prompt` and `rh_ai_read_reply` in `roadie.wasm`, plus a zero-dependency **Encrypted browser vault** (`apps/web/src/core/ai/vault.ts`: `PBKDF2-SHA256`, 310,000 iterations, random 16-byte salt, `AES-256-GCM`, random 12-byte IV) that never stores plaintext keys.
 

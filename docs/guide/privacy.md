@@ -27,7 +27,7 @@ Clearing site data in your browser removes all songs, custom sounds and profiles
 | When | What | To whom |
 |---|---|---|
 | You use **Sound design** | Your prompt, active patch, earlier turns of that conversation and credentials when required | Your chosen provider or local model server |
-| You pair the browser with the desktop sign-in bridge | Pairing details and the requests you send through the bridge | Roadie on this computer (`127.0.0.1:47621`), then the selected provider for model requests |
+| You pair the browser with the desktop sign-in bridge | Pairing details and the requests you send through the bridge | Roadie on this computer (`127.0.0.1:47621`), or another bridge whose address you confirmed, then the selected provider for model requests |
 | You enable **Connect an AI app** (`roadie-mcp`) | Whichever studio state, gear search, sound profile or note bars your local AI client requests | That AI app on your computer, which forwards context to its own model provider |
 | You enable [live MCP](let-an-ai-app-do-it.md#control-the-open-web-song) in a self-hosted player | The open song’s requested tracks, notes and settings, and replies to edits | The MCP server and any AI client with its token. Server projects are stored separately on that host |
 | You host or join a **Same Wi-Fi** session | MIDI notes, rig and controller commands, display names and song structure | Devices in the session over unencrypted HTTP and WebSocket |

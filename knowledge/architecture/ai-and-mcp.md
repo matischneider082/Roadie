@@ -22,6 +22,7 @@ sources:
   - { id: "agents", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/studio/agents.rs", title: "MCP Tool Handlers" }
   - { id: "signin-server", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/host/signin_server.rs", title: "roadie-signin/v1 Bridge" }
   - { id: "signin", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/host/signin.rs", title: "Subscription CLI Harness" }
+  - { id: "web-signin", resource: "../../apps/web/src/core/ai/signin.ts", title: "Browser Side of the Sign-in Bridge" }
   - { id: "web-answer", resource: "../../apps/web/src/ui/ai/answer.ts", title: "Lines of an Answer in the Browser" }
   - { id: "native-answer", resource: "../../apps/native/src/ui/ai/answer.rs", title: "Lines of an Answer on the Desktop" }
   - { id: "designer-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/sound-designer.md", title: "The Sound Designer and AI Apps" }
@@ -89,6 +90,7 @@ The desktop app, or `roadie --signin-bridge`, listens on `127.0.0.1:47621` so th
 - A token works only for the exact origin that paired. It lasts 24 hours when remembered, otherwise 4. At most 10 pairings wait, for 120 seconds each. Each paired origin gets 20 design or AG-UI calls and 60 other calls a minute[^signin-server].
 - Every request must carry a loopback `Host`, against DNS rebinding[^signin-server].
 - Roadie runs the official `agy`, `claude` and `codex` programs with direct arguments, never through a shell, and never reads their credentials[^bridge-doc]. A design call has 90 seconds and 2 MiB of output[^signin].
+- The browser app uses a bridge from `?bridge=` only after the player has confirmed its address. A token belongs to the exact origin of its bridge, redirects are refused, and links from a bridge are checked before they are opened. A bridge on another computer is never restored from storage and gets no raw API key without a yes[^web-signin].
 
 ## `roadie-tones` and live browser MCP (`services/tones`)
 
@@ -121,6 +123,7 @@ The desktop app, or `roadie --signin-bridge`, listens on `127.0.0.1:47621` so th
 [^agents]: MCP Tool Handlers
 [^signin-server]: roadie-signin/v1 Bridge
 [^signin]: Subscription CLI Harness
+[^web-signin]: Browser Side of the Sign-in Bridge
 [^web-answer]: Lines of an Answer in the Browser
 [^native-answer]: Lines of an Answer on the Desktop
 [^designer-doc]: The Sound Designer and AI Apps
