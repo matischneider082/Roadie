@@ -944,6 +944,7 @@ export class Studio {
     if (settings) this.#try((session) => session.loadSettings(settings));
     // Before the song: should the core crash over that, `#recover` puts these back.
     this.#settings = this.#session.settingsJson();
+    if (settings) this.#library.settingsTaken(settings);
     if (id && project) {
       this.#opening.begin(id);
       const opened = this.#try((session) => loadSnapshot(session, project));

@@ -220,6 +220,16 @@ describe('the same song in two tabs', () => {
     expect(heard).toEqual([]);
   });
 
+  test('is not said to be deleted in another tab when it was deleted here while it was opened', async () => {
+    await studio.replaceSong({ type: 'newProject', template: 'empty' });
+    await Promise.all([studio.openSaved(id), studio.deleteSaved(id)]);
+    expect([studio.currentSong, await stored()]).toEqual([id, []]);
+    studio.dispatch({ type: 'setTempo', bpm: 77 });
+    await save();
+    expect(await stored()).toEqual([expect.objectContaining({ id, tempo: 77 })]);
+    expect(heard).toEqual([]);
+  });
+
   test.each([
     ['put back as it was', 90, 100],
     ['made just like this one', 77, 77],
@@ -609,6 +619,24 @@ describe('a song that cannot be saved', () => {
     expect(heard).toEqual([WHY]);
   });
 
+  test('is in nobody\'s way when there is room again while the other song is read', async () => {
+    const mine = studio.currentSong;
+    studio.saveFile();
+    const read = storage.openSong;
+    vi.spyOn(storage, 'openSong').mockImplementationOnce(async function (this: Storage, which) {
+      saving.mockRestore();
+      window.dispatchEvent(new Event('pagehide'));
+      return read.call(this, which);
+    });
+    expect(await studio.openSaved(id)).toBe(true);
+    expect((await studio.listSaved()).map(({ id, name }) => [id, name]).sort()).toEqual([[id, 'B'], [mine, 'A2']].sort());
+    // Everything goes on as always.
+    studio.dispatch({ type: 'renameProject', name: 'B2' });
+    expect(await studio.replaceSong({ type: 'newProject', template: 'empty' })).toBe(true);
+    expect((await stored()).map(({ name }) => name).sort()).toEqual(['A2', 'B2']);
+    expect(heard).toEqual([]);
+  });
+
   test('is not brought back by that when it was deleted meanwhile', async () => {
     const mine = studio.currentSong;
     studio.saveFile();
@@ -681,6 +709,118 @@ describe('My sounds in two tabs', () => {
     studio.dispatch({ type: 'deleteSound', id: studio.view.mySounds.find(({ name }) => name === 'One')!.id });
     await save();
     expect(names(await tab())).toEqual(['Three', 'Two']);
+  });
+
+  /** Something in the settings that is not about sounds. */
+  const tune = (to: Studio, transpose: number) => {
+    to.dispatch({ type: 'setInput', config: { ...to.view.input, transpose } });
+    return to.listSaved();
+  };
+  const rename = (to: Studio, name: string) => {
+    to.dispatch({ type: 'renameSound', id: to.view.mySounds[0]!.id, name });
+    return to.listSaved();
+  };
+  const louder = (to: Studio, gainDb: number, which = 0) => {
+    to.dispatch({ type: 'saveSound', patch: { ...to.view.mySounds[which]!, gainDb } });
+    return to.listSaved();
+  };
+  const loudness = (of: Studio) => of.view.mySounds.map(({ gainDb }) => gainDb).sort();
+  /** What somebody has who opens the app now. */
+  const kept = async <T,>(what: (of: Studio) => T): Promise<T> => {
+    const page = await tab();
+    const found = what(page);
+    await page.dispose();
+    return found;
+  };
+
+  test('are as the tab has left them that has changed them, however often the other one saves something else', async () => {
+    await open();
+    make(studio, 'Mine');
+    await save();
+    let other = await tab();
+    for (let day = 1; day <= 6; day++) {
+      await rename(studio, `Mine ${day}`);
+      await louder(studio, -day);
+      await tune(other, day);
+      await tune(studio, -day);
+      // Each of them is closed and opened now and then.
+      if (day % 3 === 0) await reload();
+      else {
+        await other.dispose();
+        other = await tab();
+      }
+      expect([await kept(names), await kept(loudness)]).toEqual([[`Mine ${day}`], [-day]]);
+    }
+  });
+
+  test('stay deleted when the other tab saves something else', async () => {
+    await open();
+    for (const name of ['One', 'Two']) make(studio, name);
+    await save();
+    const other = await tab();
+    studio.dispatch({ type: 'deleteSound', id: studio.view.mySounds.find(({ name }) => name === 'One')!.id });
+    await save();
+    for (const transpose of [1, 2]) await tune(other, transpose);
+    expect(await kept(names)).toEqual(['Two']);
+  });
+
+  test('are kept twice when both tabs have changed one, and not more often', async () => {
+    await open();
+    make(studio, 'Mine');
+    await save();
+    const other = await tab();
+    await louder(studio, -1);
+    // It has not seen that one, although it has saved since.
+    await tune(other, 1);
+    await louder(other, -2);
+    expect(await kept(loudness)).toEqual([-1, -2]);
+    // From here on each goes on with its own, and so does one that comes later and only looks.
+    const third = await tab();
+    for (const gainDb of [-3, -5]) {
+      await louder(studio, gainDb);
+      await tune(third, -gainDb);
+      await louder(other, gainDb - 1);
+      expect(await kept(loudness)).toEqual([gainDb, gainDb - 1]);
+    }
+    // The second one got its name as it was opened.
+    const fourth = await tab();
+    expect(names(fourth)).toEqual(['Mine', 'Mine 2']);
+    await louder(fourth, -9, 1);
+    expect(await kept(loudness)).toEqual([-5, -9]);
+    // Whoever deletes one has not seen what others have made of it since.
+    other.dispatch({ type: 'deleteSound', id: other.view.mySounds[0]!.id });
+    await other.listSaved();
+    expect(await kept(loudness)).toEqual([-5, -9]);
+    studio.dispatch({ type: 'deleteSound', id: studio.view.mySounds[0]!.id });
+    await save();
+    expect(await kept(loudness)).toEqual([-9]);
+    await louder(third, -7);
+    expect(await kept(loudness)).toEqual([-7, -9]);
+  });
+
+  test('are changed in the storage as soon as there is room again', async () => {
+    let storage!: Storage;
+    await open((used) => (storage = used));
+    make(studio, 'Mine');
+    await save();
+    const full = vi.spyOn(storage, 'setValue').mockImplementation(async function (this: Storage, key, value) {
+      // What it would have written is known by then.
+      if (typeof value !== 'string') value(await this.getValue(key));
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    await louder(studio, -1);
+    full.mockRestore();
+    await save();
+    expect(await kept(loudness)).toEqual([-1]);
+  });
+
+  test('are all written again when nothing is there any more', async () => {
+    await open();
+    make(studio, 'Mine');
+    await save();
+    await inStorage((storage) => storage.setValue('settings', ''));
+    await tune(studio, 1);
+    expect(await kept(names)).toEqual(['Mine']);
   });
 });
 

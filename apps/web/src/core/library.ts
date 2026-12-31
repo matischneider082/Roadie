@@ -5,8 +5,8 @@
  * or opened song a place of its own.
  *
  * Other tabs may have the same song open. A page never saves over a version it has not seen, and never brings back a
- * song that was deleted: its own then gets another place. All tabs share the settings, and there it leaves the sounds
- * that others have made.
+ * song that was deleted: its own then gets another place. All tabs share the settings, and of My sounds a page only
+ * writes what it has changed itself.
  */
 import { LAST_SONG, Storage, type Elsewhere, type SavedSong, type StoredSong } from './storage';
 
@@ -90,8 +90,8 @@ export class Library {
   /** There are settings from before that could not be read, so those in use only stand in for them. */
   settingsUnread = false;
   #settingsTold = false;
-  /** All sounds of one's own that this page has had, each as text. */
-  #soundsHad = new Set<string>();
+  /** By the id that they have in this page. */
+  #sounds: ReadonlyMap<string, OwnSound> = new Map();
   #askedToKeep = false;
   /** Everything happens in turn, because a save has to know which version the one before it has left. */
   #last: Promise<unknown> = Promise.resolve();
@@ -122,7 +122,7 @@ export class Library {
    * the page did not survive it last time. Never rejects: what can be read comes without what cannot.
    *
    * `current` stays a new song. Call `startNew(id, project, savedAt)` once the core has taken `project`: if it does
-   * not, the next change would be saved over a song that nobody has seen.
+   * not, the next change would be saved over a song that nobody has seen. In the same way `settingsTaken(settings)`.
    */
   async restore(except: string | null = null): Promise<Restored> {
     const [settings, last] = await Promise.all([
@@ -137,7 +137,6 @@ export class Library {
       }),
     ]);
     const found = settings ? { settings } : {};
-    if (settings) this.#hasHad(settings);
     // Nothing at all can be read, which `settingsUnread` says already.
     if (last === null) return this.settingsUnread ? found : { ...found, songUnread: '' };
     if (!last) return found;
@@ -152,6 +151,13 @@ export class Library {
       console.warn('The last song could not be read', error);
       return { ...found, songUnread: await this.nameOf(last) };
     }
+  }
+
+  /** The core has taken what was read. Its own text of a sound can be another one, for example with another name. */
+  settingsTaken(settings: string): void {
+    const there = soundsIn(settings);
+    const here = soundsIn(this.#source.settingsJson()) ?? [];
+    this.#sounds = new Map([...here].map(([id, text]) => [id, { here: text, there: there?.get(id) ?? text, id }]));
   }
 
   songChanged(): void {
@@ -221,6 +227,8 @@ export class Library {
         song.handed = Math.max(song.handed, change);
         song.refused = null;
         song.isTold = false;
+        // It may have been left with only a file of it since this was asked for.
+        this.#owed.delete(song);
       }
       if (settingsWent.status === 'rejected') {
         console.error('Could not save the settings', settingsWent.reason);
@@ -275,8 +283,10 @@ export class Library {
     await this.#inTurn(async () => {
       await this.#storage.deleteSong(id);
       for (const one of this.#owed) if (one.id === id) this.#owed.delete(one);
+      // There is nothing to part from any more, also when it was only opened meanwhile.
+      if (id === this.#song.id) this.#song.seen = null;
       if (id !== song.id) return;
-      // There is nothing to part from any more, and what was waiting to be saved has gone too.
+      // What was waiting to be saved has gone too.
       song.seen = null;
       song.saved = Math.max(song.saved, changes);
       song.handed = Math.max(song.handed, changes);
@@ -325,12 +335,14 @@ export class Library {
       throw new Error('The settings from before are still there');
     }
     const text = settings();
-    this.#hasHad(text);
-    await this.#storage.setValue(SETTINGS, (before) => withSoundsOf(text, before, this.#soundsHad));
+    let sounds = this.#sounds;
+    await this.#storage.setValue(SETTINGS, (stored) => {
+      const written = withChangedSounds(text, sounds, stored);
+      sounds = written.sounds;
+      return written.settings;
+    });
+    this.#sounds = sounds;
     this.settingsUnread = false;
-  }
-  #hasHad(settings: string): void {
-    for (const sound of soundsIn(settings)) this.#soundsHad.add(JSON.stringify(sound));
   }
 
   /** The song itself is safe, so it is no trouble if this fails. */
@@ -357,23 +369,65 @@ export class Library {
   }
 }
 
-/** My sounds in the settings, which are the core's own text. */
-function soundsIn(settings: string): unknown[] {
+/**
+ * One of My sounds as this page and the storage had it when both had the same, each in its own text. Whoever has another
+ * text now has changed it since.
+ */
+interface OwnSound {
+  here: string;
+  there: string;
+  /** Where it is stored. That is not the id it has here once two tabs have changed it in two ways. */
+  id: string;
+}
+
+/** My sounds in the settings, each as text under its id. Null if that cannot be found out. */
+function soundsIn(settings: string | undefined): Map<string, string> | null {
   try {
-    return (JSON.parse(settings) as { mySounds?: unknown[] }).mySounds ?? [];
+    const { mySounds } = JSON.parse(settings!) as { mySounds: ({ id?: unknown } | null)[] };
+    const sounds = new Map<string, string>();
+    for (const sound of mySounds) {
+      const text = JSON.stringify(sound);
+      const id = sound?.id;
+      sounds.set(typeof id === 'string' && !sounds.has(id) ? id : text, text);
+    }
+    return sounds;
   } catch {
-    return [];
+    return null;
   }
 }
 
 /**
- * The settings with those sounds of `before` that this page has never `had`: another tab has made them since. One that
- * was deleted here is not among them. They are heard here once the page is loaded again.
+ * What to write where `stored` is now: the settings of this page, but of My sounds only what it has changed since it
+ * `had` them. What others have made of the rest stands, and is heard here once the page is loaded again. A sound that
+ * was changed in both places is kept twice. The core gives the second one a name of its own, and takes any id that
+ * begins with `my-`.
  */
-function withSoundsOf(settings: string, before: string | undefined, had: ReadonlySet<string>): string {
-  const theirs = soundsIn(before ?? '').filter((sound) => !had.has(JSON.stringify(sound)));
-  if (theirs.length === 0) return settings;
-  return JSON.stringify({ ...(JSON.parse(settings) as object), mySounds: [...soundsIn(settings), ...theirs] });
+function withChangedSounds(
+  settings: string,
+  had: ReadonlyMap<string, OwnSound>,
+  stored: string | undefined,
+): { settings: string; sounds: ReadonlyMap<string, OwnSound> } {
+  const mine = soundsIn(settings);
+  if (!mine) return { settings, sounds: had };
+  const all = soundsIn(stored);
+  if (!all) return { settings, sounds: new Map([...mine].map(([id, here]) => [id, { here, there: here, id }])) };
+
+  /** By others, that is. */
+  const isUntouched = (sound: OwnSound) => all.get(sound.id) === sound.there;
+  for (const [id, sound] of had) if (!mine.has(id) && isUntouched(sound)) all.delete(sound.id);
+  const sounds = new Map<string, OwnSound>();
+  for (const [own, here] of mine) {
+    let sound = had.get(own);
+    if (sound?.here !== here) {
+      const isFree = !all.has(own) || all.get(own) === here;
+      const id = sound && isUntouched(sound) ? sound.id : isFree ? own : `my-${crypto.randomUUID()}`;
+      sound = { here, there: id === own ? here : JSON.stringify({ ...JSON.parse(here), id }), id };
+      all.set(id, sound.there);
+    }
+    sounds.set(own, sound);
+  }
+  const mySounds = [...all.values()].map((text) => JSON.parse(text) as unknown);
+  return { settings: JSON.stringify({ ...JSON.parse(settings), mySounds }), sounds };
 }
 
 /** What goes wrong while reading is thrown where the text is wanted. */
