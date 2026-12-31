@@ -1319,6 +1319,12 @@ impl Unfinished {
             let _ = fs::remove_file(beside);
             return Err(e);
         }
+        if !beside.exists() {
+            // `sweep` in another window came between making the file and locking it, and took it for a leftover. Without
+            // it nobody could tell later whose folder this is.
+            fs::remove_dir(&folder)?;
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
         let lock = Some(lock);
         Ok(Self { folder, lock })
     }
@@ -1343,7 +1349,7 @@ impl Unfinished {
             if !complete {
                 let _ = fs::remove_dir_all(&folder);
             }
-            drop(lock);
+            // Before letting go of it: whoever waits for the lock looks afterwards whether the file is still there.
             if complete || !folder.exists() {
                 let _ = fs::remove_file(path);
             }
@@ -1352,6 +1358,10 @@ impl Unfinished {
 
     /// Throw away the files, but keep the folder. If one is held, the others go all the same.
     fn empty(&self) -> io::Result<()> {
+        // Somebody could have put a link to another folder in its place.
+        if !fs::symlink_metadata(&self.folder)?.is_dir() {
+            return Err(io::ErrorKind::NotADirectory.into());
+        }
         let mut result = Ok(());
         for entry in fs::read_dir(&self.folder)? {
             result = result.and(fs::remove_file(entry?.path()));
@@ -2122,6 +2132,43 @@ mod tests {
         ];
         assert_eq!(inside(&dir.0), left);
         assert_eq!(inside(&file(left[1])), ["01 Drums.wav"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_the_place_of_the_folder_leads_to_nothing_being_deleted() {
+        let dir = Scratch::new("tracks behind a link");
+        let elsewhere = dir.0.join("Holiday pictures");
+        fs::create_dir(&elsewhere).unwrap();
+        fs::write(elsewhere.join("beach.jpg"), "mine").unwrap();
+        let mut unfinished = Unfinished::new(&dir.0).unwrap();
+        fs::remove_dir(&unfinished.folder).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &unfinished.folder).unwrap();
+        assert!(unfinished.empty().is_err());
+        unfinished.clear();
+        assert_eq!(inside(&elsewhere), ["beach.jpg"]);
+    }
+
+    /// Two windows: one sweeps all the time, the other begins exports.
+    #[test]
+    fn a_sweep_never_takes_the_lock_of_an_export_that_has_just_begun() {
+        let dir = Scratch::new("sweeping");
+        let over = std::sync::atomic::AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                while !over.load(Ordering::Relaxed) {
+                    Unfinished::sweep(&dir.0);
+                }
+            });
+            let begin = || {
+                let unfinished = Unfinished::new(&dir.0).unwrap();
+                let lock = unfinished.folder.with_extension(Unfinished::LOCK);
+                unfinished.folder.is_dir() && lock.exists()
+            };
+            let all_well = (0..300).all(|_| begin());
+            over.store(true, Ordering::Relaxed);
+            assert!(all_well);
+        });
     }
 
     #[test]
