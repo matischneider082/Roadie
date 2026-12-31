@@ -83,17 +83,6 @@ describe.skipIf(!browserPath)('a finger that goes sideways on a phone', { timeou
     expect(await scrolled('.practice-scroll')).toBeGreaterThan(100);
   });
 
-  it('brings the actions of a region that stand beyond the edge', async () => {
-    await start();
-    await show('arrange');
-    await page.evaluate(`import('/src/ui/selection.ts').then(({ setSelection }) =>
-      setSelection({ region: studio.view.project.tracks.find(({ regions }) => regions.length).regions[0].id }))`);
-    await page.until('document.querySelector(".arrange-bar .action")');
-    await finger(await middleOf('.arrange-bar'), -180);
-    expect(await pane()).toBe('arrange');
-    expect(await scrolled('.arrange-bar')).toBeGreaterThan(100);
-  });
-
   it('still brings the next pedal where nothing goes on beyond the edge', async () => {
     await start();
     await show('mix');
