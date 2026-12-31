@@ -1,8 +1,9 @@
-/** The first line on a phone: the song, bar and beat, Undo, and everything else behind "More controls". */
+/** The first line on a phone: the song, where it is and how fast, Undo, and everything else behind the menu. */
 import { useJam, useLivePlayer, useStudio, useView } from '../../core/react';
 import { IconButton } from '../controls';
 import { Position } from '../frame/Position';
 import { sheet } from '../frame/state';
+import { TempoButton } from '../frame/TempoButton';
 import { useStatus } from '../frame/useStatus';
 import { mobileMoreOpen } from './state';
 
@@ -24,7 +25,7 @@ export function MobileTopBar() {
     : live?.status === 'lost' ? 'MCP disconnected' : null;
 
   return (
-    <header className="top-bar mobile-top-bar" data-recording={recording || undefined}>
+    <header className="top-bar mobile-top-bar" data-recording={recording || undefined} data-behind-sheets>
       {jam ? (
         <p className="song hosts-song mobile-song">
           <b>{name}</b>
@@ -45,7 +46,11 @@ export function MobileTopBar() {
           {connection && <small>{connection}</small>}
         </button>
       )}
-      <Position />
+      {/* Bar and beat above the tempo, and one place to tap for both. */}
+      <div className="mobile-place">
+        <Position />
+        <TempoButton withClick />
+      </div>
       {maySong && (
         <IconButton
           className="mobile-undo-button"
@@ -58,8 +63,8 @@ export function MobileTopBar() {
       )}
       <IconButton
         className="mobile-more-button"
-        icon="more"
-        label="More controls"
+        icon="menu"
+        label="Menu"
         aria-haspopup="dialog"
         aria-expanded={moreOpen}
         onClick={() => {

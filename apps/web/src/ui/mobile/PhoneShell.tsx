@@ -128,7 +128,6 @@ export function PhoneShell({ children }: { children: ReactNode }) {
       ref={shell}
       className="phone-shell"
       data-swipes=""
-      data-behind-sheets
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={(event) => letGo(event, false)}
@@ -139,7 +138,8 @@ export function PhoneShell({ children }: { children: ReactNode }) {
         event.stopPropagation();
       }}
     >
-      <div className="pedal-rail">
+      {/* The footswitches stay below every sheet, so that the song can always be stopped. */}
+      <div className="pedal-rail" data-behind-sheets>
         <div ref={row} className="pedal-row">
           {before && <NextPedal side="before" name={before.label} />}
           {children}
@@ -160,7 +160,7 @@ const NextPedal = ({ side, name }: { side: 'before' | 'after'; name: string }) =
 );
 
 /** The names of the pedals in one line with edge step controls so off-screen destinations stay discoverable. */
-function PaneNames({ pane, panes, onChoose }: { pane: Pane | null; panes: readonly { value: Pane; label: string }[]; onChoose: (pane: Pane) => void }) {
+function PaneNames({ pane, panes, onChoose }: { pane: Pane; panes: readonly { value: Pane; label: string }[]; onChoose: (pane: Pane) => void }) {
   // Keep step controls outside the moving strip so its names stay aligned during a swipe.
   const place = useRef<HTMLElement>(null);
   const [edges, setEdges] = useState({ overflows: false, before: false, after: false });
@@ -205,7 +205,7 @@ function PaneNames({ pane, panes, onChoose }: { pane: Pane | null; panes: readon
   }, [at, panes]);
 
   return (
-    <div className="mobile-nav-bar" data-overflow={edges.overflows || undefined}>
+    <div className="mobile-nav-bar" data-behind-sheets data-overflow={edges.overflows || undefined}>
       {edges.overflows && (
         <IconButton
           icon="left"

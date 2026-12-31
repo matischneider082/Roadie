@@ -6,11 +6,13 @@ import { formatTempo, parseTempo, TapTempo } from './tapTempo';
 
 interface EditorProps {
   anchor: Anchor;
+  /** Whether the click is switched on here. In a large window it stands beside the tempo. */
+  withClick?: boolean;
   onClose: () => void;
 }
 
 /** How fast the song goes, how its bars are counted, and the click that says so. */
-export function TempoEditor({ anchor, onClose }: EditorProps) {
+export function TempoEditor({ anchor, withClick, onClose }: EditorProps) {
   const studio = useStudio();
   const jam = useJam();
   const { tempo, metronome } = useView((view) => ({ tempo: view.project.tempo, metronome: view.project.metronome }));
@@ -31,6 +33,13 @@ export function TempoEditor({ anchor, onClose }: EditorProps) {
       <TimeSignature />
       {!isSilent(jam) && (
         <div className="click-settings">
+          {withClick && (
+            <Switch
+              label="Click"
+              on={metronome.on}
+              onChange={(on) => studio.dispatch({ type: 'setMetronome', metronome: { ...metronome, on } })}
+            />
+          )}
           <Switch
             label="Click while recording"
             on={metronome.onWhileRecording}

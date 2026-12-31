@@ -1288,7 +1288,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
   });
 
   describe('a phone', { timeout: 120_000 }, () => {
-    const PANES = ['sounds', 'play', 'sliders', 'board', 'arrange', 'mix', 'tuner'];
+    const PANES = ['create', 'sounds', 'play', 'sliders', 'board', 'arrange', 'mix', 'tuner'];
     const pane = () => page.evaluate<string>('document.querySelector(".mobile-nav [aria-checked=true]").dataset.value');
     const show = (name: string) => page.evaluate(`document.querySelector('.mobile-nav [data-value=${name}]').click()`).then(page.rest);
     const swipe = async ([x, y]: [number, number], dx: number) => {
@@ -1325,6 +1325,9 @@ describe.skipIf(!browserPath)('in a real browser', () => {
                   [left, right] = [Math.max(left, box.left), Math.min(right, box.right)];
                   [top, bottom] = [Math.max(top, box.top), Math.min(bottom, box.bottom)];
                 }
+                // The form of Create scrolls behind its button, which stands on a ground of its own.
+                const ground = holder.closest('.create-main') && document.querySelector('.create-finish');
+                if (ground && !ground.contains(holder)) bottom = Math.min(bottom, ground.getBoundingClientRect().top + 12);
                 if (right - left > 2 && bottom - top > 4) texts.push({ node, words: node.data.trim(), left, right, top, bottom });
               }
             }
@@ -1370,10 +1373,10 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       }
     });
 
-    // Resizing must release the space taken by the step buttons once all seven names fit.
+    // Resizing must release the space taken by the step buttons once all the names fit.
     it('reaches the end of the phone strip and hides both arrows when the names fit', async () => {
       await home({ size: [320, 800] });
-      await show('sounds');
+      await show('create');
       for (const name of PANES.slice(1)) {
         await page.tap('.mobile-nav-step:last-child');
         await page.rest();

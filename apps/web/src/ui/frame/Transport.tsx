@@ -99,7 +99,8 @@ export function recordStartWords(mode: RecordMode, bars: number): { now: string;
   return { now: `after ${count}`, short: `Count-in: ${count}` };
 }
 
-function useRecordChoices(): MenuItem[] {
+/** What a long press on Record offers, and whatever says so beside it. */
+export function useRecordChoices(): MenuItem[] {
   const studio = useStudio();
   const mode = recordMode.use();
   const metronome = useView((view) => view.project.metronome);

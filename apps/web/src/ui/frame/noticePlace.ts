@@ -14,8 +14,8 @@ const GAP = 4;
 const MARGIN = 16;
 /** So much of the dimmed view is enough beside a sheet. */
 const ENOUGH = 300;
-/** What is pressed blindly or in a hurry. The state of the guitar is a word too, and gives way like a name. */
-const PRESSED = 'button:not(.guitar-state), a[href], input, select, textarea, [role=slider]';
+/** What is pressed blindly or in a hurry. The state of the guitar is a word too, and gives way like a name; so does the tempo of a phone. */
+const PRESSED = 'button:not(.guitar-state, .mobile-place > *), a[href], input, select, textarea, [role=slider]';
 
 interface Place {
   /** What stands here otherwise. When its size changes, so does the place. */

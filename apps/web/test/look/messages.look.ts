@@ -27,6 +27,7 @@ const HELP = `
   window.message = () => document.querySelector('.notice:not(.pedal-notice)');
   window.nameOf = (one) =>
     one.closest('.song-button') ? 'the name of the song'
+    : one.closest('.mobile-place') ? 'the tempo'
     : one.closest('.mobile-nav-bar') ? 'the names of the pedals'
     : one.closest('.people') ? 'the people'
     : one.closest('.guitar-state') ? 'the state of the guitar'
@@ -115,12 +116,12 @@ describe.skipIf(!browserPath)('a message', { timeout: 60_000 }, () => {
   const boxOf = (selector: string) => page.evaluate<[number, number, number, number]>(`boxOf(${JSON.stringify(selector)})`);
 
   describe('on a phone', () => {
-    it.each(PHONES)('that is held %s lies over the name of the song, in every view', async (_, size) => {
+    it.each(PHONES)('that is held %s lies over the name of the song and its tempo, in every view', async (_, size) => {
       await start(size);
       for (const view of ['play', 'sounds', 'board', 'arrange', 'mix', 'tuner']) {
         await show(view);
         await say();
-        expect(await under(), view).toEqual(['the name of the song']);
+        expect(await under(), view).toEqual(['the name of the song', 'the tempo']);
         expect(await isWhole(), view).toBe(true);
       }
     });
@@ -138,7 +139,7 @@ describe.skipIf(!browserPath)('a message', { timeout: 60_000 }, () => {
       for (const view of ['play', 'arrange', 'mix']) {
         await show(view);
         await say(LONG);
-        expect(await under(HELD), view).toEqual([size[1] < 560 ? 'the names of the pedals' : 'the name of the song']);
+        expect(await under(HELD), view).toEqual(size[1] < 560 ? ['the names of the pedals'] : ['the name of the song', 'the tempo']);
         expect(await isWhole(), view).toBe(true);
       }
     });

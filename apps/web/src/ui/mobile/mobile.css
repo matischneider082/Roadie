@@ -1,6 +1,6 @@
 /*
  * A phone is one pedal: the song's line, the pedal in front, the names of all of them, three footswitches. Below that the
- * Controls sheet, and what lies over the view. Uses only the variables of tokens.css.
+ * menu, and what lies over the view. Uses only the variables of tokens.css.
  */
 
 /* ---------------------------------------------------------------- the first line */
@@ -26,14 +26,33 @@
   font: var(--type-item);
   line-height: 1.2;
 }
-.mobile-top-bar .position {
+/* Bar and beat above the tempo, which can be touched on all of it. */
+.mobile-top-bar .mobile-place {
+  position: relative;
   flex: none;
-  min-width: 48px;
+  min-width: 64px;
+  height: var(--tap);
   margin-left: auto;
-  padding: 0 8px;
+}
+.mobile-top-bar .position {
+  position: absolute;
+  z-index: 1;
+  inset: 5px 8px auto;
   font: var(--type-bar);
   font-variant-numeric: tabular-nums;
   text-align: right;
+  pointer-events: none;
+}
+.mobile-top-bar .tempo-button {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 25px 8px 0;
+  font: 500 15px / 18px var(--hand);
+  text-align: right;
+}
+.mobile-top-bar .tempo-button span + span {
+  display: none;
 }
 
 /* ---------------------------------------------------------------- one pedal, and the edges of its neighbours */
@@ -173,6 +192,9 @@
 .pedal-foot .pedal-capture:enabled:active {
   background-color: var(--touch);
 }
+.pedal-foot .pedal-capture[aria-disabled='true'] {
+  color: var(--quiet);
+}
 .pedal-foot .pedal-switch {
   position: relative;
   width: var(--tap-large);
@@ -208,60 +230,87 @@
   justify-self: end;
 }
 
-/* ---------------------------------------------------------------- mobile More bottom sheet */
+/* ---------------------------------------------------------------- the menu */
 .mobile-more {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  display: grid;
+  gap: 16px;
 }
-.mobile-more-section {
-  padding-top: 0;
+.mobile-more section h3 {
+  margin: 8px 0 4px;
 }
-.mobile-more-section h3 {
-  margin: 0 0 8px;
+/* Their words stand in columns that begin where the rows do. */
+.mobile-views {
+  --pad: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  justify-items: start;
+  margin: 0 calc(-1 * var(--pad)) -8px;
+}
+.mobile-views .button {
+  justify-content: flex-start;
+  color: var(--choice);
+  font: var(--type-view);
+}
+.mobile-views .button[data-here] {
+  color: var(--ivory);
+}
+/* What opens below a row goes across, and the rows after it move up beside that one. */
+.mobile-places {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  grid-auto-flow: dense;
+  column-gap: calc(2 * var(--pad));
+}
+/* Elsewhere a lamp stands in the margin, which is narrower here than the room it has on a large window. */
+@media (max-width: 799px), (max-height: 559px) {
+  .sheet .row {
+    width: calc(100% + 16px + var(--pad));
+    margin-left: -16px;
+    padding-left: 16px;
+  }
+  .sheet .row > .lamp {
+    left: 3px;
+  }
+}
+/* Every row begins with a drawing, and a lamp stands where the others have theirs. */
+.mobile-more .row {
+  width: calc(100% + 2 * var(--pad));
+  margin: 0 calc(-1 * var(--pad));
+  padding: 6px var(--pad);
+}
+.mobile-more .row.setting {
+  padding-left: calc(var(--pad) + 38px);
+}
+.mobile-more .row.setting > .lamp {
+  left: calc(var(--pad) + 8px);
+}
+.mobile-more .row > .pick {
+  flex: none;
+  margin: -2px;
+}
+.mobile-session-about {
+  grid-column: 1 / -1;
+  padding: 0 0 16px 38px;
+}
+.mobile-session-about p {
+  margin: 0;
+  color: var(--choice);
+  font: var(--type-text);
+}
+.mobile-session-about .session-get {
+  margin: 12px 0;
+}
+.mobile-session-about .hint {
   color: var(--quiet);
   font: var(--type-second);
-}
-.mobile-more-actions,
-.mobile-more-switches {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  margin-inline: calc(-1 * var(--pad));
-}
-.mobile-more-chooser {
-  margin-top: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  touch-action: pan-x;
-}
-.mobile-more-chooser .chooser {
-  flex-wrap: wrap;
-}
-.mobile-tempo-field.text-field {
-  height: 56px;
-  font-size: 32px;
-}
-.mobile-tap-pad.tap-pad {
-  height: 64px;
-  margin-top: 10px;
 }
 .mobile-more-master .master {
   width: 100%;
   height: 56px;
 }
-.mobile-more-list {
-  display: flex;
-  flex-direction: column;
-}
-.mobile-session-about {
-  margin-top: 12px;
-}
-.mobile-session-about p {
-  margin: 0 0 12px;
-  color: var(--quiet);
-  font: var(--type-text);
+.mobile-more .extra-switches {
+  margin-top: 0;
+  padding-left: 0;
 }
 
 /* ---------------------------------------------------------------- phone overlays & shared controls */
@@ -269,19 +318,26 @@
   .sheet-layer {
     inset: 0;
   }
+  /* The footswitches stay below it, so that the song can always be stopped. */
+  body:has(.app[data-phone] .pedal-foot) .sheet-layer {
+    bottom: calc(var(--mobile-foot) + var(--safe-bottom));
+  }
+  body:has(.app[data-phone] .pedal-foot) .sheet {
+    --safe-bottom: 0px;
+  }
   .sheet-layer .sheet.left,
   .sheet-layer .sheet.right {
     inset: 0;
-    width: 100vw;
-    max-width: 100vw;
+    width: 100%;
+    max-width: 100%;
     border-right: 0;
     border-left: 0;
     --inset: var(--edge);
   }
   .sheet-layer .sheet.bottom {
-    width: 100vw;
-    max-width: 100vw;
-    max-height: calc(100dvh - var(--safe-top) - 20px);
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100% - var(--safe-top) - 20px);
     border-radius: 12px 12px 0 0;
     --inset: var(--edge);
   }
@@ -300,15 +356,15 @@
     padding: 12px var(--margin) calc(16px + var(--safe-bottom)) var(--inset);
   }
 
-  /* AskPanel becomes a clean full-width overlay over the phone view so Play stays intact behind it. */
+  /* AskPanel becomes a clean full-width overlay over the phone view so Play stays intact behind it, above the footswitches. */
   .view > .side-panel {
     --edge: max(16px, var(--safe-left));
     --margin: max(16px, var(--safe-right));
     position: fixed;
     z-index: var(--layer-sheet);
-    inset: var(--top-bar) 0 0 0;
-    width: 100vw;
-    max-width: 100vw;
+    inset: var(--top-bar) 0 calc(var(--mobile-foot) + var(--safe-bottom));
+    width: auto;
+    max-width: none;
     height: auto;
     background: var(--enamel);
     --inset: var(--edge);
@@ -320,7 +376,11 @@
     height: 60px;
   }
   .view > .side-panel .composer {
-    padding-bottom: calc(16px + var(--safe-bottom));
+    padding-bottom: 16px;
+  }
+  /* What it covers cannot be reached either. */
+  .app[data-phone]:has(.view > .side-panel) :is(.view-main, .mobile-nav-bar) {
+    visibility: hidden;
   }
 
   /* Wide desktop popovers & 2-column menus collapse to single-column full-width menus on phones. */
@@ -333,7 +393,11 @@
     max-width: calc(100vw - 24px);
   }
   .menu.wide > div {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A finger looks for the one that fits, so all of what tells them apart can be read. */
+  .menu.wide :is(b, small) {
+    white-space: normal;
   }
 
   /* Note editor adapts cleanly inside Arrange on phones. */
@@ -349,12 +413,14 @@
 /* Low and wide: the names stand in the first line, and the switches at the right, under the other thumb. */
 @media (max-height: 559px) and (orientation: landscape) {
   .app[data-phone] {
+    /* On the smallest phone too the name of the song has room for a word. */
+    --song: clamp(256px, 38vw, 300px);
     display: grid;
-    grid-template: 'song names foot' var(--top-bar) 'pedal pedal foot' minmax(0, 1fr) / minmax(0, 260px) minmax(0, 1fr) auto;
+    grid-template: 'song names foot' var(--top-bar) 'pedal pedal foot' minmax(0, 1fr) / minmax(0, var(--song)) minmax(0, 1fr) auto;
   }
   /* Trouble with the sound has a line of its own. */
   .app[data-phone]:has(> [data-own-line]) {
-    grid-template: 'song names foot' var(--top-bar) 'notice notice foot' auto 'pedal pedal foot' minmax(0, 1fr) / minmax(0, 260px) minmax(0, 1fr) auto;
+    grid-template: 'song names foot' var(--top-bar) 'notice notice foot' auto 'pedal pedal foot' minmax(0, 1fr) / minmax(0, var(--song)) minmax(0, 1fr) auto;
   }
   .notice[data-own-line] {
     grid-area: notice;
@@ -369,6 +435,21 @@
   .top-bar.mobile-top-bar {
     grid-area: song;
     padding-right: 8px;
+  }
+  /* Two smaller lines hold more of the name than one. */
+  .mobile-top-bar .mobile-song {
+    padding: 0 4px 0 8px;
+  }
+  .mobile-top-bar .mobile-song b {
+    display: -webkit-box;
+    font: 500 15px / 17px var(--hand);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .mobile-top-bar .mobile-song:has(small) b {
+    -webkit-line-clamp: 1;
   }
   .mobile-nav-bar {
     grid-area: names;
@@ -407,5 +488,42 @@
   }
   .pedal-record {
     justify-self: center;
+  }
+  .mobile-views {
+    display: flex;
+    justify-content: space-between;
+  }
+  /* How fast on the left, how it is counted and heard on the right. The footswitches stay free beside it. */
+  .popover.tempo-editor {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
+    width: min(640px, 100vw - 24px - var(--mobile-foot-beside) - var(--safe-right));
+  }
+  .tempo-editor .time-signature {
+    grid-area: 1 / 2;
+    margin-top: 0;
+  }
+  .tempo-editor .click-settings {
+    margin: 0;
+  }
+  /* Here the footswitches stand beside a sheet, and the names of the pedals above Roadie. */
+  body:has(.app[data-phone] .pedal-foot) .sheet-layer {
+    right: calc(var(--mobile-foot-beside) + var(--safe-right));
+    bottom: 0;
+  }
+  body:has(.app[data-phone] .pedal-foot) .sheet {
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --margin: 16px;
+  }
+  .view > .side-panel {
+    --margin: 16px;
+    inset: var(--top-bar) calc(var(--mobile-foot-beside) + var(--safe-right)) 0 0;
+  }
+  .view > .side-panel .composer {
+    padding-bottom: calc(16px + var(--safe-bottom));
+  }
+  .app[data-phone]:has(.view > .side-panel) .mobile-nav-bar {
+    visibility: visible;
   }
 }

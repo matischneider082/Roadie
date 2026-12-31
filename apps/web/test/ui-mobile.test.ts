@@ -18,6 +18,7 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 
+import type { Jam } from '../src/core/jam';
 import { StudioProvider } from '../src/core/react';
 import type { Studio } from '../src/core/studio';
 import { controllerOpen, goAsk, goBack, openController, sheet, showView, toggleController, toggleTuner } from '../src/ui/frame/state';
@@ -119,13 +120,18 @@ describe('controller slot and mobile UI stores', () => {
     }
   });
 
-  it('keeps the pedal in front while Roadie is asked, and has none for Create', () => {
+  it('keeps the pedal in front while Roadie is asked', () => {
     const studio = pretend();
     showPane(studio, 'sliders');
     showPane(studio, 'mix');
     goAsk(studio);
     expect(paneOf(studio.view.tuner, getSelection().view, playShows.get(), phonePart.get())).toBe('mix');
-    expect(paneOf(false, 'create', 'sounds', 'play')).toBeNull();
+  });
+
+  it('begins the row with Create, which a guest does not have', () => {
+    expect(paneOf(false, 'create', 'sounds', 'play')).toBe('create');
+    expect(panesFor(null)[0]!.value).toBe('create');
+    expect(panesFor({} as Jam).map(({ value }) => value)).not.toContain('create');
   });
 });
 
@@ -210,7 +216,7 @@ describe('mobile viewport and CSS invariants', () => {
       renderToStaticMarkup(createElement(StudioProvider, {
         studio: {
           subscribe: () => () => {},
-          view: { project: { name: 'Sketch' }, canUndo: false, undoLabel: null },
+          view: { project: { name: 'Sketch', tempo: 96, timeSig: { num: 4, den: 4 } }, canUndo: false, undoLabel: null },
           status: { state: 'stopped' },
           jam: null,
           live,
