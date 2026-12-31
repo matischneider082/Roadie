@@ -6,6 +6,7 @@
  *     --play <folder>                          the built browser app, usually apps/web/dist, served under play/
  *     --instruments <folder>                   recorded instruments to put beside it, usually assets/instruments
  *     --design <folder>                        the pages of the design system, apps/web/dist-site if not said
+ *     --out <folder>                           another place for the result, emptied first. apps/web/test/look/website.look.ts uses it
  *     --cloud                                   standalone docs for the cloud Caddy routes, in target/roadie-cloud
  *     --lenient                                warn, instead of stopping, when the app or a linked file is missing
  *
@@ -43,18 +44,26 @@ const POLICY = [
 
 const site = dirname(fileURLToPath(import.meta.url));
 const root = resolve(site, '..');
-const dist = cloud ? join(root, 'target/roadie-cloud') : join(site, 'dist');
-
-// Keep the host's redirect table outside the public tree, even on a failed rebuild.
-const redirects = join(root, 'target/roadie-cloud.routes');
-const sources = new Set();
-if (cloud) rmSync(redirects, { force: true });
 
 // Resolve build inputs from the caller’s working directory.
 const option = (name) => {
   const at = process.argv.indexOf(name);
   return at < 0 ? undefined : resolve(process.argv[at + 1] ?? '');
 };
+const out = option('--out');
+const dist = out ?? (cloud ? join(root, 'target/roadie-cloud') : join(site, 'dist'));
+// Without this file GitHub would run the result through a site generator of its own. It also tells a result from a folder of somebody's.
+const MADE_HERE = '.nojekyll';
+if (out && existsSync(out) && readdirSync(out).length > 0 && !existsSync(join(out, MADE_HERE))) {
+  console.error(`  WRONG: ${out} has other files in it, and would be emptied`);
+  process.exit(1);
+}
+
+// Keep the host's redirect table outside the public tree, even on a failed rebuild.
+const redirects = `${dist}.routes`;
+const sources = new Set();
+if (cloud) rmSync(redirects, { force: true });
+
 const lenient = process.argv.includes('--lenient');
 const wrong = [];
 const doubtful = [];
@@ -71,7 +80,7 @@ const read = (path) => readFileSync(join(root, path), 'utf8');
 const copied = new Map();
 function copy(from, to) {
   if (!copied.has(to)) {
-    const bytes = readFileSync(join(root, from));
+    const bytes = readFileSync(resolve(root, from));
     mkdirSync(dirname(join(dist, to)), { recursive: true });
     writeFileSync(join(dist, to), bytes);
     copied.set(to, createHash('sha256').update(bytes).digest('hex').slice(0, 8));
@@ -127,12 +136,73 @@ rules.heading_open = (tokens, i, _options, env) => {
   if (tag === 'h1') return '<h1>';
   const text = plain(tokens[i + 1].children);
   const id = nameHeading(text, env.ids);
-  env.sections.push({ heading: text, id, text: '' });
-  return `<${tag} id="${id}"><a href="#${id}">`;
+  env.sections.push({ heading: text, id, tag, text: '' });
+  // For whoever wants the address of this place, with the mouse. The Tab key would stop here for nothing.
+  return `<${tag} id="${id}"><a href="#${id}" tabindex="-1">`;
 };
 rules.heading_close = (tokens, i) => (tokens[i].tag === 'h1' ? '</h1>\n' : `</a></${tokens[i].tag}>\n`);
-rules.table_open = () => '<div class="table"><table>\n';
+
+/** Up to this many characters, code stays in one piece. What is longer may be broken after a slash or a comma. */
+const SHORT = 20;
+/** The longest piece of a cell that no line can break, in letters. Code takes about three more, for its type and its edges. */
+const piece = ({ children }) =>
+  Math.max(0, ...children.flatMap(({ type, content }) => {
+    if (type !== 'code_inline') return content.split(/\s|(?<=-)/).map((part) => part.length);
+    return (content.length > SHORT ? content.split(/\s|(?<=[/,])/) : [content]).map((part) => part.length + 3);
+  }));
+/**
+ * In a narrow window style.css puts the cells of a table below each other, and each says what its column is called.
+ * Browsers then no longer take it for a table, unless the roles say so. One that a small phone has room for stays as it
+ * is ("small"), and one with much in it may be wider than the text around it ("large").
+ */
+const ROLES = { thead_open: 'rowgroup', tbody_open: 'rowgroup', tr_open: 'row', th_open: 'columnheader', td_open: 'cell' };
+markdown.core.ruler.after('inline', 'tables', ({ tokens }) => {
+  let table;
+  let columns;
+  let at;
+  tokens.forEach((token, i) => {
+    if (ROLES[token.type]) token.attrSet('role', ROLES[token.type]);
+    if (token.type === 'table_open') [table, columns] = [token, []];
+    else if (token.type === 'tr_open') at = 0;
+    else if (token.type === 'th_open' || token.type === 'td_open') {
+      const cell = tokens[i + 1];
+      const column = (columns[at++] ??= { name: plain(cell.children), longest: 0, piece: 0 });
+      column.longest = Math.max(column.longest, plain(cell.children).length);
+      column.piece = Math.max(column.piece, piece(cell));
+      if (token.type === 'td_open') token.attrSet('data-column', column.name);
+    } else if (token.type === 'table_close') {
+      const sum = (what) => columns.reduce((all, column) => all + column[what], 0);
+      if (sum('longest') <= 45 || (columns.length === 2 && columns[0].longest <= 24 && sum('piece') <= 26)) table.info = ' small';
+      else if (columns.length > 2 && sum('longest') > 160) table.info = ' large';
+    }
+  });
+});
+rules.table_open = (tokens, i) => `<div class="table${tokens[i].info}"><table role="table">\n`;
 rules.table_close = () => '</table></div>\n';
+
+/** A colour is shown before its number. */
+rules.code_inline = (tokens, i) => {
+  const { content } = tokens[i];
+  const long = content.length > SHORT;
+  const text = escape(content).replace(/(?<=[/,])(?=[^\s/])/g, long ? '<wbr>' : '');
+  const shown = text.replace(/#[\da-f]{6}\b/gi, '<svg class="colour" viewBox="0 0 1 1" aria-hidden="true"><rect width="1" height="1" fill="$&"/></svg>$&');
+  return `<code${long ? ' class="long"' : ''}>${shown}</code>`;
+};
+/** What is drawn with characters lives from its lines, and there is nothing in it to copy. */
+const { fence } = rules;
+rules.fence = (tokens, i, ...rest) => `<div class="snippet${/[\u2500-\u257f]/.test(tokens[i].content) ? ' drawn' : ''}">${fence(tokens, i, ...rest)}</div>\n`;
+
+/** `- [ ]`, which GitHub also shows as a box to tick. */
+markdown.core.ruler.after('inline', 'tasks', ({ tokens, Token }) => {
+  const html = (content) => Object.assign(new Token('html_inline', '', 0), { content });
+  tokens.forEach(({ children }, i) => {
+    if (tokens[i - 2]?.type !== 'list_item_open' || !children?.[0]?.content.startsWith('[ ] ')) return;
+    children[0].content = children[0].content.slice(4);
+    children.unshift(html('<label><input type="checkbox"><span>'));
+    children.push(html('</span></label>'));
+    tokens[i - 2].attrSet('class', 'task');
+  });
+});
 
 /** `> [!NOTE]` and its relatives, which GitHub also draws as boxes. */
 const BOXES = { NOTE: 'Good to know', TIP: 'Tip', IMPORTANT: 'Important', WARNING: 'Careful', CAUTION: 'Careful' };
@@ -175,6 +245,12 @@ rules.link_open = (tokens, i, options, env, self) => {
   return self.renderToken(tokens, i, options);
 };
 
+/** Drawings become part of the page, so that they use its typeface. Some have a second one, upright, for narrow windows. */
+function drawing(path) {
+  const upright = path.replace(/\.svg$/, '-upright.svg');
+  const svg = (file, kind) => read(file).replace(/<\?xml.*?\?>\s*/, '').replace('<svg', `<svg class="${kind}"`);
+  return existsSync(join(root, upright)) ? svg(path, 'wide') + svg(upright, 'upright') : svg(path, 'only');
+}
 rules.image = (tokens, i, _options, env) => {
   const token = tokens[i];
   const alt = plain(token.children);
@@ -184,8 +260,7 @@ rules.image = (tokens, i, _options, env) => {
     unlessLenient(`${env.source}: the picture ${file} does not exist`);
     return `<span class="missing">${escape(alt)}</span>`;
   }
-  // Drawings become part of the page, so that they use its typeface.
-  if (file.endsWith('.svg')) return `<span class="drawing">${read(file).replace(/<\?xml.*?\?>\s*/, '')}</span>`;
+  if (file.endsWith('.svg')) return `<span class="drawing">${drawing(file)}</span>`;
   const [width, height] = pictureSize(file);
   const to = link(env.to, copy(file, `pictures/${basename(file)}`));
   return `<a class="picture" href="${to}"><img src="${to}" alt="${escape(alt)}" width="${width}" height="${height}" loading="lazy" decoding="async"></a>`;
@@ -236,6 +311,7 @@ for (const page of pages) {
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
+writeFileSync(join(dist, MADE_HERE), '');
 for (const file of readdirSync(join(site, 'assets'), { recursive: true, withFileTypes: true })) {
   if (!file.isFile()) continue;
   const path = unixPath(relative(root, join(file.parentPath, file.name)));
@@ -266,9 +342,12 @@ const drawn = (name, to) =>
     })
     .replace(/\shref="(?!https?:|#)([^"#]*)(#[^"]*)?"/g, (_, path, hash = '') => ` href="${link(to, `${path}index.html`)}${hash}"`);
 
+/** It has a place in the contents for developers, and is one of their pages. */
+const PARTS = { to: 'design/index.html', title: 'The parts Roadie is made of', after: 'design-system.md' };
+
 function shell({ to, title, description, body, kind, scripts, styles = [] }) {
   const here = (path) => (path === to ? ' aria-current="page"' : '');
-  const inBook = (book) => (to.startsWith(`${book.to}/`) ? ' aria-current="true"' : '');
+  const inBook = (book) => (to.startsWith(`${book.to}/`) || (to === PARTS.to && book.to === 'develop') ? ' aria-current="true"' : '');
   const address = HOME + (to === '404.html' ? '' : to.replace(/index\.html$/, ''));
   const picture = existsSync(join(site, 'pictures/social.png')) ? HOME + copy('site/pictures/social.png', 'pictures/social.png') : '';
   return `<!doctype html>
@@ -306,7 +385,13 @@ ${BOOKS.map((b) => `<a href="${link(to, `${b.to}/index.html`)}"${inBook(b)}>${b.
 </header>
 ${body}
 <footer class="foot">
-<p><a href="${REPOSITORY}">Roadie on GitHub</a> is open source under the <a href="${REPOSITORY}/blob/main/LICENSE">MIT License</a>. The music you make with it is yours to sell. The typeface is Barlow, under the <a href="${link(to, 'assets/fonts/OFL.txt')}">SIL Open Font License</a>. <a href="${REPOSITORY}/blob/main/THIRD_PARTY.md">What others made</a>.</p>
+<nav aria-label="About Roadie">
+<a href="${REPOSITORY}">Roadie on GitHub</a>
+<a href="${REPOSITORY}/blob/main/LICENSE">MIT License</a>
+<a href="${REPOSITORY}/blob/main/THIRD_PARTY.md">What others made</a>
+<a href="${link(to, 'assets/fonts/OFL.txt')}">Font licence</a>
+</nav>
+<p>Roadie is open source under the MIT License. The music you make with it is yours to sell. The typeface is Barlow, under the SIL Open Font License.</p>
 <p>This Roadie has nothing to do with the Roadie tuners by Band Industries, which only share the name. Not connected with Band Industries, Zivix and its Jamstik guitars, Rockstar Games, Take-Two Interactive, Anthropic or any artist. The names of stations, songs and games only say what a sound goes with. Roadie contains no music, recordings or artwork of theirs.</p>
 <p>This website sets no cookies, counts nobody and loads nothing from anywhere else.</p>
 </footer>
@@ -325,6 +410,16 @@ function write(to, html) {
   written.set(to, html);
 }
 
+/** The field that search.js looks after. Without the script it stays away. */
+const searchBox = (to, where, book) => `<search class="search" id="search" data-root="${link(to, 'index.html')}"${book ? ` data-book="${book.to}/"` : ''} hidden>
+<form>
+<label for="wanted">Search ${where}</label>
+<input id="wanted" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false">
+</form>
+<p id="count" role="status"></p>
+<div id="found"></div>
+</search>`;
+
 const search = [];
 for (const page of pages) {
   const { book, env, tokens } = page;
@@ -340,29 +435,31 @@ for (const page of pages) {
 
   const at = book.pages.indexOf(page);
   const step = (other, rel, word) => (other ? `<a rel="${rel}" href="${link(page.to, other.to)}"><small>${word}</small> ${escape(other.title)}</a>` : '<span></span>');
-  const item = (p) => `<li><a href="${link(page.to, p.to)}"${p === page ? ' aria-current="page"' : ''}>${escape(p.title)}${p.coming ? ' <small>coming</small>' : ''}</a></li>`;
+  // Whoever looks something up in a long page finds its parts below its name.
+  const [, ...parts] = env.sections;
+  const inside = parts.length > 5 ? `\n<ul>\n${parts.map(({ heading, id, tag }) => `<li${tag === 'h3' ? ' class="under"' : ''}><a href="#${id}">${escape(heading)}</a></li>`).join('\n')}\n</ul>\n` : '';
+  const item = (p) => `<li><a href="${link(page.to, p.to)}"${p === page ? ' aria-current="page"' : ''}>${escape(p.title)}${p.coming ? ' <small>coming</small>' : ''}</a>${p === page ? inside : ''}</li>`;
   const groups = book.groups
     .filter((g) => g.pages.length)
-    .map((g) => `<h2>${escape(g.name)}</h2>\n<ul>\n${g.pages.map((f) => book.pages.find((p) => p.file === f)).filter(Boolean).map(item).join('\n')}\n</ul>`)
+    .map((g) => `<h2>${escape(g.name)}</h2>\n<ul>\n${g.pages.flatMap((f) => [book.pages.find((p) => p.file === f), hasDesign && f === PARTS.after && PARTS]).filter(Boolean).map(item).join('\n')}\n</ul>`)
     .join('\n');
+  // A narrow window has the contents behind a button that stays in sight. The first page of a book is such a list itself.
+  const folded = at > 0;
   const body = `<div class="book">
-<search class="search" id="search" data-root="${link(page.to, 'index.html')}" hidden>
-<label for="wanted">Search the ${book.name === 'Guide' ? 'guide' : 'docs'}</label>
-<input id="wanted" type="search" autocomplete="off" spellcheck="false">
-<div id="found" aria-live="polite"></div>
-</search>
-<main id="main" class="text">
-<a class="to-contents" href="#contents">All pages</a>
-${html}<p class="edit"><a href="${REPOSITORY}/edit/main/${page.source}">Improve this page on GitHub</a></p>
-<nav class="steps" aria-label="Next pages">${step(book.pages[at - 1], 'prev', 'Before')}${step(book.pages[at + 1], 'next', 'Next')}</nav>
-</main>
-<nav class="contents" id="contents" aria-label="${book.name}">
-<p><a href="${link(page.to, book.pages[0].to)}"${at === 0 ? ' aria-current="page"' : ''}>${escape(book.pages[0].title)}</a></p>
+<div class="side">
+${searchBox(page.to, book.name === 'Guide' ? 'the guide' : 'the docs', book)}
+${folded ? '<button type="button" class="to-contents" popovertarget="contents">Contents</button>\n' : ''}<nav class="contents" id="contents"${folded ? ' popover' : ''} aria-label="${book.name}">
+${folded ? '<button type="button" popovertarget="contents" popovertargetaction="hide">Close</button>\n' : ''}<p><a href="${link(page.to, book.pages[0].to)}"${at === 0 ? ' aria-current="page"' : ''}>${escape(book.pages[0].title)}</a></p>
 ${groups}
 </nav>
+</div>
+<main id="main" class="text">
+${html}<p class="edit"><a href="${REPOSITORY}/edit/main/${page.source}">Improve this page on GitHub</a></p>
+<nav class="steps" aria-label="Next pages">${step(book.pages[at - 1], 'prev', 'Previous')}${step(book.pages[at + 1], 'next', 'Next')}</nav>
+</main>
 </div>`;
   const title = at === 0 ? `${page.title}` : `${page.title}: Roadie ${book.name === 'Guide' ? 'guide' : 'for developers'}`;
-  write(page.to, shell({ to: page.to, title, description: page.description, body, kind: 'docs', scripts: ['search.js'] }));
+  write(page.to, shell({ to: page.to, title, description: page.description, body, kind: 'docs', scripts: ['search.js', 'book.js', 'picture.js'] }));
 }
 writeFileSync(join(dist, 'search.json'), JSON.stringify(search));
 
@@ -373,22 +470,23 @@ function handmade(file, to, scripts) {
   const body = text
     .replace(/^(<!--.*?-->\s*){2}/, '')
     .replace(/<!-- coming ([\w-]+) -->/g, (_, name) => (pages.find((p) => p.file === `${name}.md`)?.coming ? '<small class="soon">coming</small>' : ''))
-    .replace(/<!-- drawing (\S+) -->/g, (_, path) => read(path))
+    .replace(/<!-- drawing (\S+) -->/g, (_, path) => drawing(path))
+    .replace('<!-- search -->', searchBox(to, 'the guide and the pages for developers'))
     .replace(/<!-- design ([\w-]+) -->/g, (_, name) => (hasDesign ? drawn(name, to) : ''))
-    .replace(/<img src="pictures\/([\w.-]+)"/g, (whole, name) => {
+    .replace(/<(img src|source media="[^"]+" srcset)="pictures\/([\w.-]+)"/g, (whole, tag, name) => {
       const path = `site/pictures/${name}`;
       if (!existsSync(join(root, path))) {
         unlessLenient(`site/pages/${file}: the picture ${path} does not exist`);
         return whole;
       }
       const [width, height] = pictureSize(path);
-      return `<img src="${link(to, copy(path, `pictures/${name}`))}" width="${width}" height="${height}" decoding="async"`;
+      return `<${tag}="${link(to, copy(path, `pictures/${name}`))}" width="${width}" height="${height}"${tag === 'img src' ? ' decoding="async"' : ''}`;
     });
   const styles = hasDesign ? [...text.matchAll(/<!-- design ([\w-]+) -->/g)].map(([, name]) => `${name}.css`) : [];
   write(to, shell({ to, title, description, body, kind: file.replace('.html', ''), scripts, styles }));
 }
-handmade('front.html', 'index.html', ['neck.js']);
-handmade('404.html', '404.html', []);
+handmade('front.html', 'index.html', ['neck.js', 'front.js', 'picture.js']);
+handmade('404.html', '404.html', ['search.js']);
 if (hasDesign) {
   // One of them can be shown in every finish, so all go along.
   for (const folder of ['guitars', 'gear']) for (const file of readdirSync(join(site, 'pictures', folder))) copy(`site/pictures/${folder}/${file}`, `pictures/${folder}/${file}`);
@@ -397,10 +495,10 @@ if (hasDesign) {
     write(to, shell({ to, title, description, body: drawn(name, to), kind: name, scripts, styles: [`${name}.css`] }));
   };
   page('gear', 'Instruments and amps: Roadie', 'Every instrument, amplifier and cabinet in Roadie: what each is good at, how it compares, and where it comes from.', []);
-  page('design', 'The parts Roadie is made of', 'Colours, type, controls and gear drawings that the Roadie app and website share.', ['design.js']);
+  page('design', PARTS.title, 'Colours, type, controls and gear drawings that the Roadie app and website share.', ['design.js']);
 }
 // GitHub shows 404.html at whatever address was asked for, so its links must not be relative.
-const lost = written.get('404.html').replace(/(href|src)="(?!https?:|#)([^"]*)"/g, (_, a, path) => `${a}="${new URL(path, HOME).pathname}"`);
+const lost = written.get('404.html').replace(/(href|src|data-root)="(?!https?:|#)([^"]*)"/g, (_, a, path) => `${a}="${new URL(path, HOME).pathname}"`);
 writeFileSync(join(dist, '404.html'), lost);
 
 writeFileSync(
@@ -410,8 +508,6 @@ writeFileSync(
     .map((to) => `<url><loc>${HOME}${to.replace(/index\.html$/, '')}</loc></url>`)
     .join('\n')}\n</urlset>\n`,
 );
-// Without this file GitHub would run the result through a site generator of its own.
-writeFileSync(join(dist, '.nojekyll'), '');
 
 // ---------------------------------------------------------------- the app itself
 
@@ -435,7 +531,7 @@ else unlessLenient('The browser app is not included. Add --play apps/web/dist.')
 
 const anchors = (html) => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
 for (const [to, html] of written) {
-  for (const [, raw] of html.matchAll(/\s(?:href|src)="([^"]*)"/g)) {
+  for (const [, raw] of html.matchAll(/\s(?:href|src|srcset)="([^"]*)"/g)) {
     const target = raw.replace(/&amp;/g, '&');
     // A legacy distribution host must never become a public player or a fallback.
     if (/^https?:\/\/[^/]*\.github\.io(?:[/:]|$)/i.test(target)) wrong.push(`${to}: use a branded Roadie address`);
@@ -453,13 +549,15 @@ for (const [to, html] of written) {
     let file = decodeURI(url.pathname).slice(1);
     if (file === '' || file.endsWith('/')) file += 'index.html';
     if (file.startsWith('play/')) wrong.push(`${to}: use the studio origin for playback`);
+    // That these are missing has been said once.
+    if (!hasDesign && /^(?:gear|design)\//.test(file)) continue;
     if (!existsSync(join(dist, file))) wrong.push(`${to}: ${target} leads nowhere`);
     else if (url.hash && written.has(file) && !anchors(written.get(file)).has(decodeURIComponent(url.hash.slice(1)))) {
       wrong.push(`${to}: ${target}: there is no such heading`);
     }
   }
   const own = html.replace(/<meta[^>]*>/g, '');
-  if (/<(?:script|img|link rel="(?:stylesheet|preload|icon)")[^>]*(?:src|href)="https?:/.test(own)) wrong.push(`${to}: loads something from another website`);
+  if (/<(?:script|img|source|link rel="(?:stylesheet|preload|icon)")[^>]*(?:src|srcset|href)="https?:/.test(own)) wrong.push(`${to}: loads something from another website`);
   if (/<style|\sstyle="|\son[a-z]+="|<script(?![^>]*src=)/.test(own)) wrong.push(`${to}: has styles or script inside the page, which its policy forbids`);
   if (/<img(?![^>]*\salt=)/.test(own)) wrong.push(`${to}: a picture has no alt text`);
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
