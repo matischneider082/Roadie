@@ -467,6 +467,27 @@ describe('what stands around the timeline', () => {
     expect(said()[0]).toBe('Nothing selected');
   });
 
+  it('what Duplicate and Delete do to the rest of the song is also written there, for a section and not for a block', async () => {
+    /** All that can be read there, without what only a screen reader gets. */
+    const written = () => page().querySelectorAll('p, small').filter((e) => e.getAttribute('role') !== 'status').map((e) => e.textContent);
+    const chorus = { section: named(rig.session, 'Chorus').id };
+    const block = { region: rig.session.view.project.tracks[0]!.regions[0]!.id };
+    await show(bar());
+    await choose(chorus);
+    expect(written()).toEqual(expect.arrayContaining(['makes room', 'closes the gap']));
+    await choose(block);
+    expect(written()).not.toContain('closes the gap');
+    for (const room of ['compact', 'narrow', 'tiny'] as const) {
+      // In More, where Duplicate stands on the smallest screens, it is said as well.
+      const words = room === 'tiny' ? 'Delete moves the rest' : 'Duplicate and Delete move the rest';
+      await show(bar(room));
+      await choose(chorus);
+      expect(written(), room).toContain(words);
+      await choose(block);
+      expect(written(), room).not.toContain(words);
+    }
+  });
+
   it('Paste comes with the first Copy, goes along with the playhead and lands where it says', async () => {
     await show(bar());
     const [first, second] = rig.session.view.project.tracks[0]!.regions;

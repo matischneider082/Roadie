@@ -141,9 +141,14 @@ export function GroupBar({ places, onMade }: { places: readonly Place[] } & Made
   );
 }
 
-/** What can be done to a section. All of it but Copy moves the rest of the song, which is said before the tap. */
+/**
+ * What can be done to a section. Duplicate, Cut and Delete move the rest of the song here, while for a block they leave
+ * it alone. So that is written there before the tap: below their words, or beside the name of the section where a word
+ * stands under its icon.
+ */
 export function SectionBar({ span, onRename, onMade }: { span: SectionSpan; onRename: (button: HTMLElement) => void } & Made) {
   const studio = useStudio();
+  const isCompact = useIsCompact();
   const isTiny = useIsTiny();
   const what: Chosen = { type: 'section', id: span.id };
   const duplicate = duplicateItem(() => duplicateChosen(studio, what), onMade);
@@ -152,7 +157,12 @@ export function SectionBar({ span, onRename, onMade }: { span: SectionSpan; onRe
     { ...cutItem(() => cutChosen(studio, what)), detail: EARLIER },
   ];
   return (
-    <Actions label={`Section ${span.name}`} title={span.name} detail={barsFrom(span.start, span.end, studio.view.project.timeSig)}>
+    <Actions
+      label={`Section ${span.name}`}
+      title={span.name}
+      detail={barsFrom(span.start, span.end, studio.view.project.timeSig)}
+      warning={!isCompact ? undefined : isTiny ? 'Delete moves the rest' : 'Duplicate and Delete move the rest'}
+    >
       <Action cell="edit" icon="pencil" aria-haspopup="dialog" onClick={onRename}>
         Rename
       </Action>
@@ -163,6 +173,7 @@ export function SectionBar({ span, onRename, onMade }: { span: SectionSpan; onRe
           Duplicate
         </Action>
       )}
+      {!isCompact && <Below cell="duplicate">makes room</Below>}
       <SelectAction />
       <MenuAction cell="more" icon="more" label={`More for ${span.name}`} items={more}>
         More
@@ -170,12 +181,21 @@ export function SectionBar({ span, onRename, onMade }: { span: SectionSpan; onRe
       <Action cell="delete" icon="trash" className="danger" aria-label={`Delete. ${EARLIER}`} onClick={() => deleteChosen(studio, what)}>
         Delete
       </Action>
+      {!isCompact && <Below cell="delete">closes the gap</Below>}
     </Actions>
   );
 }
 
+/** Read aloud, and in More. */
 const LATER = 'Moves the rest of the song later';
 const EARLIER = 'Moves the rest of the song earlier';
+
+/** A second line for a button, which says that itself to a screen reader. */
+const Below = ({ cell, children }: { cell: Cell; children: string }) => (
+  <p className="action-line" style={{ gridArea: cell }} aria-hidden="true">
+    {children}
+  </p>
+);
 
 const duplicateItem = (duplicate: () => void, onMade?: () => void): MenuItem => ({
   label: 'Duplicate',
@@ -207,16 +227,25 @@ interface ActionsProps {
   label: string;
   title: string;
   detail: string;
+  /** What to know before a tap. The buttons say it themselves to a screen reader. */
+  warning?: string;
   children: ReactNode;
 }
 
 /** What is selected, and what can be done with it. */
-function Actions({ label, title, detail, children }: ActionsProps) {
+function Actions({ label, title, detail, warning, children }: ActionsProps) {
   return (
-    <div className="action-bar" role="toolbar" aria-label={label} {...useCells()}>
+    <div className="action-bar" role="toolbar" aria-label={label} {...useCells()} data-warns={warning !== undefined || undefined}>
       <p className="action-what">
         <b>{title}</b>
-        <small>{detail}</small>
+        {warning === undefined ? (
+          <small>{detail}</small>
+        ) : (
+          <span className="action-warning">
+            <small>{detail}</small>
+            <small aria-hidden="true">{warning}</small>
+          </span>
+        )}
       </p>
       {children}
     </div>
