@@ -75,7 +75,9 @@ export function useSlide(options: SlideOptions) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (disabled || !isKeyboardUser()) return;
+    if (disabled || event.altKey || event.ctrlKey || event.metaKey) return;
+    // After a tap or click Up and Down go on to mean the tracks, and Delete what is selected. The others mean nothing else.
+    if (!isKeyboardUser() && !/^(ArrowLeft|ArrowRight|PageUp|PageDown|Home|End)$/.test(event.key)) return;
     const small = step ?? (max - min) / 100;
     const large = Math.max(small, (max - min) / 10);
     const next = {

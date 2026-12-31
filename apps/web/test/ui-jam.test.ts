@@ -11,6 +11,7 @@ import { commandFor, SHORTCUTS } from '../src/ui/frame/shortcuts';
 import { sheet, toggleTuner } from '../src/ui/frame/state';
 import { PLAY_HERE } from '../src/ui/jam/links';
 import { doorWords, isNo, turnedAwayUntil, waitedFor } from '../src/ui/jam/doorWords';
+import { wordsFor } from '../src/ui/frame/words';
 import { keysFor } from '../src/ui/jam/keys';
 import { connection, news, ownRights, ownRightsInFull, shortState, timing, whoIsHere } from '../src/ui/jam/peopleWords';
 import { roomFor } from '../src/ui/jam/room';
@@ -170,12 +171,14 @@ describe('a guest on a plain address', () => {
   });
 });
 
-/** The list in the songs sheet is only for one's own songs. */
+/** The whole list is for a song of one's own. */
 describe('the keys that a guest is told about', () => {
   afterEach(() => vi.unstubAllGlobals());
-  const keys = (me: Partial<JamPlayer>, everyoneTransport = false, sound: Jam['sound'] = 'here') =>
-    keysFor({ me: { ...ana, ...me }, settings: { ...settings, everyoneTransport }, sound }).map(([key]) => key);
-  const OWN = ['K', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'N'];
+  const keys = (me: Partial<JamPlayer>, everyoneTransport = false, sound: Jam['sound'] = 'here', inSmallWindow = false) =>
+    keysFor({ me: { ...ana, ...me }, settings: { ...settings, everyoneTransport }, sound }, inSmallWindow).map(([key]) => key);
+  /** What a guest does with blocks in Arrange. The clipboard, the sections and several at once are for the owner. */
+  const BLOCKS = ['Left, Right', 'Ctrl + D', 'Delete', 'Enter', 'Escape'];
+  const OWN = ['K', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'N', '?', ...BLOCKS];
 
   it('are those that somebody may use', () => {
     vi.stubGlobal('isSecureContext', true);
@@ -183,17 +186,39 @@ describe('the keys that a guest is told about', () => {
     // To be quiet for a while takes nothing away from what they may do.
     expect(keys({ muted: true })).toEqual(OWN);
     expect(keys({}, true)).toEqual(['Space', 'Enter or ,', ...OWN]);
-    expect(keys({ rights: 'change' })).toEqual(['C', 'K', 'Ctrl + Z', 'Ctrl + Shift + Z', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'N']);
-    expect(keys({ rights: 'listen' })).toEqual(['K', '1, 2, 3', 'Up, Down']);
+    expect(keys({ rights: 'change' })).toEqual(['C', 'K', 'Ctrl + Z', 'Ctrl + Shift + Z', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'M, Shift + M', 'N', '?', ...BLOCKS]);
+    expect(keys({ rights: 'listen' })).toEqual(['K', '1, 2, 3', 'Up, Down', '?']);
   });
   it('leave out only what belongs to the computer of the host, for somebody who may do everything', () => {
     vi.stubGlobal('isSecureContext', true);
-    const all = SHORTCUTS.map(([key]) => key).filter((key) => !['Shift + R', 'S', 'Ctrl + S'].includes(key));
+    const ofTheHost = ['Shift + R', '0', 'S', 'Ctrl + S', 'Shift + arrows', 'Ctrl + A', 'Ctrl + C, Ctrl + X', 'Ctrl + V', 'M'];
+    const all = SHORTCUTS.map(([key]) => key).filter((key) => !ofTheHost.includes(key));
     expect(keys({ rights: 'change' }, true)).toEqual(all);
+  });
+  it('leave out the views, the pedalboard and the tuner in a small window, which has none of them', () => {
+    vi.stubGlobal('isSecureContext', true);
+    expect(keys({}, true, 'here', true)).toEqual(['Space', 'Enter or ,', 'K', 'Up, Down', 'N', '?']);
+    expect(keys({ rights: 'change' }, false, 'here', true)).toEqual(['C', 'K', 'Ctrl + Z', 'Ctrl + Shift + Z', 'Up, Down', 'N', '?']);
   });
   it('leave out the click and the tuner on a plain link, where neither can be had', () => {
     vi.stubGlobal('isSecureContext', false);
-    expect(keys({}, false, 'atTheHost')).toEqual(['1, 2, 3', '1 to 6', 'Up, Down', 'N']);
+    expect(keys({}, false, 'atTheHost')).toEqual(['1, 2, 3', '1 to 6', 'Up, Down', 'N', '?', ...BLOCKS]);
+  });
+});
+
+describe('the help of a guest', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const inTheBars = (me: Partial<JamPlayer>, sound: Jam['sound'] = 'here') =>
+    wordsFor('mix', { me: { ...ana, ...me }, settings, sound }, false).slice(1).flatMap(({ words }) => words.map(([word]) => word));
+
+  it('explains only what stands in their bars', () => {
+    vi.stubGlobal('isSecureContext', true);
+    expect(inTheBars({})).toEqual(['Click', 'Main', 'Tuner']);
+    expect(inTheBars({ rights: 'change' })).toEqual(['Cycle', 'Click', 'Main', 'Tuner']);
+    expect(inTheBars({ rights: 'listen' })).toEqual(['Click', 'Main']);
+    // Their device is silent, and the link brings neither MIDI nor a microphone.
+    vi.stubGlobal('isSecureContext', false);
+    expect(inTheBars({}, 'atTheHost')).toEqual([]);
   });
 });
 

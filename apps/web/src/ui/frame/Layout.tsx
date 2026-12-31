@@ -4,6 +4,7 @@ import { Button, Chooser, Popover } from '../controls';
 import { ExtraSwitches } from '../extras/ExtraSwitches';
 import { folded, openHandsFree } from './state';
 import { Swaps } from './Swaps';
+import { BARS } from './words';
 import { dockGroups, docks, isDefaultWorkspace, resetLayout, setDock, swapControls, workspace, type Dock, type Workspace } from './workspace';
 import './layout.css';
 
@@ -25,7 +26,7 @@ export function Layout() {
         opens
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="Move the bars, the panels and the sliders"
+        title={BARS.Layout}
         onClick={() => setOpen(!open)}
       >
         Layout

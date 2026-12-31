@@ -3,6 +3,7 @@ import { faderGain, gainDb } from '../../core/music';
 import { useFrame, useStudio, useView } from '../../core/react';
 import { Fader } from '../controls';
 import { Needle } from './meter';
+import { BARS } from './words';
 
 export const formatVolume = (position: number): string => {
   const db = gainDb(faderGain(position));
@@ -25,7 +26,7 @@ export function Master({ label = 'Main volume' }: { label?: string }) {
     });
   });
   return (
-    <div className="master">
+    <div className="master" title={BARS.Main}>
       <span className="master-name" aria-hidden="true">
         Main
       </span>

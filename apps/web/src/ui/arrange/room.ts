@@ -20,6 +20,8 @@ const NARROW = 359;
 /** A lower window is a phone on its side, see viewport.ts. It has no height for a second line, so it makes do with less. */
 const LOW = 560;
 const COMPACT_IF_LOW = 540;
+/** The windows of a phone in which the view is `narrow`, for whoever has to know it without being in it. */
+export const NARROW_QUERY = `(max-width: ${COMPACT_IF_LOW + 15}px), (max-width: ${COMPACT + 15}px) and (min-height: ${LOW}px)`;
 
 export function roomOf(view: number, [width, height]: [width: number, height: number]): Room {
   const isLow = height < LOW;

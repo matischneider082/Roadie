@@ -33,6 +33,7 @@ import { BackCloses } from './controls';
 import { Boundary } from './frame/Boundary';
 import './frame/devGuitar';
 import './frame/frame.css';
+import { HelpSheet } from './frame/HelpSheet';
 import { Notice } from './frame/Notice';
 import { RecordOverlay } from './frame/RecordOverlay';
 import { SecondRow } from './frame/SecondRow';
@@ -89,7 +90,7 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
     setPlayingSong(false);
     requestAnimationFrame(() => document.querySelector<HTMLElement>('.song-play-entry')?.focus());
   };
-  useShortcuts(playingSong);
+  useShortcuts(playingSong, jam !== null && isPhone && !isControllerMode(jam));
   const start = !started && <StartScreen projectLink={jam ? null : projectLink} onDone={() => setStarted(true)} />;
   useNoBrowserGestures();
   useFreshSelection();
@@ -186,6 +187,7 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
           <Boundary resetKey={`${open ?? ''}-${moreOpen ? 'more' : ''}`} fallback={null}>
             {open === 'songs' && !jam && !playingSong && <SongsSheet onClose={close} onPlaySong={() => setPlayingSong(true)} />}
             {open === 'guitar' && <GuitarSheet onClose={close} />}
+            {open === 'help' && !playingSong && <HelpSheet onClose={close} />}
             {moreOpen && isPhone && <MobileMoreSheet onClose={() => mobileMoreOpen.set(false)} />}
           </Boundary>
         )}

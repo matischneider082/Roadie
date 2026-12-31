@@ -218,7 +218,7 @@ describe.skipIf(!browserPath)('the first line', { timeout: 60_000 }, () => {
       // Something was played.
       await page.evaluate(`studio.touchOn(1, 60, 90); new Promise((done) => setTimeout(done, 200)).then(() => studio.touchOff(1))`);
       await page.until(`document.querySelector('${capture}').ariaDisabled !== 'true'`, 5000);
-      expect(await read(`document.querySelector('${capture}').title`)).toBe('Keep what you just played');
+      expect(await read(`document.querySelector('${capture}').title`)).toBe('Keep what you just played, even if you were not recording');
     });
 
     it.each(WINDOWS.filter(([, [width]]) => width >= 1180))('and the volume is called Main, as in the mixer, in the window of %s', async (_, size) => {
@@ -430,7 +430,7 @@ describe.skipIf(!browserPath)('the first line', { timeout: 60_000 }, () => {
       await page.until(`studio.view.project.name === ${JSON.stringify(LONG)}`);
       await page.rest();
       expect(await read(`document.querySelector('.hosts-song').title`)).toBe(LONG);
-      expect(await read(`[...document.querySelectorAll('.toggles button')].find((e) => e.innerText.trim() === 'Click').title`)).toBe('Click on every beat. Only you hear it.');
+      expect(await read(`[...document.querySelectorAll('.toggles button')].find((e) => e.innerText.trim() === 'Click').title`)).toBe('Hear a click on every beat. Only you hear it.');
     });
     it.each([['a phone', [390, 844]], ['a phone on its side', [844, 390]]] as [string, [number, number]][])('nothing twice on %s, where it stands in large letters what the song does', async (_, size) => {
       await guest();

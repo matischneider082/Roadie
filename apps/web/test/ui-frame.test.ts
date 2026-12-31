@@ -1,5 +1,5 @@
 /** Small pieces of the interface that decide something. */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -19,6 +19,7 @@ vi.mock('react', async (importOriginal) => {
 });
 
 import type { MidiLink } from '../src/core/midi';
+import { MACRO_NAMES } from '../src/core/music';
 import { DoubleTap, FaderDrag, snap } from '../src/ui/controls/drag';
 import { guitarStatus } from '../src/ui/frame/guitarStatus';
 import { Layout, LayoutEditor } from '../src/ui/frame/Layout';
@@ -28,9 +29,10 @@ import { PREVIEW_TOUCH } from '../src/core/session';
 import { StartupError } from '../src/StartupError';
 import { FRET_COMMANDS } from '../src/ui/guitar/commands';
 import { troubleWords } from '../src/ui/frame/Notice';
-import { commandFor, SHORTCUTS, TYPED_ID } from '../src/ui/frame/shortcuts';
-import { askFocus, folded, goAsk, goBack, redo, sheet, showView, toggleTuner, undo, undone } from '../src/ui/frame/state';
+import { commandFor, keysHere, SHORTCUTS, TYPED_ID } from '../src/ui/frame/shortcuts';
+import { askFocus, folded, goAsk, goBack, redo, sheet, showView, singleKeys, toggleTuner, typing, undo, undone } from '../src/ui/frame/state';
 import { recordStartWords } from '../src/ui/frame/Transport';
+import { BARS, PAGES, wordsFor } from '../src/ui/frame/words';
 import type { Studio } from '../src/core/studio';
 import { clearSelection, getSelection, setSelection, subscribeSelection } from '../src/ui/selection';
 import { askPanel, createSavedStore } from '../src/ui/store';
@@ -287,6 +289,136 @@ describe('the tuner and the panel for asking', () => {
   it('notes typed on the keyboard count as played, unlike what the app plays by itself', () => {
     expect(TYPED_ID + 16).toBeLessThan(PREVIEW_TOUCH);
     expect(TYPED_ID).toBeGreaterThan(1_000_000);
+  });
+});
+
+describe('the keys', () => {
+  const press = (key: string, more = {}) => commandFor({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...more });
+  /** Letters, digits and signs, as somebody presses them who dictates, or whose hand slips. */
+  const SINGLE = ['r', ',', 'c', 'k', 't', 's', 'n', '0', '1', '2', '3', 'm', '?'];
+  beforeEach(() => {
+    vi.stubGlobal('document', { querySelector: () => null });
+    singleKeys.set('on');
+    typing.set(false);
+    sheet.set(null);
+    setSelection({ view: 'mix' });
+    return () => {
+      vi.unstubAllGlobals();
+      singleKeys.set('on');
+      typing.set(false);
+      setSelection({ view: 'play' });
+    };
+  });
+
+  it('that are pressed alone can be switched off, and the others go on working', () => {
+    for (const key of SINGLE) expect(press(key), key).not.toBeNull();
+    singleKeys.set('off');
+    for (const key of SINGLE) expect(press(key), key).toBeNull();
+    for (const key of ['R', 'M', '?']) expect(press(key, { shiftKey: true }), `Shift + ${key}`).toBeNull();
+    for (const key of [' ', 'Enter', 'Escape', 'ArrowUp', 'ArrowDown']) expect(press(key), key).not.toBeNull();
+    for (const key of ['z', 'y', 's']) expect(press(key, { ctrlKey: true }), `Ctrl + ${key}`).not.toBeNull();
+  });
+  it('that lie beside those that play notes do nothing meanwhile', () => {
+    typing.set(true);
+    for (const key of SINGLE.filter((key) => !'n?'.includes(key))) expect(press(key), key).toBeNull();
+    expect(press('C', { shiftKey: true })).toBeNull();
+    // What leads out of it, and what nobody hits by accident.
+    for (const key of ['n', '?', ' ', 'Enter', 'Escape', 'ArrowUp']) expect(press(key), key).not.toBeNull();
+    expect(press('R', { shiftKey: true })).not.toBeNull();
+    expect(press('z', { ctrlKey: true })).not.toBeNull();
+  });
+  it('have one for Create too, which a guest does not have', () => {
+    const at = (jam: object | null) => ({ view: { tuner: false }, jam }) as unknown as Studio;
+    press('0')!(at({}));
+    expect(getSelection().view).toBe('mix');
+    press('0')!(at(null));
+    expect(getSelection().view).toBe('create');
+  });
+  it('mute the chosen track in Mix, or let it be heard alone, for whoever may do that', () => {
+    const asked: object[] = [];
+    const mix = { volume: 0.8, pan: 0.2, mute: false, solo: true };
+    const at = (view: object = {}, jam: object | null = null) =>
+      ({
+        view: { armed: 2, tuner: false, project: { tracks: [{ id: 1, mix: { ...mix, mute: true } }, { id: 2, mix }] }, ...view },
+        jam,
+        dispatch: (action: object) => asked.push(action),
+      }) as unknown as Studio;
+    press('m')!(at());
+    press('M', { shiftKey: true })!(at());
+    expect(asked).toEqual([
+      { type: 'setMix', track: 2, mix: { ...mix, mute: true } },
+      { type: 'setMix', track: 2, mix: { ...mix, solo: false } },
+    ]);
+    // A guest mutes their own track, and what everybody hears is for those who may change the song.
+    const guest = { granted: { track: (id: number) => id === 2, song: false } };
+    press('m')!(at({}, guest));
+    expect(asked).toHaveLength(3);
+    press('M', { shiftKey: true })!(at({}, guest));
+    press('m')!(at({ armed: 1 }, guest));
+    // Nothing is chosen, or the tuner stands where the strips would be.
+    press('m')!(at({ armed: null }));
+    press('m')!(at({ tuner: true }));
+    expect(asked).toHaveLength(3);
+    // Elsewhere the letter is free.
+    setSelection({ view: 'arrange' });
+    expect(press('m')).toBeNull();
+  });
+  it('that need something to be seen do nothing behind an open menu', () => {
+    vi.stubGlobal('document', { querySelector: (what: string) => (what === '.popover' ? {} : null) });
+    for (const key of ['m', '?', 'ArrowUp']) expect(press(key), key).toBeNull();
+    expect(press(' ')).not.toBeNull();
+  });
+  it('are called as they are on this computer, and only those that work', () => {
+    const here = (keys: string) => keysHere(keys, false, true);
+    for (const [keys] of SHORTCUTS) expect(here(keys), keys).toBe(keys);
+    const onMac = (keys: string) => keysHere(keys, true, true);
+    expect(onMac('Ctrl + Z')).toBe('⌘Z');
+    expect(onMac('Ctrl + Shift + Z')).toBe('⇧⌘Z');
+    expect(onMac('Shift + R')).toBe('⇧R');
+    expect(onMac('Enter or ,')).toBe('Return or ,');
+    expect(onMac('Ctrl + C, Ctrl + X')).toBe('⌘C, ⌘X');
+    expect(onMac('Shift + arrows')).toBe('⇧ arrows');
+    const without = (keys: string) => keysHere(keys, false, false);
+    expect(without('Enter or ,')).toBe('Enter');
+    expect(without('Up, Down')).toBe('Up, Down');
+    expect(without('Ctrl + Shift + Z')).toBe('Ctrl + Shift + Z');
+    for (const keys of ['R', 'Shift + R', '1, 2, 3', '1 to 6', 'M, Shift + M', '?']) expect(without(keys), keys).toBeNull();
+  });
+});
+
+describe('the help', () => {
+  const pages = Object.entries(PAGES);
+  const names = (groups: ReturnType<typeof wordsFor>) => groups.flatMap(({ words }) => words.map(([word]) => word));
+
+  it('has a line for each of the six sliders', () => {
+    expect(PAGES.play.words.slice(0, 6).map(([word]) => word)).toEqual([...MACRO_NAMES]);
+  });
+  it('says each word once on a page, in one short line', () => {
+    for (const [page, { words }] of [...pages, ['bars', { words: Object.entries(BARS) }] as const]) {
+      expect(new Set(words.map(([word]) => word)).size, page).toBe(words.length);
+      for (const [word, means] of words) expect(means, `${page}, ${word}`).toMatch(/^[A-Z].{8,60}[^.]$/);
+    }
+  });
+  it('leads from every page to the part of the guide about it', () => {
+    const headings = (page: string) => {
+      const file = join(import.meta.dirname, `../../../docs/guide/${page}.md`);
+      expect(existsSync(file), page).toBe(true);
+      return [...readFileSync(file, 'utf8').matchAll(/^##+ (.+)$/gm)].map(([, words]) => words!.toLowerCase().replaceAll(' ', '-'));
+    };
+    for (const [, { guide }] of pages) {
+      if (guide.part) expect(headings(guide.page)).toContain(guide.part);
+      else headings(guide.page);
+    }
+    expect(headings('arrange-and-mix')).toContain('save-and-share');
+  });
+  it('has the words of the page before those of the bars, of which a phone has most in its menu', () => {
+    const own = PAGES.mix.words.map(([word]) => word);
+    expect(names(wordsFor('mix', null, false))).toEqual([...own, ...Object.keys(BARS)]);
+    expect(names(wordsFor('mix', null, true))).toEqual([...own, 'Capture']);
+  });
+  it('has one word for all that can be added where Arrange has no room for more', () => {
+    expect(names(wordsFor('arrange', null, true)).slice(0, 3)).toEqual(['Track', 'Drummer', 'Section']);
+    expect(names(wordsFor('arrange', null, true, true))).toEqual(['Add', 'Select', 'Mute', 'Solo', 'Capture']);
   });
 });
 

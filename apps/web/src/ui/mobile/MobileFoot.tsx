@@ -5,6 +5,7 @@ import { Button, LargeGlyph, Menu, useLongPress } from '../controls';
 import { pressRecord } from '../frame/state';
 import { useRecordChoices } from '../frame/Transport';
 import { useStatus } from '../frame/useStatus';
+import { BARS } from '../frame/words';
 
 export function MobileFoot() {
   const studio = useStudio();
@@ -19,7 +20,7 @@ export function MobileFoot() {
         <Button
           className="pedal-capture"
           icon="capture"
-          title={canCapture ? 'Keep what you just played' : 'Play something first, then keep it'}
+          title={canCapture ? BARS.Capture : 'Play something first, then keep it'}
           // It can still be tapped, and then says what has to come first.
           aria-disabled={!canCapture}
           onClick={() => studio.dispatch({ type: 'capture' })}

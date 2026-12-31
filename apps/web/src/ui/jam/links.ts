@@ -11,3 +11,5 @@ export const PLAY_HERE = import.meta.env.VITE_STUDIO_SYNC === '1' && typeof loca
   : HOME + 'play/';
 /** What guests want to know about a live session. */
 export const ABOUT_SESSIONS = `${HOME}guide/live-sessions/`;
+/** One page of the guide, by its name in `docs/guide`, or a part of it, by its heading. */
+export const guidePage = (page: string, part = ''): string => `${HOME}guide/${page}/${part && `#${part}`}`;

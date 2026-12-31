@@ -12,10 +12,12 @@ import { askPanel } from '../store';
 import { Boundary } from './Boundary';
 import { Chord } from './Chord';
 import { GuitarState } from './GuitarState';
-import { goAsk, neckIsShown, openShowroom, showView, toggleTuner } from './state';
+import { goAsk, neckIsShown, openShowroom, showView, singleKeys, toggleTuner } from './state';
 import { Layout } from './Layout';
 import { workspace } from './workspace';
 import { ViewLinePlace } from './ViewLine';
+import { useViewNames } from './viewNames';
+import { BARS } from './words';
 
 const VIEWS: readonly { value: ViewName; label: string }[] = [
   { value: 'create', label: 'Create' },
@@ -31,14 +33,18 @@ export function SecondRow() {
   const chosen = useSelection((selection) => selection.view);
   const tuning = useView((view) => view.tuner);
   const asking = askPanel.use();
+  const letters = singleKeys.use() === 'on';
   const soundsWait = useAiState().unseen === 'sounds';
   const hasNeck = neckIsShown.use() > 0;
   const isListener = jam?.rights === 'listen';
+  const row = useRef<HTMLDivElement>(null);
+  useViewNames(row, '[aria-checked=true]');
   return (
-    <div className="second-row">
+    <div ref={row} className="second-row">
       <Chooser<ViewName | ''>
         label="View"
         size="large"
+        byEnter
         options={jam ? VIEWS.filter(({ value }) => value !== 'create') : VIEWS}
         value={tuning ? '' : chosen}
         onChange={(next) => next && showView(studio, next)}
@@ -48,7 +54,7 @@ export function SecondRow() {
           icon="guitar"
           className="showroom-trigger"
           aria-label="Showroom"
-          title="Browse 3D studio gear showroom"
+          title={BARS.Showroom}
           onClick={() => openShowroom()}
         >
           Showroom
@@ -74,7 +80,7 @@ export function SecondRow() {
             className="tuner-button"
             here={tuning}
             aria-pressed={tuning}
-            title={tuning ? 'Back to playing' : 'Tune the guitar'}
+            title={tuning ? 'Back to playing' : BARS.Tuner}
             onClick={() => toggleTuner(studio)}
           >
             Tuner
@@ -83,7 +89,7 @@ export function SecondRow() {
         {jam ? <LeaveButton jam={jam} /> : (
           <>
             <SessionButton />
-            <Button className="roadie-button" picture={<RoadiePick size={40} />} here={asking} aria-expanded={asking} title="Ask Roadie (S)"
+            <Button className="roadie-button" picture={<RoadiePick size={40} />} here={asking} aria-expanded={asking} title={letters ? `${BARS.Roadie} (S)` : BARS.Roadie}
               // The face shows it. The name says it.
               aria-label={soundsWait ? 'Roadie, new sounds are ready' : undefined}
               onClick={() => asking ? askPanel.set(false) : goAsk(studio)}>

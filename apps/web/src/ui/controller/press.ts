@@ -1,7 +1,7 @@
 /** How a pad is pressed: by a finger or a foot, and with the number that stands on it. */
 import { useEffect, useEffectEvent, useRef, type MouseEvent, type PointerEvent } from 'react';
 import { useJam } from '../../core/react';
-import { isCovered, isField } from '../frame/state';
+import { isCovered, isField, singleKeys } from '../frame/state';
 import { whyStopped } from './logic';
 
 /** Where the page can be moved, a finger may have come for that, and nobody knows until it leaves. */
@@ -36,7 +36,7 @@ export function usePress(act: (at: number) => void) {
 export function useNumberKeys(press?: (index: number) => void): void {
   const jam = useJam();
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || isField(event.target) || !/^[1-9]$/.test(event.key)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || singleKeys.get() === 'off' || isField(event.target) || !/^[1-9]$/.test(event.key)) return;
     // The frame listens later, on the way back up, and leaves alone what has been dealt with.
     event.preventDefault();
     const isBehind = isCovered() || document.querySelector('.sheet-layer') !== null || whyStopped(jam) !== null;

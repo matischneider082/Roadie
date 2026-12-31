@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useStudio, useView } from '../../core/react';
+import { openHelp } from '../frame/state';
 import { useStatus } from '../frame/useStatus';
 import { createStore } from '../store';
 import { arrowsScroll } from './focus';
@@ -118,6 +119,10 @@ export function Roadie() {
           onKeyDown={arrowsScroll}
         >
           <div className="ask-welcome">
+            <button type="button" onClick={() => openHelp('words')}>
+              What is what on this page
+              <span className="hint">Each word in one line</span>
+            </button>
             {starters.map(([request, detail]) => (
               <button type="button" key={request} onClick={() => send(request)}>
                 {request}

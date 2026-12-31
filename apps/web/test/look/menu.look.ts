@@ -290,6 +290,7 @@ describe.skipIf(!browserPath)('the menu of a phone', { timeout: 60_000 }, () => 
     it('and is found from the menu too', async () => {
       await start();
       await openMenu();
+      await page.evaluate(`inMenu('Tempo and click').scrollIntoView({ block: 'nearest' })`);
       await choose('Tempo and click');
       await page.until('document.querySelector(".tempo-editor")');
       await page.press('3/4');

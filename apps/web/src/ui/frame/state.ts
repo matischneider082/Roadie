@@ -1,6 +1,6 @@
 /** What the frame remembers, apart from the song. */
 import { useLayoutEffect } from 'react';
-import { isWithoutInputs } from '../../core/jam';
+import { isControllerMode, isWithoutInputs } from '../../core/jam';
 import type { Studio } from '../../core/studio';
 
 import { startTyping } from '../ai/focus';
@@ -9,7 +9,7 @@ import { setSelection, type ViewName } from '../selection';
 import { askPanel, createSavedStore, createStore } from '../store';
 
 /** The panel over the view, if any. */
-export const sheet = createStore<'songs' | 'guitar' | null>(null);
+export const sheet = createStore<'songs' | 'guitar' | 'help' | null>(null);
 
 /** The page of the sheet for MIDI controllers. Whoever is setting something up comes back to it. */
 export type GuitarPage = 'guitar' | 'feel' | 'remote' | 'others';
@@ -19,6 +19,16 @@ export const guitarPage = createStore<GuitarPage>('guitar');
 export function openHandsFree(): void {
   guitarPage.set('remote');
   sheet.set('guitar');
+}
+
+/** The page of the help: what the words mean, or what the keys do. */
+export type HelpPage = 'words' | 'keys';
+export const helpPage = createStore<HelpPage>('words');
+
+/** In place of whatever sheet is open. */
+export function openHelp(page: HelpPage): void {
+  helpPage.set(page);
+  sheet.set('help');
 }
 
 /** Something lies over the view and has the keys: a sheet, or a menu or another popover. */
@@ -120,6 +130,23 @@ export function redo(studio: Studio): void {
   if (!studio.jam) tell(undoLabel ? `Redone: ${undoLabel}` : 'Redone');
 }
 
+/** The question mark, from anywhere in the studio. The controller has pads instead. */
+export function toggleKeys(studio: Studio): void {
+  if (isControllerMode(studio.jam) || controllerOpen.get()) return;
+  if (sheet.get() === 'help' && helpPage.get() === 'keys') sheet.set(null);
+  else openHelp('keys');
+}
+
+/** M and Shift + M, for the track that is chosen, with the same rights as the buttons on its strip. */
+export function switchTrack(studio: Studio, what: 'mute' | 'solo'): void {
+  const { armed, project, tuner } = studio.view;
+  const track = project.tracks.find(({ id }) => id === armed);
+  if (!track || tuner || controllerOpen.get()) return;
+  const granted = studio.jam?.granted;
+  if (granted && !(what === 'mute' ? granted.track(track.id) : granted.song)) return;
+  studio.dispatch({ type: 'setMix', track: track.id, mix: { ...track.mix, [what]: !track.mix[what] } });
+}
+
 /** The Escape key, when nothing on top wants it. */
 export function goBack(studio: Studio): void {
   const isAboutToRecord = studio.status.state === 'countIn' || studio.status.state === 'waiting';
@@ -152,5 +179,7 @@ export const surface = createSavedStore('roadie.surface', ['neck', 'keys', 'lear
 
 /** The letters of the computer keyboard play notes. */
 export const typing = createStore(false);
+/** Whether a letter, a digit or a sign does something when it is pressed alone. Not for whoever dictates, or whose hand slips. */
+export const singleKeys = createSavedStore('roadie.single-keys', ['on', 'off'], 'on');
 /** Lowest C on the screen and under the letter A. Three octaves from C2 hold most of a guitar's notes. */
 export const keysOctave = createStore(globalThis.innerWidth < 1300 ? 3 : 2);

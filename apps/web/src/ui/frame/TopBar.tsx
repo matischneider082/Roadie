@@ -10,6 +10,7 @@ import { redo, sheet, undo } from './state';
 import { TempoButton } from './TempoButton';
 import { Transport } from './Transport';
 import { useStatus } from './useStatus';
+import { BARS } from './words';
 
 /** The first line of the window: compact single-row bar on phones, full 6-column workstation bar on desktop. */
 export function TopBar() {
@@ -88,7 +89,7 @@ function Toggles() {
         <Button
           variant="switch"
           on={cycle.on}
-          title="Repeat the marked part"
+          title={BARS.Cycle}
           onClick={() => studio.dispatch({ type: 'setCycle', cycle: { ...cycle, on: !cycle.on } })}
         >
           Cycle
@@ -98,7 +99,7 @@ function Toggles() {
         <Button
           variant="switch"
           on={metronome.on}
-          title={jam ? 'Click on every beat. Only you hear it.' : 'Click on every beat'}
+          title={jam ? `${BARS.Click}. Only you hear it.` : BARS.Click}
           onClick={() => studio.dispatch({ type: 'setMetronome', metronome: { ...metronome, on: !metronome.on } })}
         >
           Click

@@ -4,6 +4,7 @@ import { useJam, useStudio, useView } from '../../core/react';
 import { Button, IconButton, LargeGlyph, Menu, useLongPress, type LargeGlyphName, type MenuItem } from '../controls';
 import { pressRecord, recordMode, type RecordMode } from './state';
 import { useStatus } from './useStatus';
+import { BARS } from './words';
 
 export function Transport() {
   const studio = useStudio();
@@ -27,7 +28,7 @@ export function Transport() {
       {!jam && (
         <Button
           className="capture-button"
-          title={canCapture ? 'Keep what you just played' : 'Play something first, then keep it'}
+          title={canCapture ? BARS.Capture : 'Play something first, then keep it'}
           // It can still be pressed, and then says what has to come first.
           aria-disabled={!canCapture || undefined}
           onClick={() => studio.dispatch({ type: 'capture' })}

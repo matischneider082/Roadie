@@ -334,7 +334,13 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate('document.querySelector(".roadie-button .pick").dataset.colour')).toBe('violet');
     await page.press('Change how Roadie looks');
     expect(await page.has('.pick-chooser')).toBe(false);
-    await page.tap('.roadie-talk .ask-welcome button:nth-of-type(4)');
+    // One that changes the sound. Other suggestions only answer.
+    await page.evaluate(`{
+      const wish = [...document.querySelectorAll('.roadie-talk .ask-welcome button')].find((one) => one.innerText.startsWith('Warm tape echo'));
+      wish.dataset.wish = '';
+      wish.scrollIntoView({ block: 'center' });
+    }`);
+    await page.tap('[data-wish]');
     await page.until('document.querySelector(".roadie-button .pick").dataset.face === "glad"');
     await page.until('document.querySelector(".roadie-button .pick").dataset.face === "rests"');
     // The next visit finds it as it was left.
@@ -1668,13 +1674,14 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await page.key('m');
       expect(await page.has('.section-panel')).toBe(true);
       await page.key('Escape');
-      // Reached with the Tab key, the arrows belong to the words.
+      // Reached with the Tab key, the arrows and Enter belong to the words.
       const block = await ids([1, 0]);
       await choose({ regions: block });
       const before = await page.evaluate<string>('JSON.stringify(studio.view.project)');
       await page.key('Tab');
       await page.evaluate(`document.querySelector('${word}').focus()`);
       await page.key('ArrowRight');
+      await page.key('Enter');
       expect(await page.evaluate('selection.getSelection().view')).toBe('mix');
       expect(await page.evaluate<string>('JSON.stringify(studio.view.project)')).toBe(before);
     });

@@ -231,28 +231,6 @@ p.people-news {
   flex-wrap: wrap;
   margin: 18px calc(-1 * var(--pad)) -10px;
 }
-.people-list h2 {
-  margin: 4px 0 10px;
-  font: var(--type-heading);
-}
-.people-list dl {
-  margin: 0;
-}
-.people-list dl div {
-  display: flex;
-  gap: 14px;
-  padding: 5px 0;
-}
-.people-list dt {
-  flex: 0 0 150px;
-  font: var(--type-dense);
-  line-height: 1.4;
-}
-.people-list dd {
-  margin: 0;
-  color: var(--quiet);
-  font: 400 17px/1.4 var(--read);
-}
 
 /* ---------------------------------------------------------------- on a phone */
 /* Upright: the people, what the song does, the sound, and half of the height for the instrument. */

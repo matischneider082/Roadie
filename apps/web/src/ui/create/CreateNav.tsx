@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useStudio } from '../../core/react';
 import { RoadiePick } from '../ai/Pick';
 import { Icon, type IconName } from '../controls';
 import { goAsk, openShowroom, sheet, showView, toggleTuner } from '../frame/state';
+import { useViewNames } from '../frame/viewNames';
 import { SessionButton } from '../jam/SessionButton';
 import { askPanel } from '../store';
 
@@ -11,8 +12,10 @@ export function CreateNav() {
   const studio = useStudio();
   const asking = askPanel.use();
   const songsOpen = sheet.use() === 'songs';
+  const nav = useRef<HTMLElement>(null);
+  useViewNames(nav, '[aria-current=page]');
   return (
-    <nav className="create-nav" aria-label="Roadie">
+    <nav ref={nav} className="create-nav" aria-label="Roadie">
       <Group>
         <Way icon="sparkle" isHere onClick={() => showView(studio, 'create')}>
           Create

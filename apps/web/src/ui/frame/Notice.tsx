@@ -6,7 +6,7 @@ import { keepInPlace } from './noticePlace';
 import { workspace } from './workspace';
 
 /** The sheet that is open. */
-export type Beside = 'songs' | 'guitar' | null;
+export type Beside = 'songs' | 'guitar' | 'help' | null;
 
 /**
  * Where the news of a footswitch stands. In the free part of the second line it is only words. Beside a sheet it lies

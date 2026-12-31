@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Button, Popover } from '../controls';
+import { BARS } from '../frame/words';
 import './jam.css';
 import { GET_APP } from './links';
 
@@ -32,7 +33,9 @@ export function SessionButton() {
         here={isOpen}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        title="Play together with others"
+        // Also where only the glyph is left of it.
+        aria-label="Session"
+        title={BARS.Session}
         onClick={() => setOpen(!isOpen)}
       >
         Session

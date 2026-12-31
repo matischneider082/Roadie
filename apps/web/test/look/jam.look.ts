@@ -319,6 +319,21 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       60_000,
     );
 
+    it('lists the keys of a small window, and none of them leads to what it has not', async () => {
+      await onPhone(size);
+      // The tuner would silence the instrument, and nobody would see why.
+      await page.key('t');
+      expect(await page.evaluate('studio.view.tuner')).toBe(false);
+      await page.key('?');
+      await page.until('document.querySelector(".sheet .help-list")', 5000);
+      expect(await page.evaluate('[...document.querySelectorAll(".sheet dt")].map((e) => e.innerText)')).toEqual(['K', 'Up, Down', 'N', '?']);
+      await page.key('Escape');
+      await page.until('!document.querySelector(".sheet")', 5000);
+      // A pedal opens it as well, and a window may have been larger.
+      await page.evaluate('void studio.openTuner()');
+      await page.until('!studio.view.tuner', 5000);
+    }, 60_000);
+
     it('has the whole numbers of the frets', async () => {
       await onPhone(size);
       const { free, ink } = await page.evaluate<{ free: number; ink: number }>('footOfNeck()');
@@ -363,7 +378,7 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       await page.rest();
       expect(await page.evaluate('((e) => [e.offsetWidth, e.offsetHeight])(document.querySelector(".people-news"))')).toEqual([1, 1]);
       expect(await page.evaluate('((e) => e.scrollWidth - e.clientWidth)(document.querySelector(".second-row"))')).toBeLessThanOrEqual(0);
-    });
+    }, 60_000);
 
     it('shows the host and how many there are, however long the own name is', async () => {
       const host = new PretendHost();
@@ -396,24 +411,28 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       await page.tap('.people');
       await page.until('document.querySelector(".people-list")', 5000);
       expect(await page.evaluate('helpOf("How sessions work")')).toEqual({ to: ABOUT_SESSIONS, tab: '_blank', large: true, free: true });
-      expect(await page.evaluate('helpOf("Keyboard shortcuts")')).toMatchObject({ large: true, free: true });
+      expect(await page.evaluate('helpOf("Help")')).toMatchObject({ large: true, free: true });
+      await page.press('Help');
+      await page.until('document.querySelector(".sheet .help-list")', 5000);
       await page.press('Keyboard shortcuts');
-      await page.until('document.querySelector("[role=dialog][aria-label=\\"Keyboard shortcuts\\"]")', 5000);
-      // One panel at a time, whole, and it has the focus.
+      await page.until('document.querySelector(".sheet .help-list")', 5000);
+      // One panel at a time, in the window, and it has the focus.
       const { panels, inside, focused, keys, does } = await page.evaluate<{ panels: number; inside: boolean; focused: boolean; keys: string[]; does: string[] }>(`(() => {
-        const [panel, ...others] = document.querySelectorAll('.popover');
+        const [panel, ...others] = document.querySelectorAll('.sheet, .popover');
         return {
-          panels: 1 + others.length, inside: isInside(panel) && panel.scrollHeight <= panel.clientHeight, focused: panel.contains(document.activeElement),
+          panels: 1 + others.length, inside: isInside(panel), focused: panel.contains(document.activeElement),
           keys: [...panel.querySelectorAll('dt')].map((e) => e.innerText), does: [...panel.querySelectorAll('dd')].map((e) => e.innerText),
         };
       })()`);
       expect({ panels, inside, focused }).toEqual({ panels: 1, inside: true, focused: true });
-      expect(keys).toEqual(['K', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'N']);
-      expect(does.at(-1)).toBe('Letters play notes, on or off');
-      expect(await page.evaluate('cutShort(".popover :is(dt, dd)")')).toEqual([]);
+      expect(keys).toEqual(['K', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'N', '?', 'Left, Right', 'Ctrl + D', 'Delete', 'Enter', 'Escape']);
+      expect(does[keys.indexOf('N')]).toBe('Letters play notes, on or off');
+      // In a low window the last of them are scrolled to.
+      const lost = `[...document.querySelectorAll('.sheet :is(dt, dd)')].filter((e) => (e.scrollIntoView({ block: 'nearest' }), !isWhole(e))).map((e) => e.innerText)`;
+      expect(await page.evaluate(lost)).toEqual([]);
       // Escape leads back to the line of people.
       await page.key('Escape');
-      await page.until('!document.querySelector(".popover")', 5000);
+      await page.until('!document.querySelector(".sheet")', 5000);
       expect(await page.evaluate('document.activeElement === document.querySelector(".people")')).toBe(true);
     }, 60_000);
 

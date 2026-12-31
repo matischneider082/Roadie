@@ -1,9 +1,11 @@
+import { useEffect } from 'react';
 import { isSilent, isWithoutInputs, type Jam } from '../../core/jam';
-import { useLink, useView } from '../../core/react';
+import { useLink, useStudio, useView } from '../../core/react';
 import { DarkScreen } from '../controller/DarkScreen';
 import { Button, Lamp } from '../controls';
 import { Boundary } from '../frame/Boundary';
 import { guitarStatus, missing } from '../frame/guitarStatus';
+import { HelpSheet } from '../frame/HelpSheet';
 import { Master } from '../frame/Master';
 import { Notice } from '../frame/Notice';
 import { RecordOverlay } from '../frame/RecordOverlay';
@@ -28,6 +30,12 @@ export function Pocket({ jam }: { jam: Jam }) {
   const track = useView((view) => view.project.tracks.find(({ id }) => id === own));
   const recording = useStatus((status) => status.state === 'recording');
   const open = sheet.use();
+  const studio = useStudio();
+  const tuning = useView((view) => view.tuner);
+  // It would silence the instrument, and nobody would see why. A pedal opens it, or the window was larger a moment ago.
+  useEffect(() => {
+    if (tuning) studio.closeTuner();
+  }, [studio, tuning]);
   return (
     <>
       <main className="pocket" data-behind-sheets data-recording={recording || undefined}>
@@ -60,6 +68,7 @@ export function Pocket({ jam }: { jam: Jam }) {
           <GuitarSheet hasTuner={false} onClose={() => sheet.set(null)} />
         </Boundary>
       )}
+      {open === 'help' && <HelpSheet onClose={() => sheet.set(null)} />}
     </>
   );
 }

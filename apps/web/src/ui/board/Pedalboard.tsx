@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode }
 import { useInstrument, useJam, useStudio } from '../../core/react';
 import type { Patch, Track } from '../../core/model';
 import { Chooser, Footswitch, Icon, isKeyboardUser, Knob, MenuButton, type MenuItem } from '../controls';
-import { isCovered, isField, sheet } from '../frame/state';
+import { isCovered, isField, sheet, singleKeys } from '../frame/state';
 import { useIsPhone } from '../mobile/viewport';
 import { useUsual } from '../play/useUsual';
 import { Beyond } from './Beyond';
@@ -434,7 +434,7 @@ function useNews(isOff: boolean): boolean {
 function useSwitchKeys(press: (pedal: Pedal) => void): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || isField(event.target) || sheet.get()) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || singleKeys.get() === 'off' || isField(event.target) || sheet.get()) return;
       const pedal = PEDALS[Number(event.key) - 1];
       if (!pedal) return;
       // The frame listens later, on the way back up, and leaves alone what has been dealt with.

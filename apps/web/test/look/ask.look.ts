@@ -267,7 +267,7 @@ describe.skipIf(!browserPath)('Roadie beside the views', () => {
 
     it('has the keys after a suggestion in the talk was pressed, so that Tab goes on in it', async () => {
       await open();
-      await byKeyboard('.roadie-talk .ask-welcome button:nth-of-type(5)');
+      await byKeyboard('.roadie-talk .ask-welcome button:last-of-type');
       await press('Enter');
       await page.until('document.querySelector(".roadie-turn")');
       expect(await hasFocus(NEWEST)).toBe(true);
@@ -280,7 +280,8 @@ describe.skipIf(!browserPath)('Roadie beside the views', () => {
       await say('Check my mix');
       await page.evaluate('document.querySelector(".roadie-talk").scrollTo(0, 0)');
       await page.rest();
-      await page.tap('.roadie-talk .ask-welcome button');
+      // After the way to the help.
+      await page.tap('.roadie-talk .ask-welcome button + button');
       expect(await page.text(`${NEWEST} .ask-wish`)).toBe('How do I loop?');
     }, 60_000);
   });

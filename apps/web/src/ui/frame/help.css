@@ -1,0 +1,44 @@
+/* Which of the two pages, above both. */
+.chooser.help-pages {
+  margin-bottom: 14px;
+}
+.sheet-body > .help-pages + section {
+  padding-top: 8px;
+}
+
+.help-list {
+  margin: 18px 0;
+}
+h3 + .help-list {
+  margin-top: 0;
+}
+.help-list div {
+  display: flex;
+  gap: 14px;
+  padding: 5px 0;
+}
+.help-list dt {
+  flex: 0 0 172px;
+  font: var(--type-dense);
+  line-height: 1.4;
+}
+.help-list dt .icon {
+  display: inline-block;
+  margin-left: 8px;
+  vertical-align: -5px;
+}
+.help-list dd {
+  flex: 1;
+  margin: 0;
+  color: var(--quiet);
+  font: 400 17px/1.4 var(--read);
+}
+@media (max-width: 799px), (max-height: 559px) {
+  .chooser.help-pages,
+  .chooser.help-pages button {
+    --pad: 10px;
+  }
+  .help-list dt {
+    flex-basis: 118px;
+  }
+}

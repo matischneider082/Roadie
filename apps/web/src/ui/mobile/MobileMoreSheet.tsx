@@ -7,7 +7,7 @@ import { Button, Menu, Row, Sheet, Switch, type IconName } from '../controls';
 import { ExtraSwitches } from '../extras/ExtraSwitches';
 import { guitarStatus } from '../frame/guitarStatus';
 import { Master } from '../frame/Master';
-import { goAsk, openShowroom, recordMode, sheet, toggleController } from '../frame/state';
+import { goAsk, openHelp, openShowroom, recordMode, sheet, toggleController } from '../frame/state';
 import { formatTempo } from '../frame/tapTempo';
 import { TempoEditor } from '../frame/TempoEditor';
 import { recordStartWords, useRecordChoices } from '../frame/Transport';
@@ -60,6 +60,9 @@ export function MobileMoreSheet({ onClose }: { onClose: () => void }) {
               Showroom
             </Row>
           )}
+          <Row icon="help" detail="What is what, and the guide" onClick={leads(() => openHelp('words'))}>
+            Help
+          </Row>
         </div>
 
         <section>

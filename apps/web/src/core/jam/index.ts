@@ -136,7 +136,7 @@ export const isControllerMode = (jam: Jam | null): boolean =>
   jam !== null && (jam.me ? jam.me.rights === 'control' : jam.rights === 'control');
 
 /** This browser makes no sound: what the guest plays is heard at the host's computer. */
-export const isSilent = (jam: Jam | null): boolean => jam?.sound === 'atTheHost';
+export const isSilent = (jam: Pick<Jam, 'sound'> | null): boolean => jam?.sound === 'atTheHost';
 
 /**
  * A guest on a plain http address, which is what the "Same Wi-Fi" link is. No browser gives such a page a guitar
