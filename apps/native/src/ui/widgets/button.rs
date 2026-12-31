@@ -1,6 +1,7 @@
 //! Everything that is tapped: deeds, answers, switches.
 
 use super::{
+    focus::bring_into_sight,
     icons::square,
     line, line_width,
     paint::{answer, lamp, stroke, touched},
@@ -8,8 +9,8 @@ use super::{
 };
 use crate::theme::{self, size};
 use eframe::egui::{
-    self, accesskit::Role, pos2, vec2, Align2, Color32, FontId, Id, Rect, Response, Sense,
-    StrokeKind, Ui, Vec2, WidgetInfo,
+    self, accesskit::Role, pos2, vec2, Align2, Color32, FontId, Id, Rect, RectAlign, Response,
+    Sense, StrokeKind, Tooltip, Ui, Vec2, WidgetInfo,
 };
 
 /// What a button is, which decides how it is drawn.
@@ -253,6 +254,9 @@ impl<'a> Button<'a> {
         if ui.is_rect_visible(rect) {
             self.paint(ui, rect, &response);
         }
+        if self.icon_only {
+            in_words(&response, self.says.unwrap_or(self.label));
+        }
         response
     }
 
@@ -368,12 +372,21 @@ pub fn chevron(ui: &Ui, center: egui::Pos2, enabled: bool) {
     Icon::ChevronDown.paint(ui.painter(), square(at, 21.0), ink);
 }
 
-/// A button that shows only an icon. `name` is what screen readers say.
+/// A button that shows only an icon. `name` is what screen readers say, and what [`in_words`] shows.
 pub fn icon_button(icon: Icon, name: &str) -> Button<'_> {
     let mut button = Button::new(name).icon(icon);
     button.icon_only = true;
     button.icon_size = 24.0;
     button
+}
+
+/// What a sign means, while a mouse rests on it or the keys have led to it. Nothing may depend on it: a finger sees it
+/// only by staying where it is.
+pub fn in_words(sign: &Response, words: &str) {
+    let open = sign.has_focus() || Tooltip::should_show_tooltip(sign, false);
+    let mut tip = Tooltip::for_widget(sign);
+    tip.popup = tip.popup.align(RectAlign::BOTTOM).open(open);
+    tip.show(|ui| ui.label(words));
 }
 
 /// True once when a button has been held for a moment. Works with finger and mouse. While the finger
@@ -517,6 +530,9 @@ pub fn text_field(ui: &mut Ui, rect: Rect, id: Id, text: &mut String, font: Font
 
 /// The body of a text field, for those that are laid out in another way.
 pub fn field(ui: &Ui, rect: Rect, focused: bool) {
+    if focused {
+        bring_into_sight(ui, rect);
+    }
     let painter = ui.painter();
     painter.rect_filled(rect, size::FIELD, theme::BODY);
     let line = if focused {

@@ -6,9 +6,10 @@ use crate::{
     theme::{self, size, Measures},
     ui::{
         keys::{toggle_click, toggle_cycle},
+        mix::level,
         state::{OpenSheet, UiState},
         widgets::{
-            focus_ring, icon_button, line, line_width, long_pressed,
+            focus_ring, icon_button, in_words, line, line_width, long_pressed,
             paint::{halo, touched},
             square, Button, Fader, Icon,
         },
@@ -160,6 +161,7 @@ impl Shell {
         let rect = Rect::from_center_size(middle, vec2(across.span() + 5.0, size::TOUCH));
         let drag = Fader::horizontal("Main volume")
             .neutral(0.8)
+            .words(level::fader_words)
             .travel_px(260.0)
             .at(ui, rect, &mut volume);
         if drag.changed {
@@ -286,8 +288,9 @@ fn record_button(ui: &Ui, rect: Rect, state: TransportState) -> Response {
 
 /// The arrow beside Record. Holding Record opens the same menu.
 fn how_button(ui: &Ui, rect: Rect) -> Response {
+    const HOW: &str = "How recording starts";
     let response = ui.interact(rect, ui.unique_id().with("how"), Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, "How recording starts"));
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, HOW));
     touched(ui, rect, &response);
     // Nearer to Record than to the word after it.
     let at = pos2(rect.left() + 16.0, rect.center().y);
@@ -295,6 +298,7 @@ fn how_button(ui: &Ui, rect: Rect) -> Response {
     if response.has_focus() {
         focus_ring(ui, rect);
     }
+    in_words(&response, HOW);
     response
 }
 
@@ -399,7 +403,23 @@ fn tools(ui: &Ui, bar: &Bar, studio: &mut Studio, popup: &mut Option<Popup>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eframe::egui::Rangef;
+    use crate::ui::{tests::Stage, widgets::by_keyboard::Room};
+    use eframe::egui::{Key, Rangef};
+
+    #[test]
+    fn the_volume_and_the_arrow_beside_record_say_what_they_are() {
+        let mut room = Room::new(Stage::new("top bar"), |ui, s| {
+            s.ui.show(ui, s.studio.as_mut().unwrap());
+        });
+        assert_eq!(room.values("Main volume"), ["0 dB"]);
+        let how = "How recording starts";
+        assert_eq!(room.inks(how).len(), 0);
+        while room.focused() != how {
+            room.key(Key::Tab);
+        }
+        room.rest(2);
+        assert_eq!(room.inks(how).len(), 1);
+    }
 
     #[test]
     fn the_first_line_fits_at_every_width() {

@@ -3,7 +3,7 @@
 //! Gradients and halos are meshes with a colour at every corner, which the graphics chip blends without bands. Straight
 //! lines lie on whole physical pixels, so that a hairline is a hairline at every scale.
 
-use super::line;
+use super::{focus::bring_into_sight, line};
 use crate::theme::{self, size};
 use eframe::egui::{
     lerp, pos2, scroll_area::ScrollAreaOutput, vec2, Align2, Color32, Id, Mesh, Painter, Pos2,
@@ -311,12 +311,13 @@ fn on_menu(ui: &Ui) -> Id {
     Id::unique(("on a menu", ui.layer_id()))
 }
 
-/// The outline of whatever has the keyboard focus.
+/// The outline of whatever has the keyboard focus. It scrolls into sight when it gets it.
 pub fn focus_ring(ui: &Ui, rect: Rect) {
     focus_ring_with(ui, rect, size::RADIUS as f32);
 }
 
 pub fn focus_ring_with(ui: &Ui, rect: Rect, radius: f32) {
+    bring_into_sight(ui, rect);
     let ring = stroke(ui.painter(), 2.0, theme::IVORY);
     ui.painter()
         .rect_stroke(rect, radius, ring, StrokeKind::Inside);

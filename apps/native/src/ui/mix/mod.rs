@@ -15,7 +15,7 @@ use super::{
     jam::Dot,
     state::UiState,
     widgets::{
-        line,
+        among, line,
         paint::{answer, down, fade_sides, lamp, surface, Lines},
         Button, Dragged, Fader,
     },
@@ -76,6 +76,8 @@ struct Mixer {
     surface: Gestures,
     /// A swipe is scrolling; whatever it began on is left alone.
     scrolling: bool,
+    /// What the keys have led to in the strips.
+    focus: Option<Id>,
 }
 
 /// Where the strips are, before anything is scrolled.
@@ -160,6 +162,19 @@ impl Desk {
     fn farthest(&self) -> f32 {
         let seen = self.tracks.right() - self.first;
         (self.pitch * self.count as f32 - 6.0 - seen).max(0.0)
+    }
+
+    /// Which strip is at this place, when they are scrolled this far.
+    fn under(&self, x: f32, scroll: f32) -> usize {
+        let i = (x - self.first + 24.0 + scroll) / self.pitch;
+        (i.max(0.0) as usize).min(self.count.saturating_sub(1))
+    }
+
+    /// How far to scroll so that the whole strip at `x` can be seen, no farther than it takes.
+    fn scroll_for(&self, x: f32, scroll: f32) -> f32 {
+        let left = self.under(x, scroll) as f32 * self.pitch;
+        let seen = self.tracks.right() - self.first;
+        scroll.max(left + self.pitch - 6.0 - seen).min(left)
     }
 
     fn strip(&self, i: usize, scroll: f32) -> Parts {
@@ -272,17 +287,25 @@ impl Mixer {
         let view = studio.view();
         let any_solo = view.project.tracks.iter().any(|t| t.mix.solo);
         let resting = self.surface.resting();
-        for (i, track) in view.project.tracks.iter().enumerate() {
-            let at = desk.strip(i, self.scroll);
-            // Even those out of sight keep their fingers; only painting is skipped.
-            let look = Look {
-                armed: view.armed == Some(track.id),
-                silent: track.mix.mute || (any_solo && !track.mix.solo),
-                touched: resting.is_some_and(|p| at.name.contains(p)),
-                meter: self.meters.track(track.id),
-                guest: studio.jam().player_on(track.id),
-            };
-            track_strip(&inner, &desk, &at, track, look, &mut wanted);
+        let ((), has) = among(&mut inner, |ui| {
+            for (i, track) in view.project.tracks.iter().enumerate() {
+                let at = desk.strip(i, self.scroll);
+                // Even those out of sight keep their fingers; only painting is skipped.
+                let look = Look {
+                    armed: view.armed == Some(track.id),
+                    silent: track.mix.mute || (any_solo && !track.mix.solo),
+                    touched: resting.is_some_and(|p| at.name.contains(p)),
+                    meter: self.meters.track(track.id),
+                    guest: studio.jam().player_on(track.id),
+                };
+                track_strip(ui, &desk, &at, track, look, &mut wanted);
+            }
+        });
+        let before = std::mem::replace(&mut self.focus, has.map(|(id, _)| id));
+        if let Some((_, rect)) = has.filter(|_| self.focus != before) {
+            self.glide.stop();
+            self.scroll = desk.scroll_for(rect.center().x, self.scroll);
+            ui.ctx().request_repaint();
         }
         let farthest = desk.farthest();
         if farthest > 0.0 {
@@ -322,15 +345,11 @@ impl Mixer {
 
     fn swipe(&mut self, ui: &Ui, studio: &mut Studio, desk: &Desk) {
         let (tracks, farthest) = (desk.tracks, desk.farthest());
-        let under = |x: f32, scroll: f32| {
-            let i = (x - desk.first + 24.0 + scroll) / desk.pitch;
-            (i.max(0.0) as usize).min(desk.count.saturating_sub(1))
-        };
         for gesture in self.surface.track(ui, tracks) {
             match gesture {
                 Gesture::Down { .. } => self.glide.stop(),
                 Gesture::Tap { pos, .. } => {
-                    let i = under(pos.x, self.scroll);
+                    let i = desk.under(pos.x, self.scroll);
                     let track = studio.view().project.tracks.get(i).map(|t| t.id);
                     let on_name = desk.strip(i, self.scroll).name.contains(pos);
                     if let Some(track) = track.filter(|_| on_name) {
@@ -346,7 +365,7 @@ impl Mixer {
                 } => {
                     if first {
                         let way = pos - from;
-                        let at = desk.strip(under(from.x, self.scroll), self.scroll);
+                        let at = desk.strip(desk.under(from.x, self.scroll), self.scroll);
                         // Knobs also turn sideways.
                         let knob = at.pan.contains(from) || at.space.contains(from);
                         self.scrolling = farthest > 0.0 && !knob && way.x.abs() > way.y.abs();
@@ -474,7 +493,10 @@ fn track_strip(
         meter(painter, at.meter, &[look.meter]);
     }
     let says = named("Volume");
-    let fader = Fader::vertical(&says).tag(id).neutral(0.8);
+    let fader = Fader::vertical(&says)
+        .tag(id)
+        .neutral(0.8)
+        .words(level::fader_words);
     let drag = fader.at(ui, at.fader, &mut volume);
     let action = Action::SetMix {
         track: id,
@@ -623,7 +645,9 @@ fn master_strip(ui: &Ui, desk: &Desk, was: f32, meters: [Meter; 2], wanted: &mut
     marks(painter, &at);
     meter(painter, at.meter.translate(vec2(4.5, 0.0)), &meters);
     let mut volume = was;
-    let fader = Fader::vertical("Main volume").neutral(0.8);
+    let fader = Fader::vertical("Main volume")
+        .neutral(0.8)
+        .words(level::fader_words);
     let drag = fader.at(ui, at.fader, &mut volume);
     follow(drag, Action::SetMaster { volume }, wanted);
     readout(painter, desk, &at, volume, drag.held, theme::IVORY);
@@ -734,7 +758,13 @@ fn readout(painter: &Painter, desk: &Desk, at: &Parts, volume: f32, held: bool, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::{arrange::tests::Bench, state::View};
+    use crate::ui::{
+        arrange::tests::Bench,
+        state::View,
+        tests::Stage,
+        widgets::by_keyboard::{walk, Room, Stop},
+    };
+    use eframe::egui::accesskit::Role;
     use rh_model::Template;
 
     #[test]
@@ -878,6 +908,44 @@ mod tests {
             assert_eq!(long, ["Second", "guitar…"]);
         });
         output.textures_delta.clear();
+    }
+
+    #[test]
+    fn a_level_is_heard_as_it_is_written() {
+        let bench = Bench::new("mixheard", Template::SlowSoul);
+        let mut room = Room::new(bench, |ui, bench| {
+            show(ui, &mut bench.studio, &mut bench.state);
+        });
+        for track in &room.now.project().tracks {
+            let level = level::fader_words(track.mix.volume);
+            assert_eq!(room.values(&format!("Volume, {}", track.name)), [level]);
+        }
+        let volume = 0.4;
+        room.now.studio.dispatch(Action::SetMaster { volume });
+        room.rest(1);
+        let level = level::fader_words(volume);
+        assert_eq!(room.node("Main volume").value(), Some(level.as_str()));
+    }
+
+    #[test]
+    fn the_mixer_moves_to_the_strip_that_the_keys_lead_to() {
+        let mut s = Stage::new("many strips");
+        s.screen = vec2(1140.0, 660.0);
+        while s.studio().view().project.tracks.len() < 16 {
+            let track = s.studio().view().project.tracks[0].id;
+            s.studio().dispatch(Action::DuplicateTrack { track });
+        }
+        s.tap(Role::RadioButton, "Mix");
+        s.rest(20);
+        let mut hidden = vec![];
+        let stops = walk(&mut s);
+        assert!(stops.len() > 16 * 5, "only {} stops", stops.len());
+        for Stop { name, rect, seen } in stops {
+            if !seen.expand(1.0).contains_rect(rect) {
+                hidden.push(format!("{name} at {rect:?}, seen {seen:?}"));
+            }
+        }
+        assert!(hidden.is_empty(), "{hidden:#?}");
     }
 
     #[test]

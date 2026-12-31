@@ -1,17 +1,18 @@
-//! A knob for fingers: drag up or right for more, down or left for less, from wherever it was.
+//! A knob for fingers: drag up or right for more, down or left for less, from wherever it was. Only one that was turned
+//! says how far, so that a desk full of them stays quiet.
 
 use crate::{
     theme::{self, size},
     ui::{
         touch::{Finger, Fingers},
         widgets::{
-            dial, focus_ring, line,
+            below, bubble, dial, line, line_width,
             paint::{answer, surface},
-            Dragged,
+            place, Dragged, Slide,
         },
     },
 };
-use eframe::egui::{pos2, remap, vec2, Align2, Key, Painter, Pos2, Rect, Sense, Ui, WidgetInfo};
+use eframe::egui::{remap, Align2, Pos2, Rect, Ui};
 use std::{
     ops::RangeInclusive,
     sync::{Arc, Mutex},
@@ -21,17 +22,20 @@ use std::{
 const TRAVEL: f32 = 170.0;
 /// A tap must not change anything.
 const SLACK: f32 = 5.0;
+/// The largest ring.
+const RADIUS: f32 = 28.0;
 
 #[derive(Default)]
 struct Hold {
     fingers: Fingers,
     /// Finger, where it started, the value then, and whether it has moved.
     grab: Option<(u32, Pos2, f32, bool)>,
+    /// A key is down that changes it.
+    keyed: bool,
 }
 
 /// Draw a knob with its name below, and let a finger change `value`. The arc starts at `neutral`,
-/// which also holds on a little. `words` is shown instead of the name while it is held. A screen reader also says
-/// `of` what it is.
+/// which also holds on a little. `words` say where it stands. A screen reader also says `of` what it is.
 #[allow(clippy::too_many_arguments)]
 pub fn knob(
     ui: &Ui,
@@ -90,51 +94,200 @@ pub fn knob(
         surface(ui, rect, answer(ui, id, hold.grab.is_some()));
     }
 
-    let response = ui.interact(rect, id, Sense::focusable_noninteractive());
-    let says = || format!("{name}, {of}");
-    response.widget_info(|| WidgetInfo::slider(ui.is_enabled(), *value as f64, says()));
-    if response.has_focus() {
-        focus_ring(ui, rect);
-        let steps = ui.input(|i| {
-            let n = |k| i.num_presses(k) as f32;
-            n(Key::ArrowUp) + n(Key::ArrowRight) - n(Key::ArrowDown) - n(Key::ArrowLeft)
-        });
-        if steps != 0.0 {
-            *value = (*value + steps * span * 0.02).clamp(*range.start(), *range.end());
-            (out.changed, out.ended) = (true, true);
-        }
-    }
+    let says = format!("{name}, {of}");
+    let slide = Slide {
+        name: &says,
+        words: &words,
+        range: range.clone(),
+        rest: Some(neutral),
+    };
+    let focused = slide.keys(ui, id, rect, value, &mut hold.keyed, &mut out);
     if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
         let share = |v: f32| remap(v, range.clone(), 0.0..=1.0);
-        let bottom = paint(ui.painter(), rect, share(neutral), share(*value));
-        let words = words(*value);
-        let (text, ink) = if out.held {
-            (words.as_str(), theme::IVORY)
-        } else {
-            (name, theme::QUIET)
-        };
-        let at = pos2(rect.center().x, bottom + 9.0);
-        let font = theme::label(size::DENSE);
-        let room = rect.width() + 8.0;
-        line(
-            ui.painter(),
-            at,
-            Align2::CENTER_CENTER,
-            text,
-            &font,
-            ink,
-            room,
+        let (middle, radius) = place(rect, RADIUS.min(rect.width() / 2.0 - 2.0));
+        dial(
+            painter,
+            middle,
+            radius,
+            share(neutral),
+            share(*value),
+            theme::IVORY,
         );
+        let [under, foot] = below(middle, radius);
+        let center = Align2::CENTER_CENTER;
+        if focused || *value != neutral {
+            let (font, room) = (theme::label(size::SMALL), rect.width() - 4.0);
+            let fits = line_width(painter, &words(*range.end()), &font) <= room;
+            let words = words(*value);
+            let words = if fits { words } else { shorter(&words) };
+            let ink = if focused { theme::IVORY } else { theme::QUIET };
+            line(painter, under, center, &words, &font, ink, room);
+        }
+        let font = theme::label(size::DENSE);
+        line(
+            painter,
+            foot,
+            center,
+            name,
+            &font,
+            theme::QUIET,
+            rect.width(),
+        );
+        if hold.grab.is_some() {
+            bubble(ui, id, rect, &words(*value));
+        }
     }
     out
 }
 
-/// Returns the lower end of what it drew.
-fn paint(painter: &Painter, rect: Rect, neutral: f32, value: f32) -> f32 {
-    let radius = ((rect.height() - 24.0) / 2.0)
-        .min(rect.width() / 2.0 - 2.0)
-        .min(28.0);
-    let center = rect.center() - vec2(0.0, 9.0);
-    dial(painter, center, radius, neutral, value, theme::IVORY);
-    center.y + radius
+/// `Right 36` where there is no room for the word.
+fn shorter(words: &str) -> String {
+    let short = |(word, number): (&str, &str)| Some(format!("{} {number}", word.get(..1)?));
+    words
+        .split_once(' ')
+        .and_then(short)
+        .unwrap_or_else(|| words.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{super::pan_words, *};
+    use crate::ui::widgets::by_keyboard::Room;
+    use eframe::egui::{pos2, vec2, Key, Vec2};
+
+    /// Pan and Space of two tracks beside each other.
+    type Values = [f32; 4];
+
+    fn cells(ui: &Ui, now: &mut Values, size: Vec2) {
+        for (i, value) in now.iter_mut().enumerate() {
+            let corner = pos2(40.0 + size.x * i as f32, 200.0);
+            let (rect, tag) = (Rect::from_min_size(corner, size), i as u32 / 2);
+            if i % 2 == 0 {
+                knob(
+                    ui,
+                    rect,
+                    "Pan",
+                    "Keys",
+                    tag,
+                    -1.0..=1.0,
+                    0.0,
+                    value,
+                    pan_words,
+                );
+            } else {
+                let percent = |v: f32| format!("{:.0} %", v * 100.0);
+                knob(
+                    ui,
+                    rect,
+                    "Space",
+                    "Keys",
+                    tag,
+                    0.0..=1.0,
+                    0.0,
+                    value,
+                    percent,
+                );
+            }
+        }
+    }
+
+    /// As they stand beside the fader of a wide strip.
+    fn wide(ui: &mut Ui, now: &mut Values) {
+        cells(ui, now, vec2(80.0, 80.0));
+    }
+
+    /// As close together as many tracks have them.
+    fn narrow(ui: &mut Ui, now: &mut Values) {
+        cells(ui, now, vec2(48.0, 80.0));
+    }
+
+    fn words(room: &Room<Values>) -> Vec<&str> {
+        room.text().iter().map(|line| line.0).collect()
+    }
+
+    #[test]
+    fn what_was_turned_says_how_far_and_the_rest_is_quiet() {
+        let room = Room::new([0.36, 0.0, 0.0, 0.4], wide);
+        assert_eq!(
+            words(&room),
+            ["Right 36", "Pan", "Space", "Pan", "40 %", "Space"]
+        );
+        let room = Room::new([0.36, 0.0, -0.05, 0.4], narrow);
+        assert_eq!(
+            words(&room),
+            ["R 36", "Pan", "Space", "L 5", "Pan", "40 %", "Space"]
+        );
+    }
+
+    #[test]
+    fn no_value_runs_into_its_neighbour() {
+        let shows: [fn(&mut Ui, &mut Values); 3] = [wide, narrow, narrow];
+        for (show, pan) in shows.into_iter().zip([1.0, 1.0, 0.0]) {
+            let mut room = Room::new([-1.0, 1.0, pan, 1.0], show);
+            // The third one has the focus and shows even that it stands in the middle.
+            (0..3).for_each(|_| room.key(Key::Tab));
+            room.rest(1);
+            let text = room.text();
+            assert_eq!(text.len(), 8);
+            for (i, (a, here)) in text.iter().enumerate() {
+                for (b, there) in &text[i + 1..] {
+                    let down = (here.center().y - there.center().y).abs();
+                    let across = (there.left() - here.right()).max(here.left() - there.right());
+                    assert!(
+                        down > 16.5 || across >= 4.0,
+                        "{a} {here:?} and {b} {there:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_knob_keeps_its_name_while_it_is_held() {
+        let mut room = Room::new([0.0; 4], narrow);
+        let from = pos2(64.0, 230.0);
+        room.point(from);
+        room.press(from, true);
+        room.rest(1);
+        assert_eq!(words(&room), ["Pan", "Space", "Pan", "Space", "Centre"]);
+        room.point(from + vec2(10.0, 0.0));
+        room.point(from + vec2(10.0 + 0.18 * TRAVEL, 0.0));
+        room.rest(1);
+        assert_eq!(
+            words(&room),
+            ["R 36", "Pan", "Space", "Pan", "Space", "Right 36"]
+        );
+        room.press(from, false);
+        room.rest(1);
+        assert_eq!(words(&room), ["R 36", "Pan", "Space", "Pan", "Space"]);
+    }
+
+    #[test]
+    fn the_keys_turn_a_knob_and_hear_what_it_says() {
+        let mut room = Room::new([-0.015, 0.0, 0.0, 0.0], narrow);
+        room.key(Key::Tab);
+        for (key, wanted) in [
+            (Key::ArrowRight, "Centre"),
+            (Key::ArrowUp, "Right 2"),
+            (Key::PageUp, "Right 22"),
+            (Key::End, "Right 100"),
+            (Key::ArrowLeft, "Right 98"),
+        ] {
+            room.key(key);
+            assert_eq!(
+                (room.focused(), room.heard()),
+                ("Pan, Keys", wanted),
+                "after {key:?}"
+            );
+        }
+        assert_eq!(room.inks("R 98"), [theme::IVORY], "it can be read as well");
+        room.key(Key::Tab);
+        room.rest(1);
+        assert_eq!((room.focused(), room.heard()), ("Space, Keys", "0 %"));
+        assert_eq!(
+            (room.inks("R 98"), room.inks("0 %")),
+            (vec![theme::QUIET], vec![theme::IVORY])
+        );
+    }
 }

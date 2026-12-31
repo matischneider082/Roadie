@@ -76,11 +76,9 @@ impl Fingers {
     /// What happened inside `rect` since the last frame, in order. Also keeps scroll areas and
     /// windows underneath from reacting to the same fingers. Sheets and menus on top are respected.
     pub fn track(&mut self, ui: &Ui, rect: Rect) -> Vec<Finger> {
-        ui.interact(
-            rect,
-            Id::unique(("fingers", self.surface)),
-            Sense::click_and_drag(),
-        );
+        // Only for fingers: with the Tab key it would be a stop without a name, and nothing would happen there.
+        let id = Id::unique(("fingers", self.surface));
+        ui.interact(rect, id, Sense::CLICK | Sense::DRAG);
         let (events, touching, mouse_down) = ui.input(|i| {
             let mine = |e: &&Event| {
                 matches!(
