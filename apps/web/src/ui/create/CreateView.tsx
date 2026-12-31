@@ -26,9 +26,11 @@ export function CreateView() {
   /** Read aloud, and shown under the button. */
   const [news, setNews] = useState('');
 
-  const make = (brief: Brief) => {
+  const make = async (brief: Brief) => {
     setWaiting(null);
-    if (!studio.create(brief)) {
+    setNews('');
+    if (!(await studio.create(brief))) {
+      // The notice says why.
       setNews('That did not work. Your song is as it was.');
       return;
     }
@@ -40,7 +42,7 @@ export function CreateView() {
     // The tap on Create allows sound, so the song starts by itself.
     studio.dispatch({ type: 'playStop' });
   };
-  const ask = (brief: Brief) => (losesWork(studio.view) ? setWaiting(brief) : make(brief));
+  const ask = (brief: Brief) => (losesWork(studio.view) ? setWaiting(brief) : void make(brief));
   const wanted = (): Brief => {
     const written = mode === 'advanced' ? fields.get() : null;
     return written ?? studio.understand(description.get())!.brief;
@@ -77,7 +79,7 @@ export function CreateView() {
                 <Button variant="second" autoFocus onClick={() => setWaiting(null)}>
                   Keep it open
                 </Button>
-                <Button variant="answer" onClick={() => make(waiting)}>
+                <Button variant="answer" onClick={() => void make(waiting)}>
                   Create anyway
                 </Button>
               </div>

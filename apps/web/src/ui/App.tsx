@@ -239,12 +239,12 @@ function useNoBrowserGestures(): void {
 /** Selected ids mean nothing in another song. */
 function useFreshSelection(): void {
   const studio = useStudio();
-  // `currentSong` is replaced after the view, so this looks one step later.
+  // `opened` changes after the view, so this looks one step later.
   const project = useView((view) => view.project);
-  const [song, setSong] = useState(studio.currentSong);
+  const [song, setSong] = useState(studio.opened);
   useEffect(() => {
-    if (studio.currentSong === song) return;
-    setSong(studio.currentSong);
+    if (studio.opened === song) return;
+    setSong(studio.opened);
     clearSelection();
   }, [project, song, studio]);
 }

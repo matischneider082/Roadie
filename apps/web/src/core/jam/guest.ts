@@ -15,7 +15,7 @@ import { AudioHost, momentOfEvent, type AudioState } from '../audio';
 import { Ai, type AiStage } from '../ideas';
 import type { InstrumentState } from '../instruments';
 import { MidiInputs, type MidiLink } from '../midi';
-import type { Action, Bypass, Catalog, EngineCmd, EngineEvent, EngineStatus, Project, RemoteCommand, SessionView, Track } from '../model';
+import type { Action, Bypass, Catalog, EngineCmd, EngineEvent, EngineStatus, Project, RemoteCommand, SessionView, Template, Track } from '../model';
 import { Playhead } from '../playhead';
 import { packMidi } from '../protocol';
 import { CoreCrash, PREVIEW_TOUCH, SessionCore } from '../session';
@@ -577,6 +577,7 @@ export class GuestStudio implements StudioShape {
 
   /** Selections of the interface belong to a song by this name. */
   readonly currentSong = 'jam';
+  readonly opened = 'jam';
   readonly heldBack = null;
   readonly exporting = null;
   dropHeldBack(): void {}
@@ -588,8 +589,16 @@ export class GuestStudio implements StudioShape {
   understand(): null {
     return null;
   }
-  create(): boolean {
+  async create(): Promise<boolean> {
     this.#notify(words.HOSTS_SONG);
+    return false;
+  }
+  async newSong(_template: Template): Promise<boolean> {
+    this.#notify(words.OTHER_SONG);
+    return false;
+  }
+  async openSong(_json: string): Promise<boolean> {
+    this.#notify(words.OTHER_SONG);
     return false;
   }
 
@@ -613,8 +622,9 @@ export class GuestStudio implements StudioShape {
     return Promise.reject(new Error(words.HOSTS_SONG));
   }
   cancelExport(): void {}
-  async openFile(_file: File): Promise<void> {
+  async openFile(_file: File): Promise<boolean> {
     this.#notify(words.NO_SONGS);
+    return false;
   }
   shareSounds(_ids: readonly string[] = []): void {
     this.#notify(words.NO_SONGS);
@@ -625,8 +635,9 @@ export class GuestStudio implements StudioShape {
   async listSaved(): Promise<SavedSong[]> {
     return [];
   }
-  async openSaved(_id: string): Promise<void> {
+  async openSaved(_id: string): Promise<boolean> {
     this.#notify(words.NO_SONGS);
+    return false;
   }
   async deleteSaved(_id: string): Promise<void> {
     this.#notify(words.NO_SONGS);

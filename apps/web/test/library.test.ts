@@ -20,6 +20,7 @@ test('a failed flush keeps song and settings dirty for the next save', async () 
     projectJson: () => '{"version":1,"name":"Test Song"}',
     settingsJson: () => '{"volume":0.8}',
     failed,
+    parted: vi.fn(),
   });
 
   const saveSpy = vi.spyOn(Storage.prototype, 'saveSong').mockRejectedValueOnce(new Error('quota'));

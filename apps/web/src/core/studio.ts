@@ -22,6 +22,8 @@
  *   openTuner(source?), closeTuner()               `tuner` has the rest: reading, state, settings
  *   playDemo(), stopDemo()                         a few notes, to hear a sound without the guitar
  *   styles(), understand(text), create(brief)      writing a new song on this device, see `compose.ts`
+ *   newSong(template), openSong(json)              another song, once the open one is safe; also create, openFile
+ *                                                  and openSaved. False if it did not open; `said` tells why
  *   ai                                             asking a language model for sounds, see `ideas.ts`
  *   instruments                                    how far each recorded instrument is, by id
  *   shareSounds(ids?), importSounds(file)          My sounds as a file
@@ -29,6 +31,7 @@
  *   exportTracks(), cancelExport()                 a WAV file for each track, in one ZIP
  *   exporting                                      what of this is under way, and how far it is
  *   currentSong, listSaved, openSaved, deleteSaved songs kept in this browser, saved by themselves
+ *   opened                                         another value for each song that is opened
  *   heldBack, dropHeldBack()                       the last song, if the page did not survive it
  *   broke()                                        the interface cannot go on; it may be the song
  *   dispose()
@@ -39,13 +42,13 @@
  */
 import { AudioHost, type AudioState } from './audio';
 import { download, fileName } from './download';
-import { Library } from './library';
+import { Library, type Restored } from './library';
 import { MidiInputs, type MidiLink } from './midi';
 import { Ai, type AiState } from './ideas';
 import type { InstrumentState } from './instruments';
 import type { Jam } from './jam';
 import { isAtAHost, takeEntry, type Entry } from './jam/address';
-import type { Action, Catalog, EngineCmd, EngineEvent, EngineStatus, SessionView } from './model';
+import type { Action, Catalog, EngineCmd, EngineEvent, EngineStatus, SessionView, Template } from './model';
 import { Playhead } from './playhead';
 import { Opening } from './opening';
 import { packMidi } from './protocol';
@@ -53,7 +56,7 @@ import { CoreCrash, PREVIEW_TOUCH, SessionCore, type RoadieEvent } from './sessi
 import type { Study } from './harmony';
 import type { Brief, StyleInfo, Understood } from './compose';
 import { emptyStatus, readStatus, STATUS_LEN } from './status';
-import type { SavedSong } from './storage';
+import type { SavedSong, StoredSong } from './storage';
 import { TunerHost, type TunerSource, type TunerState } from './tuner';
 import { gatherTracks, Refused, type TrackNow, type TracksZip } from './tracks';
 import type { Bytes } from './wasm';
@@ -75,7 +78,24 @@ const LARGEST_FILE = 50 * 2 ** 20;
 const TOO_LARGE = 'That file is larger than 50 MB, so it is not a song or a sound from this app. Choose another one.';
 const NOTHING_TO_EXPORT = 'There is nothing in this song to export yet.';
 const ONE_EXPORT = 'One export at a time. The current one is not finished yet.';
-const NOT_SAVED = 'Your song could not be saved in this browser. Save it as a file to be safe.';
+
+/** As much of the name of a song as there is room for in a notice. */
+function called(name: string): string {
+  const letters = [...name];
+  return `"${letters.length > 32 ? `${letters.slice(0, 30).join('').trimEnd()}…` : name}"`;
+}
+const notSaved = (name: string) => `${called(name)} could not be saved in this browser. Save it as a file to be safe.`;
+/** Another song is open already. The interface waits before it opens one, but `dispatch` does not. */
+const leftBehind = (name: string) => `The last changes to ${called(name)} could not be saved in this browser.`;
+const staysOpen = (name: string) =>
+  `${called(name)} could not be saved in this browser, so it stays open. Save it as a file, then open the other one again.`;
+const changedElsewhere = (name: string) => `${called(name)} was also changed in another tab. Both are kept under Your songs.`;
+const unreadable = (name: string, unnamed: string) =>
+  `This browser could not read ${name ? called(name) : unnamed}, so it stayed closed. It is still under Your songs.`;
+const SETTINGS_NOT_SAVED = 'Your settings and My sounds could not be saved in this browser. There may be no room left.';
+const SETTINGS_UNREAD = 'Your settings and My sounds could not be read. Reload the page to try again.';
+const SETTINGS_WAIT =
+  'Your settings and My sounds are not saved, because the ones from before could not be read. Reload the page to get them back.';
 
 /** Beyond the touches the editor uses to let notes be heard. */
 const FIRST_DEMO_ID = PREVIEW_TOUCH + 0x10_0000;
@@ -103,6 +123,10 @@ export type Exporting = { what: 'mix' } | { what: 'tracks'; now: TrackNow | null
 export interface Said {
   readonly text: string;
 }
+
+type Opens = Extract<Action, { type: 'newProject' | 'loadProject' }>;
+/** Where a song is kept, and which version of it was read there. */
+type Saved = Pick<SavedSong, 'id'> & Pick<StoredSong, 'savedAt'>;
 
 export interface PracticeAccess {
   module: WebAssembly.Module;
@@ -143,6 +167,8 @@ export class Studio {
   #midi: MidiInputs;
   #library: Library;
   #opening = new Opening();
+  /** Counts the songs that were asked for. Opening one takes a moment, and only the latest is still wanted. */
+  #wish = 0;
   #playhead = new Playhead();
   #touches = new Map<number, Touch>();
   /** Timers of the notes of `playDemo` that have not started or ended yet. */
@@ -181,7 +207,14 @@ export class Studio {
       name: () => this.view.project.name,
       projectJson: () => this.#session.projectJson(),
       settingsJson: () => this.#settings,
-      failed: () => this.#notify(NOT_SAVED),
+      failed: (song, isOpen) => {
+        if (song !== null) return this.#notify(isOpen ? notSaved(song) : leftBehind(song));
+        this.#notify(this.#library.settingsUnread ? SETTINGS_WAIT : SETTINGS_NOT_SAVED);
+      },
+      parted: (song, isOpen) => {
+        if (isOpen) this.#opening.moved(this.#library.current);
+        this.#notify(changedElsewhere(song));
+      },
     });
     this.#audio = new AudioHost(module, {
       ready: () => {
@@ -276,7 +309,7 @@ export class Studio {
       startAudio: () => this.#audio.start(),
       context: () => this.#audio.playbackContext,
       time: () => this.#audio.practiceTime(),
-      file: id => this.#library.load(id),
+      file: id => this.#library.load(id).catch(() => { throw new Error('This browser could not read that song.'); }),
       begin: (preset, key, lost) => this.#beginPractice(preset, key, lost),
     };
   }
@@ -405,14 +438,10 @@ export class Studio {
   understand(description: string): Understood | null {
     return this.#try((session) => session.understand(description)) ?? null;
   }
-  /**
-   * Write a new song and open it. The one that was open stays under Your songs, but its undo steps are lost.
-   * False while something is being recorded, which would be lost as well.
-   */
-  create(brief: Brief): boolean {
-    if (this.view.recording) return false;
+  /** Write a new song and open it. The one that was open stays under Your songs, but its undo steps are lost. */
+  async create(brief: Brief): Promise<boolean> {
     const json = this.#try((session) => session.compose(brief));
-    return json !== undefined && this.#dispatch({ type: 'loadProject', json });
+    return json !== undefined && this.openSong(json);
   }
 
   chordName(keys: readonly number[]): string | null {
@@ -433,11 +462,18 @@ export class Studio {
 
   saveFile(): void {
     download(this.#file('roadie.json'), this.#session.projectJson(), 'application/json');
+    this.#library.savedAsFile();
   }
   /** A file that is not a song leaves the open one alone and says so in `view.notice`. */
-  async openFile(file: File): Promise<void> {
-    if (file.size > LARGEST_FILE) return this.#notify(TOO_LARGE);
-    this.#dispatch({ type: 'loadProject', json: await file.text() });
+  async openFile(file: File): Promise<boolean> {
+    if (file.size > LARGEST_FILE) {
+      this.#notify(TOO_LARGE);
+      return false;
+    }
+    const wish = ++this.#wish;
+    const isOpen = await this.#open({ type: 'loadProject', json: await file.text() }, wish);
+    if (isOpen) this.#library.savedAsFile();
+    return isOpen;
   }
   /** Own sounds as a file to give to someone else; all of them unless some are named. */
   shareSounds(ids: readonly string[] = []): void {
@@ -553,22 +589,46 @@ export class Studio {
 
   // ------------------------------------------------------------------ songs kept in this browser
 
-  /** Id of the open song. `listSaved` only has it once something in it was changed. */
+  /**
+   * Id of the open song. `listSaved` only has it once something in it was changed. The song gets another one when it
+   * was also changed in another tab.
+   */
   get currentSong(): string {
     return this.#library.current;
+  }
+  /** Changes when another song is opened, and only then. For what belongs to the song on the screen. */
+  get opened(): string {
+    return this.#library.opened;
   }
   /** Newest first. */
   listSaved(): Promise<SavedSong[]> {
     return this.#library.list();
   }
-  /** If the core does not take it, the open song stays open and `view.notice` says why. */
-  async openSaved(id: string): Promise<void> {
-    if (id === this.#library.current) return;
-    const json = await this.#library.load(id);
-    if (json === undefined) return this.#notify('That song is no longer there.');
-    this.#opening.begin(id);
-    // If it did not open, it is not to blame for what happens from here on.
-    if (!this.#dispatch({ type: 'loadProject', json }, id)) this.#opening.begin(this.#library.current);
+  /** True when it is open now. If not, the open song stays open and `view.notice` says why. */
+  async openSaved(id: string): Promise<boolean> {
+    const wish = ++this.#wish;
+    if (id === this.#library.current) return true;
+    // Should neither of them work, the open one matters more.
+    if (!(await this.#mayLeave(wish))) return false;
+    let song: StoredSong | undefined;
+    try {
+      song = await this.#library.open(id);
+    } catch (error) {
+      console.error('A song could not be read', error);
+      const name = await this.#library.nameOf(id);
+      if (wish === this.#wish) this.#notify(unreadable(name, 'that song'));
+      return false;
+    }
+    if (song) return this.#open({ type: 'loadProject', json: song.project }, wish, { id, savedAt: song.savedAt });
+    if (wish === this.#wish) this.#notify('That song is no longer there.');
+    return false;
+  }
+  newSong(template: Template): Promise<boolean> {
+    return this.#open({ type: 'newProject', template }, ++this.#wish);
+  }
+  /** One that is not kept here yet, as text. */
+  openSong(json: string): Promise<boolean> {
+    return this.#open({ type: 'loadProject', json }, ++this.#wish);
   }
   /** Go on with a new song. The one that was held back stays in the list. */
   dropHeldBack(): void {
@@ -588,6 +648,7 @@ export class Studio {
 
   /** Save, stop the sound and let go of the guitar. */
   async dispose(): Promise<void> {
+    this.#wish++;
     document.removeEventListener('visibilitychange', this.#saveWhenHidden);
     window.removeEventListener('pagehide', this.#saveNow);
     this.#opening.dispose();
@@ -603,18 +664,39 @@ export class Studio {
 
   // ------------------------------------------------------------------ inside
 
+  /** Another song takes the place of the open one, unless that is not safe or something else was chosen meanwhile. */
+  async #open(action: Opens, wish: number, saved?: Saved): Promise<boolean> {
+    return (await this.#mayLeave(wish)) && this.#dispatch(action, saved);
+  }
+
   /**
-   * `songId` is given when the action opens a song that is already saved under that id. True when another song
-   * is open now, and not when the core refused it or crashed over it.
+   * Saves the open song. If that does not work, it stays open: what was changed last is nowhere else. Then the player
+   * can save it as a file, and after that nothing is in the way.
    */
-  #dispatch(action: Action, songId?: string): boolean {
+  async #mayLeave(wish: number): Promise<boolean> {
+    const { opened } = this.#library;
+    // During a recording the core refuses and says why, so there is nothing to get ready for.
+    const isSafe = this.view.recording !== null || (await this.#library.makeSafe());
+    // Whatever is wanted by now: that this song is not safe has not been said by anybody else.
+    if (!isSafe && opened === this.#library.opened) this.#notify(staysOpen(this.view.project.name));
+    return isSafe && wish === this.#wish;
+  }
+
+  /**
+   * `saved` is given when the action opens a song that is already saved. True when another song is open now, and not
+   * when the core refused it or crashed over it.
+   */
+  #dispatch(action: Action, saved?: Saved): boolean {
     if (this.#practice) return false;
     const replacesSong = action.type === 'newProject' || action.type === 'loadProject';
-    if (replacesSong) void this.#library.flush();
+    // Nothing opens during a recording, so nothing ends and nothing begins.
+    const mayOpen = replacesSong && this.view.recording === null;
+    if (mayOpen) void this.#library.flush();
+    if (mayOpen && saved) this.#opening.begin(saved.id);
     if (this.#ownNotice) this.#notify(null);
     this.said = null;
     if (action.type === 'setSoundRow') this.#soundRow = action;
-    const { current } = this.#library;
+    const before = this.#library.opened;
     let opened = false;
     this.#update((session) => {
       // Asked of the same session: one that takes over after a crash counts from the start.
@@ -624,12 +706,18 @@ export class Studio {
       return commands;
     }, true);
     // The core can still crash over a song it has just taken. `#recover` may have gone on with a new one.
-    if (!opened || this.#library.current !== current) return false;
-    this.#library.startNew(songId);
+    if (!opened || this.#library.opened !== before) {
+      // A song that did not open is not to blame for what happens from here on.
+      if (mayOpen && saved) this.#opening.begin(this.#library.current);
+      return false;
+    }
+    this.#library.startNew(saved?.id, saved?.savedAt);
     this.heldBack = null;
-    if (!songId) this.#opening.begin(this.#library.current);
-    if (songId) void this.#library.remember();
+    if (!saved) this.#opening.begin(this.#library.current);
+    if (saved) void this.#library.remember();
     else if (action.type === 'loadProject') this.#library.songChanged();
+    // The view was there first, and `currentSong` only now.
+    this.#changed();
     return true;
   }
 
@@ -725,7 +813,8 @@ export class Studio {
   }
 
   async #restore(): Promise<void> {
-    const { settings, id, project, held } = await this.#library.restore(this.#opening.suspect);
+    const suspect = await this.#opening.suspect();
+    const { settings, id, project, savedAt, held, songUnread }: Restored = await this.#library.restore(suspect);
     this.heldBack = held ?? null;
     if (settings) this.#try((session) => session.loadSettings(settings));
     // Before the song: should the core crash over that, `#recover` puts these back.
@@ -734,12 +823,17 @@ export class Studio {
       this.#opening.begin(id);
       const opened = this.#try((session) => takes(session, project));
       // Otherwise it stays in the list as it is, and what is played now becomes a song of its own.
-      if (opened) this.#library.startNew(id);
+      if (opened) this.#library.startNew(id, savedAt);
       else this.#opening.begin(this.#library.current);
       if (opened === undefined) this.#notify(STARTED_NEW);
     }
     this.view = this.#session.view;
     if (this.view.notice && !this.said) this.said = { text: this.view.notice };
+    const trouble = [
+      this.#library.settingsUnread && SETTINGS_UNREAD,
+      songUnread !== undefined && unreadable(songUnread, 'your last song'),
+    ].filter(Boolean);
+    if (trouble.length > 0) this.#notify(trouble.join(' '));
     this.tuner.configure({ tuning: this.view.input.tuning });
     this.#askForInstruments();
   }
