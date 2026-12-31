@@ -79,6 +79,7 @@
 }
 .section-own > .field {
   flex: 1;
+  min-width: 0;
 }
 .section-start {
   display: flex;
@@ -99,8 +100,11 @@
   flex: 1;
   min-width: 0;
 }
-/* On a phone on its side both halves stand beside each other, or one would have to scroll to the end of it. */
-@media (max-height: 559px) {
+/*
+ * On a phone on its side both halves stand beside each other, or one would have to scroll to the end of it. A window
+ * that is low and narrow has no room for that, and there it scrolls.
+ */
+@media (max-height: 559px) and (min-width: 560px) {
   .section-panel {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

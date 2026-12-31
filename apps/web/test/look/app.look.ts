@@ -1737,6 +1737,23 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await layoutNow()).toMatch(/^Intro 1, Verse 5, Chorus 13, - 15, Verse 21/);
     });
 
+    it.each<[number, number]>([[412, 480], [390, 420], [568, 320], [844, 390]])('has panels for sections in which nothing is cut off sideways in a low window, at %i x %i', async (width, height) => {
+      await startFull([width, height]);
+      const cut = () => page.evaluate<string[]>(`(() => {
+        const panel = document.querySelector('.section-panel');
+        const edge = Math.min(innerWidth, panel.getBoundingClientRect().right);
+        const outside = [...panel.querySelectorAll('button, input')].filter((e) => e.getBoundingClientRect().right > edge);
+        return [...(panel.scrollWidth > panel.clientWidth ? ['it scrolls sideways'] : []), ...outside.map((e) => e.ariaLabel ?? e.innerText)];
+      })()`);
+      await dispatch(page, { type: 'seek', tick: 14 * BAR });
+      await page.key('m');
+      expect(await page.text('.section-panel h3')).toBe('New section at bar 15');
+      expect(await cut()).toEqual([]);
+      await page.press('Bridge');
+      await page.press('Rename');
+      expect(await cut()).toEqual([]);
+    });
+
     it.each<[number, number]>([[320, 568], [390, 844], [820, 1180], [1180, 720]])('shortens a long name, and never what Paste will do, at %i x %i', async (width, height) => {
       await startFull([width, height]);
       const section = await page.evaluate<number>('studio.view.sections[2].id');
