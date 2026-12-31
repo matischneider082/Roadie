@@ -1,0 +1,110 @@
+/**
+ * On a phone a finger that goes sideways brings the next pedal. Where a row goes on beyond the edge it moves that row,
+ * or what stands there could never be reached.
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { browserPath, Look, type Page } from './browser';
+
+const PHONE = [390, 844] as [number, number];
+
+describe.skipIf(!browserPath)('a finger that goes sideways on a phone', { timeout: 60_000 }, () => {
+  let look: Look;
+  let page: Page;
+  beforeAll(async () => {
+    look = await Look.start();
+  }, 120_000);
+  afterAll(() => look?.stop(), 30_000);
+  afterEach(async () => {
+    const errors = page?.errors ?? [];
+    await page?.close();
+    expect(errors).toEqual([]);
+  });
+
+  /** With a song of four tracks. */
+  const start = async () => {
+    page = await look.home({ size: PHONE });
+    await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    await page.evaluate(`studio.replaceSong({ type: 'newProject', template: 'slowSoul' })`);
+    await page.until('studio.view.project.tracks.length === 4');
+  };
+  const pane = () => page.evaluate<string>('document.querySelector(".mobile-nav [aria-checked=true]").dataset.value');
+  const show = async (name: string) => {
+    await page.evaluate(`document.querySelector('.mobile-nav [data-value=${name}]').click()`);
+    await page.until(`document.querySelector('.view-main > *')`);
+    await page.rest();
+  };
+  /** A real finger, which the browser itself may take for scrolling. */
+  const finger = async ([x, y]: [number, number], dx: number) => {
+    const touch = (type: string, at?: number) => page.send('Input.dispatchTouchEvent', { type, touchPoints: at === undefined ? [] : [{ x: at, y }] });
+    await touch('touchStart', x);
+    for (let i = 1; i <= 12; i++) {
+      await touch('touchMove', x + (dx * i) / 12);
+      await new Promise((done) => setTimeout(done, 16));
+    }
+    await touch('touchEnd');
+    // The pedal takes 160 ms to its place, a row that was pushed glides on for a moment.
+    await page.evaluate('new Promise((done) => setTimeout(done, 400))').then(page.rest);
+  };
+  const middleOf = (selector: string) =>
+    page.evaluate<[number, number]>(`(() => {
+      const { left, right, top, bottom } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+      return [(Math.max(0, left) + Math.min(innerWidth, right)) / 2, (top + bottom) / 2];
+    })()`);
+  const scrolled = (selector: string) => page.evaluate<number>(`document.querySelector(${JSON.stringify(selector)}).scrollLeft`);
+
+  it('brings the tracks of the mixer that stand beyond the edge', async () => {
+    await start();
+    await show('mix');
+    await page.until('document.querySelector(".desk[data-scrolls] .strips")');
+    // On the names, where nothing is turned or pushed.
+    const [, y] = await middleOf('.strips .strip-name');
+    await finger([250, y], -180);
+    expect(await pane()).toBe('mix');
+    expect(await scrolled('.strips')).toBeGreaterThan(100);
+  });
+
+  it('brings the stations of the radio that stand beyond the edge', async () => {
+    await start();
+    await show('sounds');
+    await page.press('Roadie Radio');
+    await page.until('document.querySelector(".stations")');
+    await finger(await middleOf('.stations'), -180);
+    expect(await pane()).toBe('sounds');
+    expect(await scrolled('.stations')).toBeGreaterThan(100);
+  });
+
+  it('moves the chart of a chord that is wider than the phone', async () => {
+    await start();
+    await show('play');
+    await page.press('Learn');
+    await page.until('document.querySelector(".practice-scroll")');
+    await finger(await middleOf('.practice-scroll'), -180);
+    expect(await pane()).toBe('play');
+    expect(await scrolled('.practice-scroll')).toBeGreaterThan(100);
+  });
+
+  it('brings the actions of a region that stand beyond the edge', async () => {
+    await start();
+    await show('arrange');
+    await page.evaluate(`import('/src/ui/selection.ts').then(({ setSelection }) =>
+      setSelection({ region: studio.view.project.tracks.find(({ regions }) => regions.length).regions[0].id }))`);
+    await page.until('document.querySelector(".arrange-bar .action")');
+    await finger(await middleOf('.arrange-bar'), -180);
+    expect(await pane()).toBe('arrange');
+    expect(await scrolled('.arrange-bar')).toBeGreaterThan(100);
+  });
+
+  it('still brings the next pedal where nothing goes on beyond the edge', async () => {
+    await start();
+    await show('mix');
+    // One track and Main: all of it is in sight.
+    await page.evaluate(`(() => {
+      const [first, ...rest] = studio.view.project.tracks;
+      for (const { id } of rest) studio.dispatch({ type: 'deleteTrack', track: id });
+    })()`);
+    await page.until('!document.querySelector(".desk[data-scrolls]")');
+    const [, y] = await middleOf('.strips');
+    await finger([250, y], -180);
+    expect(await pane()).toBe('tuner');
+  });
+});

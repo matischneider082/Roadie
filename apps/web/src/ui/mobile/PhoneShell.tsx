@@ -17,6 +17,13 @@ import { follow, landing, meaning } from './swipe';
  * `useSlide`.
  */
 const NOT_FOR_SWIPES = '.neck, .lanes, .section-row, .editor, .fader.horizontal, .pedal-foot, .side-panel, input, textarea';
+/** A row that goes on beyond its edge, which its style marks with `pan-x`: the finger moves the row, or nobody would get there. */
+function isOnRow(target: Element, shell: Element): boolean {
+  for (let one: Element | null = target; one && one !== shell; one = one.parentElement) {
+    if (one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).touchAction.includes('pan-x')) return true;
+  }
+  return false;
+}
 /** As in the styles: how long a pedal takes to its place, and the gap between two. */
 const SETTLE_MS = 160;
 const GAP_PX = 4;
@@ -85,7 +92,7 @@ export function PhoneShell({ children }: { children: ReactNode }) {
     }
     if (settling.current || event.button !== 0) return;
     // React counts what lies in a menu as inside.
-    if (!event.currentTarget.contains(target) || target.closest(NOT_FOR_SWIPES)) return;
+    if (!event.currentTarget.contains(target) || target.closest(NOT_FOR_SWIPES) || isOnRow(target, event.currentTarget)) return;
     const { pointerId: id, clientX: x, clientY: y, timeStamp: at } = event;
     finger.current = { id, x, y, trail: [{ x, at }], isSwipe: false };
   };
