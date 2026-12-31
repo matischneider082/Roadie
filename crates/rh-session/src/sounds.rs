@@ -70,7 +70,9 @@ fn plain_drums(kit: Kit) -> Patch {
 
 /// A factory sound or one of the player's own.
 pub fn find<'a>(mine: &'a [Patch], id: &str) -> Option<&'a Patch> {
-    find_patch(id).or_else(|| mine.iter().find(|p| p.id == id))
+    find_patch(id)
+        .or_else(|| crate::songs::tone(id))
+        .or_else(|| mine.iter().find(|p| p.id == id))
 }
 
 /// `offset` steps further through the factory sounds and then the player's own, going round at the
@@ -125,7 +127,7 @@ pub fn same_voice(a: &Patch, b: &Patch) -> bool {
 pub fn repair(patch: &mut Patch) {
     // Numbers too large for an f32 were read as infinity, which JSON can only write as null.
     let finite = serde_json::to_value(&*patch).is_ok_and(|v| !has_null(&v));
-    let factory = find_patch(&patch.id).filter(|_| !finite || patch.layers.is_empty());
+    let factory = find(&[], &patch.id).filter(|_| !finite || patch.layers.is_empty());
     *patch = sanitize(factory.unwrap_or(patch).clone());
 }
 

@@ -321,8 +321,8 @@ const drawings = {
   ),
 } satisfies Record<string, ReactNode>;
 
+/** Derive valid icon names from the drawings so a missing icon fails type checking. */
 export type IconName = keyof typeof drawings;
-export const iconNames = Object.keys(drawings) as IconName[];
 
 /** Pixels, whatever the size of the icon. */
 const STROKE = 1.5;

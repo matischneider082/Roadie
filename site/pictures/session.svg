@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-labelledby="session-title" font-family="Barlow Semi Condensed, Barlow, Segoe UI, Helvetica, Arial, sans-serif" font-weight="500">
-<title id="session-title">A live session: the song is on your computer. A phone in the same room and a laptop in another city exchange notes with it, never sound.</title>
+<title id="session-title">A live session: the song is on your computer. A phone and a guest’s laptop exchange notes with it, never sound.</title>
 <rect width="640" height="480" fill="#1b201f"/>
 <!-- the way the notes go -->
 <g fill="none" stroke="#46504d" stroke-width="2">
@@ -27,11 +27,11 @@
 <circle cx="466" cy="110" r="9" fill="#62c684"/><circle cx="484" cy="142" r="9" fill="#f39b43"/>
 <text x="526" y="106" font-size="26" fill="#f1ece0">Ana</text>
 <text x="526" y="133" font-size="21" font-weight="500" fill="#a3aaa7">same room</text>
-<!-- a laptop far away -->
+<!-- a guest on a laptop -->
 <rect x="418" y="292" width="124" height="88" rx="9" fill="#161a1a" stroke="#a3aaa7" stroke-width="4"/>
 <path d="M402 390h156l-10 12H412z" fill="#a3aaa7"/>
 <g stroke-width="2.5"><path d="M428 308h104" stroke="#b68bf5"/><path d="M428 319h104" stroke="#54a8ee"/><path d="M428 330h104" stroke="#62c684"/><path d="M428 341h104" stroke="#e9d251"/><path d="M428 352h104" stroke="#f39b43"/><path d="M428 363h104" stroke="#f0685b"/></g>
 <circle cx="470" cy="363" r="8" fill="#f0685b"/><circle cx="496" cy="330" r="8" fill="#62c684"/>
 <text x="480" y="432" font-size="26" fill="#f1ece0" text-anchor="middle">Ben</text>
-<text x="480" y="459" font-size="21" font-weight="500" fill="#a3aaa7" text-anchor="middle">another city, own guitar</text>
+<text x="480" y="459" font-size="21" font-weight="500" fill="#a3aaa7" text-anchor="middle">guest, own guitar</text>
 </svg>

@@ -50,8 +50,8 @@ on shared computers. Signing in and out navigates away, so save work first.
 
 One persistent SQLite database and one writer process serve the pilot.
 Each issuer and immutable subject has its own row. The random revision changes
-on save and delete. A stale tab must reread before writing. This is manual
-backup and restore, not automatic background sync. Before running multiple
+on save and delete. A stale tab must reread before writing. A save replaces
+the one cloud copy. Export files separately for versioned backups. Before running multiple
 API replicas, move to a shared transactional database with the same conditional
 update. Never mount one live SQLite file across servers.
 
@@ -67,8 +67,11 @@ update. Never mount one live SQLite file across servers.
    image digests. Confirm the auth response user is the immutable OIDC sub,
    never a mutable display name or email. Verify that changing email leaves
    ownership intact. Block rollout if either check fails.
-3. Build the PR website and packs using the Pages workflow with VITE_STUDIO_SYNC=1
-   for the studio build only. Mount the resulting site/dist/play directory as
+3. In an isolated checkout with verified packs, run
+   `VITE_STUDIO_SYNC=1 npm run build --prefix apps/web`, then
+   `node site/build.mjs --play apps/web/dist --instruments assets/instruments`.
+   Keep this flag local to the private build. The Pages workflow publishes the
+   public, account-free player on main. Mount the resulting site/dist/play directory as
    STUDIO_DIST, including the packs. Publish that build directly at the studio
    root to avoid forwarding profile cookies to the Pages origin. Keep the
    unflagged build available for rollback. Create STUDIO_DATA with mode 0700
@@ -77,8 +80,11 @@ update. Never mount one live SQLite file across servers.
    image. Start the isolated stack. The host ingress must terminate TLS, allow
    only the studio hostname, limit request rates and sizes, suppress cookie and
    OAuth query logging, and pass traffic to 127.0.0.1:18340 on the same host.
-   Never expose the API directly. Encrypt backups made with SQLite online backup
-   and restore to a fresh directory before accepting real profiles.
+   Never expose the API directly. In a private backup environment, use
+   `sqlite3 /data/studio.sqlite ".backup /backup/studio.sqlite"` with a fresh
+   destination on encrypted storage. Copying the live database alone can lose
+   recent saves in the write-ahead log. Rehearse a restore in a fresh directory
+   and check `PRAGMA integrity_check` before accepting real profiles.
 4. Test two accounts and two tabs. Anonymous and forged identity headers must
    fail. Verify sign-out, stale writes, deletion, database restart and no
    service worker caching of API responses. Verify clean-browser isolation,
@@ -87,11 +93,10 @@ update. Never mount one live SQLite file across servers.
    language before inviting users.
 5. For the project-operated instance only, keep Pages at its original address during the export window. Save songs and
    My sounds as files from the old browser origin and test reimport. Verify
-   ownership of getroadie.cloud, configure the repository Pages custom domain,
-   then set its DNS per GitHub's instructions. Check valid HTTPS and links on
-   both domains before merging #9. Roll back the studio independently by
+   ownership of both domains and record the current hosting and DNS settings.
+   After publishing, check HTTPS, the guide on getroadie.cloud and the player
+   on getroadie.studio. Roll back the studio independently by
    serving the last static release, disabling sync and retaining the data.
-   Record the prior Pages setting and DNS before any cutover.
 
 ## Optional batch capacity
 

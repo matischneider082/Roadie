@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { useJam, useStudio, useView } from '../../core/react';
 import type { Action, Patch, Track } from '../../core/model';
 import { playShows } from '../board/pedals';
@@ -105,8 +105,11 @@ function Below({ track, children }: { track: Track; children: ReactNode }) {
  * `hint` is what to do with it in the pinned song, for when there is no room for that further up.
  */
 function Blurb({ sound, text, hint }: { sound: Patch; text: string; hint: string | null }) {
-  const { catalog } = useStudio();
+  // A missing or completed layer can hand off to another without changing the percentage.
+  const studio = useStudio();
   const share = useLoading(sound, true);
+  const loading = useSyncExternalStore(studio.subscribe, () =>
+    recordingsIn(sound).find((id) => studio.instruments.get(id)?.state === 'loading'));
   if (share === null) {
     return (
       <p>
@@ -115,10 +118,14 @@ function Blurb({ sound, text, hint }: { sound: Patch; text: string; hint: string
       </p>
     );
   }
-  const names = recordingsIn(sound).map((id) => catalog.instruments.find((one) => one.id === id)?.name);
+  // Keep the full instrument name available even when a narrow screen shows only progress.
+  const name = studio.catalog.instruments.find((one) => one.id === loading)?.name;
+  const detail = `Loading ${name ?? 'the recordings'}. You can play a stand-in now.`;
+  const percent = Math.round(share * 100);
   return (
-    <p className="sound-loading" role="progressbar" aria-valuenow={Math.round(share * 100)} aria-label="Loading recordings">
-      Loading {names.find(Boolean) ?? 'the recordings'}. Until then a stand-in plays.
+    <p className="sound-loading" role="progressbar" aria-valuenow={percent} aria-label={detail} title={detail}>
+      <span className="loading-detail">{detail}</span>
+      <span className="loading-progress">Loading {percent}%</span>
       <i style={{ '--share': share } as CSSProperties} />
     </p>
   );

@@ -4,7 +4,7 @@
  * away, and unable to reach any other computer. Driven over its debugging port, so nothing has to be installed.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer, type ViteDevServer } from 'vite';
@@ -148,10 +148,12 @@ export class Page {
     await this.send('Input.insertText', { text });
     await this.rest();
   }
-  /** For looking at it oneself. */
-  async picture(file: string): Promise<void> {
-    const { data } = (await this.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
-    writeFileSync(file, Buffer.from(data, 'base64'));
+  /** Wait for the previous song to save and the template to appear before using its tracks. */
+  async openSlowSoul(): Promise<void> {
+    if (!(await this.evaluate<boolean>("studio.replaceSong({ type: 'newProject', template: 'slowSoul' })"))) {
+      throw new Error('Could not open the Slow soul template');
+    }
+    await this.rest();
   }
 }
 

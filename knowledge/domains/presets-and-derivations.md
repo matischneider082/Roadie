@@ -3,9 +3,11 @@ type: Contract
 title: "Presets, Encyclopedia, and Derivations"
 description: "Factory preset schema, recording maps, loudness calibration, sourced gear encyclopedia, and `roadie-derivation/v1` lockfile parity."
 tags: [presets, sounds, encyclopedia, derivations, lockfile]
-generated: { by: "openai/gpt-6", at: "2026-12-27T22:49:49Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T18:55:40Z" }
 sources:
   - { id: "presets-rs", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-dsp/src/presets.rs", title: "Factory Preset Loader and Tests" }
+  - { id: "songs-rs", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-session/src/songs.rs", title: "Song Catalogue and Per-Part Tone Variations" }
+  - { id: "song-tones-json", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-session/data/song-tones.json", title: "Per-Part Song Tone Variations" }
   - { id: "patch-rs", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-model/src/patch.rs", title: "Patch Schema" }
   - { id: "lock-json", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-dsp/presets/lock.json", title: "Preset Derivation Lockfile" }
   - { id: "encyclopedia-json", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-dsp/presets/encyclopedia.json", title: "Gear Encyclopedia" }
@@ -36,6 +38,7 @@ Counted from the JSON on 2026-12-26. Count again before quoting a number, becaus
 | Recorded instruments, one recipe each in `crates/rh-pack/recipes` | 45[^instruments-json] |
 | Encyclopedia entries | 102: 33 instruments, 19 amps, 16 cabs, 6 mics, 28 fx[^encyclopedia-json] |
 | Songs, stations and drummers in `crates/rh-session/data` | 398, 23 and 18 |
+| Song parts and per-part tuned variations (`song-*` in `song-tones.json`) | 1011, 1011[^song-tones-json] |
 
 `docs/guide/get-roadie.md` still says 18 recorded instrument packs.
 
@@ -90,6 +93,7 @@ Every sound from outside also passes `sanitize`, which brings numbers into range
 
 - A new gear model needs a sourced entry in `encyclopedia.json`. The Showroom, `search_gear` and the `roadie://` resources all read that file (see [AI Sound Design and MCP Integration](../architecture/ai-and-mcp.md)).
 - Every song has either a `station` or a `groove`, never both[^songs-json]. Hints are general advice in up to 60 letters, or 45 for a station, without notes, chords or lyrics[^songs-doc].
+- Per-part song variations (`song-*` IDs in `song-tones.json`) extend factory presets with song-specific pedalboard and macro settings[^song-tones-json]. They are excluded from `catalog.patches` and Next Sound rotation, and are resolved on demand via `rh_session::songs::tone` / `rh_session::sounds::find` (exposed to the browser via `rh_sound` for Play-along and Play-a-song)[^songs-rs].
 - The station table in `docs/guide/play-along.md` must match `stations.json`, or the website build stops[^songs-doc].
 
 ## Add a new parameter or voice
@@ -97,6 +101,8 @@ Every sound from outside also passes `sanitize`, which brings numbers into range
 Extend `Patch` with a neutral default, describe it in `crates/rh-ai/src/format.rs`, regenerate the bindings (see [Crate Graph and Core Architecture](../architecture/crate-graph.md)), then write the lockfile again: `config` contains every field, so all hashes change.
 
 [^presets-rs]: Factory Preset Loader and Tests
+[^songs-rs]: Song Catalogue and Per-Part Tone Variations
+[^song-tones-json]: Per-Part Song Tone Variations
 [^patch-rs]: Patch Schema
 [^lock-json]: Preset Derivation Lockfile
 [^encyclopedia-json]: Gear Encyclopedia

@@ -1,10 +1,27 @@
 /** Small pieces of the interface that decide something. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Client-only store hooks omit getServerSnapshot; mirror getSnapshot for Node SSR smoke renders.
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>();
+  return {
+    ...actual,
+    useSyncExternalStore: <T,>(
+      subscribe: (onStoreChange: () => void) => () => void,
+      getSnapshot: () => T,
+      getServerSnapshot?: () => T,
+    ) => actual.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot ?? getSnapshot),
+  };
+});
+
 import type { MidiLink } from '../src/core/midi';
 import { DoubleTap, FaderDrag, snap } from '../src/ui/controls/drag';
 import { guitarStatus } from '../src/ui/frame/guitarStatus';
+import { Layout, LayoutEditor } from '../src/ui/frame/Layout';
 import { Needle } from '../src/ui/frame/meter';
 import { formatTempo, parseTempo, TapTempo } from '../src/ui/frame/tapTempo';
 import { PREVIEW_TOUCH } from '../src/core/session';
@@ -12,13 +29,22 @@ import { StartupError } from '../src/StartupError';
 import { FRET_COMMANDS } from '../src/ui/guitar/commands';
 import { troubleWords } from '../src/ui/frame/Notice';
 import { commandFor, SHORTCUTS, TYPED_ID } from '../src/ui/frame/shortcuts';
-import { askFocus, goAsk, goBack, sheet, showView, toggleTuner } from '../src/ui/frame/state';
+import { askFocus, folded, goAsk, goBack, sheet, showView, toggleTuner } from '../src/ui/frame/state';
 import { recordStartWords } from '../src/ui/frame/Transport';
 import type { Studio } from '../src/core/studio';
 import { clearSelection, getSelection, setSelection, subscribeSelection } from '../src/ui/selection';
 import { askPanel, createSavedStore } from '../src/ui/store';
 import { savedWhen } from '../src/ui/songs/savedWhen';
-import { readWorkspace } from '../src/ui/frame/workspace';
+import {
+  dockGroups,
+  docks,
+  isDefaultWorkspace,
+  readWorkspace,
+  setAgentPlacement,
+  setDock,
+  swapControls,
+  workspace,
+} from '../src/ui/frame/workspace';
 import { TestRig } from './support/core';
 
 describe('fader', () => {
@@ -315,13 +341,113 @@ describe('saved songs', () => {
 
 
 describe('workspace preferences', () => {
+  beforeEach(() => {
+    workspace.set(readWorkspace(null));
+    folded.set('none');
+  });
+
   it('accepts whole permutations and drops stale or duplicated control positions', () => {
     const defaults = readWorkspace(null);
     const swapped = [5, 1, 2, 3, 4, 0];
     expect(readWorkspace({ controls: swapped, midi: [1, 1], panelLeft: true })).toEqual({
-      ...defaults, controls: swapped, panelLeft: true,
+      ...defaults,
+      controls: swapped,
+      panelLeft: true,
     });
     expect(readWorkspace({ controls: [0, 1, 2, 3, 4, 4], viewsBottom: 'true' })).toEqual(defaults);
     expect(readWorkspace({ controls: [-1, 1, 2, 3, 4, 5], midi: {} })).toEqual(defaults);
+  });
+
+  it('drops non-positive floating panel rects and tracks default vs customised layouts', () => {
+    const defaults = readWorkspace(null);
+    expect(isDefaultWorkspace(defaults)).toBe(true);
+    expect(readWorkspace({ agentMode: 'floating', agentRect: { x: 10, y: 10, width: 0, height: 420 } }).agentRect).toBeNull();
+    expect(readWorkspace({ agentMode: 'floating', agentRect: { x: 10, y: 10, width: 420, height: -5 } }).agentRect).toBeNull();
+    expect(isDefaultWorkspace({ ...defaults, transportBottom: true })).toBe(false);
+    expect(isDefaultWorkspace({ ...defaults, agentMode: 'floating' })).toBe(false);
+    expect(isDefaultWorkspace({ ...defaults, controls: [1, 0, 2, 3, 4, 5] })).toBe(false);
+  });
+
+  it('groups every dock exactly once and redocks a floating Roadie panel when choosing a side', () => {
+    const groupedKeys = dockGroups.flatMap((group) => [...group.keys]);
+    expect(groupedKeys).toEqual(docks.map(([key]) => key));
+
+    setAgentPlacement('floating', { x: 160, y: 100, width: 420, height: 600 });
+    setDock('transportBottom', true);
+    expect(workspace.get().agentMode).toBe('floating');
+    expect(workspace.get().transportBottom).toBe(true);
+
+    setDock('panelLeft', true);
+    expect(workspace.get().panelLeft).toBe(true);
+    expect(workspace.get().agentMode).toBe('docked');
+    expect(workspace.get().agentRect).toBeNull();
+  });
+
+  it('guards swapControls against self-swaps and out-of-range indices', () => {
+    const before = workspace.get().controls;
+    swapControls(2, 2, 'controls');
+    swapControls(-1, 2, 'controls');
+    swapControls(0, 99, 'controls');
+    expect(workspace.get().controls).toEqual(before);
+
+    swapControls(0, 4, 'controls');
+    expect(workspace.get().controls[0]).toBe(4);
+    expect(workspace.get().controls[4]).toBe(0);
+  });
+});
+
+describe('workspace layout dialog and workstation frame styles', () => {
+  beforeEach(() => {
+    workspace.set(readWorkspace(null));
+    folded.set('none');
+  });
+
+  it('exposes grouped bar, panel and slider sections with stable labels and floating dock hint', () => {
+    const triggerHtml = renderToStaticMarkup(createElement(Layout));
+    expect(triggerHtml).toContain('aria-haspopup="dialog"');
+    expect(triggerHtml).toContain('aria-expanded="false"');
+    expect(triggerHtml).toContain('Layout');
+
+    const dockedHtml = renderToStaticMarkup(createElement(LayoutEditor, { close: () => {} }));
+    expect(dockedHtml).toContain('Workstation bars');
+    expect(dockedHtml).toContain('Play and side panels');
+    expect(dockedHtml).toContain('Sound sliders');
+    expect(dockedHtml).toContain('Default');
+    expect(dockedHtml).toContain('aria-label="Transport Top"');
+    expect(dockedHtml).toContain('aria-label="Roadie and Session Left"');
+    expect(dockedHtml).toContain('aria-label="Move Tone"');
+    expect(dockedHtml).not.toContain('Floating — choose a side to dock');
+
+    setAgentPlacement('floating', { x: 140, y: 90, width: 420, height: 600 });
+    const floatingHtml = renderToStaticMarkup(createElement(LayoutEditor, { close: () => {} }));
+    expect(floatingHtml).toContain('Customised');
+    expect(floatingHtml).toContain('Floating — choose a side to dock');
+  });
+
+  it('keeps non-phone chrome focus rings, docked seams, and 800–1179 scroll affordances isolated from phone and Create', () => {
+    const css = readFileSync(join(import.meta.dirname, '../src/ui/frame/frame.css'), 'utf8');
+    // Visible 2 px ivory focus styling for bar, nav and layout controls without clipping or hiding answer rings.
+    expect(css).toContain(':is(.top-bar:not(.mobile-top-bar), .second-row, .popover.layout-panel, .tempo-editor)');
+    expect(css).toContain('outline: 2px solid var(--ivory);');
+    expect(css).toContain('outline-offset: -2px;');
+    expect(css).toContain('outline-offset: 3px;');
+    // Console dividers and bottom-docked seam remain isolated from phone and Create.
+    expect(css).toContain('.app[data-transport-bottom]:not([data-create]):not([data-phone]) .top-bar');
+    expect(css).toContain('.app:not([data-create]):not([data-phone]) .top-bar > :is(.transport, .position, .toggles:not(:empty), .master)::before');
+    expect(css).toContain('.second-row:has(.layout-button):has(.view-line:not(:empty)) > .line-end::before');
+    // Narrow desktop/tablet (800–1179 px) keeps scroll padding, fine-pointer scrollbar, social Session elevation, and inline edge fade.
+    expect(css).toContain('@media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px)');
+    expect(css).toContain('scroll-padding-inline: var(--edge) var(--margin);');
+    expect(css).toContain('scrollbar-width: thin;');
+    expect(css).toContain('animation-timeline: scroll(self inline);');
+    expect(css).toContain('.top-bar:not(.mobile-top-bar):not([data-recording])');
+    expect(css).toContain('.second-row .session-button');
+    expect(css).toContain('.second-row .people');
+    // Short-tablet Play rules keep macro columns >= 336 px total, wrap all 9 sound categories cleanly without clipping, and compress patch header.
+    const playCss = readFileSync(join(import.meta.dirname, '../src/ui/play/play.css'), 'utf8');
+    expect(playCss).toContain('minmax(336px, 1fr)');
+    expect(playCss).toContain('flex-wrap: wrap;');
+    expect(playCss).toContain('@media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px) and (max-height: 740px)');
+    expect(playCss).toContain('grid-template: 34px minmax(48px, 1fr) var(--foot) / minmax(0, 1fr);');
   });
 });

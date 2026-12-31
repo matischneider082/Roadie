@@ -21,13 +21,13 @@ import { SoundEdit, type Edit } from './soundEdit';
 import { Valves } from './Valves';
 import { identify, isPlaying, voiceChoices, withVoice } from './voices';
 
-// Give Gate and the routing switch their own knob columns, retaining the phone rail and full instrument labels.
+// Divide the rail into 2.85 instrument, 7.85 amp and five two-share columns so the pickers fit.
 /** Side by side. On a phone the units stand one below the other, see board.css. */
 const layout = {
-  '--share': 'max(60px, calc((100cqw - var(--edge) - var(--margin) - 6 * var(--between)) / 18))',
-  gridTemplateColumns: 'calc(2.5 * var(--share)) repeat(2, calc(2 * var(--share))) calc(5.5 * var(--share)) repeat(3, calc(2 * var(--share)))',
+  '--share': 'max(64px, calc((100cqw - var(--edge) - var(--margin) - 6 * var(--between)) / 20.7))',
+  gridTemplateColumns:
+    'calc(2.85 * var(--share)) repeat(2, calc(2 * var(--share))) calc(7.85 * var(--share)) repeat(3, calc(2 * var(--share)))',
   overflowX: 'auto',
-  scrollbarWidth: 'none',
 } as CSSProperties;
 
 /** Keep the stomp order stable and show the live route separately for pre-amp effects. */
@@ -107,7 +107,7 @@ export function Pedalboard({ track }: { track: Track }) {
                 label="Kind of amp"
                 columns={2}
                 items={asItems(AMPS, (kind) => turn.step((now) => withAmp(now, kind)), shape.amp)}
-                style={{ flex: '1.15 1 0', minWidth: 0, maxWidth: 'none' }}
+                style={{ flex: '1 1 auto', minWidth: 48, maxWidth: 'none' }}
               >
                 <small>Amp</small>
                 <b>{ampHead.value === 'none' ? 'Add an amp' : ampHead.name}</b>
@@ -117,7 +117,7 @@ export function Pedalboard({ track }: { track: Track }) {
                 label="Cabinet"
                 columns={2}
                 items={asItems(CABS, (kind) => turn.step((now) => withCab(now, kind)), shape.cab)}
-                style={{ marginLeft: 0, flex: '1 1 0', minWidth: 0, maxWidth: 'none' }}
+                style={{ marginLeft: 0, flex: '1 1 auto', minWidth: 48, maxWidth: 'none' }}
               >
                 <small>Cab</small>
                 <b>{ampCab.name}</b>
@@ -127,7 +127,7 @@ export function Pedalboard({ track }: { track: Track }) {
                 label="Microphone"
                 columns={1}
                 items={asItems(MICS, (kind) => turn.step((now) => withMic(now, kind)), shape.mic)}
-                style={{ marginLeft: 0, flex: '0.95 1 0', minWidth: 0, maxWidth: 'none', opacity: micInactive ? 0.55 : undefined }}
+                style={{ marginLeft: 0, flex: '1 1 auto', minWidth: 48, maxWidth: 'none', opacity: micInactive ? 0.55 : undefined }}
               >
                 <small>Mic</small>
                 <b>{ampMic.name}</b>
@@ -137,7 +137,7 @@ export function Pedalboard({ track }: { track: Track }) {
                   className="board-unit-kind"
                   label="Amp modification"
                   items={asItems(AMP_MODS, (kind) => turn.step((now) => withMode(now, 'ampMod', kind)), shape.ampMod)}
-                  style={{ marginLeft: 0, flex: '0.85 1 0', minWidth: 0, maxWidth: 'none' }}
+                  style={{ marginLeft: 0, flex: '0.8 1 auto', minWidth: 48, maxWidth: 'none' }}
                 >
                   <small>Mod</small>
                   <b>{kindOf(AMP_MODS, shape.ampMod).name}</b>

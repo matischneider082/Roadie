@@ -1,5 +1,5 @@
 /** The first line on a phone: the song, bar and beat, Undo, and everything else behind "More controls". */
-import { useJam, useStudio, useView } from '../../core/react';
+import { useJam, useLivePlayer, useStudio, useView } from '../../core/react';
 import { IconButton } from '../controls';
 import { Position } from '../frame/Position';
 import { sheet } from '../frame/state';
@@ -10,6 +10,7 @@ import { mobileMoreOpen } from './state';
 export function MobileTopBar() {
   const studio = useStudio();
   const jam = useJam();
+  const live = useLivePlayer();
   const recording = useStatus((status) => status.state === 'recording');
   const { name, canUndo, undoLabel } = useView((view) => ({
     name: view.project.name,
@@ -19,6 +20,8 @@ export function MobileTopBar() {
   const maySong = jam?.granted.song ?? true;
   const songsOpen = sheet.use() === 'songs';
   const moreOpen = mobileMoreOpen.use();
+  const connection = live?.status === 'live' ? 'MCP live · ' + live.project.slice(-6)
+    : live?.status === 'lost' ? 'MCP disconnected' : null;
 
   return (
     <header className="top-bar mobile-top-bar" data-recording={recording || undefined}>
@@ -31,6 +34,7 @@ export function MobileTopBar() {
           type="button"
           className="song song-button mobile-song"
           aria-label={`Song: ${name}. Open, save and export.`}
+          aria-description={connection ?? undefined}
           aria-expanded={songsOpen}
           onClick={() => {
             mobileMoreOpen.set(false);
@@ -38,6 +42,7 @@ export function MobileTopBar() {
           }}
         >
           <b>{name}</b>
+          {connection && <small>{connection}</small>}
         </button>
       )}
       <Position />

@@ -7,7 +7,7 @@ Both apps follow this specification. When an app disagrees with it, one of the t
 - **Readable from a stool**, about 1.5 metres away: transport, bar number, sound name, count-in.
 - **Made for fingers.** Touch targets are at least 48 px — 64 px for transport buttons, pedalboard footswitches and sound-stepping arrows — with at least 8 px between targets. A knob responds across its whole cell. Nothing relies on hover, right-click or double-click.
 - **The same six sliders on every sound**: Tone, Drive, Motion, Space, Echo, Sustain. Use the order the player chose in Layout.
-- **One screen, three views**: `Play`, `Arrange`, `Mix`. The transport keeps its chosen position across views.
+- **One workspace.** Both apps have `Play`, `Arrange` and `Mix`. The browser also has `Create`. The transport keeps its chosen position across views.
 - **Plain words, sentence case.** Controls name what happens: `Capture`, not "Retrospective record".
 - **Responsive across desktop, tablet and phone.** The desktop app fits windows from `1180 × 720` points upwards. The browser app runs as a full workstation across desktop (`1180 px` and wider), tablet (`800–1179 px`), and phone viewports (`799 px` and narrower in portrait, or `559 px` and shorter in landscape, such as `390 × 844` and `844 × 390`), plus a dedicated full-screen companion **Controller** mode (`ControllerView`).
 
@@ -27,7 +27,7 @@ Small intentional label differences between the desktop app and browser app are 
 - **Phone shell** (browser app on phones, `<= 799 px` wide or `<= 559 px` tall): **one pedal at a time**. From top to bottom:
   - One line with the song's name, bar and beat, Undo, and `More controls`, which opens the `Controls` sheet (tempo, time signature, record-start mode, `Cycle`, `Click`, Redo, `Main` volume, Extras, MIDI and guitar, `Create`, `Roadie`, `Showroom`, `Controller`, `Session`).
   - The pedal in front, and none of them while `Create` is open. In order: `Sounds`, `Play`, `Sliders`, `Pedalboard`, `Arrange`, `Mix`, `Tuner`. Each does one thing and has all the height for it. The first four share the name of the sound and its arrows, in the same place.
-  - The names of the pedals. The edge of the next pedal can always be seen at the side of the one in front.
+  - The names of the pedals. Previous and next buttons appear when the names do not fit. The active name stays in view as you swipe or use the arrow keys.
   - Three switches that never move: `Capture`, Play/Stop, Record (a long press chooses how recording starts).
   - In landscape the names stand in the first line and the switches at the right.
 - **Swiping on a phone.** A swipe sideways brings the next pedal, and a tap on its name does the same. The neck, the keys, the timeline and the note editor keep every finger for themselves. Sliders and knobs let go of a finger that sets off sideways, and their value stays. So nothing on a pedal may need a sideways drag of its own: lists scroll up and down, and only a row of words that is too long scrolls sideways.

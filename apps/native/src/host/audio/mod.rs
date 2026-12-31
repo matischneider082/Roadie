@@ -308,10 +308,7 @@ fn lock(stage: &Mutex<Stage>) -> MutexGuard<'_, Stage> {
 enum Stopped {
     /// Ready to show.
     NoSound(String),
-    #[cfg_attr(
-        not(any(not(windows), feature = "portable-audio", test)),
-        allow(dead_code)
-    )]
+    /// Discard the engine after a panic so playback can restart safely.
     EngineBroke,
 }
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roadie"
+  short_description: "Coordinate sound design, DSP, MIDI and theory in Roadie"
+  default_prompt: "Use $roadie to diagnose a guitar bend that changes another string during playback."

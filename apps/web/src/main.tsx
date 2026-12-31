@@ -2,6 +2,7 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { bringOver, NOT_HERE_YET } from './core/moving';
+import { takeProjectLink } from './core/projectLink';
 import { StudioProvider } from './core/react';
 import { Studio } from './core/studio';
 import './fonts.css';
@@ -37,6 +38,7 @@ try {
     location.reload();
     await new Promise(() => {});
   }
+  const projectLink = takeProjectLink();
   studio = await Studio.create(isMissing ? NOT_HERE_YET : null);
   // For looking around from the browser's console.
   if (import.meta.env.DEV) Object.assign(window, { studio });
@@ -59,7 +61,7 @@ try {
           </Suspense>
         }
       >
-        <App />
+        <App projectLink={projectLink} />
       </StudioProvider>
     </StrictMode>,
   );

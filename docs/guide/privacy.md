@@ -1,6 +1,6 @@
 # Privacy
 
-What you play stays on your device. Roadie has no user accounts, no advertising, and no telemetry or analytics.
+You can play and record without an account. Roadie saves your work locally by default and has no advertising, telemetry or analytics. Online services and sharing are optional.
 
 ## What is kept, and where
 
@@ -26,24 +26,26 @@ Clearing site data in your browser removes all songs, custom sounds and profiles
 
 | When | What | To whom |
 |---|---|---|
-| You use **Sound design** | Your prompt, the active sound's patch settings, earlier turns of that tone conversation, and your API key | Your chosen model provider — or nobody at all when running Ollama or LM Studio locally |
+| You use **Sound design** | Your prompt, active patch, earlier turns of that conversation and credentials when required | Your chosen provider or local model server |
+| You pair the browser with the desktop sign-in bridge | Pairing details and the requests you send through the bridge | Roadie on this computer (`127.0.0.1:47621`), then the selected provider for model requests |
 | You enable **Connect an AI app** (`roadie-mcp`) | Whichever studio state, gear search, sound profile or note bars your local AI client requests | That AI app on your computer, which forwards context to its own model provider |
-| You host or join a **Same Wi-Fi** session | MIDI notes, rig/controller commands, participant display names, and the active song structure | Connected devices you admitted on your local network (unencrypted HTTP/WebSocket) |
+| You enable [live MCP](let-an-ai-app-do-it.md#control-the-open-web-song) in a self-hosted player | The open song’s requested tracks, notes and settings, and replies to edits | The MCP server and any AI client with its token. Server projects are stored separately on that host |
+| You host or join a **Same Wi-Fi** session | MIDI notes, rig and controller commands, display names and song structure | Devices in the session over unencrypted HTTP and WebSocket |
 | You host or join an **Anywhere** session | The same session messages over HTTPS/WSS | Connected devices you admitted, routed through Cloudflare |
 | You start an **Anywhere** tunnel | Reachability check for the newly generated tunnel hostname | Cloudflare |
 | You approve `cloudflared` download on Windows (first use, then roughly monthly) | HTTPS download of the signed `cloudflared` binary | GitHub Releases (official Cloudflare repository) |
 | You tap **YouTube Music** beside a [pinned song](song-tones.md#the-pinned-song) | The artist and title, as a search that opens in your browser | YouTube Music, which belongs to Google |
-| You open the browser app or load a recorded instrument pack for the first time | Standard HTTPS asset requests | GitHub Pages (or whichever host serves your build) |
+| You open the browser app or load a recording | Requests for the app and instrument files | The server hosting the player |
 
-Nothing else leaves your device. Specifically:
+On a self-hosted studio with sign-in, **Save to cloud** copies **My sounds** and MIDI input settings to that host. Its operator can read the copy. Each save replaces the previous copy. Save songs separately. Signing out leaves local sounds and settings on this device. A separate session room can also use external music players and model providers. Check the host’s privacy terms before joining.
 
-- Roadie performs no background update checks and sends no crash reports.
-- Your recorded notes and songs are never sent to a language model unless you explicitly enable **Connect an AI app** and ask that client to read notes on a track.
-- Roadie uses audio input for the **Tuner**, optional microphone scoring in **Play a song**, a three-second measurement in **Profile Studio**, or **Listen to your guitar** in the desktop app ([Play your real guitar](real-guitar.md)). Raw audio is never stored on disk or transmitted over the network, even during a live session.
+- The browser can check for updated app files. Roadie sends no crash reports.
+- Sound design does not need your recorded notes. A connected AI app can request them and may send them to its provider.
+- The tuner, optional microphone scoring in [Play a song](play-a-song.md), Profile Studio and [desktop guitar input](real-guitar.md) process audio locally. Live sessions share notes and controls, without streaming your microphone. Raw audio is not stored on disk either, with one exception: in the desktop app, a [video clip](play-and-change-sounds.md#share-a-video-or-gif) records Roadie's output, including a guitar you hear through Roadie. That sound is written to a temporary file, which is removed after encoding, and to the clip you choose to save.
 
 ## This website
 
-The website sets no cookies, runs no trackers, and enforces a strict Content Security Policy (`default-src 'none'`) that loads zero third-party scripts, fonts or images. GitHub Pages hosts the static files and logs visitor IP addresses as described in [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+[getroadie.cloud](https://getroadie.cloud/) serves the website and guide without tracking scripts, third-party fonts or advertising cookies. **Play** opens [getroadie.studio](https://getroadie.studio/). If you used the player on GitHub Pages, your browser keeps the songs, sounds and settings you saved there separate. The player can contact the model providers, local services and session hosts you choose. Each host receives ordinary web requests, including your IP address.
 
 ## Third-party AI providers
 

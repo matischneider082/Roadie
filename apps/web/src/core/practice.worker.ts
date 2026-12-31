@@ -1,10 +1,10 @@
 import { MAX_SCORE_BYTES, readMidi } from './practiceImport';
-import { readNotation } from './notationImport';
 
 // Never install this handler as a page's cross-window message listener.
 if (typeof window !== 'undefined') throw new Error('Score import requires a worker.');
 
-self.onmessage = (event: MessageEvent<unknown>) => {
+// Load the notation parser only for scores that need it, keeping MIDI imports small.
+self.onmessage = async (event: MessageEvent<unknown>) => {
   // A dedicated worker receives browser-delivered messages on its private port.
   // The implicit port has an empty origin and no source or transferred ports.
   if (event.origin !== '' || event.source !== null || !event.isTrusted || event.ports.length !== 0) return;
@@ -20,7 +20,9 @@ self.onmessage = (event: MessageEvent<unknown>) => {
   }
   const { name, bytes, midi } = request;
   try {
-    const score = midi ? readMidi(new Uint8Array(bytes), name) : readNotation(new Uint8Array(bytes), name);
+    // Both parsers accept the same file view, so MIDI can take the synchronous path.
+    const read = midi ? readMidi : (await import('./notationImport')).readNotation;
+    const score = read(new Uint8Array(bytes), name);
     self.postMessage({ score });
   } catch (error) {
     self.postMessage({ error: error instanceof Error ? error.message.slice(0, 240) : 'Could not read this score.' });

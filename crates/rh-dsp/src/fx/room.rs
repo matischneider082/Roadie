@@ -168,12 +168,6 @@ impl Room {
         }
     }
 
-    /// Come in while something sounds: begin with the direct sound alone.
-    pub fn enter(&mut self) {
-        self.dry.start_at(1.0);
-        self.feed = 0.0;
-    }
-
     /// Finish pending changes at once. Only for use in silence.
     pub fn settle(&mut self) {
         self.depth.snap();

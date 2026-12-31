@@ -101,11 +101,14 @@ interface OwnTileProps {
   onDelete: () => void;
 }
 
+/** Keep sharing limited to sounds on the player’s own device. */
 function OwnTile({ sound, isCurrent, isNaming, onChoose, onName, onCopy, onDelete }: OwnTileProps) {
   const studio = useStudio();
   const tile = useRef<HTMLDivElement>(null);
   const [shareNotice, setShareNotice] = useState('');
+  // Guest links would point at somebody else’s session instead of a local player.
   const copyLink = async () => {
+    if (studio.jam) return;
     try {
       await navigator.clipboard.writeText(presetLink(sound, location.href));
       setShareNotice('Sound settings link copied.');
@@ -126,7 +129,7 @@ function OwnTile({ sound, isCurrent, isNaming, onChoose, onName, onCopy, onDelet
           { label: 'Rename', icon: 'pencil', onSelect: () => onName(true) },
           { label: 'Make a copy', icon: 'duplicate', onSelect: onCopy },
           { label: 'Share as a file', icon: 'share', onSelect: () => studio.shareSounds([sound.id]) },
-          { label: 'Copy sound link', icon: 'share', onSelect: () => void copyLink() },
+          ...(!studio.jam ? [{ label: 'Copy sound link', icon: 'share' as const, onSelect: () => void copyLink() }] : []),
           { label: 'Delete', icon: 'trash', danger: true, onSelect: onDelete },
         ]}
       />

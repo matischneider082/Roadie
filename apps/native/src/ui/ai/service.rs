@@ -9,7 +9,7 @@ use super::{
     AskPanel,
 };
 use crate::{
-    host::{agent::PAGE, system::KEEPS_KEYS},
+    host::agent::PAGE,
     studio::ai::Lookup,
     theme::{self, size},
     ui::{
@@ -129,10 +129,11 @@ impl AskPanel {
             ui.add_space(20.0);
             title(ui, "Sounds in one answer");
             ui.add_space(size::GAP);
+            // The chooser starts at zero and the saved count starts at one.
             let row = form::row(ui, 52.0);
-            let on = self.ideas as usize - 1;
+            let on = seen.ideas as usize - 1;
             if let Some(i) = places(ui, row, "ideas", &["One", "Two", "Three"], on) {
-                self.ideas = i as u8 + 1;
+                deeds.push(Deed::Ideas(i as u8 + 1));
             }
             ui.add_space(size::GAP);
             hint(
@@ -178,8 +179,10 @@ impl AskPanel {
         }
     }
 
+    /// Explain how long the key is kept without ever showing a saved key.
     fn key(&mut self, ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
         let who = seen.who;
+        let storage = seen.key_storage;
         if seen.has_key && !self.forms.changing {
             title(ui, "Key");
             let row = form::row(ui, 56.0);
@@ -198,21 +201,26 @@ impl AskPanel {
                 self.forms.changing = true;
                 ui.memory_mut(|m| m.request_focus(field_id("key")));
             }
-            // The letters get a little smaller before the sentence is cut.
+            // Wrap long storage warnings below the buttons so the time limit stays visible.
             let room = change_at.left() - row.left() + Button::AIR - 6.0;
-            let fits = |s: &f32| line_width(ui.painter(), KEEPS_KEYS, &theme::text(*s)) <= room;
-            let letters = [size::LABEL, size::BODY].into_iter().find(fits);
-            let font = theme::text(letters.unwrap_or(size::SMALL));
-            let (at, from) = (row.left_center(), Align2::LEFT_CENTER);
-            line(
-                ui.painter(),
-                at,
-                from,
-                KEEPS_KEYS,
-                &font,
-                theme::IVORY,
-                room,
-            );
+            let fits = |s: &f32| line_width(ui.painter(), storage, &theme::text(*s)) <= room;
+            if let Some(size) = [size::LABEL, size::BODY, size::SMALL]
+                .into_iter()
+                .find(fits)
+            {
+                let (at, from) = (row.left_center(), Align2::LEFT_CENTER);
+                line(
+                    ui.painter(),
+                    at,
+                    from,
+                    storage,
+                    &theme::text(size),
+                    theme::IVORY,
+                    room,
+                );
+            } else {
+                hint(ui, storage);
+            }
             return;
         }
         let name = if who.needs_key {
@@ -263,7 +271,7 @@ impl AskPanel {
         }
         hint(
             ui,
-            &format!("{KEEPS_KEYS} It is never written into songs, sounds or settings."),
+            &format!("{storage} It is never written into songs, sounds or settings."),
         );
         if !empty || self.forms.changing {
             ui.add_space(12.0);

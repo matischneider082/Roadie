@@ -43,6 +43,7 @@ struct Layout {
 }
 
 impl AskPanel {
+    /// Lay out the conversation and keep the controls for the next wish within reach.
     pub(super) fn ask_page(&mut self, ui: &mut Ui, area: Rect, seen: &Seen, deeds: &mut Vec<Deed>) {
         let layout = self.layout(ui, area, seen);
         let across = area.x_range().shrink(side_margin(ui));
@@ -51,7 +52,7 @@ impl AskPanel {
         if layout.ways.height() > 0.0 {
             ways(ui, layout.ways, seen, deeds);
         }
-        self.starters(ui, &layout, seen, deeds);
+        Self::starters(ui, &layout, seen, deeds);
         self.field(ui, &layout, seen, deeds);
     }
 
@@ -102,6 +103,7 @@ impl AskPanel {
 
     // ------------------------------------------------------------ the conversation
 
+    /// Show examples before the first wish and keep the latest answer in view afterwards.
     fn talk(&mut self, ui: &mut Ui, area: Rect, seen: &Seen, deeds: &mut Vec<Deed>) {
         // What is new starts at the top, with earlier turns above it.
         let stage = match seen.state {
@@ -142,7 +144,7 @@ impl AskPanel {
                             ui.add_space(18.0);
                         }
                         if seen.is_new() {
-                            return welcome(ui, seen, self.ideas, deeds);
+                            return welcome(ui, seen, deeds);
                         }
                         for (i, turn) in seen.turns.iter().enumerate() {
                             if Some(i) != current {
@@ -176,6 +178,7 @@ impl AskPanel {
             });
     }
 
+    /// Offer a retry that fits the current service and the number of sounds requested.
     fn failure(
         &mut self,
         ui: &mut Ui,
@@ -188,7 +191,7 @@ impl AskPanel {
         ui.add_space(8.0);
         trouble(ui, &problem.say);
         ui.add_space(16.0);
-        let (label, remedy) = help_for(problem, self.ideas);
+        let (label, remedy) = help_for(problem, seen.ideas);
         ui.horizontal(|ui| {
             if Button::new(label).answer().show(ui).clicked() {
                 self.remedy(remedy, seen, wish, problem, deeds);
@@ -206,6 +209,7 @@ impl AskPanel {
         }
     }
 
+    /// Keep the failed wish available so the player can retry or edit it.
     fn remedy(
         &mut self,
         remedy: Remedy,
@@ -215,10 +219,10 @@ impl AskPanel {
         deeds: &mut Vec<Deed>,
     ) {
         match remedy {
-            Remedy::Again => deeds.push(Deed::Ask(wish.into(), self.ideas)),
+            Remedy::Again => deeds.push(Deed::Ask(wish.into())),
             Remedy::One => {
-                self.ideas = 1;
-                deeds.push(Deed::Ask(wish.into(), 1));
+                deeds.push(Deed::Ideas(1));
+                deeds.push(Deed::Ask(wish.into()));
             }
             Remedy::Reword => {
                 self.wish = wish.into();
@@ -243,7 +247,8 @@ impl AskPanel {
 
     // ------------------------------------------------------------ the next wish
 
-    fn starters(&self, ui: &mut Ui, layout: &Layout, seen: &Seen, deeds: &mut Vec<Deed>) {
+    /// Let the player send a short wish without typing it.
+    fn starters(ui: &mut Ui, layout: &Layout, seen: &Seen, deeds: &mut Vec<Deed>) {
         let mut tapped = None;
         let enabled = seen.can_ask();
         match &layout.chips {
@@ -287,7 +292,7 @@ impl AskPanel {
             }
         }
         if let Some(words) = tapped {
-            deeds.push(Deed::Ask((*words).into(), self.ideas));
+            deeds.push(Deed::Ask((*words).into()));
         }
     }
 
@@ -344,15 +349,15 @@ impl AskPanel {
         let tapped = send.at(ui, layout.send).clicked();
         if can_send && (tapped || enter) {
             let wish = std::mem::take(&mut self.wish);
-            deeds.push(Deed::Ask(wish.trim().into(), self.ideas));
+            deeds.push(Deed::Ask(wish.trim().into()));
             // The touch keyboard goes away, and Space plays again.
             ui.memory_mut(|m| m.surrender_focus(id));
         }
     }
 }
 
-/// Before the first wish.
-fn welcome(ui: &mut Ui, seen: &Seen, ideas: u8, deeds: &mut Vec<Deed>) {
+/// Offer examples so the player can try a first wish with one tap.
+fn welcome(ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
     say(
         ui,
         "Describe a sound in your own words. It goes straight onto the track you are playing, and the one you \
@@ -382,7 +387,7 @@ fn welcome(ui: &mut Ui, seen: &Seen, ideas: u8, deeds: &mut Vec<Deed>) {
         let at = pos2(rect.left(), rect.center().y - text.size().y / 2.0);
         ui.painter().galley(at, text, ink);
         if response.clicked() && seen.can_ask() {
-            deeds.push(Deed::Ask(wish.into(), ideas));
+            deeds.push(Deed::Ask(wish.into()));
         }
     }
 }

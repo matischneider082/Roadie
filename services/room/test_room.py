@@ -140,6 +140,8 @@ class Secrets(unittest.TestCase):
 
 
 class Coaching(unittest.TestCase):
+    # Keep the Anthropic fixture on its expected host even with a local SDK proxy.
+    @patch.dict(os.environ, ANTHROPIC_BASE_URL="https://api.anthropic.com")
     def test_adapters_with_fake_transport(self):
         from contextlib import ExitStack
 
@@ -151,6 +153,7 @@ class Coaching(unittest.TestCase):
             "check": "Compare in mono",
         }
 
+        # Return provider-shaped tool calls without sending a network request.
         def fake(_client, request, **kwargs):
             data = json.loads(request.content)
             self.assertIn("tools", data)

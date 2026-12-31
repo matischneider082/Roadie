@@ -27,7 +27,7 @@ Roadie helps musicians try sounds, keep ideas and play together. Two outcomes de
 
 ## Positioning
 
-Roadie records expressive notes — velocity, pitch bends, polyphonic aftertouch, MPE CC74 slide and per-string
+Roadie records expressive notes — velocity, pitch bends, polyphonic aftertouch and per-string
 envelopes — rather than fixed audio, so a musician can swap instruments, pickups, amp heads, cabinets and microphones
 after a take while keeping the performance. Capture keeps the last five minutes of playing in memory so a spontaneous
 idea becomes part of a song. Every factory sound is content-addressed and acoustically measured (`lock.json`), and

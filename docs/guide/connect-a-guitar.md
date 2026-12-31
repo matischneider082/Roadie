@@ -13,7 +13,7 @@ Standard MIDI keyboards, synth controllers and pad grids work out of the box wit
 - **Sustain pedal (CC64)** holds notes automatically without MIDI learn.
 - **Pitch bend and channel aftertouch** shape pitch and expression across sounding notes.
 - **Polyphonic aftertouch** (per-key pressure, `0xA0`) shapes each held key independently — even when transposed or when several notes share one MIDI channel.
-- **MPE controllers (mode III)** get per-note pitch bend, per-note channel pressure and **CC74** timbre/slide. CC74 modulates brightness without stealing gain from note pressure; outside MPE member channels, CC74 remains available to learn as a knob under **Hands-free**.
+- **MPE controllers (mode III)** get per-note pitch bend and per-note channel pressure. Roadie does not use MPE slide (**CC74**): on the note channels, 2 to 7, it does not change the sound and is not recorded. On other channels, and on a keyboard in mode I, you can learn CC74 as a knob under **Hands-free**.
 
 ## MIDI guitars
 

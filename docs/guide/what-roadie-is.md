@@ -6,9 +6,9 @@ Roadie turns a MIDI keyboard, MIDI guitar or MPE controller into a grand piano, 
 
 ## What you can do with it
 
-- **Play 167 factory sounds** built from 45 recorded instrument packs and physical/circuit models — including **36 calibrated studio rigs** — all locked with reproducible SHA-256 hashes and measured acoustic metrics.
+- **Play 167 factory sounds**, including **36 calibrated studio rigs**. The full library uses 45 recording packs. The [first published set](credits.md) has 18, with modelled sounds for missing recordings.
 - **Find or match a sound** by song title (398 songs), by radio station (23 stations), in the **3D Showroom** (33 procedural WebGL2 models and a sourced 102-entry gear encyclopedia), by measuring a three-second audio clip locally in **Profile Studio**, or by describing it in your own words.
-- **Shape it** with six sliders, or on a mix-and-match [pedalboard](song-tones.md#the-pedalboard): 19 amp choices with 3 circuit mods, 16 cabinets with dynamic speaker breakup, 6 microphones, 7 dirt pedals, 3 compressors with an input noise gate, 4 echoes (with pre/post-amp routing), 5 reverbs, 9 motion effects, and 9 guitar pickup models with palm mute.
+- **Shape it** with six sliders, or on a mix-and-match [pedalboard](song-tones.md#the-pedalboard): 19 amp choices with 3 circuit mods, 16 cabinets with dynamic speaker breakup, 6 microphones, 7 dirt pedals, 3 compressors with an input noise gate, 4 echoes (with pre/post-amp routing), 5 reverbs, 9 motion effects, and 8 guitar pickup models, an Auto setting and palm mute.
 - **Learn** [chords, scales and modes](play-and-change-sounds.md#learn-a-chord-or-scale) on the neck, with hints while you play.
 - **Tune** with a microphone, an audio input, or a MIDI guitar's per-string pitch readings.
 - **Record** in layers, loop, and press **Capture** to recover the last five minutes you played when nothing was recording.
@@ -18,6 +18,7 @@ Roadie turns a MIDI keyboard, MIDI guitar or MPE controller into a grand piano, 
 
 ## Two versions
 
+This table describes the current source. The [desktop download](get-roadie.md#the-app) is an earlier version.
 Roadie comes as a native desktop app for Windows, macOS and Linux, and as a responsive browser app. Both run the same Rust sound engine and open each other's songs and sound files.
 
 | | Desktop app | Browser app |
@@ -25,17 +26,17 @@ Roadie comes as a native desktop app for Windows, macOS and Linux, and as a resp
 | Install | Download, unpack and open | Nothing to install |
 | Works on | Windows, macOS, Linux | Laptops, tablets and phones. Use Chrome or Edge for Web MIDI keyboards and guitars; touch neck, piano keys and typing work in any modern browser |
 | Songs and profiles | `.roadie.json` files in your Documents folder | Saved in browser storage, and exported as `.roadie.json`, `.rhsound.json` or `.rhprofile.json` files whenever you ask |
-| Latency | The shortest your audio driver allows | Usually a little longer |
+| Latency | Depends on your audio driver and buffer size | Usually a little longer |
 | 3D Showroom & Profile Studio | Via browser or `roadie-mcp` tools | Built-in 3D WebGL2 Showroom, 102-entry encyclopedia, and local audio-to-rig Tone Matcher |
 | Companion controller mode | Hosts paired phone/tablet controllers (`Control rig`) | Connects to a desktop host (`&mode=controller`) or runs locally as a stage deck |
 | Live sessions | Hosts and invites guests | Joins from a link or QR code |
 | [Play a song](play-a-song.md) with optional single-note microphone scoring | Yes | Yes |
 | Live guitar through the pedalboard | Yes | No |
-| Let an AI app change sounds and notes (`roadie-mcp`) | Yes (27 tools, 11 resources) | No |
+| [Let an AI app change sounds and notes](let-an-ai-app-do-it.md) | Local `roadie-mcp` connection | Only in the self-hosted MCP player |
 
 ## What has been tried
 
-Hands-on hardware testing so far has run on one Windows 11 laptop (with a Jamstik Core for MIDI guitar testing). Everything else is covered by automated test suites, with fewer or no manual hours yet:
+Hands-on hardware testing so far has run on one Windows 11 laptop (with a Jamstik Core for MIDI guitar testing). Automated tests cover the following areas, with limited hands-on testing so far.
 
 - **The desktop app for macOS and Linux** is built automatically. No person has tested those builds yet.
 - **Live sessions and paired controllers** have been tested with host and browser clients on one computer, [not yet across separate networks](live-sessions.md#what-has-not-been-tried).
@@ -47,10 +48,10 @@ If you try one, [tell us how it went](https://github.com/matischneider082/Roadie
 
 ## What it costs
 
-Roadie is free and open source under the [MIT License](credits.md#licence). You can use it commercially and sell the music you make. There is no account, no advertising and no paid version. A guitar or a paid language model for [making sounds](ask-for-a-sound.md) can cost money.
+Roadie is free and open source under the [MIT License](credits.md#licence). You can use it commercially and sell the music you make. Playing locally needs no account. An independent host may require sign-in for sync. A guitar or a paid language model for [making sounds](ask-for-a-sound.md) can cost money.
 
 ## What it is not
 
-Roadie does not record audio tracks. It records expressive notes: pitch, velocity, timing, pitch bends, polyphonic or channel aftertouch, MPE slide, and string/fret position when played on a guitar. That is why you can swap instruments, pickups, amps and cabinets after a take, and why it does not record vocals.
+Roadie does not record audio tracks. It records expressive notes: pitch, velocity, timing, pitch bends, polyphonic or channel aftertouch, and string/fret position when played on a guitar. That is why you can swap instruments, pickups, amps and cabinets after a take, and why it does not record vocals.
 
 It has nothing to do with the Roadie tuners by Band Industries, which only share the name, and it is not affiliated with Zivix (makers of the Jamstik), Rockstar Games, Take-Two Interactive, Anthropic or any artist. [Credits](credits.md#names) explains the names you meet in the app.

@@ -2,6 +2,7 @@ import { MACRO_NAMES } from '../../core/music';
 import { COMMANDS } from '../guitar/commands';
 import { createStore } from '../store';
 
+/** Ordered dock preferences: each entry is [key, label, defaultSide, alternateSide]. */
 export const docks = [
   ['transportBottom', 'Transport', 'Top', 'Bottom'],
   ['viewsBottom', 'Views', 'Top', 'Bottom'],
@@ -10,7 +11,23 @@ export const docks = [
   ['controlsLeft', 'MIDI controls', 'Right', 'Left'],
   ['panelLeft', 'Roadie and Session', 'Right', 'Left'],
 ] as const;
-type Dock = (typeof docks)[number][0];
+
+/** Stable identifier for each configurable dock position. */
+export type Dock = (typeof docks)[number][0];
+
+/** Logical sections grouping dock controls by the workstation region they arrange. */
+export const dockGroups = [
+  {
+    id: 'bars',
+    title: 'Workstation bars',
+    keys: ['transportBottom', 'viewsBottom'] as const,
+  },
+  {
+    id: 'panels',
+    title: 'Play and side panels',
+    keys: ['instrumentTop', 'patchBottom', 'controlsLeft', 'panelLeft'] as const,
+  },
+] as const;
 
 /** Floating geometry inside the browser viewport for an undocked Roadie agent panel. */
 export interface AgentRect {
@@ -23,7 +40,8 @@ export interface AgentRect {
 /** Placement mode for the browser Roadie agent panel. */
 export type AgentMode = 'docked' | 'floating';
 
-type Workspace = Record<Dock, boolean> & {
+/** Persisted workspace arrangement for browser bars, panels, control banks and floating Roadie. */
+export type Workspace = Record<Dock, boolean> & {
   controls: number[];
   midi: number[];
   agentMode: AgentMode;
@@ -33,6 +51,7 @@ type Workspace = Record<Dock, boolean> & {
 /** Validate and default saved workspace layout JSON (backwards-compatible with older saves). */
 export function readWorkspace(value: unknown): Workspace {
   const raw = (value && typeof value === 'object' ? value : {}) as Partial<Workspace>;
+  /** Ensure a saved slot list is an exact permutation of 0..length-1, otherwise reset it. */
   function permutation(value: unknown, length: number): number[] {
     const order = Array.from({ length }, (_, i) => i);
     return Array.isArray(value) && value.length === length && order.every((i) => value.includes(i)) ? value : order;
@@ -41,7 +60,9 @@ export function readWorkspace(value: unknown): Workspace {
   const agentRect =
     rect &&
     typeof rect === 'object' &&
-    [rect.x, rect.y, rect.width, rect.height].every((n) => typeof n === 'number' && Number.isFinite(n))
+    [rect.x, rect.y, rect.width, rect.height].every((n) => typeof n === 'number' && Number.isFinite(n)) &&
+    rect.width > 0 &&
+    rect.height > 0
       ? { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }
       : null;
   const result = {
@@ -52,6 +73,14 @@ export function readWorkspace(value: unknown): Workspace {
   } as Workspace;
   for (const [key] of docks) result[key] = raw[key] === true;
   return result;
+}
+
+/** Return true when every dock, control order and panel mode matches factory defaults. */
+export function isDefaultWorkspace(value: Workspace): boolean {
+  if (value.agentMode !== 'docked') return false;
+  if (docks.some(([key]) => value[key])) return false;
+  if (value.controls.some((slot, index) => slot !== index)) return false;
+  return value.midi.every((slot, index) => slot === index);
 }
 
 /** Clamp a floating agent panel strictly inside the browser viewport. */
@@ -90,7 +119,20 @@ export function setAgentPlacement(mode: AgentMode, rect: AgentRect | null, panel
   });
 }
 
+/** Move one dock edge; picking Left or Right for the side panel also redocks a floating Roadie panel. */
+export function setDock(key: Dock, alternate: boolean): void {
+  const current = workspace.get();
+  if (key === 'panelLeft' && current.agentMode === 'floating') {
+    workspace.set({ ...current, panelLeft: alternate, agentMode: 'docked', agentRect: null });
+    return;
+  }
+  workspace.set({ ...current, [key]: alternate });
+}
+
+/** Storage key for persisted browser workspace preferences. */
 const KEY = 'roadie.workspace.v1';
+
+/** Read saved workspace preferences from localStorage, falling back cleanly on failure. */
 function load() {
   try {
     return readWorkspace(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
@@ -99,6 +141,7 @@ function load() {
   }
 }
 
+/** Reactive workspace layout store synced to device localStorage. */
 export const workspace = createStore(load(), (value) => {
   try {
     localStorage.setItem(KEY, JSON.stringify(value));
@@ -107,9 +150,11 @@ export const workspace = createStore(load(), (value) => {
   }
 });
 
+/** Swap two display slots in either the sound macro bank or the hands-free MIDI bank. */
 export function swapControls(a: number, b: number, bank: 'controls' | 'midi' = 'controls') {
   const current = workspace.get();
   const controls = [...current[bank]];
+  if (a === b || a < 0 || b < 0 || a >= controls.length || b >= controls.length) return;
   [controls[a], controls[b]] = [controls[b]!, controls[a]!];
   workspace.set({ ...current, [bank]: controls });
 }

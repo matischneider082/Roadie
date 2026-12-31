@@ -85,7 +85,7 @@ a:hover { text-decoration-color: currentcolor; }
   font: 500 1.2rem/1.2 var(--label);
   padding: .9rem 1.6rem;
   border: 1.5px solid var(--engraved);
-  border-radius: 99px;
+  border-radius: .45rem;
   text-decoration: none;
   color: var(--text);
   transition: background-color .12s;
@@ -114,7 +114,7 @@ a:hover { text-decoration-color: currentcolor; }
 .bar nav a:hover, .bar nav a[aria-current] { color: var(--text); }
 /* Where you are: ivory, with a line under the word. */
 .bar nav a[aria-current]::after { content: ''; position: absolute; left: .5rem; right: .5rem; bottom: .5rem; height: 2px; background: currentcolor; }
-.bar nav a.play { color: var(--stage-low); background: var(--text); border-radius: 99px; padding-inline: 1.3rem; }
+.bar nav a.play { color: var(--stage-low); background: var(--text); border-radius: .45rem; padding-inline: 1.3rem; }
 .bar nav a.play:hover { background: color-mix(in srgb, var(--text) 86%, var(--page)); }
 .front .bar nav a.play { display: none; }
 
@@ -133,16 +133,29 @@ a:hover { text-decoration-color: currentcolor; }
 .stage { background: linear-gradient(var(--stage-top), var(--stage) 60vh, var(--stage-low)); }
 .opening {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(15rem, 31vw, 32rem);
+  grid-template-columns: minmax(0, 1fr) clamp(15rem, 34vw, 33rem);
   gap: clamp(1.5rem, 5vw, 6rem);
   align-items: end;
   padding: clamp(1.4rem, 4vh, 4.5rem) var(--side) 0;
 }
 .say { padding-bottom: clamp(1.6rem, 4vh, 4rem); }
-.say h1 { font-size: clamp(2.7rem, min(6.2vw, 9.4vh), 7rem); line-height: .98; letter-spacing: -.02em; }
+.say h1 { font: 600 clamp(2.6rem, min(7.5vw, 11vh), 7.8rem)/.98 var(--label); letter-spacing: -.03em; }
 .say h1 span { display: block; }
-.say p { max-width: 35rem; margin-top: 1.3rem; font-size: clamp(1.15rem, 1.5vw, 1.4rem); line-height: 1.5; color: var(--muted); }
-.say .go { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.7rem; color: var(--text); }
+.say p { max-width: 46ch; margin-top: 1.25rem; font-size: clamp(1.15rem, 1.5vw, 1.4rem); line-height: 1.5; color: var(--muted); }
+.say .go { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; margin-top: 1.55rem; color: var(--text); }
+/* Pair the warm amp controls with a cool colour for playing together on the dark stage. */
+.say .first { color: var(--stage-low); background: var(--lamp); border-color: var(--lamp); }
+.say .first:hover { background: var(--text); border-color: var(--text); }
+.say .jam { color: var(--roadie-session); border-color: currentcolor; }
+.say .jam:hover { background: var(--roadie-session); color: var(--stage-low); border-color: var(--roadie-session); }
+/* Keep the next steps reachable from the instrument, even without the audio demo. */
+.session-links { display: flex; flex-wrap: wrap; column-gap: 1.5rem; margin-top: .75rem; }
+.session-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font: 500 1.1rem/1.3 var(--label); }
+.session-links a:hover { color: var(--text); }
+.front .opening { align-items: center; padding-block: clamp(1.5rem, 5vh, 4rem) 1.25rem; }
+.front .say { padding-bottom: 0; }
+.front .say h1 span:last-child { color: var(--roadie-session); }
+.front .amp { width: min(100%, 26rem); justify-self: end; }
 
 /* The amp of the app, in the same lines. It stands on the edge of the neck, and its valves glow brighter when a string sounds. */
 @property --heat { syntax: '<number>'; inherits: true; initial-value: .72; }
@@ -220,7 +233,16 @@ a:hover { text-decoration-color: currentcolor; }
   font: 600 1.05rem/var(--disc) var(--label);
 }
 
-.strum { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 2.4rem; padding: 1.1rem var(--side) 0; }
+/* The chord keys and the voice selector play the same strings as the neck below. */
+.strum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1.5rem;
+  padding: 1rem var(--side);
+  border-block: 1px solid var(--engraved);
+  background: var(--stage-low);
+}
 .strum[hidden] { display: none; }
 .strum > p { font-size: 1.05rem; color: var(--muted); max-width: none; }
 .strum div, .strum fieldset { display: flex; flex-wrap: wrap; border: 0; margin: 0 0 0 -.8rem; padding: 0; }
@@ -240,8 +262,18 @@ a:hover { text-decoration-color: currentcolor; }
   transition: background-color .12s;
 }
 .strum label span { color: var(--choice); }
-.strum button:hover, .strum label:hover span { background: var(--panel); }
-.strum button:active { background: var(--touch); }
+.strum div { gap: .35rem; margin: 0; }
+.strum button {
+  padding-inline: .75rem;
+  border-radius: .3rem;
+  background: var(--text);
+  color: var(--stage-low);
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / .25);
+}
+.strum button:hover { background: var(--lamp); }
+.strum label:hover span { background: var(--panel); }
+.strum button:active { background: var(--lamp); box-shadow: inset 0 2px 0 rgb(0 0 0 / .25); }
+.strum fieldset { min-width: 0; margin-left: auto; }
 .strum input { position: absolute; opacity: 0; }
 .strum input:checked + span { color: var(--text); }
 .strum input:checked + span::after { content: ''; position: absolute; left: .8rem; right: .8rem; bottom: 9px; height: 2px; background: currentcolor; }
@@ -257,7 +289,7 @@ a:hover { text-decoration-color: currentcolor; }
 .part h2 { font-size: clamp(1.95rem, 4vw, 3.4rem); letter-spacing: -.018em; }
 .part h3 { font-size: 1.4rem; margin-bottom: .4rem; }
 .part .lead { font-size: 1.25rem; line-height: 1.5; margin-top: 1rem; color: var(--muted); max-width: 44rem; }
-.part .lead + p { margin-top: 1rem; }
+.part p + p { margin-top: 1rem; }
 .part .more, .part .lead + .more { margin-top: 1.6rem; }
 .stage + .part { border-top: 0; }
 
@@ -397,13 +429,21 @@ h2 .soon { font-size: 1.15rem; vertical-align: middle; letter-spacing: 0; }
   .opening { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .say { padding-bottom: 1.6rem; }
   .say h1 { font-size: clamp(2.6rem, 12.6vw, 5rem); }
-  .say .go .button { flex: 1 1 auto; text-align: center; }
+  .say .go { gap: .7rem; }
+  .say .go .button { padding-inline: 1rem; }
+  .session-links { column-gap: 1.15rem; }
+  .front .amp { display: none; }
+  .strum fieldset { margin-left: -.8rem; }
+  .strum div { width: 100%; }
+  .strum button { flex: 1; padding-inline: .25rem; font-size: 1.08rem; }
+  .bar { gap: .4rem; }
+  .bar nav { flex-wrap: wrap; justify-content: end; }
+  .bar nav a.code { display: none; }
   .amp { width: 46vw; margin-left: auto; }
   .neck { --zoom: 1.75; }
   .home { font-size: 1.2rem; gap: .45rem; }
   .bar nav a { padding-inline: .35rem; font-size: 1.02rem; }
   .bar nav a.play { padding-inline: .8rem; }
-  body:not(.front) .bar nav a.code { display: none; }
   .strum > p { flex-basis: 100%; }
   .three { grid-template-columns: 1fr; }
   .remote { grid-template-columns: repeat(3, 1fr); }
@@ -414,6 +454,16 @@ h2 .soon { font-size: 1.15rem; vertical-align: middle; letter-spacing: 0; }
   .facts { columns: 1; }
   .ways li { grid-template-columns: 1fr; }
   .ways p { grid-row: auto; }
+}
+
+/* The amp still links home. Leave its name available to screen readers. */
+@media (max-width: 24rem) {
+  body:not(.front) .home span { position: absolute; clip-path: inset(50%); }
+  .bar nav { gap: 0; }
+  .bar nav a.play { padding-inline: .65rem; }
+  .say .go .button { flex: 1 0 100%; text-align: center; }
+  .session-links { justify-content: space-between; column-gap: .75rem; }
+  .session-links a { font-size: 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

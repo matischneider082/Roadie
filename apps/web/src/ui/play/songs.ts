@@ -9,7 +9,8 @@ import { roleName } from './shelves';
 import { plain } from './findSongs';
 
 export interface SongPart {
-  patch: Patch;
+  /** Session resolves this id to the complete tuned patch on selection. */
+  patch: Pick<Patch, 'id'>;
   /** "Bass"; with a number where a song has two of a kind. */
   name: string;
   /** What to do with it, in a few words. */
@@ -28,7 +29,9 @@ export interface Song {
 
 /** The songs of the catalogue, without parts whose sound does not exist, and without songs that have none left. */
 export function playableSongs({ songs, patches, stations, grooves }: Pick<Catalog, 'songs' | 'patches' | 'stations' | 'grooves'>): Song[] {
-  const sounds = new Map(patches.map((patch) => [patch.id, patch]));
+  // Only check membership here. The session loads the selected part’s tuned patch.
+  const sounds = new Set(patches.map(({ id }) => id));
+  // Look up each station’s backing groove when a song has no override.
   const drummers = new Map(stations.map(({ id, groove }) => [id, groove]));
   return songs
     .map(({ title, artist, station = null, groove, parts }) => {
@@ -38,10 +41,10 @@ export function playableSongs({ songs, patches, stations, grooves }: Pick<Catalo
         title,
         artist,
         station,
-        parts: there.map(({ preset, role, hint }, i) => {
+        parts: there.map(({ preset, tone, role, hint }, i) => {
           const alike = there.filter((part) => part.role === role);
           const which = there.slice(0, i + 1).filter((part) => part.role === role).length;
-          return { patch: sounds.get(preset)!, name: alike.length > 1 ? `${roleName(role)} ${which}` : roleName(role), hint };
+          return { patch: { id: tone ?? preset }, name: alike.length > 1 ? `${roleName(role)} ${which}` : roleName(role), hint };
         }),
         groove: grooves.find(({ id }) => id === drummer) ?? null,
       };

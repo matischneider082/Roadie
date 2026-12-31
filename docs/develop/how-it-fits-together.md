@@ -44,7 +44,7 @@ Notes from the screen are numbered by finger. Numbers from `PREVIEW_TOUCH` upwar
 
 ## The way of a real guitar
 
-A sound whose instrument is `VoiceParams::Live` is made of what arrives at an audio input. Only the desktop app has one, and it opens it only while the armed track has such a sound and the player has switched it on. Input and speakers are often two devices with two clocks, so [`host/feed.rs`](../../apps/native/src/host/feed.rs) keeps a few milliseconds in reserve, resamples slightly faster or slower to track drift, and fades around gaps. The audio goes to the engine and nowhere else: it is not recorded, exported or sent to a live session.
+A sound whose instrument is `VoiceParams::Live` is made of what arrives at an audio input. Only the desktop app has one, and it opens it only while the armed track has such a sound and the player has switched it on. Input and speakers are often two devices with two clocks, so [`host/feed.rs`](../../apps/native/src/host/feed.rs) keeps a few milliseconds in reserve, resamples slightly faster or slower to track drift, and fades around gaps. The audio goes only to the engine: it is not recorded on a track, exported to WAV or sent to a live session. It is part of the output mix, though, so a desktop [video clip](workspace.md#record-a-clip) includes it and writes it to disk.
 
 ## The pedalboard is the sound
 

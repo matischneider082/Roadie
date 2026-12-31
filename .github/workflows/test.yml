@@ -34,6 +34,17 @@ jobs:
           persist-credentials: false
       - name: Look for private things and files that do not belong here
         run: node .github/scripts/nothing-private.mjs
+      - name: Keep Roadie skill guides and examples in English
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync } from 'node:fs';
+          const root = '.agents/skills';
+          for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
+            if (!file.isFile()) continue;
+            const path = file.parentPath + '/' + file.name;
+            if (/\p{Script=Han}/u.test(readFileSync(path, 'utf8'))) throw Error('Please translate ' + path);
+          }
+          JS
       - name: Scripts have to be marked as runnable, which Windows does not do by itself
         run: |
           plain=$(git ls-files --stage -- '*.sh' '*.command' | grep -v '^100755' || true)
@@ -152,10 +163,31 @@ jobs:
         working-directory: apps/web
       - run: npm test
         working-directory: apps/web
+      - name: Test saved arrangements with the Rust audio worker
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --release --locked -p rh-ai --bin roadie-tones
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/python" -m pip install --no-deps uv==0.13.5
+          "$RUNNER_TEMP/uv/bin/uv" run --project services/tones --locked python services/tones/test_projects.py
+      # The server tests load the built player and the published instrument files fetched above.
+      - name: Test private MCP access and live web sessions on loopback
+        if: runner.os == 'Linux' && github.repository == 'matischneider082/Roadie'
+        run: |
+          # Give this runner a disposable library and credential outside the checkout.
+          export ROADIE_DATA="$RUNNER_TEMP/projects" ROADIE_TOKEN_FILE="$RUNNER_TEMP/tones-token"
+          (umask 077 && openssl rand -hex 32 > "$ROADIE_TOKEN_FILE")
+          python=services/tones/.venv/bin/python
+          "$python" services/tones/server.py &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8765/healthz
+          "$python" services/tones/test_server.py
       - run: npm ci --ignore-scripts
         working-directory: site
       # Stops when a link, a heading or a picture in the documentation does not exist.
       - run: node site/build.mjs --play apps/web/dist --instruments assets/instruments
+      - run: node site/build.mjs --cloud
 
   guests:
     name: Eight people in real browsers

@@ -39,6 +39,7 @@
 //! ```
 
 pub mod agui;
+pub mod arrange;
 pub mod cards;
 pub mod encyclopedia;
 mod format;

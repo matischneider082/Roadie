@@ -7,6 +7,7 @@ import os
 import secrets
 import sqlite3
 import time
+from contextlib import closing
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
@@ -35,6 +36,7 @@ for name in ("instructor", "httpx", "openai", "anthropic"):
     logging.getLogger(name).setLevel(logging.CRITICAL)
 
 
+# Count both quotas in one transaction so a rejected request spends neither.
 def reserve(user):
     # Reserve before network access. A failed attempt counts too.
     now = datetime.now(UTC)
@@ -46,7 +48,8 @@ def reserve(user):
             int(os.getenv("DAILY_ACTIONS", "0")),
         ),
     ]
-    with sqlite3.connect(db_path) as db:
+    # SQLite's transaction context commits or rolls back but leaves the file open.
+    with closing(sqlite3.connect(db_path)) as db, db:
         db.execute(
             "CREATE TABLE IF NOT EXISTS usage (owner TEXT, period TEXT, n INTEGER, PRIMARY KEY(owner,period))"
         )
