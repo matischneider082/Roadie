@@ -8,3 +8,4 @@ Roadie has no database server. This covers the song file and local storage.
 - [DISCOVERED] `repair::project` stamps the current version on every song it loads. After a bump, re-saving an old song would lock out older builds.
 - [DISCOVERED] Unknown fields are dropped on the next save. Songs over 50 MB are refused on opening.
 - [DISCOVERED] The browser keeps songs in IndexedDB version 1. Its upgrade code creates every store without checking for existing ones.
+- Active: [arrange-a-song](arrange-a-song.md).
