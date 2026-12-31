@@ -4,6 +4,7 @@
  * over, so it has a line of its own.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { PretendHost } from '../jam-host';
 import { browserPath, Look, type Page } from './browser';
 
 type Size = [number, number];
@@ -344,6 +345,48 @@ describe.skipIf(!browserPath)('a message', { timeout: 60_000 }, () => {
     // The next one leaves by itself again.
     await say();
     await page.until('!message()', 8000);
+  });
+
+  describe('that is the answer twice in a row', () => {
+    /** Read, and tapped away. */
+    const read = async () => {
+      const words = await page.evaluate<string>('message().innerText');
+      await page.tap('.notice');
+      await page.until('!message()');
+      return words;
+    };
+    it('is said twice', async () => {
+      await start([1180, 720]);
+      const capture = async () => {
+        const event = { key: 'R', code: 'KeyR', windowsVirtualKeyCode: 82, modifiers: 8 };
+        await page.send('Input.dispatchKeyEvent', { type: 'keyDown', text: 'R', ...event });
+        await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
+        await page.until('message()', 3000);
+      };
+      await capture();
+      expect(await read()).toBe('Nothing to capture yet. Play something first.');
+      await capture();
+      expect(await read()).toBe('Nothing to capture yet. Play something first.');
+      // What went well needs no words, and what was said before stays away.
+      await page.evaluate(`studio.dispatch({ type: 'setTempo', bpm: 101 })`);
+      await page.rest();
+      expect(await page.evaluate('message()')).toBeNull();
+    });
+
+    it('is said twice to a guest as well', async () => {
+      const host = new PretendHost();
+      page = await look.guest({ host, size: [1180, 720] });
+      await page.evaluate(HELP);
+      const ask = async () => {
+        await page.evaluate(`studio.dispatch({ type: 'newProject', template: null })`);
+        await page.until('message()', 3000);
+      };
+      await ask();
+      const words = await read();
+      expect(words.length).toBeGreaterThan(10);
+      await ask();
+      expect(await read()).toBe(words);
+    });
   });
 
   describe('where the bars were moved', () => {

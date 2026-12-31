@@ -95,6 +95,7 @@ export class GuestStudio implements StudioShape {
   readonly status: EngineStatus = emptyStatus();
   audio: AudioState = NO_AUDIO;
   link: MidiLink = NO_MIDI;
+  said = 0;
   jam: Jam;
   readonly tuner: TunerHost;
   readonly ai: Ai;
@@ -976,9 +977,11 @@ export class GuestStudio implements StudioShape {
 
   #say(notice: string): void {
     this.#notice = words.byName(notice, this.#host);
+    this.said++;
   }
   #notify(notice: string | null): void {
-    this.#notice = notice && words.byName(notice, this.#host);
+    if (notice) this.#say(notice);
+    else this.#notice = null;
     this.#refresh();
   }
 

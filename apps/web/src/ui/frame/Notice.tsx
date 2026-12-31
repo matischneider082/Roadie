@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
 import { useAudio, useJam, useStudio, useView } from '../../core/react';
 import { Button, Icon } from '../controls';
 import { useSelection } from '../selection';
@@ -31,6 +31,7 @@ const readingTime = (text: string) => 3500 + text.length * 60;
 export function Notice({ beside }: { beside: Beside }) {
   const studio = useStudio();
   const notice = useView((view) => view.notice);
+  const said = useSyncExternalStore(studio.subscribe, () => studio.said);
   const audio = useAudio();
   const [shown, setShown] = useState<{ text: string } | null>(null);
   /** The one that somebody points at, or has reached with the keyboard. It waits for them. */
@@ -39,7 +40,7 @@ export function Notice({ beside }: { beside: Beside }) {
   // The session clears its notice at the next action, which may come at once, so it is kept here.
   useEffect(() => {
     if (notice) setShown({ text: notice });
-  }, [notice]);
+  }, [notice, said]);
   useEffect(() => {
     if (!shown || shown === held) return;
     const timer = setTimeout(() => setShown(null), readingTime(shown.text));
