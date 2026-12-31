@@ -7,7 +7,7 @@ import { BandPlace } from '../band/BandPlace';
 import { Button, IconButton, isKeyboardUser, type Anchor } from '../controls';
 import { EditorPanel } from '../editor/EditorPanel';
 import { NeckStrip } from '../frame/NeckStrip';
-import { isKeyboardFocused } from '../frame/shortcuts';
+import { answersItself } from '../frame/shortcuts';
 import { isField } from '../frame/state';
 import { arrangeSideCollapsed } from '../mobile/state';
 import { SHORT_PHONE_QUERY, useIsPhone, useMediaQuery } from '../mobile/viewport';
@@ -323,7 +323,7 @@ export function ArrangeView() {
           return true;
         }
         // A button reached with the Tab key is pressed by it.
-        if (event.key === 'Enter' && places.length === 1 && !command && !event.shiftKey && !isKeyboardFocused()) {
+        if (event.key === 'Enter' && places.length === 1 && !command && !event.shiftKey && !answersItself(event.key)) {
           setSelection({ region: first.region.id, editor: first.region.id, notes: [] });
           return true;
         }

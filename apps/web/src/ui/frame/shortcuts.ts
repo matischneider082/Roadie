@@ -50,8 +50,14 @@ export const TYPING_HINT = 'A S D F G H J K are the white keys, W E T Y U the bl
 export const TYPED_ID = PREVIEW_TOUCH - 0x1000;
 const TYPED_VELOCITY = 92;
 
-/** A control reached with the Tab key, which Enter should press. */
-export const isKeyboardFocused = () => isKeyboardUser() && Boolean(document.activeElement?.matches('button'));
+/**
+ * Whether a control that was reached with the Tab key answers to this key itself: a button and a heading that folds to
+ * Enter and Space, a link to Enter. The song gets neither then.
+ */
+export const answersItself = (key: string): boolean =>
+  (key === 'Enter' || key === ' ') &&
+  isKeyboardUser() &&
+  Boolean(document.activeElement?.matches(key === 'Enter' ? 'button, summary, a[href]' : 'button, summary'));
 
 type Pressed = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>;
 
@@ -135,7 +141,7 @@ export function useShortcuts(playingSong = false): void {
       if (event.defaultPrevented || isField(event.target)) return;
       if ((!playingSong || document.querySelector('[data-song-typing]')) && playNote(event)) return event.preventDefault();
       if (playingSong) return;
-      if (isKeyboardFocused() && (event.key === 'Enter' || (event.key === ' ' && sheet.get()))) return;
+      if (answersItself(event.key)) return;
       const run = commandFor(event);
       if (!run) return;
       event.preventDefault();
@@ -149,8 +155,8 @@ export function useShortcuts(playingSong = false): void {
     };
     const onKeyUp = (event: KeyboardEvent) => {
       release(event.code);
-      // Buttons are pressed when Space comes up, which already meant play or stop.
-      if (event.key === ' ' && !isField(event.target) && !sheet.get() && !playingSong) event.preventDefault();
+      // Buttons are pressed when Space comes up. After a click with the mouse it already meant play or stop.
+      if (event.key === ' ' && !isField(event.target) && !sheet.get() && !playingSong && !answersItself(' ')) event.preventDefault();
     };
     const releaseAll = () => [...held.keys()].forEach(release);
 

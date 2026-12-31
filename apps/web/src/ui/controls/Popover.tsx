@@ -16,14 +16,16 @@ export interface PopoverProps {
 
 const MARGIN = 12;
 const DISTANCE = 8;
+/** What the Tab key could stop at. */
+const STOPS = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]';
 
 const anchorBox = (anchor: Anchor): DOMRect =>
   'x' in anchor ? new DOMRect(anchor.x, anchor.y, 0, 0) : (anchor.current?.getBoundingClientRect() ?? new DOMRect());
 
 /**
  * A small panel next to what opened it: below if there is room, otherwise above, and always inside
- * the window. It scrolls if it is too tall. A tap anywhere else or Escape closes it. Render it only
- * while it is open.
+ * the window. It scrolls if it is too tall. A tap anywhere else, Escape, or Tab beyond its last control closes it.
+ * Render it only while it is open.
  */
 export function Popover({ anchor, onClose, label, role = 'dialog', className, children }: PopoverProps) {
   const panel = useRef<HTMLDivElement>(null);
@@ -68,12 +70,23 @@ export function Popover({ anchor, onClose, label, role = 'dialog', className, ch
     const before = document.activeElement;
     panel.current?.focus({ preventScroll: true });
     const isAnchor = (target: Node) => !('x' in anchor) && Boolean(anchor.current?.contains(target));
+    /** It hangs at the end of the page. So the key starts from what opened it, and goes on to what stands beside that. */
+    const leave = (isBack: boolean) => {
+      const at = document.activeElement;
+      if (!panel.current?.contains(at)) return;
+      const stops = [...panel.current.querySelectorAll<HTMLElement>(STOPS)].filter((one) => one.tabIndex >= 0 && one.getClientRects().length > 0);
+      const isLast = at === (isBack ? stops[0] : stops.at(-1)) || (isBack && at === panel.current);
+      if (role !== 'menu' && stops.length > 0 && !isLast) return;
+      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+      close();
+    };
     // A tap on the opener is left to the opener, which closes too.
     const onPointerDown = (event: globalThis.PointerEvent) => {
       const target = event.target as Node;
       if (!panel.current?.contains(target) && !isAnchor(target)) close();
     };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Tab') return leave(event.shiftKey);
       if (event.key !== 'Escape') return;
       // Whatever lies below, such as a sheet, stays open.
       event.preventDefault();
