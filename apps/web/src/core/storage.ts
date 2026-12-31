@@ -65,8 +65,8 @@ export class Storage {
         saved.result = { song: as, elsewhere };
         store(STORES.projects).put(projectJson, as.id);
         store(STORES.songs).put(as, as.id);
-        // Not in a transaction of its own: a page that is being closed may not get as far as a second one. The next
-        // start would then open what the other tab has left, and nothing would tell where this song went.
+        // Together with the song. If only this failed, the next start would open what the other tab has left, and
+        // nothing would tell where this one went.
         if (isLast) store(STORES.values).put(as.id, LAST_SONG);
       };
       if (!guard) {

@@ -90,7 +90,7 @@ const notSaved = (name: string) => `${called(name)} could not be saved in this b
 const staysOpen = (name: string) =>
   `${called(name)} could not be saved in this browser, so it stays open. Save it as a file, then open the other one again.`;
 const changedMeanwhile = (name: string) => `${called(name)} was changed just now, so it stays open. Open the other one again.`;
-const kept: Record<Elsewhere, (name: string) => string> = {
+const KEPT_APART: Record<Elsewhere, (name: string) => string> = {
   changed: (name) => `${called(name)} was also changed in another tab. Both are kept under Your songs.`,
   deleted: (name) => `${called(name)} was deleted in another tab. You changed it here, so this one is kept under Your songs.`,
 };
@@ -258,7 +258,7 @@ export class Studio {
       },
       copied: (name, elsewhere, from, to) => {
         this.#opening.moved(from, to);
-        this.#notify(kept[elsewhere](name));
+        this.#notify(KEPT_APART[elsewhere](name));
       },
     });
     this.#audio = new AudioHost(module, {
@@ -657,7 +657,7 @@ export class Studio {
 
   /**
    * Id of the open song. `listSaved` only has it once something in it was changed. The song gets another one when it
-   * was also changed in another tab.
+   * was also changed in another tab, or deleted there.
    */
   get currentSong(): string {
     return this.#library.current;
@@ -952,12 +952,14 @@ export class Studio {
       if (opened === undefined) this.#notify(STARTED_NEW);
     }
     this.view = this.#session.view;
-    if (this.view.notice && !this.said) this.said = { text: this.view.notice };
-    const trouble = [
+    // Beside what the core has to say about the song.
+    const { notice } = this.view;
+    const words = [
       this.#library.settingsUnread && SETTINGS_UNREAD,
       songUnread !== undefined && unreadable(songUnread, 'your last song'),
-    ].filter(Boolean);
-    if (trouble.length > 0) this.#notify(trouble.join(' '));
+      notice,
+    ];
+    if (notice || words.some(Boolean)) this.#notify(words.filter(Boolean).join(' '));
     this.tuner.configure({ tuning: this.view.input.tuning });
     this.#askForInstruments();
   }

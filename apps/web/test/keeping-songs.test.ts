@@ -58,12 +58,13 @@ async function stored(): Promise<{ id: string; name: string; tempo: number; bloc
   await storage.close();
   return songs;
 }
-async function value(key: string): Promise<string | undefined> {
+async function inStorage<T>(what: (storage: Storage) => Promise<T>): Promise<T> {
   const storage = new Storage();
-  const text = await storage.getValue(key);
+  const result = await what(storage);
   await storage.close();
-  return text;
+  return result;
 }
+const value = (key: string) => inStorage((storage) => storage.getValue(key));
 
 beforeEach(() => {
   closing = [];
@@ -269,7 +270,7 @@ describe('the same song in two tabs', () => {
   test('opens again as it was left here, even when this page got no further than saving it', async () => {
     add(other);
     await other.listSaved();
-    // As when it is closed: what comes after the save never happens.
+    // Whatever comes after the save never happens.
     vi.spyOn(storage, 'setValue').mockReturnValue(new Promise(() => {}));
     studio.dispatch({ type: 'setTempo', bpm: 77 });
     window.dispatchEvent(new Event('pagehide'));
@@ -525,40 +526,51 @@ describe('a song that cannot be saved', () => {
     expect(heard).toEqual([WHY]);
   });
 
-  /** Each of them asks for a save or waits for one, and the disk is full for the first `failing` of those. */
-  test.each([
-    ['two taps while the page is hidden', 'hide new new hide', 9],
-    ['two taps while the page is hidden, and there is room at the end', 'hide new new hide', 2],
-    ['many taps', 'new new hide new new', 9],
-    ['changes between them', 'new edit hide edit new edit', 9],
-    ['changes between them, and there is room at the end', 'new edit hide edit new edit', 1],
-    ['a song from the list as the last', 'hide new hide open hide', 9],
-  ])('is not left before exactly what is on the screen is safe: %s', async (_what, steps, failing) => {
-    saving.mockRestore();
-    const mine = studio.currentSong;
-    const real = storage.saveSong;
-    let tries = 0;
-    vi.spyOn(storage, 'saveSong').mockImplementation(async function (this: Storage, ...song) {
-      if (tries++ < failing) throw new DOMException('full', 'QuotaExceededError');
-      return real.apply(this, song);
-    });
-    let tempo = studio.view.project.tempo;
-    const asked: Promise<boolean>[] = [];
-    for (const step of steps.split(' ')) {
-      if (step === 'hide') window.dispatchEvent(new Event('pagehide'));
-      if (step === 'new') asked.push(studio.replaceSong({ type: 'newProject', template: 'slowSoul' }));
-      if (step === 'open') asked.push(studio.openSaved(id));
-      if (step === 'edit') studio.dispatch({ type: 'setTempo', bpm: (tempo = 90 + asked.length) });
-    }
-    const opened = await Promise.all(asked);
-    // Room again. What is not on the screen any more is in the list.
-    vi.mocked(storage.saveSong).mockRestore();
-    if (opened.includes(true)) {
-      expect(await stored()).toContainEqual(expect.objectContaining({ id: mine, name: 'A2', tempo }));
-    } else {
+  /**
+   * Each step asks for a save or waits for one, and there is no room for the first `failing` tries. With a list on the
+   * screen that looks again whenever something is said there is yet another try behind every failure, because looking
+   * saves what is waiting.
+   */
+  describe.each([['', false], [' while a list of songs is on the screen', true]])('is not left before exactly what is on the screen is safe%s', (_where, looks) => {
+    test.each([
+      ['two taps behind a save', 'hide new new', 9],
+      ['two taps between two saves', 'hide new new hide', 9],
+      ['two taps between two saves, with room at the end', 'hide new new hide', 2],
+      ['many taps', 'new new hide new new', 9],
+      ['changes between taps', 'new edit hide edit new edit', 9],
+      ['changes between taps, with room at the end', 'new edit hide edit new edit', 1],
+      ['a song from the list as the last', 'hide new hide open hide', 9],
+    ])('%s', async (_what, steps, failing) => {
+      saving.mockRestore();
+      const mine = studio.currentSong;
+      const real = storage.saveSong;
+      let tries = 0;
+      vi.spyOn(storage, 'saveSong').mockImplementation(async function (this: Storage, ...song) {
+        if (tries++ < failing) throw new DOMException('full', 'QuotaExceededError');
+        return real.apply(this, song);
+      });
+      let last = studio.said;
+      studio.subscribe(() => {
+        if (looks && studio.said && studio.said !== last) void studio.listSaved().catch(() => {});
+        last = studio.said;
+      });
+      let tempo = studio.view.project.tempo;
+      const asked: Promise<boolean>[] = [];
+      for (const step of steps.split(' ')) {
+        if (step === 'hide') window.dispatchEvent(new Event('pagehide'));
+        if (step === 'new') asked.push(studio.replaceSong({ type: 'newProject', template: 'slowSoul' }));
+        if (step === 'open') asked.push(studio.openSaved(id));
+        if (step === 'edit') studio.dispatch({ type: 'setTempo', bpm: (tempo = 90 + asked.length) });
+      }
+      const opened = await Promise.all(asked);
+      if (opened.includes(true)) {
+        expect(tries).toBeGreaterThan(failing);
+        expect(await stored()).toContainEqual(expect.objectContaining({ id: mine, name: 'A2', tempo }));
+        return;
+      }
       expect([studio.currentSong, studio.view.project.name, studio.view.project.tempo]).toEqual([mine, 'A2', tempo]);
-      expect(studio.said?.text).toMatch(/^"A2" (could not be saved in this browser, so it stays open|was changed just now)/);
-    }
+      expect(heard.at(-1)).toMatch(/^"A2" (could not be saved in this browser, so it stays open|was changed just now)/);
+    });
   });
 
   test('is saved after all when there is room, because nobody knows whether the file has arrived', async () => {
@@ -736,6 +748,19 @@ describe('a song that this browser cannot read', () => {
     expect(studio.said?.text).toBe(WHY);
     expect(studio.view.project.name).toBe('Untitled');
     await expectAllThere();
+  });
+
+  test('is named beside the settings when neither can be used', async () => {
+    await studio.dispose();
+    const newer = (await inStorage((storage) => storage.openSong(id)))!.project.replace('"version":1', '"version":2');
+    await inStorage((storage) => storage.saveSong({ id, name: 'Rainy day', savedAt: 1 }, newer));
+    await open((storage) => {
+      const read = storage.getValue;
+      vi.spyOn(storage, 'getValue').mockImplementation(function (this: Storage, key) {
+        return key === 'settings' ? Promise.reject(damaged) : read.call(this, key);
+      });
+    });
+    expect(studio.said?.text).toMatch(/^Your settings and My sounds could not be read\. Reload the page to try again\. .*newer version/);
   });
 
   test('is left where it is when it was held back and not even its name is known', async () => {

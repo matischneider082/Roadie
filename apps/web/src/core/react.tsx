@@ -10,6 +10,7 @@
  *     const ai = useAi();                               // the sound designer; opens it when first used
  *     const exporting = useExporting();                 // null, or which track it makes now
  *     const song = useCurrentSong();                    // the id of the open song, for lists of songs
+ *     const opened = useOpened();                       // another value for each song that is opened
  *     const jam = useJam();                             // null, unless a guest in somebody else's song
  *     useFrame((status, playhead) => { meter.current!.style.scale = `1 ${status.masterPeak[0]}`; });
  *

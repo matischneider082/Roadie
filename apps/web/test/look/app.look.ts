@@ -149,6 +149,30 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate('downloads')).toBe(0);
   }, 30_000);
 
+  it('keeps what is said while a song is played until it can be read', async () => {
+    await home({ size: SMALL });
+    await page.openSlowSoul();
+    await page.tap('.song-button');
+    await page.tap('.song-play-entry');
+    await page.until('document.querySelector("#stage-title")');
+    await page.press('Current song');
+    await page.until('document.querySelector(".stage-setup")');
+    await page.evaluate('document.querySelector(".stage-settings [type=submit]")?.scrollIntoView({ block: "center" })');
+    await page.press('Start playing');
+    await page.until('document.querySelector(".stage-highway canvas")');
+    // As when it was chosen a moment before this began.
+    expect(await page.evaluate(`studio.replaceSong({ type: 'newProject', template: 'empty' })`)).toBe(false);
+    expect(await page.has('.notice')).toBe(false);
+    await page.press('Pause');
+    await page.press('Finish this run');
+    await page.until('document.querySelector(".stage-results-score")');
+    await page.press('Next song');
+    await page.press('Back to Song menu');
+    await page.until('document.querySelector(".notice")');
+    expect(await page.text('.notice')).toBe('Finish practising first, then open the other song again.');
+    expect(await page.evaluate('studio.view.project.name')).toBe('Slow soul');
+  }, 30_000);
+
   it('says why the last song did not open, also to somebody who takes their time over the first tap', async () => {
     await home();
     // It was saved by a newer version.
@@ -196,6 +220,14 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate(songs)).toEqual([[await page.evaluate('studio.currentSong'), true, 0], [id, false, 1]]);
     expect(await page.evaluate('studio.view.canUndo')).toBe(true);
     expect(await second.has('.notice')).toBe(false);
+    // Deleting is no second version, and nothing brings the song back but a change.
+    await second.evaluate('studio.listSaved().then((all) => Promise.all(all.map(({ id }) => studio.deleteSaved(id))))');
+    await page.evaluate('document.querySelector(".notice")?.click()');
+    expect(await page.evaluate('studio.listSaved()')).toEqual([]);
+    await dispatch(page, { type: 'setTempo', bpm: 78 });
+    await page.until('document.querySelector(".notice")');
+    expect(await page.text('.notice')).toBe('"Rainy day" was deleted in another tab. You changed it here, so this one is kept under Your songs.');
+    expect(await page.evaluate('studio.listSaved().then((all) => all.map(({ id }) => id === studio.currentSong))')).toEqual([true]);
     expect(second.errors).toEqual([]);
     await second.close();
   }, 60_000);
