@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Brief } from '../../core/compose';
 import type { Category } from '../../core/model';
-import { useStudio, useView } from '../../core/react';
+import { useCurrentSong, useStudio, useView } from '../../core/react';
 import type { SavedSong } from '../../core/studio';
 import { Button, Icon, type IconName } from '../controls';
 import { sheet, showView } from '../frame/state';
@@ -20,13 +20,12 @@ export function SongList({ onAnother }: { onAnother: (brief: Brief) => void }) {
   const studio = useStudio();
   const { songs, failed } = useSavedSongs();
   const open = useView((view) => view.project);
-  const id = studio.currentSong;
+  const id = useCurrentSong();
   const made = lastMade.use();
   const others = songs?.filter((song) => song.id !== id) ?? [];
 
   const play = async (song: SavedSong) => {
-    await studio.openSaved(song.id);
-    if (studio.currentSong === song.id) studio.dispatch({ type: 'playStop' });
+    if (await studio.openSaved(song.id)) studio.dispatch({ type: 'playStop' });
   };
   return (
     <section className="create-songs scrolls" aria-labelledby="create-songs">
@@ -116,12 +115,16 @@ function useSavedSongs(): { songs: SavedSong[] | null; failed: boolean } {
   const name = useView((view) => view.project.name);
   const [songs, setSongs] = useState<SavedSong[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const id = studio.currentSong;
+  const id = useCurrentSong();
   useEffect(() => {
     let isGone = false;
     const look = () =>
       studio.listSaved().then(
-        (list) => isGone || setSongs(list),
+        (list) => {
+          if (isGone) return;
+          setSongs(list);
+          setFailed(false);
+        },
         (error: unknown) => {
           console.error('The saved songs could not be read', error);
           if (!isGone) setFailed(true);

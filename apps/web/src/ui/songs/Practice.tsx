@@ -48,13 +48,11 @@ export function Practice({ onOpened }: { onOpened: () => void }) {
       if (!controller.signal.aborted) setBusy(false);
     }
   };
-  const apply = () => {
+  const apply = async () => {
     if (!score || studio.jam || studio.status.state !== 'stopped' || studio.view.tuner) return;
     try {
       const project = scoreProject(score, studio.catalog.patches, selected);
-      const revision = studio.view.revision;
-      studio.dispatch({ type: 'loadProject', json: JSON.stringify(project) });
-      if (studio.view.revision === revision) throw new Error(studio.view.notice || 'Could not open the score.');
+      if (!(await studio.openSong(JSON.stringify(project)))) throw new Error(studio.view.notice || 'Could not open the score.');
       setScore(null);
       setSelection({ view: 'arrange' });
       onOpened();
@@ -90,7 +88,7 @@ export function Practice({ onOpened }: { onOpened: () => void }) {
         </label>)}
         {score.warnings.length > 0 && <ul className="hint">{score.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
         <p className="hint">Opening creates a new local song using matching factory sounds. The previous song stays in Your songs; its undo history does not.</p>
-        <Button variant="answer" disabled={!selected.length || !stopped || tuner || !!studio.jam} onClick={apply}>Open {selected.length} selected parts in Arrange</Button>
+        <Button variant="answer" disabled={!selected.length || !stopped || tuner || !!studio.jam} onClick={() => void apply()}>Open {selected.length} selected parts in Arrange</Button>
         <Button onClick={() => setScore(null)}>Discard import</Button>
       </div>}
     </section>

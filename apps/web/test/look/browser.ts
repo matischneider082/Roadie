@@ -73,6 +73,8 @@ export class Page {
   constructor(
     readonly send: (method: string, params?: Params) => Promise<Params>,
     readonly close: () => Promise<unknown>,
+    /** Pages with the same one share what the browser keeps, as two tabs do. */
+    readonly profile: string,
   ) {}
 
   async size(width: number, height: number): Promise<void> {
@@ -226,14 +228,20 @@ export class Look {
     await this.#server?.close();
   }
 
-  /** A page of its own, with storage that nobody else sees. */
-  async #open(before: string, hear?: (page: Page, text: string) => void): Promise<Page> {
-    const { browserContextId } = await this.#send('Target.createBrowserContext');
-    const { targetId } = await this.#send('Target.createTarget', { url: 'about:blank', browserContextId });
+  /** A page of its own, with storage that nobody else sees, or with that of another one. */
+  async #open(before: string, hear?: (page: Page, text: string) => void, profile?: string): Promise<Page> {
+    const browserContextId = profile ?? ((await this.#send('Target.createBrowserContext')) as { browserContextId: string }).browserContextId;
+    const { targetId } = await this.#send('Target.createTarget', {
+      url: 'about:blank',
+      browserContextId,
+      // Nothing is drawn in a tab that is behind another one.
+      ...(profile !== undefined && { newWindow: true }),
+    });
     const { sessionId } = (await this.#send('Target.attachToTarget', { targetId, flatten: true })) as { sessionId: string };
     const page = new Page(
       (method, params) => this.#send(method, params, sessionId),
-      () => this.#send('Target.disposeBrowserContext', { browserContextId }),
+      () => (profile === undefined ? this.#send('Target.disposeBrowserContext', { browserContextId }) : this.#send('Target.closeTarget', { targetId })),
+      browserContextId,
     );
     this.#listeners.add(({ method, params, sessionId: from }) => {
       if (from !== sessionId) return;
@@ -247,9 +255,9 @@ export class Look {
     return page;
   }
 
-  /** The app with a song of one's own, after the first tap. `query` is for the pretend guitar. */
-  async home({ size = [1536, 864], query = '' }: { size?: [number, number]; query?: string } = {}): Promise<Page> {
-    const page = await this.#open('');
+  /** The app with a song of one's own, after the first tap. `query` is for the pretend guitar, `profile` for a second tab. */
+  async home({ size = [1536, 864], query = '', profile }: { size?: [number, number]; query?: string; profile?: string } = {}): Promise<Page> {
+    const page = await this.#open('', undefined, profile);
     await page.size(...size);
     await page.send('Page.navigate', { url: `http://127.0.0.1:${this.#port}/${query}` });
     await page.until('window.studio && document.querySelector(".start-button")');
