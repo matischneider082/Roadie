@@ -827,6 +827,13 @@ pub struct Recovery {
         skip_serializing_if = "Option::is_none"
     )]
     pub seen: Option<Seen>,
+    /// What the player has not heard yet, because the window was closed too soon.
+    #[serde(
+        default,
+        deserialize_with = "or_default",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub unsaid: Vec<String>,
     /// The song's own `.roadie.json` text.
     pub song: String,
 }
@@ -1057,9 +1064,17 @@ pub enum Reply {
         revision: u32,
         /// For the player.
         words: String,
+        /// They say more than that it is saved.
+        is_news: bool,
     },
-    /// Its file is as it was. Says why.
-    NotSaved(String),
+    /// What was in the song's file and in the one that was chosen is still there.
+    NotSaved {
+        song: u32,
+        /// The one that the song still belongs to, if any.
+        file: SongFile,
+        /// Why.
+        words: String,
+    },
     /// The export of tracks makes this one now.
     Exporting(TrackNow),
     /// `about` says more than the name of the file or the folder does.
@@ -1403,35 +1418,45 @@ impl Save {
         if let Some((_, file)) = last.as_ref().filter(|(song, _)| *song == self.song) {
             self.file = file.clone();
         }
+        let song = self.song;
         match self.write() {
-            Ok((path, words)) => {
+            Ok((path, news)) => {
+                let words = format!("Saved \"{}\".", song_title(&path));
                 let file = SongFile {
                     path: Some(path),
                     seen: Some(Seen::of(self.text.as_bytes())),
                     name: self.name,
                 };
-                *last = Some((self.song, file.clone()));
+                *last = Some((song, file.clone()));
                 Reply::Saved {
-                    song: self.song,
+                    song,
                     file,
                     revision: self.revision,
-                    words,
+                    is_news: news.is_some(),
+                    words: news.unwrap_or(words),
                 }
             }
-            Err(words) => Reply::NotSaved(words),
+            Err(words) => {
+                // The player wanted a second file, so the first one is to stay as it is. From here on the song has
+                // none. Otherwise the next save would take it for a renamed song and remove that first one.
+                let is_apart = self.chosen.is_some() && self.chosen != self.file.path;
+                let file = if is_apart {
+                    SongFile::default()
+                } else {
+                    self.file
+                };
+                *last = Some((song, file.clone()));
+                Reply::NotSaved { song, file, words }
+            }
         }
     }
 
-    /// Where the song is now, and what to tell the player.
-    fn write(&self) -> Result<(PathBuf, String), String> {
+    /// Where the song is now, and what to tell the player when there is more to say than that it is saved.
+    fn write(&self) -> Result<(PathBuf, Option<String>), String> {
         let contents = self.text.as_bytes();
-        let saved = |path: PathBuf| {
-            let words = format!("Saved \"{}\".", song_title(&path));
-            (path, words)
-        };
         if let Some(path) = &self.chosen {
             return match write_atomic(path, contents) {
-                Ok(()) => Ok(saved(path.clone())),
+                Ok(()) => Ok((path.clone(), None)),
                 Err(e) => Err(explain("save", path, &e)),
             };
         }
@@ -1440,29 +1465,31 @@ impl Save {
                 .map_err(|e| explain("save", &folder.join(format!("{stem}.{SONG_EXTENSION}")), &e))
         };
         let Some(old) = &self.file.path else {
-            return new(&self.folder, &file_stem(&self.name)).map(saved);
+            return new(&self.folder, &file_stem(&self.name)).map(|path| (path, None));
         };
-        let title = song_title(old);
+        let (folder, title) = (folder_of(old), song_title(old));
         if self.name != self.file.name && title == file_stem(&self.file.name) {
-            let (path, mut words) = saved(new(folder_of(old), &file_stem(&self.name))?);
-            if !remove_known(old, self.file.seen) {
-                words +=
-                    &format!(" \"{title}\" was kept too, because it may hold another version.");
-            }
-            return Ok((path, words));
+            let path = new(folder, &file_stem(&self.name))?;
+            let news = (!remove_known(old, self.file.seen)).then(|| {
+                format!(
+                    "Saved \"{}\". \"{title}\" was kept too, because it may hold another version.",
+                    song_title(&path)
+                )
+            });
+            return Ok((path, news));
         }
         // Nothing is lost either when the file holds just what is about to be written.
         let known = [Some(Seen::of(contents)), self.file.seen];
         let known: Vec<Seen> = known.into_iter().flatten().collect();
         match replace_known(old, &known, contents) {
-            Ok(()) => Ok(saved(old.clone())),
+            Ok(()) => Ok((old.clone(), None)),
             Err(Spared::Changed) => {
-                let path = new(folder_of(old), &title)?;
+                let path = new(folder, &title)?;
                 let words = format!(
                     "\"{title}\" was changed somewhere else, so your song was saved as \"{}\". Both versions are kept.",
                     song_title(&path)
                 );
-                Ok((path, words))
+                Ok((path, Some(words)))
             }
             Err(Spared::Unreadable(e)) => Err(format!(
                 "{} So your song was not saved there. Try again, or choose \"Save as\".",
@@ -1930,6 +1957,7 @@ mod tests {
             path: path.map(PathBuf::from),
             unsaved: true,
             seen: None,
+            unsaid: Vec::new(),
             song: song.into(),
         };
         let title = |path, song: &str| recovery(path, song).title();
@@ -2051,8 +2079,10 @@ mod tests {
         };
         assert_eq!(read("").seen, None, "from before");
         assert_eq!(read("\"seen\":\"in another way\",").seen, None);
+        assert!(read("\"unsaid\":7,").unsaid.is_empty());
         let with = Recovery {
             seen: Some(Seen::of(b"{}")),
+            unsaid: vec!["Saved somewhere else.".into()],
             ..read("")
         };
         let again: Recovery = serde_json::from_slice(&with.to_bytes().unwrap()).unwrap();
@@ -2166,6 +2196,25 @@ mod tests {
         assert_eq!(fs::read(&file).unwrap(), b"other");
     }
 
+    /// It has another name by then, but it has not moved away from its old file.
+    #[test]
+    fn a_save_after_a_failed_save_as_leaves_the_old_file_alone() {
+        let dir = Scratch::new("seen-apart");
+        let file = dir.0.join("Blue.roadie.json");
+        fs::write(&file, "one").unwrap();
+        // Something is in the way of its folder.
+        let blocked = dir.0.join("Blue.roadie.json/Green.roadie.json");
+        let mut last = None;
+        let mut apart = save(&file, "one", "Green", "two");
+        apart.chosen = Some(blocked);
+        apart.carry_out(&mut last);
+        let mut next = save(&file, "one", "Green", "three");
+        next.folder = dir.0.clone();
+        next.carry_out(&mut last);
+        assert_eq!(inside(&dir.0), ["Blue.roadie.json", "Green.roadie.json"]);
+        assert_eq!(fs::read(&file).unwrap(), b"one");
+    }
+
     /// A link that leads to itself: there is something, and nobody can read it.
     #[cfg(unix)]
     #[test]
@@ -2174,7 +2223,7 @@ mod tests {
         let file = dir.0.join("Blue.roadie.json");
         std::os::unix::fs::symlink(&file, &file).unwrap();
         let reply = save(&file, "one", "Blue", "two").carry_out(&mut None);
-        let Reply::NotSaved(words) = reply else {
+        let Reply::NotSaved { words, .. } = reply else {
             panic!("{reply:?}");
         };
         assert!(words.starts_with("Could not read \"Blue.roadie.json\""));
@@ -2195,6 +2244,7 @@ mod tests {
             path: Some(file.clone()),
             unsaved: false,
             seen: Some(Seen::of(b"as opened")),
+            unsaid: Vec::new(),
             song: "as written".into(),
         };
         let held = Recovery::held_back_file(&places);
@@ -2248,6 +2298,7 @@ mod tests {
             path: Some(bad),
             unsaved: true,
             seen: None,
+            unsaid: Vec::new(),
             song: "{}".into(),
         };
         assert!(recovery.to_bytes().is_none());

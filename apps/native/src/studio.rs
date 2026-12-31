@@ -181,6 +181,8 @@ struct Disk {
     clean: Option<u32>,
     /// How many times the song is being saved right now.
     saving: u32,
+    /// What the clerk answered when the window was closed already, for the next start.
+    unsaid: Vec<String>,
     recent: Vec<RecentSong>,
     settings: Settings,
     /// As last written.
@@ -898,12 +900,23 @@ impl Studio {
     }
 
     /// Closing right after saving: the recovery file has to know what became of that. Otherwise the next start
-    /// takes the song's own file for somebody else's.
+    /// takes the song's own file for somebody else's. Nobody sees a notice any more, so what is news waits for the
+    /// next start as well.
     fn finish_saving(&mut self) {
         while self.disk.saving > 0 {
             match self.disk.clerk.wait_for_reply() {
-                Some(reply @ (Reply::Saved { .. } | Reply::NotSaved(_))) => {
-                    self.hear_from_clerk(reply)
+                Some(reply @ (Reply::Saved { .. } | Reply::NotSaved { .. })) => {
+                    let news = match &reply {
+                        Reply::Saved {
+                            words,
+                            is_news: true,
+                            ..
+                        }
+                        | Reply::NotSaved { words, .. } => Some(words.clone()),
+                        _ => None,
+                    };
+                    self.disk.unsaid.extend(news);
+                    self.hear_from_clerk(reply);
                 }
                 // It is too late for everything else, such as another song.
                 Some(_) => {}
@@ -933,6 +946,7 @@ impl Studio {
                 file,
                 revision,
                 words,
+                ..
             } => {
                 self.disk.saving -= 1;
                 self.notify(words);
@@ -947,9 +961,16 @@ impl Studio {
                 }
                 self.refresh_recent_songs();
             }
-            Reply::NotSaved(words) => {
+            Reply::NotSaved { song, file, words } => {
                 self.disk.saving -= 1;
                 self.notify(words);
+                if song == self.songs_opened {
+                    if file.path.is_none() {
+                        self.disk.clean = None;
+                    }
+                    self.disk.song = file;
+                    self.disk.autosave.touch(Instant::now());
+                }
             }
             Reply::Exporting(track) => {
                 if let Some(exporting) = &mut self.disk.exporting {
@@ -1145,6 +1166,7 @@ impl Studio {
             path,
             unsaved,
             seen,
+            unsaid,
             song,
         } = recovery;
         let own = Seen::of(song.as_bytes());
@@ -1153,6 +1175,7 @@ impl Studio {
         if self.session.view().revision == before {
             return false;
         }
+        unsaid.into_iter().for_each(|words| self.notify(words));
         let was_saved = path.is_some();
         let file = path.and_then(|path| self.file_since(path, seen, own, unsaved));
         // Without its file, this is the only place that has the song.
@@ -1273,6 +1296,7 @@ impl Studio {
             path: self.disk.song.path.clone().filter(|p| p.to_str().is_some()),
             unsaved: self.has_unsaved_changes(),
             seen: self.disk.song.seen,
+            unsaid: self.disk.unsaid.clone(),
             song: self.session.to_json(),
         };
         if let Some(bytes) = recovery.to_bytes() {
@@ -1312,6 +1336,7 @@ impl Disk {
             song: SongFile::default(),
             clean: None,
             saving: 0,
+            unsaid: Vec::new(),
             recent: Vec::new(),
             settings_on_disk: settings.clone(),
             settings_writable,
@@ -1607,6 +1632,88 @@ mod tests {
         assert_eq!(b.songs(), ["Mine.roadie.json"]);
         assert!(b.text("Mine").contains("\"tempo\":91"));
         assert_eq!(all_notices(b.studio()), ["Saved \"Mine\"."]);
+    }
+
+    /// A place where nothing can be saved, as on a full disk: there is a file where its folder should be.
+    fn blocked(b: &Bench) -> PathBuf {
+        let in_the_way = b.folder.join("full");
+        std::fs::write(&in_the_way, "").unwrap();
+        in_the_way.join("Live.roadie.json")
+    }
+
+    /// With "Save as" the player wants to keep the version from before as well.
+    #[test]
+    fn a_failed_save_as_does_not_cost_the_version_from_before() {
+        for next in ["save", "save at once", "restart and save"] {
+            let mut b = Bench::new(&format!("save-as-fails-{next}"));
+            let before = save_mine(&mut b);
+            b.studio().dispatch(Action::SetTempo { bpm: 91.0 });
+            let chosen = blocked(&b);
+            b.studio().hear_from_clerk(Reply::SaveTo(chosen));
+            if next != "save at once" {
+                b.until("a notice", |s| !s.notices.is_empty());
+                let said = all_notices(b.studio());
+                assert!(said[0].starts_with("Could not save \"Live"), "{said:?}");
+                assert!(b.studio().has_unsaved_changes());
+            }
+            if next == "restart and save" {
+                b.restart();
+            }
+            b.studio().save();
+            b.until("the save", |s| !s.has_unsaved_changes());
+            let both = ["Live.roadie.json", "Mine.roadie.json"];
+            assert_eq!(b.songs(), both, "{next}");
+            assert_eq!(b.text("Mine"), before, "{next}");
+            assert!(b.text("Live").contains("\"tempo\":91"));
+        }
+    }
+
+    /// Then there is no other version to keep, and the song needs no second file.
+    #[test]
+    fn a_failed_save_as_into_its_own_file_leaves_the_song_there() {
+        let mut b = Bench::new("save-as-own-fails");
+        save_mine(&mut b);
+        let own = b.song("Mine");
+        std::fs::remove_file(&own).unwrap();
+        std::fs::create_dir(&own).unwrap();
+        b.studio().dispatch(Action::SetTempo { bpm: 91.0 });
+        b.studio().hear_from_clerk(Reply::SaveTo(own.clone()));
+        b.until("a notice", |s| !s.notices.is_empty());
+        assert!(all_notices(b.studio())[0].starts_with("Could not save"));
+        std::fs::remove_dir(&own).unwrap();
+        b.studio().save();
+        b.until("the save", |s| !s.has_unsaved_changes());
+        assert_eq!(b.songs(), ["Mine.roadie.json"]);
+    }
+
+    /// The window is gone before the clerk has answered. When that is news, the next start tells it, once.
+    #[test]
+    fn what_became_of_a_save_on_the_way_out_is_said_at_the_next_start() {
+        let mut b = Bench::new("said-later");
+        save_mine(&mut b);
+        change_elsewhere(&b);
+        b.studio().dispatch(Action::SetTempo { bpm: 91.0 });
+        b.studio().save();
+        b.restart();
+        let mine = b.song("Mine 2");
+        assert_eq!(b.studio().song_path(), Some(&*mine));
+        let said = all_notices(b.studio());
+        assert!(
+            said.len() == 1 && said[0].contains("saved as \"Mine 2\""),
+            "{said:?}"
+        );
+        b.restart();
+        assert_eq!(all_notices(b.studio()), [""; 0]);
+
+        let chosen = blocked(&b);
+        b.studio().hear_from_clerk(Reply::SaveTo(chosen));
+        b.restart();
+        let said = all_notices(b.studio());
+        assert!(
+            said.len() == 1 && said[0].starts_with("Could not save \"Live"),
+            "{said:?}"
+        );
+        assert!(b.studio().has_unsaved_changes());
     }
 
     /// The save is not done yet when the window closes, and the recovery file still has to be right.
@@ -2081,6 +2188,7 @@ mod tests {
             path: None,
             unsaved: true,
             seen: None,
+            unsaid: Vec::new(),
             song,
         }
     }
