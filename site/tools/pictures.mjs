@@ -83,12 +83,14 @@ function hands(page) {
 
 /** A song as if somebody had played it: chords and a lead by the guitar over the Slow soul template. */
 const song = (app) =>
-  app.page.run(() => {
+  app.page.run(async () => {
+    // Wait for the template before adding notes to its tracks.
+    if (!(await window.studio.replaceSong({ type: 'newProject', template: 'slowSoul' }))) throw new Error('Could not open the Slow soul template');
+    // Place each note on the string used in the guide.
     const act = (action) => window.studio.dispatch(action);
     const tracks = () => window.studio.view.project.tracks;
     const BEAT = 960;
     const OPEN = [64, 59, 55, 50, 45, 40];
-    act({ type: 'newProject', template: 'slowSoul' });
     act({ type: 'renameProject', name: 'Late evening' });
     const take = (track, start, bars, notes) => {
       act({ type: 'addRegion', track, start: start * 4 * BEAT, len: bars * 4 * BEAT });
@@ -171,9 +173,10 @@ export const PICTURES = {
   },
   sections: {
     async show(app) {
-      await app.page.run(() => {
+      await app.page.run(async () => {
+        // Renaming the previous project would cancel the pending song change.
         const wish = 'A full slow soul song in D minor with drums, bass, keys, strings and a lead';
-        window.studio.create(window.studio.understand(wish).brief);
+        if (!(await window.studio.create(window.studio.understand(wish).brief))) throw new Error('Could not create the song for the sections picture');
         window.studio.dispatch({ type: 'renameProject', name: 'Late evening' });
       });
       await app.wait(1500);

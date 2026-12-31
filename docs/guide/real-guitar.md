@@ -36,7 +36,7 @@ Once dialled in, [keep the sound](play-and-change-sounds.md#keep-a-sound) to sto
 
 - **Listen to your guitar** resets to **off every time Roadie launches**, so opening a downloaded song file can never activate an audio input silently.
 - Roadie opens the input device only while the switch is on *and* the armed track uses **Your guitar**. Your operating system's microphone indicator appears for that exact span.
-- Incoming audio is processed in real time and discarded immediately — never written to disk and never transmitted in a live session.
+- Incoming audio is processed in real time and never transmitted in a live session. Roadie does not keep it, with one exception: if you record a [video clip](play-and-change-sounds.md#share-a-video-or-gif) while you hear your guitar through Roadie, your guitar is in the clip. Once you choose where to save the clip, its sound is written to a temporary file, which is removed after encoding, and to the clip itself.
 
 Because Roadie records MIDI notes rather than audio waveforms, live guitar input is for jamming and monitoring over your tracks: it is not recorded onto the timeline or rendered into WAV exports, and it mutes automatically while the tuner is open.
 

@@ -3,6 +3,10 @@ import type { StationRole } from "./StationRole";
 
 export type StationSound = { 
 /**
+ * A song-specific variation of the factory preset. Use this id for playback and footswitches.
+ */
+tone?: string,
+/**
  * [`Patch::id`].
  */
 preset: string, role: StationRole, 

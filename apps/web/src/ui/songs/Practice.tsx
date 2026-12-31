@@ -48,13 +48,13 @@ export function Practice({ onOpened }: { onOpened: () => void }) {
       if (!controller.signal.aborted) setBusy(false);
     }
   };
-  const apply = () => {
+  // Keep the score available when a pending take stops the switch.
+  const apply = async () => {
     if (!score || studio.jam || studio.status.state !== 'stopped' || studio.view.tuner) return;
     try {
       const project = scoreProject(score, studio.catalog.patches, selected);
-      const revision = studio.view.revision;
-      studio.dispatch({ type: 'loadProject', json: JSON.stringify(project) });
-      if (studio.view.revision === revision) throw new Error(studio.view.notice || 'Could not open the score.');
+      const opened = await studio.replaceSong({ type: 'loadProject', json: JSON.stringify(project) });
+      if (!opened) throw new Error(studio.view.notice || 'Could not open the score.');
       setScore(null);
       setSelection({ view: 'arrange' });
       onOpened();

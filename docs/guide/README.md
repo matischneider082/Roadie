@@ -20,7 +20,7 @@ Roadie is a music workstation for MIDI keyboards, MIDI guitars and MPE controlle
 
 ## Find a sound
 
-- [Song tones, pedalboard and showroom](song-tones.md): 398 song tones, mix-and-match amps, cabs and mics, the 3D showroom, and Profile Studio
+- [Song tones, pedalboard and showroom](song-tones.md): 1,011 parts across 398 songs, mix-and-match amps, cabs and mics, the 3D showroom, and Profile Studio
 - [Roadie Radio](play-along.md): sounds and a part to play for each of the 23 stations
 - [Roadie and Sound design](ask-for-a-sound.md) for local help, backing, mix controls and optional sound design
 - [Rearrange the workspace](play-and-change-sounds.md#move-panels-and-reset-the-layout) or [share a clip](play-and-change-sounds.md#share-a-video-or-gif)

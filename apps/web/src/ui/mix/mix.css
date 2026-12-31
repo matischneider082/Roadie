@@ -95,17 +95,33 @@
   bottom: calc(var(--db) * 100%);
   color: var(--quiet);
   font: 500 15px/16px var(--hand);
+  font-variant-numeric: tabular-nums;
   translate: 0 50%;
 }
 
 /* ---------------------------------------------------------------- a strip */
+/* Channel strip bay with hairline division, armed elevation, and dedicated Main master bus surface. */
 .strip {
   position: relative;
   flex: none;
   width: var(--strip, 200px);
+  box-shadow: inset -1px 0 0 color-mix(in srgb, var(--hair) 40%, transparent);
+}
+.strip[data-armed] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--lamp) 6%, var(--touch)) 0%,
+    color-mix(in srgb, var(--touch) 14%, transparent) 100%
+  );
 }
 .strip.main {
   width: 110px;
+  background:
+    radial-gradient(95% 42% at 50% 0%, color-mix(in srgb, var(--ai-signal) 8%, transparent), transparent 72%),
+    var(--bay-surface);
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--bay-border) 82%, transparent),
+    var(--bay-sheen);
 }
 .strip[data-armed]::before {
   position: absolute;
@@ -140,6 +156,16 @@
 button.strip-name:active {
   background: var(--touch);
   transition-duration: 0s;
+}
+@media (hover: hover) {
+  button.strip-name:hover {
+    background: color-mix(in srgb, var(--touch) 44%, transparent);
+  }
+}
+/* Visible keyboard focus across mixer strip headers, faders, knobs and switches. */
+.mix :is(button.strip-name, .fader, .knob, .strip-switches .button):focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: -2px;
 }
 .strip.main .strip-name {
   cursor: default;
@@ -212,6 +238,32 @@ button.strip-name:active {
 }
 .strip-level .fader {
   width: 56px;
+}
+/* Recessed console fader slot matching Play's macro control bay. */
+.strip-level .fader.vertical::after {
+  position: absolute;
+  z-index: 0;
+  top: var(--end);
+  bottom: var(--end);
+  left: calc(50% - 3px);
+  width: 6px;
+  border-radius: 3px;
+  background: var(--chassis-well);
+  box-shadow: var(--chassis-recess);
+  pointer-events: none;
+  content: '';
+}
+.strip-level .fader > * {
+  z-index: 1;
+}
+.strip-level .fader .value-bubble {
+  z-index: var(--layer-popover);
+}
+.strip-level .fader:not([data-off]) .fader-handle {
+  background: linear-gradient(180deg, var(--ivory) 0%, var(--choice) 100%);
+  box-shadow:
+    0 2px 6px color-mix(in srgb, var(--chassis-well) 74%, transparent),
+    inset 0 1px 0 var(--ivory);
 }
 .strip-level .meter {
   position: absolute;

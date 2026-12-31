@@ -2,6 +2,7 @@
 
 ## 2026-12-31
 
+- Aligned the developer guide with the [MCP tools and card resources](architecture/ai-and-mcp.md) and clarified which [viewport checks](domains/interface-and-layout.md) the browser uses.
 - Added what a section says before it moves the rest of the song, and how the foot of Arrange keeps the focus, to [Interface Rules and Workspace Layout](domains/interface-and-layout.md).
 
 ## 2026-12-30
@@ -12,9 +13,18 @@
 - Added group edits, sections and the places a new field of a song needs to [Crate Graph and Core Architecture](architecture/crate-graph.md), and what guests may not do with them to [Live Sessions and Companion Controllers](domains/live-sessions.md).
 - Added copy and paste, the row of sections and where the browser gets both from to [Interface Rules and Workspace Layout](domains/interface-and-layout.md).
 - Documented how both apps keep [a song the core does not open](architecture/crate-graph.md#a-song-the-core-does-not-open) from being saved over.
+- Extended [dependency and licence checks](workflows/privacy-and-release.md) to the Windows and Linux ARM64 packaging targets.
+- Added [song switching checks](workflows/verification-and-ci.md) for failed first saves, edits during a write and recording before the first note.
+- Kept [public player links on the studio origin](workflows/privacy-and-release.md) and documented how to retain browser songs during migration.
+- Covered conflicting saves in two tabs and failed crash recovery in the [browser checks](workflows/verification-and-ci.md).
+- Added the [saved-song compatibility gate](workflows/verification-and-ci.md) for player upgrades, redirects and rollbacks.
+- Documented [browser docking](domains/interface-and-layout.md), [website and WASM checks](workflows/verification-and-ci.md) and [separate documentation and player releases](workflows/privacy-and-release.md).
+- Documented [private import links and live frame validation](architecture/ai-and-mcp.md) and the [Linux project and loopback checks](workflows/verification-and-ci.md).
+- Noted in [Audio and MIDI Pipeline](architecture/audio-and-midi.md) that a desktop video clip saves live guitar input to disk as part of the output mix.
 
 ## 2026-12-27
 
+- Documented `roadie-tones`, `rh_ai::arrange`, `services/tones`, `LivePlayer` practice mutual exclusion, `song-*` tone variations (`rh_sound`), `.agents/skills` CI checks, and `dependency-review.yml` Python licences across [AI Sound Design and MCP Integration](architecture/ai-and-mcp.md), [Crate Graph and Core Architecture](architecture/crate-graph.md), [Presets, Encyclopedia, and Derivations](domains/presets-and-derivations.md), [Verification and CI Playbook](workflows/verification-and-ci.md), and [Privacy, Licensing, and Release Policy](workflows/privacy-and-release.md).
 - Replaced the disputed live kit source with FreePats MuldjordKit and documented its [drum mapping](domains/presets-and-derivations.md).
 
 - Added [published pack checks](workflows/verification-and-ci.md) and documented [the DRSKit hold, Pages credits and desktop release requirements](workflows/privacy-and-release.md).

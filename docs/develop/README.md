@@ -17,6 +17,7 @@ Roadie is one core in Rust with two apps around it: a desktop app and a browser 
 - [Add an instrument](add-an-instrument.md): one Rust file
 - [Make an instrument pack](make-an-instrument-pack.md): from recordings to something you can play
 - [Songs, stations and drummers](songs-stations-and-drummers.md): lists you can add to
+- [Studio recordings and Roadie song tones](song-recording-notes.md): session accounts and playing tests behind the song variations
 
 ## Know the rules
 

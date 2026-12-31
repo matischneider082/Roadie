@@ -57,7 +57,11 @@ function fetchAsset(options: {
     fetch: async () => options.network ?? Response.error(),
     caches: {
       open: async () => ({ match: async () => options.hit }),
-      match: async () => options.legacyHit,
+      keys: async () => ['roadie-previous', 'roadie-test', 'other-app'],
+      match: async (_request: unknown, { cacheName }: { cacheName: string }) => {
+        expect(cacheName).toBe('roadie-previous');
+        return options.legacyHit;
+      },
     },
     URL, Response, Headers,
   });
@@ -84,6 +88,13 @@ test.each(['worker', 'audioworklet', 'script', 'empty'])('isolates %s cache hits
     expect(response!.headers.get('Cross-Origin-Embedder-Policy')).toBe('require-corp');
     expect(response!.headers.get('Cross-Origin-Resource-Policy')).toBe('same-origin');
     expect(response!.headers.has('Cross-Origin-Opener-Policy')).toBe(false);
+  }
+});
+
+// Keep account responses out of both worklet isolation and the offline navigation fallback.
+test.each(['/room', '/room/options', '/api', '/api/studio', '/oauth2/callback?code=test'])('leaves %s to the host', (path) => {
+  for (const mode of ['navigate', 'same-origin']) {
+    expect(fetchAsset({ request: { mode, url: 'https://roadie.example' + path } })).toBeUndefined();
   }
 });
 

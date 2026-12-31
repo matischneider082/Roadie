@@ -166,10 +166,6 @@ export class PretendHost {
     });
   }
 
-  tellPlayers(): void {
-    this.say({ type: 'players', players: [this.host, this.me], settings: { rights: 'play', everyoneTransport: false, timing: 'auto' } });
-  }
-
   /** The host's session does something, and everybody hears about it. */
   do(action: Action, by = 1): void {
     const before = this.project;

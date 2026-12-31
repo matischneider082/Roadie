@@ -31,7 +31,7 @@ export default defineConfig({
   base: './',
   plugins: [react(), astryxStyles('src/main.tsx'), freeWhileDeveloping, instruments(packs), offline({ 'roadie.wasm': `roadie.wasm?v=${version}` })],
   define: { __CORE_VERSION__: JSON.stringify(version) },
-  // The fonts live in assets/fonts, shared with the desktop app.
+  // The website and player share compressed fonts under site/assets/fonts.
   server: { port: 5199, strictPort: true, headers, fs: { allow: [repository] } },
   preview: { port: 5199, strictPort: true, headers },
   // Worklets load as modules.
@@ -41,8 +41,8 @@ export default defineConfig({
     environment: 'node',
     projects: [
       { extends: true, test: { name: 'core', include: ['test/**/*.test.ts'] } },
-      // In a real browser, so not part of `npm test`.
-      { extends: true, test: { name: 'look', include: ['test/look/*.look.ts'] } },
+      // Each browser suite starts its own server on the same loopback port.
+      { extends: true, test: { name: 'look', include: ['test/look/*.look.ts'], fileParallelism: false } },
       // In several of them at once, with the desktop app as their host.
       { extends: true, test: { name: 'guests', include: ['test/guests/*.guests.ts'], testTimeout: 45_000 } },
     ],

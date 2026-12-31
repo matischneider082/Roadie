@@ -121,6 +121,8 @@ export const roadieTheme = defineTheme({
     // On, and nothing else.
     '--roadie-lamp': palette.lamp,
     '--roadie-halo': palette.halo,
+    // Separate the session invitation from the warm player button on slate.
+    '--roadie-session': '#94dfcd',
     // Recording, and nothing else.
     '--roadie-record': palette.record,
     // As guitarists count: 1 is the high e, 6 the low E. Strings and what they played, and nothing else.

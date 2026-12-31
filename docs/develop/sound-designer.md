@@ -35,15 +35,16 @@ The desktop app stores API keys in the operating system's credential store; on L
 - An AI client can undo only its own most recent change, and only if the player has made no edits since.
 - Mutating calls are refused while a recording is in progress.
 
-### The 26 MCP tools
+### The 27 MCP tools
 
-Defined in [`crates/rh-ai/src/tools.rs`](../../crates/rh-ai/src/tools.rs) (21 studio, retrieval, profile, sound and transport tools) and [`crates/rh-ai/src/tools/notes.rs`](../../crates/rh-ai/src/tools/notes.rs) (5 note and track tools):
+[`tools.rs`](../../crates/rh-ai/src/tools.rs) defines 22 tools for the studio, gear, profiles, sounds and transport. [`tools/notes.rs`](../../crates/rh-ai/src/tools/notes.rs) defines five more for notes and tracks.
 
 | Tool | What it does |
 |---|---|
 | `get_studio` | Read tracks, note counts, armed track, current `Patch`, tempo, transport state and connected MIDI controller |
 | `list_sounds` | List factory presets and the player's saved sounds ("My sounds"), filtered by `category` or `search` |
 | `list_instruments` | List recorded `.rhpack` instruments available to `sampled` voices |
+| `show_gear_card` | Show an interactive amp, pedal or rig card in an app that supports MCP Apps |
 | `search_gear` | Search `encyclopedia.json` (instruments, amps, cabs, mics, pedals), locked factory derivations and "My sounds" by `kind`, `family`, `tag`, `id`, free-text `query` or acoustic bounds (`minWarmth`, `maxBrightnessHz`, `minSustain`) |
 | `get_sound_profile` | Return the `roadie-derivation/v1` profile (config, SHA-256 hashes, `Heard` metrics and `0..=100` stats) for a track or `soundId` |
 | `import_sound_profile` | Verify hashes and bounds, sanitise, level, check metric drift and save a `roadie-derivation/v1` profile or `.rhsound.json` object (up to 512 KB) into "My sounds", optionally equipping it on a track |
@@ -80,9 +81,9 @@ Defined in [`crates/rh-ai/src/tools.rs`](../../crates/rh-ai/src/tools.rs) (21 st
 - Replies cap at 32 bars and 400 notes per call (repeated bars are referenced rather than duplicated); write calls cap at 500 note edits or 1,000 new notes.
 - Guests and companion controllers in a live session cannot dispatch these actions: [`crates/rh-jam/src/rights.rs`](../../crates/rh-jam/src/rights.rs) classifies them as `Touches::Host`.
 
-### The 8 MCP resources
+### The 11 MCP resources
 
-[`apps/native/src/host/agent/rpc.rs`](../../apps/native/src/host/agent/rpc.rs) publishes eight static JSON resources (`mimeType: "application/json"`) via `resources/list` and `resources/read`, served directly from embedded data without waking the UI thread:
+[`roadie-mcp`](../../apps/native/src/host/agent/rpc.rs) serves eight JSON resources and three [interactive HTML cards](../../crates/rh-ai/src/cards.rs) from embedded data without waking the UI thread. Use `resources/list` to find them and `resources/read` to fetch one.
 
 | Resource URI | Contents |
 |---|---|
@@ -94,6 +95,9 @@ Defined in [`crates/rh-ai/src/tools.rs`](../../crates/rh-ai/src/tools.rs) (21 st
 | `roadie://encyclopedia/fx` | Sourced dirt, compressor, echo, space and motion pedal entries |
 | `roadie://lock` | Content-addressed `roadie-derivation/v1` preset lockfile (`crates/rh-dsp/presets/lock.json`) covering 100% of factory sounds |
 | `roadie://profiles/schema` | JSON schema, RFC 8785 canonical hash rules, `Heard` metric definitions and `0..=100` stat formulas for `roadie-derivation/v1` |
+| `ui://roadie/amp-card` | Amp controls, cabinet and microphone |
+| `ui://roadie/pedal-card` | Pedal controls and bypass switch |
+| `ui://roadie/rig-card` | Full pedalboard and six macro controls |
 
 ### Add a tool
 

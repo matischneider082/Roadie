@@ -10,7 +10,7 @@
 
 use crate::{
     audio::Audio,
-    db, gain,
+    gain,
     held::{self, Voice},
     looping, mix,
     neighbours::{self, Note},
@@ -846,16 +846,4 @@ pub fn render(sound: &mut TrackSound, secs: f32) -> (Vec<f32>, Vec<f32>) {
         r.extend(b);
     }
     (l, r)
-}
-
-/// For messages: a level relative to full scale.
-pub fn level_of(zone: &Zone) -> f32 {
-    db(zone
-        .frames
-        .iter()
-        .map(|x| x.unsigned_abs())
-        .max()
-        .unwrap_or(0) as f32
-        / 32_768.0
-        * zone.gain)
 }

@@ -94,6 +94,7 @@ export class GuestStudio implements StudioShape {
   jam: Jam;
   readonly tuner: TunerHost;
   readonly ai: Ai;
+  readonly live = null;
 
   #module: WebAssembly.Module;
   /** Turns songs into commands, names chords, and knows this guest's guitar. Its own song is of no interest. */
@@ -586,7 +587,13 @@ export class GuestStudio implements StudioShape {
   understand(): null {
     return null;
   }
-  create(): boolean {
+  // Templates and imported scores may never replace a live session.
+  async replaceSong(): Promise<boolean> {
+    this.#notify(words.HOSTS_SONG);
+    return false;
+  }
+  // Guests cannot replace the host's song, including through the async Create control.
+  async create(): Promise<boolean> {
     this.#notify(words.HOSTS_SONG);
     return false;
   }
@@ -611,8 +618,10 @@ export class GuestStudio implements StudioShape {
     return Promise.reject(new Error(words.HOSTS_SONG));
   }
   cancelExport(): void {}
-  async openFile(_file: File): Promise<void> {
+  // Keep the guest outside the local library and leave the current view in place.
+  async openFile(_file: File): Promise<boolean> {
     this.#notify(words.NO_SONGS);
+    return false;
   }
   shareSounds(_ids: readonly string[] = []): void {
     this.#notify(words.NO_SONGS);
@@ -623,8 +632,10 @@ export class GuestStudio implements StudioShape {
   async listSaved(): Promise<SavedSong[]> {
     return [];
   }
-  async openSaved(_id: string): Promise<void> {
+  // Keep the guest outside the local library and leave the current view in place.
+  async openSaved(_id: string): Promise<boolean> {
     this.#notify(words.NO_SONGS);
+    return false;
   }
   async deleteSaved(_id: string): Promise<void> {
     this.#notify(words.NO_SONGS);

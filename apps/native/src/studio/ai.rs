@@ -352,6 +352,7 @@ impl Studio {
         self.disk.settings.ai.ideas()
     }
 
+    /// Keep the choice within the range accepted by the sound designer.
     pub fn set_ai_ideas(&mut self, ideas: u8) {
         self.disk.settings.ai.ideas = ideas.clamp(1, 3);
     }

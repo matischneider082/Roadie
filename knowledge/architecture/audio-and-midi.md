@@ -3,7 +3,7 @@ type: Architecture
 title: "Audio and MIDI Pipeline"
 description: "Real-time lock-free audio thread guarantees, MIDI/MPE handling, live input, tuner, practice timing and export of separate tracks."
 tags: [architecture, audio, midi, mpe, real-time, tuner]
-generated: { by: "claude-code/claude", at: "2026-12-30T22:07:12Z" }
+generated: { by: "antigravity/gemini-pro-orchestrator-neon", at: "2026-12-31T18:52:30Z" }
 sources:
   - { id: "judge", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-practice/src/judge.rs", title: "Practice timing and microphone attacks" }
   - { id: "practice-web", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/songPractice.ts", title: "Browser practice playback" }
@@ -19,6 +19,7 @@ sources:
   - { id: "record", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-session/src/record.rs", title: "Recording and Preview Notes" }
   - { id: "memory", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-session/src/memory.rs", title: "Capture Memory" }
   - { id: "feed", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/host/feed.rs", title: "Live Input Feed" }
+  - { id: "clip", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/studio/clip.rs", title: "Desktop Clip Recorder" }
   - { id: "tuner-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-tuner/src/lib.rs", title: "rh-tuner" }
   - { id: "offline", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-engine/src/offline.rs", title: "Bouncing the Mix and Single Tracks" }
   - { id: "tracks-test", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-engine/tests/tracks.rs", title: "Tracks Add Up to the Mix" }
@@ -84,7 +85,7 @@ Capture remembers the last 300 seconds of playing in `rh-session`, whether or no
 
 ## Live audio input (desktop only)
 
-A sound with `VoiceParams::Live` plays what arrives at an audio input. `Feed` keeps a small reserve, reads slightly faster or slower to follow the other device's clock, and fades around gaps[^feed]. The audio is not recorded, exported or sent to a live session[^fits-doc], and input is off at every launch (see [Interface Rules and Workspace Layout](../domains/interface-and-layout.md)).
+A sound with `VoiceParams::Live` plays what arrives at an audio input. `Feed` keeps a small reserve, reads slightly faster or slower to follow the other device's clock, and fades around gaps[^feed]. The audio is not recorded on a track, exported to WAV or sent to a live session[^fits-doc]. It reaches the disk in one case, a desktop video clip: `render_as_of` taps the output after live input is mixed in[^bridge], and the clip recorder writes that mix to a temporary file and then to the file the player chooses[^clip]. Input is off at every launch (see [Interface Rules and Workspace Layout](../domains/interface-and-layout.md)).
 
 ## Tuner
 
@@ -128,6 +129,7 @@ Prepare backing audio and charts off the audio thread. Native hands the callback
 [^record]: Recording and Preview Notes
 [^memory]: Capture Memory
 [^feed]: Live Input Feed
+[^clip]: Desktop Clip Recorder
 [^tuner-lib]: rh-tuner
 [^offline]: Bouncing the Mix and Single Tracks
 [^tracks-test]: Tracks Add Up to the Mix

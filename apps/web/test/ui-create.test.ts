@@ -24,7 +24,7 @@ describe('a song that was asked for', () => {
     const studio = await open();
     studio.dispatch({ type: 'renameProject', name: 'My own idea' });
     const before = studio.currentSong;
-    expect(studio.create(wish('Lo-fi for a rainy night at 78 bpm with trumpet'))).toBe(true);
+    expect(await studio.create(wish('Lo-fi for a rainy night at 78 bpm with trumpet'))).toBe(true);
     const { project } = studio.view;
     expect([project.name, project.tempo]).toEqual(['Lo-fi for a rainy night at 78 bpm with trumpet', 78]);
     expect(project.tracks.map(({ patch }) => patch.category).sort()).toEqual(['bass', 'drums', 'keys', 'leads', 'pads']);
@@ -50,14 +50,14 @@ describe('a song that was asked for', () => {
     await FakeContext.last.render(4);
     await vi.waitFor(() => expect(studio.view.recording).not.toBeNull());
     const { name } = studio.view.project;
-    expect(studio.create(wish('house'))).toBe(false);
+    expect(await studio.create(wish('house'))).toBe(false);
     expect(studio.view.project.name).toBe(name);
   });
 
   test('is only asked about when there is something to lose', async () => {
     const studio = await open();
     expect(losesWork(studio.view)).toBe(false);
-    studio.create(wish('house'));
+    await studio.create(wish('house'));
     expect(losesWork(studio.view)).toBe(false);
     studio.dispatch({ type: 'setTempo', bpm: 99 });
     expect(losesWork(studio.view)).toBe(true);
@@ -68,9 +68,9 @@ describe('a song that was asked for', () => {
     const first = wish('house');
     const second = nextTake(first);
     expect([second.name, nextTake(second).name]).toEqual(['House, take 2', 'House, take 3']);
-    studio.create(first);
+    await studio.create(first);
     const notes = JSON.stringify(studio.view.project.tracks.map(({ regions }) => regions.map((r) => r.notes)));
-    studio.create(second);
+    await studio.create(second);
     expect(JSON.stringify(studio.view.project.tracks.map(({ regions }) => regions.map((r) => r.notes)))).not.toBe(notes);
   });
 });
@@ -82,7 +82,7 @@ describe('the form', () => {
     fields.set(wish('house'));
     say('jazz');
     expect([description.get(), fields.get()]).toEqual(['jazz', null]);
-    studio.create(wish('house'));
+    await studio.create(wish('house'));
     const { project } = studio.view;
     expect(['drums', 'bass']).not.toContain(project.tracks.find(({ id }) => id === trackToPlay(project))!.patch.category);
   });

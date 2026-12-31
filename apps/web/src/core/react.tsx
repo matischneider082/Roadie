@@ -8,7 +8,6 @@
  *     const link = useLink();
  *     const tuner = useTuner();                         // open, source, microphone; not the needle
  *     const ai = useAi();                               // the sound designer; opens it when first used
- *     const piano = useInstrument('upright-piano');     // loading, ready, missing
  *     const exporting = useExporting();                 // null, or which track it makes now
  *     const jam = useJam();                             // null, unless a guest in somebody else's song
  *     useFrame((status, playhead) => { meter.current!.style.scale = `1 ${status.masterPeak[0]}`; });
@@ -21,7 +20,7 @@ import { createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useSyn
 import { isIn, type Jam } from './jam';
 import type { EngineStatus, SessionView } from './model';
 import { memoizeSelector, shallowEqual } from './select';
-import type { AiState, AudioState, Exporting, InstrumentState, MidiLink, Studio, TunerState } from './studio';
+import type { AiState, AudioState, Exporting, MidiLink, Studio, TunerState } from './studio';
 
 const StudioContext = createContext<Studio | null>(null);
 
@@ -51,6 +50,11 @@ export function useStudio(): Studio {
   return studio;
 }
 
+/** Optional studio access for components that also render standalone in tests. */
+export function useOptionalStudio(): Studio | null {
+  return use(StudioContext);
+}
+
 /**
  * Part of the song or session state. Redraws when the selected value changes; objects and arrays
  * built by the selector are compared one level deep, so `(v) => ({ a: v.x, b: v.y })` is fine.
@@ -70,6 +74,12 @@ export function useView<T>(
 export function useAudio(): AudioState {
   const studio = useStudio();
   return useSyncExternalStore(studio.subscribe, () => studio.audio);
+}
+
+/** Subscribe to the current tab's live MCP connection state for status badges and controls. */
+export function useLivePlayer() {
+  const studio = useStudio();
+  return useSyncExternalStore(studio.subscribe, () => studio.live?.state ?? null);
 }
 
 export function useLink(): MidiLink {
@@ -101,12 +111,6 @@ export function useAi(): AiState {
     ai.open().catch((error: unknown) => console.error('The sound designer did not start', error));
   }, [ai]);
   return useSyncExternalStore(ai.subscribe, () => ai.state);
-}
-
-/** How far a recorded instrument is; undefined when no sound has needed it yet. */
-export function useInstrument(id: string): InstrumentState | undefined {
-  const studio = useStudio();
-  return useSyncExternalStore(studio.subscribe, () => studio.instruments.get(id));
 }
 
 /** Draws one frame. `playhead` is the smoothed song position in ticks, `now` is in milliseconds. */

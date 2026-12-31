@@ -18,7 +18,7 @@ const MIME: Record<string, string> = {
   '.webmanifest': 'application/manifest+json',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
-  '.ttf': 'font/ttf',
+  '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };
 
@@ -27,6 +27,16 @@ const SAMPLE_MIDI = Buffer.from([
   77, 84, 104, 100, 0, 0, 0, 6, 0, 0, 0, 1, 1, 224,
   77, 84, 114, 107, 0, 0, 0, 13, 0, 144, 64, 90, 131, 96, 128, 64, 0, 0, 255, 47, 0,
 ]);
+
+// Import a named part to distinguish a successful notation load from the preceding MIDI preview.
+const SAMPLE_XML = Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1">
+  <part-list><score-part id="P1"><part-name>Evening keys</part-name></score-part></part-list>
+  <part id="P1"><measure number="1">
+    <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+    <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
+  </measure></part>
+</score-partwise>`);
 
 // Minimal valid single-page PDF document for pdf.worker.min verification.
 const SAMPLE_PDF = buildMinimalPdf();
@@ -160,6 +170,10 @@ for (const kind of browsers) {
       const scoreInput = page.locator('input[aria-label="Local score file"]');
       await scoreInput.setInputFiles({ name: 'test.mid', mimeType: 'audio/midi', buffer: SAMPLE_MIDI });
       await page.getByRole('button', { name: /Open 1 selected parts in Arrange/i }).waitFor();
+
+      // The notation parser is loaded on demand by the same isolated worker.
+      await scoreInput.setInputFiles({ name: 'test.musicxml', mimeType: 'application/xml', buffer: SAMPLE_XML });
+      await page.locator('.practice-part').getByText(/Evening\skeys/).waitFor();
 
       // Import PDF via pdf.worker.min.mjs (verifies worker load without falling back to fake worker).
       await scoreInput.setInputFiles({ name: 'test.pdf', mimeType: 'application/pdf', buffer: SAMPLE_PDF });

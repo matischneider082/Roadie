@@ -1,21 +1,41 @@
 # Let an AI app do it
 
-If you already use **Claude Code**, **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code**, they can connect directly to the Roadie desktop app over the Model Context Protocol (`roadie-mcp`). Ask in your own chat — "make my lead smokier", "match a warm ribbon-miked tweed combo", "add a slow shuffle drummer", or "put bar 3 on time" — using your existing app sign-in and no separate API key.
+Ask your AI app to make a sound warmer, add a bass part from a tab or play the song.
+Choose the connection for the player you are using.
 
-This works with the desktop app only, because local desktop programs cannot attach directly to a browser tab.
+## Control the open web song
 
-## Set it up
+This needs a self-hosted Roadie MCP server. The public [browser player](get-roadie.md#in-the-browser) has no live MCP connection.
+1. Open the [self-hosted Roadie player](../../services/tones/README.md) at `/app/` and start sound.
+   Connect your AI app to the same server’s `/mcp` endpoint using its private bearer token.
+   Keep the token in the AI app’s connection settings.
+2. Open the song you want, click its name and choose **Enable live MCP**. The song button
+   shows **MCP live** and a six-character code.
+3. Tell the AI app the code. Try “On my live tab, turn the guitar tone down to 35,
+   pan it 15 left, then play it.” You see the edits in the player and hear playback there.
+4. Use **Undo** in the player to revert a change. Choose **Song → Disconnect MCP** to end
+   access. Switching songs, reloading or losing the connection also ends access.
+
+Anyone with the server token can inspect this song and edit it while connected.
+Edits autosave in this browser. The AI app can read requested tracks and notes, change
+sounds, mix and tempo, add tracks, select the instrument and start or stop playback.
+Recording stays under your control. Remote changes pause while you record.
+See the [live tools and examples](../../services/tones/workflows.md#control-an-open-web-song).
+
+## Connect the desktop app
+
+Connect your AI app to the Roadie desktop app over the Model Context Protocol (`roadie-mcp`). Ask in your own chat — "make my lead smokier", "match a warm ribbon-miked tweed combo", "add a slow shuffle drummer", or "put bar 3 on time" — using your existing app sign-in and no separate API key. This local desktop connection works with the desktop app only, because local desktop programs cannot attach directly to a standalone browser tab.
 
 1. Tap **Roadie**, then **Sound design**, then open the list of services and choose **Connect an AI app**.
 2. Switch on **Let AI apps change my sounds and notes** (off by default).
-3. Select **Claude Code**, **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code**, and follow the setup steps shown. **Copy** puts the exact configuration snippet on your clipboard.
+3. For **Claude Code** or **Codex (ChatGPT)**, copy the command shown and run it in a terminal. For **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code**, follow the steps to update the settings file.
 4. Restart your AI app and ask it to inspect or change your studio.
 
-We have tested **Claude Code** end to end; configuration snippets for the other four clients follow their published MCP documentation. If any client fails to connect, [let us know](https://github.com/matischneider082/Roadie/issues).
+The command `roadie --connect-mcp all` updates settings files only where the configuration folder already exists. Claude Code and Codex still need their individual commands. We have tested Claude Code end to end. If any client fails to connect, [let us know](https://github.com/matischneider082/Roadie/issues).
 
 The connection page shows which client is active and its latest action, and Roadie displays an on-screen notice whenever an AI app changes a sound, track or note.
 
-## What an AI app can do
+## What an AI app can do on the desktop
 
 `roadie-mcp` publishes **27 local tools** and **11 resources**, 8 of them read-only `roadie://` data and 3 interactive cards:
 
@@ -45,12 +65,12 @@ Record a phrase on your MIDI keyboard or guitar first, then ask in plain languag
 
 Note-editing tools have been tested with synthetic test recordings and a live MIDI guitar take.
 
-## What it cannot do
+## What the desktop connection blocks
 
-- Access arbitrary files on your computer, unopened songs or stored API keys.
-- Undo edits that you performed yourself in the Roadie UI.
-- Modify notes, tracks, tempo or drummers while recording is active (live tone adjustments remain allowed).
-- Connect over the network from another machine or another OS user account.
+- Reading arbitrary files on your computer, unopened songs or stored API keys.
+- Undoing edits that you performed yourself in the Roadie UI.
+- Modifying notes, tracks, tempo or drummers while recording is active (live tone adjustments remain allowed).
+- Connecting over the network from another machine or another OS user account.
 
 Every AI change can be reversed with **Undo**. If Roadie is closed when a configured AI client invokes `roadie-mcp`, Roadie launches automatically. Switch **Let AI apps change my sounds and notes** off whenever you want to close access.
 

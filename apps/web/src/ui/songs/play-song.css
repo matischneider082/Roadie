@@ -313,11 +313,42 @@
 .stage-timeline-actions {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-content: center;
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: safe center;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  overflow: auto;
+  padding: 6px;
   text-align: center;
-  background: color-mix(in srgb, var(--low) 85%, transparent);
+  background: var(--low);
+}
+
+/* Let an input error wrap above the actions without pushing them over the instrument. */
+.stage-timeline-actions .problem {
+  flex-basis: 100%;
+}
+
+/* Use a solid face for secondary actions so note lanes and captions cannot read as buttons. */
+.stage-player :is(.stage-toggle.deed, .stage-timeline-actions .button, .stage-turn-options .button) {
+  background: var(--anodized-hi);
+  box-shadow: var(--bay-sheen);
+}
+
+.stage-player :is(.stage-toggle.deed, .stage-timeline-actions .button, .stage-turn-options .button):enabled:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--ivory) 12%, var(--anodized-hi));
+}
+
+.stage-player :is(.stage-toggle.deed, .stage-timeline-actions .button, .stage-turn-options .button):active {
+  box-shadow: var(--chassis-recess);
+}
+
+/* Reserve the same width for Pause and Resume so the song title stays put. */
+.stage-run-header .stage-toggle.button {
+  width: 112px;
+  padding-inline: 10px;
+  border-radius: var(--radius);
 }
 
 .stage-count {
@@ -325,7 +356,7 @@
 }
 
 .stage-results {
-  gap: clamp(18px, 4dvh, 40px);
+  gap: 12px;
 }
 
 .stage-results-title {
@@ -338,6 +369,7 @@
   justify-items: center;
   text-align: center;
   gap: 2px;
+  margin-block: clamp(12px, 5dvh, 48px);
 }
 
 .stage-results-score strong {
@@ -355,12 +387,21 @@
 }
 
 .stage-results .stage-actions {
-  margin-block-start: auto;
-  padding-block: 0 36px;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 12px;
+  padding-block-end: 16px;
 }
 
 .stage-results .stage-actions > .button {
-  flex: 1;
+  flex: 1 1 0;
+  max-width: 176px;
+  min-height: 48px;
+  padding-inline: 14px;
+}
+
+.stage-results .stage-turn-options:empty {
+  display: none;
 }
 
 @media (width <= 799px) {
@@ -375,19 +416,23 @@
     grid-template-areas: "back name pause" ". options .";
   }
 
-  .stage-run-header .button:first-child { grid-area: back; }
+  .stage-run-header .button:first-child {
+    grid-area: back;
+    width: 48px;
+    justify-content: center;
+  }
   .stage-run-name { grid-area: name; }
   .stage-run-options { grid-area: options; }
   .stage-run-header .button:last-child { grid-area: pause; }
   .stage-run-artist,
-  .stage-run-header .stage-button-text {
+  .stage-run-header .button:first-child .stage-button-text {
     display: none;
   }
 
-  .stage-run-header .button:first-child,
-  .stage-run-header .button:last-child {
-    width: 48px;
-    justify-content: center;
+  .stage-run-header .stage-toggle.button {
+    width: 100px;
+    gap: 5px;
+    padding-inline: 6px;
   }
 
   .stage-run-status { gap: 11px; }
@@ -436,8 +481,21 @@
 }
 
 .stage-rhythm .button {
-  min-width: 160px;
+  width: clamp(180px, 55vw, 340px);
   min-height: 52px;
+  background: var(--lamp);
+  color: var(--chassis-well);
+  font: var(--type-view);
+}
+
+.stage-rhythm .button:enabled:active {
+  background: var(--ivory);
+  box-shadow: var(--chassis-recess);
+}
+
+.stage-rhythm .button:disabled {
+  background: var(--touch);
+  color: var(--quiet);
 }
 
 @media (width <= 799px) {
@@ -496,11 +554,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 20px;
-}
-
-@media (width <= 799px) {
-  .stage-pause-icon { margin-inline-end: 0; }
+  gap: 8px;
 }
 
 @media (width >= 640px) and (height <= 559px) {
@@ -519,7 +573,23 @@
 
   .stage-results .stage-page-header { grid-area: back; }
   .stage-results-title { grid-area: title; }
-  .stage-results-score { grid-area: score; }
+  .stage-results-score { grid-area: score; margin: 0; }
   .stage-turn-options { grid-area: retry; }
   .stage-results .stage-actions { grid-area: actions; padding-block: 0; }
+}
+
+/* Leave the beat pad on screen alongside a playable keyboard on short landscape phones. */
+@media (height <= 420px) and (width >= 480px) {
+  .stage-run:has(.stage-rhythm) {
+    grid-template-rows: 48px 4px 30px minmax(60px, 1fr) auto auto;
+    gap: 3px;
+  }
+  .stage-run:has(.stage-rhythm) .stage-run-header {
+    grid-template-areas: "back name pause";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .stage-run:has(.stage-rhythm) .stage-run-options { display: none; }
+  .stage-run:has(.stage-rhythm) .surface { --surface-h: clamp(96px, 100dvh - 224px, 152px); }
+  .stage-run:has(.stage-rhythm) .stage-rhythm { padding-bottom: 0; }
+  .stage-rhythm .button { min-height: 48px; }
 }

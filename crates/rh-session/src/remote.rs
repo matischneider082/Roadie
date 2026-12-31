@@ -90,7 +90,7 @@ impl SoundRow {
     const LONGEST: usize = 16;
 
     pub fn new(mut presets: Vec<String>) -> Self {
-        presets.retain(|id| rh_dsp::find_patch(id).is_some());
+        presets.retain(|id| crate::sounds::find(&[], id).is_some());
         presets.truncate(Self::LONGEST);
         Self { presets, last: 0 }
     }

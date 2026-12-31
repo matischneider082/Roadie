@@ -109,16 +109,23 @@ function isolateResource(response) {
   return changed ? new Response(response.body, { status: response.status, statusText: response.statusText, headers }) : response;
 }
 
+// An open tab can still need the previous build. Ignore caches owned by other apps.
+async function previous(request) {
+  const names = await caches.keys();
+  const cacheName = names.reverse().find((name) => name.startsWith('roadie-') && name !== CACHE);
+  return cacheName ? caches.match(request, { cacheName }) : undefined;
+}
+
 // Intercept same-origin GET requests and apply page or subresource isolation headers on serve.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
-  // The session room of a self-hosted studio shows players of others, which cannot load under COEP.
-  if (/^\\/room(\\/|$)/.test(new URL(request.url).pathname)) return;
+  // Leave private responses, sign-in redirects and room embeds entirely to the host.
+  if (/^\\/(?:room|api|oauth2)(\\/|$)/.test(new URL(request.url).pathname)) return;
   event.respondWith(
     request.mode === 'navigate'
       ? fetch(request, { cache: 'no-cache' }).catch(async () => (await cached('./')) ?? Response.error()).then(isolatePage)
-      : cached(request).then(async (hit) => hit ?? (await caches.match(request)) ?? fetch(request)).then(isolateResource),
+      : cached(request).then(async (hit) => hit ?? (await previous(request)) ?? fetch(request)).then(isolateResource),
   );
 });
 `;
