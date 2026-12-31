@@ -73,6 +73,11 @@ impl Songs {
         self.question = Some(Next::New(template));
     }
 
+    /// Open a song that was chosen outside the app, after asking when that would lose something.
+    pub fn ask_to_open(&mut self, path: PathBuf) {
+        self.question = Some(Next::Open(path));
+    }
+
     /// Whether to turn to the page about the sounds now.
     pub fn wants_credits(&mut self) -> bool {
         std::mem::take(&mut self.wants_credits)
@@ -101,7 +106,7 @@ impl Songs {
         }
         if let Some(next) = self.question.clone() {
             close |= self.ask(ctx, studio, next);
-        } else if !self.later && !open {
+        } else if !self.later && !open && self.after_saving.is_none() {
             self.ask_about_held_back(ctx, studio);
         }
         close

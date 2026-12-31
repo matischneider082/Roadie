@@ -67,6 +67,31 @@ impl Stage {
         self.studio.as_mut().unwrap()
     }
 
+    /// Close the program properly, and start it again after `meanwhile`. No picture has been drawn yet.
+    pub fn restart(&mut self, meanwhile: impl FnOnce(&Places)) {
+        let places = Places::under(&self.folder);
+        self.studio = None;
+        meanwhile(&places);
+        let (mut studio, end) = Studio::detached(self.ctx.clone(), places);
+        self.rig = Rig::new(self.rig.id);
+        studio.attach(self.rig.id);
+        (self.studio, self.end) = (Some(studio), end);
+        self.ui = Ui::new();
+    }
+
+    /// Draw until this is so, however long the disk takes.
+    #[track_caller]
+    pub fn until(&mut self, what: &str, done: impl Fn(&Studio) -> bool) {
+        for _ in 0..2000 {
+            if done(self.studio()) {
+                return self.rest(3);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(4));
+            self.rest(1);
+        }
+        panic!("waited too long for {what}");
+    }
+
     pub fn frame(&mut self, events: Vec<Event>) {
         let studio = self.studio.as_mut().unwrap();
         for _ in 0..6 {
@@ -778,6 +803,124 @@ fn saving_first_keeps_the_old_song_on_disk() {
     }
     assert_eq!(s.studio().view().project.tracks.len(), 4);
     assert!(s.folder.join("songs").join("Keep me.roadie.json").exists());
+}
+
+/// A song in the songs folder, as another computer or a friend would put it there.
+fn put_song(songs: &std::path::Path, title: &str) -> PathBuf {
+    let mut session = rh_session::Session::new();
+    let name = title.to_string();
+    session.dispatch(Action::RenameProject { name });
+    std::fs::create_dir_all(songs).unwrap();
+    let path = songs.join(format!("{title}.roadie.json"));
+    std::fs::write(&path, session.to_json()).unwrap();
+    path
+}
+
+fn open_song(s: &mut Stage) -> String {
+    s.studio().view().project.name.clone()
+}
+
+/// An answer to the question whether to save this song first.
+const SAVE_FIRST: &str = "Don't save";
+
+/// Started by opening a song file: the last song is back already.
+#[test]
+fn starting_with_a_song_file_asks_about_the_last_song() {
+    let mut s = Stage::new("start with file");
+    let name = "Mine".to_string();
+    s.studio().dispatch(Action::RenameProject { name });
+    let start = |s: &mut Stage| {
+        let mut path = None;
+        s.restart(|places| path = Some(put_song(&places.songs, "Theirs")));
+        s.ui.songs.ask_to_open(path.unwrap());
+        s.rest(20);
+        assert!(s.has(SAVE_FIRST), "{:?}", s.controls);
+        assert_eq!(open_song(s), "Mine");
+    };
+    start(&mut s);
+    s.tap(Role::Button, "Cancel");
+    s.rest(20);
+    assert!(!s.has(SAVE_FIRST));
+    assert_eq!(open_song(&mut s), "Mine");
+    assert!(s.studio().has_unsaved_changes());
+
+    start(&mut s);
+    s.tap(Role::Button, "Save first");
+    s.until("theirs", |s| s.view().project.name == "Theirs");
+    assert!(s.folder.join("songs/Mine.roadie.json").exists());
+
+    // Now nothing is unsaved, so there is nothing to ask.
+    s.restart(|_| {});
+    assert_eq!(open_song(&mut s), "Theirs");
+    let mine = s.folder.join("songs/Mine.roadie.json");
+    s.ui.songs.ask_to_open(mine);
+    s.rest(1);
+    assert!(!s.has(SAVE_FIRST));
+    s.until("mine", |s| s.view().project.name == "Mine");
+    assert!(!s.studio().has_unsaved_changes());
+}
+
+#[test]
+fn a_file_that_is_no_song_does_not_cost_the_last_song() {
+    let mut s = Stage::new("start with junk");
+    let name = "Mine".to_string();
+    s.studio().dispatch(Action::RenameProject { name });
+    s.restart(|_| {});
+    let junk = s.folder.join("junk.roadie.json");
+    std::fs::write(&junk, "{}").unwrap();
+    s.ui.songs.ask_to_open(junk);
+    s.rest(20);
+    s.tap(Role::Button, "Don't save");
+    for _ in 0..500 {
+        if s.controls.iter().any(|c| c.0 == Role::Status) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(4));
+        s.rest(1);
+    }
+    assert!(s.controls.iter().any(|c| c.0 == Role::Status), "says why");
+    assert_eq!(open_song(&mut s), "Mine");
+    assert!(s.studio().has_unsaved_changes());
+}
+
+/// One question after the other, and none of them answers the other one.
+#[test]
+fn a_song_that_was_held_back_waits_until_the_file_is_open() {
+    let mut s = Stage::new("start held back");
+    let name = "Mine".to_string();
+    s.studio().dispatch(Action::RenameProject { name });
+    for answer in ["Cancel", "Save first"] {
+        let mut path = None;
+        s.restart(|places| path = Some(put_song(&places.songs, "Theirs")));
+        s.studio().pretend_held_back("Heavy");
+        s.ui.songs.ask_to_open(path.unwrap());
+        s.rest(20);
+        assert!(s.has(SAVE_FIRST) && !s.has("Open it anyway"));
+        s.tap(Role::Button, answer);
+        if answer != "Cancel" {
+            s.until("theirs", |s| s.view().project.name == "Theirs");
+        }
+        s.rest(20);
+        assert!(!s.has(SAVE_FIRST) && s.has("Open it anyway"));
+        assert!(s.studio().held_back().is_some(), "nobody has decided");
+    }
+}
+
+/// It is kept elsewhere, so the empty song in its place may go.
+#[test]
+fn a_song_file_opens_at_once_when_the_last_song_did_not() {
+    let mut s = Stage::new("start newer");
+    let mut path = None;
+    s.restart(|places| {
+        path = Some(put_song(&places.songs, "Theirs"));
+        let song = r#"{"version":999,"name":"Mine"}"#;
+        let last = serde_json::json!({ "path": null, "unsaved": true, "song": song });
+        std::fs::write(&places.recovery, last.to_string()).unwrap();
+    });
+    s.ui.songs.ask_to_open(path.unwrap());
+    s.until("theirs", |s| s.view().project.name == "Theirs");
+    let kept = s.folder.join("song left behind.roadie.json");
+    assert!(std::fs::read_to_string(kept).unwrap().contains("Mine"));
 }
 
 #[test]
