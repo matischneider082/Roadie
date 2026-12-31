@@ -243,6 +243,7 @@ pub struct Item<'a> {
     pub label: &'a str,
     pub icon: Option<Icon>,
     pub detail: &'a str,
+    says: Option<&'a str>,
     pub checked: bool,
     pub enabled: bool,
     /// The heading it stands under, together with its neighbours of the same group. Only for [`choices`].
@@ -255,6 +256,7 @@ impl<'a> Item<'a> {
             label,
             icon: None,
             detail: "",
+            says: None,
             checked: false,
             enabled: true,
             group: "",
@@ -267,6 +269,11 @@ impl<'a> Item<'a> {
     /// A second, quieter line.
     pub fn detail(mut self, detail: &'a str) -> Self {
         self.detail = detail;
+        self
+    }
+    /// What screen readers say, where the second line must not be missed.
+    pub fn says(mut self, words: &'a str) -> Self {
+        self.says = Some(words);
         self
     }
     /// The current choice has the lamp before it.
@@ -530,7 +537,8 @@ fn menu_row(
     let response = ui.interact(row, ui.unique_id().with(("item", n)), sense);
     response.widget_info(|| {
         let role = egui::accesskit::Role::MenuItem;
-        egui::WidgetInfo::selected(role, item.enabled, item.checked, item.label)
+        let words = item.says.unwrap_or(item.label);
+        egui::WidgetInfo::selected(role, item.enabled, item.checked, words)
     });
     touched(ui, row, &response);
     if response.has_focus() {

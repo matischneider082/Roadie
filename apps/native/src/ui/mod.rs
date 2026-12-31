@@ -112,7 +112,7 @@ impl Ui {
         }
         self.shell.heard.listen(studio.status(), now);
         self.typing.before(&ctx);
-        self.state.tidy(studio.view());
+        self.state.tidy(studio.view(), studio.songs_opened());
         let before = self.state.view;
         keys::handle(&ctx, studio, &mut self.state);
 

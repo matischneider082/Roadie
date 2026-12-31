@@ -2458,6 +2458,10 @@ fn sections_have_large_touch_areas_and_say_their_bars() {
             "Paste at bar 13. Chorus, moves the rest later",
         );
         check_touch_areas(&s, "a copied section");
+        s.tap(Role::Button, "More");
+        s.find(Role::MenuItem, "Cut. Moves the rest of the song earlier");
+        s.key(Modifiers::NONE, Key::Escape);
+        s.rest(20);
         s.tap(Role::Button, "Rename");
         s.rest(20);
         s.find(Role::TextInput, "Own name");
@@ -2558,6 +2562,105 @@ fn a_chorus_is_repeated_without_a_mouse() {
     s.key(Modifiers::NONE, Key::Enter);
     let wanted = ["Intro", "Verse", "Bridge", "Chorus", "Ending"];
     assert_eq!(section_names(&mut s), wanted);
+}
+
+/// Whoever has come to a button with Tab still has the keys for the song. The button only keeps those that press it or
+/// go on from it.
+#[test]
+fn a_button_with_the_focus_leaves_the_other_keys_alone() {
+    let mut s = song_with_sections("keys beside the focus", SCREEN);
+    let before = s.studio().view().project.clone();
+    let chorus = "Chorus, bars 13 to 20";
+    tab_to(&mut s, chorus);
+    s.key(Modifiers::NONE, Key::Enter);
+    s.frame(vec![Event::Copy]);
+    s.frame(vec![Event::Paste("a word".into())]);
+    s.rest(3);
+    let twice = ["Intro", "Verse", "Chorus", "Chorus", "Ending"];
+    assert_eq!(section_names(&mut s), twice);
+    let after = s.studio().view().project.clone();
+    // Without an Escape before it.
+    s.key(Modifiers::COMMAND, Key::Z);
+    assert_eq!(s.studio().view().project, before);
+    s.key(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::Z);
+    assert_eq!(s.studio().view().project, after);
+    s.key(Modifiers::COMMAND, Key::Z);
+    s.key(Modifiers::NONE, Key::K);
+    assert_ne!(s.studio().view().project.metronome, before.metronome);
+
+    tab_to(&mut s, chorus);
+    let tick = 2 * PPQ * 4;
+    let chorus = s.studio().view().sections[2].id;
+    for key in [Key::Space, Key::Enter] {
+        s.ui.state.selected = Selection::default();
+        s.studio().dispatch(Action::Seek { tick });
+        s.rest(3);
+        s.key(Modifiers::NONE, key);
+        assert_eq!(s.ui.state.selected.section(), Some(chorus), "{key:?}");
+        assert_eq!(s.state(), TransportState::Stopped, "{key:?}");
+        assert_eq!(s.studio().status().tick, 12.0 * (PPQ * 4) as f64);
+    }
+}
+
+/// On Windows only the way up of Ctrl + V and Ctrl + Insert arrives.
+#[test]
+fn copying_with_insert_pastes_nothing_and_an_empty_clipboard_stops_nobody() {
+    for focus in [true, false] {
+        let mut s = song_with_sections(&format!("windows clipboard {focus}"), SCREEN);
+        let once = ["Intro", "Verse", "Chorus", "Ending"];
+        let up = |key| Event::Key {
+            key,
+            physical_key: None,
+            pressed: false,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        };
+        if focus {
+            tab_to(&mut s, "Chorus, bars 13 to 20");
+            s.key(Modifiers::NONE, Key::Enter);
+        } else {
+            s.tap(Role::Button, "Chorus, bars 13 to 20");
+        }
+        s.frame(vec![Event::Copy]);
+        s.frame(vec![up(Key::Insert)]);
+        s.rest(3);
+        assert_eq!(section_names(&mut s), once, "{focus}");
+        // Meanwhile somebody has copied a picture elsewhere.
+        typing::pretend::put("");
+        s.frame(vec![up(Key::V)]);
+        s.rest(3);
+        let twice = ["Intro", "Verse", "Chorus", "Chorus", "Ending"];
+        assert_eq!(section_names(&mut s), twice, "{focus}");
+    }
+}
+
+/// In the smallest window the list above the notes is hardly higher than one track.
+#[test]
+fn a_track_can_be_held_above_open_notes_in_the_smallest_window() {
+    for way in [90.0, -90.0, 4.0] {
+        let mut s = Stage::new(&format!("low list {way}"));
+        s.screen = vec2(1140.0, 660.0);
+        let template = Template::SlowSoul;
+        s.studio().dispatch(Action::NewProject { template });
+        s.rest(3);
+        s.tap(Role::RadioButton, "Arrange");
+        let region = s.studio().view().project.tracks[1].regions[0].id;
+        s.ui.state.selected = Selection::of(region);
+        s.ui.state.open_region = Some(region);
+        s.rest(20);
+        for y in (190..=250).step_by(10) {
+            // Left of its name, where a track is taken to another place.
+            let from = pos2(10.0, y as f32);
+            s.press(1, from);
+            for i in 1..=10 {
+                s.drag(1, from + vec2(0.0, way * i as f32 / 10.0));
+            }
+            s.rest(10);
+            s.lift(1, from + vec2(0.0, way));
+            s.rest(4);
+        }
+        assert_eq!(s.ui.state.open_region, Some(region));
+    }
 }
 
 #[test]

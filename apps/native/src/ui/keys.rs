@@ -111,10 +111,11 @@ const SHORTCUTS: [(Modifiers, Key, Command); 22] = [
 
 /// Act on shortcuts and take their keys out of the input. Call before drawing anything.
 pub fn handle(ctx: &Context, studio: &mut Studio, state: &mut UiState) {
-    if ctx.egui_wants_keyboard_input() {
+    if ctx.text_edit_focused() {
         return;
     }
-    // With the Tab key a button can have the focus. Enter and the arrows then belong to it.
+    // With the Tab key a button can have the focus. Space, Enter and the arrows then belong to it, and the others work
+    // as ever: whoever has pasted from there wants to take it back from there.
     let focused = ctx.memory(|m| m.focused().is_some());
     let covered = ctx.memory(|m| m.top_modal_layer().is_some());
     // In Arrange, Up and Down move what is selected, and Enter opens a region that is selected alone.
@@ -130,7 +131,8 @@ pub fn handle(ctx: &Context, studio: &mut Studio, state: &mut UiState) {
         if (moving && matches!(command, Command::Track(_))) || (opening && key == Key::Enter) {
             continue;
         }
-        if focused && matches!(key, Key::Enter | Key::ArrowUp | Key::ArrowDown) {
+        let presses = matches!(key, Key::Space | Key::Enter | Key::ArrowUp | Key::ArrowDown);
+        if focused && presses {
             continue;
         }
         let moves_view = matches!(

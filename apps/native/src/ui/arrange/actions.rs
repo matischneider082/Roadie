@@ -120,15 +120,22 @@ fn button<'a>(tool: Tool, shown: Shown, now: &Now<'a>) -> Button<'a> {
     };
     let button = deed(shown, word, word, icon);
     // Regions replace what they land on, and a section makes room or closes the gap.
-    match tool {
-        Tool::Duplicate if now.section => button.says(DUPLICATE_SECTION),
-        Tool::Delete if now.section => button.says(DELETE_SECTION),
-        _ => button,
+    let (says, about) = match tool {
+        Tool::Duplicate if now.section => (DUPLICATE_SECTION, "Makes room"),
+        Tool::Delete if now.section => (DELETE_SECTION, "Closes the gap"),
+        _ => return button,
+    };
+    match shown {
+        Shown::Full => button.says(says).about(about),
+        _ => button.says(says),
     }
 }
 
 const DUPLICATE_SECTION: &str = "Duplicate. Moves the rest of the song later";
 const DELETE_SECTION: &str = "Delete. Moves the rest of the song earlier";
+const CUT_SECTION: &str = "Cut. Moves the rest of the song earlier";
+/// The same for both above the row, where there is no room under their words.
+const SECTIONS_MOVE: &str = "Duplicate makes room, Delete closes the gap";
 
 /// How the row is shown: a window of 1180 pixels has room for words beside their glyphs, a smaller one for words under
 /// them. A panel beside the view can take even that.
@@ -157,9 +164,20 @@ fn first_letter(scene: &Scene) -> f32 {
     scene.lanes.left() + time::LEAD
 }
 
-/// Whether Paste can say on its button what it will do. Otherwise there is a line for it above the row.
-pub(super) fn has_room(ui: &Ui, scene: &Scene) -> bool {
-    lay_out(ui, scene.foot, first_letter(scene)).1 == Shown::Full
+/// How many lines above the row say what its deeds will do to the rest of the song: none if the buttons have room for
+/// it. `sections` and `clip` are whether there are any and whether something was copied.
+pub(super) fn lines_above_foot(ui: &Ui, scene: &Scene, sections: bool, clip: bool) -> usize {
+    /// As much as both need beside each other.
+    const BOTH: f32 = 560.0;
+    if !sections && !clip {
+        return 0;
+    }
+    let (row, shown, _) = lay_out(ui, scene.foot, first_letter(scene));
+    match shown {
+        Shown::Full => 0,
+        _ if sections && clip && row.ends.span() < BOTH => 2,
+        _ => 1,
+    }
 }
 
 /// `Chorus, moves the rest later`, in so much room. A long name is cut, and never what will happen.
@@ -304,7 +322,7 @@ impl Arrange {
         });
 
         let left = first_letter(scene);
-        // Together with the line above it, if there is one.
+        // Together with the lines above it, if there are any.
         let bar = scene.foot.with_min_x(left - Button::AIR);
         let all = bar.with_min_y(scene.lanes.bottom());
         let area = Area::new(Id::unique("region actions"))
@@ -349,20 +367,36 @@ impl Arrange {
                 status.widget_info(|| WidgetInfo::labeled(Role::Status, true, &says));
 
                 let font = theme::label(size::SMALL);
-                let will = clip.map(|clip| {
-                    let cell = places[2].width() + 2.0 * Button::OVERHANG;
-                    let room = if shown == Shown::Full {
-                        cell
+                // Of the lines above the row, the lowest first.
+                let above = |n: f32| bar.top() - 9.0 - n * scene::LINE_ABOVE_FOOT;
+                let mut above_room = row.ends.span();
+                if section.is_some() && shown != Shown::Full {
+                    let text = SECTIONS_MOVE;
+                    let at = if lines_above_foot(ui, scene, true, clip.is_some()) > 1 {
+                        pos2(left, above(1.0))
                     } else {
-                        row.ends.span() - line_width(painter, &paste, &font) - 8.0
+                        // From Duplicate on, so that it stays when Paste gets its own words beside it.
+                        let wide = line_width(painter, text, &font);
+                        let word = places[3].left() + Button::OVER_AIR;
+                        let x = word.min(row.ends.max - wide).max(left);
+                        above_room = x - left - 16.0;
+                        pos2(x, above(0.0))
+                    };
+                    let room = row.ends.max - at.x;
+                    line(painter, at, from, text, &font, theme::QUIET, room);
+                }
+                let will = clip.map(|clip| {
+                    let room = if shown == Shown::Full {
+                        places[2].width() + 2.0 * Button::OVERHANG
+                    } else {
+                        // The colon and the space are less than eight.
+                        above_room - line_width(painter, &paste, &font) - 8.0
                     };
                     landing(painter, clip, &font, room)
                 });
                 if let Some(will) = will.as_ref().filter(|_| shown != Shown::Full) {
-                    let y = (all.top() + bar.top()) / 2.0 + 3.0;
-                    let (text, room) = (format!("{paste}: {will}"), row.ends.span());
-                    let at = pos2(left, y);
-                    line(painter, at, from, &text, &font, theme::QUIET, room);
+                    let (text, at) = (format!("{paste}: {will}"), pos2(left, above(0.0)));
+                    line(painter, at, from, &text, &font, theme::QUIET, above_room);
                 }
                 let now = Now {
                     paste: &paste,
@@ -554,8 +588,12 @@ impl Arrange {
             false => Item::new("Mute").icon(Icon::Mute),
         };
         let is_section = state.selected.section().is_some();
-        let about = if is_section { EARLIER } else { "" };
-        let mut items = vec![(Tool::Cut, Item::new("Cut").icon(Icon::Cut).detail(about))];
+        let cut = Item::new("Cut").icon(Icon::Cut);
+        let cut = match is_section {
+            true => cut.detail(EARLIER).says(CUT_SECTION),
+            false => cut,
+        };
+        let mut items = vec![(Tool::Cut, cut)];
         let one = state.selected.only();
         if let Some((row, region)) = one.and_then(|id| scene::find(project, id)) {
             let at = self.split_here(studio);

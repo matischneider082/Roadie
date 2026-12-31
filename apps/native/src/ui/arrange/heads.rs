@@ -24,7 +24,7 @@ use crate::{
         },
     },
 };
-use eframe::egui::{pos2, vec2, Align2, Painter, Pos2, Rect, Ui, UiBuilder, Vec2};
+use eframe::egui::{pos2, vec2, Align2, Painter, Pos2, Rangef, Rect, Ui, UiBuilder, Vec2};
 use rh_model::{Action, Category, Mix, Track, TrackId};
 use std::borrow::Cow;
 
@@ -114,6 +114,14 @@ fn rail(scene: &Scene, volume: Rect) -> Rect {
         pos2(volume.left() + 10.0, y - 3.0),
         pos2(scene.text.max, y + 3.0),
     )
+}
+
+/// How fast the list moves while a track is held at one of its ends, in pixels per second. Above open notes it can be
+/// hardly higher than one track, and even then it rests under a finger in the middle.
+fn push(y: f32, list: Rangef) -> f32 {
+    let end = (list.span() / 3.0).clamp(0.0, 30.0);
+    let depth = (y - list.max + end).max(0.0) + (y - list.min - end).min(0.0);
+    depth.clamp(-40.0, 40.0) * 12.0
 }
 
 /// Where a dragged track belongs: the row whose middle is nearest.
@@ -280,8 +288,7 @@ impl Arrange {
         let Some(pos) = ui.input(|i| i.pointer.latest_pos()) else {
             return;
         };
-        let (top, bottom) = (scene.heads.top() + 30.0, scene.heads.bottom() - 30.0);
-        let speed = (pos.y - pos.y.clamp(top, bottom)).clamp(-40.0, 40.0) * 12.0;
+        let speed = push(pos.y, scene.heads.y_range());
         if speed != 0.0 {
             let deepest = scene.deepest(studio.view().project.tracks.len());
             let dt = ui.input(|i| i.stable_dt).min(0.05);
@@ -655,6 +662,21 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn only_the_ends_of_the_list_push_however_low_it_is() {
+        for high in [0.0, 1.0, 56.0, 60.0, 400.0] {
+            let list = Rangef::new(196.0, 196.0 + high);
+            assert_eq!(push(list.center(), list), 0.0, "{high}");
+            assert!(push(list.min - 1.0, list) < 0.0, "{high}");
+            assert!(push(list.max + 1.0, list) > 0.0, "{high}");
+        }
+        // In a list with room for it the last thirty pixels do, more the further out.
+        let list = Rangef::new(200.0, 600.0);
+        assert_eq!((push(230.0, list), push(570.0, list)), (0.0, 0.0));
+        assert_eq!((push(220.0, list), push(580.0, list)), (-120.0, 120.0));
+        assert_eq!((push(0.0, list), push(900.0, list)), (-480.0, 480.0));
     }
 
     #[test]

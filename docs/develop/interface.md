@@ -108,6 +108,10 @@ Song matching rules must stay identical in [`apps/web/src/ui/play/findSongs.ts`]
 
 Opening the note editor claims the lower half of `Arrange`, collapsing tracks above to compact lanes and switching the bottom bar to note tools (desktop: `Select`, `All`, `Octave`, `Delete`, `Done`; browser: `Draw` / `Select`, `Loudness` lane toggle, `Select all`, `Octave down`, `Octave up`, `Delete`, `Done`), with velocity stalks below and per-note pitch-bend curves overlaid on notes.
 
+**What a section's actions do to the rest of the song** is on the screen before the tap, and in full in the name for screen readers. Beside `Paste` it is the line about what was copied. In the desktop app `Duplicate` also says `Makes room` and `Delete` says `Closes the gap`. Where the buttons have no room for a second line, one line above them says both, and that line is kept free for every song with sections so that the tracks stand still when one is tapped. The same buttons for a block say nothing: a copy replaces what it lands on, and a notice says so afterwards.
+
+**Keys and the focus** (desktop). Only a text field keeps every key. A button, tile or slider that was reached with Tab keeps `Space`, `Enter` and the arrows, and all other shortcuts, Undo among them, still work from there. Another song begins with nothing selected and `Select` off.
+
 **Mix.** One channel strip per track with fader, peak/level meter, pan, `Space` send, word toggles for `Mute` and `Solo` with lamps, plus `Main` output against a shared dB scale on the left.
 
 Guest tracks show the guest's name and a thin initial ring in their assigned session colour (chosen from a palette distinct from the six string colours).
