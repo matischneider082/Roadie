@@ -112,6 +112,7 @@ pub struct Studio {
     shelf: instruments::Shelf,
     jam: jam::Jam,
     trial: held_back::Trial,
+    songs_opened: u32,
     _wake: WakeThread,
 }
 
@@ -326,6 +327,7 @@ impl Studio {
             shelf: Default::default(),
             jam: Default::default(),
             trial: Default::default(),
+            songs_opened: 0,
             _wake: wake,
         };
         studio.restore();
@@ -381,6 +383,7 @@ impl Studio {
         self.session_notice = None;
         self.pick_up_notice();
         if new_song || (loaded && self.session.view().revision != before) {
+            self.songs_opened = self.songs_opened.wrapping_add(1);
             self.disk.song = SongFile {
                 clean: Some(self.session.view().revision),
                 ..SongFile::default()
@@ -711,6 +714,12 @@ impl Studio {
     /// but starting or opening another song discards them, so ask first.
     pub fn has_unsaved_changes(&self) -> bool {
         self.disk.song.clean != Some(self.session.view().revision)
+    }
+
+    /// Counts the songs that were opened or started. Whatever somebody remembers about the song by its ids means
+    /// nothing once this has changed.
+    pub fn songs_opened(&self) -> u32 {
+        self.songs_opened
     }
 
     /// Start a new song.

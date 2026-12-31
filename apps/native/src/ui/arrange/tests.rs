@@ -91,7 +91,7 @@ impl Bench {
         };
         let (studio, state) = (&mut self.studio, &mut self.state);
         let mut output = self.ctx.run_ui(input, |ui| {
-            state.tidy(studio.view());
+            state.tidy(studio.view(), studio.songs_opened());
             egui::CentralPanel::default()
                 .frame(egui::Frame::new())
                 .show(ui, |ui| match state.view {
@@ -1013,6 +1013,43 @@ fn a_resting_view_does_not_ask_for_more_frames() {
     b.studio.dispatch(Action::PlayStop);
     b.rest(20);
     assert!(b.repaint_after < 0.1, "but it does while the song runs");
+}
+
+/// Songs count their blocks from the same number, so the ids of one are often there in the next as well.
+#[test]
+fn another_song_begins_with_nothing_selected() {
+    let mut b = Bench::new("another song", Template::SlowSoul);
+    let (at, name) = (0, "Verse".into());
+    b.studio.dispatch(Action::AddSection { at, name });
+    b.rest(2);
+    let json = serde_json::to_string(b.project()).unwrap();
+    let (bass, verse) = (b.region(1).id, b.project().sections[0].id);
+    let everything = b.project().tracks.iter().flat_map(|t| &t.regions);
+    let everything: Vec<RegionId> = everything.map(|r| r.id).collect();
+    let section = Chosen::Section { id: verse };
+    for selected in [Selection::of(bass), everything.into(), section.into()] {
+        (b.state.selected, b.state.selecting) = (selected, true);
+        b.rest(2);
+        assert!(!b.state.selected.is_empty() && b.state.selecting);
+        // A file that cannot be read changes nothing.
+        let broken = "{".into();
+        b.studio.dispatch(Action::LoadProject { json: broken });
+        b.rest(2);
+        assert!(!b.state.selected.is_empty() && b.state.selecting);
+        let json = json.clone();
+        b.studio.dispatch(Action::LoadProject { json });
+        b.rest(2);
+        assert!(b.state.selected.is_empty() && !b.state.selecting);
+        let before = b.project().clone();
+        b.key(Key::Delete, Modifiers::NONE);
+        assert_eq!(*b.project(), before);
+    }
+    b.edit(1);
+    b.state.selected_notes = vec![b.region(1).notes[0].id];
+    b.studio.dispatch(Action::LoadProject { json });
+    b.rest(2);
+    assert_eq!(b.state.open_region, None);
+    assert!(b.state.selected_notes.is_empty());
 }
 
 // ---------------------------------------------------------------- headers

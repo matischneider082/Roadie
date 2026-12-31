@@ -155,6 +155,8 @@ impl Selection {
 /// Shared by the frame and all views. Things only one view cares about live in that view.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct UiState {
+    /// Which song the rest is about, as [`Studio::songs_opened`](crate::studio::Studio::songs_opened) counts them.
+    pub song: Option<u32>,
     pub view: View,
     /// What is selected in Arrange.
     pub selected: Selection,
@@ -195,8 +197,14 @@ impl UiState {
         self.ask = Some(page);
     }
 
-    /// Forget what no longer exists, for example after Undo. Called before every frame is drawn.
-    pub fn tidy(&mut self, view: &SessionView) {
+    /// Forget what no longer exists, for example after Undo, and everything about the last song when `song` is another
+    /// one. Called before every frame is drawn.
+    pub fn tidy(&mut self, view: &SessionView, song: u32) {
+        if self.song.replace(song).is_some_and(|last| last != song) {
+            // Every song counts from low numbers, so the same ids now belong to something else.
+            self.selected.clear();
+            (self.selecting, self.open_region) = (false, None);
+        }
         let find = |id: RegionId| {
             let mut regions = view.project.tracks.iter().flat_map(|t| &t.regions);
             regions.find(|r| r.id == id)
@@ -253,7 +261,7 @@ mod tests {
             selecting: true,
             ..UiState::default()
         };
-        state.tidy(&view);
+        state.tidy(&view, 1);
         assert_eq!(state.selected.only(), Some(id));
         assert!(state.selecting);
 
@@ -267,14 +275,14 @@ mod tests {
             }],
             Chosen::Section { id: 4 }.into(),
         );
-        state.tidy(&view);
+        state.tidy(&view, 1);
         assert_eq!(state.selected.section(), Some(4));
         view.sections.clear();
-        state.tidy(&view);
+        state.tidy(&view, 1);
         assert!(state.selected.is_empty());
 
         state.view = View::Mix;
-        state.tidy(&view);
+        state.tidy(&view, 1);
         assert!(!state.selecting, "it goes off with the view");
     }
 }

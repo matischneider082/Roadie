@@ -423,6 +423,7 @@ impl Arrange {
             self.fit(&view.project, scene);
             self.scroll = 0.0;
             self.follow = true;
+            self.left_off = None;
         }
         self.fitted = Some(now);
     }

@@ -541,6 +541,8 @@ fn arrange_has_room_for_its_tools_beside_the_panel() {
         s.screen = screen;
         let template = Template::SlowSoul;
         s.studio().dispatch(Action::NewProject { template });
+        // A new song begins with nothing selected.
+        s.rest(1);
         (s.ui.state.view, s.ui.state.session) = (View::Arrange, true);
         let tracks = &s.studio().view().project.tracks;
         let region = tracks.iter().flat_map(|t| &t.regions).next().unwrap().id;
