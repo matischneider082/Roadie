@@ -138,16 +138,29 @@
   color: var(--ivory);
   font: var(--type-heading);
 }
-.roadie-head .roadie-context {
-  margin: 4px 0 0;
-}
 .roadie-look {
+  display: grid;
   flex: none;
-  padding: 4px;
+  justify-items: center;
+  min-width: var(--tap);
+  padding: 4px 8px 6px;
   border: 0;
   border-radius: var(--radius);
   background: transparent;
+  color: var(--choice);
+  font: var(--type-second);
   cursor: pointer;
+}
+/* A low window has other things to show. */
+@media (max-height: 799px) {
+  .roadie-look .pick {
+    width: 52px;
+    height: 52px;
+  }
+}
+.roadie-look:active,
+.roadie-look[aria-expanded='true'] {
+  color: var(--ivory);
 }
 .roadie-look:active {
   background: var(--touch);

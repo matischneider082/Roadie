@@ -1,12 +1,20 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import type { DesignerState } from '../../core/ai';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { DesignerState, ProviderId } from '../../core/ai';
+import { BrowserVault } from '../../core/ai/vault';
 import { useStudio } from '../../core/react';
 import { Button, Chooser, Icon, Row, Switch, useDraft } from '../controls';
+import { isTouchDevice, startTyping } from './focus';
 import { capitalized } from './models';
+import { PageLink } from './PageLink';
 import { askPage, ideaCount } from './state';
-import { nameOf, whatIsSent } from './words';
+import { howToPaste, nameOf, whatIsSent } from './words';
 
 type Test = 'none' | 'running' | { said: string };
+
+/** Who has a subscription to one of these can sign in instead. */
+const WITH_SUBSCRIPTION: readonly ProviderId[] = ['claude', 'openAi', 'gemini'];
+/** Whose keys the vault of this browser takes, see `VAULT_PROVIDERS`. */
+const IN_VAULT: readonly ProviderId[] = ['claude', 'openAi'];
 
 /** One service: its key or address, whether it answers, and which model does. */
 export function ServicePage({ designer }: { designer: DesignerState }) {
@@ -18,28 +26,46 @@ export function ServicePage({ designer }: { designer: DesignerState }) {
   const latest = useRef(0);
   useEffect(() => () => void (latest.current = -1), []);
 
-  const run = async () => {
+  /** Says whether it answered. */
+  const run = async (): Promise<boolean> => {
     const mine = ++latest.current;
     setTest('running');
     const said = await ai.test();
-    if (latest.current !== mine) return;
+    if (latest.current !== mine) return false;
     // Programs on this computer have no usual model, so take the first one there is.
     if (said && !ai.state.model) {
       const [first] = await ai.models();
-      if (latest.current !== mine) return;
+      if (latest.current !== mine) return false;
       if (first) ai.setModel(first.id);
     }
     setTest(said ? { said } : 'none');
+    return said !== null;
   };
   const forgetTest = () => {
     latest.current++;
     setTest('none');
   };
   const canTry = designer.hasKey || !provider.needsKey;
+  const [hasVault] = useState(() => IN_VAULT.includes(provider.id) && new BrowserVault().hasSaved);
   return (
     <>
       <div className="ask-page scrolls">
-        <p className="hint">{provider.note}</p>
+        <div>
+          <p className="hint">{provider.note}</p>
+          {!designer.ready && WITH_SUBSCRIPTION.includes(provider.id) && (
+            <Button edge="start" onClick={() => askPage.set('signin')}>
+              Sign in with your subscription instead
+            </Button>
+          )}
+        </div>
+        {!designer.hasKey && hasVault && (
+          <div>
+            <p>You have saved keys in the vault of this browser. Unlock it to use them.</p>
+            <Button edge="start" onClick={() => askPage.set('signin')}>
+              Unlock the vault
+            </Button>
+          </div>
+        )}
         {provider.webNote && <p className="hint">{provider.webNote}</p>}
         {provider.editAddress && (
           <Address
@@ -50,14 +76,15 @@ export function ServicePage({ designer }: { designer: DesignerState }) {
             }}
           />
         )}
-        {!provider.local && <KeySection designer={designer} onSet={() => void run()} onForget={forgetTest} />}
+        {!provider.local && <KeySection designer={designer} onSet={run} onForget={forgetTest} />}
         {canTry && problem?.kind !== 'badKey' && (
           <div className="ask-row">
             <Button
               // The next step, while nothing has answered yet.
               variant={!designer.ready && test === 'none' ? 'answer' : 'second'}
-              disabled={test === 'running'}
-              onClick={() => void run()}
+              // Not disabled, which would take the keys from it.
+              aria-disabled={test === 'running'}
+              onClick={() => test !== 'running' && void run()}
             >
               {test === 'running' ? 'Testing' : 'Test'}
             </Button>
@@ -69,7 +96,7 @@ export function ServicePage({ designer }: { designer: DesignerState }) {
             )}
           </div>
         )}
-        {problem && (
+        {problem && problem.kind !== 'badKey' && (
           <div>
             <p className="ask-trouble" role="alert">
               {problem.say}
@@ -93,9 +120,10 @@ export function ServicePage({ designer }: { designer: DesignerState }) {
             onClick={() => {
               ai.dismissProblem();
               askPage.set('ask');
+              startTyping();
             }}
           >
-            Sound design
+            Ask for a sound
           </Button>
         </div>
       )}
@@ -142,71 +170,121 @@ function Address({ address, onChange }: { address: string; onChange: (address: s
   );
 }
 
-function KeySection({ designer, onSet, onForget }: { designer: DesignerState; onSet: () => void; onForget: () => void }) {
-  const ai = useStudio().ai.designer!;
-  const { provider, hasKey, keyRemembered } = designer;
-  const [editing, setEditing] = useState(false);
-  const [notKept, setNotKept] = useState(false);
+interface KeySectionProps {
+  designer: DesignerState;
+  /** Tries the new key, and says whether the service accepted it. */
+  onSet: () => Promise<boolean>;
+  onForget: () => void;
+}
 
-  if (hasKey && !editing && designer.problem?.kind !== 'badKey') {
+function KeySection({ designer, onSet, onForget }: KeySectionProps) {
+  const ai = useStudio().ai.designer!;
+  const { provider, hasKey, keyRemembered, problem } = designer;
+  /** What is typed. A key that was refused stays there, hidden, so that it can be looked at. */
+  const [key, setKey] = useState('');
+  const [remember, setRemember] = useState(false);
+  const [doing, setDoing] = useState<'nothing' | 'changing' | 'forgetting'>('nothing');
+  const [notKept, setNotKept] = useState(false);
+  const refused = problem?.kind === 'badKey' ? problem : null;
+
+  if (hasKey && doing !== 'changing' && !refused) {
     return (
       <section>
         <h3>Key</h3>
-        <div className="ask-key">
-          <p>
-            {keyRemembered ? 'Remembered on this computer.' : 'Set until you close this page.'}
-            {notKept && ' This browser does not allow remembering it.'}
-          </p>
-          <Button onClick={() => setEditing(true)}>Change</Button>
-          <Button
-            onClick={() => {
-              ai.forgetKey();
-              onForget();
-            }}
-          >
-            Forget
-          </Button>
-        </div>
+        {doing === 'forgetting' ? (
+          <>
+            <p>Forget this key? You need it again to ask for a sound, and many services show a key only once.</p>
+            <div className="ask-row">
+              <Button variant="second" autoFocus onClick={() => setDoing('nothing')}>
+                Keep it
+              </Button>
+              <Button
+                variant="second"
+                onClick={() => {
+                  setDoing('nothing');
+                  ai.forgetKey();
+                  onForget();
+                }}
+              >
+                Forget the key
+              </Button>
+            </div>
+          </>
+        ) : (
+          <div className="ask-key">
+            <p>
+              {keyRemembered ? 'Remembered on this device.' : 'Set until you close this page.'}
+              {notKept && ' This browser does not allow remembering it.'}
+            </p>
+            <Button
+              onClick={() => {
+                setKey('');
+                setDoing('changing');
+              }}
+            >
+              Change
+            </Button>
+            <Button onClick={() => setDoing('forgetting')}>Forget</Button>
+          </div>
+        )}
       </section>
     );
   }
   return (
-    <KeyForm
-      name={nameOf(provider)}
-      canRemember={designer.canRemember}
-      keyPage={provider.keyPage}
-      optional={!provider.needsKey}
-      onCancel={editing ? () => setEditing(false) : undefined}
-      onSave={(key, remember) => {
-        setNotKept(!ai.setKey(key, remember));
-        setEditing(false);
-        onSet();
-      }}
-    />
+    <div>
+      {refused && (
+        <p className="ask-trouble" role="alert">
+          {refused.say}
+        </p>
+      )}
+      <KeyForm
+        value={key}
+        onChange={setKey}
+        remember={remember}
+        onRemember={setRemember}
+        isWrong={refused !== null}
+        name={nameOf(provider)}
+        canRemember={designer.canRemember}
+        keyPage={provider.keyPage}
+        optional={!provider.needsKey}
+        onCancel={doing === 'changing' ? () => setDoing('nothing') : undefined}
+        onSave={async () => {
+          setNotKept(!ai.setKey(key, remember));
+          setDoing('nothing');
+          if (await onSet()) setKey('');
+        }}
+      />
+    </div>
   );
 }
 
 interface KeyFormProps {
+  value: string;
+  onChange: (key: string) => void;
+  remember: boolean;
+  onRemember: (remember: boolean) => void;
+  /** The service did not accept what is in the field. */
+  isWrong: boolean;
   name: string;
   canRemember: boolean;
   keyPage: string;
   optional: boolean;
-  onSave: (key: string, remember: boolean) => void;
+  onSave: () => void;
   onCancel?: () => void;
 }
 
-/** What is typed lives only in this field, and is gone with it. */
-function KeyForm({ name, canRemember, keyPage, optional, onSave, onCancel }: KeyFormProps) {
+function KeyForm(props: KeyFormProps) {
+  const { value, onChange, remember, onRemember, isWrong, name, canRemember, keyPage, optional, onSave, onCancel } = props;
   const id = useId();
-  const [key, setKey] = useState('');
-  const [remember, setRemember] = useState(false);
+  const isTouch = isTouchDevice();
+  const [shown, setShown] = useState(false);
   const [pasting, setPasting] = useState<'idle' | 'empty' | 'refused'>('idle');
   const field = useRef<HTMLInputElement>(null);
-  const isEmpty = !key.trim();
+  const isEmpty = !value.trim();
   const paste = async () => {
     try {
       const text = (await navigator.clipboard.readText()).trim();
-      if (text) setKey(text);
+      if (text) onChange(text);
       setPasting(text ? 'idle' : 'empty');
     } catch {
       setPasting('refused');
@@ -217,7 +295,7 @@ function KeyForm({ name, canRemember, keyPage, optional, onSave, onCancel }: Key
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (!isEmpty) onSave(key, remember);
+        if (!isEmpty) onSave();
       }}
     >
       <label className="ask-field" htmlFor={id}>
@@ -230,12 +308,14 @@ function KeyForm({ name, canRemember, keyPage, optional, onSave, onCancel }: Key
           id={id}
           type="text"
           className="text-field ask-secret"
-          value={key}
+          data-shown={shown || undefined}
+          value={value}
+          autoFocus={isWrong && !isTouch}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
           placeholder="Paste it here"
-          onChange={(event) => setKey(event.currentTarget.value)}
+          onChange={(event) => onChange(event.currentTarget.value)}
         />
         {'clipboard' in navigator && <Button onClick={() => void paste()}>Paste</Button>}
       </div>
@@ -243,16 +323,23 @@ function KeyForm({ name, canRemember, keyPage, optional, onSave, onCancel }: Key
         <p className="hint" role="status">
           {pasting === 'empty'
             ? 'There is nothing to paste yet. Copy the key first.'
-            : 'The browser did not allow that. Tap the field and press Ctrl + V, or hold your finger on it.'}
+            : `The browser did not allow that. ${howToPaste(isTouch, /Mac/.test(navigator.platform))}`}
         </p>
       )}
-      {keyPage && <PageLink href={keyPage}>Create a key at {name}</PageLink>}
+      <div className="ask-row">
+        {keyPage && <PageLink href={keyPage}>Create a key at {name}</PageLink>}
+        {!isEmpty && (
+          <Button edge="start" onClick={() => setShown(!shown)}>
+            {shown ? 'Hide the key' : 'Show the key'}
+          </Button>
+        )}
+      </div>
       {canRemember ? (
         <Switch
-          label="Remember on this computer"
-          detail="The key is forgotten when you close this page. If you switch this on, it stays in this browser, where others who use this computer could find it. A key with a spending limit is safest."
+          label="Remember on this device"
+          detail="The key is forgotten when you close this page. If you switch this on, it stays in this browser, where others who use this device could find it. A key with a spending limit is safest."
           on={remember}
-          onChange={setRemember}
+          onChange={onRemember}
         />
       ) : (
         <p className="hint">
@@ -264,21 +351,8 @@ function KeyForm({ name, canRemember, keyPage, optional, onSave, onCancel }: Key
         <Button type="submit" variant="answer" disabled={isEmpty}>
           Use this key
         </Button>
-        {onCancel && (
-          <Button onClick={onCancel}>
-            Cancel
-          </Button>
-        )}
+        {onCancel && <Button onClick={onCancel}>Cancel</Button>}
       </div>
     </form>
-  );
-}
-
-/** Opens beside the app, which keeps playing. */
-function PageLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a className="ask-link" href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
   );
 }

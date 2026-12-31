@@ -20,6 +20,10 @@ pub fn wanted(words: &[&str]) -> Option<f32> {
         ["fix" | "tighten" | "correct" | "clean" | "tidy" | "straighten" | "repair", "timing" | "rhythm", rest @ ..] => {
             (true, rest)
         }
+        ["quantize" | "quantise", rest @ ..] => match rest {
+            ["notes" | "timing" | "recording" | "take" | "part", rest @ ..] => (true, rest),
+            _ => (true, rest),
+        },
         ["timing" | "rhythm", rest @ ..] => (false, rest),
         ["loosen" | "restore", "timing" | "rhythm"] | ["original", "timing" | "rhythm"] => {
             return Some(0.0)

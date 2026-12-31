@@ -55,7 +55,7 @@ export const pickMood = createStore<Mood | null>(null);
 export const pickHears = createStore(false);
 
 /** Deeds that leave the song as it is. */
-const TRANSPORT = new Set(['start_playback', 'stop_playback', 'rewind', 'cue_backing']);
+const TRANSPORT = new Set(['start_playback', 'stop_playback', 'rewind', 'seek', 'cue_backing']);
 
 /** `changed`: the song is another one than before. Without it, a deed that was refused would look like a success. */
 export function moodAfter(events: readonly RoadieEvent[], changed: boolean): Mood {
@@ -72,7 +72,14 @@ export function showMood(mood: Mood): void {
   ending = setTimeout(() => pickMood.set(null), MOOD_LASTS);
 }
 
+interface Moment {
+  mood: Mood | null;
+  typing: boolean;
+  playing: boolean;
+  /** Sounds came while the panel was closed, and nobody has looked at them yet. */
+  waits?: boolean;
+}
 /** The newest thing decides: an answer, then what somebody writes, then the music. */
-export function faceFor({ mood, typing, playing }: { mood: Mood | null; typing: boolean; playing: boolean }): Face {
-  return mood ?? (typing ? 'listens' : playing ? 'nods' : 'rests');
+export function faceFor({ mood, typing, playing, waits }: Moment): Face {
+  return mood ?? (waits ? 'glad' : typing ? 'listens' : playing ? 'nods' : 'rests');
 }
