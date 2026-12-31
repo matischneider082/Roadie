@@ -1,6 +1,6 @@
 //! The first line: the song, the transport, where it is, the tools, and how loud everything is.
 
-use super::{meter, popups::Popup, pulse, RecordHow, Shell};
+use super::{aloud, meter, popups::Popup, pulse, Before, RecordHow, Shell};
 use crate::{
     studio::Studio,
     theme::{self, size, Measures},
@@ -9,15 +9,15 @@ use crate::{
         mix::level,
         state::{OpenSheet, UiState},
         widgets::{
-            focus_ring, icon_button, in_words, line, line_width, long_pressed,
+            chevron, focus_ring, icon_button, in_words, line, line_width, long_pressed,
             paint::{halo, touched},
             square, Button, Fader, Icon,
         },
     },
 };
 use eframe::egui::{
-    accesskit::Role, pos2, vec2, Align2, FontId, Pos2, Rect, Response, Sense, Stroke, Ui,
-    WidgetInfo,
+    accesskit::Role, pos2, vec2, Align2, Event, FontId, Key, Pos2, Rect, Response, Sense, Stroke,
+    Ui, WidgetInfo,
 };
 use rh_model::{Action, TransportState};
 
@@ -51,6 +51,11 @@ const AIR: f32 = 10.0;
 const LAMP: f32 = 13.0;
 /// From the end of the song's place to the middle of rewind.
 const SONG_END: f32 = 40.0;
+/// The room of the arrow after a word that opens something, and from that word to the middle of it.
+const OPENS: f32 = 18.0;
+const TO_ARROW: f32 = 11.0;
+/// The room of "Main", or of how loud it is, before the lines above the main volume begin.
+const LEVEL: f32 = 64.0;
 
 impl Bar {
     /// `name` is how wide the name of the song is. A long one moves the transport to the right, as far as there is
@@ -74,7 +79,7 @@ impl Bar {
             // In the narrowest windows the volume gives way.
             [716.0, 795.0, 870.0, 918.0, 985.0].map(|x| x + more.max(0.0))
         };
-        let wanted = (name + 1.0).ceil() - (x[0] - SONG_END - 4.0 - look.left);
+        let wanted = (name + 1.0).ceil() + OPENS - (x[0] - SONG_END - 4.0 - look.left);
         let free = right[0] - LAMP - 8.0 - SONG_END / 2.0 - (x[5] + 80.0);
         let x = x.map(|x| x + wanted.min(free).max(0.0));
         let around = |x: f32| square(pos2(x, y), size::TRANSPORT);
@@ -124,9 +129,13 @@ impl Shell {
         state: &mut UiState,
         popup: &mut Option<Popup>,
     ) {
+        if let Some(redo) = step_by_key(ui) {
+            self.tell(ui, redo, studio);
+        }
         let width = ui.ctx().content_rect().width();
         let name = &studio.view().project.name;
-        let name = line_width(ui.painter(), name, &song_font(theme::measures_at(width)));
+        let largest = song_fonts(theme::measures_at(width))[0].clone();
+        let name = line_width(ui.painter(), name, &largest);
         let bar = if studio.workspace().transport_bottom {
             Bar::at(width, name, ui.ctx().content_rect().bottom() - 36.0)
         } else {
@@ -142,7 +151,7 @@ impl Shell {
         if tempo_button(ui, &bar, studio).clicked() {
             *popup = Some(Popup::Tempo);
         }
-        self.anchors.click = tools(ui, &bar, studio, popup);
+        self.anchors.click = self.tools(ui, &bar, studio, popup);
         self.main_volume(ui, &bar, studio);
         if studio.status().state == TransportState::Recording {
             // To be seen from the corner of an eye, wherever one looks.
@@ -170,15 +179,151 @@ impl Shell {
         if drag.ended {
             studio.dispatch(Action::EndGesture);
         }
+        // Its name, or that it is too loud, and for a moment how loud it is, whatever has moved it: a finger, the keys, a
+        // knob of the guitar.
+        const MOMENT: f64 = 1.5;
+        let now = ui.input(|i| i.time);
+        let volume = studio.view().project.master_volume;
+        let moved = match self.main {
+            Some((before, since)) if before == volume => since,
+            Some(_) => now,
+            None => f64::NEG_INFINITY,
+        };
+        self.main = Some((volume, moved));
+        let left = moved + MOMENT - now;
+        let loud = level::too_loud(ui, studio.status().master_peak);
+        let at = pos2(across.min, y - 13.5);
+        let font = theme::label(size::SMALL);
+        let (words, ink) = if drag.held || left > 0.0 {
+            if left > 0.0 {
+                ui.ctx().request_repaint_after_secs(left as f32 + 0.01);
+            }
+            (level::fader_words(volume), theme::IVORY)
+        } else if loud {
+            (level::TOO_LOUD.into(), theme::IVORY)
+        } else {
+            ("Main".into(), theme::QUIET)
+        };
+        let from = Align2::LEFT_CENTER;
+        let place = line(ui.painter(), at, from, &words, &font, ink, LEVEL);
+        if loud {
+            // Said once, even if the level stands there for a while.
+            let said = ui.interact(place, ui.unique_id().with("too loud"), Sense::hover());
+            said.widget_info(|| WidgetInfo::labeled(Role::Status, true, level::TOO_LOUD));
+            ui.ctx().accesskit_node_builder(said.id, |node| {
+                node.set_description(level::ABOUT_TOO_LOUD)
+            });
+            aloud(ui, &said, false);
+            in_words(&said, level::ABOUT_TOO_LOUD);
+        }
+        let across = across.min + LEVEL..=across.max;
         let levels = self.master.follow(ui, studio.status().master_peak);
         for (level, y) in levels.into_iter().zip([y - 16.0, y - 11.0]) {
-            meter::paint_across(ui.painter(), across, y, level);
+            meter::paint_across(ui.painter(), across.clone().into(), y, level);
+        }
+    }
+
+    /// Cycle, Click, Undo and Redo. Returns where Click is, for what opens there.
+    fn tools(
+        &mut self,
+        ui: &Ui,
+        bar: &Bar,
+        studio: &mut Studio,
+        popup: &mut Option<Popup>,
+    ) -> Rect {
+        let view = studio.view();
+        let (cycle, metronome) = (view.project.cycle, view.project.metronome);
+        let (can_undo, can_redo) = (view.can_undo, view.can_redo);
+        let last = view.undo_label.clone();
+        let wide = |word: &str| line_width(ui.painter(), word, &theme::label(size::LABEL));
+        let place = Bar::switch(bar.cycle, wide("Cycle"));
+        let button = Button::new("Cycle").lamp(cycle.on);
+        if button.at(ui, place).clicked() {
+            studio.dispatch(toggle_cycle(cycle));
+        }
+        let place = Bar::switch(bar.click, wide("Click"));
+        let click = Button::new("Click").lamp(metronome.on).at(ui, place);
+        if long_pressed(ui, &click) || click.secondary_clicked() {
+            *popup = Some(Popup::Click);
+        } else if click.clicked() && popup.is_none() {
+            studio.dispatch(toggle_click(metronome));
+        }
+        let undo = icon_button(Icon::Undo, "Undo").enabled(can_undo);
+        let undo = undo.at(ui, bar.undo);
+        if can_undo {
+            // What it takes back.
+            ui.ctx()
+                .accesskit_node_builder(undo.id, |node| node.set_description(last));
+        }
+        let redo = icon_button(Icon::Redo, "Redo").enabled(can_redo);
+        let redo = redo.at(ui, bar.redo);
+        for (button, action, again) in [(undo, Action::Undo, false), (redo, Action::Redo, true)] {
+            if button.clicked() {
+                studio.dispatch(action);
+                self.tell(ui, again, studio);
+            }
+        }
+        place
+    }
+
+    /// What Undo or Redo has just done, because that may lie in another view or far down on a track. Nothing when it
+    /// had nothing to do.
+    fn tell(&mut self, ui: &Ui, redo: bool, studio: &Studio) {
+        let view = studio.view();
+        let steps = view.revision.wrapping_sub(self.before.revision);
+        let (did, what) = if redo {
+            ("Redone", &view.undo_label)
+        } else {
+            ("Undone", &self.before.label)
+        };
+        let words = match steps {
+            0 => return,
+            1 if !what.is_empty() => format!("{did}: {what}"),
+            // Something else has happened in the same moment.
+            _ => did.to_string(),
+        };
+        self.notices.step(words, ui.input(|i| i.time));
+    }
+
+    /// Remember how the song stands, after everything in this frame has been drawn.
+    pub(super) fn note_the_step(&mut self, studio: &Studio) {
+        let view = studio.view();
+        if self.before.revision != view.revision || self.before.label != view.undo_label {
+            self.before = Before {
+                revision: view.revision,
+                label: view.undo_label.clone(),
+            };
         }
     }
 }
 
-fn song_font(look: &Measures) -> FontId {
-    theme::medium(if look.wide { 20.0 } else { 18.0 })
+/// Whether Undo (false) or Redo (true) has just been asked for with the keys. The keys themselves are gone by now.
+fn step_by_key(ui: &Ui) -> Option<bool> {
+    ui.input(|i| {
+        i.raw.events.iter().find_map(|event| match event {
+            Event::Key {
+                key,
+                pressed: true,
+                modifiers,
+                ..
+            } if modifiers.command => match key {
+                Key::Z => Some(modifiers.shift),
+                Key::Y => Some(true),
+                _ => None,
+            },
+            _ => None,
+        })
+    })
+}
+
+/// Of the name of the song. Smaller letters are better than half of it.
+fn song_fonts(look: &Measures) -> [FontId; 3] {
+    let sizes = if look.wide {
+        [20.0, 18.0, 17.0]
+    } else {
+        [18.0, 17.0, 16.0]
+    };
+    sizes.map(theme::medium)
 }
 
 fn song_button(ui: &Ui, bar: &Bar, studio: &Studio) -> Response {
@@ -200,16 +345,13 @@ fn song_button(ui: &Ui, bar: &Bar, studio: &Studio) -> Response {
     let (painter, left) = (ui.painter(), Align2::LEFT_CENTER);
     let (x, y) = (bar.look.left, bar.play.center().y);
     let room = bar.song.right() - x - 4.0;
-    let font = song_font(bar.look);
-    line(
-        painter,
-        pos2(x, y - 10.0),
-        left,
-        name,
-        &font,
-        theme::IVORY,
-        room,
-    );
+    let [largest, smaller, smallest] = song_fonts(bar.look);
+    let fits = |font: &FontId| line_width(painter, name, font) <= room - OPENS;
+    let font = [largest, smaller].into_iter().find(fits);
+    let font = font.unwrap_or(smallest);
+    let at = pos2(x, y - 10.0);
+    let said = line(painter, at, left, name, &font, theme::IVORY, room - OPENS);
+    chevron(ui, pos2(said.right() + TO_ARROW, at.y), true);
     let font = theme::text(size::SMALL);
     line(
         painter,
@@ -323,6 +465,16 @@ fn place(ui: &Ui, bar: &Bar, studio: &Studio) {
     let fits = |font: &_| theme::tabular_width(painter, &words, font) <= bar.place_room;
     let font = fonts.into_iter().find(fits).unwrap_or(theme::label(28.0));
     theme::tabular(painter, bar.place, Align2::LEFT_CENTER, &words, font, ink);
+    // Whoever listens to the screen can ask for it. It does not talk over the music.
+    let across = bar.place.x..=bar.place.x + bar.place_room;
+    let around = Rect::from_x_y_ranges(across, bar.tempo.y_range());
+    let id = ui.unique_id().with("bar and beat");
+    let counter = ui.interact(around, id, Sense::hover());
+    counter.widget_info(|| {
+        let mut info = WidgetInfo::labeled(Role::Timer, true, "Bar and beat");
+        info.current_text_value = Some(format!("Bar {now}, beat {beat}"));
+        info
+    });
 }
 
 /// Tempo and time signature, one place to touch.
@@ -358,46 +510,15 @@ fn tempo_button(ui: &Ui, bar: &Bar, studio: &Studio) -> Response {
     let at = pos2(x, y + 12.0);
     let signature = format!("{}/{}", sig.num, sig.den);
     let font = theme::label(size::DENSE);
-    line(painter, at, left, &signature, &font, theme::QUIET, 80.0);
+    let said = line(painter, at, left, &signature, &font, theme::QUIET, 80.0);
+    // The number and its "bpm" may take all the room above.
+    chevron(ui, pos2(said.right() + TO_ARROW, at.y), true);
     response
 }
 
 pub fn tempo_words(bpm: f32) -> String {
     let text = format!("{bpm:.1}");
     text.strip_suffix(".0").unwrap_or(&text).to_string()
-}
-
-/// Cycle, Click, Undo and Redo. Returns where Click is, for what opens there.
-fn tools(ui: &Ui, bar: &Bar, studio: &mut Studio, popup: &mut Option<Popup>) -> Rect {
-    let view = studio.view();
-    let (cycle, metronome) = (view.project.cycle, view.project.metronome);
-    let (can_undo, can_redo) = (view.can_undo, view.can_redo);
-    let wide = |word: &str| line_width(ui.painter(), word, &theme::label(size::LABEL));
-    let place = Bar::switch(bar.cycle, wide("Cycle"));
-    let button = Button::new("Cycle").lamp(cycle.on);
-    if button.at(ui, place).clicked() {
-        studio.dispatch(toggle_cycle(cycle));
-    }
-    let place = Bar::switch(bar.click, wide("Click"));
-    let click = Button::new("Click").lamp(metronome.on).at(ui, place);
-    if long_pressed(ui, &click) || click.secondary_clicked() {
-        *popup = Some(Popup::Click);
-    } else if click.clicked() && popup.is_none() {
-        studio.dispatch(toggle_click(metronome));
-    }
-    for (rect, icon, name, enabled, action) in [
-        (bar.undo, Icon::Undo, "Undo", can_undo, Action::Undo),
-        (bar.redo, Icon::Redo, "Redo", can_redo, Action::Redo),
-    ] {
-        if icon_button(icon, name)
-            .enabled(enabled)
-            .at(ui, rect)
-            .clicked()
-        {
-            studio.dispatch(action);
-        }
-    }
-    place
 }
 
 #[cfg(test)]

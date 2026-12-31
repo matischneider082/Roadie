@@ -3,16 +3,22 @@
 //! | | |
 //! |---|---|
 //! | `invite.rs` | before a session: two ways to invite; during one: a link as a code to scan |
+//! | `missing.rs` | the way to Cloudflare's program, where Roadie does not fetch it |
 //! | `people.rs` | who is here, who waits, and what they may do |
 //! | `settings.rs` | the rules for everybody |
 //! | `door.rs` | "Ana wants to join", above every view |
+//! | `news.rs` | who came and went, and what guests did to the song |
 //! | `words.rs` | names for rights, connections and ways of hearing each other |
 //!
 //! [`Studio::jam`] knows everything that is shown here, so the panel can be closed at any time. The pages look
 //! at [`Seen`] and hand back [`Deed`]s, which are carried out once everything is drawn.
 
 mod door;
+#[cfg(test)]
+mod in_sight;
 mod invite;
+mod missing;
+mod news;
 mod people;
 mod seen;
 mod settings;
@@ -22,11 +28,11 @@ mod tests;
 pub mod words;
 
 pub use door::{Answer, Door};
+pub use news::News;
 pub use people::Dot;
 pub use staged::{guests as pretend_guests, pretend, pretend_knock, STATES};
 
 use super::{
-    ai::parts::hint,
     state::UiState,
     widgets::{
         confirm, icon_button, line,
@@ -36,16 +42,19 @@ use super::{
 };
 use crate::{
     studio::{
-        jam::{Invitation, LinkKind, LinkState},
+        jam::{Invitation, LinkKind, LinkState, Rights},
         Studio,
     },
     theme::{self, size},
 };
 use eframe::egui::{pos2, vec2, Align2, Frame, Margin, Rect, ScrollArea, Ui, UiBuilder};
+use news::{Happened, Past};
 use rh_jam::PlayerId;
 use seen::{look, Deed, Seen};
 
 const HEADER: f32 = 72.0;
+/// Below a page.
+const BOTTOM: f32 = 16.0;
 
 /// What the panel shows during a session.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -69,8 +78,12 @@ pub struct SessionPanel {
     pub tab: Tab,
     /// When a link was copied, to say so for a moment.
     copied: Option<f64>,
-    /// Show and copy links with `&mode=controller` for companion pedalboard pairing.
+    /// When each link opened, on the clock of the interface.
+    opened: [Option<f64>; 2],
+    /// Show and copy links with `&mode=controller` for companion pedalboard pairing. The next link is for somebody who
+    /// plays along again, so this goes off with the page, the panel, and a controller that has come in.
     controller_link: bool,
+    controllers: usize,
     /// Cached controller QR code derived from the base invitation address.
     controller_qr: Option<(String, Invitation)>,
     /// The host's name while it is typed.
@@ -81,8 +94,18 @@ pub struct SessionPanel {
     reveal: u8,
     /// The menu of a person, and what it hangs on.
     menu: Option<(PlayerId, Rect)>,
-    /// "End session" was tapped while people are here.
+    /// "End session" or "Close this link" was tapped while people are here.
     ending: bool,
+    closing: bool,
+    /// The whole of what there is to know about Cloudflare is open.
+    more: bool,
+    /// Cloudflare's program has been asked for, so the next step is another try.
+    downloaded: bool,
+    /// Who waits, and since when nobody else has.
+    listed: (Vec<u64>, f64),
+    past: Past,
+    /// In pictures there is nobody to do anything.
+    pretended: Vec<Happened>,
     /// In the last frame.
     was: Was,
     /// Everything that was done, for tests: a pretended session does not answer.
@@ -113,8 +136,12 @@ impl SessionPanel {
             (self.covered, self.reveal) = (covered, 3);
         }
         self.reveal = self.reveal.saturating_sub(1);
+        if let Some(past) = news::past(ui.ctx()) {
+            self.past = past;
+        }
         look(studio, links, |seen| {
             self.keep_up(seen);
+            self.watch(ui.input(|i| i.time), seen);
             self.draw(ui, seen, covered, &mut deeds);
         });
         for deed in deeds {
@@ -125,7 +152,9 @@ impl SessionPanel {
     /// The panel is not shown any more.
     pub fn leave(&mut self) {
         self.was.open = false;
-        (self.menu, self.ending) = (None, false);
+        (self.menu, self.copied) = (None, None);
+        (self.ending, self.closing, self.more) = (false, false, false);
+        self.controller_link = false;
     }
 
     /// Whether those who wait are listed on the page that is open, so that the notice can rest.
@@ -151,6 +180,22 @@ impl SessionPanel {
                 Some(kind) if !somebody => Tab::Link(kind),
                 _ => Tab::People,
             };
+        }
+    }
+
+    /// What changes by itself while the panel is open.
+    fn watch(&mut self, time: f64, seen: &Seen) {
+        for kind in invite::KINDS {
+            let opened = &mut self.opened[kind as usize];
+            *opened = match seen.link(kind) {
+                LinkState::On(_) => opened.or(Some(time)),
+                _ => None,
+            };
+        }
+        let controllers = seen.players.iter().filter(|p| p.rights == Rights::Control);
+        let now = controllers.count();
+        if now > std::mem::replace(&mut self.controllers, now) {
+            self.controller_link = false;
         }
     }
 
@@ -184,6 +229,7 @@ impl SessionPanel {
         let on = TABS.iter().position(|(tab, _)| *tab == self.tab);
         if let Some(i) = places(ui, row, "session", &labels, on) {
             (self.tab, self.copied) = (TABS[i].0, None);
+            self.controller_link = false;
         }
         area.min.y = row.bottom() + 6.0;
         let footer = if area.height() < 480.0 { 68.0 } else { 84.0 };
@@ -198,7 +244,7 @@ impl SessionPanel {
         });
     }
 
-    /// The end of the session, and what it means.
+    /// The end of the session. What it means is said by the question that follows.
     fn footer(&mut self, ui: &mut Ui, area: Rect, seen: &Seen, deeds: &mut Vec<Deed>) {
         let inside = area.shrink2(vec2(side_margin(ui), 0.0));
         let button = Button::new("End session");
@@ -217,16 +263,6 @@ impl SessionPanel {
                 self.ending = true;
             }
         }
-        let room = Rect::from_min_max(inside.min, pos2(at.left() - 16.0, inside.bottom()));
-        let mut part = ui.new_child(
-            UiBuilder::new()
-                .max_rect(room.with_min_y(inside.center().y - 21.0))
-                .id_salt("end"),
-        );
-        hint(
-            &mut part,
-            "The links stop working. What people played stays in your song.",
-        );
         if self.ending {
             let body = "Everybody is sent home and the links stop working. What they played stays in your song.";
             let answer = confirm(
@@ -306,8 +342,7 @@ fn page(
     tag: impl std::hash::Hash + std::fmt::Debug,
     add: impl FnOnce(&mut Ui, f32),
 ) {
-    const TOP: i8 = 8;
-    const BOTTOM: i8 = 16;
+    const TOP: f32 = 8.0;
     let mut part = ui.new_child(UiBuilder::new().max_rect(area).id_salt("page"));
     part.set_clip_rect(area.intersect(ui.clip_rect()));
     let out = ScrollArea::vertical()
@@ -318,13 +353,13 @@ fn page(
             let margin = Margin {
                 left: side as i8,
                 right: side as i8,
-                top: TOP,
-                bottom: BOTTOM,
+                top: TOP as i8,
+                bottom: BOTTOM as i8,
             };
             Frame::new().inner_margin(margin).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.set_width(area.width() - 2.0 * side_margin(ui));
-                add(ui, area.height() - (TOP + BOTTOM) as f32);
+                add(ui, area.height() - TOP - BOTTOM);
             });
         });
     fade_scrolled(ui.painter(), &out);

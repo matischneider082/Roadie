@@ -1,8 +1,9 @@
 //! Two ways to invite people, and a link as a code to scan and a button to copy it.
 
 use super::{
+    missing,
     seen::{Deed, Seen},
-    SessionPanel,
+    SessionPanel, BOTTOM,
 };
 use crate::{
     studio::jam::{Help, Invitation, LinkKind, LinkState, QrCode, Trouble, SAME_WIFI_WARNING},
@@ -10,7 +11,7 @@ use crate::{
     ui::{
         ai::parts::{hint, name_field, paragraph, say, title, trouble, TALK},
         widgets::{
-            focus_ring, line,
+            confirm, focus_ring, line,
             paint::{progress, touched, Lines},
             square, switch, text_field, Button, Icon,
         },
@@ -34,34 +35,58 @@ pub fn name(kind: LinkKind) -> &'static str {
     }
 }
 
-/// What it means for the people who are invited, and what the host should know about it.
+/// Which of the two it has to be is decided by what the guests bring along and want to hear.
 fn about(kind: LinkKind) -> &'static str {
     match kind {
-        LinkKind::SameWifi => "They play through your speakers, and the link is not encrypted.",
+        LinkKind::SameWifi => {
+            "They play on their screens, through your speakers. The link is not encrypted."
+        }
         LinkKind::Anywhere => {
-            "They hear everyone in their own headphones, and the link goes through Cloudflare."
+            "They hear every note in headphones, and can plug in a MIDI guitar or keyboard. \
+             Voices and real guitars are not sent."
+        }
+    }
+}
+
+/// What to know before the first link that leads through Cloudflare. The studio has the whole of it.
+const ASKS: [&str; 3] = [
+    "A company called Cloudflare passes the connection on.",
+    "Nobody else can read what passes. Cloudflare itself could.",
+    if cfg!(windows) {
+        "If its program is not here yet, Roadie fetches it from GitHub, about 60 MB, and checks that it is genuine."
+    } else {
+        "Its program has to be on this computer. If it is missing, Roadie shows you how to get it."
+    },
+];
+
+/// Why somebody who has the link may still not reach the page.
+pub(super) fn unreached(kind: LinkKind) -> &'static str {
+    match kind {
+        LinkKind::SameWifi => {
+            "Does the page not open for them? They have to be in the same Wi-Fi, not in a guest network or on mobile \
+             data. A firewall on this computer can keep them out too. Or use Anywhere."
+        }
+        LinkKind::Anywhere => {
+            "Does the page not open for them? Send the link once more, the whole of it."
         }
     }
 }
 
 impl SessionPanel {
-    /// Before a session.
+    /// Before a session. The name comes first, because guests are told it from the start, and whoever has tapped one of
+    /// the two ways is past it.
     pub(super) fn ways(&mut self, ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
-        say(
-            ui,
-            "Invite people into this song. They need only a browser.",
-            theme::text(TALK),
-            theme::IVORY,
-        );
-        ui.add_space(18.0);
+        let words = "People need only a browser to join.";
+        say(ui, words, theme::text(TALK), theme::IVORY);
+        ui.add_space(16.0);
+        self.host_name(ui, seen, deeds);
+        ui.add_space(16.0);
         for kind in KINDS {
             if way(ui, name(kind), about(kind)) {
                 deeds.push(Deed::Open(kind));
             }
-            ui.add_space(size::GAP + 2.0);
+            ui.add_space(size::GAP);
         }
-        ui.add_space(14.0);
-        self.host_name(ui, seen, deeds);
     }
 
     fn host_name(&mut self, ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
@@ -122,35 +147,41 @@ impl SessionPanel {
             say(ui, name(kind), theme::medium(size::TITLE), theme::IVORY);
             ui.add_space(size::GAP);
         }
+        let other = KINDS.into_iter().find(|k| *k != kind);
+        let only = other.is_none_or(|other| *seen.link(other) == LinkState::Off);
+        // Without its last link the session is over, also for those whose place is kept. "End session" says so and asks,
+        // so nothing else does it here.
+        let ends = only && !seen.players.is_empty();
+        self.closing &= matches!(seen.link(kind), LinkState::On(_));
+        let top = ui.cursor().top();
         match seen.link(kind) {
             LinkState::Off => {
                 say(ui, about(kind), theme::text(TALK), theme::IVORY);
+                if kind == LinkKind::Anywhere {
+                    ui.add_space(8.0);
+                    hint(ui, "The link goes through Cloudflare.");
+                }
                 ui.add_space(18.0);
                 let button = Button::new("Open this link").answer();
                 if button.min_size(vec2(0.0, 52.0)).show(ui).clicked() {
                     deeds.push(Deed::Open(kind));
                 }
             }
-            LinkState::Asking { text } => {
-                say(ui, text, theme::text(18.0), theme::IVORY);
-                ui.add_space(20.0);
-                match answers(ui, "Not now", "Go on") {
-                    Some(true) => deeds.push(Deed::Agree),
-                    Some(false) => deeds.push(Deed::Stop(kind)),
-                    None => {}
-                }
-            }
+            LinkState::Asking { text } => self.asking(ui, kind, text, deeds),
             LinkState::Starting { doing, share } => {
                 starting(ui, doing, *share);
-                ui.add_space(20.0);
-                if Button::new("Cancel").under(ui).clicked() {
+                level(ui, top);
+                if !ends && Button::new("Cancel").second().show(ui).clicked() {
                     deeds.push(Deed::Stop(kind));
                 }
             }
+            LinkState::Failed(why) if missing::is(why) => self.missing(ui, kind, ends, deeds),
             LinkState::Failed(why) => {
                 troubled(ui, why);
+                level(ui, top);
                 let label = why.help.map_or("Try again", help);
-                match answers(ui, "Cancel", label) {
+                let no = (!ends).then_some("Cancel");
+                match answers(ui, no, Button::new(label).answer()) {
                     Some(true) if why.help.is_some() => deeds.push(Deed::Help(kind)),
                     Some(true) => deeds.push(Deed::Open(kind)),
                     Some(false) => deeds.push(Deed::Stop(kind)),
@@ -159,6 +190,31 @@ impl SessionPanel {
             }
             LinkState::On(invitation) => self.open(ui, room, seen, kind, invitation, deeds),
         }
+    }
+
+    /// A few lines before the first time, and the rest for whoever wants it. It opens below the answers, so that they
+    /// stay where they are.
+    fn asking(&mut self, ui: &mut Ui, kind: LinkKind, text: &str, deeds: &mut Vec<Deed>) {
+        for line in ASKS {
+            say(ui, line, theme::text(size::LABEL), theme::IVORY);
+            ui.add_space(10.0);
+        }
+        ui.add_space(8.0);
+        let answer = answers(ui, Some("Not now"), Button::new("Go on").answer());
+        deeds.extend(answer.map(|yes| if yes { Deed::Agree } else { Deed::Stop(kind) }));
+        ui.add_space(8.0);
+        let more = if self.more {
+            "Less about this"
+        } else {
+            "More about this"
+        };
+        if Button::new(more).opens().under(ui).clicked() {
+            self.more = !self.more;
+        }
+        if self.more {
+            hint(ui, text);
+        }
+        self.more &= answer.is_none();
     }
 
     /// The link works: a code to scan, and a button for sending it another way.
@@ -187,73 +243,73 @@ impl SessionPanel {
             );
             ui.add_space(14.0);
         }
-        let shown = self.shown_invitation(invitation);
-        let taken = ui.cursor().top() - top;
-        let width = ui.available_width();
-        let note = match (kind, self.controller_link) {
-            (LinkKind::SameWifi, true) => {
-                format!(
-                    "Open on a phone or tablet to control your pedalboard, sounds and transport. {SAME_WIFI_WARNING}"
-                )
-            }
-            (LinkKind::Anywhere, true) => {
-                "Open on a phone or tablet to control your pedalboard, sounds and transport. The link goes through Cloudflare."
-                    .into()
-            }
-            (LinkKind::SameWifi, false) => {
-                format!("They play through your speakers. {SAME_WIFI_WARNING}")
-            }
-            (LinkKind::Anywhere, false) => {
-                "They hear everyone in their own headphones. The link goes through Cloudflare."
-                    .into()
-            }
-        };
-        let note = paragraph(ui, &note, theme::text(size::BODY), theme::QUIET, width);
-
-        // Large enough to scan from a metre away, and as large as leaves everything else in sight. In a low
-        // window the note may have to be scrolled to, but not the button.
-        const COPY: f32 = 52.0;
-        const CONTROLLER_ROW: f32 = 64.0;
-        let roomy = room > 440.0;
-        let label = if roomy { 40.0 } else { 12.0 };
-        let below = label + COPY + CONTROLLER_ROW + 20.0 + note.size().y;
-        let least = (room - taken - label - COPY).clamp(220.0, 300.0);
-        let side = (room - taken - below).clamp(least, width);
-        let (_, place) = ui.allocate_space(vec2(width, side));
-        let says = format!("Code for the link {}", shown.label);
-        code(ui, place, &shown.code, &says);
-        let (_, row) = ui.allocate_space(vec2(width, label));
-        if roomy {
-            let font = theme::label(size::LABEL);
-            let at = row.center();
-            let words = &shown.label;
-            line(
-                ui.painter(),
-                at,
-                Align2::CENTER_CENTER,
-                words,
-                &font,
-                theme::QUIET,
-                width,
-            );
-        }
-        let (_, row) = ui.allocate_space(vec2(width, COPY));
-        // The trouble has the one answer that is waited for.
-        let first = shown.trouble.as_ref().is_none_or(|t| t.help.is_none());
-        let address = shown.address;
-        self.copy(ui, row, &address, first);
-        ui.add_space(10.0);
+        // Above the code, because it decides whom the code and the button are for.
         if let Some(on) = switch(
             ui,
             "Controller",
             "Phone or tablet as a pedalboard",
             self.controller_link,
         ) {
-            self.controller_link = on;
-            self.copied = None;
+            (self.controller_link, self.copied) = (on, None);
             ui.ctx().request_repaint();
         }
-        ui.add_space(8.0);
+        ui.add_space(6.0);
+        let shown = self.shown_invitation(invitation);
+        let width = ui.available_width();
+        let note = match (kind, self.controller_link) {
+            (LinkKind::SameWifi, true) => {
+                format!("{SAME_WIFI_WARNING} It controls your pedalboard, sounds and transport.")
+            }
+            (LinkKind::Anywhere, true) => {
+                "It controls your pedalboard, sounds and transport. The link goes through Cloudflare."
+                    .into()
+            }
+            (LinkKind::SameWifi, false) => format!(
+                "{SAME_WIFI_WARNING} They play through your speakers. With a MIDI guitar or keyboard they need \
+                 Anywhere, in the same room too."
+            ),
+            (LinkKind::Anywhere, false) => {
+                "They hear every note in their own headphones. Your real guitar and your voices are not sent. The link \
+                 goes through Cloudflare."
+                    .into()
+            }
+        };
+        let note = paragraph(ui, &note, theme::text(size::BODY), theme::QUIET, width);
+
+        // Large enough to scan from a metre away, as long as everything else stays in sight. In a low window that is the
+        // button and how the note begins, so that nobody takes the page for complete.
+        const COPY: f32 = 52.0;
+        const AFTER: f32 = 10.0;
+        const LINE: f32 = 22.0;
+        let roomy = room > 440.0;
+        let caption = if roomy { 34.0 } else { 10.0 };
+        let taken = ui.cursor().top() - top;
+        let left = room + BOTTOM - taken - caption - COPY - AFTER;
+        let least = (left - LINE).min(240.0);
+        let side = (left - note.size().y).max(least).clamp(160.0, 300.0);
+        let (_, place) = ui.allocate_space(vec2(width, side.min(width)));
+        // The address would only invite somebody to type it, and without its secret it opens nothing.
+        let whom = if self.controller_link {
+            "For your phone or tablet, as a pedalboard"
+        } else {
+            "For somebody who plays along"
+        };
+        code(ui, place, &shown.code, &format!("Code to scan. {whom}"));
+        let (_, row) = ui.allocate_space(vec2(width, caption));
+        if roomy {
+            let font = theme::text(size::DENSE);
+            let (at, middle) = (row.center(), Align2::CENTER_CENTER);
+            line(ui.painter(), at, middle, whom, &font, theme::QUIET, width);
+        }
+        let (_, row) = ui.allocate_space(vec2(width, COPY));
+        // The trouble has the one answer that is waited for.
+        let first = shown.trouble.as_ref().is_none_or(|t| t.help.is_none());
+        self.copy(ui, row, &shown.address, first);
+        ui.add_space(AFTER);
+        if shown.trouble.is_none() && self.nobody_comes(ui, kind) {
+            say(ui, unreached(kind), theme::text(size::DENSE), theme::IVORY);
+            ui.add_space(AFTER);
+        }
         let (_, at) = ui.allocate_space(note.size());
         ui.painter().galley(at.min, note, theme::QUIET);
 
@@ -261,11 +317,41 @@ impl SessionPanel {
         if other.is_some_and(|other| *seen.link(other) != LinkState::Off) {
             ui.add_space(14.0);
             if Button::new("Close this link").under(ui).clicked() {
+                if seen.players.is_empty() {
+                    deeds.push(Deed::Stop(kind));
+                } else {
+                    self.closing = true;
+                }
+            }
+        }
+        if self.closing {
+            let body =
+                "Whoever came in through it is sent home. What they played stays in your song.";
+            let answer = confirm(
+                ui.ctx(),
+                "Close this link?",
+                body,
+                "Close the link",
+                "Keep it open",
+            );
+            self.closing = answer.is_none();
+            if answer == Some(true) {
                 deeds.push(Deed::Stop(kind));
             }
-            ui.add_space(6.0);
-            hint(ui, "Whoever came in through it is sent home.");
         }
+    }
+
+    /// Whether this link has been open for a minute, and nobody has come to the door by any link so far.
+    pub(super) fn nobody_comes(&self, ui: &Ui, kind: LinkKind) -> bool {
+        const PATIENCE: f64 = 60.0;
+        let Some(since) = self.opened[kind as usize].filter(|_| !self.past.came) else {
+            return false;
+        };
+        let left = since + PATIENCE - ui.input(|i| i.time);
+        if left > 0.0 {
+            ui.ctx().request_repaint_after_secs(left as f32 + 0.01);
+        }
+        left <= 0.0
     }
 
     fn copy(&mut self, ui: &Ui, rect: Rect, address: &str, first: bool) {
@@ -273,9 +359,14 @@ impl SessionPanel {
         const SAID: f64 = 2.5;
         let now = ui.input(|i| i.time);
         let said = self.copied.is_some_and(|at| now - at < SAID);
+        let done = if self.controller_link {
+            "Copied, for a controller"
+        } else {
+            "Copied"
+        };
         let button = if said {
             ui.ctx().request_repaint_after_secs(0.3);
-            Button::new("Copied").icon(Icon::Check).icon_size(18.0)
+            Button::new(done).icon(Icon::Check).icon_size(18.0)
         } else if first {
             Button::new("Copy the link").answer()
         } else {
@@ -343,15 +434,22 @@ fn troubled(ui: &mut Ui, why: &Trouble) {
     ui.add_space(14.0);
 }
 
+/// Down to where the answers begin. It is the same height for a link that is being opened and for one that has failed, so
+/// that "Cancel" stays under the finger from one moment to the next.
+fn level(ui: &mut Ui, top: f32) {
+    const UPPER: f32 = 118.0;
+    ui.add_space((top + UPPER - ui.cursor().top()).max(0.0));
+}
+
 /// Two buttons in a row. True for the one that goes on, which is on the right as everywhere else.
-fn answers(ui: &mut Ui, no: &str, yes: &str) -> Option<bool> {
+pub(super) fn answers(ui: &mut Ui, no: Option<&str>, yes: Button) -> Option<bool> {
     let mut answer = None;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 12.0;
-        if Button::new(no).second().show(ui).clicked() {
+        if no.is_some_and(|no| Button::new(no).second().show(ui).clicked()) {
             answer = Some(false);
         }
-        if Button::new(yes).answer().show(ui).clicked() {
+        if yes.show(ui).clicked() {
             answer = Some(true);
         }
     });

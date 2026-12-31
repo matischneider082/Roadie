@@ -6,9 +6,10 @@
 //! song stays on disk and the player decides, see [`Studio::held_back`].
 
 use super::Studio;
-use crate::files::{Marker, Recovery};
+use crate::files::{self, Marker, Recovery};
 use std::{
-    path::Path,
+    fs,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -75,8 +76,8 @@ impl Studio {
         }
     }
 
-    /// "Start empty": go on with the song that is open now. The other one is kept when there is no saved file of
-    /// it, and a notice says where.
+    /// "Start empty": go on with the song that is open now. The other one goes among the songs when there is no
+    /// saved file of it, and a notice says so.
     pub fn start_empty(&mut self) {
         if self.trial.held_back.take().is_some() {
             self.leave_behind();
@@ -90,8 +91,16 @@ impl Studio {
     }
 
     fn leave_behind(&mut self) {
+        let title = match Recovery::held_back(&self.disk.places) {
+            Ok(Some(recovery)) => Some(recovery.title()),
+            _ => None,
+        };
         if let Some(kept) = Recovery::leave_behind(&self.disk.places) {
-            self.say_where(&kept);
+            // What nobody can read is no song, and the list under Songs would only promise one.
+            match title.and_then(|title| self.put_under_songs(&kept, &title)) {
+                Some(listed) => self.disk.exported = Some(listed),
+                None => self.say_where(&kept),
+            }
         }
         self.ctx.request_repaint();
     }
@@ -99,6 +108,22 @@ impl Studio {
     pub(super) fn say_where(&mut self, kept: &Path) {
         self.notify(format!("The song is kept here: {}", kept.display()));
         self.disk.exported = Some(kept.into());
+    }
+
+    /// Next to the recovery file nobody would look for it. When it cannot be written among the songs, `None`, and it
+    /// stays where it is.
+    fn put_under_songs(&mut self, kept: &Path, title: &str) -> Option<PathBuf> {
+        /// As many letters of the title as leave room for the rest in a file's name.
+        const TITLE: usize = 60;
+        let short: String = title.chars().take(TITLE).collect();
+        let stem = files::file_stem(&format!("{}, left behind", short.trim()));
+        let place = files::free_path(&self.disk.places.songs, &stem, files::SONG_EXTENSION);
+        let song = fs::read(kept).ok()?;
+        files::write_atomic(&place, &song).ok()?;
+        let _ = fs::remove_file(kept);
+        let name = files::song_title(&place);
+        self.notify(format!("\"{title}\" is kept under Songs, as \"{name}\"."));
+        Some(place)
     }
 
     /// At the start: did the last one get past opening the song?
@@ -253,12 +278,68 @@ mod tests {
         b.restart();
         b.studio().start_empty();
         let said = b.studio().take_notice().unwrap();
-        assert!(said.contains("song left behind"), "{said}");
+        assert!(said.contains("\"Heavy, left behind\""), "{said}");
         let kept = b.studio().exported_file().unwrap().to_path_buf();
         b.studio().open_path(&kept);
         b.until("the song", |s| s.view().project.name == "Heavy");
         b.restart();
         assert_eq!(b.studio().held_back(), None);
+    }
+
+    /// "You can try it again later" is only true of a song that is found again.
+    #[test]
+    fn what_was_left_behind_stands_under_songs() {
+        let mut b = Bench::new("crash-listed");
+        rename(&mut b, "Heavy");
+        b.studio().save();
+        b.until("the save", |s| !s.has_unsaved_changes());
+        let saved = b.folder.join("songs/Heavy.roadie.json");
+        let before = std::fs::read(&saved).unwrap();
+        // A change that never got into its file.
+        b.studio().dispatch(Action::SetTempo { bpm: 97.0 });
+        b.run(2);
+        b.restart();
+        crash(&mut b);
+        b.restart();
+        b.studio().start_empty();
+        b.studio().refresh_recent_songs();
+        b.until("the list", |s| s.recent_songs().len() == 2);
+        let songs = b.studio().recent_songs().to_vec();
+        assert_eq!(songs[0].title, "Heavy, left behind", "the latest is first");
+        assert_eq!(songs[1].title, "Heavy");
+        assert_eq!(std::fs::read(&saved).unwrap(), before);
+        let beside = std::fs::read_dir(&b.folder).unwrap().flatten();
+        let mut names = beside.map(|entry| entry.file_name().to_string_lossy().into_owned());
+        assert!(!names.any(|name| name.contains("left behind")), "only once");
+
+        // Saved again it stays what it is, and the other song as well.
+        b.studio().open_path(&songs[0].path);
+        b.until("the song", |s| s.view().project.tempo == 97.0);
+        assert_eq!(name(&mut b), "Heavy");
+        b.studio().dispatch(Action::SetTempo { bpm: 98.0 });
+        b.studio().save();
+        b.until("the save", |s| !s.has_unsaved_changes());
+        assert_eq!(b.studio().recent_songs().len(), 2);
+        assert_eq!(std::fs::read(&saved).unwrap(), before);
+    }
+
+    #[test]
+    fn a_song_that_cannot_go_there_stays_where_it_is() {
+        let mut b = Bench::new("crash-no-songs");
+        rename(&mut b, "Heavy");
+        b.restart();
+        crash(&mut b);
+        // Nothing can be written into a folder that is none.
+        let songs = b.folder.join("songs");
+        let _ = std::fs::remove_dir_all(&songs);
+        std::fs::write(&songs, "in the way").unwrap();
+        b.restart();
+        b.studio().start_empty();
+        let said = b.studio().take_notice().unwrap();
+        let kept = b.studio().exported_file().unwrap().to_path_buf();
+        assert!(said.contains(&*kept.to_string_lossy()), "{said}");
+        let song = std::fs::read_to_string(&kept).unwrap();
+        assert!(song.contains("\"Heavy\""));
     }
 
     #[test]

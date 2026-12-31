@@ -1,4 +1,5 @@
-//! Things that look like the guitar: its switch, its strings, and the frets of the remote.
+//! Things that look like what is played: the switch of a guitar, its strings and the frets of the remote, and the keys
+//! of a piano.
 
 use crate::{
     studio::Studio,
@@ -9,14 +10,104 @@ use crate::{
     },
 };
 use eframe::egui::{
-    accesskit::Role, pos2, vec2, Align2, Color32, Pos2, Rangef, Rect, Sense, StrokeKind, Ui,
-    WidgetInfo,
+    accesskit::Role, pos2, text::LayoutJob, vec2, Align, Align2, Color32, Painter, Pos2, Rangef,
+    Rect, Sense, StrokeKind, Ui, WidgetInfo,
 };
-use rh_model::{GuitarMode, ModeSetting, RemoteCommand, STRINGS};
+use rh_model::{EngineStatus, GuitarMode, ModeSetting, RemoteCommand, STRINGS};
+
+/// For whoever cannot see a drawing: what it is, and what it shows at the moment.
+fn says(ui: &Ui, area: Rect, name: &str, shows: String) {
+    let drawing = ui.interact(area, ui.unique_id().with(name), Sense::hover());
+    drawing.widget_info(|| {
+        let mut info = WidgetInfo::labeled(Role::Image, true, name);
+        info.current_text_value = Some(shows.clone());
+        info
+    });
+}
+
+/// The keys that are held, from the lowest: "C4 E4 G4".
+fn held(status: &EngineStatus) -> String {
+    let on = |key: &u8| is_held(status, *key);
+    let names: Vec<_> = (0..128u8).filter(on).map(note_name).collect();
+    names.join(" ")
+}
+
+fn is_held(status: &EngineStatus, key: u8) -> bool {
+    status.keys[key as usize / 32] >> (key % 32) & 1 == 1
+}
+
+/// All the keys of a piano. Those that are held light up, and are named below.
+pub fn key_meters(ui: &mut Ui, studio: &Studio) {
+    const KEYS: std::ops::RangeInclusive<u8> = 21..=108;
+    const HIGH: f32 = 64.0;
+    let area = form::row(ui, 10.0 + HIGH + 36.0);
+    let status = studio.status();
+    let names = held(status);
+    let painter = ui.painter();
+    let corner = area.min + vec2(0.0, 10.0);
+    let board = Rect::from_min_size(corner, vec2(area.width(), HIGH));
+    let is_black = |key: &u8| matches!(key % 12, 1 | 3 | 6 | 8 | 10);
+    let whites = KEYS.filter(|key| !is_black(key)).count();
+    let step = board.width() / whites as f32;
+    let rest = theme::mix(theme::GROUND, theme::IVORY, 0.13);
+    let ink = |key: u8, rest: Color32| match is_held(status, key) {
+        true => theme::IVORY,
+        false => rest,
+    };
+    painter.rect_filled(board, 0, theme::NECK);
+    let mut blacks = vec![];
+    let mut x = board.left();
+    for key in KEYS {
+        if is_black(&key) {
+            let size = vec2(step * 0.62, HIGH * 0.6);
+            let corner = pos2(x - size.x / 2.0, board.top());
+            blacks.push((key, Rect::from_min_size(corner, size)));
+        } else {
+            let key_rect = Rect::from_min_size(pos2(x, board.top()), vec2(step, HIGH));
+            painter.rect_filled(key_rect.shrink2(vec2(0.75, 0.0)), 1, ink(key, rest));
+            x += step;
+        }
+    }
+    for (key, rect) in blacks {
+        painter.rect_filled(rect, 1, ink(key, theme::LOW));
+    }
+    let at = pos2(area.left(), board.bottom() + 20.0);
+    let (font, left) = (theme::label(size::LABEL), Align2::LEFT_CENTER);
+    line(painter, at, left, &names, &font, theme::IVORY, area.width());
+    says(ui, area, "Keys that are held", names);
+}
+
+/// One line that swings when a note arrives, for whatever nothing else is known about.
+pub fn plain_meter(ui: &mut Ui, studio: &Studio) {
+    let area = form::row(ui, 48.0);
+    let status = studio.status();
+    let names = held(status);
+    let painter = ui.painter();
+    let y = area.center().y;
+    let across = Rangef::new(area.left(), area.right() - 150.0);
+    paint::across(painter, across, y, 1.5, theme::ENGRAVED);
+    let sounding = status.strings.iter().filter(|live| live.on);
+    let loudest = sounding.map(|live| loud(live.vel, live.level));
+    if let Some(share) = loudest.reduce(f32::max) {
+        let (from, to) = (pos2(across.min, y), pos2(across.max, y));
+        paint_swing(painter, from, to, 13.0 * share, theme::IVORY);
+    }
+    let at = pos2(area.right() - 132.0, y);
+    let (font, left) = (theme::label(size::LABEL), Align2::LEFT_CENTER);
+    line(painter, at, left, &names, &font, theme::IVORY, 132.0);
+    says(ui, area, "What arrives", names);
+}
+
+/// How far something swings, 0 to 1. Real picking is far softer than a keyboard's 127, most of it between 10 and 50.
+fn loud(vel: u8, level: f32) -> f32 {
+    let hard = (vel as f32 / 64.0).min(1.0).sqrt();
+    (hard * level).clamp(0.02, 1.0)
+}
 
 /// Six thin meters, the high e on top.
 pub fn string_meters(ui: &mut Ui, studio: &Studio) {
     let area = form::row(ui, 6.0 * 30.0 + 20.0);
+    says(ui, area, "Strings of your guitar", held(studio.status()));
     let painter = ui.painter();
     let tuning = studio.view().input.tuning;
     for (i, key) in tuning.into_iter().enumerate() {
@@ -34,10 +125,8 @@ pub fn string_meters(ui: &mut Ui, studio: &Studio) {
         if !live.on {
             continue;
         }
-        // Real picking is far softer than a keyboard's 127, most of it between 10 and 50.
-        let hard = (live.vel as f32 / 64.0).min(1.0).sqrt();
-        let share = (hard * live.level).clamp(0.02, 1.0);
         // It swings as wide as it is loud.
+        let share = loud(live.vel, live.level);
         let (from, to) = (pos2(across.min, y), pos2(across.max, y));
         paint_swing(painter, from, to, 13.0 * share, color);
         paint::across(painter, across, y, thick + 0.6, color);
@@ -70,14 +159,14 @@ pub fn string_meters(ui: &mut Ui, studio: &Studio) {
     }
 }
 
-/// Auto, and next to it the three-position slide switch as it is on the guitar.
+/// Auto, and next to it the three-position slide switch as it is on the guitar, with what each position means below it.
 /// `found` is where the guitar has it, once known; it is shown while the choice is automatic.
 pub fn mode_switch(
     ui: &mut Ui,
     mode: ModeSetting,
     found: Option<GuitarMode>,
 ) -> Option<ModeSetting> {
-    let row = form::row(ui, 108.0);
+    let row = form::row(ui, 152.0);
     let auto = Rect::from_min_size(row.min + vec2(-26.0, 8.0), vec2(170.0, 64.0));
     let mut picked = None;
     let button = Button::new("Automatic");
@@ -94,16 +183,31 @@ pub fn mode_switch(
     painter.rect_stroke(slot, 32, edge, StrokeKind::Inside);
     let step = slot.width() / 3.0;
     let positions = [
-        (ModeSetting::Single, GuitarMode::Single, "I", "Mode I"),
-        (ModeSetting::Multi, GuitarMode::Multi, "II", "Mode II"),
-        (ModeSetting::Mpe, GuitarMode::Mpe, "III", "Mode III"),
+        (
+            ModeSetting::Single,
+            GuitarMode::Single,
+            ["I", "Mode I", "All on\none channel"],
+        ),
+        (
+            ModeSetting::Multi,
+            GuitarMode::Multi,
+            ["II", "Mode II", "One channel\nper string"],
+        ),
+        (
+            ModeSetting::Mpe,
+            GuitarMode::Mpe,
+            ["III", "Mode III", "One channel\nper note (MPE)"],
+        ),
     ];
-    for (i, (value, there, numeral, name)) in positions.into_iter().enumerate() {
+    for (i, (value, there, [numeral, name, means])) in positions.into_iter().enumerate() {
         let x = slot.left() + step * i as f32;
         let cell = Rect::from_min_size(pos2(x, slot.top()), vec2(step, row.bottom() - slot.top()));
         let response = ui.interact(cell, ui.unique_id().with(("mode", i)), Sense::click());
         let on = mode == value;
         response.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, name));
+        ui.ctx().accesskit_node_builder(response.id, |node| {
+            node.set_description(means.replace('\n', " "));
+        });
         if response.clicked() {
             picked = Some(value);
         }
@@ -142,6 +246,11 @@ pub fn mode_switch(
             ink,
             step,
         );
+        let ink = if lit { theme::CHOICE } else { theme::QUIET };
+        let mut words = LayoutJob::simple(means.into(), theme::text(size::BODY), ink, step);
+        words.halign = Align::Center;
+        let words = painter.layout_job(words);
+        painter.galley(at + vec2(0.0, 18.0), words, ink);
     }
     picked
 }
@@ -170,15 +279,15 @@ fn does(string: u8, fret: u8) -> &'static str {
     }
 }
 
-/// The top of the neck, with what each fret does on the two lowest strings.
+/// The top of the neck, with what each fret does on the two lowest strings. While it is off the neck is dim, and what
+/// stands there can still be read: that is how one finds out whether one wants it.
 pub fn remote_neck(ui: &mut Ui, on: bool) {
     const NUMBERS: f32 = 26.0;
-    const BOARD: f32 = 126.0;
-    /// Of the line with the footswitches, and of a line of words.
+    const BOARD: f32 = 104.0;
+    /// Of the line with the footswitches, and of the one with the rest.
     const FIRST: f32 = 30.0;
     const LINE: f32 = 21.0;
-    // "Previous sound" takes two lines.
-    let area = form::row(ui, NUMBERS + BOARD + 16.0 + FIRST + 2.0 * LINE);
+    let area = form::row(ui, NUMBERS + BOARD + 16.0 + FIRST + LINE);
     let painter = ui.painter();
     let corner = area.min + vec2(0.0, NUMBERS);
     let board = Rect::from_min_size(corner, vec2(area.width(), BOARD));
@@ -204,8 +313,8 @@ pub fn remote_neck(ui: &mut Ui, on: bool) {
             painter.circle_filled(at, 3.0, theme::ENGRAVED);
         }
         let at = pos2(middle(i), area.top() + NUMBERS / 2.0 - 2.0);
-        let (font, ink) = (theme::label(size::LABEL), fade(theme::QUIET));
-        painter.text(at, Align2::CENTER_CENTER, fret, font, ink);
+        let font = theme::label(size::LABEL);
+        painter.text(at, Align2::CENTER_CENTER, fret, font, theme::QUIET);
     }
     let y = |string: u8| board.top() + (string as f32 - 0.5) * row;
     for string in 1..=STRINGS as u8 {
@@ -218,29 +327,21 @@ pub fn remote_neck(ui: &mut Ui, on: bool) {
         paint::across(painter, board.x_range(), y(string), gauge(string), ink);
     }
     let words = [16.0 + FIRST / 2.0 - 4.0, 16.0 + FIRST + LINE / 2.0];
+    let written = if on { theme::IVORY } else { theme::QUIET };
     for (string, down) in BUTTONS.into_iter().zip(words) {
         let ink = fade(theme::string_color(string));
         for (i, fret) in FRETS.enumerate() {
-            painter.circle_filled(pos2(middle(i), y(string)), 8.0, ink);
+            painter.circle_filled(pos2(middle(i), y(string)), 7.0, ink);
             let at = pos2(middle(i), board.bottom() + down);
-            named(
-                ui,
-                at,
-                step - 6.0,
-                does(string, fret),
-                ink,
-                fade(theme::IVORY),
-            );
+            named(painter, at, does(string, fret), ink, written);
         }
     }
 }
 
-/// What a fret does, with the colour of its string beside it. Long names go on in a second line.
-fn named(ui: &Ui, at: Pos2, room: f32, words: &str, mark: Color32, ink: Color32) {
+/// What a fret does, with the colour of its string beside it.
+fn named(painter: &Painter, at: Pos2, words: &str, mark: Color32, ink: Color32) {
     const MARK: f32 = 14.0;
-    let font = theme::label(size::DENSE);
-    let painter = ui.painter();
-    let text = painter.layout(words.into(), font.clone(), ink, room - MARK);
+    let text = painter.layout_no_wrap(words.into(), theme::label(size::DENSE), ink);
     let left = at.x - (text.size().x + MARK) / 2.0;
     painter.circle_filled(pos2(left + 4.0, at.y), 4.0, mark);
     painter.galley(pos2(left + MARK, at.y - 10.5), text, ink);

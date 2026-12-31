@@ -1,7 +1,11 @@
 //! MIDI controller status above the playing surface, and the live string strip at the foot of Arrange
 //! and Mix.
 
-use super::{note_names, words::guitar_words, Shell};
+use super::{
+    note_names, whole,
+    words::{guitar_words, PLACE},
+    Shell,
+};
 use crate::{
     studio::{guitar::InputState, GuitarLink, Studio},
     theme::{self, size},
@@ -11,15 +15,24 @@ use crate::{
         Fretboard, Sounding,
     },
 };
-use eframe::egui::{accesskit::Role, pos2, Align2, Pos2, Rangef, Rect, Sense, Ui, WidgetInfo};
+use eframe::egui::{
+    accesskit::Role, pos2, vec2, Align2, FontId, Pos2, Rect, Sense, Ui, WidgetInfo,
+};
 use rh_model::{Track, TransportState, STRINGS};
 
 /// Height of the strip with the strings.
 pub const STRIP: f32 = 72.0;
 
+/// Between the state of the guitar and the ends of what can be touched, on each side.
+const AIR: f32 = 12.0;
+/// The lamp before it, and the chevron after it.
+const LAMP: f32 = 13.0;
+const OPENS: f32 = 22.0;
+
 impl Shell {
-    /// MIDI controller state: a lamp and the connected device name (with mode when applicable), or a
-    /// plain prompt to connect or play on screen. Tapping opens the controller sheet. Returns right x.
+    /// The way to the sheet "Guitar and sound": a lamp, the name of what is connected or else of the sheet, and a chevron.
+    /// `at` is where the words begin. While nothing plays, what helps follows, if there is room for all of it. Returns
+    /// where that ends.
     pub fn guitar_state(
         &self,
         ui: &Ui,
@@ -29,47 +42,67 @@ impl Shell {
         link: &GuitarLink,
         surface: Surface,
     ) -> f32 {
-        const AIR: f32 = 12.0;
-        let (on, short, help) = guitar_words(link, studio.status(), surface);
+        let (on, name, help) = guitar_words(link, studio.status(), surface);
         // While a song runs nobody needs to be told how to begin, and a sound that is made of the strings themselves
         // is not played on the screen.
         let resting = studio.status().state == TransportState::Stopped
             && studio.guitar_input().state == InputState::NotNeeded;
         let help = help.filter(|_| resting);
         let painter = ui.painter();
-        let (font, ink) = match &help {
-            Some(_) => (theme::text(size::LABEL), theme::QUIET),
-            None => (theme::label(size::LABEL), theme::IVORY),
-        };
-        let words = help.as_ref().unwrap_or(&short);
-        let fits = |s: &f32| line_width(painter, words, &theme::text(*s)) <= room;
-        let font = if help.is_some() {
-            theme::text(
-                [font.size, size::BODY]
-                    .into_iter()
-                    .find(fits)
-                    .unwrap_or(size::SMALL),
-            )
-        } else {
-            font
-        };
-        let wide = line_width(painter, words, &font).min(room);
-        let across = Rangef::new(at.x - 13.0 - AIR, (at.x + wide + AIR).max(at.x + 24.0));
+        let fonts = [size::LABEL, size::BODY, size::SMALL].map(theme::label);
+        let fits = |font: &FontId| line_width(painter, &name, font) + OPENS <= room;
+        let font = fonts.iter().find(|font| fits(font)).unwrap_or(&fonts[2]);
+        let wide = line_width(painter, &name, font).min(room - OPENS).max(24.0);
+        let sign = at.x + wide + OPENS;
+        let after = sign + 14.0;
+        let ways = [(size::BODY, 1), (size::SMALL, 1), (size::SMALL, 2)];
+        let ways = ways.map(|(size, rows)| (theme::text(size), rows));
+        let beside = help
+            .as_ref()
+            .and_then(|help| whole(ui, help, theme::QUIET, at.x + room - after, &ways));
+        let end = beside.as_ref().map_or(sign, |text| after + text.size().x);
         let high = at.y - size::TOUCH / 2.0..=at.y + size::TOUCH / 2.0;
-        let rect = Rect::from_x_y_ranges(across, high);
+        let rect = Rect::from_x_y_ranges(at.x - LAMP - AIR..=end + AIR, high);
         let response = ui.interact(rect, ui.unique_id().with("Guitar"), Sense::click());
-        response
-            .widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("Guitar: {words}")));
+        response.widget_info(|| {
+            let says = match &help {
+                Some(help) => format!("{PLACE}: {help}"),
+                None if name == PLACE => name.clone(),
+                None => format!("{PLACE}: {name}"),
+            };
+            WidgetInfo::labeled(Role::Button, true, says)
+        });
         touched(ui, rect, &response);
         if response.has_focus() {
             focus_ring(ui, rect);
         }
-        lamp(painter, at - eframe::egui::vec2(13.0, 0.0), on, 1.0);
-        line(painter, at, Align2::LEFT_CENTER, words, &font, ink, room);
+        lamp(painter, at - vec2(LAMP, 0.0), on, 1.0);
+        let left = Align2::LEFT_CENTER;
+        line(painter, at, left, &name, font, theme::IVORY, wide + 1.0);
+        chevron(ui, pos2(sign - OPENS / 2.0, at.y), true);
+        if let Some(text) = beside {
+            let corner = pos2(after, at.y - text.size().y / 2.0);
+            painter.galley(corner, text, theme::QUIET);
+        }
         if response.clicked() {
             self.guitar.set(true);
         }
-        rect.right() - AIR
+        end
+    }
+
+    /// How much of a line the same takes from its lamp to its chevron, where there is no room for more than that.
+    pub(super) fn guitar_width(ui: &Ui, studio: &Studio, link: &GuitarLink) -> f32 {
+        /// Some keyboards have the name of their maker, their own and that of their socket.
+        const LONGEST: f32 = 180.0;
+        let (_, name, _) = guitar_words(link, studio.status(), Surface::None);
+        let wide = line_width(ui.painter(), &name, &theme::label(size::LABEL));
+        LAMP + wide.min(LONGEST) + OPENS
+    }
+
+    /// The state of the guitar in this part of a line.
+    pub(super) fn guitar_within(&self, ui: &Ui, rect: Rect, studio: &Studio, link: &GuitarLink) {
+        let at = rect.left_center() + vec2(LAMP, 0.0);
+        self.guitar_state(ui, at, rect.width() - LAMP, studio, link, Surface::None);
     }
 
     /// Which track this is, with a menu of all of them. The words end at `right`, which is the middle of their height.
@@ -82,7 +115,6 @@ impl Shell {
         studio: &Studio,
         track: &Track,
     ) -> f32 {
-        const AIR: f32 = 12.0;
         let tracks = &studio.view().project.tracks;
         let number = tracks.iter().position(|t| t.id == track.id).unwrap_or(0) + 1;
         let count = format!("Track {number} of {}", tracks.len());

@@ -1,5 +1,6 @@
 //! "Claude wants to connect": an AI app has tried to reach the studio while that is switched off.
 
+use super::aloud;
 use crate::{
     theme::{self, size},
     ui::widgets::{line, line_width, Button},
@@ -14,6 +15,21 @@ pub struct Knock {
     until: f64,
     /// The player has answered. AI apps go on trying, and that should not disturb again and again.
     quiet_until: f64,
+}
+
+/// Between the words and the answers.
+const APART: f32 = 18.0;
+
+fn in_short(name: &str) -> String {
+    format!("{name} wants in.")
+}
+
+fn in_full(name: &str) -> String {
+    format!("{name} wants to connect.")
+}
+
+fn answers() -> [Button<'static>; 2] {
+    [Button::new("Not now"), Button::new("Look").answer()]
 }
 
 impl Knock {
@@ -41,8 +57,27 @@ impl Knock {
         }
     }
 
-    /// In the free part of the second line. True when the player wants to see the page.
-    pub fn show(&mut self, ui: &Ui, rect: Rect, now: f64) -> bool {
+    /// How wide the free part of a line has to be so that it can be read who knocks, in short or in full. Nothing when
+    /// nobody does.
+    pub fn needs(&self, ui: &Ui, all: bool) -> f32 {
+        let words = self
+            .name
+            .as_deref()
+            .map(if all { in_full } else { in_short });
+        words.map_or(0.0, |words| {
+            let wide = line_width(ui.painter(), &words, &theme::medium(size::LABEL));
+            wide.ceil()
+                + APART
+                + answers()
+                    .map(|button| button.size(ui).x)
+                    .iter()
+                    .sum::<f32>()
+        })
+    }
+
+    /// In the free part of the second line, `brief` where that had to be made. True when the player wants to see the
+    /// page.
+    pub fn show(&mut self, ui: &Ui, rect: Rect, brief: bool, now: f64) -> bool {
         let Some(name) = &self.name else {
             return false;
         };
@@ -50,17 +85,15 @@ impl Knock {
         ui.ctx().request_repaint_after_secs(left + 0.05);
         let painter = ui.painter();
         let font = theme::medium(size::LABEL);
-        let look = Button::new("Look").answer();
-        let later = Button::new("Not now");
+        let [later, look] = answers();
         let (a, b) = (look.size(ui).x, later.size(ui).x);
-        const APART: f32 = 18.0;
         let room = rect.width() - APART - a - b;
         // Rather a short sentence than half of a long one.
-        let long = format!("{name} wants to connect.");
-        let words = if line_width(painter, &long, &font) <= room {
+        let long = in_full(name);
+        let words = if !brief && line_width(painter, &long, &font) <= room {
             long
         } else {
-            format!("{name} wants in.")
+            in_short(name)
         };
         let text = line_width(painter, &words, &font).min(room);
         let left = rect.center().x - (text + APART + b + a) / 2.0;
@@ -79,6 +112,7 @@ impl Knock {
         let id = ui.unique_id().with("knock");
         let notice = ui.interact(said, id, Sense::hover());
         notice.widget_info(|| WidgetInfo::labeled(Role::Status, true, &words));
+        aloud(ui, &notice, false);
         let corner = pos2(left + text + APART, rect.top());
         let at = Rect::from_min_size(corner, vec2(b, size::TOUCH));
         let not_now = later.at(ui, at).clicked();
