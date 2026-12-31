@@ -39,7 +39,10 @@ import {
   dockGroups,
   docks,
   isDefaultWorkspace,
+  isUsualOrder,
   readWorkspace,
+  resetCommands,
+  resetLayout,
   setAgentPlacement,
   setDock,
   swapControls,
@@ -433,6 +436,17 @@ describe('workspace preferences', () => {
     expect(workspace.get().controls[0]).toBe(4);
     expect(workspace.get().controls[4]).toBe(0);
   });
+
+  it('keeps the order of the hands-free commands apart from the layout', () => {
+    swapControls(0, 3, 'midi');
+    expect(isDefaultWorkspace(workspace.get())).toBe(true);
+    swapControls(0, 4, 'controls');
+    resetLayout();
+    expect(isUsualOrder(workspace.get().controls)).toBe(true);
+    expect(workspace.get().midi.slice(0, 4)).toEqual([3, 1, 2, 0]);
+    resetCommands();
+    expect(workspace.get()).toEqual(readWorkspace(null));
+  });
 });
 
 describe('workspace layout dialog and workstation frame styles', () => {
@@ -448,12 +462,12 @@ describe('workspace layout dialog and workstation frame styles', () => {
     expect(triggerHtml).toContain('Layout');
 
     const dockedHtml = renderToStaticMarkup(createElement(LayoutEditor, { close: () => {} }));
-    expect(dockedHtml).toContain('Workstation bars');
+    expect(dockedHtml).toContain('Bars');
     expect(dockedHtml).toContain('Play and side panels');
-    expect(dockedHtml).toContain('Sound sliders');
+    expect(dockedHtml).toContain('Order of the sliders');
     expect(dockedHtml).toContain('Default');
-    expect(dockedHtml).toContain('aria-label="Transport Top"');
-    expect(dockedHtml).toContain('aria-label="Roadie and Session Left"');
+    expect(dockedHtml).toContain('role="radiogroup" aria-label="Transport"');
+    expect(dockedHtml).toContain('role="radiogroup" aria-label="Roadie and Session"');
     expect(dockedHtml).toContain('aria-label="Move Tone"');
     expect(dockedHtml).not.toContain('Floating — choose a side to dock');
 

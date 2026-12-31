@@ -197,6 +197,14 @@
 }
 
 /* ---------------------------------------------------------------- pedals and knobs */
+.pedals-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.pedals-head h3 {
+  margin: 0;
+}
 .mappings {
   margin: 0 0 12px;
   padding: 0;

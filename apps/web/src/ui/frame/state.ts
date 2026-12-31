@@ -10,6 +10,16 @@ import { askPanel, createSavedStore, createStore } from '../store';
 /** The panel over the view, if any. */
 export const sheet = createStore<'songs' | 'guitar' | null>(null);
 
+/** The page of the sheet for MIDI controllers. Whoever is setting something up comes back to it. */
+export type GuitarPage = 'guitar' | 'feel' | 'remote' | 'others';
+export const guitarPage = createStore<GuitarPage>('guitar');
+
+/** Straight to where pedals and knobs are taught. */
+export function openHandsFree(): void {
+  guitarPage.set('remote');
+  sheet.set('guitar');
+}
+
 /** Something lies over the view and has the keys: a sheet, or a menu or another popover. */
 export const isCovered = (): boolean => sheet.get() !== null || document.querySelector('.popover') !== null;
 

@@ -228,9 +228,6 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate('studio.view.revision')).toBe(revision);
   }, 30_000);
 
-  // On smaller screens the Layout footer can sit below the scrollable rows.
-  const showLayoutFooter = () => page.evaluate('document.querySelector(".layout-panel .layout-actions")?.scrollIntoView({ block: "nearest" })');
-
   it('snaps controls and sections, folds either panel, and resets without changing the song', async () => {
     await home({ size: SMALL });
     const revision = await page.evaluate('studio.view.revision');
@@ -241,22 +238,25 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.has('.macros')).toBe(true);
     await page.press('Show instrument');
     await page.press('Layout');
-    for (const label of ['Neck or keys Top', 'MIDI controls Left', 'Patch display Bottom', 'Roadie and Session Left',
-      'Move Tone', 'Move Echo', 'Transport Bottom', 'Views Bottom', 'MIDI learn', 'Move MIDI Record', 'Move MIDI Undo', 'Done']) {
-      if (label === 'MIDI learn') await showLayoutFooter();
-      await page.press(label);
+    // The rows scroll on a small screen.
+    const layout = async (selector: string) => {
+      await page.evaluate(`document.querySelector('.layout-panel ${selector}').scrollIntoView({ block: 'nearest' })`);
+      await page.tap(`.layout-panel ${selector}`);
+    };
+    for (const [part, side] of [['Neck or keys', 'Top'], ['Sliders', 'Left'], ['Sound name', 'Bottom'], ['Roadie and Session', 'Left'], ['Transport', 'Bottom'], ['Views', 'Bottom']]) {
+      await layout(`[aria-label="${part}"] [data-value=${side}]`);
     }
+    for (const name of ['Tone', 'Echo']) await layout(`[aria-label="Move ${name}"]`);
+    await page.press('Done');
     expect(await page.text('.macro:first-child .slider-name')).toBe('Echo');
     expect((await boxOf(page, '.top-bar'))[1]).toBeGreaterThan(600);
     expect((await boxOf(page, '.surface'))[1]).toBeLessThan(50);
     expect(await page.evaluate('overlap(".sound-title", ".macros")')).toBe(false);
-    expect(await page.evaluate('JSON.parse(localStorage.getItem("roadie.workspace.v1")).midi[0]')).toBe(3);
     await page.press('Roadie');
     await page.until('document.querySelector(".roadie-talk")');
     expect((await boxOf(page, '.ask-panel'))[0]).toBe(0);
     await page.press('Roadie');
     await page.press('Layout');
-    await showLayoutFooter();
     await page.press('Reset layout');
     await page.press('Done');
     expect(await page.text('.macro:first-child .slider-name')).toBe('Tone');
@@ -1151,7 +1151,6 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       const selector = `.extra-switches [role=switch]:nth-child(${at + 1})`;
       await page.evaluate(`document.querySelector('${selector}').scrollIntoView({ block: 'center' })`);
       await page.tap(selector);
-      await showLayoutFooter();
       await page.press('Done');
     };
     const ground = () => page.evaluate<string>(`getComputedStyle(document.documentElement).getPropertyValue('--ground')`);

@@ -1,0 +1,42 @@
+.swaps-hint {
+  margin: 0 0 10px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.swaps-hint[data-picking] {
+  color: var(--ivory);
+}
+.swaps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 6px;
+}
+.swaps button {
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--low);
+  color: var(--ivory);
+  font: var(--type-dense);
+  cursor: grab;
+  /* A finger that goes up or down scrolls what they stand in. */
+  touch-action: pan-y;
+}
+@media (hover: hover) {
+  .swaps button:hover {
+    background: color-mix(in srgb, var(--touch-up, var(--touch)) 68%, var(--low));
+  }
+}
+.swaps button:is([aria-pressed='true'], [data-held]) {
+  background: var(--touch-up, var(--touch));
+  box-shadow: inset 0 -2px 0 var(--ivory);
+}
+.swaps button[data-drop]:not([data-held]) {
+  outline: 2px solid var(--ivory);
+  outline-offset: -2px;
+}
+.swaps button:active {
+  cursor: grabbing;
+}

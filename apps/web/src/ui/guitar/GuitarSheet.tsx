@@ -3,6 +3,7 @@ import { useJam, useLink, useStudio, useView } from '../../core/react';
 import { keyName } from '../../core/music';
 import type { Cleanup, InputConfig, PickFeel, StringOrder } from '../../core/model';
 import { Button, Chooser, IconButton, Sheet, Stepper, StringDot, Switch, type Option } from '../controls';
+import { guitarPage, type GuitarPage } from '../frame/state';
 import { useStatus } from '../frame/useStatus';
 import { Connection } from './Connection';
 import { FretRemote } from './FretRemote';
@@ -35,16 +36,13 @@ const STRING_ORDERS: readonly Option<StringOrder>[] = [
   { value: 'lowFirst', label: 'Low string first' },
 ];
 
-type Page = 'guitar' | 'feel' | 'remote' | 'others';
 /** Tabs of the MIDI controller sheet; values stay stable for saved tab state and automated checks. */
-const PAGES: readonly Option<Page>[] = [
+const PAGES: readonly Option<GuitarPage>[] = [
   { value: 'guitar', label: 'Connection' },
   { value: 'feel', label: 'Tuning & feel' },
   { value: 'remote', label: 'Hands-free' },
   { value: 'others', label: 'Strings' },
 ];
-/** Whoever is setting something up comes back to it. */
-let lastPage: Page = 'guitar';
 
 export interface PartProps {
   config: InputConfig;
@@ -64,7 +62,7 @@ export function GuitarSheet({ onClose, hasTuner = true }: { onClose: () => void;
   const heard = useStatus((status) => (status.modeKnown ? status.mode : 'none'));
   const kind = kindOf(link, config, heard);
   const pages = isGuest ? PAGES.filter(({ value }) => value !== 'remote') : PAGES;
-  const [chosen, setChosen] = useState(lastPage);
+  const chosen = guitarPage.use();
   const page = pages.some(({ value }) => value === chosen) ? chosen : 'guitar';
 
   const set = (change: Partial<InputConfig>) => studio.dispatch({ type: 'setInput', config: { ...config, ...change } });
@@ -93,7 +91,7 @@ export function GuitarSheet({ onClose, hasTuner = true }: { onClose: () => void;
         label="MIDI controller settings"
         options={pages}
         value={page}
-        onChange={(next) => setChosen((lastPage = next))}
+        onChange={guitarPage.set}
       />
       <div key={page} className="guitar-page">
         {page === 'guitar' && <Connection config={config} set={set} hasTuner={hasTuner} onClose={onClose} />}

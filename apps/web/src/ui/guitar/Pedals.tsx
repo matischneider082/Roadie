@@ -1,8 +1,9 @@
-import { useEffect, useEffectEvent, useId, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { useStudio, useView } from '../../core/react';
 import type { Mapping, RemoteCommand } from '../../core/model';
 import { Button, IconButton } from '../controls';
-import { workspace } from '../frame/workspace';
+import { Swaps } from '../frame/Swaps';
+import { isUsualOrder, resetCommands, swapControls, workspace } from '../frame/workspace';
 import { commandName, COMMANDS, GROUPS, triggerName } from './commands';
 
 /** What a pedal or a knob does: those that were taught, and everything they can be taught. */
@@ -10,7 +11,10 @@ export function Pedals() {
   const studio = useStudio();
   const { mappings, learning } = useView((view) => ({ mappings: view.mappings, learning: view.learning }));
   const [forgotten, setForgotten] = useState<Mapping | null>(null);
-  const groups = useGroups();
+  /** The commands are being put in an order, so that a tap teaches nothing. */
+  const [isOrdering, setOrdering] = useState(false);
+  const order = useRef<HTMLButtonElement>(null);
+  const { midi } = workspace.use();
   const id = useId();
   const learn = (command: RemoteCommand | null) => {
     setForgotten(null);
@@ -23,9 +27,45 @@ export function Pedals() {
     },
     [studio],
   );
+  const head = (
+    <header className="pedals-head">
+      <h3>Pedals and knobs</h3>
+      <Button
+        ref={order}
+        edge="end"
+        onClick={() => {
+          learn(null);
+          setOrdering(!isOrdering);
+        }}
+      >
+        {isOrdering ? 'Done' : 'Change the order'}
+      </Button>
+    </header>
+  );
+  if (isOrdering) {
+    return (
+      <section>
+        {head}
+        <Swaps label="Order of the commands" names={midi.map((place) => COMMANDS[place]!.name)} onSwap={(a, b) => swapControls(a, b, 'midi')} />
+        {!isUsualOrder(midi) && (
+          <Button
+            icon="reset"
+            edge="start"
+            onClick={() => {
+              // This button goes with it.
+              order.current?.focus({ preventScroll: true });
+              resetCommands();
+            }}
+          >
+            Back to the usual order
+          </Button>
+        )}
+      </section>
+    );
+  }
   return (
     <section>
-      <h3>Pedals and knobs</h3>
+      {head}
       {mappings.length > 0 && (
         <ul className="mappings">
           {mappings.map((mapping) => (
@@ -68,7 +108,7 @@ export function Pedals() {
         Choose what it should do, then press a pedal or turn a knob. A sustain pedal holds notes until you teach it
         something else.
       </p>
-      {groups.map(({ name, commands }) => (
+      {groupsOf(midi).map(({ name, commands }) => (
         <div key={name ?? ''}>
           {name && <h4 id={id + name}>{name}</h4>}
           <div className="learn-buttons" role="group" aria-labelledby={name && id + name}>
@@ -95,10 +135,9 @@ export function Pedals() {
   );
 }
 
-/** By what they are about, or in one row as the player has arranged them under Layout. */
-function useGroups(): { name?: string; commands: typeof COMMANDS }[] {
-  const { midi } = workspace.use();
-  if (midi.some((place, i) => place !== i)) return [{ commands: midi.map((place) => COMMANDS[place]!) }];
+/** By what they are about, or in one row as the player has arranged them. */
+function groupsOf(order: readonly number[]): { name?: string; commands: typeof COMMANDS }[] {
+  if (!isUsualOrder(order)) return [{ commands: order.map((place) => COMMANDS[place]!) }];
   return GROUPS.map((name) => ({ name, commands: COMMANDS.filter(({ group }) => group === name) }));
 }
 

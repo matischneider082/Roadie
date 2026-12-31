@@ -1,54 +1,83 @@
-.layout-panel {
+/* ---------------------------------------------------------------- the panel */
+/* Its first and its last line stay, and what is between them scrolls. */
+.popover.layout-panel {
+  display: flex;
+  flex-direction: column;
   width: min(550px, 94vw);
-  padding: 20px 24px;
+  overflow: hidden;
   color: var(--choice);
   font: var(--type-second);
 }
-.dock-row, .layout-actions {
+.layout-panel > * {
+  flex: none;
+  padding-inline: 24px;
+}
+.layout-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 18px 10px;
+}
+.layout-head h2 {
+  margin: 0;
+  color: var(--ivory);
+  font: var(--type-heading);
+}
+.layout-state,
+.dock-label small {
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.layout-panel > .layout-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding-block: 6px 14px;
+}
+.layout-body h3 {
+  margin: 0 0 4px;
+  color: var(--quiet);
+  font: 500 15px/1.2 var(--hand);
+}
+.layout-body section + section {
+  margin-top: 18px;
+}
+.dock-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
 }
-.dock-row + .dock-row {
-  margin-top: 4px;
+.dock-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
-.layout-panel p {
-  margin: 18px 0 10px;
+.dock-label strong {
+  color: var(--ivory);
+  font: 500 16px/1.25 var(--read);
+}
+/* The sides stand below each other. */
+.dock-row .chooser {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(2, 84px);
+  justify-items: start;
+  margin: 0;
+}
+.layout-panel .swaps {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .layout-actions {
-  margin-top: 12px;
-}
-.dock-row .layout-slots {
-  width: 56%;
-}
-.layout-slots {
   display: flex;
-  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 12px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--hair) 72%, transparent);
 }
-.layout-slots button {
-  flex: 1;
-  min-width: 0;
-  height: var(--tap);
-  padding: 0;
-  border: none;
-  border-radius: var(--radius);
-  background: var(--low);
-  color: var(--ivory);
-  font: var(--type-dense);
-  cursor: grab;
-  touch-action: none;
-}
-.layout-slots button[aria-pressed='true'] {
-  color: var(--lamp);
-  background: var(--body);
-  box-shadow: inset 0 0 0 1px var(--engraved);
-}
-.layout-slots button[data-drop] {
-  outline: 2px solid var(--lamp);
-}
-.layout-slots button:active {
-  cursor: grabbing;
-}
+
+/* ---------------------------------------------------------------- the window */
 /* Move the regions themselves so hit targets, canvas measurements and keyboard controls stay together. */
 .app[data-transport-bottom] .top-bar, .app[data-views-bottom] .second-row,
 .app[data-patch-bottom] .sound-title {
@@ -81,13 +110,6 @@
 
 .layout-button {
   margin-left: 8px;
-}
-.layout-panel:has([data-grid]) {
-  width: min(752px, 94vw);
-}
-.layout-slots[data-grid] {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 /* Sheets are portals beside the app. Keep the transport available on its chosen edge. */
