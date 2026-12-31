@@ -58,9 +58,11 @@ impl Studio {
     /// "Open it anyway". It takes the place of the song that is open now, so ask first when that
     /// [`Studio::has_unsaved_changes`]. Should it take the app down once more, the next start asks again.
     pub fn open_held_back(&mut self) {
-        if self.trial.held_back.take().is_none() {
+        // A song that is refused because of a recording is not a damaged one.
+        if self.trial.held_back.is_none() || self.must_finish_recording() {
             return;
         }
+        self.trial.held_back = None;
         self.begin_trial(true);
         let opened = match Recovery::held_back(&self.disk.places) {
             // Only a picture of the question.
@@ -277,6 +279,99 @@ mod tests {
         assert!(b.folder.join("songs/Heavy.roadie.json").exists());
         b.restart();
         assert_eq!(b.studio().held_back(), None);
+    }
+
+    /// Both buttons stand for a window that has to go on.
+    #[cfg(unix)]
+    #[test]
+    fn a_slow_drive_does_not_hold_up_the_answer() {
+        for anyway in [true, false] {
+            let mut b = Bench::new(&format!("crash-slow-{anyway}"));
+            rename(&mut b, "Heavy");
+            b.studio().save();
+            b.until("the save", |s| !s.has_unsaved_changes());
+            let file = b.studio().song_path().unwrap().to_path_buf();
+            b.run(2);
+            b.restart();
+            crash(&mut b);
+            crate::studio::tests::make_slow(&file);
+            b.restart();
+            while b.studio().take_notice().is_some() {}
+            let since = Instant::now();
+            if anyway {
+                b.studio().open_held_back();
+            } else {
+                b.studio().start_empty();
+            }
+            let took = since.elapsed();
+            assert!(took < Duration::from_secs(2), "{anyway}: {took:?}");
+            if anyway {
+                assert_eq!(name(&mut b), "Heavy");
+                assert!(b.studio().has_unsaved_changes());
+            } else {
+                // Nobody knows whether it is in its file, so it is kept.
+                let said = b.studio().take_notice().unwrap();
+                assert!(said.contains("song left behind"), "{said}");
+            }
+        }
+    }
+
+    /// The player opens the song from the list instead, goes on with it and saves. Then the question comes back.
+    #[test]
+    fn an_old_copy_that_was_held_back_does_not_take_the_place_of_newer_work() {
+        let mut b = Bench::new("crash-older");
+        rename(&mut b, "Heavy");
+        b.studio().save();
+        b.until("the save", |s| !s.has_unsaved_changes());
+        let file = b.studio().song_path().unwrap().to_path_buf();
+        b.run(2);
+        b.restart();
+        crash(&mut b);
+        b.restart();
+        b.studio().open_path(&file);
+        b.until("the song", |s| s.view().project.name == "Heavy");
+        b.studio().dispatch(Action::SetTempo { bpm: 91.0 });
+        b.studio().save();
+        b.until("the save", |s| !s.has_unsaved_changes());
+        let newer = std::fs::read(&file).unwrap();
+        b.restart();
+        while b.studio().take_notice().is_some() {}
+        b.studio().open_held_back();
+        assert_ne!(b.studio().view().project.tempo, 91.0, "the old one");
+        assert_eq!(b.studio().song_path(), None);
+        assert!(b.studio().has_unsaved_changes());
+        assert!(b
+            .studio()
+            .take_notice()
+            .is_some_and(|n| n.contains("has changed in the meantime")));
+        b.studio().save();
+        b.until("the save", |s| !s.has_unsaved_changes());
+        assert!(b.studio().song_path().is_some_and(|p| p != file));
+        assert_eq!(std::fs::read(&file).unwrap(), newer);
+    }
+
+    /// The core refuses it then, which does not mean that something is wrong with it.
+    #[test]
+    fn a_song_that_was_held_back_waits_for_the_end_of_a_recording() {
+        let mut b = Bench::new("crash-recording");
+        rename(&mut b, "Heavy");
+        b.restart();
+        crash(&mut b);
+        b.restart();
+        b.studio().dispatch(Action::RecordOnFirstNote);
+        b.run(4);
+        b.studio().touch_on(1, 60, 100, 0);
+        b.until("the recording", |s| s.view().recording.is_some());
+        while b.studio().take_notice().is_some() {}
+        b.studio().open_held_back();
+        assert!(b.studio().held_back().is_some());
+        let said = b.studio().take_notice().unwrap();
+        assert!(said.starts_with("Finish recording first."), "{said}");
+        assert_eq!(b.studio().take_notice(), None);
+        b.studio().dispatch(Action::PlayStop);
+        b.until("the end", |s| s.view().recording.is_none());
+        b.studio().open_held_back();
+        assert_eq!(name(&mut b), "Heavy");
     }
 
     #[test]

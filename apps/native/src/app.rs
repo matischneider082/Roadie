@@ -149,20 +149,33 @@ pub fn run(song: Option<PathBuf>) -> eframe::Result {
                 ctx.request_repaint();
             });
             let mut studio = Studio::with_places(cc.egui_ctx.clone(), places);
-            if let Some(path) = song {
-                studio.open_path(&path);
-            }
             if let Some(words) = brought.and_then(|b| b.notice()) {
                 studio.notify(words);
             }
-            Ok(Box::new(App::new(cc, studio, None)))
+            let mut app = App::new(cc, studio, None);
+            if let Some(path) = song {
+                // The last song is back already, and may have changes that are nowhere else.
+                app.ui.songs.ask_to_open(from_here(path));
+            }
+            Ok(Box::new(app))
         }),
     )
+}
+
+/// The whole way to a file. The song remembers it, and the next start may be in another folder.
+fn from_here(path: PathBuf) -> PathBuf {
+    std::path::absolute(&path).unwrap_or(path)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_song_from_the_command_line_is_found_again_from_everywhere() {
+        let path = from_here("Rainy day.roadie.json".into());
+        assert!(path.is_absolute() && path.ends_with("Rainy day.roadie.json"));
+    }
 
     #[test]
     fn the_icon_is_a_square_picture() {

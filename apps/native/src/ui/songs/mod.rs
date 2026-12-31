@@ -73,6 +73,11 @@ impl Songs {
         self.question = Some(Next::New(template));
     }
 
+    /// Open a song that was chosen outside the app, after asking when that would lose something.
+    pub fn ask_to_open(&mut self, path: PathBuf) {
+        self.question = Some(Next::Open(path));
+    }
+
     /// Whether to turn to the page about the sounds now.
     pub fn wants_credits(&mut self) -> bool {
         std::mem::take(&mut self.wants_credits)
@@ -99,9 +104,12 @@ impl Songs {
                 self.finish_name(studio);
             }
         }
+        if self.question.is_none() && self.after_saving.is_none() {
+            self.question = studio.take_late_song().map(Next::Open);
+        }
         if let Some(next) = self.question.clone() {
             close |= self.ask(ctx, studio, next);
-        } else if !self.later && !open {
+        } else if !self.later && !open && self.after_saving.is_none() {
             self.ask_about_held_back(ctx, studio);
         }
         close
@@ -308,6 +316,11 @@ impl Songs {
 
     /// Returns true when the sheet has done its work.
     fn ask(&mut self, ctx: &Context, studio: &mut Studio, next: Next) -> bool {
+        // Before any question, because no answer to it would lead to the other song.
+        if studio.must_finish_recording() {
+            self.question = None;
+            return false;
+        }
         if !studio.has_unsaved_changes() {
             self.question = None;
             return go(studio, next);
@@ -350,6 +363,10 @@ impl Songs {
 
 /// Returns true when the sheet has done its work.
 fn go(studio: &mut Studio, next: Next) -> bool {
+    // It may have begun while the song was being saved.
+    if studio.must_finish_recording() {
+        return false;
+    }
     match next {
         Next::New(template) => studio.new_song(template),
         Next::Open(path) => studio.open_path(&path),
@@ -532,6 +549,24 @@ fn where_it_is(path: Option<&Path>, dirty: bool, kept: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::{tests::Stage, OpenSheet};
+
+    #[test]
+    fn a_recording_that_begins_during_the_save_is_not_lost() {
+        let mut s = Stage::new("recording during save");
+        s.studio().dispatch(Action::RecordOnFirstNote);
+        s.rest(4);
+        s.studio().touch_on(1, 60, 100, 0);
+        s.until("the recording", |s| s.view().recording.is_some());
+        s.ui.state.sheet = Some(OpenSheet::Songs);
+        // The answer was "Save first", and now the song is saved.
+        s.ui.songs.after_saving = Some((Next::New(Template::SlowSoul), Instant::now()));
+        s.rest(3);
+        assert!(s.ui.songs.after_saving.is_none());
+        assert!(s.says("Finish recording first."));
+        assert_eq!(s.ui.state.sheet, Some(OpenSheet::Songs));
+        assert!(s.studio().view().recording.is_some());
+    }
 
     #[test]
     fn a_song_is_only_called_safe_while_it_is_kept() {
