@@ -4,6 +4,7 @@
  *     npm run test:look
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { SECRET } from '../jam-host';
 import { browserPath, Look, type Page } from './browser';
 
 type Size = [number, number];
@@ -64,10 +65,10 @@ describe.skipIf(!browserPath)('the page before the app', { timeout: 60_000 }, ()
   const START = 'window.studio && document.querySelector(".start-button")';
   const BUTTON = `[...document.querySelectorAll('#root button')].find((one) => one.innerText.trim() === 'Try again')`;
   /** Somebody opens Roadie through a link, and this happens to its files on the way. */
-  const visit = async (size: Size, happens: () => Promise<unknown>, help = '') => {
+  const visit = async (size: Size, happens: () => Promise<unknown>, help = '', hash = '#later') => {
     page = await look.home({ size });
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: HELP + help });
-    const address = await page.evaluate<string>('location.origin + "/#later"');
+    const address = `${await page.evaluate<string>('location.origin')}/${hash}`;
     await page.send('Page.navigate', { url: 'about:blank' });
     await happens();
     await page.send('Page.navigate', { url: address });
@@ -182,6 +183,17 @@ describe.skipIf(!browserPath)('the page before the app', { timeout: 60_000 }, ()
     await lose();
     await page.press('Try again');
     await page.until(START);
+  });
+
+  it('still knows who invites a guest, however often it has to be loaded', async () => {
+    await visit(PHONE, () => lose(ENGINE), '', `#join=${SECRET}&from=Mira`);
+    // The first time by itself.
+    await page.until(`window.isAgain && wordsOf('#root h1') === 'Roadie could not be loaded'`);
+    expect(await page.evaluate('location.href + JSON.stringify([{ ...sessionStorage }, { ...localStorage }])')).not.toContain(SECRET);
+    await lose();
+    await page.press('Try again');
+    await page.until(`wordsOf('.door h1') === 'Mira invites you to play'`);
+    expect(await page.evaluate('location.hash')).toBe('');
   });
 
   const TOO_OLD = `void window.dispatchEvent(new ErrorEvent('error', {

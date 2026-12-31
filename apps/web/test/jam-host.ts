@@ -17,8 +17,8 @@ export function openBrowser(hash: string, { midi, silent = false }: { midi?: Fak
   const page: FakeDocument = fakeBrowser(midi).document;
   const location = { href: 'https://band.example/', origin: 'https://band.example', hostname: 'band.example', pathname: '/', search: '', hash };
   const history = { state: null, replaceState: vi.fn((_state: unknown, _title: string, url: string) => {
-    location.hash = '';
-    location.href = `https://band.example${url}`;
+    const { href, hash } = new URL(url, location.origin);
+    Object.assign(location, { href, hash });
   }) };
   vi.stubGlobal('location', location);
   vi.stubGlobal('history', history);

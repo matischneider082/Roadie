@@ -5,12 +5,12 @@
  *     https://host/#join=<secret>&from=Sam       the host's name, for the first page to say who invites
  *
  * Browsers never send what follows the `#` anywhere, so the secret reaches nobody but this page. It is
- * taken out of the visible address at once. After being let in, the guest has a ticket of their own,
- * which is good for coming back but not for inviting anybody.
+ * taken out of the visible address at once and lives in this page's memory only: not in any storage, and
+ * not in anything that is logged. When Roadie itself loads the page anew, the link stands in the address
+ * again for that moment, as when it was opened.
  *
- * Both are kept in `sessionStorage`, which survives a reload and ends with the tab: the invitation until
- * the guest is let in, leaves or hears that it is over, and from the host's yes on the ticket. The secret
- * belongs nowhere else: not in the address, not in `localStorage` and not in anything that is logged.
+ * After being let in, the guest has a ticket of their own, which is good for coming back but not for
+ * inviting anybody. It is kept in `sessionStorage`: it survives a reload and ends with the tab.
  */
 
 /** What a link says. The secret is null when only a part of it arrived. `from` is just what somebody wrote. */
@@ -19,7 +19,7 @@ export interface Invitation {
   from?: string;
   /** True when the link carries `&mode=controller` for companion pedalboard pairing. */
   controller?: boolean;
-  /** Only one that was kept knows these: what the guest calls themselves, and when the host was asked, if they have not answered. */
+  /** Never in the link: what the guest calls themselves, and when the host was asked, if they have not answered. */
   name?: string;
   asked?: number;
 }
@@ -30,7 +30,7 @@ export type Entry = Invitation | { ticket: string; name: string; host?: string; 
 /** At least 128 bits, as hex or base64 for addresses. */
 const SECRET = /^[A-Za-z0-9_-]{22,128}$/;
 const TICKET_KEY = 'roadie.jam-ticket';
-const INVITATION_KEY = 'roadie.jam-invitation';
+const DRAFT_KEY = 'roadie.jam-draft';
 
 /** What this needs from the page, so that tests can bring their own. */
 export interface PageAddress {
@@ -39,9 +39,12 @@ export interface PageAddress {
   sessionStorage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 }
 
+/** What this page would need if it were loaded anew now. */
+let invitation: Invitation | null = null;
+
 /** Null when this page is nobody's guest. */
 export function takeEntry(page: PageAddress = globalThis as unknown as PageAddress): Entry | null {
-  return takeInvitation(page) ?? readTicket(page) ?? readInvitation(page);
+  return takeInvitation(page) ?? readTicket(page);
 }
 
 /** Pages on this computer itself are never somebody else's. */
@@ -49,8 +52,8 @@ const AT_HOME = /^(localhost|127\.0\.0\.1|\[::1\])$/;
 const ANSWER_MS = 3000;
 
 /**
- * Whether this page comes from a session's own server, though without a secret: it was reloaded after the
- * end, or opened from the list of recent pages. Only such a server knows `/jam`.
+ * Whether this page comes from a session's own server, though without a secret: it was reloaded before
+ * the guest was let in, or opened from the list of recent pages. Only such a server knows `/jam`.
  */
 export async function isAtAHost(): Promise<boolean> {
   const { hostname, pathname } = globalThis.location ?? {};
@@ -76,44 +79,44 @@ export function takeInvitation(page: PageAddress = globalThis as unknown as Page
   const params = new URLSearchParams(rest);
   const from = params.get('from') ?? undefined;
   const controller = params.get('mode') === 'controller';
-  const invitation: Invitation = {
+  forgetTicket(page);
+  invitation = {
+    ...readDraft(page),
     secret: SECRET.test(found) ? found : null,
     ...(from && { from }),
     ...(controller && { controller: true }),
   };
-  forgetTicket(page);
-  // At once: the rest of the app still has to be loaded, and a reload in the meantime must not lose it.
-  keepInvitation(invitation, page);
   return invitation;
 }
 
-/** For a page that is reloaded before the host has said yes. One without its secret is of no use. */
-export function keepInvitation(
-  invitation: Invitation,
-  { sessionStorage }: PageAddress = globalThis as unknown as PageAddress,
-): void {
+/** From joining on, what the guest has typed belongs to it as well. */
+export function keepInvitation(latest: Invitation): void {
+  invitation = latest;
+}
+
+export function forgetInvitation(): void {
+  invitation = null;
+}
+
+/** Whoever loads this page anew calls this right before, or a guest who has not been let in yet needs the link once more. */
+export function putLinkBack({ location, history, sessionStorage }: PageAddress = globalThis as unknown as PageAddress): void {
+  if (!invitation?.secret) return;
+  const { secret, from, controller, name, asked } = invitation;
+  const rest = String(new URLSearchParams({ ...(from && { from }), ...(controller && { mode: 'controller' }) }));
+  history.replaceState(history.state, '', `${location.pathname}${location.search}#join=${secret}${rest && `&${rest}`}`);
   try {
-    if (invitation.secret === null) sessionStorage.removeItem(INVITATION_KEY);
-    else sessionStorage.setItem(INVITATION_KEY, JSON.stringify(invitation));
+    // Beside the link and not in it, or a link could knock at a door by itself.
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ name, asked }));
   } catch {
-    // A browser without room for it: after a reload the link has to be opened again.
+    // A browser without room for it: the name has to be typed once more.
   }
 }
 
-export function forgetInvitation({ sessionStorage }: PageAddress = globalThis as unknown as PageAddress): void {
-  sessionStorage?.removeItem(INVITATION_KEY);
-}
-
-function readInvitation({ sessionStorage }: PageAddress): Invitation | null {
-  const { secret, from, controller, name, asked } = readKept(sessionStorage, INVITATION_KEY);
-  if (typeof secret !== 'string' || !SECRET.test(secret)) return null;
-  return {
-    secret,
-    ...(typeof from === 'string' && { from }),
-    ...(controller === true && { controller: true }),
-    ...(typeof name === 'string' && { name }),
-    ...(typeof asked === 'number' && { asked }),
-  };
+/** Good for one page: the next one that is opened with a link begins at the beginning. */
+function readDraft({ sessionStorage }: PageAddress): Pick<Invitation, 'name' | 'asked'> {
+  const { name, asked } = readKept(sessionStorage, DRAFT_KEY);
+  sessionStorage?.removeItem(DRAFT_KEY);
+  return { ...(typeof name === 'string' && { name }), ...(typeof asked === 'number' && { asked }) };
 }
 
 export function keepTicket(

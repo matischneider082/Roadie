@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, ty
 import { isIn, isSilent, isWithoutInputs, type Jam } from '../../core/jam';
 import { LONGEST_NAME } from '../../core/jam/visit';
 import { useJam, useLink, useStudio } from '../../core/react';
+import { reload } from '../../core/reload';
 import { Button, Field, Lamp } from '../controls';
 import { RestingStrings } from '../frame/StartScreen';
 import '../tokens.css';
@@ -210,7 +211,7 @@ function MidiQuestion({ jam }: { jam: Jam }) {
 function Ways({ jam, action }: { jam: Jam; action: DoorWords['action'] }) {
   const does = action?.does;
   const isOver = jam.state === 'refused' || jam.state === 'ended';
-  const act = () => (does === 'reload' ? location.reload() : jam.join(jam.name, { controller: jam.controller }));
+  const act = () => (does === 'reload' ? reload() : jam.join(jam.name, { controller: jam.controller }));
   return (
     <div className="door-ways">
       {(does === 'now' || does === 'back' || does === 'reload') && (

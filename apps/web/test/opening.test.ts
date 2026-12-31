@@ -47,6 +47,18 @@ describe('the page before the app', () => {
     expect(code.match(/=>|`|\?\.|\?\?|\.\.\.|\b(?:let|const|class|async|await|import|export)\b|,\s*\)/g)).toBeNull();
   });
 
+  it('tells the app before it loads the page anew, because that may have taken something out of the address', () => {
+    const order: string[] = [];
+    const window = new EventTarget();
+    window.addEventListener('reload', () => order.push('told'));
+    const button = { hidden: true, onclick: () => {} };
+    const document = { getElementById: () => ({ querySelector: () => button }) };
+    const atOnce = (then: () => void) => then();
+    new Function('window', 'document', 'location', 'setTimeout', code)(window, document, { reload: () => order.push('loaded') }, atOnce);
+    button.onclick();
+    expect(order).toEqual(['told', 'loaded']);
+  });
+
   it('shows its button when it says that it may take long', () => {
     const seconds = Number(/start-late 0s (\d+)s both/.exec(read('src/opening.css'))![1]);
     expect(code).toContain(`LONG_MS = ${seconds * 1000}`);

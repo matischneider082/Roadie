@@ -566,15 +566,19 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       await expect.poll(() => host.of('hello').length).toBe(1);
     }, 60_000);
 
-    it('has the name and the answer again after a reload, and asks nobody by itself', async () => {
+    it('asks again by itself, for the same person, after "Reload the page"', async () => {
       const host = await arrive({ size: PHONE });
       await page.type('Ana');
       await page.tap('.door-controller [role=radio]');
-      await reload();
-      await page.until('document.querySelector(".door input")');
-      expect(await page.evaluate('document.querySelector(".door input").value')).toBe('Ana');
-      expect(await roles()).toEqual([['Join as a player', false], ['Connect as a controller', true]]);
-      expect(host.of('hello')).toEqual([]);
+      await page.press('Connect');
+      await expect.poll(() => host.of('hello')).toHaveLength(1);
+      close(host, 'otherVersion', 'This page belongs to another version of Roadie. Reload it.');
+      await page.until('button("Reload the page")');
+      await page.press('Reload the page');
+      await expect.poll(() => host.of('hello'), { timeout: 20_000 }).toHaveLength(2);
+      expect(host.of('hello')[1]).toMatchObject({ secret: SECRET, name: 'Ana', controller: true });
+      await page.until('document.querySelector(".door h1")?.innerText === "Waiting for Mira to let this controller in"');
+      expect(await page.evaluate('location.href + JSON.stringify([{ ...sessionStorage }, { ...localStorage }])')).not.toContain(SECRET);
     }, 60_000);
 
     it.each<[string, Size, number]>([

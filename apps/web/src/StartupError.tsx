@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { reload } from './core/reload';
 
 /** What kept the app from starting, as far as it can be told. */
 export type Cause = 'connection' | 'browser' | 'link' | 'unknown';
@@ -108,7 +109,7 @@ export function StartupError({ reason, cause = 'unknown', isLate = false }: Star
             font: "500 20px 'Barlow Semi Condensed', Barlow, 'Segoe UI', sans-serif",
             cursor: 'pointer',
           }}
-          onClick={() => location.reload()}
+          onClick={reload}
         >
           Try again
         </button>

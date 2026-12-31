@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { DesignerState } from '../../core/ai';
 import { useStudio } from '../../core/react';
+import { reload } from '../../core/reload';
 import { BackCloses, Button, SidePanel } from '../controls';
 import { useIsPhone } from '../mobile/viewport';
 import { askPanel } from '../store';
@@ -183,7 +184,7 @@ function DidNotStart() {
   return (
     <div className="ask-page" role="alert">
       <p className="ask-trouble">This part of the app did not start. Your song is safe. Reload the page to try again.</p>
-      <Button variant="answer" onClick={() => location.reload()}>
+      <Button variant="answer" onClick={reload}>
         Reload the page
       </Button>
     </div>

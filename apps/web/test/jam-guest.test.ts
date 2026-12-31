@@ -1,5 +1,6 @@
 /** A guest in somebody else's song: the whole browser side against a pretend host. */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { forgetInvitation, putLinkBack } from '../src/core/jam/address';
 import type { GuestStudio } from '../src/core/jam/guest';
 import { HeldGuestNotes } from '../src/core/jam/playing';
 import { advance } from '../src/core/jam/position';
@@ -177,24 +178,29 @@ describe('joining', () => {
 });
 
 /**
- * The secret of the link is worth a place in somebody's session. Between opening the link and the host's yes this tab
- * keeps it, or a reload would lose it. Nothing else ever does.
+ * The secret of the link is worth a place in somebody's session, so only the page that was opened with it ever has it.
+ * When Roadie itself loads the page anew, the link stands in the address again for that moment.
  */
-describe('a page that is reloaded before the host has said yes', () => {
+describe('a page that is loaded anew before the host has said yes', () => {
   let tab: PageStorage;
   let browserKeeps: PageStorage;
-  const secretIn = (storage: Storage) =>
-    Array.from({ length: storage.length }, (_, i) => storage.key(i)!).filter((key) => `${key}${storage.getItem(key)}`.includes(SECRET));
 
   /** A page in this tab, which remembers what the one before has left there. */
   const page = async (hash = '') => {
     await studio?.dispose();
+    // Another page has a memory of its own.
+    forgetInvitation();
     browser = openBrowser(hash);
     vi.stubGlobal('sessionStorage', tab);
     vi.stubGlobal('localStorage', browserKeeps);
     host = new PretendHost();
     host.welcoming = false;
     studio = await Studio.create();
+  };
+  /** The same page once more, because Roadie has asked for it. */
+  const loadedAnew = () => {
+    putLinkBack();
+    return page(browser.location.hash);
   };
   beforeEach(() => {
     tab = new PageStorage();
@@ -205,7 +211,7 @@ describe('a page that is reloaded before the host has said yes', () => {
     await page(`${link}&from=Mira`);
     jam().draft!('An');
     jam().draft!('Ana', { controller: true });
-    await page();
+    await loadedAnew();
     expect(jam()).toMatchObject({ state: 'naming', host: 'Mira', name: 'Ana', controller: true, canAsk: true, message: null });
     await pass(100);
     // Nobody is asked before Join.
@@ -220,7 +226,7 @@ describe('a page that is reloaded before the host has said yes', () => {
     jam().join('Ana', { controller });
     await pass(60);
     expect(jam()).toMatchObject({ state: 'waiting', host: 'Mira' });
-    await page();
+    await loadedAnew();
     expect(jam()).toMatchObject({ state: 'waiting', host: 'Mira', name: 'Ana', controller });
     await pass(60);
     expect(host.of('hello')).toHaveLength(1);
@@ -232,13 +238,13 @@ describe('a page that is reloaded before the host has said yes', () => {
     expect(jam().state).toBe('joined');
   });
 
-  test('does not knock by itself long afterwards, as when a browser opens yesterday\'s tabs again', async () => {
+  test('does not knock by itself long afterwards, as when the network was gone in the meantime', async () => {
     await page(link);
     jam().join('Ana');
     await pass(60);
     const later = Date.now() + 6 * 60_000;
     vi.spyOn(Date, 'now').mockImplementation(() => later);
-    await page();
+    await loadedAnew();
     await pass(60);
     expect(jam()).toMatchObject({ state: 'naming', name: 'Ana', host: 'Mira' });
     expect(host.lines).toBe(0);
@@ -254,7 +260,7 @@ describe('a page that is reloaded before the host has said yes', () => {
     await pass(60);
     turnAway();
     await pass(60);
-    await page();
+    await loadedAnew();
     await pass(60);
     expect(jam()).toMatchObject({ state: 'naming', name: 'Ana', host: 'Mira', canAsk: true });
     expect(host.lines).toBe(0);
@@ -271,7 +277,7 @@ describe('a page that is reloaded before the host has said yes', () => {
     host.say(said);
     await pass(60);
     expect(jam()).toMatchObject({ state: 'refused', why });
-    await page();
+    await loadedAnew();
     await pass(60);
     expect(host.of('hello')[0]).toMatchObject({ secret: SECRET, name: 'Ana' });
     expect(jam().state).toBe('waiting');
@@ -289,7 +295,7 @@ describe('a page that is reloaded before the host has said yes', () => {
     host.say(said);
     await pass(60);
     expect(jam()).toMatchObject({ state: 'ended', why });
-    await page();
+    await loadedAnew();
     expect(jam()).toMatchObject({ state: 'reconnecting', name: 'Ana', host: 'Mira' });
     await pass(60);
     expect(host.of('hello')[0]).toMatchObject({ secret: '', ticket: TICKET });
@@ -321,7 +327,7 @@ describe('a page that is reloaded before the host has said yes', () => {
     await pass(60);
     browser.location.hash = `#join=${other}&from=Sam`;
     window.dispatchEvent(new Event('hashchange'));
-    await page();
+    await loadedAnew();
     expect(jam()).toMatchObject({ state: 'naming', host: 'Sam', name: 'Ana' });
     // Only a part of a link says nothing about where to go, but it was meant to be another one.
     await page('#join=0123');
@@ -335,55 +341,42 @@ describe('a page that is reloaded before the host has said yes', () => {
     ['the session is over', () => host.say({ type: 'closed', why: 'sessionEnded', text: 'Over.', comeBack: false }), 'refused'],
     ['the link is no longer good', () => host.say({ type: 'closed', why: 'wrongLink', text: 'This link does not work any more.', comeBack: false }), 'refused'],
     ['the host has taken the guest out', () => (host.letIn(), host.say({ type: 'closed', why: 'removed', text: 'Out.', comeBack: false })), 'ended'],
-  ])('the secret is kept in this tab only, and no longer than until %s', async (_, happen, state) => {
-    const said: unknown[][] = [];
+  ])('the secret is written down nowhere, and is gone when %s', async (_, happen, state) => {
+    // Everything that outlives the page: what it says, and what it writes into any storage. The session's own copy of
+    // the browser's storage is one of these as well.
+    const traces: unknown[] = [];
     for (const how of ['log', 'info', 'debug', 'warn', 'error'] as const) {
-      vi.spyOn(console, how).mockImplementation((...words: unknown[]) => void said.push(words));
+      vi.spyOn(console, how).mockImplementation((...words: unknown[]) => void traces.push(...words));
     }
-    // The session's own copy of the browser's storage is one of these as well.
-    const written: PageStorage[] = [];
     const keep = PageStorage.prototype.setItem;
     vi.spyOn(PageStorage.prototype, 'setItem').mockImplementation(function (this: PageStorage, key, value) {
-      if (`${key}${value}`.includes(SECRET)) written.push(this);
+      traces.push(key, value);
       keep.call(this, key, value);
     });
-    const addresses: string[] = [];
-    const nowhereElse = () => {
-      addresses.push(JSON.stringify(browser.location), JSON.stringify(browser.history.replaceState.mock.calls));
-      expect(addresses.join()).not.toContain(SECRET);
-      expect(said.flat().map((word) => (word instanceof Error ? `${word.message}${word.stack}` : JSON.stringify(word))).join()).not.toContain(SECRET);
-      expect(secretIn(browserKeeps)).toEqual([]);
-      expect(secretIn(globalThis.localStorage)).toEqual([]);
-      expect(new Set(written)).toEqual(new Set([tab]));
+    const isNowhere = () => {
+      const found = [...traces, browser.location].map((one) => (one instanceof Error ? `${one.message}${one.stack}` : JSON.stringify(one)));
+      expect(found.join()).not.toContain(SECRET);
     };
 
     await page(`${link}&from=Mira`);
-    expect(secretIn(tab)).toHaveLength(1);
-    nowhereElse();
+    isNowhere();
     // Whatever goes wrong on the way is said without it.
     host.reachable = false;
     jam().join('Ana');
     await pass(400);
-    expect(secretIn(tab)).toHaveLength(1);
-    nowhereElse();
-    await page();
+    isNowhere();
+    await loadedAnew();
     await pass(60);
     expect(jam().state).toBe('waiting');
-    expect(secretIn(tab)).toHaveLength(1);
-    nowhereElse();
+    isNowhere();
 
     happen();
     await pass(200);
     expect(jam().state).toBe(state);
-    expect(secretIn(tab)).toEqual([]);
-    nowhereElse();
-    // Typing another name after the end does not bring it back, and neither does the next page.
+    // Typing another name after the end does not bring it back.
     jam().draft?.('Anna');
-    expect(secretIn(tab)).toEqual([]);
-    await page();
-    await pass(60);
-    expect(secretIn(tab)).toEqual([]);
-    nowhereElse();
+    putLinkBack();
+    isNowhere();
   });
 });
 
@@ -539,7 +532,8 @@ describe('at the door while the connection comes and goes', () => {
     await pass(60);
     expect(jam()).toMatchObject({ state: 'ended', why: 'movedElsewhere', canAsk: true });
     expect(sessionStorage.getItem('roadie.jam-ticket')).toBeNull();
-    expect(sessionStorage.getItem('roadie.jam-invitation')).toBeNull();
+    putLinkBack();
+    expect(browser.location.hash).toBe('');
     const { lines } = host;
     await later(30);
     expect(host.lines).toBe(lines);

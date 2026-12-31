@@ -13,7 +13,9 @@
     return document.getElementById('opening');
   }
 
+  /** The app may have taken what a link brings along out of the address by then, and puts it back; see main.tsx. */
   function loadAgain() {
+    if (typeof Event === 'function') window.dispatchEvent(new Event('reload'));
     location.reload();
   }
 
@@ -39,7 +41,7 @@
 
   /**
    * A phone that goes from one network to the next loses everything that is under way, but only once. So the first time
-   * nobody is asked. What a link has brought along is still in the address then, or kept in this tab.
+   * nobody is asked.
    */
   function lose() {
     if (isLost) return;

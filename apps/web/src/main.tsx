@@ -1,6 +1,7 @@
 /** Entry point. Has no components of its own, so that editing the core reloads the page in development. */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { putLinkBack } from './core/jam/address';
 import { bringOver, NOT_HERE_YET } from './core/moving';
 import { takeProjectLink } from './core/projectLink';
 import { StudioProvider } from './core/react';
@@ -29,6 +30,9 @@ function keepForOffline(): void {
     console.warn('The app will not work offline', error);
   });
 }
+
+// From public/opening.js, which loads the page anew without knowing what the app has taken out of the address.
+addEventListener('reload', () => putLinkBack());
 
 try {
   // Songs and settings from when the app had another name. Settings are read while the page loads, so it loads once more.
