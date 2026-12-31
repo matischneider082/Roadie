@@ -7,10 +7,12 @@ macro_rules! chapters {
     };
 }
 
+// Embed the player chapters so local help also works offline.
 const GUIDE: &[&str] = chapters![
     "record-and-loop",
     "arrange-and-mix",
     "play-and-change-sounds",
+    "play-a-song",
     "connect-a-guitar",
     "tune",
     "real-guitar",

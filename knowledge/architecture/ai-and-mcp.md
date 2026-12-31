@@ -3,9 +3,14 @@ type: Architecture
 title: "AI Sound Design and MCP Integration"
 description: "Stateless sound-designer prompts, provider bridges, input validation, and MCP tool boundaries."
 tags: [architecture, ai, mcp, ag-ui, security]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-26T16:31:21Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T19:16:16Z" }
 sources:
   - { id: "ai-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/lib.rs", title: "rh-ai Overview" }
+  - { id: "arrange", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/arrange.rs", title: "Live Arrangement Planner" }
+  - { id: "roadie-tones-bin", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/bin/roadie-tones.rs", title: "roadie-tones CLI Worker" }
+  - { id: "tones-server", resource: "https://github.com/matischneider082/Roadie/blob/main/services/tones/server.py", title: "Self-Hosted Tones MCP Server" }
+  - { id: "projects", resource: "https://github.com/matischneider082/Roadie/blob/main/services/tones/projects.py", title: "Private Project Links" }
+  - { id: "live-player", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/live.ts", title: "Browser LivePlayer" }
   - { id: "job", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/job.rs", title: "Sound Design Job" }
   - { id: "catalogue", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/provider/catalogue.rs", title: "Provider Catalogue" }
   - { id: "tools", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/tools.rs", title: "MCP Tools" }
@@ -83,14 +88,26 @@ The desktop app, or `roadie --signin-bridge`, listens on `127.0.0.1:47621` so th
 - Every request must carry a loopback `Host`, against DNS rebinding[^signin-server].
 - Roadie runs the official `agy`, `claude` and `codex` programs with direct arguments, never through a shell, and never reads their credentials[^bridge-doc]. A design call has 90 seconds and 2 MiB of output[^signin].
 
+## `roadie-tones` and live browser MCP (`services/tones`)
+
+- **Self-hosted server:** `services/tones/server.py` serves `/mcp` behind a SHA-256-verified bearer token (`ROADIE_TOKEN_FILE`, at least 32 characters), stores server projects in SQLite (`storage.py`), mints single-use revision-bound `/project-import` links, and optionally proxies desktop `roadie-mcp` when `ROADIE_RELAY=1` (requiring `XDG_RUNTIME_DIR`)[^tones-server].
+- A one-use import link targets `ROADIE_PUBLIC_URL` or the fixed loopback listener at `http://127.0.0.1:PORT`. Set the public origin for remapped ports and remote clients. Request headers never supply the destination[^projects].
+- **Stateless Rust worker:** `roadie-tones` runs offline rendering, preview generation, tab parsing, and arrangement edits (`rh_ai::arrange`) in a subprocess with cleared environment variables except `ROADIE_INSTRUMENTS`[^roadie-tones-bin][^arrange].
+- **Live web tabs:** When the browser app is served under `/app/`, `Studio.live` (`LivePlayer`) opens an opt-in same-origin `/live` WebSocket[^live-player]. Malformed handshakes, invalid JSON, frames over 512 KiB and calls without a valid request envelope end live access before dispatch. `rh_ai::arrange::plan` validates operations statelessly without accepting raw `Action`s from the network[^arrange], and `LivePlayer` re-checks socket identity, expiry, revision, practice state, and recording status both before and after async `workerBrain` levelling[^live-player]. `LivePlayer` and practice mode (`Studio.#practice`) are mutually exclusive, and guests (`GuestStudio`) have `live = null`.
+
 ## Add a tool
 
 1. Add the schema, a `ToolCall` variant and a `parse` branch in `tools.rs` or `tools/notes.rs`.
 2. Handle it in `apps/native/src/studio/agents.rs`, and decide whether it must wait while recording.
 3. Update the count, the example call and the read-only list in `tools/tests.rs`.
-4. Update `docs/develop/sound-designer.md`, which still says 26 tools and 8 resources, and run the [Verification and CI Playbook](../workflows/verification-and-ci.md).
+4. Update the tool list and counts in `docs/develop/sound-designer.md` and run the [Verification and CI Playbook](../workflows/verification-and-ci.md).
 
 [^ai-lib]: rh-ai Overview
+[^arrange]: Live Arrangement Planner
+[^roadie-tones-bin]: roadie-tones CLI Worker
+[^tones-server]: Self-Hosted Tones MCP Server
+[^projects]: Private Project Links
+[^live-player]: Browser LivePlayer
 [^job]: Sound Design Job
 [^catalogue]: Provider Catalogue
 [^tools]: MCP Tools

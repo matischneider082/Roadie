@@ -47,8 +47,8 @@ mod repair;
 mod sanitize;
 mod sections;
 mod smf;
-mod songs;
-mod sounds;
+pub mod songs;
+pub mod sounds;
 mod stations;
 mod strain;
 mod take;
@@ -174,6 +174,52 @@ impl Session {
         self.author = Some(repair::name(player, "A guest"));
         let cmds = self.dispatch(action);
         self.author = None;
+        cmds
+    }
+
+    /// Apply one remote document edit, including compound changes like a patch and a mix.
+    /// No intermediate state reaches the engine or history, and the player keeps their instrument.
+    pub fn apply_edits(&mut self, author: &str, actions: Vec<Action>) -> Vec<EngineCmd> {
+        self.view.notice = None;
+        if self.is_recording() {
+            self.view.notice = Some("Finish recording before editing remotely.".into());
+            return vec![];
+        }
+        let mut label = None;
+        let mut moves_time = false;
+        for action in actions {
+            // Remote edits never read the player's local clipboard.
+            match edit::apply(
+                &mut self.view.project,
+                action,
+                self.view.armed,
+                &self.view.my_sounds,
+                None,
+            ) {
+                Ok(done) => {
+                    label = Some(done.label);
+                    moves_time |= done.moves_time;
+                }
+                // One field of a compound edit may already have its requested value.
+                Err(edit::Refusal::Ignored) => (),
+                Err(edit::Refusal::Because(reason)) => {
+                    self.view.project = self.history.now().restore();
+                    self.view.notice = Some(reason);
+                    return vec![];
+                }
+            }
+        }
+        let Some(label) = label else { return vec![] };
+        self.author = Some(repair::name(author, "A guest"));
+        self.history.end_gesture();
+        let revision = self.view.revision;
+        let cmds = self.commit(label, None, None);
+        if moves_time && self.view.revision != revision {
+            self.history.time_has_moved();
+            self.time_has_moved();
+        }
+        self.author = None;
+        self.refresh();
         cmds
     }
 
@@ -779,6 +825,6 @@ pub fn catalog() -> Catalog {
         grooves: grooves::all().iter().map(grooves::Groove::info).collect(),
         instruments: rh_dsp::samples::library().to_vec(),
         stations: stations::all().to_vec(),
-        songs: songs::all().to_vec(),
+        songs: songs::catalog(),
     }
 }

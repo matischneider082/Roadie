@@ -4,7 +4,6 @@
 use super::{
     radio::{role, Drummer},
     search::{Index, MOST_RESULTS},
-    sounds::on_air,
     tiles, Play,
 };
 use crate::{
@@ -117,7 +116,7 @@ pub fn playable(songs: &[SongTone], catalog: &Catalog) -> Vec<Rc<Song>> {
                 _ => format!("{name} {}", alike(&there[..=i])),
             };
             Part {
-                preset: part.preset.clone(),
+                preset: part.tone.as_ref().unwrap_or(&part.preset).clone(),
                 name,
                 hint: part.hint.clone(),
             }
@@ -473,6 +472,8 @@ impl Play {
         if let Some(from_field) = self.search.field(ui, top) {
             wish = Some(from_field);
         }
+        // Reuse the same playable stations as the radio shelf on every search frame.
+        let stations = self.stations(studio);
         let search = &mut self.search;
         if search.found.0 != search.typed {
             search.found = (search.typed.clone(), list.index.find(&search.typed));
@@ -480,7 +481,6 @@ impl Play {
         }
         let empty = search.typed.trim().is_empty();
         // Before anything is typed: something to look at, and for those who do not know what to type.
-        let stations = on_air(&studio.catalog().stations, studio.catalog());
         let mut there = stations.iter();
         let station = there.find(|s| self.station.as_ref() == Some(&s.id));
         let has_songs = |id: &str| list.songs.iter().any(|s| s.station.as_deref() == Some(id));
@@ -868,6 +868,7 @@ mod tests {
 
     fn tone(title: &str, parts: &[(&str, StationRole)]) -> SongTone {
         let part = |(preset, role): &(&str, StationRole)| StationSound {
+            tone: None,
             preset: (*preset).into(),
             role: *role,
             hint: "Hold big chords".into(),

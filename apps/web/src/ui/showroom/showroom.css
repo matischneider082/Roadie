@@ -178,6 +178,11 @@
   color: var(--ivory);
   box-shadow: inset 0 0 0 1px var(--engraved);
 }
+/* Draw focus inside the scrolling strip so the end tabs keep a complete ring. */
+.showroom-tabs button:focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: -3px;
+}
 .showroom-chip-glyph {
   display: grid;
   place-items: center;

@@ -538,12 +538,15 @@ fn a_line_without_a_word_is_cut() {
     );
 }
 
+// Probe the loopback listener to check its lifetime independently of the host state.
 fn is_listening(at: SocketAddr) -> bool {
     TcpStream::connect_timeout(&at, Duration::from_millis(500)).is_ok()
 }
 
+// Check both ways to stop a link so a closed session cannot keep accepting guests.
 #[test]
 fn nothing_listens_before_a_link_is_opened_or_after_it_is_closed() {
+    // Keep a real guest connected to distinguish a dropped visitor from a closed listener.
     let stage = Stage::new(setup("closing"));
     let at = stage.at_home();
     assert!(is_listening(at));
@@ -552,9 +555,27 @@ fn nothing_listens_before_a_link_is_opened_or_after_it_is_closed() {
     visitor
         .set_read_timeout(Some(Duration::from_secs(5)))
         .unwrap();
-    assert!(!matches!(visitor.read(&mut [0; 8]), Ok(1..)), "cut off");
-    assert!(!is_listening(at));
+    // A reset or EOF proves disconnection. A read timeout must still fail the test.
+    match visitor.read(&mut [0; 8]) {
+        Ok(0) => {}
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::ConnectionReset | std::io::ErrorKind::ConnectionAborted
+            ) => {}
+        other => panic!("expected the visitor to be disconnected, got {other:?}"),
+    }
+    // Close is queued. The visitor and the listener can be dropped in either order.
+    let start = Instant::now();
+    while is_listening(at) {
+        assert!(
+            start.elapsed() < Duration::from_millis(500),
+            "link still open"
+        );
+        thread::sleep(Duration::from_millis(2));
+    }
 
+    // End acknowledges shutdown, so the listener must already be gone when Over arrives.
     let at = stage.at_home();
     let _visitor = TcpStream::connect(at).unwrap();
     let start = Instant::now();

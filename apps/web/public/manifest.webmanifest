@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Roadie",
   "short_name": "Roadie",
-  "description": "Play, record and arrange with a MIDI guitar.",
+  "description": "Play, record and arrange with a MIDI keyboard, MIDI guitar or MPE controller.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

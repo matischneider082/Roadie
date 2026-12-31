@@ -300,8 +300,47 @@
   display: flex;
   align-items: flex-end;
   align-self: end;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
+}
+/* Compact horizontal padding inside the 4 amp rig pickers so full Amp, Cab, Mic and Mod names stay legible. */
+.board-amp-header .board-unit-kind.button {
+  --pad: 6px;
+  gap: 0 3px;
+  min-width: var(--tap);
+  padding: 0 6px;
+}
+.board-amp-header .board-unit-kind b {
+  font: 500 16px/22px var(--hand);
+}
+.board-amp-header .board-unit-kind .caret .icon {
+  width: 12px;
+  height: 12px;
+}
+/* Keep keyboard focus clearly visible on all pedalboard dropdowns, knobs, footswitches and Info trigger. */
+.board :is(.board-unit-kind, .board-amp-info, .board-hear-it, .footswitch, .knob, .board-empty-place .button):focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: -2px;
+}
+/* Restrained slim horizontal scrollbar on desktop/tablet when the wide pedalboard rail scrolls sideways. */
+@media (hover: hover) and (pointer: fine) and (min-width: 800px) and (min-height: 560px) {
+  .board {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--hair) 72%, transparent) transparent;
+  }
+  .board::-webkit-scrollbar {
+    height: 4px;
+  }
+  .board::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .board::-webkit-scrollbar-thumb {
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--hair) 72%, transparent);
+  }
+  .board:hover::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--quiet) 68%, var(--hair));
+  }
 }
 /* Opaque scrollable history container with sticky footer so Open in Showroom is never obscured by fade. */
 .rig-popover {
@@ -664,11 +703,13 @@
   .board-amp-header > .button {
     grid-column: auto / span 1;
     max-width: 100%;
+    padding: 0 4px;
   }
   .board-amp-header > .button:first-child {
     grid-area: 1 / 1 / auto / 3;
     align-self: center;
     max-width: calc(100% - 52px);
+    padding-left: var(--pad);
   }
   /* Their words begin where the name of the amplifier does. */
   .board-amp-header > .button:not(:first-child) {

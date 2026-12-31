@@ -58,7 +58,7 @@ const [TunerView, loadTuner] = ahead(async () => (await import('./tuner/TunerVie
 const AskPanel = lazy(async () => ({ default: (await import('./ai/AskPanel')).AskPanel }));
 const ControllerView = lazy(async () => ({ default: (await import('./controller')).ControllerView }));
 const PlaySong = lazy(async () => ({ default: (await import('./songs/PlaySong')).PlaySong }));
-const GuitarShowroom = lazy(async () => ({ default: (await import('./showroom')).GuitarShowroom }));
+const GuitarShowroom = lazy(async () => ({ default: (await import('./showroom/GuitarShowroom')).GuitarShowroom }));
 
 /**
  * Like `lazy`, and the second part fetches it before it is wanted. What is there by then is shown at once: React would
@@ -73,7 +73,8 @@ function ahead(load: () => Promise<ComponentType>): [ComponentType, () => Promis
 }
 
 /** Top-level application frame switching cleanly between desktop, tablet, and phone workstation shells. */
-export function App() {
+export function App({ projectLink = null }: { projectLink?: string | null }) {
+  // A guest who has already joined can use the studio without another audio gesture.
   const studio = useStudio();
   const layout = workspace.use();
   const jam = useJam();
@@ -100,47 +101,44 @@ export function App() {
   /** Create has a frame of its own: ways to go at the left, the song along the bottom. Phones keep theirs. */
   const hasOwnFrame = view === 'create' && !isPhone;
   const close = () => sheet.set(null);
-  useShortcuts(playingSong);
+  // Suspend studio commands while the start screen or song player owns the keyboard.
+  useShortcuts(!started || playingSong);
   useNoBrowserGestures();
   useFreshSelection();
   useEffect(() => {
-    if (!studio.jam && location.hash.startsWith(PRESET_FRAGMENT)) sheet.set('songs');
+    if (studio.jam) return;
+    // A pasted link can change just the fragment, without mounting the app again.
+    const offerSound = () => {
+      if (location.hash.startsWith(PRESET_FRAGMENT)) sheet.set('songs');
+    };
+    offerSound();
+    window.addEventListener('hashchange', offerSound);
+    return () => window.removeEventListener('hashchange', offerSound);
   }, [studio]);
   // A swipe shows the next pedal at once, so it has to be there. What fails now is asked for again when it is wanted.
   useEffect(() => {
     if (isPhone && started) void Promise.allSettled([loadArrange(), loadMix(), loadTuner()]);
   }, [isPhone, started]);
 
+  // Keep covered buttons and their dialogs out of the tab order until the first gesture.
+  if (!started) return <StartScreen projectLink={jam ? null : projectLink} onDone={() => setStarted(true)} />;
   if (isControllerMode(jam)) {
     return (
-      <>
-        <Boundary fallback={null}>
-          <Suspense fallback={null}>
-            <ControllerView />
-          </Suspense>
-        </Boundary>
-        {!started && <StartScreen onDone={() => setStarted(true)} />}
-      </>
+      <Boundary fallback={null}>
+        <Suspense fallback={null}>
+          <ControllerView />
+        </Suspense>
+      </Boundary>
     );
   }
-  if (jam && isPhone) {
-    return (
-      <>
-        <Pocket jam={jam} />
-        {!started && <StartScreen onDone={() => setStarted(true)} />}
-      </>
-    );
-  }
+  if (jam && isPhone) return <Pocket jam={jam} />;
   if (view === 'controller') {
     return (
-      <>
-        <Boundary fallback={null}>
-          <Suspense fallback={null}>
-            <ControllerView onExit={() => controllerOpen.set(false)} />
-          </Suspense>
-        </Boundary>
-        {!started && <StartScreen onDone={() => setStarted(true)} />}
-      </>
+      <Boundary fallback={null}>
+        <Suspense fallback={null}>
+          <ControllerView onExit={() => controllerOpen.set(false)} />
+        </Suspense>
+      </Boundary>
     );
   }
   const front = (
@@ -186,7 +184,7 @@ export function App() {
             {front}
           </div>
         )}
-        <Notice beside={open} covered={!started} />
+        <Notice beside={open} />
         <PedalNotice beside={open} />
         <Boundary resetKey={`${open ?? ''}-${moreOpen ? 'more' : ''}`} fallback={null}>
           {open === 'songs' && !jam && !playingSong && <SongsSheet onClose={close} onPlaySong={() => setPlayingSong(true)} />}
@@ -198,7 +196,6 @@ export function App() {
           )}
           {moreOpen && isPhone && <MobileMoreSheet onClose={() => mobileMoreOpen.set(false)} />}
         </Boundary>
-        {!started && <StartScreen onDone={() => setStarted(true)} />}
       </div>
       {playingSong && !jam && (
         <Boundary fallback={<button type="button" onClick={() => setPlayingSong(false)}>Back to songs</button>}>

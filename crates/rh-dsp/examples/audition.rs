@@ -77,17 +77,12 @@ struct Options {
     phrase: Phrase,
 }
 
-/// Exact-frame MIDI event kind used by `chug` and `bend`, ordered Off -> On -> Bend -> Expr.
+/// Exact-frame MIDI event kind used by `chug` and `bend`, ordered Off -> On -> Bend.
 #[derive(Clone, Copy, Debug)]
 enum EventKind {
     Off,
-    On {
-        key: u8,
-        vel: u8,
-    },
+    On { key: u8, vel: u8 },
     Bend(f32),
-    #[allow(dead_code)]
-    Expr(f32),
 }
 
 impl EventKind {
@@ -97,7 +92,6 @@ impl EventKind {
             Self::Off => 0,
             Self::On { .. } => 1,
             Self::Bend(_) => 2,
-            Self::Expr(_) => 3,
         }
     }
 }
@@ -596,7 +590,6 @@ fn apply_event(sound: &mut TrackSound, event: FrameEvent) {
         EventKind::Off => sound.note_off(event.note),
         EventKind::On { key, vel } => sound.note_on(event.note, key, vel),
         EventKind::Bend(semis) => sound.bend(event.note, semis),
-        EventKind::Expr(val) => sound.expression(event.note, val),
     }
 }
 

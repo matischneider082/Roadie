@@ -26,9 +26,10 @@ export function CreateView() {
   /** Read aloud, and shown under the button. */
   const [news, setNews] = useState('');
 
-  const make = (brief: Brief) => {
+  // Only announce and play a new arrangement after the previous one has been saved.
+  const make = async (brief: Brief) => {
     setWaiting(null);
-    if (!studio.create(brief)) {
+    if (!(await studio.create(brief))) {
       setNews('That did not work. Your song is as it was.');
       return;
     }

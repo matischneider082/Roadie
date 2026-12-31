@@ -11,7 +11,7 @@ import type { KeyProviderId } from './signin';
 // ---------------------------------------------------------------- constants & types
 
 /** Storage key for the encrypted `roadie-vault-v1` envelope. */
-export const VAULT_STORAGE_KEY = 'roadie-vault-v1';
+export const VAULT_STORAGE_KEY = 'roadie-vault-v1'; // gitleaks:allow
 /** PBKDF2 iteration count matching OWASP SHA-256 guidance. */
 export const VAULT_ITERATIONS = 310_000;
 /** Minimum passphrase length accepted when creating or updating a vault. */

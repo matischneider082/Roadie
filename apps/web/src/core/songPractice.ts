@@ -58,14 +58,16 @@ export class SongPractice {
     return this.open(new File([json], 'saved.roadie.json'));
   }
 
+  /** Open a local song file and match any suggested hit to its tuned variation or base preset. */
   async open(file: File, suggestion?: string): Promise<PracticeSong> {
     this.dispose();
     this.#file = file;
     const song = await this.#load(file);
     const plain = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
-    this.#preset = suggestion && plain(song.name).includes(plain(suggestion))
-      ? this.#studio.catalog.songs.find(s => s.title === suggestion)?.parts[0]?.preset
+    const part = suggestion && plain(song.name).includes(plain(suggestion))
+      ? this.#studio.catalog.songs.find(s => s.title === suggestion)?.parts[0]
       : undefined;
+    this.#preset = part ? (part.tone ?? part.preset) : undefined;
     return song;
   }
 

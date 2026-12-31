@@ -1,10 +1,28 @@
 /** Unit tests for mobile workstation viewports, state transitions, touch geometry, and CSS invariants. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Client-only hooks in core/react.tsx omit getServerSnapshot; mirror getSnapshot for Node SSR smoke renders.
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>();
+  return {
+    ...actual,
+    useSyncExternalStore: <T,>(
+      subscribe: (onStoreChange: () => void) => () => void,
+      getSnapshot: () => T,
+      getServerSnapshot?: () => T,
+    ) => actual.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot ?? getSnapshot),
+  };
+});
+
+import { StudioProvider } from '../src/core/react';
 import type { Studio } from '../src/core/studio';
 import { controllerOpen, goAsk, goBack, openController, sheet, showView, toggleController, toggleTuner } from '../src/ui/frame/state';
 import { playShows } from '../src/ui/board/pedals';
+import { MobileTopBar } from '../src/ui/mobile/MobileTopBar';
 import { paneOf, panesFor, showPane } from '../src/ui/mobile/panes';
 import { arrangeSideCollapsed, closeMobileOverlays, mobileMoreOpen, phonePart } from '../src/ui/mobile/state';
 import { follow, landing, meaning } from '../src/ui/mobile/swipe';
@@ -169,15 +187,39 @@ describe('mobile touch geometry', () => {
 });
 
 describe('mobile viewport and CSS invariants', () => {
-  it('sets viewport-fit=cover, 100dvh, safe-area insets, and a pedalboard that leaves sideways to the swipe', () => {
+  it('sets viewport-fit=cover, 100dvh, safe-area insets, a swipe-friendly pedalboard, and legible nav/amp controls', () => {
     const html = readFileSync(join(root, 'index.html'), 'utf8');
     const appCss = readFileSync(join(root, 'src/ui/App.css'), 'utf8');
     const tokensCss = readFileSync(join(root, 'src/ui/tokens.css'), 'utf8');
     const boardCss = readFileSync(join(root, 'src/ui/board/board.css'), 'utf8');
+    const mobileCss = readFileSync(join(root, 'src/ui/mobile/mobile.css'), 'utf8');
     expect(html).toContain('viewport-fit=cover');
     expect(appCss).toContain('100dvh');
     expect(tokensCss).toContain('env(safe-area-inset-top');
     expect(tokensCss).toContain('env(safe-area-inset-bottom');
     expect(boardCss).not.toContain('scroll-snap-type: x');
+    expect(boardCss).toContain('.board-amp-header .board-unit-kind.button');
+    expect(boardCss).toContain('outline: 2px solid var(--ivory);');
+    expect(mobileCss).toContain('.mobile-nav-bar');
+    expect(mobileCss).toContain('.mobile-nav-step');
+    expect(mobileCss).toContain('[data-more-after]');
+  });
+
+  it('shows live MCP status in MobileTopBar only when connected or lost', () => {
+    const renderBar = (live: { state: { status: 'off' } | { status: 'live'; project: string } | { status: 'lost' } } | null) =>
+      renderToStaticMarkup(createElement(StudioProvider, {
+        studio: {
+          subscribe: () => () => {},
+          view: { project: { name: 'Sketch' }, canUndo: false, undoLabel: null },
+          status: { state: 'stopped' },
+          jam: null,
+          live,
+          dispatch: () => {},
+        } as unknown as Studio,
+        children: createElement(MobileTopBar),
+      }));
+    expect(renderBar({ state: { status: 'off' } })).not.toContain('MCP ');
+    expect(renderBar({ state: { status: 'live', project: 'web-0123456789abcdef01234567' } })).toContain('MCP live · 234567');
+    expect(renderBar({ state: { status: 'lost' } })).toContain('MCP disconnected');
   });
 });

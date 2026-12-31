@@ -9,6 +9,7 @@ import { xOf } from '../src/ui/arrange/axis';
 import { TOP_H } from '../src/ui/arrange/drawTimeline';
 import { commandFor } from '../src/ui/frame/shortcuts';
 import { sheet, toggleTuner } from '../src/ui/frame/state';
+import { PLAY_HERE } from '../src/ui/jam/links';
 import { doorWords } from '../src/ui/jam/doorWords';
 import { connection, ownRights, ownRightsInFull, shortState, timing } from '../src/ui/jam/peopleWords';
 import { clearSelection, getSelection, setSelection } from '../src/ui/selection';
@@ -16,6 +17,12 @@ import { askPanel } from '../src/ui/store';
 import type { Studio } from '../src/core/studio';
 import { coreModule } from './support/core';
 
+// Exercise the public exit without carrying a session address into the player.
+it('offers guests the same player as the website', () => {
+  expect(PLAY_HERE).toBe('https://getroadie.cloud/play/');
+});
+
+// Describe a guest who has not yet chosen a name.
 const known = { state: 'naming', message: null, why: null, host: null, name: '', canAsk: true } as const;
 const ana: JamPlayer = {
   id: 2, name: 'Ana', color: '#9fdcd0', track: 7, rights: 'play', muted: false, makesSound: true, link: 'good', delayMs: 5, later: false,
