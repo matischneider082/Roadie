@@ -28,7 +28,7 @@ export const looksElsewhere = (track: string): string =>
 
 const OWN_SOUNDS = 'My sounds are kept in your own Roadie, not in somebody else\'s session.';
 const PEDALS = 'Pedals and knobs are taught in your own Roadie, not in somebody else\'s session.';
-const OTHER_SONG = 'Only the host can open another song.';
+export const OTHER_SONG = 'Only the host can open another song.';
 
 const NEVER: Partial<Record<Action['type'], string>> = {
   newProject: OTHER_SONG,

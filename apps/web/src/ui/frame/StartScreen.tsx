@@ -51,8 +51,8 @@ export function StartScreen({ onDone, projectLink = null }: { onDone: () => void
     setCopy('opening');
     try {
       const file = await fetchProject(projectLink);
-      // A concurrent edit must not be mistaken for a successful import.
-      if (!(await studio.openFile(file))) return setCopy('failed');
+      // Not `openFile`: the link works once, so the player does not have this one as a file.
+      if (!(await studio.replaceSong({ type: 'loadProject', json: await file.text() }))) return setCopy('failed');
       if (studio.heldBack) studio.dropHeldBack();
       setCopy(null);
     } catch {

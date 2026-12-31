@@ -404,6 +404,37 @@ fn another_song_does_not_open_over_a_take() {
     assert_eq!(p.act(Action::PlayStop), [EngineCmd::Play]);
 }
 
+/// Before the first note nothing is lost yet. But what is played next would go into another song than the player had
+/// in mind, and the view does not show a take that a host could look at.
+#[test]
+fn another_song_does_not_open_while_a_take_is_about_to_begin() {
+    for record in [Action::ToggleRecord, Action::RecordOnFirstNote] {
+        let mut p = Player::new(Template::SlowSoul);
+        assert!(!p.act(record.clone()).is_empty());
+        let (before, revision) = (p.project().clone(), p.s.view().revision);
+        let json = rh_session::Session::new().to_json();
+        let template = Template::Empty;
+        for action in [
+            Action::NewProject { template },
+            Action::LoadProject { json },
+        ] {
+            assert!(p.s.is_recording() && p.s.view().recording.is_none());
+            assert!(p.act(action.clone()).is_empty());
+            assert!(
+                p.notice().starts_with("Finish recording first."),
+                "{record:?}, {action:?}"
+            );
+            assert_eq!(p.s.view().revision, revision);
+            assert_eq!(p.project(), &before);
+        }
+        // Whoever has thought better of it is not kept.
+        p.act(record.clone());
+        assert!(!p.s.is_recording());
+        p.act(Action::NewProject { template });
+        assert_ne!(p.s.view().revision, revision, "{record:?}");
+    }
+}
+
 #[test]
 fn deleting_the_track_being_recorded_is_survivable() {
     let mut p = Player::new(Template::JustPlay);

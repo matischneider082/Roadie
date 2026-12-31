@@ -16,11 +16,11 @@
  * For a guest in somebody else's song it is slimmer: the people stand beside the views, and what guests cannot
  * have is left out. What they see before and after is in jam/Door.tsx.
  */
-import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import './tokens.css';
 import './App.css';
 import { isControllerMode } from '../core/jam';
-import { useJam, useStudio, useView } from '../core/react';
+import { useJam, useOpened, useStudio, useView } from '../core/react';
 import { PRESET_FRAGMENT } from '../core/presetShare';
 import { PedalNotice } from './board/PedalNotice';
 import { playShows } from './board/pedals';
@@ -184,7 +184,8 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
             {front}
           </div>
         )}
-        <Notice beside={open} />
+        {/* What is said while the player for songs covers all of this waits until it can be read. */}
+        {!playingSong && <Notice beside={open} />}
         <PedalNotice beside={open} />
         <Boundary resetKey={`${open ?? ''}-${moreOpen ? 'more' : ''}`} fallback={null}>
           {open === 'songs' && !jam && !playingSong && <SongsSheet onClose={close} onPlaySong={() => setPlayingSong(true)} />}
@@ -235,13 +236,11 @@ function useNoBrowserGestures(): void {
 
 /** Selected ids mean nothing in another song. */
 function useFreshSelection(): void {
-  const studio = useStudio();
-  // `currentSong` is replaced after the view, so this looks one step later.
-  const project = useView((view) => view.project);
-  const [song, setSong] = useState(studio.currentSong);
+  const opened = useOpened();
+  const last = useRef(opened);
   useEffect(() => {
-    if (studio.currentSong === song) return;
-    setSong(studio.currentSong);
+    if (last.current === opened) return;
+    last.current = opened;
     clearSelection();
-  }, [project, song, studio]);
+  }, [opened]);
 }

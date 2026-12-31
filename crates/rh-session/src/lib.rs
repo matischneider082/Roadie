@@ -273,7 +273,8 @@ impl Session {
                 }
         );
         let cmds = match action {
-            Action::NewProject { .. } | Action::LoadProject { .. } if self.take.is_some() => {
+            // Also while it counts in or waits for the first note, which the view does not show.
+            Action::NewProject { .. } | Action::LoadProject { .. } if self.is_recording() => {
                 self.view.notice = Some(TAKE_WOULD_BE_LOST.into());
                 vec![]
             }

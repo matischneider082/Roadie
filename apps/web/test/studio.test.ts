@@ -328,7 +328,7 @@ describe('songs', () => {
     // Hold the acknowledgement so both the explicit flush and a prior autosave can fail.
     const id = studio.currentSong;
     const original = studio.view.project;
-    const pending = Promise.withResolvers<string>();
+    const pending = Promise.withResolvers<never>();
     const save = vi.spyOn(Storage.prototype, 'saveSong').mockReturnValueOnce(pending.promise);
     if (timing === 'already pending') window.dispatchEvent(new Event('pagehide'));
     const replacement = studio.create(studio.understand('jazz')!.brief);
@@ -817,6 +817,29 @@ describe('a saved song the core does not open', () => {
     expect(studio.view.notice).toMatch(/still under Your songs/);
     expect(studio.view.input.transpose).toBe(-2);
     await expectUntouched(song);
+  });
+
+  test('is not mixed up with the one before it when the core crashes right after and puts it back', async () => {
+    const song = await lastSong();
+    await inStorage((storage) => storage.setValue('last-song', ''));
+    studio = await Studio.create();
+    studio.dispatch({ type: 'renameProject', name: 'Mine' });
+    const mine = studio.currentSong;
+    await studio.listSaved();
+    const text = await stored(mine);
+    const real = SessionCore.prototype.instrumentsNeeded;
+    vi.spyOn(SessionCore.prototype, 'instrumentsNeeded').mockImplementationOnce(function (this: SessionCore) {
+      expect(this.view.project.name).toBe('Rainy day');
+      this.crash();
+      return real.call(this);
+    });
+    expect(await studio.openSaved(song.id)).toBe(true);
+    expect(studio.view.notice).toMatch(/put back/);
+    expect([studio.currentSong, studio.view.project.name]).toEqual([song.id, 'Rainy day']);
+    studio.dispatch({ type: 'setTempo', bpm: 77 });
+    await studio.listSaved();
+    expect(await stored(mine)).toBe(text);
+    expect(JSON.parse((await stored(song.id))!)).toMatchObject({ name: 'Rainy day', tempo: 77 });
   });
 
   test('is not overwritten when the core takes it and crashes right after', async () => {
