@@ -249,6 +249,76 @@ describe.skipIf(!browserPath)('the controller, in a real browser', () => {
     }, 60_000);
   });
 
+  describe('after the page was loaded again', () => {
+    /** As when a phone has put the page away meanwhile. The first tap then belongs to the sound. */
+    const reload = async () => {
+      await page.evaluate('window.isOld = true');
+      await page.send('Page.reload');
+      await page.until('!window.isOld && window.studio && document.querySelector(".start-screen")');
+      await page.rest();
+    };
+    const start = async () => {
+      await page.tap('.start-button');
+      await page.until('!document.querySelector(".start-screen")');
+    };
+    const isThere = () => page.has('.controller');
+    const SOUND = `encodeURIComponent(JSON.stringify({ version: 1, sounds: [{ ...studio.view.project.tracks[0].patch, id: 'x', name: 'From a friend' }] }))`;
+
+    it.each([['a phone', PHONE], ['a desk', DESK]] as [string, Size][])('is still there, on %s, and the way back leads to the song', async (_, size) => {
+      await open(size);
+      await reload();
+      expect(await isThere()).toBe(false);
+      await start();
+      await page.until('document.querySelector(".controller")', 15_000);
+      await page.rest();
+      expect(await page.evaluate('studio.audio.state')).toBe('running');
+      await page.evaluate('history.back()');
+      await page.until('document.querySelector(".app") && !document.querySelector(".controller")', 5000);
+    }, 60_000);
+
+    it('stays away when it was left', async () => {
+      await open(PHONE);
+      await page.tap('.ctrl-exit');
+      await page.until('!document.querySelector(".controller")', 5000);
+      await reload();
+      await start();
+      await page.rest();
+      expect([await isThere(), await page.has('.app')]).toEqual([false, true]);
+    }, 60_000);
+
+    it('makes room for a sound that a link brings', async () => {
+      await open(PHONE);
+      await page.evaluate(`location.hash = 'preset=' + ${SOUND}`);
+      await page.until('document.querySelector(".sheet")?.innerText.includes("From a friend")', 5000);
+      expect(await isThere()).toBe(false);
+
+      await page.press('Dismiss');
+      await page.tap('.sheet [aria-label=Close]');
+      await show();
+      await page.evaluate(`history.replaceState(null, '', '#preset=' + ${SOUND})`);
+      await reload();
+      await start();
+      await page.until('document.querySelector(".sheet")?.innerText.includes("From a friend")', 5000);
+      expect(await isThere()).toBe(false);
+    }, 60_000);
+
+    it('makes room for a song that a link brings', async () => {
+      await open(PHONE);
+      await page.evaluate(`history.replaceState(null, '', '#project=${'a'.repeat(43)}')`);
+      await reload();
+      expect(await page.evaluate(`import('/src/ui/frame/state.ts').then(({ controllerOpen }) => controllerOpen.get())`)).toBe(false);
+    }, 60_000);
+
+    it("does not come along into somebody else's song", async () => {
+      page = await look.guest();
+      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('roadie.controller', 'open')` });
+      await reload();
+      await start();
+      await page.until('document.querySelector(".second-row")', 15_000);
+      expect(await isThere()).toBe(false);
+    }, 60_000);
+  });
+
   describe('what it controls', () => {
     it.each<[string, Size]>([['a phone', PHONE], ['a small phone', NARROW], ['a desk', DESK]])('says so alone on %s, and how to connect', async (_, size) => {
       await open(size);

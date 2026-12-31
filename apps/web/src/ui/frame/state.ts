@@ -61,8 +61,13 @@ export function openShowroom(tab?: string, itemId?: string): void {
   showroomOpen.set(true);
 }
 
-/** The stage controller view is open over the regular views (wired to ControllerView at integration). */
-export const controllerOpen = createStore(false);
+/** The stage controller is open over the regular views. Remembered like the view, as a phone may put the page away meanwhile. */
+const controller = createSavedStore('roadie.controller', ['open', 'closed'], 'closed');
+export const controllerOpen = {
+  get: () => controller.get() === 'open',
+  set: (isOpen: boolean) => controller.set(isOpen ? 'open' : 'closed'),
+  use: () => controller.use() === 'open',
+};
 
 /** Opens the stage controller view and dismisses tuner, sheets, and side panels. */
 export function openController(studio: Studio): void {

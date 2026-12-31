@@ -62,6 +62,8 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   const layout = workspace.use();
   const jam = useJam();
   const [started, setStarted] = useState(() => {
+    // Whoever comes for a song sees the song.
+    if (studio.jam || projectLink) controllerOpen.set(false);
     if (!studio.jam) return false;
     setSelection({ view: 'play' });
     // The tap on Join was the first one. After a reload there was none yet.
@@ -71,7 +73,8 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   // A guest has nothing to write in somebody else's song.
   const chosen = jam && wanted === 'create' ? 'play' : wanted;
   const tuning = useView((view) => view.tuner);
-  const controlling = controllerOpen.use();
+  // The first tap belongs to the sound.
+  const controlling = controllerOpen.use() && started;
   const showroom = showroomOpen.use();
   const asking = askPanel.use();
   const graphite = useExtra('graphite');
@@ -98,7 +101,9 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
     if (studio.jam) return;
     // A pasted link can change just the fragment, without mounting the app again.
     const offerSound = () => {
-      if (location.hash.startsWith(PRESET_FRAGMENT)) sheet.set('songs');
+      if (!location.hash.startsWith(PRESET_FRAGMENT)) return;
+      controllerOpen.set(false);
+      sheet.set('songs');
     };
     offerSound();
     window.addEventListener('hashchange', offerSound);
