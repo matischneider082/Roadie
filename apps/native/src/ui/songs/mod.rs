@@ -197,11 +197,7 @@ impl Songs {
         if button.at(ui, save_as).clicked() {
             studio.save_as();
         }
-        let words = match studio.song_path() {
-            None => "Not saved yet. Your work is kept safe until you save it.".to_string(),
-            Some(_) if dirty => "Has changes that are not saved.".into(),
-            Some(path) => format!("Saved in {}.", folder_words(path)),
-        };
+        let words = where_it_is(studio.song_path(), dirty, studio.keeps_unsaved_song());
         form::note(ui, &words);
     }
 
@@ -521,9 +517,28 @@ pub fn ago(time: Duration) -> String {
     format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
 }
 
+/// Whether the open song is safe, in words. `kept`: it comes back after closing without being saved.
+fn where_it_is(path: Option<&Path>, dirty: bool, kept: bool) -> String {
+    match path {
+        None if kept => "Not saved yet. Your work is kept safe until you save it.".into(),
+        None => {
+            "Not saved yet. Changes are not kept by themselves right now, so save your song.".into()
+        }
+        Some(_) if dirty => "Has changes that are not saved.".into(),
+        Some(path) => format!("Saved in {}.", folder_words(path)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_song_is_only_called_safe_while_it_is_kept() {
+        assert!(where_it_is(None, true, true).contains("kept safe"));
+        let not_kept = where_it_is(None, true, false);
+        assert!(!not_kept.contains("safe") && not_kept.contains("save your song"));
+    }
 
     #[test]
     fn time_is_told_in_words() {

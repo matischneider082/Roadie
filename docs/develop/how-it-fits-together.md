@@ -99,4 +99,4 @@ While a song is being restored at startup, a marker file sits beside it. If the 
 The core can also refuse the last song, because a newer version saved it or because it is damaged. The session then keeps the song it has and says why in `view.notice`. A host must not save that other song in the place of the refused one:
 
 - The browser app takes over the id of a stored song only once the core has opened it. Until then changes belong to a new id, and the refused song stays under **Your songs** as it was. The same holds when the core crashes over a song and cannot put it back.
-- The desktop app moves the song out of the recovery file, into a file that can be opened like any other. While that fails it does not write the recovery file, and asks the player to save.
+- The desktop app moves a whole song out of the recovery file, into a file that can be opened like any other, unless its own file already has it. A damaged recovery file is renamed and kept as it is. While that fails the app does not write the recovery file, and asks the player to save.

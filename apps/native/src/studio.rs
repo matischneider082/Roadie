@@ -1014,6 +1014,11 @@ impl Studio {
         self.ctx.request_repaint();
     }
 
+    /// Whether the open song comes back after closing without being saved. Not so while the last song is in the way.
+    pub fn keeps_unsaved_song(&self) -> bool {
+        self.disk.recovery_writable
+    }
+
     /// Settings kept by the window rather than the session.
     pub fn window_size(&self) -> Option<[f32; 2]> {
         self.disk.settings.window
@@ -1061,10 +1066,14 @@ impl Studio {
         };
         if !recovered {
             self.end_trial();
-            // Why it did not open comes last, because that notice is not hurried by another one.
-            let why = self.notices.split_off(said);
+            // Why it did not open comes last, because that notice is not hurried by another one. Only the advice to
+            // save matters more.
+            let mut why = self.notices.split_off(said);
             if self.set_last_song_aside() {
-                self.notices.extend(why);
+                if !self.disk.recovery_writable {
+                    why.append(&mut self.notices.split_off(said));
+                }
+                self.notices.append(&mut why);
             }
         }
         let view = self.session.view();
@@ -1827,7 +1836,10 @@ mod tests {
     fn a_last_song_that_cannot_be_moved_aside_is_not_overwritten() {
         let b = Bench::new("stuck");
         let places = cramped(&b.folder);
-        for stuck in [newer_song().to_bytes().unwrap(), b"{ half a so".to_vec()] {
+        for (stuck, why) in [
+            (newer_song().to_bytes().unwrap(), Some("newer version")),
+            (b"{ half a so".to_vec(), None),
+        ] {
             files::write_atomic(&places.recovery, &stuck).unwrap();
             let (mut studio, _end) = Studio::detached(egui::Context::default(), places.clone());
             let said = all_notices(&mut studio);
@@ -1835,12 +1847,16 @@ mod tests {
             studio.dispatch(Action::RenameProject { name });
             studio.write_everything();
             let later = all_notices(&mut studio);
+            assert!(!studio.keeps_unsaved_song());
             drop(studio);
             assert_eq!(
                 String::from_utf8(std::fs::read(&places.recovery).unwrap()).unwrap(),
                 String::from_utf8(stuck).unwrap()
             );
-            assert!(said[0].contains("Save your song"), "{said:?}");
+            // The advice to save comes last, because only the last notice gets its full time.
+            assert!(said.last().unwrap().contains("Save your song"), "{said:?}");
+            assert_eq!(said.len(), 1 + usize::from(why.is_some()), "{said:?}");
+            assert!(why.is_none_or(|why| said[0].contains(why)), "{said:?}");
             assert_eq!(later, [""; 0], "said once");
         }
     }
@@ -1876,6 +1892,7 @@ mod tests {
         b.studio().disk.recovery_writable = false;
         b.studio().write_everything();
         assert!(all_notices(b.studio())[0].contains("song left behind"));
+        assert!(b.studio().keeps_unsaved_song());
         b.restart();
         assert_eq!(b.studio().view().project.name, "Mine");
         let kept = b.folder.join("song left behind.roadie.json");
