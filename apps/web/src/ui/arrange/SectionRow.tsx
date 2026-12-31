@@ -30,7 +30,8 @@ export function SectionRow({ onChoose }: { onChoose: (span: SectionSpan) => void
           type="button"
           aria-label={`${span.name}, ${barsFrom(span.start, span.end, sig).toLowerCase()}`}
           aria-pressed={span.id === chosen}
-          onClick={() => onChoose(span)}
+          // A double click means the same as one.
+          onClick={(event) => event.detail > 1 || onChoose(span)}
         >
           <span>{span.name}</span>
         </button>

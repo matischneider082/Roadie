@@ -1422,6 +1422,43 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await warning(), 'a block').toBe('');
     });
 
+    it.each<[string, [number, number]]>([['a finger', [390, 844]], ['a mouse', SMALL]])('goes to a section that is selected already with %s, and lets go of it only there', async (how, size) => {
+      await startFull(size);
+      const tap = async (nth: number) => {
+        const selector = `.section-row button:nth-child(${nth})`;
+        if (how === 'a mouse') return page.tap(selector);
+        await page.fingers('touchStart', [await middleOf(page, selector)]);
+        await page.fingers('touchEnd', []);
+        await page.rest();
+      };
+      // Two taps in quick succession are a double click.
+      const pause = () => page.evaluate('new Promise((done) => setTimeout(done, 600))');
+      await tap(3);
+      await page.until(`studio.status.tick === ${12 * BAR}`);
+      // What Duplicate has made is selected, and the playhead is still at the first one.
+      await page.press('Duplicate');
+      expect(await sectionNow()).toBe('Chorus, bars 21 to 28');
+      expect(await page.evaluate('studio.status.tick')).toBe(12 * BAR);
+      await tap(4);
+      expect(await sectionNow()).toBe('Chorus, bars 21 to 28');
+      await page.until(`studio.status.tick === ${20 * BAR}`);
+      await pause();
+      await tap(4);
+      expect(await sectionNow()).toBeNull();
+      expect(await page.evaluate('studio.status.tick')).toBe(20 * BAR);
+    });
+
+    it('selects a section with a double click as with one', async () => {
+      await startFull(SMALL);
+      const [x, y] = await middleOf(page, '.section-row button:nth-child(3)');
+      for (const clickCount of [1, 2]) {
+        for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount });
+        await page.until(`studio.status.tick === ${12 * BAR}`);
+      }
+      await page.rest();
+      expect(await sectionNow()).toBe('Chorus, bars 13 to 20');
+    });
+
     const WAYS: [how: string, size: [number, number], drums: string][] = [
       ['a finger', [390, 844], 'as they are'], ['a mouse', SMALL, 'as they are'],
       ['a finger', [390, 844], 'in one block through the whole song'], ['a mouse', SMALL, 'in one block through the whole song'],

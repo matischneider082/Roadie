@@ -195,13 +195,15 @@ export function ArrangeView() {
   }, [timeline, isEditing]);
 
   const showSelected = () => timeline.revealSelected();
-  /** Tapping it is also the way there. A second tap lets go of it, and leaves the playhead. */
+  /** Tapping it is also the way there, even when it is selected already. Once there, another tap lets go of it. */
   const chooseSection = (span: SectionSpan) => {
-    const isChosen = getSelection().section === span.id;
-    setSelection({ section: isChosen ? null : span.id, notes: [] });
-    if (isChosen) return;
     const { state } = studio.status;
-    if (state !== 'recording' && state !== 'countIn') seekTo(studio, span.start);
+    const stays = state === 'recording' || state === 'countIn';
+    if (getSelection().section === span.id && (stays || Math.round(studio.playheadTick()) === span.start)) {
+      return setSelection({ section: null, notes: [] });
+    }
+    setSelection({ section: span.id, notes: [] });
+    if (!stays) seekTo(studio, span.start);
     showSelected();
   };
   /** For a new section where the playhead is. If one begins there already, it is that one that gets another name. */
