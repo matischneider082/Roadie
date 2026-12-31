@@ -2489,6 +2489,35 @@ fn a_chorus_is_repeated_without_a_mouse() {
     assert_eq!(section_names(&mut s), wanted);
 }
 
+/// In the smallest window the list above the notes is hardly higher than one track.
+#[test]
+fn a_track_can_be_held_above_open_notes_in_the_smallest_window() {
+    for way in [90.0, -90.0, 4.0] {
+        let mut s = Stage::new(&format!("low list {way}"));
+        s.screen = vec2(1140.0, 660.0);
+        let template = Template::SlowSoul;
+        s.studio().dispatch(Action::NewProject { template });
+        s.rest(3);
+        s.tap(Role::RadioButton, "Arrange");
+        let region = s.studio().view().project.tracks[1].regions[0].id;
+        s.ui.state.selected = Selection::of(region);
+        s.ui.state.open_region = Some(region);
+        s.rest(20);
+        for y in (190..=250).step_by(10) {
+            // Left of its name, where a track is taken to another place.
+            let from = pos2(10.0, y as f32);
+            s.press(1, from);
+            for i in 1..=10 {
+                s.drag(1, from + vec2(0.0, way * i as f32 / 10.0));
+            }
+            s.rest(10);
+            s.lift(1, from + vec2(0.0, way));
+            s.rest(4);
+        }
+        assert_eq!(s.ui.state.open_region, Some(region));
+    }
+}
+
 #[test]
 fn in_a_text_field_the_keys_of_the_clipboard_are_for_the_text() {
     let mut s = song_with_sections("clipboard in a field", SCREEN);
