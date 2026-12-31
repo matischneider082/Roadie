@@ -189,6 +189,8 @@ function PaneNames({ pane, panes, onChoose }: { pane: Pane; panes: readonly { va
     const line = element.firstElementChild as HTMLElement;
     /** Centre the active name and fade only the edges with more destinations. */
     const measure = () => {
+      // The browser scrolls a name into sight for a screen reader, and that would come on top of where the line stands.
+      element.scrollLeft = 0;
       // Match the name to its button before computing the two adjacent swipe positions.
       const buttons = [...line.children] as HTMLElement[];
       const room = element.clientWidth;

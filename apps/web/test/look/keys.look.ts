@@ -312,6 +312,28 @@ describe.skipIf(!browserPath)('the keys of somebody who works without a pointer'
     expect(await page.evaluate('[...document.querySelectorAll(".second-row [role=radio]")].filter((e) => e.tabIndex === 0).map((e) => e.innerText)')).toEqual(['Arrange']);
   });
 
+  it('keeps the name of the open view in sight at the foot of a phone, also after a screen reader went there', async () => {
+    page = await look.home({ size: [390, 844] });
+    /** The names that are not whole when their view is open. */
+    const cut: string[] = [];
+    for (const view of ['arrange', 'tuner', 'create', 'mix']) {
+      // A screen reader brings into sight what it reads, and presses it there.
+      await page.evaluate(`(() => {
+        const name = document.querySelector('.mobile-nav [data-value=${view}]');
+        name.scrollIntoView({ block: 'nearest' });
+        name.click();
+      })()`);
+      await page.until(`document.querySelector('.mobile-nav [data-value=${view}]').ariaChecked === 'true' && !document.querySelector('.phone-shell[data-settling]')`);
+      await page.rest();
+      const [left, right] = await page.evaluate<[number, number]>(`(() => {
+        const [name, line] = ['.mobile-nav [aria-checked=true]', '.mobile-nav'].map((one) => document.querySelector(one).getBoundingClientRect());
+        return [Math.round(name.left - line.left), Math.round(line.right - name.right)];
+      })()`);
+      if (left < 0 || right < 0) cut.push(`${view}: ${left} at the left, ${right} at the right`);
+    }
+    expect(cut).toEqual([]);
+  });
+
   it('goes on from the name of the view where Create has a row of its own, and back', async () => {
     await start();
     await page.key('Tab');
