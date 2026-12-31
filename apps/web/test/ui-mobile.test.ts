@@ -77,7 +77,7 @@ describe('controller slot and mobile UI stores', () => {
     arrangeSideCollapsed.set(false);
   });
 
-  it('keeps controller mutually exclusive with tuner, sheets, ask panel, and views', () => {
+  it('keeps controller mutually exclusive with sheets, ask panel, and views', () => {
     const studio = pretend();
     sheet.set('guitar');
     askPanel.set(true);
@@ -93,11 +93,13 @@ describe('controller slot and mobile UI stores', () => {
     showView(studio, 'arrange');
     expect([controllerOpen.get(), getSelection().view]).toEqual([false, 'arrange']);
 
+    // It has the tuner where its pads are, and Escape takes one thing away at a time.
     toggleController(studio);
     toggleTuner(studio);
-    expect([controllerOpen.get(), studio.view.tuner]).toEqual([false, true]);
+    expect([controllerOpen.get(), studio.view.tuner]).toEqual([true, true]);
+    goBack(studio);
+    expect([controllerOpen.get(), studio.view.tuner]).toEqual([true, false]);
 
-    toggleController(studio);
     goAsk(studio);
     expect([controllerOpen.get(), askPanel.get(), getSelection().view]).toEqual([false, true, 'play']);
   });

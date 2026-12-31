@@ -64,12 +64,11 @@ export function showView(studio: Studio, view: ViewName): void {
   setSelection({ view });
 }
 
-/** Opens or closes the tuner and clears competing overlays such as sheets or controller mode. */
+/** Opens or closes the tuner, in place of the view or of the controller's pads, and puts away the sheet over it. */
 export function toggleTuner(studio: Studio): void {
   if (isWithoutInputs(studio.jam)) return;
   if (studio.view.tuner) return studio.closeTuner();
   sheet.set(null);
-  controllerOpen.set(false);
   studio.openTuner();
 }
 

@@ -781,6 +781,43 @@ describe.skipIf(!browserPath)('the controller, in a real browser', () => {
     }, 60_000);
   });
 
+  describe('the tuner', () => {
+    const isTuning = () => page.evaluate(`[studio.view.tuner, Boolean(document.querySelector('.ctrl-tuning .tuner')), Boolean(document.querySelector('.controller'))]`);
+
+    it.each<[string, Size]>([['a phone', PHONE], ['a phone on its side', LANDSCAPE], ['a tablet', TABLET], ['a desk', DESK]])(
+      'takes the place of the pads on %s, and every page leads back to them',
+      async (_, size) => {
+        await open(size, 'shortcuts');
+        await page.tap(`.ctrl-pad:has([data-icon=tuningFork]), .ctrl-utilities .ctrl-row:last-child .ctrl-pad:first-child`);
+        await page.until('document.querySelector(".ctrl-tuning .tuner")', 15_000);
+        expect(await isTuning()).toEqual([true, true, true]);
+        await go('pedals');
+        await page.until(`document.querySelector('${PADS}')`, 5000);
+        expect(await isTuning()).toEqual([false, false, true]);
+      },
+      60_000,
+    );
+
+    it('goes with the controller, so that the way out leads to the song', async () => {
+      await open(PHONE, 'shortcuts');
+      await page.evaluate('studio.openTuner()');
+      await page.until('document.querySelector(".ctrl-tuning .tuner")', 15_000);
+      await page.tap('.ctrl-exit');
+      await page.until('!document.querySelector(".controller")', 5000);
+      expect(await page.evaluate('studio.view.tuner')).toBe(false);
+    }, 60_000);
+
+    it('comes and goes with its key, and the controller stays', async () => {
+      await open(DESK);
+      await page.key('t');
+      await page.until('document.querySelector(".ctrl-tuning .tuner")', 15_000);
+      expect(await isTuning()).toEqual([true, true, true]);
+      await page.key('t');
+      await page.until(`document.querySelector('${PADS}')`, 5000);
+      expect(await isTuning()).toEqual([false, false, true]);
+    }, 60_000);
+  });
+
   describe('the XY pad', () => {
     const choosePair = (words: string) => page.press(words);
     const at = (x: number, y: number) => page.evaluate<[number, number]>(`(() => {

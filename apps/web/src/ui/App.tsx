@@ -74,7 +74,8 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   const showroom = showroomOpen.use();
   const asking = askPanel.use();
   const graphite = useExtra('graphite');
-  const view = tuning ? 'tuner' : controlling ? 'controller' : chosen;
+  // The controller shows the tuner itself, where its pads are.
+  const view = controlling ? 'controller' : tuning ? 'tuner' : chosen;
   const open = sheet.use();
   const [playingSong, setPlayingSong] = useState(false);
   const moreOpen = mobileMoreOpen.use();
@@ -122,7 +123,10 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   }
   if (jam && isPhone) return <Pocket jam={jam} />;
   if (view === 'controller') {
-    const exit = () => controllerOpen.set(false);
+    const exit = () => {
+      if (studio.view.tuner) studio.closeTuner();
+      controllerOpen.set(false);
+    };
     return (
       <>
         <BackCloses onClose={exit} />
