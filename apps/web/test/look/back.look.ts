@@ -177,7 +177,7 @@ describe.skipIf(!browserPath)('the way back', { timeout: 60_000 }, () => {
   it.each([['an upright phone', PHONE], ['a phone on its side', SIDEWAYS]] as [string, Size][])('closes Roadie, which covers the pedal on %s', async (_, size) => {
     await home(size);
     await page.evaluate(`import('/src/ui/store.ts').then(({ askPanel }) => askPanel.set(true))`);
-    await page.until('document.querySelector(".side-panel")');
+    await page.until('document.querySelector(".ask-panel")');
     await isAt(1);
     await back();
     expect([await page.has('.side-panel'), await page.has('.app')]).toEqual([false, true]);
@@ -191,7 +191,7 @@ describe.skipIf(!browserPath)('the way back', { timeout: 60_000 }, () => {
     await page.evaluate(`[...document.querySelectorAll('.sheet .row')].find((one) => one.innerText.startsWith('Roadie')).scrollIntoView({ block: 'center' })`);
     await page.evaluate(`[...document.querySelectorAll('.sheet .row')].find((one) => one.innerText.startsWith('Roadie')).setAttribute('data-roadie', '')`);
     await page.tap('[data-roadie]');
-    await page.until('document.querySelector(".side-panel")');
+    await page.until('document.querySelector(".ask-panel")');
     await isAt(1);
     const title = () => page.text('.side-panel h2');
     const first = await title();
@@ -218,7 +218,7 @@ describe.skipIf(!browserPath)('the way back', { timeout: 60_000 }, () => {
   it('leaves Roadie alone where it stands beside the view', async () => {
     await home(DESK);
     await page.evaluate(`import('/src/ui/store.ts').then(({ askPanel }) => askPanel.set(true))`);
-    await page.until('document.querySelector(".side-panel")');
+    await page.until('document.querySelector(".ask-panel")');
     await page.rest();
     await isAt(0);
   });

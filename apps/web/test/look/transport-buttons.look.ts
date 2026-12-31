@@ -2,7 +2,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { browserPath, Look, type Page } from './browser';
 
 // Check the rendered controls because CSS overlaps and hidden focus targets survive unit tests.
-describe.skipIf(!browserPath)('player buttons', { timeout: 30_000 }, () => {
+// The first page of a new server takes longest, as every file is translated for it.
+describe.skipIf(!browserPath)('player buttons', { timeout: 60_000 }, () => {
   // Reuse one browser, with a private context for every song.
   let look: Look;
   let page: Page;
