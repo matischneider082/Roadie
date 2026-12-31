@@ -193,6 +193,11 @@ function NewSong({ onDone }: { onDone: () => void }) {
   const create = async (template: Template) => {
     if (await studio.replaceSong({ type: 'newProject', template })) onDone();
   };
+  /** The open song stays, even after "Start new" as long as it is still being saved. */
+  const keep = () => {
+    setAsking(null);
+    void studio.openSaved(studio.currentSong);
+  };
   return (
     <section>
       <h3>Start a new song</h3>
@@ -213,7 +218,7 @@ function NewSong({ onDone }: { onDone: () => void }) {
           <p>
             Close <b>{name}</b>? It stays under Your songs, but its undo steps are lost.
           </p>
-          <Button variant="second" onClick={() => setAsking(null)}>
+          <Button variant="second" onClick={keep}>
             Keep playing
           </Button>
           <Button variant="answer" onClick={() => void create(asking)}>

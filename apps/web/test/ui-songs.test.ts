@@ -106,6 +106,27 @@ test('a song that cannot be saved stays, until it was saved as a file', async ()
   expect([isOpen('Mine too'), isClosed]).toEqual([false, true]);
 });
 
+test('whoever thinks better of it while the open song is still being saved keeps it', async () => {
+  const { opened } = studio;
+  // As on a slow phone.
+  const { promise: isWritten, resolve: write } = Promise.withResolvers<void>();
+  const real = Storage.prototype.saveSong;
+  vi.spyOn(Storage.prototype, 'saveSong').mockImplementation(async function (this: Storage, ...song) {
+    await isWritten;
+    return real.apply(this, song);
+  });
+  studio.dispatch({ type: 'setTempo', bpm: 77 });
+  for (const words of ['Empty', 'Start new', 'Keep playing']) await press(words);
+  await act(async () => {
+    write();
+    await studio.listSaved();
+    await settle();
+  });
+  expect([studio.opened, studio.view.project.tempo, studio.view.canUndo, isClosed, notice()]).toEqual([opened, 77, true, false, null]);
+  for (const words of ['Empty', 'Start new']) await press(words);
+  expect([isOpen('Mine'), isClosed]).toEqual([false, true]);
+});
+
 test('a song that cannot be read says so, and the sheet stays', async () => {
   vi.spyOn(Storage.prototype, 'openSong').mockRejectedValue(new DOMException('damaged', 'DataError'));
   await press('Rainy day');

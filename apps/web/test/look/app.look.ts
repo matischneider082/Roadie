@@ -234,6 +234,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
 
   it.each([
     ['large window', LARGE], ['small window', SMALL], ['phone', [390, 844] as [number, number]],
+    ['laptop', [1440, 900] as [number, number]], ['small laptop', [1280, 800] as [number, number]],
   ])('does not leave a song that cannot be saved before there is a file of it, on a %s', async (_, size) => {
     await home({ size });
     await dispatch(page, { type: 'renameProject', name: 'Rainy day' });
@@ -263,6 +264,8 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await page.text('.notice')).toBe('"Mine" could not be saved in this browser, so it stays open. Save it as a file, then open the other one again.');
       expect(await page.evaluate('studio.view.project.name')).toBe('Mine');
       expect(await page.has('.sheet')).toBe(true);
+      // Whoever wants to go on with this song after all does not have to put the notice away first.
+      expect(await page.evaluate('overlap(".notice", ".sheet [aria-label=Close]")')).toBe(false);
       // Read, and put away.
       await page.tap('.notice');
       expect(await page.has('.notice')).toBe(false);

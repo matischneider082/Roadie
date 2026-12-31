@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { Brief } from '../../core/compose';
 import { useOpened, useStudio, useView } from '../../core/react';
 import { Button, Chooser, Icon } from '../controls';
@@ -28,11 +28,14 @@ export function CreateView() {
   const opened = useOpened();
   const tell = (text: string) => setNews({ text, opened: studio.opened });
 
+  /** Goes up with each try, and when the player wants none any more. */
+  const tries = useRef(0);
   const make = async (brief: Brief) => {
+    const mine = ++tries.current;
     tell('');
     if (!(await studio.create(brief))) {
       // The notice says why, and a question that was asked stays for another try.
-      tell('That did not work. Your song is as it was.');
+      if (mine === tries.current) tell('That did not work. Your song is as it was.');
       return;
     }
     setWaiting(null);
@@ -43,6 +46,12 @@ export function CreateView() {
     if (track !== undefined) studio.dispatch({ type: 'armTrack', track });
     // The tap on Create allows sound, so the song starts by itself.
     studio.dispatch({ type: 'playStop' });
+  };
+  /** The open song stays, even after "Create anyway" as long as it is still being saved. */
+  const keep = () => {
+    tries.current++;
+    setWaiting(null);
+    void studio.openSaved(studio.currentSong);
   };
   const ask = (brief: Brief) => {
     if (!losesWork(studio.view)) return void make(brief);
@@ -76,13 +85,13 @@ export function CreateView() {
                 onKeyDown={(event) => {
                   if (event.key !== 'Escape') return;
                   event.stopPropagation();
-                  setWaiting(null);
+                  keep();
                 }}
               >
                 <p id="create-ask">
                   Close <b>{studio.view.project.name}</b>? It stays under Your songs, but its undo steps are lost.
                 </p>
-                <Button variant="second" autoFocus onClick={() => setWaiting(null)}>
+                <Button variant="second" autoFocus onClick={keep}>
                   Keep it open
                 </Button>
                 <Button variant="answer" onClick={() => void make(waiting)}>

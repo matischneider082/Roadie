@@ -769,7 +769,9 @@
 .notice.at-left {
   left: var(--edge);
 }
+/* From the edge of the window to the sheet, whose Close button is in the same line. */
 .notice.narrowed {
+  --notice-right: var(--margin);
   max-width: calc(100vw - var(--sheet-width) - 2 * var(--margin));
 }
 .notice.trouble {

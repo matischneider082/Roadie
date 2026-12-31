@@ -158,3 +158,51 @@ test('the question stays until the other song is open, and what is said goes wit
     vi.restoreAllMocks();
   }
 });
+
+test.each(['the button', 'Escape'])('who thinks better of it while the open song is still being saved keeps it, with %s', async (way) => {
+  const studio = await open();
+  studio.dispatch({ type: 'setTempo', bpm: 77 });
+  const { opened } = studio;
+  say('house');
+  const restoreDom = installDomShim();
+  const page = document.body as unknown as ShimElement;
+  const root = createRoot(document.body.appendChild(document.createElement('div')));
+  const press = (words: string) =>
+    act(async () => {
+      page.querySelectorAll('button').find((one) => one.textContent.trim() === words)!.click();
+      await settle();
+    });
+  // As on a slow phone.
+  const { promise: isWritten, resolve: write } = Promise.withResolvers<void>();
+  const real = Storage.prototype.saveSong;
+  vi.spyOn(Storage.prototype, 'saveSong').mockImplementation(async function (this: Storage, ...song) {
+    await isWritten;
+    return real.apply(this, song);
+  });
+  try {
+    await act(async () => root.render(createElement(StudioProvider, { studio, children: createElement(CreateView) })));
+    await act(async () => page.querySelector('form')!.dispatchEvent(new KeyboardEvent('submit') as never));
+    await press('Create anyway');
+    const question = page.querySelector('.create-ask')!;
+    if (way === 'Escape') {
+      await act(async () => question.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }) as never));
+    } else await press('Keep it open');
+    expect(page.querySelector('.create-ask')).toBeNull();
+    await act(async () => {
+      write();
+      expect(await studio.listSaved()).toHaveLength(1);
+      await settle();
+    });
+    expect([studio.opened, studio.view.project.tempo, studio.view.canUndo]).toEqual([opened, 77, true]);
+    // They know that it is as it was.
+    expect([studio.said, page.querySelector('.create-news')!.textContent]).toEqual([null, '']);
+    await act(async () => page.querySelector('form')!.dispatchEvent(new KeyboardEvent('submit') as never));
+    await press('Create anyway');
+    expect(studio.view.project.name).toBe('House');
+  } finally {
+    write();
+    await act(async () => root.unmount());
+    restoreDom();
+    vi.restoreAllMocks();
+  }
+});
