@@ -35,8 +35,13 @@ export class Library {
   /**
    * The song open last time, and the settings of this device. The song `except` is only named, as `held`:
    * the page did not survive it last time.
+   *
+   * `current` stays a new song. Call `startNew(id)` once the core has taken `project`: if it does not, the next
+   * change would be saved over a song that nobody has seen.
    */
-  async restore(except: string | null = null): Promise<{ project?: string; settings?: string; held?: SavedSong }> {
+  async restore(
+    except: string | null = null,
+  ): Promise<{ id?: string; project?: string; settings?: string; held?: SavedSong }> {
     try {
       const [settings, last] = await Promise.all([
         this.#storage.getValue(SETTINGS),
@@ -47,8 +52,7 @@ export class Library {
         return { ...(settings && { settings }), ...(held && { held }) };
       }
       const project = last && (await this.#storage.loadSong(last));
-      if (last && project) this.current = last;
-      return { ...(settings && { settings }), ...(project && { project }) };
+      return { ...(settings && { settings }), ...(last && project && { id: last, project }) };
     } catch (error) {
       console.warn('Saved songs could not be read', error);
       return {};
