@@ -70,6 +70,25 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.evaluate(HELP);
   };
 
+  // A second link must replace the prompt without importing either sound.
+  it('follows sound links within one tab, even with Song open', async () => {
+    await home({ size: [1024, 768] });
+    // Use a real patch so these links exercise the normal import preview.
+    const follow = (name: string) => page.evaluate(`location.hash = 'preset=' + encodeURIComponent(JSON.stringify({
+      version: 1, sounds: [{ ...trackNow().patch, name: ${JSON.stringify(name)} }]
+    }))`);
+    const revision = await page.evaluate('studio.view.revision');
+    await follow('First take');
+    await page.until("document.body.innerText.includes('Import First take')");
+    await follow('Next take');
+    await page.until("document.body.innerText.includes('Import Next take')");
+    await page.press('Dismiss');
+    expect(await page.evaluate('location.hash')).toBe('');
+    await follow('Last take');
+    await page.until("document.body.innerText.includes('Import Last take')");
+    expect(await page.evaluate('studio.view.revision')).toBe(revision);
+  });
+
   it.each([
     ['desktop', LARGE], ['phone', [390, 844] as [number, number]], ['landscape phone', [844, 390] as [number, number]],
   ])('plays a song without changing the project on a %s', async (_, size) => {
@@ -371,7 +390,8 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.type('Electric Feel');
     await page.tap('.song-results button');
     await page.until('studio.status.previewingGroove && studio.demoIsPlaying');
-    expect(await page.evaluate('trackNow().patch.id')).toBe('rubber-pulse');
+    // The first bass part should load its tuned sound, even though it shares a factory preset.
+    expect(await page.evaluate('trackNow().patch.id')).toBe('song-001-1');
     expect(await page.text('.pinned-song b')).toBe('Electric Feel');
     expect(await page.evaluate('document.querySelector(".pinned a").href')).toBe('https://music.youtube.com/search?q=MGMT%20Electric%20Feel');
     await page.press('Stop preview');
@@ -1108,7 +1128,10 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     const flip = async (name: string) => {
       await page.press('Layout');
       const at = await page.evaluate<number>(`[...document.querySelectorAll('.extra-switches [role=switch]')].findIndex((one) => one.innerText.startsWith('${name}'))`);
-      await page.tap(`.extra-switches [role=switch]:nth-child(${at + 1})`);
+      // Extras sit below the dock rows on smaller screens. Scroll, then hit-test the actual switch.
+      const selector = `.extra-switches [role=switch]:nth-child(${at + 1})`;
+      await page.evaluate(`document.querySelector('${selector}').scrollIntoView({ block: 'center' })`);
+      await page.tap(selector);
       await showLayoutFooter();
       await page.press('Done');
     };
@@ -1196,7 +1219,11 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await home({ size: PHONE });
       await page.evaluate(`['bass', 'drums', 'guitar', 'organ', 'keys'].forEach((kind) =>
         studio.dispatch({ type: 'addTrack', preset: studio.catalog.patches.find(({ category }) => category === kind).id }))`);
-      await page.press('Arrange');
+      // Step along the strip as a phone player would when Arrange is off screen.
+      for (const destination of ['Sliders', 'Pedalboard', 'Arrange']) {
+        await page.press(`Next view: ${destination}`);
+        await page.rest();
+      }
       await page.tap('.mobile-more-button');
       await page.until('document.querySelector(".extra-switches")');
       await page.evaluate('document.querySelectorAll(".extra-switches [role=switch]")[1].click()');
@@ -1213,6 +1240,38 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 150, y: (await middleOf(page, '.band-stage'))[1], deltaX: 0, deltaY: -900 });
       await page.until('document.querySelector(".band-stage").scrollLeft === 0');
     });
+  });
+
+  // Measure the actual label and progress line independently of instrument download speed.
+  it('leaves room for the loading line below the sound description', async () => {
+    await home({ size: LARGE });
+    await page.until("document.querySelector('.sound-title p')");
+    for (const [width, height, pinned] of [[...LARGE, false], [1180, 720, false], [800, 640, false], [1180, 720, true]] as const) {
+      await page.size(width, height);
+      await page.rest();
+      if (pinned) {
+        await showBoard(page);
+        await page.evaluate(`import('/src/ui/play/songs.ts').then((m) => m.playPart(studio, m.playableSongs(studio.catalog)[0], 0))`);
+        await dispatch(page, { type: 'setPreset', track: await page.evaluate('trackNow().id'), preset: 'chorus-coast' });
+        await page.until("document.querySelector('.sound[data-pinned] [data-unit=instrument] b')");
+      }
+      // Hold the transient loading state still in the live title grid.
+      const fits = await page.evaluate<boolean>(`(() => {
+        const original = document.querySelector('.sound-title p');
+        const message = document.createElement('p');
+        message.className = 'sound-loading';
+        message.innerHTML = '<span class="loading-detail">Loading Stage electric piano. You can play a stand-in now.</span>' +
+          '<span class="loading-progress">Loading 100%</span><i></i>';
+        original.replaceWith(message);
+        const words = message.querySelector('.loading-detail').getBoundingClientRect();
+        const line = message.querySelector('i').getBoundingClientRect();
+        const board = document.querySelector('.sound[data-pinned] [data-unit=instrument] b');
+        const clear = !board || line.bottom <= board.getBoundingClientRect().top;
+        message.replaceWith(original);
+        return clear && words.height > 0 && line.width > 0 && words.bottom + 3 <= line.top;
+      })()`);
+      expect(fits, width + 'px' + (pinned ? ' pinned' : '')).toBe(true);
+    }
   });
 
   describe('a phone', { timeout: 120_000 }, () => {
@@ -1244,17 +1303,20 @@ describe.skipIf(!browserPath)('in a real browser', () => {
               if (!node.data.trim() || !isThere(holder) || holder.closest('.pedal-next')) continue;
               const range = document.createRange();
               range.selectNodeContents(node);
-              let { left, right, top, bottom } = range.getBoundingClientRect();
-              // Only what is not cut off by a list that scrolls, say.
-              for (let around = holder; around; around = around.parentElement) {
-                if (getComputedStyle(around).overflow === 'visible') continue;
-                const box = around.getBoundingClientRect();
-                [left, right] = [Math.max(left, box.left), Math.min(right, box.right)];
-                [top, bottom] = [Math.max(top, box.top), Math.min(bottom, box.bottom)];
+              // Measure each line separately so the gaps around a wrapped phrase stay empty.
+              for (let { left, right, top, bottom } of range.getClientRects()) {
+                // Only what is not cut off by a list that scrolls, say.
+                for (let around = holder; around; around = around.parentElement) {
+                  if (getComputedStyle(around).overflow === 'visible') continue;
+                  const box = around.getBoundingClientRect();
+                  [left, right] = [Math.max(left, box.left), Math.min(right, box.right)];
+                  [top, bottom] = [Math.max(top, box.top), Math.min(bottom, box.bottom)];
+                }
+                if (right - left > 2 && bottom - top > 4) texts.push({ node, words: node.data.trim(), left, right, top, bottom });
               }
-              if (right - left > 2 && bottom - top > 4) texts.push({ words: node.data.trim(), left, right, top, bottom });
             }
-            const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
+            // An ellipsis can produce two rectangles for the same node. Compare distinct text nodes.
+            const over = (a, b) => a.node !== b.node && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
             return texts.flatMap((a, i) => texts.slice(i + 1).filter((b) => over(a, b)).map((b) => a.words + ' / ' + b.words));
           })()`);
           expect(found, name).toEqual([]);
@@ -1262,6 +1324,57 @@ describe.skipIf(!browserPath)('in a real browser', () => {
         }
       },
     );
+    // Hold the transient progress state still even when no instrument packs are installed.
+    it('keeps phone loading progress readable on one line clear of the track button', async () => {
+      await home({ size: [320, 568] });
+      await show('sounds');
+      await page.until("document.querySelector('.sound-title p')");
+      for (const [width, height] of [[320, 568], [393, 660], [430, 932], [852, 340]] as const) {
+        await page.size(width, height);
+        await page.rest();
+        // Measure a temporary copy in the real grid without changing application state.
+        const fits = await page.evaluate<boolean>(`(() => {
+          const original = document.querySelector('.sound-title p');
+          const message = document.createElement('p');
+          message.className = 'sound-loading';
+          message.innerHTML = '<span class="loading-detail">Loading Stage electric piano. You can play a stand-in now.</span>' +
+            '<span class="loading-progress">Loading 100%</span>';
+          const line = document.createElement('i');
+          message.append(line);
+          original.replaceWith(message);
+          const text = message.getBoundingClientRect();
+          const progress = line.getBoundingClientRect();
+          const track = document.querySelector('.sound-title .track-menu').getBoundingClientRect();
+          const words = message.querySelector('.loading-progress').getBoundingClientRect();
+          const fits = message.innerText === 'Loading 100%' && words.height >= 16 && words.bottom + 3 <= progress.top &&
+            message.scrollWidth <= message.clientWidth && message.scrollHeight <= message.clientHeight &&
+            progress.width > 0 && progress.right <= text.right + 1 && progress.bottom <= text.bottom + 1 &&
+            (text.right <= track.left + 1 || text.top >= track.bottom - 1);
+          message.replaceWith(original);
+          return fits;
+        })()`);
+        expect(fits, `loading at ${width} px`).toBe(true);
+      }
+    });
+
+    // Resizing must release the space taken by the step buttons once all seven names fit.
+    it('reaches the end of the phone strip and hides both arrows when the names fit', async () => {
+      await home({ size: [320, 800] });
+      await show('sounds');
+      for (const name of PANES.slice(1)) {
+        await page.tap('.mobile-nav-step:last-child');
+        await page.rest();
+        expect(await pane()).toBe(name);
+      }
+      expect(await page.evaluate("document.querySelector('.mobile-nav-step:last-child').disabled")).toBe(true);
+      // Leave less than one button spare so a self-sustaining overflow shows up.
+      const names = await page.evaluate<number>("document.querySelector('.mobile-nav > .chooser').scrollWidth");
+      await page.size(names + 24, 900);
+      await page.rest();
+      await page.until("!document.querySelector('.mobile-nav-step')", 3000);
+      expect(await pane()).toBe('tuner');
+    });
+
     it('brings the next pedal with a swipe, unless the finger plays or turns something', async () => {
       await home({ size: [393, 660] });
       const seen = [await pane()];

@@ -8,8 +8,8 @@ An open-source music workstation for MIDI keyboards, MIDI guitars and MPE contro
 
 A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, a string section or a wall of historic amps. Roadie records what you play as expressive notes — velocity, bends, polyphonic aftertouch, MPE slide and per-string dynamics — so you can change the instrument or rig after a take. Most of it works hands-free with a MIDI pedal, a phone or tablet in companion controller mode, or high frets on a guitar.
 
-- **167 factory sounds & calibrated rigs:** 76 built with recordings from 45 real instruments and 36 calibrated studio rigs, all pinned in `lock.json` as reproducible `roadie-derivation/v1` derivations with SHA-256 hashes and measured acoustic metrics.
-- **Historic pedalboard:** 19 amp choices (18 modelled heads plus direct desk) with 3 circuit mods (`Stock`, `Boost`, `Hot rod`), 16 cabinets with dynamic speaker breakup and 6 microphones, 7 dirt pedals, 3 compressors with input noise gate, 4 echoes (including Reverse) with pre/post-amp routing, 5 reverbs, 9 motion effects, and 9 guitar pickup models with palm mute. Shape any sound with six sliders or on the [pedalboard](docs/guide/song-tones.md#the-pedalboard).
+- **167 factory sounds**, including 36 calibrated studio rigs. In the full library, 76 sounds use recordings from 45 packs. The [published set](docs/guide/credits.md) has 18 packs. Missing recordings use modelled sounds.
+- **Historic pedalboard:** 19 amp choices (18 modelled heads plus direct desk) with 3 circuit mods (`Stock`, `Boost`, `Hot rod`), 16 cabinets with dynamic speaker breakup and 6 microphones, 7 dirt pedals, 3 compressors with input noise gate, 4 echoes (including Reverse) with pre/post-amp routing, 5 reverbs, 9 motion effects, and 8 guitar pickup models, an Auto setting and palm mute. Shape any sound with six sliders or on the [pedalboard](docs/guide/song-tones.md#the-pedalboard).
 - **3D Showroom & Profile Studio:** Browse 33 procedural WebGL2 3D models and a sourced 102-entry gear encyclopedia in the browser app, or measure a 3-second mic clip or audio file locally to match a studio rig and save a `.rhprofile.json` profile.
 - **Which song?** Pick from 398 songs to get [a sound that suits it](docs/guide/song-tones.md), or jam with the 23 stations of [Roadie Radio](docs/guide/play-along.md).
 - **[Create a song from words](docs/guide/create-a-song.md)** in the browser app: describe it and get editable tracks in one of 18 styles, written on your device. No singing or lyrics.
@@ -19,7 +19,7 @@ A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, 
 - **Tune** with a MIDI guitar's own pitch sensors or any microphone and audio input.
 - **[Roadie](docs/guide/ask-for-a-sound.md)** answers guide questions, plays backing and adjusts the mix locally. Sound design can use a model you choose.
 - **[Move the panels and controls](docs/guide/play-and-change-sounds.md#move-panels-and-reset-the-layout)** — float, drag, resize, edge-snap or pop out the Roadie agent panel into its own desktop window — and **[share a short video or GIF](docs/guide/play-and-change-sounds.md#share-a-video-or-gif)** of the neck or keys. Desktop clip export uses FFmpeg.
-- **Design a sound** [in your own words](docs/guide/ask-for-a-sound.md) using your **Antigravity**, **Claude**, or **ChatGPT** subscription (zero-terminal sign-in, open-source PKCE/SAS bridge + **AG-UI** SSE stream for self-hosted web instances, and copy/paste fallback on phones), the **API Key Vault** (OS Keychain via `roadie-signin/v1` / `roadie --set-key`, or `PBKDF2-SHA256` + `AES-256-GCM` in standalone browsers), or connect **Claude Code**, **Codex (ChatGPT)**, **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code** via 1-click setup / `roadie --connect-mcp all` through [`roadie-mcp`](docs/guide/let-an-ai-app-do-it.md) (27 local tools, 11 resources, and interactive **MCP Apps** Amp & Pedal cards inside Claude, ChatGPT and Antigravity).
+- **[Connect an AI app](docs/guide/let-an-ai-app-do-it.md)** to the desktop app to edit sounds and notes. Claude Code and Codex use a terminal command. Roadie can update the settings files for Claude Desktop, Antigravity, Cursor and VS Code.
 - **Play on any screen, or with friends** who [join from a link](docs/guide/live-sessions.md) in their browser — on laptops, tablets and phones, or paired as a companion stage controller (`Pedals`, `Shortcuts`, `XY Pad`).
 
 ## Get it
@@ -27,7 +27,7 @@ A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, 
 | | |
 |---|---|
 | **[Browser app](https://getroadie.studio/)** | Nothing to install; runs on laptops, tablets and phones. Use Chrome or Edge for Web MIDI keyboards and MIDI guitars |
-| **[Desktop app](https://github.com/matischneider082/Roadie/releases/latest)** | The shortest latency, local `roadie-mcp` AI tools, real guitar audio input, and hosting live sessions. Unsigned — [read this first](docs/guide/get-roadie.md#the-app) |
+| **[Desktop app](https://github.com/matischneider082/Roadie/releases/latest)** | Download v0.1.0 to play, record and host live sessions. The features above describe the current source and may be newer than the download. Unsigned — [read this first](docs/guide/get-roadie.md#the-app) |
 
 No MIDI controller at hand? Tap the on-screen neck or piano keys, or type notes on your computer keyboard. [The guide](docs/guide/README.md) explains the rest, and you can search it on [the website](https://getroadie.cloud/guide/).
 
@@ -65,6 +65,11 @@ npm run dev
 ```
 
 The recorded instruments are too large for the repository. Without them, modelled stand-ins play in their place. [Build from source](docs/develop/build-from-source.md) explains how to fetch or build them.
+
+In the self-hosted web player, choose **Song → Enable live MCP** to let an AI app edit the
+open song, turn guitar or bass tabs into tracks, shape sounds and control playback.
+[Roadie MCP](services/tones/workflows.md) also supports saved server arrangements. The [self-hosting guide](services/tones/README.md)
+covers the private FastMCP container and Tailscale Serve.
 
 ## Take part
 

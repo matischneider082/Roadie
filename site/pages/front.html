@@ -1,13 +1,17 @@
 <!-- Roadie: a music workstation for MIDI controllers and guitars -->
-<!-- Play, record, loop and jam with any MIDI keyboard, MIDI guitar or MPE controller. Free and open source under the MIT License for Windows, macOS, Linux, tablets, phones and the browser. -->
+<!-- Record and mix with a MIDI keyboard, guitar or MPE controller. Host a jam from the free desktop app and invite friends to play in a browser. -->
 <main id="main">
 <div class="stage">
 <div class="opening">
 <div class="say">
-<h1><span>Roadie carries</span> <span>the gear.</span> <span>You play.</span></h1>
-<p>A music workstation for MIDI keyboards, MIDI guitars and MPE controllers. Recorded instruments, a historic amp-and-cab pedalboard, a 3D gear showroom, a tuner, a drummer, a recorder and a mixer — on desktop, tablet or phone. Free, and open source.</p>
-<p class="go"><a class="button first" href="https://getroadie.studio/">Play in the browser</a> <a class="button" href="guide/get-roadie/">Get the desktop app</a></p>
-
+<h1><span>Record MIDI.</span> <span>Play together.</span></h1>
+<p>Layer keys, bass and drums on separate tracks. Mix a song in your browser or host a jam for up to seven friends from the desktop app.</p>
+<p class="go"><a class="button first" href="play/">Play in the browser</a> <a class="button jam" href="guide/live-sessions/">Jam with friends</a></p>
+<nav class="session-links" aria-label="Getting started">
+<a href="guide/get-roadie/#the-app">Get the desktop app</a>
+<a href="guide/record-and-loop/">Record a first take</a>
+<a href="guide/get-roadie/#in-the-browser">Find saved songs</a>
+</nav>
 </div>
 <svg class="amp" id="amp" viewBox="0 0 440 372" aria-hidden="true" focusable="false">
 <defs>
@@ -50,6 +54,22 @@
 </g>
 </svg>
 </div>
+<div class="strum" id="strum" hidden>
+<p>Try a chord</p>
+<div role="group" aria-label="Strum a chord">
+<button type="button" data-shape="020002">Em9</button>
+<button type="button" data-shape="x02010">Am7</button>
+<button type="button" data-shape="x32000">Cmaj7</button>
+<button type="button" data-shape="xx0232">D</button>
+<button type="button" data-shape="320003">G</button>
+</div>
+<fieldset>
+<legend class="unseen">Choose a sound</legend>
+<label><input type="radio" name="sound" value="velvet-lounge" checked><span>Velvet Lounge</span></label>
+<label><input type="radio" name="sound" value="steel-front-porch"><span>Steel Front Porch</span></label>
+<label><input type="radio" name="sound" value="slow-burn-organ"><span>Slow Burn Organ</span></label>
+</fieldset>
+</div>
 <div class="neck" id="neck" aria-hidden="true">
 <div class="board">
 <i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="f5"></i><i class="f6"></i><i class="f7"></i><i class="f8"></i><i class="f9"></i><i class="f10"></i><i class="f11"></i>
@@ -62,22 +82,6 @@
 <div class="string s5 at2">A<svg viewBox="0 0 100 20" preserveAspectRatio="none"><path class="swing" d="M0 10Q50 0 100 10Q50 20 0 10Z"/><path class="wire" d="M0 10H100"/></svg><b>B</b></div>
 <div class="string s6">E<svg viewBox="0 0 100 20" preserveAspectRatio="none"><path class="swing" d="M0 10Q50 0 100 10Q50 20 0 10Z"/><path class="wire" d="M0 10H100"/></svg><b>E</b></div>
 </div>
-<div class="strum" id="strum" hidden>
-<p>No controller at hand? Press a string, or strum:</p>
-<div role="group" aria-label="Strum a chord">
-<button type="button" data-shape="020002">Em9</button>
-<button type="button" data-shape="x02010">Am7</button>
-<button type="button" data-shape="x32000">Cmaj7</button>
-<button type="button" data-shape="xx0232">D</button>
-<button type="button" data-shape="320003">G</button>
-</div>
-<fieldset>
-<legend class="unseen">Sound, rendered by Roadie</legend>
-<label><input type="radio" name="sound" value="velvet-lounge" checked><span>Velvet Lounge</span></label>
-<label><input type="radio" name="sound" value="steel-front-porch"><span>Steel Front Porch</span></label>
-<label><input type="radio" name="sound" value="slow-burn-organ"><span>Slow Burn Organ</span></label>
-</fieldset>
-</div>
 <div class="seen">
 <img src="pictures/play.webp" alt="Roadie's Play screen: the patch name in a compact display, sounds to choose from, six tall sliders and a guitar neck that shows a chord in the colours of the strings.">
 <p>This is the Play view. The patch name appears in a compact display. The six sliders work the same way on every sound, and the bottom switches between a guitar neck, piano keys and a chord-and-scale guide.</p>
@@ -85,8 +89,20 @@
 </div>
 
 <section class="part">
+<div class="pair other">
+<div class="drawing"><!-- drawing site/pictures/session.svg --></div>
+<div>
+<h2>One song, up to eight players</h2>
+<p class="lead">Open Session in the desktop app and share your link. You choose who comes in. Each guest can play a part on their own track, or you can pair a phone as a silent pedalboard.</p>
+<p>The session sends notes and controls. It doesn’t stream audio. We’ve tested a host and seven guests on one computer. A rehearsal across separate networks is still untested.</p>
+<p class="more"><a href="guide/live-sessions/">Host or join a session</a></p>
+</div>
+</div>
+</section>
+
+<section class="part">
 <h2>Hands-free while you play</h2>
-<p class="lead">Teach any MIDI pedal or knob, pair a phone or tablet as a stage stomp deck and XY pad, or double-pluck a high fret on a MIDI guitar's low E string like a button.</p>
+<p class="lead">Assign a MIDI pedal to Record or use your phone as a pedalboard. On a MIDI guitar, double-pluck the low E string at one of these frets.</p>
 <ul class="remote">
 <li><b>15</b>Capture</li>
 <li><b>16</b>Previous sound</li>
@@ -106,9 +122,9 @@
 <section class="part">
 <div class="pair">
 <div>
-<h2>Which song, and which rig?</h2>
-<p class="lead">Type a song title from 398 songs to get tones for chords, lead or bass — or browse 167 factory sounds (including 36 calibrated studio rigs) and a 3D Showroom with 33 procedural models, a sourced 102-entry gear encyclopedia, and local audio-to-rig tone matching.</p>
-<p class="lead">Then turn the knobs. Mix and match 19 amp choices with 3 circuit mods, 16 cabinets and 6 microphones, 7 dirt pedals, 3 compressors with an input gate, 4 echoes with pre/post routing, 5 reverbs and 9 motion effects. Six footswitches respond to touch, keys, a MIDI pedal, a paired phone or a high fret.</p>
+<h2>Choose a sound for a song</h2>
+<p class="lead">Find a tone for one of 398 songs or choose from 167 factory sounds in the current source. The first release has 18 recording packs. Where a recording is missing, a modelled sound plays instead.</p>
+<p>Choose an amp, cabinet and microphone, then set the pedals. You can change them after recording without playing the part again.</p>
 <p class="more"><a href="guide/song-tones/">Song tones, pedalboard and showroom</a></p>
 </div>
 <img src="pictures/pedalboard.webp" loading="lazy" alt="The pedalboard: seven units on one line, from the instrument to Space, with knobs, footswitches and two glowing valves in the amp.">
@@ -118,7 +134,7 @@
 <!-- design front-gear -->
 
 <section class="part">
-<h2>Learn the chord you are looking for</h2>
+<h2>Practise chords and scales</h2>
 <p class="lead">Choose a chord, a scale or a mode, and the neck shows where to put your fingers, in your own tuning. Listen to it, then play it: Roadie says which notes are missing and which do not belong.</p>
 <p class="more"><a href="guide/play-and-change-sounds/#learn-a-chord-or-scale">Learn a chord or scale</a></p>
 </section>
@@ -127,8 +143,8 @@
 <div class="pair other">
 <img src="pictures/arrange.webp" loading="lazy" alt="The Arrange view: tracks for keys, bass, strings, drums and a lead, with recorded notes drawn as coloured bars.">
 <div>
-<h2>Then make it a song</h2>
-<p class="lead">Move, split and repeat blocks of notes. Tidy the timing. Add one of 18 drummers. Every note keeps its expressive velocity, bends, pressure and string colour, so you can swap instruments or rigs after the take.</p>
+<h2>Arrange and mix your tracks</h2>
+<p class="lead">Move, split or repeat a block of notes. Adjust the timing, add a drum part and set the level of each track. Roadie keeps the original bends and pressure when you change instruments.</p>
 <p class="more"><a href="guide/arrange-and-mix/">Arrange and mix</a></p>
 </div>
 </div>
@@ -138,9 +154,9 @@
 <div class="pair">
 <div>
 <h2>Ask Roadie while you play</h2>
-<p>Find a step in the guide, start a blues backing or turn up the reverb. These commands work without a language model. For a custom sound, open Sound design.</p>
-<p class="lead">A language model turns your description into a playable patch on your keyboard or guitar. Use Claude, Gemini, OpenAI, OpenRouter, Ollama or LM Studio — or connect Claude Code, Claude Desktop, Antigravity, Cursor or VS Code directly to the desktop app's local MCP server.</p>
-<p>Direct provider calls have been tested with a local test server so far, not yet with every live service.</p>
+<p class="lead">Find a step in the guide, start a blues backing or turn up the reverb. These commands work without a language model. For a custom sound, open Sound design.</p>
+<p>Describe a sound and choose a local model or an online provider. To edit notes and sounds from an AI app such as Claude Code or Codex, <a href="guide/let-an-ai-app-do-it/">connect it to Roadie</a> on desktop or use the self-hosted MCP player.</p>
+<p>Online services may charge for use. We have tested direct calls with a simulated provider.</p>
 <p class="more"><a href="guide/ask-for-a-sound/">Roadie and Sound design</a></p>
 </div>
 <div class="wish">
@@ -152,8 +168,8 @@
 </section>
 
 <section class="part">
-<h2>The radio is your band</h2>
-<p class="lead">Turn on the radio in GTA VI, pick the station in Roadie, and get sounds built to sit beside it, each with a note on what to play.</p>
+<h2>Play along with a station</h2>
+<p class="lead">Choose a station for a list of sounds and playing suggestions. Start the music separately. Roadie doesn’t stream the stations.</p>
 <table class="radio">
 <thead><tr><th scope="col">Station</th><th scope="col">Sound</th><th scope="col">What to play</th></tr></thead>
 <tbody>
@@ -166,35 +182,22 @@
 </section>
 
 <section class="part">
-<div class="pair other">
-<div class="drawing"><!-- drawing site/pictures/session.svg --></div>
-<div>
-<h2>Friends join from a link</h2>
-<p class="lead">They need only a browser. Each guest gets a track, a sound and an on-screen neck or keyboard — or a phone or tablet can pair as a silent stage controller for your pedalboard, shortcuts and XY pad. Only notes and controls travel, never audio, and nobody enters until you let them in.</p>
-<p>Live sessions work on one computer today, and have yet to be tested across separate networks.</p>
-<p class="more"><a href="guide/live-sessions/">Play with friends</a></p>
-</div>
-</div>
-</section>
-
-<section class="part">
 <h2>Three ways to start</h2>
 <ul class="ways">
-<li><h3>Browser app</h3><p>Nothing to install, on laptops, tablets and phones. Use Chrome or Edge for Web MIDI keyboards and guitars. Your songs and measured sound profiles stay in the browser.</p><a class="button first" href="https://getroadie.studio/">Play in the browser</a></li>
-<li><h3>Desktop app</h3><p>The shortest latency, songs as local files, live-session hosting, real guitar audio input, and <code>roadie-mcp</code> for AI apps. Built and used on Windows; macOS and Linux builds are automated and await hands-on testing.</p><a class="button" href="guide/get-roadie/">Get the desktop app</a></li>
+<li><h3>Browser app</h3><p>Play by touch or with a computer keyboard. Use Chrome or Edge for Web MIDI. Your songs stay in the browser and at the address where you saved them. <a href="guide/get-roadie/#in-the-browser">Moving your songs</a></p><a class="button first" href="play/">Play in the browser</a></li>
+<li><h3>Desktop app</h3><p>Version 0.1.0 lets you save songs as files and host live sessions. The unsigned downloads for Windows, macOS and Linux have fewer features than the current source.</p><a class="button" href="guide/get-roadie/#the-app">Get the desktop app</a></li>
 <li><h3>From source</h3><p>Rust for the engine and desktop app, plus Node.js for the browser app. Every preset is locked with reproducible hashes and acoustic metrics.</p><a class="button" href="develop/build-from-source/">Build it</a></li>
 </ul>
 </section>
 
 <section class="part">
-<h2>What you play stays with you</h2>
+<h2>What stays on your device?</h2>
 <ul class="facts">
-<li>No account, no advertising, and nobody is counted.</li>
-<li>Songs and <code>.rhprofile.json</code> sound profiles stay on your computer or in your browser.</li>
-<li>A wish for a sound goes only to the service you chose, with the settings of the current sound — never your songs.</li>
-<li>A microphone or audio input opens only while the tuner listens, while Profile Studio measures a three-second tone locally, or while you play your real guitar through the desktop app. Raw audio is never stored or sent.</li>
-<li>Nothing listens on the network until you start a live session, and nothing after you end it.</li>
-<li>The code is open, so you do not have to take our word for it.</li>
+<li>Play and record without an account. Roadie has no adverts or analytics.</li>
+<li>Roadie saves songs and sound profiles locally by default.</li>
+<li>Sound design sends your prompt, sound settings and earlier turns to the model you choose. A connected AI app can also request notes.</li>
+<li>The tuner, practice scoring and Profile Studio can use your microphone. The desktop app can also process a guitar input.</li>
+<li>Live sessions share playing with guests. The optional browser sign-in bridge listens on your computer only.</li>
 </ul>
 <p class="more"><a href="guide/privacy/">What is sent, when and to whom</a></p>
 </section>

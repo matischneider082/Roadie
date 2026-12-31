@@ -69,8 +69,12 @@
 .pedal-row > .view,
 .pedal-next {
   border-radius: var(--pedal-corner);
-  background: var(--chassis-face);
-  box-shadow: var(--chassis-bevel);
+  background:
+    radial-gradient(85% 32% at 88% 0%, color-mix(in srgb, var(--ai-signal) 7%, transparent), transparent 68%),
+    var(--chassis-face);
+  box-shadow:
+    var(--chassis-bevel),
+    inset 0 0 0 1px color-mix(in srgb, var(--bay-border) 55%, transparent);
 }
 .pedal-next {
   position: absolute;
@@ -89,15 +93,41 @@
 }
 
 /* ---------------------------------------------------------------- their names, which move with the finger */
+/* Bottom destination strip with optional edge step chevrons so off-screen views stay discoverable. */
+.mobile-nav-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--mobile-nav);
+  margin: 0 max(4px, var(--safe-right)) 0 max(4px, var(--safe-left));
+}
+.mobile-nav-step {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  color: var(--choice);
+}
+.mobile-nav-step:disabled {
+  opacity: 0.3;
+}
 .mobile-nav {
   --here: 0px;
   --to-before: 0px;
   --to-after: 0px;
-  flex: none;
-  height: var(--mobile-nav);
-  margin: 0 max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
+  flex: 1;
+  min-width: 0;
+  height: 100%;
   overflow: hidden;
-  mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+}
+/* Fade only the edges that actually hold off-screen destinations so users see which way more views lie. */
+.mobile-nav[data-more-after]:not([data-more-before]) {
+  mask-image: linear-gradient(90deg, black calc(100% - 24px), transparent);
+}
+.mobile-nav[data-more-before]:not([data-more-after]) {
+  mask-image: linear-gradient(90deg, transparent, black 24px);
+}
+.mobile-nav[data-more-before][data-more-after] {
+  mask-image: linear-gradient(90deg, transparent, black 24px, black calc(100% - 24px), transparent);
 }
 .mobile-nav > .chooser {
   width: max-content;
@@ -108,7 +138,10 @@
   );
 }
 .mobile-nav > .chooser.large button {
-  --pad: 13px;
+  --pad: 11px;
+}
+.mobile-nav > .chooser.large button[aria-checked='true']::after {
+  border-color: color-mix(in srgb, var(--lamp) 48%, var(--ivory));
 }
 
 /* ---------------------------------------------------------------- the foot: three switches on the signal line */
@@ -161,8 +194,15 @@
   width: 40px;
   height: 40px;
 }
-:root[data-keyboard] .pedal-foot .pedal-switch:focus-visible {
+.pedal-foot .pedal-switch:focus-visible,
+.mobile-top-bar :is(button, a):focus-visible,
+.mobile-nav button:focus-visible,
+.mobile-nav-step:focus-visible {
   outline: 2px solid var(--ivory);
+  outline-offset: -2px;
+}
+.pedal-foot .pedal-switch:focus-visible {
+  outline-offset: 2px;
 }
 .pedal-record {
   justify-self: end;
@@ -319,7 +359,7 @@
     grid-area: song;
     padding-right: 8px;
   }
-  .mobile-nav {
+  .mobile-nav-bar {
     grid-area: names;
     height: var(--tap);
     margin: var(--safe-top) 0 0;

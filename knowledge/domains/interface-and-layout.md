@@ -3,7 +3,7 @@ type: Contract
 title: "Interface Rules and Workspace Layout"
 description: "Shared vocabulary, responsive desktop/mobile layout, the focused song player, pedalboard mapping and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "claude-code/claude", at: "2026-12-31T00:35:28Z" }
+generated: { by: "antigravity/gemini-pro-orchestrator-neon", at: "2026-12-31T18:52:00Z" }
 sources:
   - { id: "practice-guide", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/guide/play-a-song.md", title: "Play a song guide" }
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
@@ -31,7 +31,7 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 ## Words
 
 - Plain British English in sentence case. A control says what happens: `Capture`, `Keep this sound`, `Which song?`, `Hands-free`, `Main`[^interface-doc].
-- Three views: `Play | Arrange | Mix`. A clip on the timeline is a `block` on the screen and a `region` in code; `Section` is kept for verse and chorus[^interface-doc].
+- Three views: `Play | Arrange | Mix` (the browser also offers `Create`). A clip on the timeline is a `block` on the screen and a `region` in code; `Section` is kept for verse and chorus[^interface-doc].
 - Reuse an existing term before inventing one. Where a prompt offers yes and no, yes stands on the right[^interface-doc].
 - When something fails, say what happened and then what to do next. No error codes, no blame[^interface-doc].
 
@@ -51,7 +51,7 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 
 | Class | Condition | Shell |
 |---|---|---|
-| Phone | width up to 799 px, or height up to 559 px | One pedal at a time, changed by a swipe or by its name: `Sounds`, `Play`, `Sliders`, `Pedalboard`, `Arrange`, `Mix`, `Tuner`; `Capture`, Play and Record stay at the foot |
+| Phone | width up to 799 px, or height up to 559 px | One pedal at a time, changed by a swipe, by its name or with step buttons when the names overflow: `Sounds`, `Play`, `Sliders`, `Pedalboard`, `Arrange`, `Mix`, `Tuner`; `Capture`, Play and Record stay at the foot |
 | Tablet | not a phone, and width up to 1179 px | The two desktop rows, tighter |
 | Desktop | from 1180 px | Two rows; the desktop app is designed from 1180 × 720 upwards |
 
@@ -91,6 +91,7 @@ The board has no state of its own. It shows the armed track's `Patch`, which pre
 
 - Moving a slider or a row changes only where it is drawn. Each slider keeps its macro index, and layout never touches the song or creates an Undo step[^workspace-doc].
 - The browser stores `roadie.workspace.v1` and `roadie.folded` on the device. An order with missing or repeated entries falls back to the default[^web-workspace]. The desktop counterpart is `Workspace` in `files.rs`[^native-files].
+- In the browser, choosing a side for a floating Roadie panel docks it on that side. The layout editor separates bars, panels, sound sliders and extras. Selecting the same slot twice cancels a swap[^web-workspace].
 - Keep identifiers stable and make the first option of a new dock today's arrangement, so old settings still load[^workspace-doc].
 
 ## Song search must match

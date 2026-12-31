@@ -45,6 +45,15 @@ describe('the theme', () => {
     expect(roadieTheme.name).toBe('roadie');
   });
 
+  // Both player actions must be readable across the full stage gradient and on hover.
+  it('keeps both ways to play legible on stage', () => {
+    for (const surface of ['--roadie-stage-top', '--roadie-stage', '--roadie-stage-low']) {
+      for (const accent of ['--roadie-session', '--roadie-lamp']) {
+        expect(contrast(valuesOf(accent)[1], valuesOf(surface)[1])).toBeGreaterThan(4.5);
+      }
+    }
+  });
+
   it('can be read on every surface, by day and on stage', () => {
     for (const mode of [0, 1] as const) {
       const of = (token: string) => valuesOf(token)[mode];

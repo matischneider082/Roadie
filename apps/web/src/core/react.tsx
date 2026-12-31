@@ -51,6 +51,11 @@ export function useStudio(): Studio {
   return studio;
 }
 
+/** Optional studio access for components that also render standalone in tests. */
+export function useOptionalStudio(): Studio | null {
+  return use(StudioContext);
+}
+
 /**
  * Part of the song or session state. Redraws when the selected value changes; objects and arrays
  * built by the selector are compared one level deep, so `(v) => ({ a: v.x, b: v.y })` is fine.
@@ -70,6 +75,12 @@ export function useView<T>(
 export function useAudio(): AudioState {
   const studio = useStudio();
   return useSyncExternalStore(studio.subscribe, () => studio.audio);
+}
+
+/** Subscribe to the current tab's live MCP connection state for status badges and controls. */
+export function useLivePlayer() {
+  const studio = useStudio();
+  return useSyncExternalStore(studio.subscribe, () => studio.live?.state ?? null);
 }
 
 export function useLink(): MidiLink {

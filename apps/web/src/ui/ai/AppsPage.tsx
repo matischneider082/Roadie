@@ -1,3 +1,5 @@
+import { useOptionalStudio } from '../../core/react';
+
 /** Concise capability reference for Roadie's local MCP server and reproducible derivation format. */
 const MCP_CAPABILITIES: readonly { title: string; items: readonly string[]; summary: string }[] = [
   {
@@ -18,19 +20,29 @@ const MCP_CAPABILITIES: readonly { title: string; items: readonly string[]; summ
   {
     title: 'Interactive gear cards & AG-UI',
     items: ['show_gear_card', 'ui://roadie/amp-card', 'ui://roadie/pedal-card', 'ui://roadie/rig-card', 'POST /v1/ag-ui'],
-    summary: 'Interactive Amp Head and Stompbox Pedal cards via MCP Apps inside Claude, ChatGPT, and Antigravity, plus live AG-UI SSE deltas.',
+    summary: 'Compatible MCP apps can show interactive amp, pedal and rig cards. The optional desktop bridge streams Sound design replies over AG-UI.',
   },
 ];
 
-/** AI apps cannot reach a web page. The desktop version exposes roadie-mcp and reproducible sound profiles. */
+/** Explains how AI apps connect to a live self-hosted web song or desktop roadie-mcp. */
 export function AppsPage() {
+  const live = useOptionalStudio()?.live ?? null;
   return (
     <div className="ask-page scrolls">
-      <p>
-        AI apps such as Claude Desktop or Claude Code can make and change sounds for you while you talk to them. They can
-        only reach the desktop version of Roadie, because other programs have no way into a web page.
-      </p>
+      <h3>Control a web song with MCP</h3>
+      {live ? (
+        <>
+          <p>Connect your AI app to <code>{location.origin}/mcp</code> with the server’s private token.</p>
+          <p>Open Song and choose Enable live MCP. Tell your AI app the tab code to work on this song.
+            You can undo an edit here or disconnect in Song at any time.</p>
+        </>
+      ) : (
+        <p>Live control needs the self-hosted Roadie MCP player. Open it and choose Song → Enable live MCP.</p>
+      )}
       <h3>In the desktop version</h3>
+      <p className="hint">
+        Standalone browser tabs cannot be reached directly. The desktop version exposes <code>roadie-mcp</code> and reproducible sound profiles.
+      </p>
       <ol className="ask-steps">
         <li>Open Roadie, then Sound design. Choose Connect an AI app at the end of the service list.</li>
         <li>Switch on Let AI apps change my sounds and notes.</li>

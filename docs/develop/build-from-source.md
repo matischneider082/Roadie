@@ -4,8 +4,10 @@ You need [Rust](https://rustup.rs) for the core and the desktop app, and [Node.j
 
 Desktop clip export runs `ffmpeg` from your path. MP4 export uses libx264 and AAC. The optional [clip integration test](workspace.md#run-focused-tests) also runs `ffprobe`. The rest of Roadie builds and runs without these programs.
 
+Open the [Roadie repository](https://github.com/matischneider082/Roadie), select **Code**, then copy its HTTPS clone URL. Replace `REPOSITORY_URL` below with that address.
+
 ```
-git clone https://github.com/matischneider082/Roadie
+git clone REPOSITORY_URL Roadie
 cd Roadie
 ```
 

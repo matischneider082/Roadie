@@ -7,6 +7,7 @@ export interface SavedSong {
   savedAt: number;
 }
 
+// Use the existing database so upgrades can still read earlier projects.
 const DATABASE = 'roadie';
 /** `songs` lists them without their content, so that a long list opens quickly. */
 const STORES = { songs: 'songs', projects: 'projects', values: 'values' } as const;
@@ -16,6 +17,7 @@ type Mode = 'readonly' | 'readwrite';
 export class Storage {
   #database: Promise<IDBDatabase>;
 
+  // Open once per connection and surface failures when the library needs storage.
   constructor() {
     this.#database = openDatabase();
     // Each use reports failure itself; without this, one that is never used would go unhandled.
@@ -28,17 +30,31 @@ export class Storage {
     return songs.sort((a, b) => b.savedAt - a.savedAt);
   }
 
-  async saveSong(song: SavedSong, projectJson: string): Promise<void> {
+  // Compare and write in one transaction, including saves from older tabs without version metadata.
+  async saveSong(song: SavedSong, projectJson: string, expected?: string): Promise<string> {
+    let id = song.id;
     await this.#run('readwrite', (store) => {
-      store(STORES.projects).put(projectJson, song.id);
-      return store(STORES.songs).put(song, song.id);
+      // A changed or deleted original belongs to the other window. Save these edits separately.
+      const projects = store(STORES.projects);
+      const read = projects.get(id);
+      read.onsuccess = () => {
+        if (expected !== undefined && read.result !== expected && read.result !== projectJson) {
+          id = crypto.randomUUID();
+          projects.add(projectJson, id);
+        } else projects.put(projectJson, id);
+        store(STORES.songs).put({ ...song, id }, id);
+      };
+      return read;
     });
+    return id;
   }
 
+  // Read the exact saved bytes for both validation and the next comparison.
   async loadSong(id: string): Promise<string | undefined> {
     return this.#run('readonly', (store) => store(STORES.projects).get(id) as IDBRequest<string | undefined>);
   }
 
+  // Remove the entry and its content together so neither can be orphaned.
   async deleteSong(id: string): Promise<void> {
     await this.#run('readwrite', (store) => {
       store(STORES.projects).delete(id);
@@ -46,14 +62,17 @@ export class Storage {
     });
   }
 
+  // Load a browser preference independently of the open project.
   async getValue(key: string): Promise<string | undefined> {
     return this.#run('readonly', (store) => store(STORES.values).get(key) as IDBRequest<string | undefined>);
   }
 
+  // Store a browser preference without rewriting the project.
   async setValue(key: string, value: string): Promise<void> {
     await this.#run('readwrite', (store) => store(STORES.values).put(value, key));
   }
 
+  // Release this connection so other windows can upgrade the database.
   async close(): Promise<void> {
     (await this.#database).close();
   }
@@ -69,6 +88,7 @@ export class Storage {
   }
 }
 
+// Create missing stores only on upgrade so existing songs survive a restart.
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DATABASE, 1);

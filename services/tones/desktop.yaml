@@ -1,0 +1,12 @@
+# Optional override for a same-user Linux desktop running Roadie with its AI link enabled.
+services:
+  roadie:
+    environment:
+      ROADIE_RELAY: "1"
+    volumes:
+      - type: bind
+        source: ${XDG_RUNTIME_DIR:?Start Roadie in the desktop login session}/roadie
+        target: /run/roadie
+        read_only: true
+        bind:
+          create_host_path: false

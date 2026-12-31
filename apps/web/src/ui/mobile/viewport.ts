@@ -1,5 +1,5 @@
 /** Viewport classification and reactive media-query hooks for phone and tablet layouts. */
-import { useCallback, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 /** Media queries aligned with desktop (1180+), tablet (800..1179), and phone (<800 or landscape <560 high). */
 export const PHONE_QUERY = '(max-width: 799px), (max-height: 559px)';
@@ -26,25 +26,13 @@ export function isTabletViewport(width: number, height: number): boolean {
   return !isPhoneViewport(width, height) && width <= 1179;
 }
 
-/** Subscribes React components to a MediaQueryList safely across browser and Node test environments. */
-export function useMediaQuery(query: MediaQueryList | null): boolean {
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      if (!query) return () => {};
-      query.addEventListener('change', onChange);
-      return () => query.removeEventListener('change', onChange);
-    },
-    [query],
-  );
-  return useSyncExternalStore(subscribe, () => query?.matches ?? false, () => false);
+// Share a stable subscription so rerenders do not reattach the listener.
+function subscribe(onChange: () => void) {
+  phoneList?.addEventListener('change', onChange);
+  return () => phoneList?.removeEventListener('change', onChange);
 }
 
-/** Returns true when the viewport is a portrait phone or short landscape phone. */
+/** Return the phone layout on short or narrow screens, defaulting to desktop outside a browser. */
 export function useIsPhone(): boolean {
-  return useMediaQuery(phoneList);
-}
-
-/** Returns true when vertical space is short enough for compact landscape phone chrome. */
-export function useIsLandscapePhone(): boolean {
-  return useMediaQuery(landscapePhoneList);
+  return useSyncExternalStore(subscribe, () => phoneList?.matches ?? false, () => false);
 }

@@ -16,11 +16,15 @@ import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findCargo, writeLicences } from './licences.mjs';
 
+// Use the same paths for Rust source remapping and the final binary check.
 const TARGET = 'wasm32-unknown-unknown';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const cargoHome = resolve(process.env.CARGO_HOME || join(homedir(), '.cargo'));
+const rustupHome = resolve(process.env.RUSTUP_HOME || join(homedir(), '.rustup'));
 const output = join(root, 'apps', 'web', 'public', 'roadie.wasm');
 const allowStale = process.argv.includes('--allow-stale');
 
+// Development can reuse a previous build, but publication must stop on errors.
 function fail(message) {
   if (allowStale && existsSync(output)) {
     const age = statSync(output).mtime.toLocaleString();
@@ -43,12 +47,13 @@ function targetDir() {
 
 /** Shows cargo's progress as it goes and resolves to its exit code and messages. */
 function build(cargo, target) {
-  const cargoHome = process.env.CARGO_HOME ?? join(homedir(), '.cargo');
+  // Rust uses the last matching prefix, so the most specific folders go last.
   const flags = [
     '-Ctarget-feature=+simd128',
-    // Panic messages name source files. Keep this computer's folder names out of them.
-    `--remap-path-prefix=${root}=.`,
+    `--remap-path-prefix=${homedir()}=home`,
+    `--remap-path-prefix=${rustupHome}=rustup`,
     `--remap-path-prefix=${cargoHome}=cargo`,
+    `--remap-path-prefix=${root}=.`,
   ];
   const child = spawn(cargo, ['build', '--release', '--target', TARGET, '-p', 'rh-wasm', '--lib'], {
     cwd: root,
@@ -74,6 +79,7 @@ function build(cargo, target) {
   });
 }
 
+// Turn common toolchain errors into a useful next step.
 function explain(messages) {
   if (/can't find crate for `(core|std)`|target may not be installed/.test(messages)) {
     return `Rust cannot build for the browser yet. Run: rustup target add ${TARGET}`;
@@ -86,7 +92,13 @@ function explain(messages) {
 
 /** The page and the worklet offer the core nothing to import, and Rust panics when asked the time. */
 function check(file) {
+  // Read the finished module before publishing it, including embedded panic text.
   const bytes = readFileSync(file);
+  for (const folder of [homedir(), rustupHome, cargoHome, root]) {
+    if (folder.length > 3 && (bytes.includes(folder) || bytes.includes(folder.replaceAll('\\', '/')))) {
+      fail('The browser core contains a local build path. Check the Rust path remapping.');
+    }
+  }
   const imports = WebAssembly.Module.imports(new WebAssembly.Module(bytes));
   if (imports.length > 0) {
     const names = imports.map((i) => `${i.module}.${i.name}`).join(', ');
