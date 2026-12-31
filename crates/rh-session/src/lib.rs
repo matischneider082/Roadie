@@ -247,8 +247,10 @@ impl Session {
             Action::Redo => self.redo(),
             Action::EndGesture => vec![],
             Action::Copy { what } => {
-                if let Some(clip) = chosen::copy(&self.view.project, &what) {
-                    self.remember(clip);
+                match chosen::copy(&self.view.project, &what) {
+                    Ok(clip) => self.remember(clip),
+                    Err(edit::Refusal::Because(notice)) => self.view.notice = Some(notice),
+                    Err(edit::Refusal::Ignored) => {}
                 }
                 vec![]
             }
@@ -489,7 +491,7 @@ impl Session {
             return vec![];
         }
         let cut = match &action {
-            Action::Cut { what } => chosen::copy(&self.view.project, what),
+            Action::Cut { what } => chosen::copy(&self.view.project, what).ok(),
             _ => None,
         };
         // Rebase live quantize previews onto the gesture's starting snapshot so explicit apply is one undo step.

@@ -1405,3 +1405,102 @@ fn capture_does_not_put_a_phrase_into_an_old_place() {
     let notes = captured(&mut p);
     assert_eq!((notes.len(), notes[0]), (3, 11 * BAR));
 }
+
+/// A thousand notes in a sixteenth, off the grid, over and over.
+fn dense(id: u32, start: Tick, len: Tick, notes: u32) -> Region {
+    let mut r = region(id, start, len);
+    r.content_len = 60;
+    r.quantize = Quantize {
+        grid: 31,
+        strength: 1.0,
+        swing: 0.0,
+    };
+    r.notes = (0..notes)
+        .map(|i| note(id * 10_000 + i, Tick::from(i % 60), 30, 60))
+        .collect();
+    r.notes.sort_by_key(|n| (n.start, n.key, n.id));
+    r
+}
+
+/// Like [`open`], for songs that the player is told about: they are too full to be heard to the end.
+fn open_full(song: &Project) -> Player {
+    let mut p = Player::new(Template::Empty);
+    let json = serde_json::to_string(song).unwrap();
+    p.act(Action::LoadProject { json });
+    assert_eq!(p.project().tracks.len(), song.tracks.len());
+    p
+}
+
+/// A guest could send this: with every repeat written out it would be 127 million notes.
+#[test]
+fn a_block_can_land_a_hair_before_the_end_of_an_enormous_loop() {
+    let line = 1990 * BAR;
+    let loud = dense(101, 0, BAR, 1000);
+    let mut small = region(102, line + BAR, BAR);
+    small.notes = vec![note(9_000_000, 0, 480, 64)];
+    let mut p = open_full(&song(vec![vec![], vec![loud, small]]));
+    // A file with this many repeats is put right when it is opened. Dragging the edge can still make them.
+    p.act(Action::ResizeRegion {
+        region: 101,
+        len: line - 30,
+    });
+    p.act(Action::MoveRegion {
+        region: 102,
+        to_track: 2,
+        start: line - 60,
+    });
+    let regions = &p.project().tracks[1].regions;
+    let small = regions.iter().find(|r| r.id == 102).expect("the small one");
+    assert_eq!(small.start, line - 60);
+    let loop_ = regions.iter().find(|r| r.id == 101).expect("the loop");
+    assert_eq!((loop_.start, loop_.len), (0, line - 60));
+    assert_eq!(
+        (loop_.content_len, loop_.notes.len()),
+        (60, 1000),
+        "still a loop"
+    );
+    check_project(p.project());
+}
+
+/// 16 tracks of short loops whose timing has to be written down when they move: a small file, and far more notes than
+/// a song can hold.
+#[test]
+fn a_section_that_would_make_far_too_many_notes_is_refused() {
+    let track = |t: u32| -> Vec<Region> {
+        let mut verse = region(t * 100 + 50, 0, BAR);
+        verse.notes = vec![note(20_000_000 + t, 0, 480, 60)];
+        let loops = (0..16).map(|i| dense(t * 100 + i, Tick::from(i + 1) * 8 * BAR, 8 * BAR, 100));
+        std::iter::once(verse).chain(loops).collect()
+    };
+    let mut p = open_full(&song((1..=16).map(track).collect()));
+    mark(&mut p, &[(0, "Verse"), (BAR, "Rest")]);
+    let before = p.project().clone();
+    let what = section(&p, "Verse");
+    for action in [
+        Action::Duplicate { what: what.clone() },
+        Action::Delete { what: what.clone() },
+        Action::Cut { what },
+    ] {
+        p.act(action);
+        assert!(p.notice().contains("too large"), "{}", p.notice());
+        assert_same(p.project(), &before);
+    }
+}
+
+/// The cut goes through a loop on every track where a note rings, so each would have to be written out.
+#[test]
+fn copying_far_too_many_notes_is_refused() {
+    let tracks = (1..=16).map(|t| {
+        let mut r = dense(100 + t, 0, 1990 * BAR, 100);
+        r.quantize = Quantize::default();
+        r.content_len = 500;
+        r.notes.iter_mut().for_each(|n| n.len = 500);
+        vec![r]
+    });
+    let mut p = open_full(&song(tracks.collect()));
+    mark(&mut p, &[(0, "Verse"), (4 * BAR, "Rest")]);
+    let what = section(&p, "Rest");
+    p.act(Action::Copy { what });
+    assert!(p.notice().contains("not copied"), "{}", p.notice());
+    assert_eq!(p.s.view().clip, None);
+}

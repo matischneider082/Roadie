@@ -303,9 +303,7 @@ fn with_room(p: &mut Project, change: impl FnOnce(&mut Project) -> Outcome) -> O
     let before = Size::of(p);
     let done = change(p)?;
     if !Size::of(p).is_fine_after(before) {
-        return Err(Refusal::Because(
-            "This would make the song too large to open again, so nothing was changed.".into(),
-        ));
+        return Err(Refusal::Because(chosen::TOO_LARGE.into()));
     }
     Ok(done)
 }

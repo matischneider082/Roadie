@@ -28,6 +28,9 @@ use crate::{
 use rh_model::*;
 use std::collections::{HashMap, HashSet};
 
+const TOO_MUCH_TO_COPY: &str =
+    "This section has more notes than a song can hold, so it was not copied.";
+
 // ---------------------------------------------------------------- marks
 
 /// Where the last bar begins that ends before time does.
@@ -156,23 +159,28 @@ pub fn remove(p: &mut Project, id: SectionId) -> Outcome {
 // ---------------------------------------------------------------- whole sections
 
 /// What a section holds. The song stays as it is.
-pub fn copy(p: &Project, id: SectionId) -> Option<Clip> {
+pub fn copy(p: &Project, id: SectionId) -> Result<Clip, Refusal> {
     let SectionSpan {
         name, start, end, ..
-    } = find(p, id)?;
+    } = find(p, id).ok_or(Refusal::Ignored)?;
     // Nobody will see these ids: whatever is pasted gets new ones.
     let mut next_id = p.next_id;
     let mut ids = Ids(&mut next_id);
+    let mut losses = Losses::default();
     let lanes = p.tracks.iter().filter_map(|track| {
         let near = track.regions.iter().filter(|r| overlaps(r, start, end));
-        let (_, rest) = part(near.cloned().collect(), start, &mut ids);
-        let (inside, _) = part(rest, end, &mut ids);
+        let (_, rest) = part(near.cloned().collect(), start, &mut losses, &mut ids);
+        let (inside, _) = part(rest, end, &mut losses, &mut ids);
         (!inside.is_empty()).then(|| Lane::new(track, inside))
     });
-    Some(Clip {
+    let lanes = lanes.collect();
+    if losses.is_too_much() {
+        return Err(Refusal::Because(TOO_MUCH_TO_COPY.into()));
+    }
+    Ok(Clip {
         start,
         len: end - start,
-        lanes: lanes.collect(),
+        lanes,
         section: Some(name),
     })
 }
@@ -192,12 +200,18 @@ pub fn paste(p: &mut Project, clip: &Clip, at: Tick) -> Outcome {
     let mut losses = Losses::default();
     let mut ids = Ids(&mut p.next_id);
     for (track, lane) in p.tracks.iter_mut().zip(lanes) {
-        let (before, after) = part(std::mem::take(&mut track.regions), at, &mut ids);
-        let mut copies = moved(lane, by, &mut ids);
+        let (before, after) = part(
+            std::mem::take(&mut track.regions),
+            at,
+            &mut losses,
+            &mut ids,
+        );
+        let mut copies = moved(lane, by, &mut losses, &mut ids);
         copies.iter_mut().for_each(|r| ids.renew(r));
-        let after = moved(after, len, &mut ids);
+        let after = moved(after, len, &mut losses, &mut ids);
         track.regions = in_a_row([before, copies, after], &mut losses, &mut ids);
     }
+    losses.within_reason()?;
     let Cycle { on, start, end } = p.cycle;
     let cycle = Cycle {
         on,
@@ -260,7 +274,7 @@ fn paste_mark(
 }
 
 pub fn duplicate(p: &mut Project, id: SectionId) -> Outcome {
-    let clip = copy(p, id).ok_or(Refusal::Ignored)?;
+    let clip = copy(p, id)?;
     let done = paste(p, &clip, clip.start + clip.len)?;
     Ok(Done {
         label: "Duplicate section",
@@ -275,11 +289,17 @@ pub fn delete(p: &mut Project, id: SectionId, cut: bool) -> Outcome {
     let mut losses = Losses::default();
     let mut ids = Ids(&mut p.next_id);
     for track in &mut p.tracks {
-        let (before, rest) = part(std::mem::take(&mut track.regions), start, &mut ids);
-        let (_, after) = part(rest, end, &mut ids);
-        let after = moved(after, -len, &mut ids);
+        let (before, rest) = part(
+            std::mem::take(&mut track.regions),
+            start,
+            &mut losses,
+            &mut ids,
+        );
+        let (_, after) = part(rest, end, &mut losses, &mut ids);
+        let after = moved(after, -len, &mut losses, &mut ids);
         track.regions = in_a_row([before, after], &mut losses, &mut ids);
     }
+    losses.within_reason()?;
     let closed = |tick: Tick| {
         if tick >= end {
             tick - len
@@ -309,7 +329,12 @@ pub fn delete(p: &mut Project, id: SectionId, cut: bool) -> Outcome {
 // ---------------------------------------------------------------- cutting
 
 /// The regions of a track before and after a bar line.
-fn part(regions: Vec<Region>, edge: Tick, ids: &mut Ids) -> (Vec<Region>, Vec<Region>) {
+fn part(
+    regions: Vec<Region>,
+    edge: Tick,
+    losses: &mut Losses,
+    ids: &mut Ids,
+) -> (Vec<Region>, Vec<Region>) {
     let (mut before, mut after) = (vec![], vec![]);
     for region in regions {
         if end(&region) <= edge {
@@ -317,7 +342,7 @@ fn part(regions: Vec<Region>, edge: Tick, ids: &mut Ids) -> (Vec<Region>, Vec<Re
         } else if region.start >= edge {
             after.push(region);
         } else {
-            let (left, right) = cut(region, edge, ids);
+            let (left, right) = cut(region, edge, losses, ids);
             before.extend(left);
             after.extend(right);
         }
@@ -328,15 +353,24 @@ fn part(regions: Vec<Region>, edge: Tick, ids: &mut Ids) -> (Vec<Region>, Vec<Re
 type Halves = (Option<Region>, Option<Region>);
 
 /// Cut a region that crosses a bar line. What is heard from the first beat on goes to the right.
-fn cut(region: Region, edge: Tick, ids: &mut Ids) -> Halves {
+fn cut(region: Region, edge: Tick, losses: &mut Losses, ids: &mut Ids) -> Halves {
+    if losses.is_too_much() {
+        return (None, None);
+    }
     let place = where_to_cut(&region, edge);
     let halves = halve(region.clone(), place.at, ids);
+    // Where a note rings over the cut, a loop is written out.
+    let count = |r: &Region| r.notes.len();
+    let notes: usize = halves.0.iter().chain(&halves.1).map(count).sum();
+    losses.write(notes.saturating_sub(count(&region)), 0);
     if region.quantize.grid == 0 || sounds_as_before(&region, place, &halves) {
         return halves;
     }
     // Tidy timing pulls some notes to the other side of the cut, or leaves them where they are now that the region ends
     // there. So the timing that is heard is written down first.
-    let region = write_down(region, ids);
+    let Some(region) = write_down(&region, losses, ids) else {
+        return halves;
+    };
     let place = where_to_cut(&region, edge);
     halve(region, place.at, ids)
 }
@@ -391,41 +425,66 @@ pub fn is_worth_keeping(region: &Region) -> bool {
 }
 
 fn sounds_as_before(region: &Region, place: Place, halves: &Halves) -> bool {
-    let mut before = heard(region);
+    let Some(mut before) = heard(region) else {
+        return false;
+    };
     for note in before.iter_mut().filter(|n| n.0 < place.first_beat) {
         note.1 = note.1.min(place.at);
     }
-    let mut now: Vec<_> = halves.0.iter().chain(&halves.1).flat_map(heard).collect();
+    let mut now = vec![];
+    for half in halves.0.iter().chain(&halves.1) {
+        match heard(half) {
+            Some(notes) => now.extend(notes),
+            None => return false,
+        }
+    }
     before.sort_unstable();
     now.sort_unstable();
     before == now
 }
 
-/// Start, end, key and velocity of every note as it is heard, in order.
-fn heard(region: &Region) -> Vec<(Tick, Tick, u8, u8)> {
-    heard_until(region, Tick::MAX)
+/// Start, end, key and velocity of a note as it is heard.
+type HeardNote = (Tick, Tick, u8, u8);
+
+/// Every note, in order. `None` if there are more than anybody would write out.
+fn heard(region: &Region) -> Option<Vec<HeardNote>> {
+    heard_until(region, 0, Tick::MAX)
 }
 
-/// The same if everything stopped there.
-fn heard_until(region: &Region, to: Tick) -> Vec<(Tick, Tick, u8, u8)> {
+/// The same from one repeat on, and if everything stopped at `to`.
+fn heard_until(region: &Region, first_repeat: u32, to: Tick) -> Option<Vec<HeardNote>> {
     let mut notes = vec![];
-    compile::sound(region, 0, &mut |_, s| {
+    let mut fits = true;
+    // Tidying moves notes by up to a grid step, so one that is heard this late is not followed by any before `to`.
+    let over = to.saturating_add(2 * region.quantize.grid);
+    compile::sound(region, first_repeat, &mut |_, s| {
         if s.start < to {
             notes.push((s.start, s.end.min(to), s.key, s.note.vel));
         }
-        true
+        fits = notes.len() <= MAX_WRITTEN.0;
+        fits && s.start < over
     });
     notes.sort_unstable();
-    notes
+    fits.then_some(notes)
 }
 
-/// Store every note where it is heard, with loops written out, and stop tidying.
-fn write_down(mut region: Region, ids: &mut Ids) -> Region {
-    let looped = region.len > region.content_len;
+/// The first repeat from which notes can be heard at `tick` or later. Tidying also moves them out of their repeat.
+fn repeat_at(region: &Region, tick: Tick) -> u32 {
+    let from = tick - region.quantize.grid - region.start;
+    (from / region.content_len.max(1) - 1).max(0) as u32
+}
+
+/// Store every note where it is heard, with loops written out, and stop tidying. `None` for a loop that is too long for
+/// that: it is better to have its last notes a little off the grid than to lose its later repeats.
+fn write_down(region: &Region, losses: &mut Losses, ids: &mut Ids) -> Option<Region> {
     let (most_notes, most_points) = MAX_WRITTEN;
+    if losses.is_too_much() || compile::notes_written_out(region) > most_notes as u64 {
+        return None;
+    }
+    let looped = region.len > region.content_len;
     let mut notes: Vec<Note> = vec![];
     let mut points = 0;
-    compile::sound(&region, 0, &mut |repeat, s| {
+    compile::sound(region, 0, &mut |repeat, s| {
         let mut note = Note {
             start: s.start - region.start,
             ..s.note.clone()
@@ -442,33 +501,46 @@ fn write_down(mut region: Region, ids: &mut Ids) -> Region {
             }
         }
         notes.push(note);
-        notes.len() < most_notes
+        true
     });
-    if looped {
-        region.content_len = region.len;
-    } else {
+    losses.write(
+        notes.len().saturating_sub(region.notes.len()),
+        points.min(most_points),
+    );
+    if !looped {
         // What is hidden behind the right edge stays there.
         let hidden = region.notes.iter().filter(|n| n.start >= region.len);
         notes.extend(hidden.cloned());
     }
     sort_notes(&mut notes);
-    region.notes = notes;
-    region.quantize.grid = 0;
-    region
+    Some(Region {
+        content_len: match looped {
+            true => region.len,
+            false => region.content_len,
+        },
+        name: region.name.clone(),
+        quantize: Quantize {
+            grid: 0,
+            ..region.quantize
+        },
+        notes,
+        ..*region
+    })
 }
 
 // ---------------------------------------------------------------- moving
 
 /// The same regions so much later, or earlier, sounding as they did.
-fn moved(mut regions: Vec<Region>, by: Tick, ids: &mut Ids) -> Vec<Region> {
+fn moved(mut regions: Vec<Region>, by: Tick, losses: &mut Losses, ids: &mut Ids) -> Vec<Region> {
     for region in &mut regions {
         let q = region.quantize;
         // The lines count from the start of the song, and swing delays every second one. In 7/8 an odd number of bars
         // would put them somewhere else.
         let lines = if q.swing > 0.0 { 2 * q.grid } else { q.grid };
         if q.grid > 0 && q.strength > 0.0 && by % lines != 0 {
-            let old = std::mem::replace(region, blank(region.id, "", 0, 1));
-            *region = write_down(old, ids);
+            if let Some(written) = write_down(region, losses, ids) {
+                *region = written;
+            }
         }
         region.start += by;
     }
@@ -503,18 +575,16 @@ pub fn make_way(
     losses: &mut Losses,
     ids: &mut Ids,
 ) -> Option<Region> {
-    losses.silenced |= !hand_over(&before, next, ids);
+    losses.silenced |= !hand_over(&before, next, losses, ids);
     let mut left = Some(before).filter(|r| r.start < next.start)?;
-    end_at(&mut left, next.start, ids);
+    end_at(&mut left, next.start, losses, ids);
     Some(left)
 }
 
 /// Write what is heard of `from` after `to` has begun into `to` as well. Returns false if that cannot be.
-fn hand_over(from: &Region, to: &mut Region, ids: &mut Ids) -> bool {
-    // Tidying moves notes by up to a grid step, also into the next repeat.
-    let first = (to.start - from.quantize.grid - from.start) / from.content_len.max(1) - 1;
+fn hand_over(from: &Region, to: &mut Region, losses: &mut Losses, ids: &mut Ids) -> bool {
     let mut notes: Vec<Note> = vec![];
-    compile::sound(from, first.max(0) as u32, &mut |_, s| {
+    compile::sound(from, repeat_at(from, to.start), &mut |_, s| {
         if s.start >= to.start {
             notes.push(Note {
                 start: s.start - to.start,
@@ -533,7 +603,7 @@ fn hand_over(from: &Region, to: &mut Region, ids: &mut Ids) -> bool {
         return from.muted && from.start < to.start;
     }
     // A copy of a copy has the last notes of the original already.
-    let there = heard_until(to, end(from));
+    let there = heard_until(to, 0, end(from)).unwrap_or_default();
     let there: HashSet<(Tick, u8)> = there.iter().map(|n| (n.0 - to.start, n.2)).collect();
     notes.retain(|n| !there.contains(&(n.start, n.key)));
     let all = notes.len();
@@ -543,19 +613,24 @@ fn hand_over(from: &Region, to: &mut Region, ids: &mut Ids) -> bool {
         return fits;
     }
     let looped = to.len > to.content_len;
-    let mut new = match looped {
-        true => write_down(to.clone(), ids),
-        false => to.clone(),
+    let new = match looped {
+        true => write_down(to, losses, ids),
+        false => Some(to.clone()),
+    };
+    let Some(mut new) = new else {
+        return false;
     };
     take_in(&mut new, &notes, ids);
     if new.quantize.grid > 0 {
         let at = |n: &Note| (to.start + n.start, to.start + n.start + n.len, n.key, n.vel);
-        let mut expected = heard(to);
+        let mut expected = heard(to).unwrap_or_default();
         expected.extend(notes.iter().map(at));
         expected.sort_unstable();
-        if heard(&new) != expected {
-            new = write_down(to.clone(), ids);
-            take_in(&mut new, &notes, ids);
+        if heard(&new) != Some(expected) {
+            if let Some(mut written) = write_down(to, losses, ids) {
+                take_in(&mut written, &notes, ids);
+                new = written;
+            }
         }
     }
     *to = new;
@@ -581,17 +656,20 @@ fn take_in(region: &mut Region, notes: &[Note], ids: &mut Ids) {
 }
 
 /// Let a region end earlier than it does. Whatever is hidden by it can be brought back by dragging the edge.
-fn end_at(region: &mut Region, to: Tick, ids: &mut Ids) {
+fn end_at(region: &mut Region, to: Tick, losses: &mut Losses, ids: &mut Ids) {
     let shorter = |r: &Region| Region {
         len: to - r.start,
         ..r.clone()
     };
     let new = shorter(region);
-    *region = if region.quantize.grid == 0 || heard(&new) == heard_until(region, to) {
+    // Only notes near the end can be pulled somewhere else by it, so there is no need to go through a long loop.
+    let near = |r: &Region| heard_until(r, repeat_at(region, to), to);
+    let same = |a: Option<Vec<HeardNote>>, b| a.is_some() && a == b;
+    *region = if region.quantize.grid == 0 || same(near(&new), near(region)) {
         new
     } else {
         // The same as in [`cut`]: a line past the end pulls no more.
-        shorter(&write_down(region.clone(), ids))
+        write_down(region, losses, ids).map_or(new, |written| shorter(&written))
     };
 }
 
@@ -611,7 +689,12 @@ pub fn begin_with_the_song(
         return None;
     }
     if region.len > region.content_len {
-        region = write_down(region, ids);
+        let Some(written) = write_down(&region, losses, ids) else {
+            losses.too_early = true;
+            cut_start(&mut region, by, ids);
+            return Some(region);
+        };
+        region = written;
     }
     let heard: HashMap<NoteId, Tick> = first_time(&region).into_iter().collect();
     region.notes.retain_mut(|note| {

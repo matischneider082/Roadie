@@ -9,6 +9,7 @@
 
 use crate::{
     edit::{self, done, Done, Outcome, Refusal},
+    files::MAX_FILE_BYTES,
     history::MergeKey,
     memory::EARLY,
     regions::*,
@@ -18,6 +19,8 @@ use rh_model::*;
 use std::collections::{HashSet, VecDeque};
 
 pub const TOO_LONG: &str = "The song cannot get any longer.";
+pub const TOO_LARGE: &str =
+    "This would make the song too large to open again, so nothing was changed.";
 const REPLACED: &str = "This replaced part of another block. Undo brings it back.";
 const TOO_EARLY: &str = "Notes that would come before the first bar were left out.";
 
@@ -33,9 +36,29 @@ pub struct Losses {
     pub silenced: bool,
     /// Notes would be over before the song begins.
     pub too_early: bool,
+    /// What was written out of loops, in about as many bytes as it takes in a file.
+    written: usize,
 }
 
 impl Losses {
+    /// A small file can hold loops that would come to billions of notes. All that one edit writes out of them has to
+    /// fit into a song. When it does not, nothing more is written, and [`Losses::within_reason`] refuses the edit.
+    pub fn write(&mut self, notes: usize, points: usize) {
+        self.written += 100 * notes + 40 * points;
+    }
+
+    pub fn is_too_much(&self) -> bool {
+        self.written > MAX_FILE_BYTES
+    }
+
+    /// To be asked before anything is made of what was cut and moved.
+    pub fn within_reason(&self) -> Result<(), Refusal> {
+        match self.is_too_much() {
+            true => Err(Refusal::Because(TOO_LARGE.into())),
+            false => Ok(()),
+        }
+    }
+
     pub fn notice(self) -> Option<String> {
         let early = self.too_early.then(|| TOO_EARLY.into());
         let replaced = (self.replaced || self.silenced).then(|| REPLACED.into());
@@ -136,20 +159,20 @@ impl Clip {
     }
 }
 
-/// `None` if nothing of it is there.
-pub fn copy(p: &Project, what: &Chosen) -> Option<Clip> {
+/// Ignored if nothing of it is there.
+pub fn copy(p: &Project, what: &Chosen) -> Result<Clip, Refusal> {
     let ids = match what {
         Chosen::Section { id } => return sections::copy(p, *id),
         Chosen::Regions { ids } => ids,
     };
     let group = find(p, ids);
-    let (first, last) = span(&group)?;
+    let (first, last) = span(&group).ok_or(Refusal::Ignored)?;
     let bar = p.time_sig.bar_ticks();
     let start = first_line(first, last, bar);
     let lanes = p.tracks.iter().zip(group);
     let lanes = lanes.filter(|(_, regions)| !regions.is_empty());
     let lanes = lanes.map(|(track, regions)| Lane::new(track, regions));
-    Some(Clip {
+    Ok(Clip {
         start,
         len: bar_ceil(last, bar) - start,
         section: None,
@@ -262,6 +285,7 @@ pub fn move_to(
         let track = to.filter(|_| !lane.is_empty()).unwrap_or(track);
         place(p, track, lane, &mut losses);
     }
+    losses.within_reason()?;
     // Whoever drags blocks sees what they cover.
     losses.replaced = false;
     Ok(Done {
@@ -284,6 +308,10 @@ pub fn place(p: &mut Project, track: usize, new: Vec<Region>, losses: &mut Losse
     let mut row = Vec::with_capacity(regions.len() + new.len());
     let mut coming = VecDeque::from(new);
     for old in std::mem::take(regions) {
+        if losses.is_too_much() {
+            // It will be refused.
+            return;
+        }
         let mut rest = Some(old);
         while let Some(mut old) = rest.take() {
             while coming.front().is_some_and(|r| end(r) <= old.start) {
@@ -310,7 +338,14 @@ pub fn place(p: &mut Project, track: usize, new: Vec<Region>, losses: &mut Losse
                 continue;
             }
             losses.replaced = true;
+            let before = old.notes.len();
             let (left, right) = without(old, from, to, &mut ids);
+            let after = left
+                .iter()
+                .chain(&right)
+                .map(|r| r.notes.len())
+                .sum::<usize>();
+            losses.write(after.saturating_sub(before), 0);
             row.extend(left);
             rest = right;
         }
@@ -387,6 +422,7 @@ fn put_copies(p: &mut Project, group: Lanes, by: Tick) -> Result<Done, Refusal> 
         made.extend(copies.iter().map(|r| r.id));
         place(p, track, copies, &mut losses);
     }
+    losses.within_reason()?;
     if made.is_empty() {
         return Err(Refusal::Because(
             "This would end before the first bar.".into(),

@@ -150,6 +150,11 @@ pub fn cost(regions: &[impl Borrow<Region>]) -> Cost {
     all
 }
 
+/// How many notes a region comes to with all its repeats, muted or not.
+pub fn notes_written_out(region: &Region) -> u64 {
+    Bill::new(region, 0).notes()
+}
+
 /// What the repeats of one region come to.
 struct Bill {
     /// Repeats that play to the end.
