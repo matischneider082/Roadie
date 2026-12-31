@@ -169,6 +169,20 @@ export const PICTURES = {
       await app.tap('Edit');
     },
   },
+  sections: {
+    async show(app) {
+      await app.page.run(() => {
+        const wish = 'A full slow soul song in D minor with drums, bass, keys, strings and a lead';
+        window.studio.create(window.studio.understand(wish).brief);
+        window.studio.dispatch({ type: 'renameProject', name: 'Late evening' });
+      });
+      await app.wait(1500);
+      await app.tap('Arrange');
+      await app.tap('Chorus');
+      await app.tap('Copy');
+      await app.tap('Ending');
+    },
+  },
   mix: {
     async show(app) {
       await song(app);

@@ -22,6 +22,8 @@ On a keyboard, Ctrl + C, X, V and D copy, cut, paste and duplicate (Command on a
 
 ## Work with verse and chorus
 
+![The Arrange view of a song with sections. Their names stand in a row above the timeline. Ending is selected and lit on every track, and the button at the foot reads Paste at bar 49, with Chorus, moves the rest later below it](../../site/pictures/sections.webp)
+
 Songs from **Create** in the browser app already know where their verse and chorus are. Their names stand in a row above the timeline. In your own songs, move the playhead to the first bar of a section and tap **Section** (under **Add** on a phone), or press M. Then tap a name, or type your own.
 
 **Tap a name** to go there and to select everything in those bars on every track. You can now copy, duplicate or delete the whole section. Sections make room: whatever comes after a pasted chorus moves later, and deleting a verse closes the gap.
