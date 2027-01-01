@@ -4,6 +4,7 @@ import { useJam, useStudio, useView } from '../../core/react';
 import type { Category, GrooveInfo, Project } from '../../core/model';
 import { Button, Chooser, Icon, Row, Sheet, type Option } from '../controls';
 import { useStatus } from '../frame/useStatus';
+import { useListKeys } from '../play/useListKeys';
 import { CATEGORIES, CATEGORY_NAMES } from './CategoryIcon';
 import { drummerRow, songEnd, whatGoes } from './commands';
 import { useInstrument } from './useInstrument';
@@ -71,6 +72,7 @@ export function SoundSheet({ track, onClose, onAdded }: SoundSheetProps) {
     onClose();
   };
   const sounds = kind === 'mine' ? own : studio.catalog.patches.filter((patch) => patch.category === kind);
+  const { stop, keys } = useListKeys(sounds.map((sound) => sound.id), current?.patch.id ?? '');
   const footer = (
     <div className="sheet-answer">
       {!jam && <HearIt />}
@@ -99,10 +101,12 @@ export function SoundSheet({ track, onClose, onAdded }: SoundSheetProps) {
             value={kind}
             onChange={setKind}
           />
-          <div className="sound-list" ref={list}>
+          <div className="sound-list" ref={list} {...keys}>
             {sounds.map((patch) => (
               <Row
                 key={patch.id}
+                data-id={patch.id}
+                tabIndex={patch.id === stop ? 0 : -1}
                 className="choice"
                 aria-pressed={id === null ? undefined : current?.patch.id === patch.id}
                 current={id === null ? undefined : current?.patch.id === patch.id}

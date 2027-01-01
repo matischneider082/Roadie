@@ -28,6 +28,23 @@ describe('the shared chord and scale assistant', () => {
     expect(dorian.links.map((link) => lesson(link.target).title)).toEqual(['Dm', 'Em', 'F', 'G', 'Am', 'Bdim', 'C']);
     expect(lesson(lesson().links[0]!.target).title).toBe('Am');
   });
+
+  test('a chord comes for one hand on the keys as well, whatever the capo does', () => {
+    for (const inversion of [0, 1, 2]) for (const capo of [0, 3]) {
+      const { hand, tones } = lesson({ inversion }, capo);
+      expect(hand.map((key) => key % 12)).toEqual(tones.map((_, i) => tones[(i + inversion) % tones.length]!.pitch));
+      expect(hand.at(-1)! - hand[0]!).toBeLessThanOrEqual(12);
+    }
+  });
+
+  test('a chord to try says why in a few words, and in a sentence', () => {
+    const links = lesson().links;
+    expect(links).not.toHaveLength(0);
+    for (const { why, about } of links) {
+      expect(why.length).toBeLessThan(20);
+      expect(about).toMatch(/^[A-Z].{15,}\.$/);
+    }
+  });
 });
 
 describe('the marks of a lesson', () => {

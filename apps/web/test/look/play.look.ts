@@ -415,6 +415,53 @@ describe.skipIf(!browserPath)('Play', () => {
     expect(await page.evaluate(`Math.round(document.querySelector('.record-overlay').getBoundingClientRect().bottom - document.querySelector('.surface').getBoundingClientRect().top)`)).toBe(0);
   }, 60_000);
 
+  describe('while a phone waits for the first note', () => {
+    const wait = async (pane: string) => {
+      await page.evaluate(`document.querySelector('.mobile-nav [data-value=${pane}]').click()`);
+      await page.rest();
+      await page.evaluate(`import('/src/ui/frame/state.ts').then(({ recordMode, pressRecord }) => { recordMode.set('firstNote'); pressRecord(studio); })`);
+      await page.until(`document.querySelector('.record-overlay')`, 4000);
+      await page.rest();
+    };
+    const boxes = () => page.evaluate<Record<string, number[]>>(`(() => {
+      const box = (one) => (({ top, bottom }) => [top, bottom].map(Math.round))(one.getBoundingClientRect());
+      const cover = document.querySelector('.record-overlay');
+      return { view: box(document.querySelector('main.view')), cover: box(cover), words: box(cover.querySelector('.waiting')), cancel: box(cover.querySelector('button')) };
+    })()`);
+
+    it.each([[390, 844], [320, 640], [844, 390], [667, 375], [568, 320]] as [number, number][])('it covers none of the strings at %i × %i, where that note is played', async (...size) => {
+      await play(size);
+      await page.evaluate(`studio.dispatch({ type: 'renameTrack', track: studio.view.armed, name: 'Silver Screen Strings, warm' })`);
+      for (const withSong of [false, true]) {
+        if (withSong) await page.evaluate(`import('/src/ui/play/songs.ts').then(({ playableSongs, playPart }) => playPart(studio, playableSongs(studio.catalog).find(({ parts, groove }) => parts.length === 3 && groove), 0))`);
+        await wait('play');
+        const first = await page.evaluate<number>(`Promise.all([import('/src/ui/play/neckShape.ts'), import('/src/ui/controls/index.ts')]).then(([{ neckShape, stringY }, { lengthOf }]) => {
+          const canvas = document.querySelector('canvas.neck');
+          const { top, width, height } = canvas.getBoundingClientRect();
+          return top + stringY(neckShape(width, height, { nut: lengthOf(canvas, '--nut'), band: 26, below: lengthOf(canvas, '--numbers') }), 1);
+        })`);
+        const { view, cover, words, cancel } = await boxes();
+        // The letter of a string reaches half its height above it.
+        expect(cover![1], JSON.stringify({ withSong, cover, first })).toBeLessThan(first - 8);
+        expect(words![0]).toBeGreaterThan(view![0]!);
+        expect(Math.max(words![1]!, cancel![1]!)).toBeLessThanOrEqual(cover![1]!);
+        await page.press('Cancel');
+        await page.until(`studio.status.state === 'stopped'`);
+      }
+    }, 90_000);
+
+    it.each([[390, 844], [844, 390]] as [number, number][])('it covers the whole of a pedal without strings at %i × %i', async (...size) => {
+      await play(size);
+      for (const pane of ['sounds', 'sliders', 'board']) {
+        await wait(pane);
+        const { view, cover } = await boxes();
+        expect(cover, pane).toEqual(view);
+        await page.press('Cancel');
+        await page.until(`studio.status.state === 'stopped'`);
+      }
+    }, 90_000);
+  });
+
   it.each([LARGE, [1366, 640], [820, 1180]] as [number, number][])('has the strings of the first screen at %i × %i where they are played', async (...size) => {
     await play(size);
     const played = await page.evaluate<number[]>(`Promise.all([import('/src/ui/play/neckShape.ts'), import('/src/ui/controls/index.ts')]).then(([{ neckShape, stringY }, { lengthOf }]) => {
@@ -699,6 +746,31 @@ describe.skipIf(!browserPath)('Play', () => {
       expect((await live()).length).toBeGreaterThan(10);
       expect(await page.has('.pinned')).toBe(true);
       expect(await page.text(LINE)).not.toContain('You can look');
+    }, 60_000);
+
+    it.each<[number, number]>([LARGE, [820, 1180]])('lets a guest at %i × %i read the pedalboard of somebody else, and offers nothing that they cannot do', async (...size) => {
+      const host = new PretendHost();
+      page = await look.guest({ host, size });
+      await page.evaluate("import('/src/ui/selection.ts').then((it) => it.setSelection({ view: 'play' }))");
+      await page.evaluate("import('/src/ui/board/pedals.ts').then((it) => it.playShows.set('board'))");
+      await page.evaluate(`void studio.dispatch({ type: 'armTrack', track: ${host.host.track} })`);
+      await page.until('document.querySelector(".board-unit")');
+      await page.rest();
+      const live = () => page.evaluate<string[]>(`[...document.querySelectorAll('.board-units :is(button, [role=slider])')]
+        .filter((one) => !one.matches(':disabled') && one.ariaDisabled !== 'true').map((one) => one.ariaLabel || one.innerText)`);
+      expect(await live()).toEqual([]);
+      expect(await page.evaluate(`document.querySelectorAll('.board-units [role=slider][aria-valuenow]').length`)).toBeGreaterThan(10);
+      expect(await page.has('.board [inert]')).toBe(false);
+      // Nor do the keys of the footswitches ask the host for what is refused.
+      const asked = host.of('wish').length;
+      for (const key of ['1', '3', '6']) await page.key(key);
+      await page.rest();
+      expect(host.of('wish').length).toBe(asked);
+      await page.evaluate(`void studio.dispatch({ type: 'armTrack', track: ${host.me.track} })`);
+      await page.rest();
+      expect((await live()).length).toBeGreaterThan(15);
+      await page.key('3');
+      await expect.poll(() => host.of('wish').length).toBeGreaterThan(asked);
     }, 60_000);
   });
 

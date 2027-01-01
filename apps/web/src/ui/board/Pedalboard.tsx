@@ -13,6 +13,7 @@ import type { Patch, Track } from '../../core/model';
 import { Chooser, Footswitch, Icon, isKeyboardUser, Knob, MenuButton, type MenuItem } from '../controls';
 import { isCovered, isField, sheet, singleKeys } from '../frame/state';
 import { useIsPhone } from '../mobile/viewport';
+import { useIsFixed } from '../play/useIsFixed';
 import { useUsual } from '../play/useUsual';
 import { Beyond } from './Beyond';
 import './board.css';
@@ -34,8 +35,10 @@ export function Pedalboard({ track }: { track: Track }) {
   const turn = useTurn(track.id);
   const studio = useStudio();
   const isGuest = useJam() !== null;
+  const disabled = useIsFixed(track.id);
   const row = useRef<HTMLDivElement>(null);
   const press = (pedal: Pedal) => {
+    if (disabled) return;
     const one = PEDALS.find((other) => other.pedal === pedal)!;
     if (isEmptyPlace(sound, pedal)) return boardSays.set({ text: nothingThere(one), hasLamp: false });
     if (!isSilent(sound, pedal)) return studio.dispatch({ type: 'runRemote', command: one.command });
@@ -57,12 +60,14 @@ export function Pedalboard({ track }: { track: Track }) {
     usual: usual?.macros[MACRO[name]],
     onChange: (value: number) => turn.macro(MACRO[name], value),
     onEnd: turn.end,
+    disabled,
   });
   const part = <K extends 'dirt' | 'shape'>(at: K, key: keyof Patch[K] & string) => ({
     value: sound[at][key] as number,
     usual: usual?.[at][key] as number | undefined,
     onChange: (value: number) => turn.sound((now) => ({ ...now, [at]: { ...now[at], [key]: value } })),
     onEnd: turn.end,
+    disabled,
   });
   const band = (key: 'low' | 'mid' | 'high') => ({ ...part('shape', key), min: -1, max: 1, origin: 0, format: asBoost, off: bypass.amp });
   const canBeHeard = !isGuest && sound.layers[0]!.voice.type !== 'live';
@@ -74,105 +79,108 @@ export function Pedalboard({ track }: { track: Track }) {
         onWheel={({ currentTarget, deltaY }) => pushSideways(currentTarget, deltaY)}
         onFocus={showWhole}
       >
-        <Instrument sound={sound} usual={usual} turn={turn} tone={macro('tone')} sustain={macro('sustain')}>
-          {!canBeHeard ? (
-            <p className="board-unit-note">{isGuest ? 'Play a note to hear it.' : 'Your real guitar, in the desktop app only.'}</p>
+        {/* All its buttons at once, for a guest at the board of somebody else. The knobs are not buttons and hear of it one by one. */}
+        <fieldset className="board-all" disabled={disabled}>
+          <Instrument sound={sound} usual={usual} turn={turn} disabled={disabled} tone={macro('tone')} sustain={macro('sustain')}>
+            {!canBeHeard ? (
+              <p className="board-unit-note">{isGuest ? 'Play a note to hear it.' : 'Your real guitar, in the desktop app only.'}</p>
+            ) : (
+              !isPhone && <HearIt />
+            )}
+          </Instrument>
+          <Unit
+            name="Leveller"
+            head={<Choice name="Leveller" kinds={COMPS} kind={shape.comp} onChoose={(kind) => turn.step((now) => withMode(now, 'comp', kind))} />}
+            {...unit('leveler')}
+          >
+            <Knob name="Gate" label="Input gate" {...part('shape', 'gate')} format={(value) => value === 0 ? 'Off' : asGain(-80 + 60 * value)} />
+            <Knob name="Amount" label="Leveller amount" {...part('shape', 'squash')} off={bypass.leveler} />
+          </Unit>
+          {isEmptyPlace(sound, 'dirt') ? (
+            <EmptyPlace name="Dirt" pedal="dirt" kinds={DIRTS} onChoose={(kind) => turn.step((now) => withDirt(now, kind))} />
           ) : (
-            !isPhone && <HearIt />
+            <Unit
+              name="Dirt"
+              head={<Choice name="Dirt" kinds={DIRTS} kind={dirt.kind} onChoose={(kind) => turn.step((now) => withDirt(now, kind))} />}
+              {...unit('dirt')}
+            >
+              <Knob name="Amount" label="Dirt amount" {...part('dirt', 'amount')} off={bypass.dirt} />
+              <Knob name="Tone" label="Dirt tone" {...part('dirt', 'tone')} off={bypass.dirt} />
+            </Unit>
           )}
-        </Instrument>
-        <Unit
-          name="Leveller"
-          head={<Choice name="Leveller" kinds={COMPS} kind={shape.comp} onChoose={(kind) => turn.step((now) => withMode(now, 'comp', kind))} />}
-          {...unit('leveler')}
-        >
-          <Knob name="Gate" label="Input gate" {...part('shape', 'gate')} format={(value) => value === 0 ? 'Off' : asGain(-80 + 60 * value)} />
-          <Knob name="Amount" label="Leveller amount" {...part('shape', 'squash')} off={bypass.leveler} />
-        </Unit>
-        {isEmptyPlace(sound, 'dirt') ? (
-          <EmptyPlace name="Dirt" pedal="dirt" kinds={DIRTS} onChoose={(kind) => turn.step((now) => withDirt(now, kind))} />
-        ) : (
           <Unit
-            name="Dirt"
-            head={<Choice name="Dirt" kinds={DIRTS} kind={dirt.kind} onChoose={(kind) => turn.step((now) => withDirt(now, kind))} />}
-            {...unit('dirt')}
-          >
-            <Knob name="Amount" label="Dirt amount" {...part('dirt', 'amount')} off={bypass.dirt} />
-            <Knob name="Tone" label="Dirt tone" {...part('dirt', 'tone')} off={bypass.dirt} />
-          </Unit>
-        )}
-        <Unit
-          name="Amp"
-          head={
-            <div className="board-amp-header">
-              <Choice
-                name="Amp"
-                kinds={AMPS}
-                kind={shape.amp}
-                shown={shape.amp === 'none' ? 'Add an amp' : undefined}
-                onChoose={(kind) => turn.step((now) => withAmp(now, kind))}
-              />
-              {isModelled(shape.amp) && (
+            name="Amp"
+            head={
+              <div className="board-amp-header">
                 <Choice
-                  name="Mod"
-                  label="Amp modification"
-                  kinds={AMP_MODS}
-                  kind={shape.ampMod}
-                  onChoose={(kind) => turn.step((now) => withMode(now, 'ampMod', kind))}
+                  name="Amp"
+                  kinds={AMPS}
+                  kind={shape.amp}
+                  shown={shape.amp === 'none' ? 'Add an amp' : undefined}
+                  onChoose={(kind) => turn.step((now) => withAmp(now, kind))}
                 />
-              )}
-              <RigStory shape={shape} />
-            </div>
-          }
-          picture={<Valves heat={heat(macros[MACRO.drive]!, !bypass.amp)} isEmpty={shape.amp === 'none'} />}
-          behind={
-            <div className="board-amp-rig">
-              <Choice name="Cab" label="Cabinet" kinds={CABS} kind={shape.cab} onChoose={(kind) => turn.step((now) => withCab(now, kind))} />
-              <Choice
-                name="Mic"
-                label="Microphone"
-                kinds={MICS}
-                kind={shape.mic}
-                shown={micIsIdle(shape) ?? undefined}
-                isIdle={micIsIdle(shape) !== null}
-                onChoose={(kind) => turn.step((now) => withMic(now, kind))}
-              />
-            </div>
-          }
-          {...unit('amp')}
-        >
-          <Knob name="Gain" {...macro('drive')} off={bypass.amp} />
-          <Knob name="Bass" {...band('low')} />
-          <Knob name="Middle" {...band('mid')} />
-          <Knob name="Treble" {...band('high')} />
-        </Unit>
-        {isEmptyPlace(sound, 'motion') ? (
-          <EmptyPlace name="Motion" pedal="motion" kinds={MOTIONS} onChoose={(kind) => turn.step((now) => withMotion(now, kind))} />
-        ) : (
-          <Unit
-            name="Motion"
-            head={<Choice name="Motion" kinds={MOTIONS} kind={sound.motion} onChoose={(kind) => turn.step((now) => withMotion(now, kind))} />}
-            {...unit('motion')}
+                {isModelled(shape.amp) && (
+                  <Choice
+                    name="Mod"
+                    label="Amp modification"
+                    kinds={AMP_MODS}
+                    kind={shape.ampMod}
+                    onChoose={(kind) => turn.step((now) => withMode(now, 'ampMod', kind))}
+                  />
+                )}
+                <RigStory shape={shape} />
+              </div>
+            }
+            picture={<Valves heat={heat(macros[MACRO.drive]!, !bypass.amp)} isEmpty={shape.amp === 'none'} />}
+            behind={
+              <div className="board-amp-rig">
+                <Choice name="Cab" label="Cabinet" kinds={CABS} kind={shape.cab} onChoose={(kind) => turn.step((now) => withCab(now, kind))} />
+                <Choice
+                  name="Mic"
+                  label="Microphone"
+                  kinds={MICS}
+                  kind={shape.mic}
+                  shown={micIsIdle(shape) ?? undefined}
+                  isIdle={micIsIdle(shape) !== null}
+                  onChoose={(kind) => turn.step((now) => withMic(now, kind))}
+                />
+              </div>
+            }
+            {...unit('amp')}
           >
-            <Knob name="Amount" label="Motion amount" {...macro('motion')} off={bypass.motion} />
+            <Knob name="Gain" {...macro('drive')} off={bypass.amp} />
+            <Knob name="Bass" {...band('low')} />
+            <Knob name="Middle" {...band('mid')} />
+            <Knob name="Treble" {...band('high')} />
           </Unit>
-        )}
-        <Unit
-          name="Echo"
-          head={<Choice name="Echo" kinds={ECHOES} kind={shape.echoKind} onChoose={(kind) => turn.step((now) => withMode(now, 'echoKind', kind))} />}
-          {...unit('echo')}
-        >
-          <Knob name="Amount" label="Echo amount" {...macro('echo')} off={bypass.echo} />
-        </Unit>
-        <Unit
-          name="Space"
-          head={<Choice name="Space" kinds={SPACES} kind={shape.spaceKind} onChoose={(kind) => turn.step((now) => withMode(now, 'spaceKind', kind))} />}
-          {...unit('space')}
-        >
-          <Knob name="Reverb" {...macro('space')} off={bypass.space} />
-          <Knob name="Room" {...part('shape', 'room')} off={bypass.space} />
-        </Unit>
-        <Route isBefore={shape.preEcho} onChange={() => turn.step(withRoute)} />
+          {isEmptyPlace(sound, 'motion') ? (
+            <EmptyPlace name="Motion" pedal="motion" kinds={MOTIONS} onChoose={(kind) => turn.step((now) => withMotion(now, kind))} />
+          ) : (
+            <Unit
+              name="Motion"
+              head={<Choice name="Motion" kinds={MOTIONS} kind={sound.motion} onChoose={(kind) => turn.step((now) => withMotion(now, kind))} />}
+              {...unit('motion')}
+            >
+              <Knob name="Amount" label="Motion amount" {...macro('motion')} off={bypass.motion} />
+            </Unit>
+          )}
+          <Unit
+            name="Echo"
+            head={<Choice name="Echo" kinds={ECHOES} kind={shape.echoKind} onChoose={(kind) => turn.step((now) => withMode(now, 'echoKind', kind))} />}
+            {...unit('echo')}
+          >
+            <Knob name="Amount" label="Echo amount" {...macro('echo')} off={bypass.echo} />
+          </Unit>
+          <Unit
+            name="Space"
+            head={<Choice name="Space" kinds={SPACES} kind={shape.spaceKind} onChoose={(kind) => turn.step((now) => withMode(now, 'spaceKind', kind))} />}
+            {...unit('space')}
+          >
+            <Knob name="Reverb" {...macro('space')} off={bypass.space} />
+            <Knob name="Room" {...part('shape', 'room')} off={bypass.space} />
+          </Unit>
+          <Route isBefore={shape.preEcho} onChange={() => turn.step(withRoute)} />
+        </fieldset>
       </div>
       {isPhone ? canBeHeard && <HearIt /> : <Beyond row={row} />}
     </div>
@@ -279,12 +287,13 @@ function EmptyPlace<T extends string>({ name, pedal, kinds, onChoose }: EmptyPla
   );
 }
 
-type MacroKnob = { value: number; usual: number | undefined; onChange: (value: number) => void; onEnd: () => void };
+type MacroKnob = { value: number; usual: number | undefined; disabled: boolean; onChange: (value: number) => void; onEnd: () => void };
 
 interface InstrumentProps {
   sound: Patch;
   usual: Patch | null;
   turn: Turn;
+  disabled: boolean;
   tone: MacroKnob;
   sustain: MacroKnob;
   /** Nothing to switch off, so the place of the footswitch lets it be heard. */
@@ -296,7 +305,7 @@ const ONE_LINE = 15;
 const SMALL_LINE = 21;
 
 /** What makes the sound. */
-function Instrument({ sound, usual, turn, tone, sustain, children }: InstrumentProps) {
+function Instrument({ sound, usual, turn, disabled, tone, sustain, children }: InstrumentProps) {
   const { catalog, instruments } = useStudio();
   const [{ voice }, second] = sound.layers as [Patch['layers'][0], Patch['layers'][0]?];
   const isDrums = voice.type === 'drums' || sound.category === 'drums';
@@ -321,6 +330,7 @@ function Instrument({ sound, usual, turn, tone, sustain, children }: InstrumentP
     usual: usualVoice?.type === 'live' ? usualVoice[key] : undefined,
     onChange: (value: number) => turn.sound((now) => withLive(now, key, value)),
     onEnd: turn.end,
+    disabled,
   });
   const name = current?.name ?? 'Your guitar';
   return (

@@ -47,8 +47,9 @@ import { Listening } from './jam/Listening';
 import { Pocket } from './jam/Pocket';
 import './mobile/mobile.css';
 import { MobileMoreSheet } from './mobile/MobileMoreSheet';
+import { paneOf } from './mobile/panes';
 import { PhoneShell } from './mobile/PhoneShell';
-import { mobileMoreOpen } from './mobile/state';
+import { mobileMoreOpen, phonePart } from './mobile/state';
 import { useIsPhone } from './mobile/viewport';
 import { arrange, askRoadie, controller, create, guitarShowroom, mix, playSong, tuner } from './parts';
 import { PlayView } from './play/PlayView';
@@ -85,6 +86,7 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   const moreOpen = mobileMoreOpen.use();
   const shows = playShows.use();
   const isPhone = useIsPhone();
+  const part = phonePart.use();
   /** Create has a frame of its own: ways to go at the left, the song along the bottom. Phones keep theirs. */
   const hasOwnFrame = view === 'create' && !isPhone;
   const close = () => sheet.set(null);
@@ -161,7 +163,7 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
           {(Panel) => <Panel />}
         </Fetched>
       )}
-      <RecordOverlay overNeck={view === 'play'} />
+      <RecordOverlay overNeck={isPhone ? paneOf(tuning, chosen, shows, part) === 'play' : view === 'play'} />
     </main>
   );
   return (

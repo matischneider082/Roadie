@@ -44,6 +44,21 @@
   scroll-padding-inline: 112px;
   scrollbar-width: none;
 }
+.board-all {
+  display: contents;
+}
+/* A guest at the board of somebody else reads it. What stands there is not greyed, only what would open or move is. */
+.board-all:disabled {
+  .board-unit-kind {
+    color: var(--choice);
+  }
+  .caret {
+    visibility: hidden;
+  }
+  .footswitch {
+    cursor: default;
+  }
+}
 .board-unit,
 .board-empty-place {
   position: relative;

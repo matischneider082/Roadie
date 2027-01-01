@@ -111,6 +111,28 @@
   left: calc(100% + 4px);
 }
 
+/* While recording waits for the first note, which is played on the pedal with the strings: the cover ends above them. */
+.app[data-phone] .record-overlay[data-over-neck] {
+  display: grid;
+  bottom: auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  column-gap: 16px;
+  min-height: 122px;
+  padding-block: 10px;
+}
+.app[data-phone] .record-overlay[data-over-neck] .waiting {
+  margin-bottom: 4px;
+  font: var(--type-title);
+  letter-spacing: normal;
+  text-wrap: balance;
+}
+.app[data-phone] .record-overlay[data-over-neck] .button {
+  grid-area: 1 / 2 / 3;
+  align-self: center;
+  margin: 0;
+}
+
 /* ---------------------------------------------------------------- their names, which move with the finger */
 /* Bottom destination strip with optional edge step chevrons so off-screen views stay discoverable. */
 .mobile-nav-bar {
@@ -414,6 +436,9 @@
     grid-area: pedal;
     padding-right: 8px;
     padding-bottom: calc(8px + var(--safe-bottom));
+  }
+  .app[data-phone] .record-overlay[data-over-neck] {
+    min-height: 96px;
   }
   .pedal-foot {
     grid-area: foot;

@@ -221,6 +221,26 @@ describe.skipIf(!browserPath)('Arrange', { timeout: 120_000 }, () => {
     expect(await names()).toEqual(before);
   });
 
+  it('takes the keyboard from sound to sound with the arrow keys, and past all of them with one Tab', async () => {
+    await start(DESKTOP);
+    await add('Track');
+    const names = await page.evaluate<string[]>(`[...document.querySelectorAll('.sheet .choice b')].map((one) => one.innerText)`);
+    expect(names.length).toBeGreaterThan(5);
+    const here = () => page.evaluate<string>(`document.activeElement.querySelector('b')?.innerText ?? document.activeElement.innerText`);
+    await page.evaluate(`document.querySelector('.sound-kinds [aria-checked=true]').focus()`);
+    await page.key('Tab');
+    expect(await here()).toBe(names[0]);
+    await page.key('End');
+    expect(await here()).toBe(names.at(-1));
+    await page.key('Home');
+    await page.key('ArrowRight');
+    expect(await here()).toBe(names[1]);
+    await page.key('Enter');
+    await page.until(`tracks().at(-1).patch.name === ${JSON.stringify(names[1])}`);
+    await page.key('Tab');
+    expect(await here()).toBe('Hear it');
+  });
+
   // On a phone guests have a page of their own, without Arrange.
   it.each<[string, Size]>([['desktop', DESKTOP], ['phone', PHONE]])('says why a full song gets no other track, on a %s', async (_, size) => {
     await start(size);
