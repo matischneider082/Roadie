@@ -7,7 +7,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { PretendHost, SECRET } from '../jam-host';
-import { browserPath, Look, type Page } from './browser';
+import { browserPath, Look, quoted, type Page } from './browser';
 
 const LARGE = [1536, 864] as [number, number];
 const SMALL = [1180, 720] as [number, number];
@@ -1731,7 +1731,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       const isWide = size === SMALL;
       const focus = () => page.evaluate<string>(`(() => { const e = document.activeElement; return e === document.body ? 'lost' : e.ariaLabel ?? e.innerText.trim(); })()`);
       const press = async (words: string, where = '.arrange-bar') => {
-        await page.evaluate(`[...document.querySelectorAll('${where} button')].find((e) => isThere(e) && [e.ariaLabel, e.querySelector('b')?.innerText, e.innerText.trim()].includes(${JSON.stringify(words)})).focus()`);
+        await page.evaluate(`[...document.querySelectorAll('${where} button')].find((e) => isThere(e) && [e.ariaLabel, e.querySelector('b')?.innerText, e.innerText.trim()].includes(${quoted(words)})).focus()`);
         await page.key('Enter');
       };
       await page.key('Tab');

@@ -4,7 +4,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { PretendHost } from '../jam-host';
-import { browserPath, Look, type Page } from './browser';
+import { browserPath, Look, quoted, type Page } from './browser';
 
 type Size = [width: number, height: number];
 const DESKTOP: Size = [1536, 864];
@@ -87,7 +87,7 @@ describe.skipIf(!browserPath)('Arrange', { timeout: 120_000 }, () => {
   /** An entry of the menu that is open, by its first line. */
   const pick = (label: string) =>
     page
-      .evaluate(`[...document.querySelectorAll('.menu .row')].find((e) => e.querySelector('b').innerText === ${JSON.stringify(label)})?.setAttribute('data-pick', '')`)
+      .evaluate(`[...document.querySelectorAll('.menu .row')].find((e) => e.querySelector('b').innerText === ${quoted(label)})?.setAttribute('data-pick', '')`)
       .then(() => page.tap('[data-pick]'));
   /** The words at the foot, which in a narrow view stand behind Add. */
   const add = async (what: 'Track' | 'Drummer') => {
@@ -427,7 +427,7 @@ describe.skipIf(!browserPath)('Arrange', { timeout: 120_000 }, () => {
     it('keeps the focus through names, panels and sheets', async () => {
       await start(DESKTOP);
       await page.key('Tab');
-      const reach = (label: string) => page.evaluate(`[...document.querySelectorAll('button')].find((e) => isSeen(e) && named(e) === ${JSON.stringify(label)}).focus()`);
+      const reach = (label: string) => page.evaluate(`[...document.querySelectorAll('button')].find((e) => isSeen(e) && named(e) === ${quoted(label)}).focus()`);
       const down = async (label: string) => {
         for (let i = 0; i < 12 && !(await focus()).startsWith(label); i++) await page.key('ArrowDown');
         await page.key('Enter');
@@ -608,7 +608,7 @@ describe.skipIf(!browserPath)('Arrange', { timeout: 120_000 }, () => {
       page
         .evaluate(`{
           document.querySelectorAll('[data-finger]').forEach((e) => e.removeAttribute('data-finger'));
-          [...document.querySelectorAll('${selector}')].find((e) => isSeen(e) && (e.ariaLabel === ${JSON.stringify(words)} || e.innerText.trim().split('\\n')[0] === ${JSON.stringify(words)}))?.setAttribute('data-finger', '');
+          [...document.querySelectorAll('${selector}')].find((e) => isSeen(e) && (e.ariaLabel === ${quoted(words)} || e.innerText.trim().split('\\n')[0] === ${quoted(words)}))?.setAttribute('data-finger', '');
         }`)
         .then(() => touch('[data-finger]'));
 

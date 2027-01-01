@@ -725,7 +725,7 @@ function textsOf(...places) {
     const text = code.split(/#\[cfg\(test\)\]\s*(?:pub )?mod \w+ \{/)[0].replace(/\\\n\s*/g, '').replaceAll('&amp;', '&').replace(/\{' '\}/g, ' ');
     // From every quotation mark to the next of its kind: which of them opens does not matter, and a text may hold the other kinds.
     const quoted = [...text.split('\n').flatMap((line) => [/(?<!\\)"/, /(?<!\\)'/].map((mark) => line.split(mark))), text.split(/(?<!\\)`/)].flatMap((parts) => parts.slice(1, -1));
-    const between = file.endsWith('.rs') ? [] : [text, text.replace(/<\/?(?:span|b|i|em|strong)\b[^>]*>/g, '')]
+    const between = file.endsWith('.rs') ? [] : [text, text.split(/<\/?(?:span|b|i|em|strong)\b[^>]*>/).join('')]
       .flatMap((code) => [...code.matchAll(/>([^<>]+)(?=<)/g), ...code.matchAll(/[>}]([^<>{}]+)(?=[<{])/g)].map((m) => m[1]));
     for (const one of [...quoted, ...between]) found.add(one.replace(/\s+/g, ' ').trim());
   }

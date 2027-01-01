@@ -4,7 +4,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { PretendHost } from '../jam-host';
-import { browserPath, Look, type Page } from './browser';
+import { browserPath, Look, quoted, type Page } from './browser';
 
 describe.skipIf(!browserPath)('the keys of somebody who works without a pointer', { timeout: 60_000 }, () => {
   let look: Look;
@@ -299,7 +299,7 @@ describe.skipIf(!browserPath)('the keys of somebody who works without a pointer'
     const digits = () => page.evaluate<string[]>(`[...document.querySelectorAll('.board .footswitch')].map((one) => one.innerText.trim())`);
     const names = () => page.evaluate<string[]>(`[...document.querySelectorAll('.board .footswitch')].map((one) => one.ariaLabel)`);
     const set = async (store: 'typing' | 'singleKeys', value: boolean | 'on' | 'off') => {
-      await page.evaluate(`import('/src/ui/frame/state.ts').then((it) => it.${store}.set(${JSON.stringify(value)}))`);
+      await page.evaluate(`import('/src/ui/frame/state.ts').then((it) => it.${store}.set(${quoted(value)}))`);
       await page.rest();
     };
     const [before, all] = [await pedals(), await digits()];

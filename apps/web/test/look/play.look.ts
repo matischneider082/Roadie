@@ -6,7 +6,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { PretendHost } from '../jam-host';
-import { browserPath, Look, type Page } from './browser';
+import { browserPath, Look, quoted, type Page } from './browser';
 
 const PHONE: [number, number] = [390, 844];
 const LARGE: [number, number] = [1536, 864];
@@ -38,7 +38,7 @@ describe.skipIf(!browserPath)('Play', () => {
     await pedal('sounds');
   };
   const put = async (file: string, store: string, value: unknown) => {
-    await page.evaluate(`import('/src/ui/${file}.ts').then((it) => void it.${store}.set(${JSON.stringify(value)}))`);
+    await page.evaluate(`import('/src/ui/${file}.ts').then((it) => void it.${store}.set(${quoted(value)}))`);
     await page.rest();
   };
   const pedal = (part: 'sounds' | 'play' | 'sliders') => put('mobile/state', 'phonePart', part);
@@ -519,12 +519,14 @@ describe.skipIf(!browserPath)('Play', () => {
       await page.until(`document.querySelector('${LINE} .button')`, 8000);
     }, 60_000);
 
-    it.each([['does not have', play, 'Roadie does not have the % recording here.'], ['could not fetch', playCutOff, 'The % recording did not arrive. You hear a stand-in.']] as const)(
-      'names the recording that Roadie %s, and marks its sounds in the list without making their rows higher', async (_, begin, words) => {
+    it.each([
+      ['does not have', play, (name: string) => `Roadie does not have the ${name} recording here.`],
+      ['could not fetch', playCutOff, (name: string) => `The ${name} recording did not arrive. You hear a stand-in.`],
+    ] as const)('names the recording that Roadie %s, and marks its sounds in the list without making their rows higher', async (_, begin, words) => {
       await begin(LARGE);
       await page.until(`document.querySelector('${LINE}')?.innerText.includes('stand-in')`, 8000);
       const name = await page.evaluate<string>(`studio.catalog.instruments.find(({ id }) => id === ${NOW}.layers.map(({ voice }) => voice.instrument).find(Boolean)).name`);
-      expect(await page.evaluate(`(({ title, innerText }) => title + innerText)(document.querySelector('${LINE}'))`)).toContain(words.replace('%', name));
+      expect(await page.evaluate(`(({ title, innerText }) => title + innerText)(document.querySelector('${LINE}'))`)).toContain(words(name));
       expect(await page.text('.sound-tile[aria-pressed="true"] small')).toBe('Stand-in');
       const heights = await page.evaluate<number[]>(`[...new Set([...document.querySelectorAll('.sound-tile')].map((one) => one.offsetHeight))]`);
       // As high as a name in two lines, and no higher.
@@ -950,7 +952,7 @@ describe.skipIf(!browserPath)('Play', () => {
       await page.tap('[aria-label="Played lately"] .sound-tile');
       const armed = await page.evaluate<number>('studio.view.armed');
       const from = async (button: string, key: string) => {
-        await page.evaluate(`void [...document.querySelectorAll('.mine button')].find((one) => (one.ariaLabel || one.innerText.trim()) === ${JSON.stringify(button)}).focus()`);
+        await page.evaluate(`void [...document.querySelectorAll('.mine button')].find((one) => (one.ariaLabel || one.innerText.trim()) === ${quoted(button)}).focus()`);
         await page.key(key);
         return page.evaluate<string>(`document.activeElement.querySelector('b')?.innerText ?? document.activeElement.innerText.trim()`);
       };
