@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Note, Quantize, Region } from '../src/core/model';
 import { StudioProvider, useView } from '../src/core/react';
-import { ActionBar, MidiRhythmBar, TidyPanel } from '../src/ui/arrange/ActionBar';
+import { ActionBar, MidiRhythmBar, TidyPanel, TransposePanel } from '../src/ui/arrange/ActionBar';
 import { buildMidiRhythmApply, clampGrid, clampUnit, DEFAULT_MIDI_ROLL, midiRhythmState } from '../src/ui/arrange/rhythm';
 import { TestRig } from './support/core';
 import { installDomShim, makeRigStudio, ShimElement, ShimEvent } from './support/dom';
@@ -300,6 +300,52 @@ describe('ActionBar and TidyPanel React lifecycle regressions', () => {
     const track = project.tracks[0]!;
     return createElement(TidyPanel, { trackId: track.id, region: track.regions[index]!, onDone });
   }
+
+  describe('Transpose', () => {
+    /** Open for the first region, which was four semitones up already. */
+    const open = async () => {
+      restoreDom = installDomShim();
+      const { rig, studio } = setupTwoRegions();
+      const region = () => rig.session.view.project.tracks[0]!.regions[0]!;
+      rig.dispatch({ type: 'transposeRegion', region: region().id, semitones: 4 });
+      rig.dispatch({ type: 'loadProject', json: rig.session.projectJson() });
+      const onDone = vi.fn();
+      function LiveTransposePanel() {
+        const now = useView((view) => view.project.tracks[0]!.regions[0]!);
+        return createElement(TransposePanel, { region: now, onDone });
+      }
+      const container = document.createElement('div') as unknown as ShimElement;
+      document.body.appendChild(container as unknown as Node);
+      root = createRoot(container as unknown as Element);
+      await act(async () => root!.render(createElement(StudioProvider, { studio, children: createElement(LiveTransposePanel) })));
+      const press = (label: string) => act(async () => buttonWithText(container, label)!.click());
+      const escape = () =>
+        act(async () => void document.body.dispatchEvent(new ShimEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }) as unknown as Event));
+      return { rig, press, escape, onDone, transpose: () => region().transpose };
+    };
+
+    it.each(['Cancel', 'Escape'])('goes back to where the block was with %s, and then there is nothing to undo', async (way) => {
+      const { rig, press, escape, onDone, transpose } = await open();
+      await press('Octave up');
+      await press('Octave up');
+      expect(transpose()).toBe(28);
+      await (way === 'Escape' ? escape() : press(way));
+      expect(transpose()).toBe(4);
+      expect(onDone).toHaveBeenCalledTimes(1);
+      expect(rig.session.view.canUndo).toBe(false);
+    });
+    it('is one step to undo after Done', async () => {
+      const { rig, press, onDone, transpose } = await open();
+      await press('Octave down');
+      await press('Octave down');
+      await press('Done');
+      expect(onDone).toHaveBeenCalledTimes(1);
+      expect(transpose()).toBe(-20);
+      rig.dispatch({ type: 'undo' });
+      expect(transpose()).toBe(4);
+      expect(rig.session.view.canUndo).toBe(false);
+    });
+  });
 
   it('reverts uncommitted preview on Region A when switching directly to Region B', async () => {
     restoreDom = installDomShim();

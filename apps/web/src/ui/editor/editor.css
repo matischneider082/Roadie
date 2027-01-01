@@ -59,19 +59,20 @@
 }
 .editor-title {
   align-self: stretch;
-  margin: 0 0 6px;
-  padding-top: 18px;
+  margin: 0 0 4px;
+  padding-top: 14px;
   touch-action: var(--fingers-play);
   cursor: ns-resize;
 }
-.editor-title b,
+.editor-title h2,
 .editor-title small {
   display: block;
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.editor-title b {
+.editor-title h2 {
   font: var(--type-heading);
 }
 .editor-title small {
@@ -79,9 +80,107 @@
   color: var(--quiet);
   font: var(--type-second);
 }
+/* The dash stands at the edge and the cross 48 px beside it, as above the tracks. */
+.editor-zoom {
+  display: flex;
+  margin-left: max(-18px, calc(-1 * var(--edge)));
+}
 /* Beside the lane it opens. Its lamp hangs in the margin. */
 .button.editor-loudness {
-  margin: auto 0 16px calc(-1 * var(--pad) - 16px);
+  margin: auto 0 12px calc(-1 * var(--pad) - 16px);
+}
+@media (max-width: 1179px), (max-height: 559px) {
+  /* There is no margin for it. */
+  .button.editor-loudness {
+    margin-left: calc(-1 * var(--pad));
+  }
+}
+@media (max-width: 799px), (max-height: 559px) {
+  /* As wide as Draw and Select, and what is longer takes two lines. Nothing below moves when a note has more to say. */
+  .editor {
+    --left: 124px;
+  }
+  .editor-title small {
+    display: -webkit-box;
+    height: 36px;
+    font: 400 15px/18px var(--read);
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .grid-button {
+    max-width: calc(100% + var(--pad));
+    line-height: 1.1;
+    text-align: left;
+    white-space: normal;
+  }
+}
+/* On an upright phone all of this stands above the notes, and they have the whole width. */
+@media (min-height: 560px) {
+  :where(.arrange[data-room~='narrow']) {
+    .editor-main {
+      flex-direction: column;
+    }
+    .editor-side {
+      flex-flow: row wrap;
+      align-items: center;
+      width: auto;
+      padding-top: 4px;
+      padding-right: var(--margin);
+    }
+    /* So wide that only Loudness has room beside it. */
+    .editor-title {
+      display: flex;
+      flex: 1 1 calc(100% - 128px);
+      gap: 8px;
+      align-items: baseline;
+      min-width: 0;
+      height: 48px;
+      margin: 0;
+      padding-top: 12px;
+    }
+    .editor-title small {
+      display: block;
+      flex: none;
+      max-width: 75%;
+      height: auto;
+      margin: 0;
+      white-space: nowrap;
+    }
+    .button.editor-loudness {
+      order: 1;
+      margin: 0 calc(-1 * var(--pad)) 0 0;
+    }
+    .editor-side > .chooser,
+    .grid-button,
+    .editor-zoom {
+      order: 2;
+    }
+    .editor-zoom {
+      margin-left: 0;
+    }
+    /* Where the touch area of Select ends. */
+    .button.grid-button {
+      margin-left: 14px;
+      white-space: nowrap;
+    }
+  }
+}
+/* On a phone on its side a panel at the foot needs the height of the tools, which have nothing to do meanwhile. */
+@media (max-height: 559px) {
+  .editor:has(.panel-bar) .editor-side > :not(.editor-title) {
+    display: none;
+  }
+}
+/* So low that there is no height for the second line of the name. */
+@media (max-height: 359px) {
+  .editor-title {
+    margin: 0;
+    padding-top: 6px;
+  }
+  .editor-title small {
+    display: none;
+  }
 }
 
 /* ---------------------------------------------------------------- the notes */
@@ -95,6 +194,10 @@
 .editor-notes canvas {
   position: absolute;
   inset: 0 auto auto 0;
+}
+/* Its ring would lie outside, where nothing of it is seen. */
+:root[data-keyboard] .editor-notes:focus-visible {
+  outline-offset: -2px;
 }
 .editor-notes .playhead {
   top: 4px;

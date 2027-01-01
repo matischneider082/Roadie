@@ -2,6 +2,7 @@
 import type { Cycle, RecordingPreview, Region, TimeSig, Track } from '../../core/model';
 import { fromPalette, mix, palette, READ, RECORDED, STRING_COLORS } from '../controls/palette';
 import { gridLines, xOf, type TimeAxis } from './axis';
+import type { Landing } from './commands';
 import { crisp, drawBubble, drawMarquee, fitText, labelFont, type Marquee } from './canvas';
 import { eachHeard, keyRange, keyRanks } from './heard';
 import { drawLabel, MAX_CARD_PX, RegionCards } from './sprites';
@@ -35,6 +36,9 @@ const CORNER = 3;
 const shade = fromPalette(() => ({
   /** What a loop repeats is a little further back than what was played. */
   repeat: mix(palette.body, palette.ground, 0.45),
+  /** And what belongs to somebody else is behind one's own. */
+  other: mix(palette.body, palette.ground, 0.55),
+  otherRepeat: mix(palette.body, palette.ground, 0.75),
 }));
 
 export interface Scene {
@@ -47,6 +51,10 @@ export interface Scene {
   tracks: readonly Track[];
   sig: TimeSig;
   cycle: Cycle;
+  /** Without the signs at its ends, by which it is taken, for a guest who may not change it. */
+  cycleHasEnds: boolean;
+  /** The tracks that a guest may not change, beside one that they may. */
+  others: ReadonlySet<number>;
   armed: number | null;
   selected: ReadonlySet<number>;
   /** The section that is selected: its bars are lit on every track. */
@@ -71,6 +79,7 @@ export interface Lifted {
   drums: boolean;
   x: number;
   y: number;
+  lands: Landing;
 }
 
 export interface Carried {
@@ -124,11 +133,12 @@ export function drawTimeline(ctx: CanvasRenderingContext2D, scene: Scene): Drawn
     if (top > height || top + rowH < TOP_H) return;
     const drums = track.patch.category === 'drums';
     const silent = track.mix.mute || (anySolo && !track.mix.solo);
+    const other = scene.others.has(track.id);
     for (const region of track.regions) {
       if (xOf(axis, region.start) > width || xOf(axis, region.start + region.len) < 0) continue;
       if (away.has(region.id)) drawSlot(ctx, scene, region, top);
       else {
-        const name = drawRegion(ctx, scene, region, xOf(axis, region.start), top, { drums, silent, selected: scene.selected.has(region.id) });
+        const name = drawRegion(ctx, scene, region, xOf(axis, region.start), top, { drums, silent, other, selected: scene.selected.has(region.id) });
         if (name && name.bottom > TOP_H) names.push({ ...name, top: Math.max(TOP_H, name.top) });
       }
     }
@@ -141,11 +151,12 @@ export function drawTimeline(ctx: CanvasRenderingContext2D, scene: Scene): Drawn
     drawLane(tracks[carried], carried);
   }
   if (scene.section) drawSection(ctx, scene, scene.section);
+  for (const { lands } of scene.lifted) drawLanding(ctx, scene, lands, laneTop(lands.row, scrollY, rowH));
   ctx.globalAlpha = 0.9;
   for (const { region, drums, x, y } of scene.lifted) {
     // One under a finger stays in sight; of several, those above scroll away with their tracks.
     const top = scene.lifted.length === 1 ? Math.max(TOP_H - padOf(rowH), y) : y;
-    drawRegion(ctx, scene, region, x, top, { drums, silent: false, selected: true });
+    drawRegion(ctx, scene, region, x, top, { drums, silent: false, other: false, selected: true });
   }
   ctx.globalAlpha = 1;
   if (scene.box) drawMarquee(ctx, scene.box);
@@ -188,7 +199,7 @@ function drawRegion(
   region: Region,
   x: number,
   laneY: number,
-  { drums, silent, selected }: { drums: boolean; silent: boolean; selected: boolean },
+  { drums, silent, other, selected }: { drums: boolean; silent: boolean; other: boolean; selected: boolean },
 ): Patch | null {
   const { axis, width, rowH } = scene;
   const { zoom } = axis;
@@ -201,7 +212,8 @@ function drawRegion(
   const before = ctx.globalAlpha;
   ctx.globalAlpha = before * (silent || region.muted ? 0.38 : 1);
 
-  drawBody(ctx, scene, region, left, y, w, h, selected);
+  const [body, repeat] = selected ? [palette.touch, palette.touch] : other ? [shade.other, shade.otherRepeat] : [palette.body, shade.repeat];
+  drawBody(ctx, scene, region, left, y, w, h, body, repeat);
   if (region.len * zoom <= MAX_CARD_PX) {
     const full = region.len * zoom;
     const image = cards.get(region, drums, zoom, h, (inner) => paintRegion(inner, region, drums, zoom, 0, 0, h, 0, full));
@@ -244,7 +256,8 @@ function drawBody(
   y: number,
   w: number,
   h: number,
-  selected: boolean,
+  body: string,
+  repeat: string,
 ): void {
   // Far beyond the edges the corners cannot be seen, and huge shapes are slow.
   const left = Math.max(x, -20);
@@ -257,9 +270,9 @@ function drawBody(
     ctx.fill();
   };
   const corner = Math.min(CORNER, (right - left) / 2);
-  box(left, corner, selected ? palette.touch : palette.body);
+  box(left, corner, body);
   const repeats = Math.max(left, x + region.contentLen * axis.zoom);
-  if (!selected && region.len > region.contentLen && repeats < right) box(repeats, repeats === left ? corner : [0, corner, corner, 0], shade.repeat);
+  if (repeat !== body && region.len > region.contentLen && repeats < right) box(repeats, repeats === left ? corner : [0, corner, corner, 0], repeat);
 }
 
 function drawSelection(ctx: CanvasRenderingContext2D, width: number, x: number, y: number, w: number, h: number, grips: boolean): void {
@@ -305,15 +318,32 @@ function paintRegion(
   if (region.len > region.contentLen && once > 7) drawSeams(ctx, x, y, h, once, left, right);
 }
 
-/** Where a dragged region will land. */
-function drawSlot(ctx: CanvasRenderingContext2D, { axis, width, rowH }: Scene, region: Region, laneY: number): void {
-  const left = Math.max(-20, xOf(axis, region.start));
-  const right = Math.min(width + 20, xOf(axis, region.start + region.len) - 1);
-  ctx.beginPath();
-  ctx.roundRect(left + 1.5, laneY + padOf(rowH) + 0.5, Math.max(3, right - left - 2), regionHeight(rowH) - 1, CORNER);
+/** Where a dragged region comes from. */
+function drawSlot(ctx: CanvasRenderingContext2D, scene: Scene, region: Region, laneY: number): void {
+  placeIn(ctx, scene, region, laneY, 0.5);
   ctx.strokeStyle = palette.hair;
   ctx.lineWidth = 1;
   ctx.stroke();
+}
+
+/** Where it will land. What lies there now fades, as it will be gone then. */
+function drawLanding(ctx: CanvasRenderingContext2D, scene: Scene, lands: Landing, laneY: number): void {
+  placeIn(ctx, scene, lands, laneY, 0.75);
+  ctx.globalAlpha = 0.6;
+  ctx.fillStyle = palette.ground;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = palette.quiet;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+/** The outline of a place on a lane, `inset` by half of the line that goes along it. */
+function placeIn(ctx: CanvasRenderingContext2D, { axis, width, rowH }: Scene, at: { start: number; len: number }, laneY: number, inset: number): void {
+  const left = Math.max(-20, xOf(axis, at.start)) + 1 + inset;
+  const right = Math.min(width + 20, xOf(axis, at.start + at.len)) - 1 - inset;
+  ctx.beginPath();
+  ctx.roundRect(left, laneY + padOf(rowH) + inset, Math.max(3, right - left), regionHeight(rowH) - 2 * inset, CORNER);
 }
 
 /** Where a loop starts over: a cut through the region with a notch at both ends, like a paper strip. */
@@ -507,7 +537,7 @@ function drawOffer(ctx: CanvasRenderingContext2D, { axis, rowH }: Scene, offer: 
   ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.setLineDash([]);
-  const text = 'Add empty block';
+  const text = 'Add an empty block';
   ctx.font = labelFont(17, 500);
   const wide = w > ctx.measureText(text).width + 56;
   const cx = wide ? x + 28 : x + w / 2;
@@ -533,15 +563,17 @@ function drawOffer(ctx: CanvasRenderingContext2D, { axis, rowH }: Scene, offer: 
 const BAR_FONT = labelFont(16, 500);
 const BEAT_FONT = labelFont(15, 500);
 
-function drawTop(ctx: CanvasRenderingContext2D, { axis, width, sig, cycle }: Scene): void {
+function drawTop(ctx: CanvasRenderingContext2D, { axis, width, sig, cycle, cycleHasEnds }: Scene): void {
   // Cycle is a line between two repeat signs, as in sheet music.
   const left = crisp(xOf(axis, cycle.start));
   const right = crisp(xOf(axis, cycle.end));
   if (right > -20 && left < width + 20) {
     ctx.fillStyle = cycle.on ? palette.lamp : palette.engraved;
     ctx.fillRect(Math.max(-20, left + 3), CYCLE_H / 2 - 1, Math.min(width + 20, right - 3) - Math.max(-20, left + 3), cycle.on ? 2 : 1.5);
-    drawRepeat(ctx, left, 1);
-    drawRepeat(ctx, right, -1);
+    if (cycleHasEnds) {
+      drawRepeat(ctx, left, 1);
+      drawRepeat(ctx, right, -1);
+    }
   }
 
   for (const line of gridLines(axis, width + 40, sig)) {

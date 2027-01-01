@@ -14,8 +14,8 @@ use crate::{
     },
 };
 use eframe::egui::{
-    self, pos2, vec2, Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect,
-    TouchDeviceId, TouchId, TouchPhase, Vec2,
+    self, accesskit, pos2, vec2, Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput,
+    Rect, TouchDeviceId, TouchId, TouchPhase, Vec2,
 };
 use rh_model::*;
 use std::path::PathBuf;
@@ -34,6 +34,9 @@ pub struct Bench {
     size: Vec2,
     time: f64,
     pub texts: Vec<(String, Rect)>,
+    /// What a screen reader is told, once it [listens](Bench::listen), and what of it has the focus.
+    nodes: Vec<(accesskit::NodeId, accesskit::Node)>,
+    focus: Option<accesskit::NodeId>,
     /// Seconds until the interface wants to be drawn again.
     repaint_after: f32,
     /// The last field, because the studio still writes to it on its way out.
@@ -74,6 +77,8 @@ impl Bench {
             size: vec2(1500.0, 740.0),
             time: 0.0,
             texts: vec![],
+            nodes: vec![],
+            focus: None,
             repaint_after: 0.0,
             _folder: Folder(folder),
         };
@@ -103,6 +108,9 @@ impl Bench {
         let window = &output.viewport_output[&egui::ViewportId::ROOT];
         self.repaint_after = window.repaint_delay.as_secs_f32();
         self.texts = output.shapes.iter().flat_map(|s| texts(&s.shape)).collect();
+        if let Some(update) = output.platform_output.accesskit_update {
+            (self.nodes, self.focus) = (update.nodes, Some(update.focus));
+        }
         for _ in 0..6 {
             self.end
                 .render(&mut self.rig, &mut [0.0; 128], &mut [0.0; 128]);
@@ -199,19 +207,63 @@ impl Bench {
     }
 
     pub fn key(&mut self, key: Key, modifiers: Modifiers) {
-        for pressed in [true, false] {
+        self.hold_key(key, modifiers, 1);
+    }
+
+    /// Held down until it was heard so many times.
+    fn hold_key(&mut self, key: Key, modifiers: Modifiers, times: usize) {
+        for n in 0..=times {
             self.frame(vec![
                 Event::ModifiersChanged(modifiers),
                 Event::Key {
                     key,
                     physical_key: None,
-                    pressed,
-                    repeat: false,
+                    pressed: n < times,
+                    repeat: n > 0,
                     modifiers,
                 },
             ]);
         }
         self.frame(vec![Event::ModifiersChanged(Modifiers::NONE)]);
+    }
+
+    fn listen(&mut self) {
+        self.ctx.enable_accesskit();
+        self.rest(2);
+    }
+
+    /// The name of what has the focus.
+    fn focused(&self) -> &str {
+        let mut nodes = self.nodes.iter();
+        let has = nodes.find(|(id, _)| Some(*id) == self.focus);
+        has.and_then(|(_, node)| node.label()).unwrap_or_default()
+    }
+
+    /// Press the Tab key until that has the focus.
+    #[track_caller]
+    fn tab_to(&mut self, name: &str) {
+        let mut passed = vec![];
+        while self.focused() != name {
+            assert!(passed.len() < 90, "no {name} among {passed:?}");
+            passed.push(self.focused().to_owned());
+            self.key(Key::Tab, Modifiers::NONE);
+        }
+        self.rest(1);
+    }
+
+    /// What a screen reader says of the control with this name, after the name.
+    #[track_caller]
+    fn value(&self, name: &str) -> &str {
+        let mut nodes = self.nodes.iter().map(|(_, node)| node);
+        let found = nodes.find(|node| node.label() == Some(name));
+        found.expect("it is there").value().unwrap_or_default()
+    }
+
+    /// The words that change with what is selected.
+    fn status(&self) -> Vec<&str> {
+        let nodes = self.nodes.iter().map(|(_, node)| node);
+        let all = nodes.filter(|node| node.role() == accesskit::Role::Status);
+        all.filter_map(|node| node.label()).collect()
     }
 
     /// Tap the last thing on screen with this label.
@@ -660,16 +712,72 @@ fn transposing_goes_by_steps_and_drums_stay() {
     let before = b.project().clone();
     b.press("More");
     b.press("Transpose");
-    b.press("Octave");
-    assert_eq!(b.region(1).transpose.abs(), 12);
-    b.key(Key::Escape, Modifiers::NONE);
+    b.press("Octave up");
+    assert_eq!(b.region(1).transpose, 12);
+    b.press("Octave down");
+    b.press("Octave down");
+    assert_eq!(b.region(1).transpose, -12);
+    b.press("Done");
+    assert!(!b.says("Transpose"), "closed");
     b.undoes(&before);
 
     let place = b.at(3.0, 3);
     b.tap(place);
     b.press("More");
+    assert!(b.says("Drums stay where they are"));
+    b.studio.take_notice();
     b.press("Transpose");
-    assert!(!b.says("As played"), "the button is off on a drum track");
+    assert!(!b.says("As played"), "nothing opens on a drum track");
+    let said = b.studio.take_notice();
+    let why = "Drums stay where they are: each key is a drum.";
+    assert_eq!(said.as_deref(), Some(why));
+}
+
+#[test]
+fn fix_it_finds_the_grid_that_was_played() {
+    let mut b = Bench::new("fix it", Template::SlowSoul);
+    let place = b.at(3.0, 1);
+    b.tap(place);
+    let before = b.project().clone();
+    b.press("More");
+    b.press("Tidy timing");
+    let hint = "Choose a grid, or tap Fix it to find the one you played in.";
+    assert!(b.says(hint) && !b.says("Strength"));
+    b.press("Fix it");
+    let found = b.region(1).quantize;
+    assert!(found.grid > 0 && found.strength == 0.8, "{found:?}");
+    assert!(!b.says(hint) && b.says("Strength") && b.says("80 %"));
+    // Going on from there is a part of the same step.
+    b.press("1/8");
+    assert_eq!(b.region(1).quantize.grid, PPQ / 2);
+    b.press("Done");
+    assert!(!b.says("Strength"), "closed");
+    b.undoes(&before);
+}
+
+#[test]
+fn more_says_why_a_block_cannot_be_split() {
+    let mut b = Bench::new("no split", Template::SlowSoul);
+    let why = "The playhead is not in this block";
+    let place = b.at(3.0, 1);
+    b.tap(place);
+    b.press("More");
+    assert!(b.says(why), "it is at the start");
+    let before = b.project().clone();
+    b.studio.take_notice();
+    b.press("Split at playhead");
+    assert_eq!(content(b.project()), content(&before));
+    let said = b.studio.take_notice();
+    let how = "Put the playhead inside the block to split it.";
+    assert_eq!(said.as_deref(), Some(how));
+
+    b.studio.dispatch(Action::Seek { tick: 2 * BAR });
+    b.rest(2);
+    b.press("More");
+    assert!(!b.says(why));
+    b.press("Split at playhead");
+    assert_eq!(b.project().tracks[1].regions.len(), 2);
+    b.undoes(&before);
 }
 
 #[test]
@@ -840,6 +948,50 @@ fn several_are_held_together_and_show_where_they_go() {
 }
 
 #[test]
+fn what_a_drop_replaces_is_said_before_and_after() {
+    let mut b = Bench::new("replaces", Template::SlowSoul);
+    let before = b.project().clone();
+    let name = b.region(3).name.clone();
+    b.studio.take_notice();
+    for (bar, before_it, after_it) in [
+        (2.0, format!("Bar 1, replaces {name}"), true),
+        (6.0, format!("Bar 5, replaces part of {name}"), true),
+        (10.0, "Bar 9".into(), false),
+    ] {
+        let (from, to) = (b.at(2.0, 1), b.at(bar, 3));
+        b.tap(from);
+        b.hold(from, to);
+        assert!(b.says(&before_it), "{before_it}: {:?}", b.texts);
+        assert_eq!(
+            content(b.project()),
+            content(&before),
+            "nothing is gone yet"
+        );
+        b.lift(to);
+        let replaced = "This replaced part of another block. Undo brings it back.";
+        let said = b.studio.take_notice();
+        assert_eq!(said.as_deref(), after_it.then_some(replaced));
+        b.undoes(&before);
+        b.studio.dispatch(Action::Undo);
+        b.state.selected.clear();
+        b.rest(2);
+    }
+}
+
+#[test]
+fn beside_the_cycle_its_strip_is_a_part_of_the_ruler() {
+    let mut b = Bench::new("strip", Template::SlowSoul);
+    let cycle = b.project().cycle;
+    assert!(cycle.on && cycle.end == 8 * BAR);
+    for (bar, y) in [(10.0, 18.0), (4.0, 34.0), (2.0, 60.0)] {
+        let x = b.at(bar, 0).x;
+        b.tap(pos2(x, y));
+        assert_eq!(b.studio.status().tick, bar * BAR as f64, "{y}");
+        assert_eq!(b.project().cycle, cycle, "{y}");
+    }
+}
+
+#[test]
 fn escape_puts_back_what_is_held() {
     let mut b = Bench::new("escape", Template::SlowSoul);
     let before = b.project().clone();
@@ -921,6 +1073,129 @@ fn the_keyboard_reaches_blocks_and_adds_more() {
     assert!(b.state.selected.is_empty() && b.state.selecting);
     b.key(Key::Escape, Modifiers::NONE);
     assert!(!b.state.selecting);
+}
+
+#[test]
+fn up_and_down_lead_to_the_next_track_and_alt_takes_a_block_along() {
+    let mut b = Bench::new("up and down", Template::SlowSoul);
+    let tracks: Vec<TrackId> = b.project().tracks.iter().map(|t| t.id).collect();
+    let [bass, pad] = [1, 2].map(|i| b.region(i).id);
+    let track = tracks[1];
+    b.studio.dispatch(Action::ArmTrack { track });
+    b.state.selected = Selection::of(bass);
+    b.rest(2);
+    let before = b.project().clone();
+    b.key(Key::ArrowDown, Modifiers::NONE);
+    assert_eq!(b.studio.view().armed, Some(tracks[2]));
+    assert_eq!(content(b.project()), content(&before), "nothing has moved");
+    assert!(
+        b.state.selected.is_empty(),
+        "the next arrow moves nothing out of sight"
+    );
+    b.key(Key::ArrowRight, Modifiers::NONE);
+    assert_eq!(
+        b.state.selected.only(),
+        Some(pad),
+        "on the track that plays"
+    );
+    b.key(Key::ArrowUp, Modifiers::NONE);
+    assert_eq!(b.studio.view().armed, Some(tracks[1]));
+
+    b.state.selected = Selection::of(bass);
+    b.rest(1);
+    b.studio.take_notice();
+    b.key(Key::ArrowDown, Modifiers::ALT);
+    assert!(b.project().tracks[1].regions.is_empty());
+    assert_eq!(b.region(2).id, bass);
+    assert_eq!(b.state.selected.only(), Some(bass), "it can go on");
+    let said = b.studio.take_notice();
+    let replaced = "This replaced part of another block. Undo brings it back.";
+    assert_eq!(said.as_deref(), Some(replaced));
+    b.undoes(&before);
+}
+
+#[test]
+fn a_track_that_is_chosen_with_keys_comes_into_sight() {
+    let mut b = Bench::new("armed in sight", Template::SlowSoul);
+    while b.project().tracks.len() < MAX_TRACKS {
+        let track = b.project().tracks[0].id;
+        b.studio.dispatch(Action::DuplicateTrack { track });
+    }
+    let track = b.project().tracks[0].id;
+    b.studio.dispatch(Action::ArmTrack { track });
+    b.rest(3);
+    let seen = |b: &Bench, track| {
+        let (all, scroll) = (b.scene().lanes, b.arrange(|a| a.scroll));
+        let lane = b.scene().lane(track, scroll);
+        lane.top() >= all.top() - 0.5 && lane.bottom() <= all.bottom() + 0.5
+    };
+    assert!(seen(&b, 0) && !seen(&b, MAX_TRACKS - 1));
+    b.studio.dispatch(Action::ArmNeighbour { offset: -1 });
+    b.rest(2);
+    assert!(seen(&b, MAX_TRACKS - 1));
+    b.studio.dispatch(Action::ArmNeighbour { offset: 1 });
+    b.rest(2);
+    assert!(seen(&b, 0));
+
+    // One that is added comes below all others.
+    b.studio.dispatch(Action::Undo);
+    b.press("Track");
+    b.press("Bass");
+    let mut all = b.studio.catalog().patches.iter();
+    let first = all.find(|p| p.category == Category::Bass).unwrap();
+    let name = first.name.clone();
+    b.press(&name);
+    assert!(seen(&b, MAX_TRACKS - 1));
+}
+
+#[test]
+fn the_playhead_and_the_ends_of_the_cycle_are_moved_with_keys() {
+    let mut b = Bench::new("ruler by keys", Template::SlowSoul);
+    b.listen();
+    let cycle = |b: &Bench| b.project().cycle;
+    assert_eq!((cycle(&b).start, cycle(&b).end), (0, 8 * BAR));
+    let (none, shift) = (Modifiers::NONE, Modifiers::SHIFT);
+
+    b.tab_to("Playhead");
+    assert_eq!(b.value("Playhead"), "Bar 1");
+    b.hold_key(Key::ArrowRight, none, 3);
+    assert_eq!(b.value("Playhead"), "Bar 4");
+    b.key(Key::ArrowLeft, shift);
+    let line = b.axis().step(b.project().time_sig);
+    assert_eq!(b.studio.status().tick, (3 * BAR - line) as f64);
+    b.key(Key::ArrowLeft, none);
+    assert_eq!(b.value("Playhead"), "Bar 3", "to a whole bar again");
+    b.key(Key::End, none);
+    assert_eq!(b.value("Playhead"), "Bar 9", "where the last block ends");
+    b.key(Key::Home, none);
+    assert_eq!(b.value("Playhead"), "Bar 1");
+
+    b.tab_to("End of the cycle");
+    let before = b.project().clone();
+    b.hold_key(Key::ArrowLeft, none, 3);
+    assert_eq!((cycle(&b).start, cycle(&b).end), (0, 5 * BAR));
+    assert_eq!(b.value("End of the cycle"), "Bar 6");
+    b.undoes(&before);
+    b.key(Key::Home, none);
+    let least = cycle(&b);
+    assert!(least.on && least.end > least.start, "{least:?}");
+
+    b.tab_to("Start of the cycle");
+    b.studio.dispatch(Action::Undo);
+    b.rest(1);
+    let before = b.project().clone();
+    b.hold_key(Key::ArrowUp, none, 2);
+    assert_eq!((cycle(&b).start, cycle(&b).end), (2 * BAR, 5 * BAR));
+    b.undoes(&before);
+
+    // Everywhere in Arrange these start and rewind the song, so here as well.
+    b.key(Key::Space, none);
+    b.rest(10);
+    assert!(super::rolling(&b.studio));
+    b.key(Key::Space, none);
+    b.key(Key::Enter, none);
+    b.rest(2);
+    assert_eq!(b.studio.status().tick, 0.0);
 }
 
 #[test]
@@ -1067,6 +1342,11 @@ fn headers_arm_mute_and_reorder() {
     assert!(b.project().tracks[1].mix.mute);
     assert_eq!(b.studio.view().armed, Some(ids[2]), "mute does not arm");
     b.undoes(&before);
+    b.studio.dispatch(Action::Undo);
+
+    b.tap(heads[1].volume.center());
+    assert_eq!(content(b.project()), content(&before), "it is not pulled");
+    assert_eq!(b.studio.view().armed, Some(ids[2]), "nor is it the track");
 
     let before = b.project().clone();
     let down = heads[2].name.center().y - heads[0].name.center().y;
@@ -1086,6 +1366,71 @@ fn headers_arm_mute_and_reorder() {
 }
 
 #[test]
+fn a_track_gets_louder_and_softer_with_keys() {
+    let mut b = Bench::new("volume by keys", Template::SlowSoul);
+    b.listen();
+    let armed = b.studio.view().armed;
+    let volume = |b: &Bench| b.project().tracks[1].mix.volume;
+    let words = |b: &Bench| mix::level::fader_words(volume(b));
+    let name = format!("{} volume", b.project().tracks[1].name);
+    b.tab_to(&name);
+    assert_eq!(b.value(&name), words(&b));
+    let (before, was) = (b.project().clone(), volume(&b));
+    b.hold_key(Key::ArrowLeft, Modifiers::NONE, 5);
+    assert!((was - volume(&b) - 0.05).abs() < 1e-3, "{}", volume(&b));
+    assert_eq!(b.value(&name), words(&b));
+    assert!(b.says(&words(&b)), "the same for everybody else");
+    b.undoes(&before);
+    assert_eq!(b.studio.view().armed, armed);
+}
+
+#[test]
+fn a_song_without_tracks_begins_with_one() {
+    let mut b = Bench::new("no tracks", Template::Empty);
+    assert!(b.says("This song has no tracks yet."));
+    b.press("Add a track");
+    let mut all = b.studio.catalog().patches.iter();
+    let first = all.find(|p| p.category == Category::Keys).unwrap();
+    let name = first.name.clone();
+    b.press(&name);
+    b.press("Done");
+    assert_eq!(b.project().tracks.len(), 1);
+    assert!(!b.says("This song has no tracks yet."));
+    assert!(b.says("Press record, or play something and tap Capture."));
+}
+
+#[test]
+fn the_menu_of_a_track_leads_to_notes_at_the_playhead() {
+    let mut b = Bench::new("notes at the playhead", Template::SlowSoul);
+    let (before, bass) = (b.project().clone(), b.region(1).id);
+    let [keys, bass_menu] = [0, 1].map(|i| b.head(i).more.center());
+    b.tap(bass_menu);
+    b.press("Write notes at the playhead");
+    assert_eq!(b.state.open_region, Some(bass), "there are some already");
+    assert_eq!(content(b.project()), content(&before));
+    b.key(Key::Escape, Modifiers::NONE);
+
+    let tick = 2 * BAR + 10;
+    b.studio.dispatch(Action::Seek { tick });
+    b.rest(2);
+    b.tap(keys);
+    let y = |name: &str| {
+        let found = b.texts.iter().rev().find(|(t, _)| t == name);
+        found.expect(name).1.center().y
+    };
+    let apart = y("Move down") < y("Duplicate") && y("Duplicate") < y("Delete track");
+    assert!(
+        apart,
+        "a tap too low, when a track goes down again and again"
+    );
+    b.press("Write notes at the playhead");
+    let new = b.region(0);
+    assert_eq!((new.start, new.len), (2 * BAR, 4 * BAR));
+    assert_eq!(b.state.open_region, Some(new.id));
+    b.undoes(&before);
+}
+
+#[test]
 fn tracks_are_added_named_and_deleted() {
     let mut b = Bench::new("tracks", Template::JustPlay);
     let before = b.project().clone();
@@ -1095,12 +1440,14 @@ fn tracks_are_added_named_and_deleted() {
     b.press("Studio Kit");
     assert_eq!(b.project().tracks.len(), 2);
     assert_eq!(b.project().tracks[1].name, "Studio Kit");
+    b.press("Done");
     b.undoes(&before);
 
     let before = b.project().clone();
     b.press("Drummer");
     b.press("4");
     b.press("Neo soul");
+    b.press("Add drummer");
     let region = b.region(1);
     assert_eq!(region.len, 4 * BAR);
     assert_eq!(b.state.selected.only(), Some(region.id));
@@ -1135,6 +1482,96 @@ fn tracks_are_added_named_and_deleted() {
     b.press("Delete track");
     assert_eq!(b.project().tracks.len(), 1);
     b.undoes(&before);
+}
+
+#[test]
+fn a_new_track_tries_on_one_sound_after_the_other() {
+    let mut b = Bench::new("sounds", Template::JustPlay);
+    let factory = b.studio.catalog().patches[0].clone();
+    let name = "Porch at night".to_owned();
+    let patch = Patch { name, ..factory };
+    b.studio.dispatch(Action::SaveSound { patch });
+    let before = b.project().clone();
+
+    b.press("Track");
+    assert!(!b.says("Hear it"), "there is nothing to hear yet");
+    b.press("Drums");
+    b.press("Studio Kit");
+    assert_eq!(b.project().tracks.len(), 2);
+    let track = b.project().tracks[1].id;
+    assert_eq!(b.studio.view().armed, Some(track), "and it is played");
+    b.undoes(&before);
+
+    let added = b.project().clone();
+    b.press("My sounds");
+    b.press("Porch at night");
+    assert!(b.says("Add a track"), "the sheet stays as it is");
+    assert_eq!(b.project().tracks.len(), 2, "in its place");
+    assert_eq!(b.project().tracks[1].name, "Porch at night");
+    assert!(b.says("Porch at night is added. Another sound takes its place."));
+    b.press("Hear it");
+    assert!(b.studio.demo_is_playing());
+    b.press("Done");
+    assert!(!b.studio.demo_is_playing() && !b.says("Add a track"));
+    b.undoes(&added);
+}
+
+#[test]
+fn a_pattern_is_heard_before_it_is_in_the_song() {
+    let mut b = Bench::new("patterns", Template::SlowSoul);
+    let before = b.project().clone();
+    let heard = |b: &mut Bench| {
+        b.rest(2);
+        b.studio.status().previewing_groove
+    };
+    b.press("Drummer");
+    assert!(b.says("Close to your tempo, 86 bpm"));
+    assert!(b.says("Plays bars 1 to 8, where the cycle is. Replaces Slow soul."));
+    b.press("Neo soul");
+    assert!(heard(&mut b));
+    b.press("Neo soul");
+    assert!(!heard(&mut b), "once more stops it");
+    b.press("Neo soul");
+    assert!(heard(&mut b));
+    b.press("4");
+    let part = "Plays bars 1 to 4, where the cycle is. Replaces part of Slow soul.";
+    assert!(b.says(part));
+    assert_eq!(b.project(), &before, "it is still not in the song");
+    b.key(Key::Escape, Modifiers::NONE);
+    assert!(!heard(&mut b) && !b.says("Add a drummer"));
+    assert_eq!(b.project(), &before);
+
+    b.press("Drummer");
+    b.press("Neo soul");
+    assert!(heard(&mut b));
+    b.press("Add drummer");
+    assert!(!heard(&mut b));
+    let told = b.studio.take_notice().unwrap_or_default();
+    assert!(told.ends_with("Undo brings it back."), "{told}");
+    assert_eq!(b.project().tracks.len(), before.tracks.len());
+    b.undoes(&before);
+}
+
+#[test]
+fn a_drummer_fills_the_song_from_the_playhead_on() {
+    let mut b = Bench::new("drummer's place", Template::SlowSoul);
+    let cycle = Cycle {
+        on: false,
+        ..b.project().cycle
+    };
+    b.studio.dispatch(Action::SetCycle { cycle });
+    for (tick, says) in [
+        (5 * BAR + 7, "Plays bars 6 to 9, where the playhead is."),
+        (8 * BAR, "Plays bars 9 to 16, where the playhead is."),
+    ] {
+        b.studio.dispatch(Action::Seek { tick });
+        b.rest(2);
+        b.press("Drummer");
+        let all: Vec<_> = b.texts.iter().map(|(t, _)| t.as_str()).collect();
+        assert!(all.iter().any(|t| t.starts_with(says)), "{all:?}");
+        b.key(Key::Escape, Modifiers::NONE);
+        b.rest(20);
+    }
 }
 
 // ---------------------------------------------------------------- editor
@@ -1194,8 +1631,8 @@ fn notes_are_added_moved_stretched_and_deleted() {
     b.undoes(&before);
 
     let before = b.project().clone();
-    b.press("Octave");
-    assert_eq!(find(&b, id).key, 58, "the last of the two buttons goes up");
+    b.press("Octave up");
+    assert_eq!(find(&b, id).key, 58);
     b.undoes(&before);
 
     let before = b.project().clone();
@@ -1207,6 +1644,183 @@ fn notes_are_added_moved_stretched_and_deleted() {
     b.press("Delete");
     assert_eq!(b.region(1).notes.len(), count);
     b.undoes(&before);
+}
+
+#[test]
+fn beside_a_chosen_note_the_first_tap_lets_go_of_it() {
+    let mut b = Bench::new("let go of a note", Template::SlowSoul);
+    b.edit(1);
+    let count = |b: &Bench| b.region(1).notes.len();
+    let (was, id) = (count(&b), b.region(1).notes[4].id);
+    let [here, there] = [42, 44].map(|key| b.spot(PPQ * 3 + 500, key));
+    let beyond = b.spot(PPQ + 100, 42);
+    let note = b.note(id, 0.5);
+    b.tap(note);
+    assert_eq!(b.state.selected_notes, [id]);
+    b.tap(here);
+    assert!(b.state.selected_notes.is_empty());
+    assert_eq!(count(&b), was);
+    // With none chosen a tap writes, and so does the next one.
+    b.tap(here);
+    b.tap(there);
+    assert_eq!(count(&b), was + 2);
+    // Somebody has come back to it: now it is a chosen one like any other.
+    b.tap(there);
+    assert_eq!((b.state.selected_notes.len(), count(&b)), (1, was + 2));
+    b.tap(beyond);
+    assert_eq!((b.state.selected_notes.len(), count(&b)), (0, was + 2));
+}
+
+#[test]
+fn notes_are_chosen_changed_and_written_with_keys() {
+    let mut b = Bench::new("notes by keys", Template::SlowSoul);
+    b.listen();
+    b.edit(1);
+    let (none, shift) = (Modifiers::NONE, Modifiers::SHIFT);
+    let first = b.region(1).notes[0].clone();
+    let second = b.region(1).notes[1].id;
+    let now = |b: &Bench| {
+        let id = b.state.selected_notes[0];
+        let notes = &b.region(1).notes;
+        notes.iter().find(|n| n.id == id).cloned().unwrap()
+    };
+    assert_eq!(b.status(), ["No note selected"]);
+
+    b.key(Key::ArrowRight, none);
+    assert_eq!(b.state.selected_notes, [first.id], "at the playhead");
+    assert_eq!(b.status(), ["D2, bar 1, beat 1"]);
+    assert!(b.says("D2, bar 1, beat 1"), "and for everybody else");
+    b.key(Key::Escape, none);
+    assert!(b.state.selected_notes.is_empty() && b.state.open_region.is_some());
+    b.key(Key::ArrowRight, none);
+    assert_eq!(b.state.selected_notes, [second], "the one after it");
+    b.key(Key::Escape, none);
+    b.key(Key::ArrowLeft, none);
+    assert_eq!(b.state.selected_notes, [first.id]);
+
+    // Held down, a key is one step to undo. Lengths end on the lines of the grid.
+    let before = b.project().clone();
+    b.hold_key(Key::ArrowRight, shift, 2);
+    let grid = PPQ / 4;
+    let ends = (first.start + first.len) / grid * grid + 2 * grid;
+    assert_eq!(now(&b).len, ends - first.start);
+    b.undoes(&before);
+
+    let before = b.project().clone();
+    b.hold_key(Key::Minus, none, 3);
+    assert_eq!(now(&b).vel, first.vel - 18);
+    let share = (now(&b).vel as f32 / 1.27).round();
+    assert_eq!(b.status(), [format!("Loudness {share} %").as_str()]);
+    b.undoes(&before);
+    b.key(Key::Plus, shift);
+    assert_eq!(now(&b).vel, first.vel - 12);
+
+    let before = b.project().clone();
+    b.key(Key::ArrowUp, none);
+    b.key(Key::ArrowDown, shift);
+    assert_eq!(now(&b).key, first.key + 1 - 12);
+    b.studio.dispatch(Action::Undo);
+    b.studio.dispatch(Action::Undo);
+    assert_eq!(content(b.project()), content(&before));
+    b.rest(1);
+
+    // Elsewhere Enter rewinds the song. Here it writes: one like the chosen note, right behind it.
+    b.tab_to("Notes");
+    let before = b.project().clone();
+    let like = now(&b);
+    b.key(Key::Enter, none);
+    let written = now(&b);
+    assert_ne!(written.id, like.id);
+    assert_eq!(
+        (written.key, written.vel, written.len),
+        (like.key, like.vel, like.len)
+    );
+    assert!(written.start > like.start && written.start % grid == 0);
+    b.undoes(&before);
+    b.key(Key::Delete, none);
+    assert!(b.state.selected_notes.is_empty());
+    b.key(Key::ArrowLeft, none);
+    assert_eq!(b.state.selected_notes.len(), 1, "from where it was");
+
+    b.key(Key::Space, none);
+    b.rest(10);
+    assert!(super::rolling(&b.studio), "{:?}", b.focused());
+    b.key(Key::Space, none);
+    b.rest(2);
+    b.key(Key::Escape, none);
+    assert!(
+        b.state.open_region.is_some(),
+        "first it lets go of the note"
+    );
+    assert_eq!(b.focused(), "Notes");
+    b.key(Key::Escape, none);
+    assert_eq!(b.state.open_region, None);
+}
+
+#[test]
+fn whoever_opens_the_notes_with_keys_goes_on_from_there_and_comes_back() {
+    let mut b = Bench::new("focus of notes", Template::SlowSoul);
+    b.listen();
+    b.state.selected = Selection::of(b.region(2).id);
+    b.rest(2);
+    for leave in ["Done", "Escape"] {
+        b.tab_to("Edit");
+        b.key(Key::Enter, Modifiers::NONE);
+        b.rest(2);
+        assert!(b.state.open_region.is_some());
+        assert_eq!(b.focused(), "Notes");
+        if leave == "Done" {
+            b.tab_to("Done");
+            b.key(Key::Enter, Modifiers::NONE);
+        } else {
+            b.key(Key::Escape, Modifiers::NONE);
+        }
+        b.rest(3);
+        assert_eq!(b.state.open_region, None, "{leave}");
+        assert_eq!(b.focused(), "Edit", "{leave}");
+    }
+    // A finger leads nobody anywhere.
+    b.press("Edit");
+    b.rest(2);
+    b.press("Done");
+    b.rest(2);
+    assert_eq!(b.ctx.memory(|m| m.focused()), None);
+}
+
+#[test]
+fn the_guitar_is_only_lent_to_the_track_whose_notes_are_open() {
+    let mut b = Bench::new("lent", Template::SlowSoul);
+    let tracks: Vec<TrackId> = b.project().tracks.iter().map(|t| t.id).collect();
+    let armed = |b: &Bench| b.studio.view().armed;
+    let track = tracks[0];
+    b.studio.dispatch(Action::ArmTrack { track });
+    b.edit(1);
+    assert_eq!(armed(&b), Some(tracks[1]));
+    // On to the next block without closing.
+    let other = b.region(2).id;
+    let lane = b.scene().lanes.left() + 200.0;
+    b.tap(pos2(lane, scene::ZONE + 2.5 * scene::LINE));
+    assert_eq!(b.state.open_region, Some(other));
+    assert_eq!(armed(&b), Some(tracks[2]));
+    b.press("Done");
+    b.rest(2);
+    assert_eq!(armed(&b), Some(tracks[0]), "and back to the first");
+
+    // Whoever has chosen another one meanwhile keeps it.
+    b.edit(1);
+    let track = tracks[3];
+    b.studio.dispatch(Action::ArmTrack { track });
+    b.press("Done");
+    b.rest(2);
+    assert_eq!(armed(&b), Some(tracks[3]));
+
+    // The same while another sound is looked for, so that it is heard on the guitar.
+    let menu = b.head(1).more.center();
+    b.tap(menu);
+    b.press("Change sound");
+    assert_eq!(armed(&b), Some(tracks[1]));
+    b.press("Done");
+    assert_eq!(armed(&b), Some(tracks[3]));
 }
 
 #[test]
@@ -1261,7 +1875,7 @@ fn many_notes_are_selected_with_a_box_and_get_louder_together() {
     assert!(now.iter().zip(&was).all(|(a, b)| a - b == now[0] - was[0]));
     b.undoes(&before);
 
-    b.press("All");
+    b.press("Select all");
     assert_eq!(b.state.selected_notes.len(), b.region(2).notes.len());
     b.key(Key::Escape, Modifiers::NONE);
     assert!(b.state.selected_notes.is_empty());
@@ -1310,7 +1924,7 @@ fn the_line_above_the_notes_can_be_pulled_and_the_tracks_shrink_to_lines() {
     b.rest(2);
     assert!(grid(&b).top() < 60.0, "{:?}", grid(&b));
     assert!(!b.says("Velvet Room"), "no tracks");
-    b.press("Show the tracks");
+    b.press("Show tracks");
     b.rest(2);
     assert!(b.says("Velvet Room") && b.says("Show all"));
     b.press("Done");

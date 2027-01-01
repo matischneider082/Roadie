@@ -1,6 +1,9 @@
 //! The bar for what is selected, the menu behind `More`, and two small panels: Tidy timing and Transpose.
 
-use super::{act, pick, rolling, scene, scene::Scene, sections, time, words, Arrange, Sight};
+use super::{
+    act, editor, pick, rolling, scene, scene::Scene, sections, sheets::said, status, time, words,
+    Arrange, Sight,
+};
 use crate::{
     studio::Studio,
     theme::{self, size},
@@ -13,8 +16,7 @@ use crate::{
     },
 };
 use eframe::egui::{
-    accesskit::Role, pos2, vec2, Align2, Area, Context, FontId, Id, Order, Painter, Rangef, Rect,
-    Sense, Ui, WidgetInfo,
+    pos2, vec2, Align2, Area, Context, FontId, Id, Order, Painter, Rangef, Rect, Sense, Ui,
 };
 use rh_model::{Action, Category, Chosen, ClipInfo, RegionId, SectionSpan, Tick, PPQ};
 
@@ -27,7 +29,7 @@ pub enum Panel {
 }
 
 const GRIDS: [(&str, Tick); 6] = [
-    ("Off", 0),
+    ("As played", 0),
     ("1/4", PPQ),
     ("1/8", PPQ / 2),
     ("1/8 triplet", PPQ / 3),
@@ -363,8 +365,7 @@ impl Arrange {
                     room,
                 );
                 let words = Rect::from_min_max(pos2(left, bar.top()), pos2(end, bar.bottom()));
-                let status = ui.interact(words, ui.unique_id().with("selected"), Sense::hover());
-                status.widget_info(|| WidgetInfo::labeled(Role::Status, true, &says));
+                status(ui, words, "selected", &says);
 
                 let font = theme::label(size::SMALL);
                 // Of the lines above the row, the lowest first.
@@ -411,6 +412,9 @@ impl Arrange {
                         continue;
                     }
                     let response = button(tool, shown, &now).at(ui, rect);
+                    if std::mem::take(&mut self.back_to_row) {
+                        response.request_focus();
+                    }
                     if tool == Tool::Paste && response.is_pointer_button_down_on() {
                         aimed = Some(at);
                     }
@@ -490,7 +494,15 @@ impl Arrange {
         }
         let one = state.selected.only();
         match (tool, one) {
-            (Tool::Edit, Some(region)) => self.open_editor(studio, state, region),
+            (Tool::Edit, Some(region)) => {
+                self.open_editor(studio, state, region);
+                // Whoever came with the keys goes on to the notes.
+                ctx.memory_mut(|m| {
+                    if m.focused().is_some() {
+                        m.request_focus(editor::keys::place());
+                    }
+                });
+            }
             (Tool::Copy, _) => self.copy(ctx, studio, state),
             (Tool::Cut, _) => self.cut(ctx, studio, state),
             (Tool::Duplicate, _) => self.duplicate(studio, state),
@@ -505,6 +517,11 @@ impl Arrange {
                 act(studio, Action::SplitRegion { region, at });
             }
             (Tool::Tidy, Some(region)) => self.panel = Some(Panel::Tidy { region, anchor }),
+            (Tool::Transpose, Some(region)) if on_drums(studio, region) => {
+                // Refused, and the notice says why.
+                let semitones = 0;
+                act(studio, Action::TransposeRegion { region, semitones });
+            }
             (Tool::Transpose, Some(region)) => {
                 self.panel = Some(Panel::Transpose { region, anchor });
             }
@@ -595,15 +612,23 @@ impl Arrange {
         };
         let mut items = vec![(Tool::Cut, cut)];
         let one = state.selected.only();
-        if let Some((row, region)) = one.and_then(|id| scene::find(project, id)) {
+        if let Some((_, region)) = one.and_then(|id| scene::find(project, id)) {
             let at = self.split_here(studio);
             let inside = region.start < at && at < region.start + region.len;
-            let drums = project.tracks[row].patch.category == Category::Drums;
             let split = Item::new("Split at playhead").icon(Icon::Split);
-            items.push((Tool::Split, split.enabled(inside)));
-            items.push((Tool::Tidy, Item::new("Tidy timing").icon(Icon::Clock)));
             let transpose = Item::new("Transpose").icon(Icon::Transpose);
-            items.push((Tool::Transpose, transpose.enabled(!drums)));
+            // Whoever chooses one of them all the same is told the rest.
+            let split = match inside {
+                true => split,
+                false => split.detail("The playhead is not in this block"),
+            };
+            let transpose = match on_drums(studio, region.id) {
+                true => transpose.detail("Drums stay where they are"),
+                false => transpose,
+            };
+            items.push((Tool::Split, split));
+            items.push((Tool::Tidy, Item::new("Tidy timing").icon(Icon::Clock)));
+            items.push((Tool::Transpose, transpose));
         }
         if !is_section {
             items.push((Tool::Mute, mute));
@@ -645,6 +670,12 @@ fn say_what_was_copied(ctx: &Context, studio: &Studio) {
     }
 }
 
+fn on_drums(studio: &Studio, region: RegionId) -> bool {
+    let project = &studio.view().project;
+    scene::find(project, region)
+        .is_some_and(|(row, _)| project.tracks[row].patch.category == Category::Drums)
+}
+
 /// Whether everything that is selected is muted, so that it can only be heard again.
 fn all_muted(studio: &Studio, state: &UiState) -> bool {
     let found = pick::found(&studio.view().project, state.selected.regions());
@@ -667,7 +698,8 @@ fn panel_head(ui: &Ui, studio: &mut Studio, title: &str, start: Tick) {
     let playing = rolling(studio);
     let button = Button::new(if playing { "Stop" } else { "Listen" })
         .icon(if playing { Icon::Stop } else { Icon::Play })
-        .icon_size(18.0);
+        .icon_size(18.0)
+        .known_as("Listen");
     // Its word ends where everything else does.
     let wide = button.size(ui).x;
     let corner = pos2(top.right() + Button::AIR - wide, top.top());
@@ -713,47 +745,77 @@ fn share(ui: &Ui, rect: Rect, name: &str, value: &mut f32) {
     Fader::horizontal(name).at(ui, rail, value);
 }
 
+/// Above `Done`, which ends it: what a panel changes counts at once.
+const ABOVE_DONE: f32 = 12.0;
+
+fn done(ui: &Ui) -> bool {
+    let (area, button) = (ui.max_rect(), Button::new("Done").answer());
+    let corner = area.max - button.size(ui);
+    button
+        .at(ui, Rect::from_min_max(corner, area.max))
+        .clicked()
+}
+
+/// Close to the beat, and still played by somebody.
+const FOUND_STRENGTH: f32 = 0.8;
+
 fn tidy(ui: &Ui, studio: &mut Studio, region: RegionId, anchor: Rect) -> bool {
-    let Some((_, found)) = scene::find(&studio.view().project, region) else {
+    let project = &studio.view().project;
+    let Some((row, found)) = scene::find(project, region) else {
         return true;
     };
+    let track = project.tracks[row].id;
     let (start, was) = (found.start, found.quantize);
-    let inner = vec2(600.0, size::TOUCH + 12.0 + 52.0 + 16.0 + FADER);
-    let size = inner + 2.0 * POPOVER_MARGIN;
+    let high = size::TOUCH + 12.0 + 52.0 + 16.0 + FADER + ABOVE_DONE + size::TOUCH;
+    let size = vec2(620.0, high) + 2.0 * POPOVER_MARGIN;
+    let (mut find, mut finished) = (false, false);
     let (now, close) = popover(ui.ctx(), "tidy timing", anchor, size, |ui| {
         panel_head(ui, studio, "Tidy timing", start);
         let area = ui.max_rect();
         let mut now = was;
-        let grids = Rect::from_min_size(
+        let row = Rect::from_min_size(
             pos2(area.left(), area.top() + size::TOUCH + 12.0),
             vec2(area.width(), 52.0),
         );
+        let fix = Button::new("Fix it");
+        let left = row.left() - Button::AIR;
+        let right = left + fix.size(ui).x;
+        let place = Rect::from_x_y_ranges(left..=right, row.y_range());
+        find = fix.at(ui, place).clicked();
         let labels = GRIDS.map(|(label, _)| label);
         let active = GRIDS.iter().position(|(_, g)| *g == was.grid);
-        if let Some(i) = places(ui, grids, "grid", &labels, active.unwrap_or(usize::MAX)) {
+        if let Some(i) = places(ui, row.with_min_x(right + 12.0), "grid", &labels, active) {
             now.grid = GRIDS[i].1;
         }
-        const BETWEEN: f32 = 32.0;
-        let half = (area.width() - BETWEEN) / 2.0;
-        let left = Rect::from_min_size(pos2(area.left(), grids.bottom() + 16.0), vec2(half, FADER));
-        let on = was.grid > 0;
-        ui.scope(|ui| {
-            if !on {
-                ui.disable();
-            }
+        let corner = pos2(area.left(), row.bottom() + 16.0);
+        let below = Rect::from_min_size(corner, vec2(area.width(), FADER));
+        if was.grid == 0 {
+            let words = "Choose a grid, or tap Fix it to find the one you played in.";
+            said(ui, below, words, "");
+        } else {
+            const BETWEEN: f32 = 32.0;
+            let half = (area.width() - BETWEEN) / 2.0;
+            let left = below.with_max_x(below.left() + half);
             share(ui, left, "Strength", &mut now.strength);
             let right = left.translate(vec2(half + BETWEEN, 0.0));
             share(ui, right, "Swing", &mut now.swing);
-        });
+        }
+        finished = done(ui);
         now
     });
-    if now != was {
+    if find {
+        studio.dispatch(Action::FixTiming {
+            track,
+            region: Some(region),
+            strength: FOUND_STRENGTH,
+        });
+    } else if now != was {
         studio.dispatch(Action::QuantizeRegion {
             region,
             quantize: now,
         });
     }
-    close
+    close || finished
 }
 
 fn transpose(ui: &Ui, studio: &mut Studio, region: RegionId, anchor: Rect) -> bool {
@@ -761,42 +823,48 @@ fn transpose(ui: &Ui, studio: &mut Studio, region: RegionId, anchor: Rect) -> bo
         return true;
     };
     let (start, was) = (found.start, found.transpose);
-    let inner = vec2(470.0, size::TOUCH + 12.0 + 60.0);
-    let size = inner + 2.0 * POPOVER_MARGIN;
+    let high = size::TOUCH + 12.0 + 60.0 + ABOVE_DONE + size::TOUCH;
+    let size = vec2(620.0, high) + 2.0 * POPOVER_MARGIN;
+    let mut finished = false;
     let (now, close) = popover(ui.ctx(), "transpose", anchor, size, |ui| {
         panel_head(ui, studio, "Transpose", start);
         let area = ui.max_rect();
-        let row = Rect::from_min_max(pos2(area.left(), area.bottom() - 60.0), area.max);
+        let row = Rect::from_min_size(
+            pos2(area.left(), area.top() + size::TOUCH + 12.0),
+            vec2(area.width(), 60.0),
+        );
+        let steps = [
+            (Button::new("Octave down").icon(Icon::ChevronDown), -12),
+            (icon_button(Icon::Minus, "Semitone down"), -1),
+            (icon_button(Icon::Plus, "Semitone up"), 1),
+            (Button::new("Octave up").icon(Icon::ChevronUp), 12),
+        ];
+        let wide = (steps.each_ref()).map(|(button, _)| button.size(ui).x.max(row.height()));
+        let (from, to) = (row.left() - Button::AIR, row.right() + Button::AIR);
+        let lefts = [
+            from,
+            from + wide[0] + size::GAP,
+            to - wide[3] - size::GAP - wide[2],
+            to - wide[3],
+        ];
         let mut now = was as i32;
-        let steps = [("Octave", Icon::ChevronDown, -12), ("", Icon::Minus, -1)];
-        let wide = [104.0, 60.0];
-        let mut x = row.left() - Button::AIR;
-        for ((label, icon, by), w) in steps.into_iter().zip(wide) {
-            let rect = Rect::from_min_size(pos2(x, row.top()), vec2(w, 60.0));
-            now += by * step(ui, rect, label, icon, "down") as i32;
-            x += w + size::GAP;
+        for (((button, by), wide), left) in steps.into_iter().zip(wide).zip(lefts) {
+            let place = Rect::from_min_size(pos2(left, row.top()), vec2(wide, row.height()));
+            now += by * button.at(ui, place).clicked() as i32;
         }
-        let mut right = row.right() + Button::AIR;
-        for ((label, icon, by), w) in [("Octave", Icon::ChevronUp, 12), ("", Icon::Plus, 1)]
-            .into_iter()
-            .zip(wide)
-        {
-            let rect = Rect::from_min_size(pos2(right - w, row.top()), vec2(w, 60.0));
-            now += by * step(ui, rect, label, icon, "up") as i32;
-            right -= w + size::GAP;
-        }
-        let middle = pos2((x + right) / 2.0, row.center().y);
-        let font = theme::label(size::LABEL);
+        let between = Rect::from_x_y_ranges(lefts[1] + wide[1]..=lefts[2], row.y_range());
         let words = words::transposed(was);
         line(
             ui.painter(),
-            middle,
+            between.center(),
             Align2::CENTER_CENTER,
             &words,
-            &font,
+            &theme::label(size::LABEL),
             theme::IVORY,
-            right - x,
+            between.width(),
         );
+        status(ui, between, "transposed", &words);
+        finished = done(ui);
         now.clamp(-48, 48) as i8
     });
     if now != was {
@@ -805,21 +873,7 @@ fn transpose(ui: &Ui, studio: &mut Studio, region: RegionId, anchor: Rect) -> bo
             semitones: now,
         });
     }
-    close
-}
-
-fn step(ui: &Ui, rect: Rect, label: &str, icon: Icon, way: &str) -> bool {
-    let button = if label.is_empty() {
-        let name = if way == "up" {
-            "One semitone up"
-        } else {
-            "One semitone down"
-        };
-        crate::ui::widgets::icon_button(icon, name)
-    } else {
-        Button::new(label).icon(icon).tag(way)
-    };
-    button.at(ui, rect).clicked()
+    close || finished
 }
 
 #[cfg(test)]

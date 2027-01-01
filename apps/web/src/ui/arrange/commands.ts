@@ -1,9 +1,9 @@
 /** What the action bar, the keyboard and the note editor can do to regions and sections. Each call is one undo step. */
-import { barBeat, barTicks, beatTicks } from '../../core/music';
+import { barBeat, barTicks, beatTicks, PPQ } from '../../core/music';
 import type { Action, Chosen, ClipInfo, Project, Region, SectionSpan, SessionView, TimeSig, Track } from '../../core/model';
 import { shallowEqual } from '../../core/select';
 import { getSelection, setSelection, type Selection } from '../selection';
-import { snap } from './axis';
+import { lineBeside, snap } from './axis';
 
 /** The part of `Studio` that editing needs, so that tests can do without a browser. */
 export interface Host {
@@ -170,6 +170,39 @@ export function moveTo(places: readonly Place[], lead: Region, toTrack: number, 
   return { type: 'moveRegions', regions: idsOf(places), lead: lead.id, toTrack, start };
 }
 
+/** Where a region would come down: on which track, counted from the top, and when. */
+export interface Landing {
+  row: number;
+  start: number;
+  len: number;
+}
+
+/** The track that takes a drummer's pattern: the one that is played, if it is a drum track, or the first that is. −1 is a new one. */
+export function drummerRow({ project: { tracks }, armed }: SessionView): number {
+  const isDrums = ({ patch }: Track) => patch.category === 'drums';
+  const played = tracks.findIndex((track) => track.id === armed && isDrums(track));
+  return played >= 0 ? played : tracks.findIndex(isDrums);
+}
+
+/** An early first beat may come so long before its bar line, and what makes way for it is not lost. */
+const EARLY = PPQ / 8;
+
+/** What the core would take away for these, said before it happens, or nothing. */
+export function whatGoes(tracks: readonly Track[], landings: readonly Landing[], moving: ReadonlySet<number>): string {
+  const hit = tracks.flatMap(({ regions }, row) => {
+    const here = landings.filter((one) => one.row === row);
+    return (here.length === 0 ? [] : regions).flatMap((region) => {
+      const shared = ({ start, len }: Landing) => Math.max(0, Math.min(endOf(region), start + len) - Math.max(region.start, start));
+      const covered = moving.has(region.id) ? 0 : here.reduce((sum, one) => sum + shared(one), 0);
+      return covered > EARLY ? [{ name: region.name, isPart: covered < region.len - EARLY }] : [];
+    });
+  });
+  const [first, ...others] = hit;
+  if (!first) return '';
+  const isPart = hit.some((one) => one.isPart);
+  return others.length === 0 ? `replaces ${isPart ? 'part of ' : ''}${first.name}` : `replaces ${isPart ? 'parts of ' : ''}${hit.length} blocks`;
+}
+
 /** Move by one grid step, landing on a line. `grid` is what dragging would snap to. */
 export const nudgeRegion = (host: Host, place: Place, steps: number, grid: number): void => nudgeRegions(host, [place], steps, grid);
 
@@ -177,8 +210,7 @@ export const nudgeRegion = (host: Host, place: Place, steps: number, grid: numbe
 export function nudgeRegions(host: Host, places: readonly Place[], steps: number, grid: number): void {
   if (places.length === 0) return;
   const { track, region } = places.reduce((first, one) => (one.region.start < first.region.start ? one : first));
-  const at = region.start / grid;
-  const start = Math.max(0, (steps < 0 ? Math.ceil(at) - 1 : Math.floor(at) + 1) * grid);
+  const start = lineBeside(region.start, grid, steps);
   if (start !== region.start) host.dispatch(moveTo(places, region, track.id, start));
 }
 

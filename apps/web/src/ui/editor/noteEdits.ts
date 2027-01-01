@@ -30,6 +30,17 @@ export const resizeNotes = (notes: readonly Note[], ticks: number): Note[] =>
 export const louder = (notes: readonly Note[], by: number): Note[] =>
   notes.map((note) => ({ ...note, vel: clamp(Math.round(note.vel + by), 1, 127) }));
 
+/** The note nearest to a time, and of a chord the lowest. */
+export const noteNear = (notes: readonly Note[], at: number): Note | null =>
+  notes.reduce<Note | null>((best, note) => (best && Math.abs(best.start - at) <= Math.abs(note.start - at) ? best : note), null);
+
+/** The one before or after the place of another, by time and then by pitch. Beyond the last one there is that one. */
+export function noteBeside(notes: readonly Note[], from: Note, way: -1 | 1): Note | null {
+  const order = (note: Note) => note.start - from.start || note.key - from.key || note.id - from.id;
+  const next = way > 0 ? notes.find((note) => order(note) > 0) : notes.findLast((note) => order(note) < 0);
+  return next ?? notes.at(way > 0 ? -1 : 0) ?? null;
+}
+
 /** Null when a note would leave the keyboard, because then the chord would change. */
 export function transposeNotes(notes: readonly Note[], semitones: number): Note[] | null {
   const moved = notes.map((note) => ({ ...note, key: note.key + semitones }));

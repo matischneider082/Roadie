@@ -286,8 +286,6 @@ pub fn move_to(
         place(p, track, lane, &mut losses);
     }
     losses.within_reason()?;
-    // Whoever drags blocks sees what they cover.
-    losses.replaced = false;
     Ok(Done {
         label,
         merge: Some(key),

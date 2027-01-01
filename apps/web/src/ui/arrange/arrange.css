@@ -294,7 +294,7 @@
   display: grid;
   flex: none;
   place-items: center start;
-  width: calc(var(--edge) + 26px);
+  width: max(var(--tap), calc(var(--edge) + 14px));
   padding-left: calc(var(--edge) - 9px);
   color: var(--engraved);
   cursor: grab;
@@ -306,8 +306,24 @@
   color: var(--ivory);
   cursor: grabbing;
 }
+/* The switches of Mix, as small as their words can be read. */
+.button.track-toggle {
+  gap: 6px;
+  justify-content: start;
+  width: 54px;
+  padding: 0 0 0 5px;
+  font-size: 15px;
+}
 .button.track-toggle:not([data-on], :disabled) {
   color: var(--quiet);
+}
+/* On its brighter ground small words need more. */
+.track[data-armed] :is(.track-names small, .track-toggle:not([data-on], :disabled)) {
+  color: var(--choice);
+}
+/* The kind of sound is a picture only where nothing else says it. */
+.track-column:not([data-lines]) .track-arm .icon {
+  display: none;
 }
 .track-volume {
   position: relative;
@@ -350,6 +366,15 @@
     font-size: 18px;
   }
 }
+/* On the narrowest tablets the margin is only 16 px, and a lamp has to fit into it. */
+@media (max-width: 959px) {
+  .track[data-armed]::before {
+    left: 4px;
+  }
+  .sheet .choice > .lamp {
+    left: 13px;
+  }
+}
 
 /* While notes are edited: one line for each track. */
 .track-column[data-lines] {
@@ -361,7 +386,7 @@
     height: auto;
   }
   .track-arm {
-    right: calc(var(--end) + 82px);
+    right: calc(var(--end) + 96px);
     align-items: center;
     padding-block: 0;
   }
@@ -371,21 +396,31 @@
   .track-names {
     margin-right: 0;
   }
+  /* Too narrow for most names in one line, so a long one takes two. */
   .track-names b {
-    font-size: 18px;
+    display: -webkit-box;
+    overflow-wrap: anywhere;
+    font-size: 17px;
+    line-height: 20px;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
   @media (max-width: 1399px) {
     .track-arm .icon {
       display: none;
     }
-    .track-names b {
-      font-size: 17px;
-    }
   }
   .track-mix {
     top: calc(50% - 24px);
-    right: calc(var(--end) - 14px);
+    right: calc(var(--end) - 12px);
     left: auto;
+  }
+}
+@media (max-width: 1179px), (max-height: 559px) {
+  .track-column[data-lines] .track-names b {
+    font-size: 16px;
+    line-height: 18px;
   }
 }
 
@@ -407,6 +442,30 @@
 }
 .lanes-glass {
   pointer-events: none;
+}
+/* They stand over the lanes and come before them: nothing wide, and nothing that a pointer finds. */
+.ruler-handles {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 0;
+  pointer-events: none;
+}
+.ruler-handle {
+  position: absolute;
+  top: 3px;
+  left: -5px;
+  width: 26px;
+  height: 30px;
+  border-radius: 3px;
+}
+.ruler-handle[data-which='right'] {
+  left: -21px;
+}
+.ruler-handle[data-which='playhead'] {
+  top: 27px;
+  left: -13px;
+  height: 22px;
 }
 .playhead {
   position: absolute;
@@ -486,6 +545,7 @@
   margin-left: var(--side);
 }
 /* Only heard. */
+.arrange-title,
 .arrange-said {
   position: absolute;
   width: 1px;
@@ -637,10 +697,10 @@
 .action[aria-pressed='true'] {
   background: var(--touch);
 }
-.action[data-dim] {
+.action[aria-disabled] {
   color: var(--engraved);
 }
-.action[data-dim] .caret {
+.action[aria-disabled] .caret {
   color: inherit;
 }
 .action .caret {
@@ -726,16 +786,10 @@
   margin-right: var(--pad);
   margin-left: auto;
 }
-/*
- * All of it, up to Apply, has to be in reach. The arrow does what Cancel does, so it goes first; the note stays for a
- * screen reader.
- */
+/* All of it, up to Apply, has to be in reach. The note stays for a screen reader. */
 @media (min-width: 1180px) and (max-width: 1399px) {
   .panel-bar:has(.tidy-fix) {
     gap: 12px;
-  }
-  .panel-bar:has(.tidy-fix) > .icon-button:first-child {
-    display: none;
   }
   .panel-bar:has(.tidy-fix) > .panel-note {
     position: absolute;
@@ -743,9 +797,14 @@
   }
 }
 
-.panel-done {
-  margin-right: var(--pad);
-  margin-left: auto;
+/* The volume of a track whose header has no room for it. */
+.popover.volume-panel {
+  width: 272px;
+  padding: 8px 20px;
+}
+.volume-panel .panel-slider {
+  max-width: none;
+  height: 64px;
 }
 
 /* ---------------------------------------------------------------- sheets */
@@ -753,16 +812,22 @@
   display: grid;
   gap: 28px;
 }
-.sound-groups .sound-group h3 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.sound-group h3 {
   margin: 0 0 8px;
   color: var(--quiet);
   font: var(--type-control);
 }
 .sheet-body .sound-group {
   padding-top: 0;
+}
+/* The kinds stay in sight while the sounds go by below them. */
+.sound-kinds {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  background: var(--enamel);
 }
 .sound-list {
   display: grid;
@@ -787,18 +852,28 @@
   color: var(--quiet);
   font: var(--type-blurb);
 }
-.drummer-footer {
+.sheet-answer {
   display: flex;
   flex: 1;
   align-items: center;
   gap: 24px;
   font: var(--type-control);
 }
-.drummer-footer p {
+.sheet-answer p {
   flex: 1;
   margin: 0;
   color: var(--quiet);
   font: var(--type-text);
+}
+.sheet-answer b {
+  color: var(--ivory);
+  font-weight: inherit;
+}
+/* Nothing beside it moves when it says Stop. */
+.hear-it {
+  justify-content: start;
+  min-width: 112px;
+  margin-left: calc(-1 * var(--pad));
 }
 
 /* ---------------------------------------------------------------- tablet and mobile Arrange */
@@ -907,14 +982,10 @@
     gap: 0 12px;
     height: auto;
   }
-  .panel-bar > .icon-button:first-child {
-    margin-left: 0;
-  }
   .panel-bar .action {
     flex: 0 1 72px;
   }
-  .panel-actions,
-  .panel-done {
+  .panel-actions {
     margin-right: 0;
   }
   .tidy-bar::after {
@@ -932,10 +1003,6 @@
   .tidy-bar > .panel-slider {
     max-width: none;
     height: 58px;
-  }
-  /* Cancel says the same as the arrow. */
-  .tidy-bar > .icon-button:first-child {
-    display: none;
   }
   .editor .arrange-bar:has(.panel-bar) .editor-shown {
     display: none;
@@ -982,8 +1049,9 @@
   .arrange-corner {
     padding-left: 4px;
   }
-  .arrange-corner .show-all {
+  .button.show-all {
     margin-left: 0;
+    padding-inline: 4px;
   }
   .track {
     --end: 4px;
@@ -995,24 +1063,41 @@
     right: 48px;
     padding-left: 18px;
   }
+  /* Two lines of a name say more than one of it and the kind of sound, and they end just before the dots. */
+  .track-names {
+    margin-right: -13px;
+  }
   .track-names b {
-    font-size: 16px;
-    line-height: 20px;
+    display: -webkit-box;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    font-size: 15px;
+    line-height: 18px;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
   .track-names small {
-    font-size: 15px;
-    line-height: 17px;
+    display: none;
   }
   .track-top > .button {
     right: 0;
   }
   .track-mix {
     right: 0;
-    left: 4px;
+    left: 6px;
   }
-  .track-grip,
-  .track-volume {
+  .track-grip {
     display: none;
+  }
+  /* Beside the notes the names need all there is. */
+  .track-column[data-lines] {
+    .track-arm {
+      right: 4px;
+    }
+    .track-mix {
+      display: none;
+    }
   }
   /* Collapsed rail shows only the arm button and mute button so the timeline gets maximum width. */
   .arrange-main[data-collapsed] .track-arm {
@@ -1020,15 +1105,19 @@
     justify-content: center;
     padding-left: 4px;
   }
-  .arrange-main[data-collapsed] :is(.track-names small, .track-top > .button, .track-toggle:not(.mute)) {
+  .arrange-main[data-collapsed] :is(.track-top > .button, .track-toggle:not(.mute)) {
     display: none;
   }
-  .arrange-main[data-collapsed] .track-names {
-    margin-right: 0;
+  .arrange-main[data-collapsed] .track-mix {
+    left: 1px;
   }
-  .arrange-main[data-collapsed] .track-names b {
-    max-width: 44px;
-    font-size: 15px;
+  /* A few letters are no name. What plays is a picture then, and the name is only heard. */
+  .arrange-main[data-collapsed] .track-arm .icon {
+    display: block;
+  }
+  .arrange-main[data-collapsed] .track-names {
+    position: absolute;
+    clip-path: inset(50%);
   }
   .arrange-empty {
     inset: 60px 12px 0 12px;
@@ -1057,9 +1146,29 @@
   .sound-list {
     grid-template-columns: minmax(0, 1fr);
   }
-  .drummer-footer {
+  .sheet .choice > .lamp {
+    left: 3px;
+  }
+  /* What is set stands above, and what is said has all of the width that the answer leaves. */
+  .sheet-answer {
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 8px 12px;
+  }
+  .sheet-answer > .chooser {
+    flex: 1 1 calc(100% - 64px);
+  }
+  .sheet-answer > p {
+    flex: 1 1 0;
+  }
+  .sheet-answer > .hear-it ~ p {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .sheet-answer > .hear-it ~ p:empty {
+    margin-bottom: -8px;
+  }
+  .sheet-answer > .answer {
+    margin-left: auto;
   }
 }
 /* An upright phone: what is selected in a line of its own, and seven places below it. */

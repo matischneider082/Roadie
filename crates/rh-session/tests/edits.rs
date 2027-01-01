@@ -6,6 +6,8 @@ use common::*;
 use rh_model::*;
 use rh_session::{catalog, Session};
 
+const REPLACED: &str = "This replaced part of another block. Undo brings it back.";
+
 /// Regions of `(bar, bars)` on the first track, one note at the start of each bar.
 fn with_regions(spans: &[(Tick, Tick)]) -> (Player, Vec<RegionId>) {
     let mut p = Player::new(Template::JustPlay);
@@ -67,6 +69,48 @@ fn dragging_across_a_region_does_not_eat_it() {
     assert_eq!(p.spans(), [(3, 5, 2), (6, 7, 1)]);
     p.act(Action::EndGesture);
     assert_eq!(p.s.view().undo_label, "Move block");
+    p.act(Action::Undo);
+    assert_eq!(p.project(), &before);
+}
+
+#[test]
+fn a_block_that_lands_on_another_says_so() {
+    let (mut p, ids) = with_regions(&[(0, 1), (3, 2), (6, 1)]);
+    let to_track = p.armed();
+    let before = p.project().clone();
+    let on = |bar: Tick| Action::MoveRegion {
+        region: ids[0],
+        to_track,
+        start: bar * BAR,
+    };
+    p.act(on(1));
+    assert_eq!(p.notice(), "", "that place was free");
+    p.act(on(4));
+    assert_eq!(p.notice(), REPLACED);
+    // On its way over them it has taken nothing.
+    p.act(on(5));
+    assert_eq!(p.notice(), "");
+    p.act(on(3));
+    assert_eq!(p.notice(), REPLACED);
+    p.act(Action::EndGesture);
+    assert_eq!(p.spans(), [(3, 4, 1), (4, 5, 1), (6, 7, 1)]);
+    p.act(Action::Undo);
+    assert_eq!(p.project(), &before, "one step brings all of it back");
+
+    // Two that cover only each other have replaced nothing, and two of which one lands on a third have.
+    let both = |bar: Tick| Action::MoveRegions {
+        regions: vec![ids[0], ids[1]],
+        lead: ids[1],
+        to_track,
+        start: bar * BAR,
+    };
+    p.act(both(4));
+    assert_eq!(p.spans(), [(1, 2, 1), (4, 6, 2), (6, 7, 1)]);
+    assert_eq!(p.notice(), "");
+    p.act(both(5));
+    assert_eq!(p.spans(), [(2, 3, 1), (5, 7, 2)]);
+    assert_eq!(p.notice(), REPLACED);
+    p.act(Action::EndGesture);
     p.act(Action::Undo);
     assert_eq!(p.project(), &before);
 }
@@ -519,6 +563,35 @@ fn deleting_the_armed_track_arms_its_neighbour() {
 }
 
 #[test]
+fn a_deleted_track_is_named_and_so_is_the_one_played_next() {
+    let mut p = Player::new(Template::SlowSoul);
+    let tracks: Vec<_> = (p.project().tracks.iter())
+        .map(|t| (t.id, t.name.clone()))
+        .collect();
+    let before = p.project().clone();
+    p.act(Action::ArmTrack { track: tracks[1].0 });
+    p.act(Action::DeleteTrack { track: tracks[3].0 });
+    let gone = format!("{} is deleted. Undo brings it back.", tracks[3].1);
+    assert_eq!(p.notice(), gone, "the player keeps the track they are on");
+
+    // First the one that takes its place, and for the last track the one above.
+    for (i, next) in [(1, 2), (2, 0)] {
+        p.act(Action::DeleteTrack { track: tracks[i].0 });
+        assert_eq!(p.s.view().armed, Some(tracks[next].0));
+        let (gone, now) = (&tracks[i].1, &tracks[next].1);
+        let said = format!("{gone} is deleted. You play {now} now. Undo brings it back.");
+        assert_eq!(p.notice(), said);
+    }
+    p.act(Action::DeleteTrack { track: tracks[0].0 });
+    let gone = format!("{} is deleted. Undo brings it back.", tracks[0].1);
+    assert_eq!(p.notice(), gone, "there is no track left to play");
+    for _ in 0..4 {
+        p.act(Action::Undo);
+    }
+    assert_eq!(p.project().tracks, before.tracks);
+}
+
+#[test]
 fn notes_can_be_edited() {
     let (mut p, ids) = with_regions(&[(0, 2)]);
     let region = ids[0];
@@ -570,12 +643,19 @@ fn a_groove_brings_its_drummer() {
         (region.start, region.len, region.content_len),
         (BAR, 4 * BAR, 4 * BAR)
     );
-    // The next pattern goes on the same track and replaces what it covers.
-    p.act(Action::AddGroove {
+    assert_eq!(p.notice(), "");
+    // The next pattern goes on the same track and replaces what it covers, which it says.
+    let before = p.project().clone();
+    let next = Action::AddGroove {
         groove: "neo-soul".into(),
         start: 3 * BAR,
         bars: 4,
-    });
+    };
+    p.act(next.clone());
+    assert_eq!(p.notice(), REPLACED);
+    p.act(Action::Undo);
+    assert_eq!(p.project(), &before, "one step brings all of it back");
+    p.act(next);
     let drums = &p.project().tracks[1];
     let spans: Vec<_> = drums
         .regions

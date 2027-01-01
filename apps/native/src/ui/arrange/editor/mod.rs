@@ -8,6 +8,7 @@
 //! column has the name of the region, the tool and the grid. The line above is a handle: the name, and the ruler when
 //! it is pulled up or down, move it.
 
+pub mod keys;
 mod look;
 pub mod roll;
 mod tools;
@@ -24,9 +25,10 @@ use crate::{
     ui::{
         state::UiState,
         touch::{Finger, Fingers},
+        widgets::focus_ring,
     },
 };
-use eframe::egui::{pos2, CursorIcon, Key, Modifiers, Pos2, Rangef, Rect, Ui, Vec2};
+use eframe::egui::{pos2, CursorIcon, Key, Pos2, Rangef, Rect, Ui, Vec2};
 use rh_model::{Action, Category, NewNote, Note, NoteId, Region, RegionId, Tick, PPQ};
 use roll::Roll;
 use std::collections::{HashMap, HashSet};
@@ -184,7 +186,14 @@ pub struct Editor {
     heading: Option<f64>,
     follow: bool,
     was_rolling: bool,
-    nudging: bool,
+    /// The keys that are changing notes; one undo step until all of them are up.
+    nudging: &'static [Key],
+    /// The last of the notes that were let go of, and where the playhead was. From there the arrow keys go on.
+    left_off: Option<(Note, Tick)>,
+    /// What has just been done, and the chosen notes as they were then.
+    told: Option<(String, Vec<Note>)>,
+    /// The note that was just written. The next tap writes another, and need not let go of it first.
+    written: Option<NoteId>,
 }
 
 impl Default for Editor {
@@ -220,7 +229,10 @@ impl Default for Editor {
             heading: None,
             follow: true,
             was_rolling: false,
-            nudging: false,
+            nudging: &[],
+            left_off: None,
+            told: None,
+            written: None,
         }
     }
 }
@@ -230,6 +242,13 @@ struct Page<'a> {
     region: &'a Region,
     drums: bool,
     sig: rh_model::TimeSig,
+}
+
+impl Page<'_> {
+    /// The key that is heard of a note with this one.
+    fn sounds(&self, key: u8) -> u8 {
+        (key as i32 + self.region.transpose as i32).clamp(0, 127) as u8
+    }
 }
 
 fn page(studio: &Studio, id: RegionId) -> Option<Page<'_>> {
@@ -292,6 +311,7 @@ impl Editor {
             self.roll = None;
             self.moved = false;
             self.follow = true;
+            (self.left_off, self.told, self.written) = (None, None, None);
         }
     }
 
@@ -337,6 +357,7 @@ impl Editor {
         let Some(page) = page(studio, id) else {
             return true;
         };
+        let focused = self.take_focus(ui, &at, page.drums);
         let bar = page.sig.bar_ticks();
         let playhead = studio.status().tick as Tick;
         let tall = at.grid.height();
@@ -366,13 +387,16 @@ impl Editor {
         self.play_keys(ui, studio, &at, &roll);
         self.touch(ui, studio, state, id, &at, &mut roll);
         self.move_view(ui, studio, &at, &mut roll);
-        let mut done = self.keys(ui, studio, state, id);
+        let mut done = self.keys(ui, studio, state, id, &at, &mut roll, focused);
         if let Some(page) = self::page(studio, id) {
             roll.confine(page.region, at.grid);
         }
         self.moved |=
             (roll.top, roll.row, roll.axis.scale) != (before.top, before.row, before.axis.scale);
         self.paint(ui, studio, state, id, &at, &roll);
+        if focused {
+            focus_ring(ui, at.grid);
+        }
         done |= self.tools(ui, studio, state, id, &at, &mut roll);
         self.roll = Some(roll);
         done
@@ -597,12 +621,18 @@ impl Editor {
                 state.selected_notes.push(note.id);
             }
             (self.len, self.vel) = (note.len, note.vel);
+            self.written = None;
             return self.preview(ui, studio, key, note.vel, note.string);
         }
         let end = region.start + region.len;
         let start = time::floor(tick, self.grid).max(region.start);
         let outside = tick < region.start as f64 || start >= end;
-        if adding_to || state.selected_notes.len() > 1 || outside {
+        // Beside what somebody has chosen, the first tap only lets go of it.
+        let free = state
+            .selected_notes
+            .iter()
+            .all(|n| Some(*n) == self.written);
+        if adding_to || !free || outside {
             return state.selected_notes.clear();
         }
         let Some(key) = roll.key_at(pos.y - at.grid.top()) else {
@@ -612,19 +642,42 @@ impl Editor {
         if !(0..=127).contains(&raw) {
             return;
         }
-        // A drum hit has no length worth keeping.
-        let len = if page.drums { PPQ / 8 } else { self.len };
-        let next_id = studio.view().project.next_id;
         let note = NewNote {
             start: start - region.start,
-            len,
+            len: self.length(page.drums),
             key: raw as u8,
             vel: self.vel,
             string: 0,
         };
+        self.add(ui, studio, state, id, note);
+    }
+
+    /// Of a new note. A drum hit has none that is worth keeping.
+    fn length(&self, drums: bool) -> Tick {
+        if drums {
+            PPQ / 8
+        } else {
+            self.len
+        }
+    }
+
+    /// Write a note and let it be heard.
+    fn add(
+        &mut self,
+        ui: &Ui,
+        studio: &mut Studio,
+        state: &mut UiState,
+        id: RegionId,
+        note: NewNote,
+    ) {
+        let next_id = studio.view().project.next_id;
         act(studio, Action::AddNote { region: id, note });
-        if studio.view().project.next_id != next_id {
-            state.selected_notes = vec![next_id];
+        if studio.view().project.next_id == next_id {
+            return;
+        }
+        state.selected_notes = vec![next_id];
+        self.written = Some(next_id);
+        if let Some(key) = page(studio, id).map(|p| p.sounds(note.key)) {
             self.preview(ui, studio, key, note.vel, 0);
         }
     }
@@ -984,67 +1037,15 @@ impl Editor {
         ui.ctx().set_cursor_icon(icon);
     }
 
-    // ------------------------------------------------------------ keys and commands
-
-    /// Returns true when Escape closes the editor.
-    fn keys(&mut self, ui: &Ui, studio: &mut Studio, state: &mut UiState, id: RegionId) -> bool {
-        let free = ui.ctx().memory(|m| m.focused().is_none())
-            && self.grid_menu.is_none()
-            && state.sheet.is_none()
-            && ui.ctx().memory(|m| m.top_modal_layer().is_none());
-        if !free {
-            return false;
-        }
-        let pressed = |m: Modifiers, k: Key| ui.input_mut(|i| i.count_and_consume_key(m, k)) as i32;
-        let none = Modifiers::NONE;
-        if pressed(none, Key::Delete) + pressed(none, Key::Backspace) > 0 {
-            self.delete(studio, state, id);
-        }
-        if pressed(Modifiers::COMMAND, Key::A) > 0 {
-            select_all(studio, state, id);
-        }
-        if pressed(none, Key::Escape) > 0 {
-            if state.selected_notes.is_empty() {
-                return true;
-            }
-            state.selected_notes.clear();
-        }
-        let shift = Modifiers::SHIFT;
-        let octaves = pressed(shift, Key::ArrowUp) - pressed(shift, Key::ArrowDown);
-        let octave = if page(studio, id).is_some_and(|p| p.drums) {
-            1
-        } else {
-            12
-        };
-        // With Alt as well, for when plain arrows walk through the tracks.
-        let steps = [none, Modifiers::ALT]
-            .map(|m| pressed(m, Key::ArrowUp) - pressed(m, Key::ArrowDown))
-            .iter()
-            .sum::<i32>();
-        let up = steps + octaves * octave;
-        let across = pressed(none, Key::ArrowRight) - pressed(none, Key::ArrowLeft);
-        if up != 0 || across != 0 {
-            self.shift(ui, studio, state, id, across as Tick * self.grid, up);
-            self.nudging = true;
-        }
-        let arrows = [
-            Key::ArrowLeft,
-            Key::ArrowRight,
-            Key::ArrowUp,
-            Key::ArrowDown,
-        ];
-        if self.nudging && !ui.input(|i| arrows.iter().any(|k| i.key_down(*k))) {
-            self.nudging = false;
-            studio.dispatch(Action::EndGesture);
-        }
-        false
-    }
+    // ------------------------------------------------------------ commands
 
     fn delete(&mut self, studio: &mut Studio, state: &mut UiState, id: RegionId) {
-        let notes = std::mem::take(&mut state.selected_notes);
-        if !notes.is_empty() {
-            act(studio, Action::DeleteNotes { region: id, notes });
+        if state.selected_notes.is_empty() {
+            return;
         }
+        self.leave_off(studio, state, id);
+        let notes = std::mem::take(&mut state.selected_notes);
+        act(studio, Action::DeleteNotes { region: id, notes });
     }
 
     /// Move the selected notes and let one be heard. The caller ends the gesture.
@@ -1066,10 +1067,7 @@ impl Editor {
             roll::Rows::all()
         };
         let new = roll::moved(&chosen, by, up, region.content_len, &rows, region.transpose);
-        let first = new.first().map(|n| {
-            let key = (n.key as i32 + region.transpose as i32).clamp(0, 127);
-            (key as u8, n.vel, n.string)
-        });
+        let first = new.first().map(|n| (page.sounds(n.key), n.vel, n.string));
         let Some(action) = changed(region, new, id) else {
             return;
         };
@@ -1095,8 +1093,9 @@ fn changed(region: &Region, notes: Vec<Note>, id: RegionId) -> Option<Action> {
 
 /// How a key is called in the gutter: a drum on a drum track, otherwise the note.
 fn key_name(key: u8, drums: bool) -> String {
-    match words::drum(key).filter(|_| drums) {
+    match words::drum(key) {
+        _ if !drums => words::key(key),
         Some(drum) => drum.into(),
-        None => words::key(key),
+        None => format!("Drum {}", words::key(key)),
     }
 }

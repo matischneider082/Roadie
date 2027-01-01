@@ -29,7 +29,7 @@ export const SHORTCUTS: readonly [keys: string, does: string][] = [
   // In Create; see CreateView.tsx.
   ['Ctrl + Enter', 'Create: write the song'],
   // In Arrange; see ArrangeView.tsx.
-  ['Left, Right', 'Arrange: select a block, and then move it'],
+  ['Left, Right', 'Arrange: select a block, and then move it. Alt + Up or Down takes it to another track'],
   ['Shift + arrows', 'Arrange: select the next block as well'],
   ['Ctrl + A', 'Arrange: select all blocks'],
   ['Ctrl + C, Ctrl + X', 'Arrange: copy or cut what is selected'],

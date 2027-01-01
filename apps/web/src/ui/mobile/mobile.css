@@ -362,15 +362,6 @@
   .menu.wide :is(b, small) {
     white-space: normal;
   }
-
-  /* Note editor adapts cleanly inside Arrange on phones. */
-  .arrange .editor {
-    --gutter: 48px;
-    --left: 96px;
-  }
-  .arrange .editor-side {
-    padding-left: var(--edge);
-  }
 }
 
 /* Low and wide: the names stand in the first line, and the switches at the right, under the other thumb. */

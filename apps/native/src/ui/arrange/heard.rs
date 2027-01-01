@@ -4,7 +4,7 @@
 //! the playhead exactly when it is heard. This mirrors `rh-session`'s `compile.rs`, and a test
 //! holds the two together.
 
-use rh_model::{Note, Point, Quantize, Region, Tick};
+use rh_model::{Note, NoteId, Point, Quantize, Region, Tick};
 
 /// Notes this close together were strummed as one chord.
 const STRUM: Tick = 90;
@@ -56,6 +56,19 @@ pub fn between<'a>(region: &'a Region, from: Tick, to: Tick, mut each: impl FnMu
             }
         }
     }
+}
+
+/// A note as it sounds the first time around.
+pub fn first_time(region: &Region, note: NoteId) -> Option<Heard<'_>> {
+    // Tidying can take one over the end of the loop.
+    let to = region.start + region.content_len + region.quantize.grid;
+    let mut found = None;
+    between(region, region.start, to, |h| {
+        if h.repeat == 0 && h.note.id == note {
+            found = Some(h);
+        }
+    });
+    found
 }
 
 /// Follows the notes of a region and tells which chord each belongs to.

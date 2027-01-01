@@ -398,14 +398,16 @@ describe('the timeline of somebody else\'s song', () => {
     expect(t.dragStart(at(lane(theirs.id)), { x: 260, y: lane(theirs.id) })).toBe('pan');
     t.drag({ x: 500, y: lane(theirs.id) });
     t.dragEnd({ x: 0, y: 0 }, false);
-    // The cycle and the place where the song plays.
+    expect(sent).toEqual([]);
+    // The cycle and the place where the song plays. A tap asks for them, and the answer says who may.
     t.tap(at(10));
     t.tap(at(TOP_H - 10));
+    expect(sent.map(({ type }) => type)).toEqual(['setCycle', 'seek']);
     for (const x of [200, xOf(t.axis, session.view.project.cycle.end)]) {
       expect(t.dragStart({ ...at(10), x }, { x: x - 60, y: 10 })).toBe('pan');
       t.dragEnd({ x: 0, y: 0 }, false);
     }
-    expect(sent).toEqual([]);
+    expect(sent).toHaveLength(2);
   });
   it('a region of one\'s own moves in time but not to somebody else\'s track', () => {
     const mine = tracks().find(({ regions }) => regions.length > 0)!;
@@ -413,6 +415,7 @@ describe('the timeline of somebody else\'s song', () => {
     setSelection({ region: mine.regions[0]!.id });
     expect(t.dragStart(at(lane(mine.id)), at(lane(mine.id)))).toBe('object');
     t.drag({ x: 600, y: lane(mine.id) + rowH });
+    t.dragEnd({ x: 0, y: 0 }, false);
     const moves = sent.flatMap((action) => (action.type === 'moveRegion' ? [action] : []));
     expect(moves.length).toBeGreaterThan(0);
     expect(moves.every(({ toTrack }) => toTrack === mine.id)).toBe(true);

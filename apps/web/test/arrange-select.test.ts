@@ -5,6 +5,7 @@ import { SessionCore } from '../src/core/session';
 import { xOf } from '../src/ui/arrange/axis';
 import {
   deleteRegions,
+  drummerRow,
   duplicateRegions,
   findRegions,
   forgetGone,
@@ -13,6 +14,7 @@ import {
   nudgeRegions,
   reachRegion,
   regionBeside,
+  whatGoes,
 } from '../src/ui/arrange/commands';
 import { TOP_H } from '../src/ui/arrange/drawTimeline';
 import { Gestures, HOLD_MS, type PointerKind } from '../src/ui/arrange/gestures';
@@ -171,13 +173,12 @@ describe('with Select on', () => {
     desk.drag([1, 2], [3, 2]);
     const regions = [desk.id(1, 0), desk.id(2, 0)];
     expect(desk.moves.at(-1)).toEqual({ type: 'moveRegions', regions, lead: regions[1], toTrack: desk.tracks[2]!.id, start: 2 * BAR });
-    expect(desk.actions.at(-1)).toEqual({ type: 'endGesture' });
-    expect(new Set(desk.actions.map(({ type }) => type))).toEqual(new Set(['moveRegions', 'endGesture']));
+    expect(desk.actions.map(({ type }) => type)).toEqual(['endGesture', 'moveRegions']);
   });
   it('one selected block still moves the way it always did', () => {
     desk.tap([1, 1]);
     desk.drag([1, 1], [1, 0]);
-    expect(desk.actions.map(({ type }) => type)).toEqual(['moveRegion', 'endGesture']);
+    expect(desk.actions.map(({ type }) => type)).toEqual(['endGesture', 'moveRegion']);
   });
   it('two fingers scroll and zoom, and select nothing', () => {
     const machine = new Gestures(desk.timeline);
@@ -215,7 +216,7 @@ describe('several selected blocks', () => {
     const alone = desk.id(3, 1);
     hold([5, 3]);
     expect(chosen()).toEqual([alone]);
-    expect(desk.actions.at(-2)).toMatchObject({ type: 'moveRegion', region: alone });
+    expect(desk.actions.at(-1)).toMatchObject({ type: 'moveRegion', region: alone });
   });
   it('of one track can go to another', () => {
     some(desk.id(1, 0), desk.id(1, 1));
@@ -230,15 +231,16 @@ describe('several selected blocks', () => {
     // What lay in the first two bars has made way.
     expect(desk.tracks[1]!.regions.map(({ id, start }) => [id, start / BAR])).toEqual([[first, 0], [last, 4]]);
   });
-  it('are put back when the drag is taken away', () => {
+  it('stay where they are when the drag is taken away', () => {
     some(desk.id(1, 0), desk.id(2, 0));
     desk.drag([1, 1], [3, 1], { cancel: true });
-    expect(desk.moves.at(-1)).toMatchObject({ lead: desk.id(1, 0), toTrack: desk.tracks[1]!.id, start: 0 });
+    expect(desk.moves).toEqual([]);
+    expect([desk.block(1, 0).start, desk.block(2, 0).start]).toEqual([0, 0]);
   });
   it('are not cut shorter by a mouse at the edge of one', () => {
     some(desk.id(1, 0), desk.id(2, 0));
     desk.drag([1.98, 1], [3, 1], { kind: 'mouse' });
-    expect(new Set(desk.actions.map(({ type }) => type))).toEqual(new Set(['moveRegions', 'endGesture']));
+    expect(desk.actions.map(({ type }) => type)).toEqual(['endGesture', 'moveRegions']);
   });
   it('are left for one by a plain tap on it, which does not open its notes', () => {
     some(desk.id(1, 0), desk.id(2, 0));
@@ -281,7 +283,7 @@ describe('a mouse, without Select', () => {
   });
   it('moves with Ctrl as it does without', () => {
     desk.drag([1, 1], [1, 0], { ...mouse, ctrl: true });
-    expect(desk.actions[0]).toMatchObject({ type: 'moveRegion', region: desk.id(0, 0) });
+    expect(desk.actions.at(-1)).toMatchObject({ type: 'moveRegion', region: desk.id(0, 0) });
   });
   it('does nothing of this while notes are being edited', () => {
     setSelection({ region: desk.id(1, 0), editor: desk.id(1, 0) });
@@ -389,5 +391,44 @@ describe('reaching a block with the keyboard', () => {
     // The keys above have none.
     expect(beside([desk.id(1, 0)], 'up')).toBeNull();
     expect(beside([], 'right')).toBeNull();
+  });
+});
+
+describe('a new drummer', () => {
+  /** Adds one, and gives the words from before, the track they were about, the one it went to and what the core said. */
+  const add = (start: number, bars: number) => {
+    const { session } = desk;
+    const row = drummerRow(session.view);
+    const said = whatGoes(desk.tracks, [{ row, start: start * BAR, len: bars * BAR }], new Set());
+    const before = new Set(desk.tracks.flatMap(({ regions }) => regions.map(({ id }) => id)));
+    session.dispatch({ type: 'addGroove', groove: session.catalog().grooves[0]!.id, start: start * BAR, bars });
+    const at = desk.tracks.findIndex(({ regions }) => regions.some(({ id, name }) => !before.has(id) && name === session.catalog().grooves[0]!.name));
+    return { row, said, at, notice: session.view.notice };
+  };
+  const arm = (track: number) => desk.session.dispatch({ type: 'armTrack', track: desk.tracks[track]!.id });
+
+  it('goes where the sheet says: to the drums that are played, or else to the first ones', () => {
+    arm(0);
+    expect(add(8, 2)).toMatchObject({ row: 3, at: 3, said: '' });
+    const { patch } = desk.tracks[3]!;
+    desk.session.dispatch({ type: 'addTrack', preset: patch.id });
+    arm(4);
+    expect(add(0, 2)).toMatchObject({ row: 4, at: 4, said: '' });
+    arm(1);
+    expect(add(20, 2)).toMatchObject({ row: 3, at: 3, said: '' });
+  });
+  it('names what it takes the place of, and the app says so afterwards as well', () => {
+    const { name } = desk.block(3, 0);
+    expect(add(0, 2)).toMatchObject({ said: `replaces part of ${name}`, notice: expect.stringContaining('Undo brings it back') });
+    desk.session.dispatch({ type: 'undo' });
+    expect(add(0, 4)).toMatchObject({ said: `replaces ${name}` });
+    desk.session.dispatch({ type: 'undo' });
+    expect(add(0, 8)).toMatchObject({ said: 'replaces 2 blocks' });
+    desk.session.dispatch({ type: 'undo' });
+    expect(add(8, 4)).toMatchObject({ said: '', notice: null });
+  });
+  it('gets a track of its own in a song without drums', () => {
+    desk.session.dispatch({ type: 'deleteTrack', track: desk.tracks[3]!.id });
+    expect(add(0, 4)).toMatchObject({ row: -1, at: 3, said: '' });
   });
 });

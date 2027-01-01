@@ -14,6 +14,8 @@ use super::{
     pick, rolling,
     scene::{self, CycleGrip, Grip, Scene},
     sections,
+    sheets::{Open, Sounds},
+    status,
     time::{self, Axis},
     words, Arrange, Sight,
 };
@@ -33,8 +35,10 @@ use eframe::egui::{
     self, pos2, vec2, Align2, Area, CursorIcon, Id, Order, Painter, Pos2, Rect, Shape, Stroke,
     StrokeKind, Ui, Vec2,
 };
-use rh_model::{Action, Category, Cycle, Project, Region, RegionId, Tick, TrackId, TransportState};
-use std::collections::HashSet;
+use rh_model::{
+    Action, Category, Cycle, Project, Region, RegionId, Tick, Track, TrackId, TransportState,
+};
+use std::{collections::HashSet, ops::Range};
 
 /// What the finger on the timeline is doing.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -106,6 +110,17 @@ pub struct Slot {
 }
 
 impl Slot {
+    /// Where there is room around a moment.
+    fn at(project: &Project, track: &Track, tick: f64) -> Option<Self> {
+        let bar = project.time_sig.bar_ticks();
+        let free = scene::free_slot(&track.regions, tick, bar, 4 * bar);
+        free.map(|(start, len)| Self {
+            track: track.id,
+            start,
+            len,
+        })
+    }
+
     /// Behind the last region of the first track.
     pub fn pretend(studio: &Studio) -> Option<Self> {
         let project = &studio.view().project;
@@ -118,6 +133,9 @@ impl Slot {
         })
     }
 }
+
+/// How far down its strip a tap is one on the cycle.
+const CYCLE_TAP: f32 = 30.0;
 
 /// How fast the view moves when something is held at its edge, in pixels per second.
 fn push(at: f32, from: f32, to: f32) -> f32 {
@@ -136,6 +154,21 @@ fn push(at: f32, from: f32, to: f32) -> f32 {
 /// With the notes open there is one region at a time.
 fn choosing(state: &UiState, key: bool) -> bool {
     state.open_region.is_none() && (state.selecting || key)
+}
+
+/// Where regions that are held come down if the finger is lifted now: each with its row and the time it takes there.
+fn landings(project: &Project, state: &UiState, held: &Move) -> Vec<(usize, Range<Tick>)> {
+    let regions = pick::found(project, &state.selected.along_with(held.region));
+    let lead = regions.iter().find(|(_, r)| r.id == held.region);
+    let (Some((_, lead)), Some(group)) = (lead, pick::Group::of(&regions)) else {
+        return vec![];
+    };
+    let later = held.start - lead.start;
+    let landing = |(row, r): &(usize, &Region)| {
+        let row = if group.one_track { held.row } else { *row };
+        (row, r.start + later..r.start + later + r.len)
+    };
+    regions.iter().map(landing).collect()
 }
 
 impl Arrange {
@@ -238,14 +271,14 @@ impl Arrange {
         let project = &studio.view().project;
         let x = pos.x - scene.lanes.left();
         let sig = project.time_sig;
-        if scene.cycle.contains(pos) {
+        if self.on_cycle(project.cycle, scene, pos) {
             let cycle = Cycle {
                 on: !project.cycle.on,
                 ..project.cycle
             };
             return act(studio, Action::SetCycle { cycle });
         }
-        if scene.ruler.contains(pos) {
+        if scene.cycle.union(scene.ruler).contains(pos) {
             let tick = self.axis.snap(self.axis.tick(x), self.axis.step(sig), []);
             return studio.dispatch(Action::Seek { tick });
         }
@@ -288,30 +321,41 @@ impl Arrange {
         if let Some(slot) = self.slot.take() {
             let inside = (slot.start as f64..(slot.start + slot.len) as f64).contains(&tick);
             if slot.track == track.id && inside {
-                let next_id = project.next_id;
-                act(
-                    studio,
-                    Action::AddRegion {
-                        track: slot.track,
-                        start: slot.start,
-                        len: slot.len,
-                    },
-                );
-                if let Some(id) = super::newest_region(&studio.view().project, next_id) {
-                    self.open_editor(studio, state, id);
-                }
+                self.fill(studio, state, slot);
             }
             return;
         }
         if !state.selected.is_empty() || state.open_region.is_some() {
             return state.selected.clear();
         }
-        let bar = sig.bar_ticks();
-        self.slot = scene::free_slot(&track.regions, tick, bar, 4 * bar).map(|(start, len)| Slot {
-            track: track.id,
-            start,
-            len,
-        });
+        self.slot = Slot::at(project, track, tick);
+    }
+
+    /// Put an empty region there and show its notes, for writing some.
+    fn fill(&mut self, studio: &mut Studio, state: &mut UiState, slot: Slot) {
+        let next_id = studio.view().project.next_id;
+        let Slot { track, start, len } = slot;
+        act(studio, Action::AddRegion { track, start, len });
+        if let Some(id) = super::newest_region(&studio.view().project, next_id) {
+            self.open_editor(studio, state, id);
+        }
+    }
+
+    /// Show the notes that are at the playhead, or a place for new ones.
+    pub(super) fn write_notes(&mut self, studio: &mut Studio, state: &mut UiState, track: TrackId) {
+        let (tick, project) = (studio.status().tick, &studio.view().project);
+        let Some(found) = project.tracks.iter().find(|t| t.id == track) else {
+            return;
+        };
+        let here = |r: &&Region| (r.start as f64..(r.start + r.len) as f64).contains(&tick);
+        match found.regions.iter().find(here).map(|r| r.id) {
+            Some(region) => self.open_editor(studio, state, region),
+            None => {
+                if let Some(slot) = Slot::at(project, found, tick) {
+                    self.fill(studio, state, slot);
+                }
+            }
+        }
     }
 
     fn take_hold(
@@ -417,8 +461,7 @@ impl Arrange {
     fn cycle_under(&self, studio: &Studio, scene: &Scene, from: Pos2) -> Option<CycleGrip> {
         let cycle = studio.view().project.cycle;
         let x = from.x - scene.lanes.left();
-        let [start, end] = [cycle.start, cycle.end].map(|t| self.axis.x(t as f64));
-        let grip = scene::cycle_grip(x, start, end);
+        let grip = self.cycle_grip(cycle, x);
         if scene.cycle.contains(from) {
             return Some(grip);
         }
@@ -426,6 +469,19 @@ impl Arrange {
         let ends = matches!(grip, CycleGrip::Start | CycleGrip::End);
         let taken = ends && cycle.on && (playhead - x).abs() > 24.0;
         (taken && scene.ruler.contains(from)).then_some(grip)
+    }
+
+    fn cycle_grip(&self, cycle: Cycle, x: f32) -> CycleGrip {
+        let [start, end] = [cycle.start, cycle.end].map(|t| self.axis.x(t as f64));
+        scene::cycle_grip(x, start, end)
+    }
+
+    /// Whether a tap here means the cycle: what is drawn of it, and as much below as a finger misses it by. Beside
+    /// that, a tap on its strip is one on the ruler.
+    fn on_cycle(&self, cycle: Cycle, scene: &Scene, pos: Pos2) -> bool {
+        let strip = scene.cycle.with_max_y(scene.cycle.top() + CYCLE_TAP);
+        let grip = self.cycle_grip(cycle, pos.x - scene.lanes.left());
+        strip.contains(pos) && grip != CycleGrip::New
     }
 
     fn drag(
@@ -711,7 +767,7 @@ impl Arrange {
             }
         }
         if project.tracks.iter().all(|t| t.regions.is_empty()) && view.recording.is_none() {
-            empty(&painter, scene, count, self.scroll);
+            self.show_first_steps(ui, studio, scene);
         }
         self.paint_slot(&painter, project, scene);
         let lit = state.selected.section().filter(|_| !scene.in_lines());
@@ -757,8 +813,59 @@ impl Arrange {
             let taking = view.recording.as_ref().map(|take| take.track);
             self.paint_names(&painter, project, state, scene, x, taking);
         }
-        self.paint_tags(&all, project, scene);
+        self.paint_tags(&all, project, state, scene);
         self.follow_button(ui, studio, scene);
+    }
+
+    /// What to do when there is nothing yet.
+    fn show_first_steps(&mut self, ui: &Ui, studio: &Studio, scene: &Scene) {
+        let tracks = studio.view().project.tracks.len();
+        let below = scene.lane(tracks, self.scroll).top();
+        let free = scene.lanes.with_min_y(below.max(scene.lanes.top()));
+        let area = if free.height() > 110.0 {
+            free
+        } else {
+            scene.lanes
+        };
+        let [first, second] = match tracks {
+            0 => ["This song has no tracks yet.", ""],
+            _ => [
+                "Press record, or play something and tap Capture.",
+                "You can also add a drummer, or tap a track here to write notes by hand.",
+            ],
+        };
+        let painter = ui.painter_at(scene.lanes);
+        let lay = |words: &str, font| {
+            painter.layout(words.into(), font, theme::QUIET, area.width() - 48.0)
+        };
+        let above = lay(first, theme::medium(size::TITLE));
+        let under = lay(second, theme::text(size::BODY));
+        let add = Button::new("Add a track").icon(Icon::Plus);
+        let second_size = match tracks {
+            0 => add.size(ui),
+            _ => under.size(),
+        };
+        let wide = above.size().x.max(second_size.x);
+        let all = vec2(wide, above.size().y + 6.0 + second_size.y);
+        let all = Rect::from_center_size(area.center(), all);
+        // No bar line runs through it.
+        ground(&painter, all.expand2(vec2(16.0, 6.0)));
+        status(
+            ui,
+            all,
+            "first steps",
+            format!("{first} {second}").trim_end(),
+        );
+        let middle = |top: f32, size: Vec2| {
+            Rect::from_min_size(pos2(all.center().x - size.x / 2.0, top), size)
+        };
+        let place = middle(all.bottom() - second_size.y, second_size);
+        painter.galley(middle(all.top(), above.size()).min, above, theme::QUIET);
+        if tracks > 0 {
+            painter.galley(place.min, under, theme::QUIET);
+        } else if add.at(ui, place).clicked() {
+            self.open = Some(Open::Sounds(Sounds::for_new_track(studio)));
+        }
     }
 
     /// The names of the regions that the playhead runs through: they stay clear of it.
@@ -920,15 +1027,15 @@ impl Arrange {
         let (Some((home, lead)), Some(group)) = (lead, pick::Group::of(&regions)) else {
             return;
         };
-        let place = |row: usize, region: &Region, by: Tick| {
-            let start = region.start + by;
-            scene.region(&self.axis, row, self.scroll, start, region.len)
+        let place = |row: usize, region: &Region| {
+            scene.region(&self.axis, row, self.scroll, region.start, region.len)
         };
+        // What lies there now fades, as it will be gone then.
         let edge = Stroke::new(1.5, theme::QUIET);
-        for (row, region) in &regions {
-            let row = if group.one_track { held.row } else { *row };
-            let place = place(row, region, held.start - lead.start);
-            painter.rect_filled(place, size::REGION, theme::TOUCH.gamma_multiply(0.5));
+        for (row, at) in landings(project, state, held) {
+            let len = at.end - at.start;
+            let place = scene.region(&self.axis, row, self.scroll, at.start, len);
+            painter.rect_filled(place, size::REGION, theme::GROUND.gamma_multiply(0.6));
             painter.rect_stroke(place, size::REGION, edge, StrokeKind::Inside);
         }
         // They stay under the finger themselves, a little above the lanes. Those of several tracks keep to their rows.
@@ -942,7 +1049,7 @@ impl Arrange {
         let mut air = painter.clone();
         air.set_opacity(0.82);
         for (row, region) in &regions {
-            let rect = place(*row, region, 0).translate(vec2(across, down));
+            let rect = place(*row, region).translate(vec2(across, down));
             let how = Showing {
                 floating: true,
                 drums: project.tracks[*row].patch.category == Category::Drums,
@@ -953,10 +1060,16 @@ impl Arrange {
         }
     }
 
-    fn paint_tags(&self, painter: &Painter, project: &Project, scene: &Scene) {
+    fn paint_tags(&self, painter: &Painter, project: &Project, state: &UiState, scene: &Scene) {
         let sig = project.time_sig;
         let (id, words) = match &self.hold {
-            Hold::Move(m) => (m.region, words::position(m.start, sig)),
+            Hold::Move(m) => {
+                let place = words::position(m.start, sig);
+                let moving = state.selected.along_with(m.region);
+                let goes = pick::what_goes(project, &landings(project, state, m), &moving);
+                let words = goes.map_or(place.clone(), |goes| format!("{place}, {goes}"));
+                (m.region, words)
+            }
             Hold::Trim { region, .. } => match scene::find(project, *region) {
                 Some((_, r)) => (*region, words::position(r.start, sig)),
                 None => return,
@@ -1039,33 +1152,6 @@ fn dashed(painter: &Painter, rect: Rect, color: egui::Color32) {
         7.0,
         5.0,
     ));
-}
-
-/// What to do when there is nothing yet.
-fn empty(painter: &Painter, scene: &Scene, tracks: usize, scroll: f32) {
-    let below = scene.lane(tracks, scroll).top().max(scene.lanes.top());
-    let free = Rect::from_min_max(pos2(scene.lanes.left(), below), scene.lanes.max);
-    let area = if free.height() > 110.0 {
-        free
-    } else {
-        scene.lanes
-    };
-    let text = if tracks == 0 {
-        "Add a track to begin."
-    } else {
-        "Press record, or play something and tap Capture."
-    };
-    let galley = painter.layout(
-        text.into(),
-        theme::medium(size::TITLE),
-        theme::QUIET,
-        area.width() - 48.0,
-    );
-    let at = area.center() - galley.size() / 2.0;
-    // No bar line runs through it.
-    let clear = Rect::from_min_size(at, galley.size()).expand2(vec2(16.0, 6.0));
-    ground(painter, clear);
-    painter.galley(at, galley, theme::QUIET);
 }
 
 #[cfg(test)]

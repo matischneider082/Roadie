@@ -8,7 +8,7 @@ use crate::{
         arrange::{
             heard::{self, Heard},
             paint::{self, Pixels},
-            rolling, scene,
+            rolling, scene, status,
             time::{self, Line},
             words,
         },
@@ -27,6 +27,10 @@ use std::collections::HashSet;
 
 /// The thickest a note is drawn, however high its row is.
 const NOTE: f32 = 26.0;
+/// The height that the name of a key needs for itself.
+const KEY_NAME: f32 = 16.0;
+/// Without room for all white keys these are named, C, E and A, which are never closer than that.
+const LANDMARKS: [u8; 3] = [0, 4, 9];
 
 impl Editor {
     pub(super) fn paint(
@@ -62,7 +66,7 @@ impl Editor {
                 pos2(end.min(at.grid.right()), at.grid.bottom()),
             );
             let galley = painter.layout(
-                "Tap to add a note.".into(),
+                "Tap here to add a note.".into(),
                 theme::medium(size::TITLE),
                 theme::QUIET,
                 see.width().max(200.0),
@@ -73,8 +77,8 @@ impl Editor {
         if let Some(lane) = at.loudness {
             self.loudness(ui, lane, at, roll, &page, &selected);
         }
-        self.keyboard(ui, studio, at, roll, &page);
-        self.title(ui, at, studio, &page);
+        self.keyboard(ui, studio, at, roll, &page, &selected);
+        self.title(ui, at, studio, state, &page);
         self.ruler(ui, at, roll, &page, &lines);
         if roll.axis.from > region.start as f64 {
             let hidden = ((roll.axis.from - region.start as f64) * roll.axis.scale) as f32;
@@ -86,8 +90,9 @@ impl Editor {
         self.tags(ui, studio, at, roll, &page);
     }
 
-    /// The name of the region, whose it is and where, under the line that can be pulled.
-    fn title(&self, ui: &Ui, at: &Layout, studio: &Studio, page: &Page) {
+    /// The name of the region, whose it is and where, under the line that can be pulled. Once there are notes
+    /// selected, which.
+    fn title(&self, ui: &Ui, at: &Layout, studio: &Studio, state: &UiState, page: &Page) {
         let painter = ui.painter();
         let line_y = at.title.top();
         divider(painter, at.title.left()..=at.ruler.right(), line_y + 0.5);
@@ -101,7 +106,14 @@ impl Editor {
         let (font, small) = (theme::medium(size::TITLE), theme::text(size::SMALL));
         let whole = track.map(|name| format!("{name}, {}", bars.to_lowercase()));
         let whole = whole.filter(|w| line_width(painter, w, &small) <= room);
-        let below = whole.unwrap_or(bars);
+        let about = self.words(page, state);
+        let says = about.as_deref().unwrap_or("No note selected");
+        status(ui, at.title, "chosen notes", says);
+        let ink = match about {
+            Some(_) => theme::IVORY,
+            None => theme::QUIET,
+        };
+        let below = about.or(whole).unwrap_or(bars);
         let from = Align2::LEFT_CENTER;
         let place = |y: f32| pos2(at.text.min, line_y + y);
         line(
@@ -113,15 +125,7 @@ impl Editor {
             theme::IVORY,
             room,
         );
-        line(
-            painter,
-            place(42.0),
-            from,
-            &below,
-            &small,
-            theme::QUIET,
-            room,
-        );
+        line(painter, place(42.0), from, &below, &small, ink, room);
     }
 
     /// A line under every C, a thinner one between E and F, as on a keyboard; on drums one for each of them.
@@ -261,8 +265,22 @@ impl Editor {
         });
     }
 
-    fn keyboard(&self, ui: &Ui, studio: &Studio, at: &Layout, roll: &Roll, page: &Page) {
+    /// The names of the white keys, and bars for the black ones. What sounds is ivory, and so are the names of what is
+    /// selected and of the row that the pointer is on.
+    fn keyboard(
+        &self,
+        ui: &Ui,
+        studio: &Studio,
+        at: &Layout,
+        roll: &Roll,
+        page: &Page,
+        selected: &HashSet<NoteId>,
+    ) {
         let painter = ui.painter_at(at.keys);
+        let chosen = page.region.notes.iter();
+        let chosen = chosen.filter(|n| selected.contains(&n.id));
+        let mut meant: Vec<i32> = chosen.map(|n| roll.rows.row(page.sounds(n.key))).collect();
+        meant.extend(self.pointed_row(ui, at, roll));
         let live = studio.status().keys;
         let sounding = |key: u8| {
             self.pressed.iter().any(|(_, k)| *k == Some(key))
@@ -270,14 +288,17 @@ impl Editor {
                 || (live[(key as usize / 32).min(3)] >> (key % 32)) & 1 == 1
         };
         let font = theme::label(size::SMALL);
-        // Where the black keys are is enough to find one's way; what sounds is ivory.
-        for (row, key) in roll.visible(at.keys.height()) {
-            let row = row_rect(at.keys, roll, row);
+        let names = names_beside(roll, at.keys.height(), &meant);
+        for (number, key) in roll.visible(at.keys.height()) {
+            let row = row_rect(at.keys, roll, number);
             let on = sounding(key);
+            let ink = match on || meant.contains(&number) {
+                true => theme::IVORY,
+                false => theme::QUIET,
+            };
             let end = row.right() - 6.0;
             if page.drums {
                 if roll.row >= 13.0 {
-                    let ink = if on { theme::IVORY } else { theme::QUIET };
                     let text = key_name(key, true);
                     let place = pos2(end - 4.0, row.center().y);
                     line(
@@ -293,19 +314,27 @@ impl Editor {
                 continue;
             }
             if words::is_black(key) || on {
-                let ink = if on { theme::IVORY } else { theme::HAIR };
                 let bar = Rect::from_min_max(
                     pos2(end - 20.0, row.top() + 1.0),
                     pos2(end, row.bottom() - 1.0),
                 );
-                painter.rect_filled(bar, 1, ink);
+                let fill = if on { theme::IVORY } else { theme::HAIR };
+                painter.rect_filled(bar, 1, fill);
             }
-            if key % 12 == 0 {
+            if names.contains(&number) {
                 let place = pos2(end - 28.0, row.center().y);
                 let (text, right) = (words::key(key), Align2::RIGHT_CENTER);
-                line(&painter, place, right, &text, &font, theme::QUIET, 40.0);
+                line(&painter, place, right, &text, &font, ink, 46.0);
             }
         }
+    }
+
+    /// The row under the pointer, if it is over the keys or the notes.
+    fn pointed_row(&self, ui: &Ui, at: &Layout, roll: &Roll) -> Option<i32> {
+        let pos = ui.input(|i| i.pointer.hover_pos().filter(|_| !i.any_touches()))?;
+        let mine = ui.ctx().layer_id_at(pos).is_none_or(|l| l == ui.layer_id());
+        let over = at.keys.contains(pos) || at.grid.contains(pos);
+        (mine && over).then(|| roll.row_at(pos.y - at.grid.top()))
     }
 
     fn ruler(&self, ui: &Ui, at: &Layout, roll: &Roll, page: &Page, lines: &[(Tick, Line)]) {
@@ -364,7 +393,7 @@ impl Editor {
                 let x = roll.axis.x((page.region.start + now.start) as f64);
                 let whole = ui.painter_at(area.union(lane));
                 let place = pos2(at.grid.left() + x, lane.top() - 20.0);
-                paint::tag(&whole, place, &now.vel.to_string(), area);
+                paint::tag(&whole, place, &words::loudness(now.vel), area);
             }
             Hold::Stretch(edit) => {
                 let Some(first) = edit.was.first() else {
@@ -376,13 +405,31 @@ impl Editor {
                     return;
                 };
                 let y = at.grid.top() + roll.y(edit.row) - 24.0;
-                let words = words::length(now.len, page.sig);
+                let words = words::beats(now.len, page.sig);
                 paint::tag(&painter, pos2(pos.x, y), &words, area);
             }
             _ => {}
         }
         let _ = studio;
     }
+}
+
+/// The rows whose names are written beside them. Two never touch, and those in `first` go before the others.
+fn names_beside(roll: &Roll, height: f32, first: &[i32]) -> Vec<i32> {
+    let apart = (KEY_NAME / roll.row).ceil() as i32;
+    let all_white = roll.row >= 20.0;
+    let meant = roll.visible(height).filter(|(row, _)| first.contains(row));
+    let others = roll.visible(height).filter(|(_, key)| match all_white {
+        true => !words::is_black(*key),
+        false => LANDMARKS.contains(&(key % 12)),
+    });
+    let mut shown: Vec<i32> = vec![];
+    for (row, _) in meant.chain(others) {
+        if shown.iter().all(|other| (other - row).abs() >= apart) {
+            shown.push(row);
+        }
+    }
+    shown
 }
 
 fn row_rect(keys: Rect, roll: &Roll, row: i32) -> Rect {

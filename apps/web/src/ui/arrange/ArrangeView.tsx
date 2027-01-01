@@ -21,9 +21,7 @@ import {
   chosenIn,
   copyChosen,
   cutChosen,
-  deleteRegions,
   duplicateChosen,
-  duplicateRegions,
   findRegion,
   findRegions,
   forgetGone,
@@ -38,8 +36,10 @@ import {
 } from './commands';
 import type { Gestures } from './gestures';
 import { usePointers, wheelZoom, type SurfaceHandlers } from './pointers';
-import type { Patch } from './drawTimeline';
+import { TOP_H, type Patch } from './drawTimeline';
+import { askToDelete, askToDuplicate, LastQuestion } from './question';
 import { RoomProvider, roomWords, useRoom } from './room';
+import { RulerHandles } from './RulerHandles';
 import { NewSection, RenameSection } from './SectionPanel';
 import { SectionRow } from './SectionRow';
 import { DrummerSheet, SoundSheet } from './sheets';
@@ -54,6 +54,9 @@ type Naming = { anchor: Anchor } & ({ section: number } | { bar: number });
 const shortPhone = globalThis.matchMedia?.(SHORT_PHONE_QUERY) ?? null;
 
 const ARROWS: Partial<Record<string, Way>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+
+/** With less than the ruler in sight the tracks are behind the notes. */
+const COVERED_PX = TOP_H;
 
 /** Nothing here unmarks words elsewhere, as a click on text does. After it Ctrl + C is about the song again. */
 const forgetWords = (): void => window.getSelection()?.removeAllRanges();
@@ -198,6 +201,27 @@ export function ArrangeView() {
   useLayoutEffect(() => {
     timeline.inLines = isEditing;
   }, [timeline, isEditing]);
+  const [isCovered, setCovered] = useState(false);
+  useLayoutEffect(() => {
+    if (!isEditing) return;
+    const element = main.current!;
+    const measure = () => setCovered(element.clientHeight < COVERED_PX);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      setCovered(false);
+    };
+  }, [isEditing]);
+  const wasEditing = useRef(false);
+  useLayoutEffect(() => {
+    const isBack = wasEditing.current && !isEditing;
+    wasEditing.current = isEditing;
+    // Done is gone with the notes, and the first button of the line that is back is the one that opened them.
+    if (!isBack || document.activeElement !== document.body) return;
+    (root.current!.querySelector<HTMLElement>('.arrange-bar .action:enabled') ?? surface.current!).focus({ preventScroll: true });
+  }, [isEditing]);
 
   const showSelected = () => timeline.revealSelected();
   /** Tapping it is also the way there, even when it is selected already. Once there, another tap lets go of it. */
@@ -233,8 +257,8 @@ export function ArrangeView() {
       if (event.defaultPrevented || target?.closest?.('input, textarea, [role=slider], .panel-bar [role=radiogroup]')) return;
       // The word `Arrange` keeps the focus after a click. Only for somebody who came with Tab do the arrows move on from it.
       if (ARROWS[event.key] && isKeyboardUser() && target?.closest?.('[role=radiogroup]')) return;
-      // Sheets and menus come first.
-      if (document.querySelector('.sheet, .popover')) return;
+      // Sheets and menus come first, and for a panel at the foot Escape means its Cancel.
+      if (document.querySelector('.sheet, .popover') || (event.key === 'Escape' && document.querySelector('.panel-bar'))) return;
       if (event.key === 'Escape' && gestures.current?.dragging) return gestures.current.reset();
       if (editorKeys.current?.(event)) return event.preventDefault();
       const command = event.ctrlKey || event.metaKey;
@@ -246,8 +270,15 @@ export function ArrangeView() {
         if (held !== undefined) last = { region: held, playhead: studio.playheadTick() };
         return setSelection({ regions: [], section: null, selecting: false });
       }
+      const isVertical = (event.key === 'ArrowUp' || event.key === 'ArrowDown') && !event.shiftKey && !command;
       // With the editor open these keys are about notes; nobody expects them to take the whole region.
-      if (event.altKey || editorKeys.current) return;
+      if ((event.altKey && !isVertical) || editorKeys.current) return;
+      if (isVertical && !event.altKey) {
+        // The app goes on to the next track. Left and Right then choose a block over there, and move none unseen.
+        if (regions.length > 0 && view.project.tracks.length > 1) setSelection({ regions: [], notes: [] });
+        requestAnimationFrame(() => timeline.revealTrack(studio.view.armed));
+        return;
+      }
       const act = (): boolean => {
         const places = findRegions(view.project, regions);
         const [first] = places;
@@ -309,6 +340,8 @@ export function ArrangeView() {
             }
             return true;
           }
+          // A step of its own, also right after the same block was dropped somewhere.
+          if (!nudging) studio.dispatch({ type: 'endGesture' });
           nudging = true;
           if (sideways !== null) nudgeRegions(studio, places, sideways, timeline.grid);
           else moveToNeighbour(studio, places, way === 'up' ? -1 : 1);
@@ -316,12 +349,11 @@ export function ArrangeView() {
           return true;
         }
         if (event.key === 'Delete' || event.key === 'Backspace') {
-          deleteRegions(studio, places);
+          askToDelete(studio, places);
           return true;
         }
         if (command && letter === 'd') {
-          duplicateRegions(studio, places);
-          timeline.revealSelected();
+          askToDuplicate(studio, places, () => timeline.revealSelected());
           return true;
         }
         // A button reached with the Tab key is pressed by it.
@@ -335,11 +367,11 @@ export function ArrangeView() {
       event.preventDefault();
       forgetWords();
     };
+    // Nothing is sent, as any action takes away what the last move had to say about a block it replaced.
     const onKeyUp = () => {
-      if (nudging) studio.dispatch({ type: 'endGesture' });
       nudging = false;
     };
-    // Before the app's own shortcuts: the arrows change the track unless a region is selected.
+    // Before the app's own shortcuts, such as Enter for the start of the song.
     window.addEventListener('keydown', onKeyDown, { capture: true });
     window.addEventListener('keyup', onKeyUp);
     return () => {
@@ -358,8 +390,9 @@ export function ArrangeView() {
   return (
     <div className="arrange" ref={root} data-room={roomWords(room)} onPointerDownCapture={({ target }) => isField(target) || forgetWords()}>
       {hasSections && !edited && <SectionRow onChoose={chooseSection} />}
-      <div className="arrange-main" ref={main} data-collapsed={collapsed || undefined}>
+      <div className="arrange-main" ref={main} data-collapsed={collapsed || undefined} inert={isCovered}>
         <div className="arrange-side">
+          <h2 className="arrange-title">Tracks</h2>
           <div className="arrange-corner">
             {isPhone ? (
               <>
@@ -370,7 +403,7 @@ export function ArrangeView() {
                 />
                 {!collapsed && (
                   <Button className="show-all" onClick={() => timeline.showAll()}>
-                    Fit
+                    Show all
                   </Button>
                 )}
               </>
@@ -391,8 +424,10 @@ export function ArrangeView() {
             renaming={renaming}
             onRename={(track) => setRenaming(track < 0 ? null : track)}
             onChangeSound={(track) => setOpen({ sheet: 'sound', track })}
+            onWriteNotes={(track) => timeline.writeNotes(track)}
           />
         </div>
+        <RulerHandles timeline={timeline} onSeek={(tick) => seekTo(studio, tick)} />
         <div
           className="lanes"
           ref={surface}
@@ -455,7 +490,8 @@ export function ArrangeView() {
       )}
       {!edited && <BandPlace />}
       {!edited && !(hasSections && isShort) && <NeckStrip />}
-      {edited && <EditorPanel key={edited.region.id} place={edited} tracks={trackCount} keys={editorKeys} />}
+      {edited && <EditorPanel key={edited.region.id} place={edited} tracks={trackCount} coversTracks={isCovered} keys={editorKeys} />}
+      <LastQuestion />
       {naming && 'section' in naming && <RenameSection {...naming} onClose={() => setNaming(null)} />}
       {naming && 'bar' in naming && (
         <NewSection
@@ -467,7 +503,9 @@ export function ArrangeView() {
           }}
         />
       )}
-      {open?.sheet === 'sound' && <SoundSheet track={open.track} onClose={() => setOpen(null)} />}
+      {open?.sheet === 'sound' && (
+        <SoundSheet track={open.track} onClose={() => setOpen(null)} onAdded={(track) => timeline.revealTrack(track)} />
+      )}
       {open?.sheet === 'drummer' && (
         <DrummerSheet
           onClose={() => setOpen(null)}
