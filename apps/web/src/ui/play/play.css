@@ -1573,6 +1573,10 @@
     .play[data-pane='sounds'] .sound-state > span {
       -webkit-line-clamp: 8;
     }
+    /* Clear of the last of those lines. */
+    .play[data-pane='board'] .sound .board {
+      margin-top: 6px;
+    }
   }
   /* Give progress one clear line beside the track selector, even at 320 px. */
   .sound-line .sound-loading {
@@ -2001,7 +2005,6 @@
     .play[data-pane='board'] .sound .board {
       flex: 1;
       container-type: size;
-      margin-top: 0;
     }
   }
   /* What lies below can move down for a name that takes two lines. */

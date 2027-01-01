@@ -546,6 +546,24 @@ describe.skipIf(!browserPath)('Play', () => {
       expect([above, below].map((gap) => gap! >= 4)).toEqual([true, true]);
     }, 60_000);
 
+    it.each<[number, number]>([[390, 844], [360, 740], [320, 720], [320, 568]])('keeps three lines of words at %i × %i clear of the pedalboard below them', async (...size) => {
+      await play(size);
+      await page.until(`document.querySelector('${LINE} .sound-blurb b')`, 8000);
+      await page.evaluate(`document.querySelector('.mobile-nav [data-value=board]').click()`);
+      await page.until(`document.querySelector('.board')?.getBoundingClientRect().height > 100`, 8000);
+      await page.rest();
+      const [lines, below] = await page.evaluate<number[]>(`(() => {
+        const line = document.querySelector('${LINE} > span');
+        const words = document.createRange();
+        words.selectNodeContents(line);
+        const [end, board] = [words, document.querySelector('.board')].map((one) => one.getBoundingClientRect());
+        // Of a fourth line nothing is seen.
+        return [new Set([...words.getClientRects()].map((one) => Math.round(one.top))).size, board.top - Math.min(end.bottom, line.getBoundingClientRect().bottom)];
+      })()`);
+      expect(lines).toBeGreaterThanOrEqual(3);
+      expect(below).toBeGreaterThanOrEqual(4);
+    }, 60_000);
+
     it.each<[number, number]>([[1366, 640], [1280, 593], [1536, 695]])('stands beside the arrows over the pedalboard at %i × %i, which needs the height, and the arrows stay where they are', async (...size) => {
       await play(size);
       await page.until(`document.querySelector('${LINE} .sound-blurb b')`, 8000);
