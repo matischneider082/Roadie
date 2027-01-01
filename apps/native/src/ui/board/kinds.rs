@@ -9,10 +9,31 @@ pub struct Kind<T: 'static> {
     pub name: &'static str,
     /// What it does to the sound, in one line.
     pub about: &'static str,
+    /// The heading it stands under with its neighbours, where a list is too long to be read from end to end.
+    pub group: &'static str,
 }
 
 const fn kind<T>(value: T, name: &'static str, about: &'static str) -> Kind<T> {
-    Kind { value, name, about }
+    Kind {
+        value,
+        name,
+        about,
+        group: "",
+    }
+}
+
+const fn amp(
+    group: &'static str,
+    value: AmpKind,
+    name: &'static str,
+    about: &'static str,
+) -> Kind<AmpKind> {
+    Kind {
+        value,
+        name,
+        about,
+        group,
+    }
 }
 
 /// The first of each list is the empty place.
@@ -138,82 +159,116 @@ pub const SPACES: [Kind<SpaceKind>; 5] = [
     ),
 ];
 
-/// All nineteen amplifier heads in canonical contract order with trademark-safe player labels.
+const CLEAN: &str = "Clean";
+const EDGE: &str = "On the edge";
+const HEAVY: &str = "Heavy";
+const NO_AMP: &str = "Not an amp";
+
+/// All nineteen amplifier heads from clean to heavy, with trademark-safe player labels.
 pub const AMPS: [Kind<AmpKind>; 19] = [
     kind(AmpKind::None, "No amp", "Straight into the desk."),
-    kind(
+    amp(
+        CLEAN,
         AmpKind::Suitcase,
         "Suitcase",
         "Round and warm, made for electric pianos.",
     ),
-    kind(AmpKind::Tweed, "Tweed", "Small and warm. Breaks up early."),
-    kind(
+    amp(
+        CLEAN,
         AmpKind::Clean,
         "Clean",
         "Big and glassy. Stays clean for long.",
     ),
-    kind(AmpKind::Chime, "Chime", "Bright, and jangles when pushed."),
-    kind(
-        AmpKind::Stack,
-        "Stack",
-        "Loud with thick mids, for classic rock.",
-    ),
-    kind(
-        AmpKind::Modern,
-        "Modern",
-        "Lots of gain and tight lows, for heavy riffs.",
-    ),
-    kind(AmpKind::Bass, "Bass", "Deep, with no top."),
-    kind(
-        AmpKind::Tape,
-        "Tape",
-        "A worn tape machine. Soft, with a gentle wobble.",
-    ),
-    kind(AmpKind::Radio, "Radio", "A pocket radio. Thin and boxy."),
-    kind(
-        AmpKind::SmallStudio,
-        "Five watt room",
-        "Small single-ended combo that blooms early.",
-    ),
-    kind(
-        AmpKind::Plexi,
-        "Amber hall",
-        "Clean preamp, breaking up wide in the power stage.",
-    ),
-    kind(
-        AmpKind::Boutique,
-        "Silk current",
-        "Smooth overdrive with a vocal mid lift.",
-    ),
-    kind(
+    amp(
+        CLEAN,
         AmpKind::JazzSolid,
         "Glass avenue",
         "High-headroom transistor combo, clean and bright.",
     ),
-    kind(
+    amp(
+        CLEAN,
+        AmpKind::Acoustic,
+        "Cedar air",
+        "Wide, clean acoustic amp that keeps the wood.",
+    ),
+    amp(CLEAN, AmpKind::Bass, "Bass", "Deep, with no top."),
+    amp(
+        EDGE,
+        AmpKind::Tweed,
+        "Tweed",
+        "Small and warm. Breaks up early.",
+    ),
+    amp(
+        EDGE,
+        AmpKind::Chime,
+        "Chime",
+        "Bright, and jangles when pushed.",
+    ),
+    amp(
+        EDGE,
+        AmpKind::SmallStudio,
+        "Five watt room",
+        "Small single-ended combo that blooms early.",
+    ),
+    amp(
+        EDGE,
+        AmpKind::Plexi,
+        "Amber hall",
+        "Clean preamp, breaking up wide in the power stage.",
+    ),
+    amp(
+        EDGE,
+        AmpKind::Boutique,
+        "Silk current",
+        "Smooth overdrive with a vocal mid lift.",
+    ),
+    amp(
+        HEAVY,
+        AmpKind::Stack,
+        "Stack",
+        "Loud with thick mids, for classic rock.",
+    ),
+    amp(
+        HEAVY,
+        AmpKind::Modern,
+        "Modern",
+        "Lots of gain and tight lows, for heavy riffs.",
+    ),
+    amp(
+        HEAVY,
         AmpKind::California,
         "Coastline lead",
         "Tight lows and singing, compressed lead mids.",
     ),
-    kind(
+    amp(
+        HEAVY,
         AmpKind::BritishHigh,
         "Night wire",
         "Hot, biting high gain with a cold extra stage.",
     ),
-    kind(
+    amp(
+        HEAVY,
         AmpKind::Rectifier,
         "Fault line",
         "Heavy low end, scooped mids and a slow sag.",
     ),
-    kind(
+    amp(
+        HEAVY,
         AmpKind::Stoner,
         "Low sun",
         "Thick, dark wall of lows for slow riffs.",
     ),
-    kind(
-        AmpKind::Acoustic,
-        "Cedar air",
-        "Wide, clean acoustic amp that keeps the wood.",
+    amp(
+        NO_AMP,
+        AmpKind::Tape,
+        "Tape",
+        "A worn tape machine. Soft, with a gentle wobble.",
+    ),
+    amp(
+        NO_AMP,
+        AmpKind::Radio,
+        "Radio",
+        "A pocket radio. Thin and boxy.",
     ),
 ];
 
@@ -374,8 +429,17 @@ pub const MOTIONS: [Kind<MotionKind>; 10] = [
 
 /// The name of what stands there.
 pub fn name_of<T: PartialEq>(kinds: &[Kind<T>], value: &T) -> &'static str {
+    find(kinds, value).name
+}
+
+/// What that does to the sound.
+pub fn about_of<T: PartialEq>(kinds: &[Kind<T>], value: &T) -> &'static str {
+    find(kinds, value).about
+}
+
+fn find<'a, T: PartialEq>(kinds: &'a [Kind<T>], value: &T) -> &'a Kind<T> {
     let found = kinds.iter().find(|k| k.value == *value);
-    found.unwrap_or(&kinds[0]).name
+    found.unwrap_or(&kinds[0])
 }
 
 #[cfg(test)]
@@ -436,5 +500,20 @@ mod tests {
         assert_eq!(name_of(&CABS, &CabKind::Matched), "Matched cab");
         assert_eq!(name_of(&MICS, &MicKind::Ribbon121), "Soft ribbon");
         assert_eq!(name_of(&MOTIONS, &MotionKind::AutoPan), "Auto-pan");
+    }
+
+    /// The menu draws a heading wherever the group changes.
+    #[test]
+    fn every_amp_stands_in_one_group() {
+        let runs: Vec<&str> = AMPS
+            .chunk_by(|a, b| a.group == b.group)
+            .map(|run| run[0].group)
+            .collect();
+        assert_eq!(runs, ["", CLEAN, EDGE, HEAVY, NO_AMP]);
+        assert_eq!(AMPS[0].value, AmpKind::None, "the empty place comes first");
+        for (i, one) in AMPS.iter().enumerate() {
+            let twice = AMPS[..i].iter().any(|other| other.value == one.value);
+            assert!(!twice, "{} is there twice", one.name);
+        }
     }
 }

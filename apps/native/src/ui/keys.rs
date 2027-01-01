@@ -1,13 +1,15 @@
 //! Keyboard shortcuts, the same as in Logic. They never fire while something is being typed.
 
 use super::{
-    board::is_empty_place,
+    board::{is_empty_place, nothing_there},
     frame::RecordHow,
-    play::armed_track,
-    state::{AskPage, SongWish, UiState, View},
+    play::{armed_track, typed},
+    state::{AskPage, OpenSheet, SongWish, UiState, View},
+    tuner,
+    widgets::switch,
 };
 use crate::studio::Studio;
-use eframe::egui::{Context, Key, Modifiers};
+use eframe::egui::{Context, Id, Key, Modifiers, Ui};
 use rh_model::{Action, Cycle, Metronome, RemoteCommand};
 
 /// What a key does.
@@ -22,17 +24,21 @@ enum Command {
     Undo,
     Redo,
     Save,
+    /// The sheet in which one is opened and a new one begins. Both ask about what is not saved.
+    Songs,
     /// One of the figures 1 to 6: a view, or a footswitch of the pedalboard.
     Figure(usize),
     Track(i32),
     Tuner,
     Ask,
+    /// Letters play notes, on or off.
+    Letters,
     /// Leave the tuner or the panel. Whatever is on top takes this key first.
     Back,
 }
 
-/// For the list in the songs sheet.
-pub const LIST: [(&str, &str); 25] = [
+/// For the list in the songs sheet: everywhere, in Arrange, and while notes are edited.
+pub const LIST: [(&str, &str); 35] = [
     ("Space", "Play or stop"),
     ("R", "Record"),
     ("Shift + R", "Capture what you just played"),
@@ -41,12 +47,16 @@ pub const LIST: [(&str, &str); 25] = [
     ("K", "Click on or off"),
     ("T", "Tuner"),
     ("S", "Ask Roadie"),
+    ("N", "Play: letters play notes, on or off"),
     ("1, 2, 3", "Play, Arrange, Mix"),
     ("1 to 6", "Footswitches, while the pedalboard is open"),
     ("Up, Down", "Previous or next track"),
+    ("Shift", "Faders and knobs in Mix move a tenth as far"),
     ("Ctrl + Z", "Undo"),
     ("Ctrl + Shift + Z", "Redo"),
+    ("Ctrl + Y", "Redo"),
     ("Ctrl + S", "Save"),
+    ("Ctrl + O, Ctrl + N", "Songs: open one or start a new one"),
     ("Esc", "Close what is open"),
     // See `arrange/mod.rs`.
     ("Left, Right", "Arrange: select a block, then move it"),
@@ -62,6 +72,13 @@ pub const LIST: [(&str, &str); 25] = [
     ("M", "Arrange: name a new section"),
     ("Enter", "Arrange: open the selected block"),
     ("Esc", "Arrange: let go of what is selected"),
+    // See `arrange/editor/mod.rs`.
+    ("Up, Down", "Notes: a semitone higher or lower"),
+    ("Shift + Up, Down", "Notes: an octave higher or lower"),
+    ("Left, Right", "Notes: earlier or later by a step"),
+    ("Ctrl + A", "Notes: select all of them"),
+    ("Delete", "Notes: delete the selected ones"),
+    ("Esc", "Notes: let go of them, then close the block"),
 ];
 
 /// Below the list, for those who have no hand for the keyboard.
@@ -79,7 +96,7 @@ const STOMPS: [RemoteCommand; 6] = [
     RemoteCommand::Stomp6,
 ];
 
-const SHORTCUTS: [(Modifiers, Key, Command); 22] = [
+const SHORTCUTS: [(Modifiers, Key, Command); 25] = [
     // The longer combination first, as egui ignores extra Shift and Alt keys.
     (
         Modifiers::COMMAND.plus(Modifiers::SHIFT),
@@ -89,6 +106,8 @@ const SHORTCUTS: [(Modifiers, Key, Command); 22] = [
     (Modifiers::COMMAND, Key::Z, Command::Undo),
     (Modifiers::COMMAND, Key::Y, Command::Redo),
     (Modifiers::COMMAND, Key::S, Command::Save),
+    (Modifiers::COMMAND, Key::O, Command::Songs),
+    (Modifiers::COMMAND, Key::N, Command::Songs),
     (Modifiers::NONE, Key::Space, Command::PlayStop),
     (Modifiers::SHIFT, Key::R, Command::Capture),
     (Modifiers::NONE, Key::R, Command::Record),
@@ -106,11 +125,75 @@ const SHORTCUTS: [(Modifiers, Key, Command); 22] = [
     (Modifiers::NONE, Key::ArrowDown, Command::Track(1)),
     (Modifiers::NONE, Key::T, Command::Tuner),
     (Modifiers::NONE, Key::S, Command::Ask),
+    (Modifiers::NONE, Key::N, Command::Letters),
     (Modifiers::NONE, Key::Escape, Command::Back),
 ];
 
+/// A letter, a digit or a sign, alone or with Shift.
+fn is_single(modifiers: Modifiers, key: Key) -> bool {
+    let named = matches!(
+        key,
+        Key::Space | Key::Enter | Key::Escape | Key::ArrowUp | Key::ArrowDown
+    );
+    !modifiers.command && !named
+}
+
+fn single_keys_id() -> Id {
+    Id::unique("letters and digits control the studio")
+}
+
+/// Whether letters, digits and signs do something alone. Whoever dictates types them without meaning to.
+pub fn single_keys(ctx: &Context) -> bool {
+    ctx.data(|d| d.get_temp(single_keys_id())).unwrap_or(true)
+}
+
+/// The switch for that, to stand above the list.
+pub fn single_keys_switch(ui: &mut Ui) {
+    let about = "Switch this off if you dictate, or press keys by accident";
+    let on = single_keys(ui.ctx());
+    if let Some(on) = switch(ui, "Letters and digits control the studio", about, on) {
+        ui.ctx().data_mut(|d| d.insert_temp(single_keys_id(), on));
+    }
+}
+
+/// [`LIST`] without the keys that are switched off.
+pub fn list(ctx: &Context) -> Vec<(&'static str, &'static str)> {
+    if single_keys(ctx) {
+        return LIST.to_vec();
+    }
+    let works = |name: &&str| name.trim_start_matches("Shift + ").chars().count() > 1;
+    let left = LIST.iter().filter_map(|(keys, does)| {
+        // Of several, those that are single stand last.
+        if keys.contains(" to ") || keys.split(", ").all(|name| !works(&name)) {
+            return None;
+        }
+        let keys = keys.split(" or ").find(works)?;
+        Some((keys, *does))
+    });
+    left.collect()
+}
+
+fn claimed_id() -> Id {
+    Id::unique("letters are typed into what is open")
+}
+
+/// Letters belong to a list in which something is found by typing its name. Call it in every frame while that is open.
+pub fn claim_letters(ctx: &Context) {
+    let now = ctx.cumulative_frame_nr();
+    ctx.data_mut(|d| d.insert_temp(claimed_id(), now));
+}
+
+/// Whether that was so in the last frame.
+fn are_claimed(ctx: &Context) -> bool {
+    let now = ctx.cumulative_frame_nr();
+    let last: Option<u64> = ctx.data(|d| d.get_temp(claimed_id()));
+    last.is_some_and(|last| last + 1 >= now)
+}
+
 /// Act on shortcuts and take their keys out of the input. Call before drawing anything.
 pub fn handle(ctx: &Context, studio: &mut Studio, state: &mut UiState) {
+    // Here, because this runs in every frame, whatever has closed the tuner.
+    tuner::at_rest(ctx, studio);
     if ctx.text_edit_focused() {
         return;
     }
@@ -123,12 +206,23 @@ pub fn handle(ctx: &Context, studio: &mut Studio, state: &mut UiState) {
     let moving = arranging && (!state.selected.regions().is_empty() || state.open_region.is_some());
     let opening = arranging && state.selected.only().is_some() && state.open_region.is_none();
     // Whoever writes the title of a song does not press R to record, wherever the cursor is.
-    let writing = state.searching && !covered;
+    let writing = state.searching && !covered || are_claimed(ctx);
+    let single_keys = single_keys(ctx);
+    // Beside the letters that play notes a finger slips. What leads out of it goes on working, and what needs Shift.
+    let notes = typed::plays(ctx);
+    let playing = state.view == View::Play && !studio.tuner_is_open();
     for (modifiers, key, command) in SHORTCUTS {
         if writing && !modifiers.command {
             continue;
         }
         if (moving && matches!(command, Command::Track(_))) || (opening && key == Key::Enter) {
+            continue;
+        }
+        let slips = notes && !matches!(command, Command::Letters | Command::Capture);
+        if is_single(modifiers, key) && (slips || !single_keys) {
+            continue;
+        }
+        if command == Command::Letters && !playing {
             continue;
         }
         let presses = matches!(key, Key::Space | Key::Enter | Key::ArrowUp | Key::ArrowDown);
@@ -137,7 +231,13 @@ pub fn handle(ctx: &Context, studio: &mut Studio, state: &mut UiState) {
         }
         let moves_view = matches!(
             command,
-            Command::Figure(_) | Command::Track(_) | Command::Tuner | Command::Ask | Command::Back
+            Command::Figure(_)
+                | Command::Track(_)
+                | Command::Tuner
+                | Command::Ask
+                | Command::Letters
+                | Command::Songs
+                | Command::Back
         );
         if covered && moves_view {
             continue;
@@ -146,7 +246,7 @@ pub fn handle(ctx: &Context, studio: &mut Studio, state: &mut UiState) {
             continue;
         }
         if ctx.input_mut(|i| pressed(i, modifiers, key)) {
-            run(command, studio, state);
+            run(command, ctx, studio, state);
         }
     }
 }
@@ -182,7 +282,7 @@ pub fn pressed(input: &mut eframe::egui::InputState, modifiers: Modifiers, key: 
     fresh
 }
 
-fn run(command: Command, studio: &mut Studio, state: &mut UiState) {
+fn run(command: Command, ctx: &Context, studio: &mut Studio, state: &mut UiState) {
     let project = &studio.view().project;
     let action = match command {
         Command::PlayStop => Action::PlayStop,
@@ -196,10 +296,12 @@ fn run(command: Command, studio: &mut Studio, state: &mut UiState) {
         Command::Track(offset) => Action::ArmNeighbour { offset },
         Command::Save => return studio.save(),
         Command::Figure(n) if on_the_board(studio, state) => {
-            let sound = armed_track(studio).map(|t| &t.patch);
-            if sound.is_none_or(|sound| is_empty_place(sound, n - 1)) {
-                // There is nothing to switch, and nobody would find out what Undo has to take back.
+            let Some(track) = armed_track(studio) else {
                 return;
+            };
+            if is_empty_place(&track.patch, n - 1) {
+                // There is nothing to switch, and nobody would find out what Undo has to take back.
+                return studio.notify(nothing_there(n - 1));
             }
             let command = STOMPS[n - 1];
             Action::RunRemote { command }
@@ -212,6 +314,11 @@ fn run(command: Command, studio: &mut Studio, state: &mut UiState) {
         }
         Command::Tuner => return toggle_tuner(studio),
         Command::Ask => return open_roadie(state),
+        Command::Letters => return typed::toggle(ctx, studio),
+        Command::Songs => {
+            state.sheet = Some(OpenSheet::Songs);
+            return;
+        }
         Command::Back => {
             if studio.tuner_is_open() {
                 studio.close_tuner();
@@ -285,8 +392,11 @@ pub fn toggle_click(metronome: Metronome) -> Action {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::tests::{full_board, Stage};
-    use eframe::egui::Event;
+    use crate::ui::{
+        state::OpenSheet,
+        tests::{full_board, Stage},
+    };
+    use eframe::egui::{accesskit::Role, Event, Rect};
     use rh_model::Bypass;
 
     const FIGURES: [Key; 6] = [
@@ -380,7 +490,158 @@ mod tests {
         assert_eq!(off(&mut s), [false; 6]);
         assert!(!s.studio().view().can_undo, "a step that nobody can see");
         assert_eq!(s.ui.state.view, View::Play);
+        let said = crate::ui::frame::by_eye::inside(&s.read(), Rect::EVERYTHING);
+        assert!(said.contains("No dirt in this sound"), "{said}");
         s.key(Modifiers::NONE, Key::Num1);
         assert!(off(&mut s)[0]);
+    }
+
+    #[test]
+    fn every_key_stands_in_the_list() {
+        for (modifiers, key, _) in SHORTCUTS {
+            let mut name = String::new();
+            for (on, word) in [
+                (modifiers.command, "Ctrl + "),
+                (modifiers.shift, "Shift + "),
+            ] {
+                name += if on { word } else { "" };
+            }
+            name += match key {
+                Key::ArrowUp => "Up",
+                Key::ArrowDown => "Down",
+                Key::Escape => "Esc",
+                Key::Comma => ",",
+                key => key.symbol_or_name(),
+            };
+            let named = |keys: &str| {
+                keys.split(", ")
+                    .flat_map(|k| k.split(" or "))
+                    .any(|k| k == name)
+            };
+            let figures = ["1, 2, 3", "1 to 6"];
+            let there = LIST.iter().any(|(keys, _)| {
+                named(keys) || (figures.contains(keys) && name.parse::<u8>().is_ok())
+            });
+            assert!(there, "{name} is not in the list");
+        }
+        // And those that only the editor of notes answers to.
+        for begins in ["Arrange: ", "Notes: "] {
+            assert!(
+                LIST.iter()
+                    .filter(|(_, does)| does.starts_with(begins))
+                    .count()
+                    > 4,
+                "{begins}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_songs_are_a_key_away() {
+        for key in [Key::O, Key::N] {
+            let mut s = Stage::new("keys-songs");
+            s.key(Modifiers::COMMAND, key);
+            assert_eq!(s.ui.state.sheet, Some(OpenSheet::Songs), "{key:?}");
+            let before = s.studio().view().project.name.clone();
+            s.key(Modifiers::COMMAND, key);
+            assert_eq!(
+                s.studio().view().project.name,
+                before,
+                "nothing is thrown away by a key"
+            );
+        }
+        let mut s = Stage::new("keys-songs-covered");
+        s.ui.state.sheet = Some(OpenSheet::Guitar);
+        s.rest(3);
+        s.key(Modifiers::COMMAND, Key::O);
+        assert_eq!(
+            s.ui.state.sheet,
+            Some(OpenSheet::Guitar),
+            "one thing after the other"
+        );
+    }
+
+    #[test]
+    fn letters_and_digits_can_be_switched_off() {
+        let mut s = Stage::new("keys-single");
+        let on = |s: &mut Stage| s.studio().view().project.metronome.on;
+        let before = on(&mut s);
+        s.key(Modifiers::NONE, Key::K);
+        assert_ne!(on(&mut s), before, "a letter is enough");
+        let asked = s.ctx.clone();
+        let named = |ctx: &Context, keys: &str| list(ctx).iter().any(|(k, _)| *k == keys);
+        assert_eq!(list(&asked), LIST);
+
+        asked.data_mut(|d| d.insert_temp(single_keys_id(), false));
+        for (modifiers, key) in [
+            (Modifiers::NONE, Key::K),
+            (Modifiers::NONE, Key::Num2),
+            (Modifiers::NONE, Key::T),
+            (Modifiers::NONE, Key::Comma),
+            (Modifiers::SHIFT, Key::R),
+        ] {
+            s.key(modifiers, key);
+        }
+        assert_ne!(on(&mut s), before, "K rests");
+        assert_eq!(s.ui.state.view, View::Play, "and so do the figures");
+        assert!(!s.studio().tuner_is_open());
+        // What nobody says by accident goes on working, and the list tells no lies.
+        s.key(Modifiers::COMMAND, Key::Z);
+        assert_eq!(on(&mut s), before);
+        s.key(Modifiers::NONE, Key::Space);
+        assert_eq!(s.state(), rh_model::TransportState::Playing);
+        for keys in ["Space", "Enter", "Ctrl + Z", "Up, Down", "Delete", "Shift"] {
+            assert!(named(&asked, keys), "{keys}");
+        }
+        for keys in ["K", "Shift + R", "Enter or ,", "1, 2, 3", "1 to 6", "M"] {
+            assert!(!named(&asked, keys), "{keys}");
+        }
+    }
+
+    #[test]
+    fn letters_play_the_keys_once_that_is_switched_on() {
+        let mut s = Stage::new("keys-typing-notes");
+        s.ui.play.show_keys = true;
+        s.rest(3);
+        let held = |s: &mut Stage, key, pressed| {
+            s.frame(vec![Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }]);
+            s.rest(3);
+        };
+        held(&mut s, Key::A, true);
+        assert!(s.sounding().is_empty(), "nobody asked for it");
+        held(&mut s, Key::A, false);
+        s.tap(Role::Button, "Type to play");
+        // C and E with two fingers of the left hand, and the E stays when the C goes.
+        held(&mut s, Key::A, true);
+        held(&mut s, Key::D, true);
+        assert_eq!(s.sounding(), [36, 40], "from the lowest C in sight");
+        held(&mut s, Key::A, false);
+        assert_eq!(s.sounding(), [40]);
+        held(&mut s, Key::D, false);
+        assert!(s.sounding().is_empty());
+        // The letters that are keys now are no shortcuts, and everything else still is.
+        held(&mut s, Key::K, true);
+        held(&mut s, Key::K, false);
+        assert!(!s.studio().view().project.metronome.on);
+        s.key(Modifiers::NONE, Key::Space);
+        assert_eq!(s.state(), rh_model::TransportState::Playing);
+        s.key(Modifiers::NONE, Key::Space);
+        // Whoever goes elsewhere leaves no note behind.
+        held(&mut s, Key::A, true);
+        s.ui.state.view = View::Mix;
+        s.rest(3);
+        assert!(s.sounding().is_empty());
+        held(&mut s, Key::A, false);
+        held(&mut s, Key::K, true);
+        assert!(
+            s.studio().view().project.metronome.on,
+            "the letters are free there"
+        );
     }
 }

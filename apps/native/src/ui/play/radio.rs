@@ -1,14 +1,21 @@
-//! Roadie Radio: its stations, and for each the sounds that fit, what to do with
+//! Roadie Radio: all its stations, and behind each the sounds that fit, what to do with
 //! them, and a drummer.
 
-use super::{sounds::Shelf, tiles, Play};
+use super::{
+    sounds::Shelf,
+    tiles::{self, Met},
+    Play,
+};
 use crate::{
     studio::Studio,
     theme::{self, size},
-    ui::widgets::{
-        balanced, close_button, field, focus_ring, line, line_width,
-        paint::{self, lamp, touched},
-        scrolling, square, station_mark, Button, Icon, NAME_AIR,
+    ui::{
+        ai::parts::aloud,
+        widgets::{
+            balanced, close_button, field, focus_ring, line, line_width,
+            paint::{self, lamp, touched},
+            scrolling, square, station_mark, Button, Icon, NAME_AIR,
+        },
     },
 };
 use eframe::egui::{
@@ -22,10 +29,12 @@ use std::sync::Arc;
 
 /// Bars of drums where nothing says how many: long enough to jam over for a while.
 const BARS: Tick = 32;
-const ROW: f32 = 56.0;
-/// "Which song?", above the stations.
-const FIELD: f32 = size::TOUCH;
+/// "Which song?" above the stations, or whose sounds these are.
+const TOP: f32 = size::TOUCH;
 const TIP: f32 = 48.0;
+/// Before somebody waits for music.
+const SILENT: &str =
+    "Roadie plays no radio. Turn it on in your game, pick the same station here and play along.";
 /// The drummer with what it plays.
 const DRUMMER: f32 = size::TOUCH;
 /// From the top of a sound to the middle of its name, and to the first line about it.
@@ -45,30 +54,58 @@ impl Drummer {
     pub fn add(studio: &mut Studio, groove: &GrooveInfo) -> Option<Self> {
         add_drummer(studio, groove)
     }
+
+    /// It is there and can only be told about.
+    pub fn told(&self, ui: &Ui, rect: Rect, state: TransportState) {
+        let now = match state {
+            TransportState::Stopped => ". Press play.",
+            _ => "",
+        };
+        let about = format!("From bar {}{now}", self.bar + 1);
+        tiles::told(ui, rect, Icon::Check, "Drummer added", &about);
+    }
 }
 
 impl Play {
+    /// All stations, or one of them with its sounds. `rect` begins at the text edge.
     pub(super) fn radio(&mut self, ui: &mut Ui, rect: Rect, studio: &mut Studio, track: &Track) {
         let stations = self.stations(studio);
         let Some(at) = self.station_at(&stations, &track.patch.id) else {
             self.shelf = None;
             return;
         };
-        let wide = (rect.width() * 0.32).clamp(196.0, 264.0);
-        let left = rect.with_max_x(rect.left() + wide);
-        // What can be touched of a sound begins before its name.
-        let right = rect.with_min_x(left.right() + 14.0);
-        let (field, left) = left.split_top_bottom_at_y(left.top() + FIELD + 4.0);
-        let field = field.with_max_y(field.top() + FIELD);
-        // Names begin at the text edge, and a mark hangs before the chosen one.
-        let left = left.with_min_x(left.left() - NAME_AIR);
-        if which_song(ui, field.with_max_x(field.right() - 12.0)) {
+        let (top, below) = rect.split_top_bottom_at_y(rect.top() + TOP);
+        // What can be touched begins before the words.
+        let below = below.with_min_x(below.left() - NAME_AIR);
+        if self.station_open {
+            if whose_sounds(ui, top, &stations[at]) {
+                (self.station_open, self.reveal) = (false, true);
+                // The list is drawn with the next frame.
+                ui.ctx().request_repaint();
+            }
+            return self.station_sounds(ui, below, studio, track, &stations[at]);
+        }
+        let wide = (rect.width() * 0.32).clamp(180.0, 264.0);
+        if which_song(ui, top.with_max_x(top.left() + wide)) {
             self.search.open();
         }
-        if let Some(i) = self.station_list(ui, left, &stations, at) {
-            self.station = Some(stations[i].id.clone());
+        let words = top.with_min_x(top.left() + wide + 18.0);
+        let font = theme::text(size::SMALL);
+        let text = balanced(
+            ui.painter(),
+            SILENT,
+            &font,
+            theme::QUIET,
+            words.width(),
+            Align::LEFT,
+        );
+        let corner = pos2(words.left(), words.center().y - text.size().y / 2.0);
+        ui.painter().galley(corner, text, theme::QUIET);
+        aloud(ui, words, "no radio", Role::Label, SILENT);
+        if let Some(i) = self.station_list(ui, below, &stations, &track.patch.id, at) {
+            (self.station, self.station_open) = (Some(stations[i].id.clone()), true);
+            ui.ctx().request_repaint();
         }
-        self.station_sounds(ui, right, studio, track, &stations[at]);
     }
 
     /// The chosen station, or else the first one with the current sound.
@@ -97,40 +134,42 @@ impl Play {
         is_there(&studio.view().project, last.region).then_some(last)
     }
 
+    /// The stations beside and below each other, with a lamp where the current sound is from. Returns the one that was
+    /// tapped.
     fn station_list(
-        &mut self,
+        &self,
         ui: &mut Ui,
         rect: Rect,
         stations: &[Station],
+        sound: &str,
         at: usize,
     ) -> Option<usize> {
-        let height = stations.len() as f32 * ROW;
+        let plays = |s: &Station| s.sounds.iter().any(|s| s.preset == sound);
+        // Two stations can have the same sound. Then it is the one that was chosen.
+        let on = Some(at).filter(|at| plays(&stations[*at]));
+        let on = on.or_else(|| stations.iter().position(plays));
+        let at = on.unwrap_or(at);
+        let across = if rect.width() < 700.0 { 2 } else { 3 };
+        let rows = stations.len().div_ceil(across);
+        let seen = ((rect.height() + 0.5) / size::TOUCH).floor().max(1.0);
+        let high = (rect.height() / seen.min(rows as f32)).clamp(size::TOUCH, 56.0);
+        // The bar for scrolling needs a little room.
+        let step = (rect.width() - 8.0) / across as f32;
+        // Whole rows, with the one before the current station where there is one.
+        let last = (rows as f32 - seen).max(0.0);
+        let first = ((at / across) as f32 - 1.0).clamp(0.0, last);
         let reveal = self.reveal;
         let mut picked = None;
-        scrolling(ui, rect, "stations", height, |ui, area| {
+        scrolling(ui, rect, "stations", rows as f32 * high, |ui, area| {
+            if reveal {
+                let top = pos2(area.left(), area.top() + first * high);
+                let row = Rect::from_min_size(top, vec2(area.width(), high));
+                ui.scroll_to_rect(row, Some(Align::Min));
+            }
             for (i, station) in stations.iter().enumerate() {
-                let corner = pos2(area.left(), area.top() + i as f32 * ROW);
-                // The bar for scrolling needs a little room.
-                let row = Rect::from_min_size(corner, vec2(area.width() - 12.0, ROW));
-                let on = i == at;
-                if on && reveal {
-                    ui.scroll_to_rect(row, Some(Align::Center));
-                }
-                let id = ui.unique_id().with(("station", &station.id));
-                let response = ui.interact(row, id, Sense::click());
-                response.widget_info(|| {
-                    WidgetInfo::selected(Role::RadioButton, true, on, &station.name)
-                });
-                touched(ui, row, &response);
-                if response.has_focus() {
-                    focus_ring(ui, row);
-                }
-                let ink = if on { theme::IVORY } else { theme::CHOICE };
-                let center = pos2(row.left() + NAME_AIR + 16.0, row.center().y);
-                station_mark(ui.painter(), square(center, 32.0), &station.id, on);
-                let text = row.with_min_x(row.left() + 44.0);
-                tiles::two_lines(ui, text, &station.name, &station.music, ink, false);
-                if response.clicked() && !on {
+                let corner = vec2((i % across) as f32 * step, (i / across) as f32 * high);
+                let tile = Rect::from_min_size(area.min + corner, vec2(step - 2.0, high));
+                if station_tile(ui, tile, station, on == Some(i)) {
                     picked = Some(i);
                 }
             }
@@ -146,12 +185,9 @@ impl Play {
         track: &Track,
         station: &Station,
     ) {
-        // The strip with the pinned song has the drummer already.
+        // The strip with the pinned song has a drummer already, and two would play against each other.
         let pinned = self.pinned.as_ref().and_then(|p| p.song.groove.as_ref());
-        let groove = station
-            .groove
-            .as_ref()
-            .filter(|id| pinned.is_none_or(|g| g.id != **id));
+        let groove = station.groove.as_ref().filter(|_| pinned.is_none());
         let groove = groove.and_then(|id| {
             let mut all = studio.catalog().grooves.iter();
             all.find(|g| g.id == *id).cloned()
@@ -191,7 +227,7 @@ impl Play {
         } else {
             0.0
         };
-        let (mut picked, mut drummer, mut answer) = (None, false, None);
+        let (mut met, mut drummer, mut answer) = (Met::default(), false, None);
         let tag = ("station", &station.id);
         let height = cells.height() + tip;
         scrolling(ui, rect, tag, height, |ui, area| {
@@ -203,19 +239,21 @@ impl Play {
                 let tile = cells.at(area, i);
                 let on = sound.preset == track.patch.id;
                 let about = (beside.then_some(sound.role), hints[i].clone());
-                if sound_cell(ui, tile, studio, sound, about, on) {
-                    picked = Some(sound.preset.clone());
-                }
+                sound_cell(ui, tile, studio, sound, about, on, &mut met);
             }
             if let Some(groove) = &groove {
                 let tile = cells.at(area, station.sounds.len());
-                let there = self.drummer_there(studio, groove);
-                let rolling = studio.status().state != TransportState::Stopped;
-                let (icon, name, about) = drummer_words(groove, there, rolling);
-                drummer = tiles::action_tile(ui, tile, icon, &name, &about, true);
+                if let Some(there) = self.drummer_there(studio, groove) {
+                    there.told(ui, tile, studio.status().state);
+                } else {
+                    let about = format!("{}, {:.0} bpm", groove.name, groove.tempo);
+                    let add = (Icon::Drum, "Add drummer");
+                    drummer = tiles::action_tile(ui, tile, add.0, add.1, &about, true).clicked();
+                }
             }
         });
-        if let Some(id) = picked {
+        self.looks = met.looks;
+        if let Some(id) = met.picked {
             self.station = Some(station.id.clone());
             self.choose(studio, track, id);
         }
@@ -271,6 +309,76 @@ impl Cells {
         let left = (i % 2) as f32 * (self.wide + Self::GAP);
         Rect::from_min_size(area.min + vec2(left, top), vec2(self.wide, high))
     }
+}
+
+/// The way back to all stations, and the one whose sounds stand below.
+fn whose_sounds(ui: &Ui, rect: Rect, station: &Station) -> bool {
+    let back = Button::new("All stations").icon(Icon::ChevronLeft);
+    let size = back.size(ui);
+    let corner = pos2(rect.left() - Button::AIR, rect.center().y - size.y / 2.0);
+    let at = Rect::from_min_size(corner, size);
+    let back = back.at(ui, at).clicked();
+    let painter = ui.painter();
+    let y = rect.center().y;
+    let mark = pos2(at.right() + 24.0, y);
+    station_mark(painter, square(mark, 32.0), &station.id, false);
+    let (from, font) = (Align2::LEFT_CENTER, theme::medium(size::VIEW));
+    let name = pos2(mark.x + 26.0, y);
+    let room = rect.right() - name.x;
+    let name = line(
+        painter,
+        name,
+        from,
+        &station.name,
+        &font,
+        theme::IVORY,
+        room,
+    );
+    aloud(ui, name, "station", Role::Heading, &station.name);
+    // On the same line of writing as the name.
+    let music = pos2(name.right() + 16.0, y + 1.5);
+    let room = rect.right() - music.x;
+    if room > 60.0 {
+        let font = theme::text(size::SMALL);
+        line(
+            painter,
+            music,
+            from,
+            &station.music,
+            &font,
+            theme::QUIET,
+            room,
+        );
+    }
+    back
+}
+
+/// Leads to the sounds of a station.
+fn station_tile(ui: &Ui, rect: Rect, station: &Station, on: bool) -> bool {
+    let response = ui.interact(
+        rect,
+        ui.unique_id().with(("station", &station.id)),
+        Sense::click(),
+    );
+    response.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, &station.name));
+    tiles::about(ui, &response, &station.music);
+    if ui.is_rect_visible(rect) {
+        touched(ui, rect, &response);
+        if response.has_focus() {
+            focus_ring(ui, rect);
+        }
+        let painter = ui.painter();
+        let y = rect.center().y;
+        if on {
+            lamp(painter, pos2(rect.left() + NAME_AIR - 13.0, y), true, 1.0);
+        }
+        let mark = pos2(rect.left() + NAME_AIR + 16.0, y);
+        station_mark(painter, square(mark, 32.0), &station.id, false);
+        let text = rect.with_min_x(mark.x + 26.0 - NAME_AIR);
+        let ink = if on { theme::IVORY } else { theme::CHOICE };
+        tiles::two_lines(ui, text, &station.name, &station.music, ink, None);
+    }
+    response.clicked()
 }
 
 /// Leads to the search. It looks like the field that opens, so that nobody has to look for it.
@@ -334,14 +442,17 @@ fn sound_cell(
     sound: &StationSound,
     (role_beside, hint): (Option<StationRole>, Arc<Galley>),
     on: bool,
-) -> bool {
+    met: &mut Met,
+) {
     let mut patches = studio.catalog().patches.iter();
     let Some(patch) = patches.find(|p| p.id == sound.preset) else {
-        return false;
+        return;
     };
     let id = ui.unique_id().with(("station sound", &sound.preset));
     let response = ui.interact(rect, id, Sense::click());
     response.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, &patch.name));
+    tiles::about(ui, &response, &part(sound));
+    met.with(patch, &response, on);
     touched(ui, rect, &response);
     if response.has_focus() {
         focus_ring(ui, rect);
@@ -387,26 +498,6 @@ fn sound_cell(
     painter.galley(below, hint, theme::QUIET);
     if super::sounds::is_loading(studio, patch) {
         paint::progress(ui, inner.x_range(), rect.bottom() - 4.0);
-    }
-    response.clicked() && !on
-}
-
-fn drummer_words(
-    groove: &GrooveInfo,
-    there: Option<&Drummer>,
-    rolling: bool,
-) -> (Icon, String, String) {
-    match there {
-        Some(drummer) => {
-            let now = if rolling { "" } else { ". Press play." };
-            let about = format!("From bar {}{now}", drummer.bar + 1);
-            (Icon::Check, "Drummer added".into(), about)
-        }
-        None => (
-            Icon::Drum,
-            "Add drummer".into(),
-            format!("{}, {:.0} bpm", groove.name, groove.tempo),
-        ),
     }
 }
 

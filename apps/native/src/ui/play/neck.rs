@@ -72,6 +72,7 @@ pub struct Neck {
     fingers: Fingers,
     hands: Vec<Hand>,
     swings: Swings,
+    touched: bool,
 }
 
 /// Notes of one finger need several ids. These are far from the ones that `touch` hands out, and below
@@ -105,6 +106,11 @@ impl Neck {
         }
     }
 
+    /// Whether a finger has played on it since the app was started.
+    pub fn was_touched(&self) -> bool {
+        self.touched
+    }
+
     pub fn release(&mut self, studio: &mut Studio) {
         self.fingers.release_all();
         for hand in std::mem::take(&mut self.hands) {
@@ -117,6 +123,7 @@ impl Neck {
     fn land(&mut self, board: &Board, studio: &mut Studio, finger: u32, pos: Pos2, now: f64) {
         let string = board.string_at(pos.y);
         let voice = self.sound(studio, string, board.fret_at(pos.x), TAP);
+        self.touched = true;
         self.hands.push(Hand {
             finger,
             from: pos,
@@ -302,7 +309,8 @@ impl Neck {
             .collect();
         let painter = ui.painter();
         board.paint_board(painter, &played);
-        let below = if look.wide { 17.0 } else { 13.0 };
+        // In the middle of the line that `Layout` keeps for them.
+        let below = if look.wide { 17.0 } else { 8.5 };
         board.paint_numbers(painter, board.rect.bottom() + below);
         let letters = tuning.map(note_names);
         board.paint_letters(painter, board.rect.left() + look.left + 2.0, letters);

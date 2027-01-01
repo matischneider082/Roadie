@@ -1,66 +1,119 @@
-//! The sound of a lesson: one tap opens every sound, the next one takes it.
+//! The sound of a lesson: a few to compare it with, and the way to all of them.
 
-use super::super::{armed_track, sounds::CATEGORIES};
+use super::super::{armed_track, sounds::CATEGORIES, tiles::about};
 use crate::{
     studio::Studio,
-    ui::widgets::{choices, Button, Choice, Item},
+    theme::{self, size},
+    ui::widgets::{choices, line_width, Button, Choice, Item},
 };
 use eframe::egui::{Rect, Ui};
-use rh_model::Action;
+use rh_model::{Action, Category, Patch};
 
 pub(super) const MENU: &str = "Sound";
 
-/// The current sound of the armed track, and behind it the player's own and every factory sound.
-/// Stops a running example when another sound is picked, and says so with `true`.
+/// What somebody did with the menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Did {
+    Nothing,
+    Changed,
+    /// To look through all sounds.
+    WantsAll,
+}
+
+/// The sound of the armed track, and behind it a few others. Another sound changes the song, and it says so.
 pub(super) fn picker(
     ui: &Ui,
-    area: Rect,
+    row: Rect,
     studio: &mut Studio,
     menu: &mut Option<&'static str>,
-) -> bool {
+) -> Did {
     let Some(track) = armed_track(studio) else {
-        if *menu == Some(MENU) {
-            *menu = None;
-        }
-        return false;
+        menu.take_if(|open| *open == MENU);
+        return Did::Nothing;
     };
-    let (id, current) = (track.id, &track.patch.id);
-    let says = format!("Choose sound, now {}", track.patch.name);
-    let button = Button::new(&track.patch.name)
+    let (id, current) = (track.id, &track.patch);
+    let words = format!("Sound: {}", current.name);
+    let says = format!("Choose sound, now {}", current.name);
+    let changes = format!("This changes the sound of the track {}", track.name);
+    let button = Button::new(&words)
         .opens()
+        .known_as(MENU)
         .says(&says)
         .tag("lesson sound");
-    if button.at(ui, area).clicked() {
+    let wide = button.size(ui).x.min(row.width());
+    let area = row.with_max_x(row.left() + wide);
+    let response = button.at(ui, area);
+    about(ui, &response, &changes);
+    if response.clicked() {
         *menu = Some(MENU);
     }
     if *menu != Some(MENU) {
-        return false;
+        return Did::Nothing;
     }
 
-    let mine = &studio.view().my_sounds;
-    let factory = &studio.catalog().patches;
-    let own = mine.iter().map(|p| ("My sounds", p));
-    let made = CATEGORIES.iter().flat_map(|&(category, name)| {
-        let of = factory.iter().filter(move |p| p.category == category);
-        of.map(move |p| (name, p))
-    });
-    let (ids, items): (Vec<&str>, Vec<Item>) = own
-        .chain(made)
-        .map(|(group, p)| {
-            let item = Item::new(&p.name).group(group).checked(&p.id == current);
-            (p.id.as_str(), item)
+    // The heading of a menu has one line, and that cuts off what is longer.
+    let fits = |words: &String| line_width(ui.painter(), words, &theme::text(size::SMALL)) < 298.0;
+    let shorter = format!("This changes the track {}", track.name);
+    let group = [changes, shorter].into_iter().find(fits);
+    let group = group.unwrap_or_else(|| "This changes the sound of your track".into());
+    let group = group.as_str();
+    // All of them in sight, two beside each other under the heading.
+    let below = ui.ctx().content_rect().bottom() - area.bottom();
+    let rows = ((below - 68.0) / 60.0).max(1.0) as usize;
+    let near = near(&studio.catalog().patches, current, 2 * rows - 1);
+    let mut items: Vec<Item> = near
+        .iter()
+        .map(|(patch, kind)| {
+            let on = patch.id == current.id;
+            Item::new(&patch.name).detail(kind).checked(on).group(group)
         })
-        .unzip();
+        .collect();
+    let all = Item::new("All sounds");
+    items.push(
+        all.detail("Search by name or kind, or look through the shelves")
+            .group(group),
+    );
     let preset = match choices(ui.ctx(), ("learn", MENU), area, &items) {
-        Choice::Open => return false,
+        Choice::Open => return Did::Nothing,
         Choice::Closed => None,
-        Choice::Picked(i) => ids.get(i).map(|&id| id.to_owned()),
+        Choice::Picked(i) if i == near.len() => {
+            *menu = None;
+            return Did::WantsAll;
+        }
+        Choice::Picked(i) => near.get(i).map(|(patch, _)| patch.id.clone()),
     };
+    let preset = preset.filter(|preset| *preset != current.id);
     *menu = None;
-    let Some(preset) = preset.filter(|preset| preset != current) else {
-        return false;
+    let Some(preset) = preset else {
+        return Did::Nothing;
     };
-    studio.stop_demo();
     studio.dispatch(Action::SetPreset { track: id, preset });
-    true
+    Did::Changed
+}
+
+/// The current sound, one or more of its kind, and the first of every other shelf that has notes to learn with, `most` in
+/// all. Those of one kind that are called alike are nearest: "Velvet Lounge" to "Velvet Room", and then whatever else
+/// has one of its words.
+fn near<'a>(all: &'a [Patch], current: &'a Patch, most: usize) -> Vec<(&'a Patch, &'static str)> {
+    let shelf = |category| all.iter().filter(move |p| p.category == category);
+    // Without "and" and "of".
+    let words = |patch: &'a Patch| patch.name.split(' ').filter(|word| word.len() > 3);
+    let far = |patch: &&'a Patch| {
+        let begins = words(patch).next() == words(current).next();
+        let shares = words(patch).any(|word| words(current).any(|own| own == word));
+        (!begins, !shares)
+    };
+    let mut here: Vec<&Patch> = shelf(current.category)
+        .filter(|p| p.id != current.id)
+        .collect();
+    here.sort_by_key(far);
+    let elsewhere = CATEGORIES
+        .iter()
+        .filter(|(category, _)| *category != current.category && *category != Category::Drums);
+    let elsewhere =
+        elsewhere.filter_map(|(category, name)| Some((shelf(*category).next()?, *name)));
+    let elsewhere: Vec<_> = elsewhere.collect();
+    let room = most.saturating_sub(1 + elsewhere.len()).clamp(1, 3);
+    let here = std::iter::once(current).chain(here.into_iter().take(room));
+    here.map(|patch| (patch, "")).chain(elsewhere).collect()
 }
