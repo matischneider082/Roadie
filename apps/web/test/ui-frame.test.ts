@@ -23,16 +23,16 @@ import { MACRO_NAMES } from '../src/core/music';
 import { DoubleTap, FaderDrag, snap } from '../src/ui/controls/drag';
 import { guitarStatus } from '../src/ui/frame/guitarStatus';
 import { Layout, LayoutEditor } from '../src/ui/frame/Layout';
-import { Needle } from '../src/ui/frame/meter';
+import { Loudness, Needle } from '../src/ui/frame/meter';
 import { formatTempo, parseTempo, readTempo, TapTempo } from '../src/ui/frame/tapTempo';
 import { PREVIEW_TOUCH } from '../src/core/session';
 import { StartupError } from '../src/StartupError';
 import { FRET_COMMANDS } from '../src/ui/guitar/commands';
 import { troubleWords } from '../src/ui/frame/Notice';
-import { commandFor, keysHere, SHORTCUTS, TYPED_ID } from '../src/ui/frame/shortcuts';
+import { commandFor, inGroups, keysHere, SHORTCUTS, TYPED_ID } from '../src/ui/frame/shortcuts';
 import { askFocus, folded, goAsk, goBack, redo, sheet, showView, singleKeys, toggleTuner, typing, undo, undone } from '../src/ui/frame/state';
 import { recordStartWords } from '../src/ui/frame/Transport';
-import { BARS, PAGES, wordsFor } from '../src/ui/frame/words';
+import { BARS, PAGES, wordsFor, type Page } from '../src/ui/frame/words';
 import type { Studio } from '../src/core/studio';
 import { clearSelection, getSelection, setSelection, subscribeSelection } from '../src/ui/selection';
 import { askPanel, createSavedStore } from '../src/ui/store';
@@ -141,6 +141,14 @@ describe('meter', () => {
     expect(needle.update(1, 1000)).toBe(1);
     expect(needle.update(0, 1100)).toBeCloseTo(0.86);
     expect(needle.update(0, 5000)).toBe(0);
+  });
+  it('is too loud from the first moment that is held back until three seconds after the last', () => {
+    const loudness = new Loudness();
+    expect(loudness.update([0.95, 0.9], 1000)).toBe(false);
+    // Nothing leaves the engine louder than this.
+    expect(loudness.update([0.5, 0.966], 2000)).toBe(true);
+    expect(loudness.update([0.2, 0.2], 4900)).toBe(true);
+    expect(loudness.update([0.2, 0.2], 5000)).toBe(false);
   });
 });
 
@@ -368,8 +376,21 @@ describe('the keys', () => {
     for (const key of ['m', '?', 'ArrowUp']) expect(press(key), key).toBeNull();
     expect(press(' ')).not.toBeNull();
   });
-  it('of the Create page stand in the list as well', () => {
-    expect(SHORTCUTS).toContainEqual(['Ctrl + Enter', 'Create: write the song']);
+  it('of a single page stand in the list with its name, those of the open page first', () => {
+    expect(SHORTCUTS).toContainEqual(['Ctrl + Enter', 'Write the song', 'Create']);
+    const order = (page: Page) => inGroups(SHORTCUTS, page).map(({ name }) => name);
+    expect(order('play')).toEqual(['On every page', 'Create', 'Mix', 'Arrange', 'Notes of a block']);
+    expect(order('mix')).toEqual(['Mix', 'On every page', 'Create', 'Arrange', 'Notes of a block']);
+    expect(order('arrange')).toEqual(['Arrange', 'Notes of a block', 'On every page', 'Create', 'Mix']);
+    expect(inGroups(SHORTCUTS, 'arrange').flatMap(({ rows }) => rows)).toHaveLength(SHORTCUTS.length);
+    // Where there is nothing to tell apart, a name would say nothing.
+    expect(inGroups([['Space', 'Play or stop']], 'mix')).toEqual([{ name: null, rows: [['Space', 'Play or stop']] }]);
+  });
+  it('say one thing each in every place', () => {
+    for (const { name, rows } of inGroups(SHORTCUTS, 'play')) {
+      expect(new Set(rows.map(([keys]) => keys)).size, String(name)).toBe(rows.length);
+      for (const [keys, does] of rows) expect(does, keys).toMatch(/^[A-Z].{2,60}[^.]$/);
+    }
   });
   it('are called as they are on this computer, and only those that work', () => {
     const here = (keys: string) => keysHere(keys, false, true);
@@ -381,12 +402,13 @@ describe('the keys', () => {
     expect(onMac('Enter or ,')).toBe('Return or ,');
     expect(onMac('Ctrl + C, Ctrl + X')).toBe('⌘C, ⌘X');
     expect(onMac('Shift + arrows')).toBe('⇧ arrows');
+    expect(onMac('Alt + Up, Down')).toBe('⌥ Up, Down');
     expect(onMac('Ctrl + Enter')).toBe('⌘Return');
     const without = (keys: string) => keysHere(keys, false, false);
     expect(without('Enter or ,')).toBe('Enter');
     expect(without('Up, Down')).toBe('Up, Down');
     expect(without('Ctrl + Shift + Z')).toBe('Ctrl + Shift + Z');
-    for (const keys of ['R', 'Shift + R', '1, 2, 3', '1 to 6', 'M, Shift + M', '?']) expect(without(keys), keys).toBeNull();
+    for (const keys of ['R', 'Shift + R', '1, 2, 3', '1 to 6', 'M, Shift + M', '+, -', '?']) expect(without(keys), keys).toBeNull();
   });
 });
 
@@ -419,6 +441,11 @@ describe('the help', () => {
     const own = PAGES.mix.words.map(([word]) => word);
     expect(names(wordsFor('mix', null))).toEqual([...own, ...Object.keys(BARS)]);
     expect(names(wordsFor('mix', null, { isPhone: true }))).toEqual([...own, 'Capture']);
+  });
+  it('leaves out the volume in a window in which only Mix has it', () => {
+    const own = PAGES.play.words.map(([word]) => word);
+    expect(names(wordsFor('play', null, { isTight: true }))).toEqual([...own, ...Object.keys(BARS).filter((word) => word !== 'Main')]);
+    expect(names(wordsFor('mix', null, { isTight: true }))).toContain('Main');
   });
   it('has one word for all that can be added where Arrange has no room for more', () => {
     expect(names(wordsFor('arrange', null, { isPhone: true })).slice(0, 3)).toEqual(['Track', 'Drummer', 'Section']);

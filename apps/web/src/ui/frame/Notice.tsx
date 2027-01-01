@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
+import { NOT_CONNECTED } from '../../core/jam/words';
 import { useAudio, useJam, useStudio, useView } from '../../core/react';
-import { Button, Icon } from '../controls';
+import { Button, Icon, whenOpened } from '../controls';
 import { useSelection } from '../selection';
+import { ABOUT_TOO_LOUD, TOO_LOUD } from './meter';
 import { keepInPlace } from './noticePlace';
+import { useTooLoud } from './useStatus';
 import { workspace } from './workspace';
 
 /** The sheet that is open. */
@@ -20,6 +23,16 @@ export function useNoticeClass(beside: Beside): string {
 
 /** What is wrong, without what the button beside it says already. */
 export const troubleWords = (message: string): string => message.replace(/, then try again\.$/, '.').replace(/ Tap to try again\.$/, '');
+
+/** For the ear what stands at the main volume. Every stroke of a drum may be too loud, so it takes half a minute of peace before it is said again. */
+function LoudnessAloud() {
+  const isTooLoud = useTooLoud(30_000);
+  return (
+    <span className="read-aloud" aria-live="polite">
+      {isTooLoud && `${TOO_LOUD}. ${ABOUT_TOO_LOUD}`}
+    </span>
+  );
+}
 
 /** Long enough to read twice from the guitar stool. */
 const readingTime = (text: string) => 3500 + text.length * 60;
@@ -40,6 +53,19 @@ export function Notice({ beside }: { beside: Beside }) {
   useEffect(() => {
     if (notice) setShown({ text: notice });
   }, [notice, said]);
+
+  // Over a menu or a sheet that is opened next it would seem to be about that. What the same tap has said stays.
+  const read = useRef<typeof shown>(null);
+  useEffect(() => {
+    read.current = shown;
+  }, [shown]);
+  useEffect(() => whenOpened(() => setShown((now) => (now === read.current ? null : now))), []);
+
+  const isInSession = useJam()?.state === 'joined';
+  useEffect(() => {
+    if (isInSession) setShown((now) => (now?.text === NOT_CONNECTED ? null : now));
+  }, [isInSession]);
+
   useEffect(() => {
     if (!shown || shown === held) return;
     const timer = setTimeout(() => setShown(null), readingTime(shown.text));
@@ -72,21 +98,24 @@ export function Notice({ beside }: { beside: Beside }) {
     );
   }
   return (
-    <div role="status">
-      {text && (
-        <button
-          ref={box}
-          type="button"
-          className="notice at-right"
-          onClick={() => setShown(null)}
-          onPointerEnter={hold}
-          onPointerLeave={hold}
-          onFocus={hold}
-          onBlur={hold}
-        >
-          {text}
-        </button>
-      )}
-    </div>
+    <>
+      <div role="status">
+        {text && (
+          <button
+            ref={box}
+            type="button"
+            className="notice at-right"
+            onClick={() => setShown(null)}
+            onPointerEnter={hold}
+            onPointerLeave={hold}
+            onFocus={hold}
+            onBlur={hold}
+          >
+            {text}
+          </button>
+        )}
+      </div>
+      <LoudnessAloud />
+    </>
   );
 }

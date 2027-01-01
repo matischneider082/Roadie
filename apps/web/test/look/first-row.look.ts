@@ -310,6 +310,62 @@ describe.skipIf(!browserPath)('the first line', { timeout: 60_000 }, () => {
     });
   });
 
+  describe('says that the song is too loud', () => {
+    const WHY = 'The loudest moments are held back. Turn Main down, or some of the tracks.';
+    /** As if the engine had measured it. Nothing louder than 0.966 ever leaves it. */
+    const level = (peak: number) => page.evaluate(`Object.defineProperty(studio.status, 'masterPeak', { get: () => [${peak}, ${peak}], configurable: true })`);
+    const drawn = () => read<{ fader: DOMRect; lines: boolean[]; why: string }>(`(() => {
+      const main = document.querySelector('.top-bar .master');
+      const fader = main.querySelector('.fader').getBoundingClientRect().toJSON();
+      return { fader, lines: [...main.querySelectorAll('.master-meter')].map(isSeen), why: main.title };
+    })()`);
+    // On an upright tablet only guests have it here. Everybody else finds it in Mix.
+    const places = WINDOWS.map(([name, size]): [string, Size, boolean] => [size[0] < 900 ? `${name}, for a guest` : name, size, size[0] < 900]);
+
+    it.each(places)('in the place of the two lines that show how loud it is, in the window of %s', async (_, size, isGuest) => {
+      await (isGuest ? guest(size) : home(size));
+      const before = await drawn();
+      expect(before.lines).toEqual([true, true]);
+      await level(0.95);
+      await page.rest();
+      expect(await page.has('.master-loud')).toBe(false);
+      await level(0.966);
+      await page.until('isSeen(document.querySelector(".top-bar .master-loud"))');
+      expect(await drawn()).toEqual({ fader: before.fader, lines: [false, false], why: WHY });
+      const words = await read<{ said: string; ink: string; ivory: string; size: number; out: string[] }>(`(() => {
+        const said = document.querySelector('.top-bar .master-loud');
+        const [at, main, handle] = [wordsOf(said), ...['', ' .fader-handle'].map((part) => document.querySelector('.top-bar .master' + part).getBoundingClientRect())];
+        const out = [];
+        if (at.left < main.left || at.right > main.right || at.top < main.top) out.push('beyond the volume');
+        if (at.bottom > handle.top) out.push('on the handle');
+        return { said: said.innerText, ink: getComputedStyle(said).color, ivory: inkOf('ivory'), size: parseFloat(getComputedStyle(said).fontSize), out };
+      })()`);
+      expect(words).toMatchObject({ said: 'Too loud', ink: words.ivory, out: [] });
+      expect(words.size).toBeGreaterThanOrEqual(15);
+    });
+
+    it('for three seconds after the last of it, and once for the ear', async () => {
+      await home();
+      await page.evaluate(`{
+        window.heardOf = [];
+        const all = () => [...document.querySelectorAll('[aria-live]')].map((e) => e.textContent).join(' ').trim();
+        let last = all();
+        new MutationObserver(() => { const now = all(); if (now !== last && now) heardOf.push(now); last = now; }).observe(document.body, { childList: true, characterData: true, subtree: true });
+      }`);
+      const before = await drawn();
+      for (const _ of ['at first', 'and again']) {
+        await level(0.966);
+        await page.until('document.querySelector(".master-loud")');
+        await level(0.4);
+        const since = Date.now();
+        await page.until('!document.querySelector(".master-loud")', 8000);
+        expect(Date.now() - since).toBeGreaterThan(2500);
+        expect(await drawn()).toEqual(before);
+      }
+      expect(await read('heardOf')).toEqual([`Too loud. ${WHY}`]);
+    });
+  });
+
   describe('takes back', () => {
     const undo = '.toggles [aria-label=Undo]', redo = '.toggles [aria-label=Redo]';
     it('and keeps the focus where it is, also when there is nothing left', async () => {

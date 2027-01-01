@@ -609,6 +609,14 @@ describe.skipIf(!browserPath)('the gear', () => {
         const headings = await page.evaluate<string[]>(`[...document.querySelectorAll('.rig-popover :is(h2, h3)')].map((e) => e.innerText)`);
         expect(headings).toHaveLength(3);
         for (const heading of headings) expect(names).toContain(heading);
+        // The room that the button leads to has another name for most of them.
+        const shelf = await page.evaluate<(string | null)[]>(`import('/src/ui/showroom/catalog.ts').then(({ ampHistoryOf, cabHistoryOf, micHistoryOf }) => {
+          const { amp, cab, mic } = trackNow().patch.shape;
+          return [ampHistoryOf(amp), cabHistoryOf(cab), micHistoryOf(mic)].map(({ name }, i) => (name === ${JSON.stringify(headings)}[i] ? null : name));
+        })`);
+        expect(shelf.filter(Boolean)).toHaveLength(2);
+        const lines = await page.evaluate<string[]>(`[...document.querySelectorAll('.rig-popover small')].map((e) => e.innerText)`);
+        shelf.forEach((name, i) => (name ? expect(lines[i]).toContain(`In the Showroom: ${name}`) : expect(lines[i]).not.toContain('Showroom')));
         const faults = await page.evaluate<string[]>(`(() => {
           const panel = document.querySelector('.popover');
           const found = [...panel.querySelectorAll('a')].filter((a) => boxOf(a).height < 24).map((a) => nameOf(a) + ' is ' + boxOf(a).height + ' high');
@@ -1038,6 +1046,28 @@ describe.skipIf(!browserPath)('the gear', () => {
         await page.evaluate(`document.querySelector('.strip.main .level-text').scrollIntoView()`);
         await page.click(...(await page.evaluate<[number, number]>(`(() => { const [line] = linesOf(document.querySelector('.strip.main .level-text')); return [(line.left + line.right) / 2, (line.top + line.bottom) / 2]; })()`)));
         expect(await page.evaluate('studio.view.project.masterVolume')).toBe(0.8);
+      },
+    );
+
+    it.each<[string, Size]>([['a laptop', LAPTOP], ['the smallest computer', SMALL], ['an upright tablet', TABLET], ['a phone', PHONE], ['a narrow phone', NARROW], ['a phone on its side', ON_ITS_SIDE]])(
+      'says under the name of Main that the song is too loud, on %s',
+      async (_, size) => {
+        await mixer(size);
+        await page.evaluate(SHOWS);
+        const level = (peak: number) => page.evaluate(`Object.defineProperty(studio.status, 'masterPeak', { get: () => [${peak}, ${peak}], configurable: true })`);
+        const said = () => page.evaluate<[string, string, boolean]>(`(() => {
+          const line = document.querySelector('.strip.main small');
+          const [whole] = linesOf(line);
+          const [seen] = shown(line);
+          return [line.innerText.trim(), line.title, Boolean(seen) && Math.abs(seen.right - seen.left - whole.right + whole.left) < 1 && line.scrollWidth <= line.clientWidth];
+        })()`);
+        expect(await said()).toEqual(['All tracks', '', true]);
+        await level(0.966);
+        await page.until('document.querySelector(".strip.main small").innerText === "Too loud"');
+        expect(await said()).toEqual(['Too loud', 'The loudest moments are held back. Turn Main down, or some of the tracks.', true]);
+        expect(await page.evaluate(`getComputedStyle(document.querySelector('.strip.main small')).color === getComputedStyle(document.querySelector('.strip.main b')).color`)).toBe(true);
+        await level(0.3);
+        await page.until('document.querySelector(".strip.main small").innerText === "All tracks"', 8000);
       },
     );
 
@@ -1661,6 +1691,25 @@ describe.skipIf(!browserPath)('the gear', () => {
       expect(await page.text('.tuner-source')).toBe('Listening to your guitar');
     });
 
+    it.each<[string, Size]>([['a laptop', LAPTOP], ['the smallest computer', SMALL], ['a phone', PHONE], ['the smallest phone', [320, 568]], ['a phone on its side', ON_ITS_SIDE]])(
+      'says why one does not hear oneself while one tunes, on %s',
+      async (_, size) => {
+        await open(size);
+        await strings();
+        const below = () => page.evaluate<string>(`(({ innerText, scrollWidth, clientWidth } = { innerText: '' }) => innerText + (scrollWidth > clientWidth ? ' (cut)' : ''))(document.querySelector('.tuner-unusual') ?? undefined)`);
+        // A phone has room for a few words only.
+        const silence = isPhone(size) ? 'Sound off' : 'Your sound is off while you tune';
+        expect(await below()).toBe(silence);
+        await page.evaluate(`studio.dispatch({ type: 'setInput', config: { ...studio.view.input, tuning: [64, 59, 55, 50, 45, 38] } })`);
+        await page.rest();
+        expect(await below()).toBe(`Drop D. ${silence}`);
+        expect(await clash()).toEqual([]);
+        // A guitar in front of a microphone sounds by itself.
+        await microphone();
+        expect(await below()).toBe('Drop D, A is 441 Hz');
+      },
+    );
+
     it('closes what lies on top first', async () => {
       await open(LAPTOP);
       await page.press('Settings');
@@ -1851,10 +1900,10 @@ describe.skipIf(!browserPath)('the gear', () => {
       expect(more).toBeLessThan(size[1] > 320 ? tall : 1.2 * tall);
     });
 
-    it.each<[string, Size]>([['a phone on its side', ON_ITS_SIDE], ['a phone', PHONE], ['a laptop at 200 %', TWICE]])('has room for a long reason and its button on %s', async (_, size) => {
+    it.each<[string, Size]>([...HANDS, ...LOW_WINDOWS, ['a laptop', LAPTOP]])('has room for a long reason and its button on %s', async (_, size) => {
       await open(size);
       await strings();
-      const hint = 'The guitar does not send exact notes. Turn on Pitch Bend Send in the Jamstik app, or use the microphone.';
+      const hint = 'The guitar does not send exact notes. Turn on pitch bends in its settings (Pitch Bend Send on a Jamstik), or use the microphone.';
       await page.evaluate(`(() => {
         const real = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(studio.tuner), 'reading').get;
         Object.defineProperty(studio.tuner, 'reading', { configurable: true, get() { return { ...real.call(this), state: 'waiting', turn: '', hint: ${JSON.stringify(hint)} }; } });

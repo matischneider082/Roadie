@@ -255,6 +255,9 @@ button.strip-name:active {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.strip-name small[data-loud] {
+  color: var(--ivory);
+}
 .strip[data-silent] :is(.strip-name b, .level-text) {
   color: var(--faint);
 }

@@ -396,9 +396,19 @@
   transform-origin: left;
   content: '';
 }
-.master-meter[data-hot]::before {
-  background: var(--lamp);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--halo) 55%, transparent);
+/* The words stand in the place of both, over the handle at every height of the bar. */
+.master[data-loud] .master-meter {
+  visibility: hidden;
+}
+.master-loud {
+  position: absolute;
+  top: calc(50% - 24px);
+  left: 2.5px;
+  color: var(--ivory);
+  font: var(--type-second);
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .master .fader.horizontal .value-bubble {
   top: calc(100% + 4px);
