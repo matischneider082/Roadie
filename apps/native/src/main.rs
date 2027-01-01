@@ -6,7 +6,7 @@
 //! roadie --signin-bridge [--port <port>]
 //! roadie --set-key <claude|openai|gemini|openrouter> [--verify]
 //! roadie --check-setup
-//! roadie --connect-mcp [all|claude-desktop|antigravity|cursor|vscode]
+//! roadie --connect-mcp [all|claude-desktop|antigravity|cursor|vs-code]
 //! roadie --smoke <seconds> [--shot <picture.png>]
 //! roadie --shot <picture.png> --view mix --size 1180x720 --template busy
 //! ```
@@ -372,29 +372,16 @@ fn run_connect_mcp(target: &str) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let wanted = target.trim().to_ascii_lowercase();
-    let mut results = Vec::new();
-    for setup in setups {
-        let Some(file) = setup.file else {
-            continue;
-        };
-        let slug = setup.app.to_ascii_lowercase().replace(' ', "-");
-        if wanted != "all" && wanted != slug {
-            continue;
+    match agents::connect_by_name(setups, target) {
+        Ok(results) => {
+            println!("{}", serde_json::json!({ "ok": true, "results": results }));
+            ExitCode::SUCCESS
         }
-        if wanted == "all" && !file.parent().is_some_and(std::path::Path::is_dir) {
-            results.push(serde_json::json!({ "app": setup.app, "skipped": true, "reason": "config folder not found" }));
-            continue;
-        }
-        match agents::connect_mcp_json(&file, &setup.copy) {
-            Ok(msg) => results
-                .push(serde_json::json!({ "app": setup.app, "connected": true, "message": msg })),
-            Err(err) => results
-                .push(serde_json::json!({ "app": setup.app, "connected": false, "error": err })),
+        Err(problem) => {
+            println!("{}", serde_json::json!({ "ok": false, "error": problem }));
+            ExitCode::FAILURE
         }
     }
-    println!("{}", serde_json::json!({ "ok": true, "results": results }));
-    ExitCode::SUCCESS
 }
 
 fn finish(check: impl FnOnce() -> (serde_json::Value, bool)) -> ExitCode {
