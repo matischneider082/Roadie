@@ -6,6 +6,7 @@ import { goAsk, openShowroom, sheet, showView, toggleTuner } from '../frame/stat
 import { useViewNames } from '../frame/viewNames';
 import { SessionButton } from '../jam/SessionButton';
 import { askPanel } from '../store';
+import './nav.css';
 
 /** The ways to go, down the left side of Create. Everything here is a place that the rest of the app has too. */
 export function CreateNav() {

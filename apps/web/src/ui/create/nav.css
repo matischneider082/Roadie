@@ -1,0 +1,111 @@
+/*
+ * Create has a frame of its own: ways to go at the left, the form, the songs, and the song that plays along the bottom.
+ * It is almost black, so that covers and the one warm button stand out. Colours are the --night, --spark and --cover
+ * tokens. Create itself is fetched when it is wanted; the frame is there at once.
+ */
+.app[data-create] {
+  background: var(--night);
+}
+.app[data-create] > .below {
+  flex-direction: row;
+}
+.app[data-create] .top-bar {
+  padding-top: 0;
+  border-top: 1px solid var(--night-line);
+  background: var(--night-raised);
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------------------- the ways to go */
+.create-nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 18px;
+  width: 232px;
+  padding: 24px 14px;
+  overflow-y: auto;
+  border-right: 1px solid var(--night-line);
+  touch-action: pan-y;
+}
+.create-ways {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.create-ways h2 {
+  margin: 0;
+  padding: 0 14px 4px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.create-way,
+.create-nav .session-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  min-height: var(--tap);
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--choice);
+  font: var(--type-control);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade);
+}
+:is(.create-way, .create-nav .session-button):is(:hover, [aria-expanded='true']) {
+  background: var(--night-raised);
+}
+/* What is open is told as it is for the others. */
+.create-nav .session-button::after {
+  display: none;
+}
+.create-way[aria-current] {
+  background: var(--body);
+  color: var(--ivory);
+}
+.create-way:focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: 2px;
+}
+.create-nav > :last-child {
+  margin-top: auto;
+}
+
+/* A tablet has room for the words under the glyphs. */
+@media (max-width: 1179px) {
+  .create-nav {
+    gap: 12px;
+    width: 96px;
+    padding: 12px 8px;
+  }
+  .create-ways h2 {
+    display: none;
+  }
+  .create-way,
+  .create-nav .session-button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 2px;
+    font: 500 15px/1.15 var(--hand);
+    text-align: center;
+  }
+}
+/* All of them, down to the lowest window that is not a phone. */
+@media (max-width: 1179px) and (max-height: 679px) {
+  .create-nav {
+    gap: 4px;
+    padding-block: 6px;
+  }
+  .create-way,
+  .create-nav .session-button {
+    gap: 2px;
+    padding-block: 2px;
+  }
+}

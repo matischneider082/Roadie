@@ -139,6 +139,28 @@ describe.skipIf(!browserPath)('parts that are fetched when they are wanted', () 
     await expectAppBack();
   }, 60_000);
 
+  it.each<[string, Size]>([['a computer', LARGE], ['a tablet', [800, 1180]]])('keeps the ways out of Create as they look with it, on %s', async (_, size) => {
+    await home(size);
+    await lose('*/src/ui/create/CreateView*');
+    await page.tap('.second-row [data-value=create]');
+    await says('Create could not be loaded');
+    const look = async () => {
+      // No way lies below the pointer, and none of them is changing.
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: size[0] - 2, y: 2 });
+      await page.evaluate('new Promise((done) => setTimeout(done, 300))');
+      return page.evaluate<unknown[]>(`[...document.querySelectorAll('.create-nav, .create-nav button')].map((one) => {
+        const { width, height } = one.getBoundingClientRect();
+        const { backgroundColor, color, fontSize, borderTopWidth } = getComputedStyle(one);
+        return [one.innerText.trim().split(/\\s+/).join(' '), Math.round(width), Math.round(height), backgroundColor, color, fontSize, borderTopWidth];
+      })`);
+    };
+    const before = await look();
+    await lose();
+    await page.press('Try again');
+    await page.until('document.querySelector(".create")', 15_000);
+    expect(before).toEqual(await look());
+  }, 60_000);
+
   it('says so in the place of a view that could not be loaded, while the song plays on', async () => {
     await home(LARGE);
     await page.evaluate(`studio.dispatch({ type: 'newProject', template: 'slowSoul' })`);
