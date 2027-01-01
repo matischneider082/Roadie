@@ -123,6 +123,8 @@ fn a_tempo_is_understood_however_people_write_it() {
         "pop at around 90",
         "pop in a tempo of 90",
         "pop at the beach at 90",
+        "pop, bpm 90",
+        "pop, bpm: 90",
     ] {
         let told = understand(words);
         assert_eq!(told.heard, ["Pop", "90 bpm"], "{words}");
@@ -141,6 +143,21 @@ fn a_tempo_is_understood_however_people_write_it() {
 }
 
 #[test]
+fn a_tempo_between_two_numbers_is_read_whole() {
+    for words in [
+        "pop at 92.5 bpm",
+        "pop at 92,5 bpm",
+        "pop, 92.5bpm",
+        "pop, tempo 92.5",
+        "pop at 92.5.",
+    ] {
+        let told = understand(words);
+        assert_eq!(told.heard, ["Pop", "92.5 bpm"], "{words}");
+        assert_eq!(told.brief.tempo, 92.5, "{words}");
+    }
+}
+
+#[test]
 fn a_key_is_understood_however_people_write_it() {
     for (words, key) in [
         ("pop in the key of E", "E major"),
@@ -150,6 +167,14 @@ fn a_key_is_understood_however_people_write_it() {
         ("pop in A", "A major"),
         ("pop in A please", "A major"),
         ("pop in the key of A minor", "A minor"),
+        ("pop in D♭ major", "Db major"),
+        ("pop in E♭", "Eb major"),
+        ("pop in F♯ minor", "F# minor"),
+        ("pop in Am", "A minor"),
+        ("pop, key: Bbm", "Bb minor"),
+        ("pop, F#m", "F# minor"),
+        ("pop, Cmaj", "C major"),
+        ("pop, Bmin", "B minor"),
     ] {
         assert_eq!(understand(words).heard, ["Pop", key], "{words}");
     }
@@ -161,8 +186,45 @@ fn a_key_is_understood_however_people_write_it() {
         understand("pop in A 90 bpm").heard,
         ["Pop", "90 bpm", "A major"]
     );
-    for words in ["pop in a 90s club", "pop in a 12 bar form", "pop in a car"] {
+    for words in [
+        "pop in a 90s club",
+        "pop in a 12 bar form",
+        "pop in a car",
+        "pop in a no-nonsense way",
+        "pop for 3 am",
+        "I am a pop fan",
+        "pop for FM radio",
+    ] {
         assert_eq!(understand(words).heard, ["Pop"], "{words}");
+    }
+}
+
+#[test]
+fn an_article_before_a_tempo_is_not_a_key_and_an_a_before_a_pause_is_one() {
+    for words in [
+        "pop in a 90 bpm groove",
+        "pop in a 90bpm groove for studying",
+        "pop in a 90 beats per minute groove",
+    ] {
+        assert_eq!(understand(words).heard, ["Pop", "90 bpm"], "{words}");
+    }
+    for words in [
+        "pop in A, 90 bpm",
+        "pop in A 90 bpm with friends",
+        "pop in A, 90 bpm, for studying",
+        "pop, 90 bpm, in A.",
+    ] {
+        let heard = understand(words).heard;
+        assert_eq!(heard, ["Pop", "90 bpm", "A major"], "{words}");
+    }
+    for (words, heard) in [
+        ("pop in A, slow and quiet", ["Pop", "Slow", "A major"]),
+        ("pop in A (slow)", ["Pop", "Slow", "A major"]),
+        ("pop in A\nslow", ["Pop", "Slow", "A major"]),
+        ("pop in A - slow", ["Pop", "Slow", "A major"]),
+        ("pop in A no drums", ["Pop", "A major", "No drums"]),
+    ] {
+        assert_eq!(understand(words).heard, heard, "{words}");
     }
 }
 
@@ -193,6 +255,18 @@ fn every_recorded_instrument_can_be_asked_for() {
             "Upright piano",
             Part::Chords,
             "parlour-upright",
+        ),
+        (
+            "bass guitar",
+            "Bass guitar",
+            Part::Bass,
+            "studio-finger-bass",
+        ),
+        (
+            "an electric bass",
+            "Electric bass",
+            Part::Bass,
+            "studio-finger-bass",
         ),
         ("horns", "Brass", Part::Pad, "golden-horn-section"),
         ("a choir", "Choir", Part::Pad, "cathedral-choir"),
@@ -266,6 +340,52 @@ fn it_names_the_instruments_it_does_not_have() {
         ["Roadie has no banjo, mandolin or ukulele yet, so other instruments play."]
     );
     assert!(missing("bluegrass without banjo").is_empty());
+}
+
+#[test]
+fn whoever_wants_less_does_not_get_more() {
+    let heard = |words| understand(words).heard;
+    for words in [
+        "pop without a piano",
+        "pop, no piano or guitar",
+        "pop, no piano, guitar or trumpet",
+        "pop without any strings",
+        "pop, no piano and guitar",
+        "pop, no vocals",
+        "pop, no rap",
+        "pop, no banjo or mandolin",
+    ] {
+        assert_eq!(heard(words), ["Pop"], "{words}");
+        assert!(understand(words).brief.sounds.is_empty(), "{words}");
+        assert_eq!(understand(words).missing, [""; 0], "{words}");
+    }
+    // Ambient has no drums of its own, so only whoever asks for them gets some.
+    let has_drums = |words| brief(words).parts.contains(&Part::Drums);
+    assert!(has_drums("ambient with a beat") && !has_drums("ambient"));
+    for words in [
+        "ambient without a beat",
+        "ambient, no beats",
+        "ambient, no piano or drums",
+    ] {
+        assert!(!has_drums(words), "{words}");
+    }
+    // Only what belongs to it is left out.
+    assert_eq!(heard("pop, no bass guitar"), ["Pop", "No bass"]);
+    for words in ["pop without drums or a bass", "pop, no drums, bass"] {
+        assert_eq!(heard(words), ["Pop", "No drums", "No bass"], "{words}");
+    }
+    for words in [
+        "pop, no drums, trumpet",
+        "pop, no drums and a trumpet",
+        "pop, no drums, with trumpet",
+    ] {
+        assert_eq!(heard(words), ["Pop", "Trumpet", "No drums"], "{words}");
+    }
+    assert_eq!(understand("pop with vocals, no banjo").missing.len(), 1);
+    for words in ["pop, solo piano", "pop, just a piano"] {
+        let parts = brief(words).parts;
+        assert_eq!(parts, [Part::Chords, Part::Lead], "{words}");
+    }
 }
 
 #[test]

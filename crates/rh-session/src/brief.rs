@@ -7,6 +7,7 @@
 use crate::compose::{style, Style, STYLES};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::ops::{Range, RangeInclusive};
 
 /// Longest name taken from a description.
 const NAME_CHARS: usize = 48;
@@ -121,6 +122,18 @@ const INSTRUMENTS: &[(&str, Part, &str, &str)] = &[
     ("guitar solo", Part::Lead, "rust-and-honey", "Guitar solo"),
     ("upright bass", Part::Bass, "old-oak-bass", "Upright bass"),
     ("double bass", Part::Bass, "old-oak-bass", "Double bass"),
+    (
+        "bass guitar",
+        Part::Bass,
+        "studio-finger-bass",
+        "Bass guitar",
+    ),
+    (
+        "electric bass",
+        Part::Bass,
+        "studio-finger-bass",
+        "Electric bass",
+    ),
     ("synth bass", Part::Bass, "night-drive-bass", "Synth bass"),
     ("synth lead", Part::Lead, "mellow-lead", "Synth lead"),
     ("steel guitar", Part::Lead, "lonely-steel", "Steel guitar"),
@@ -205,8 +218,11 @@ const PARTS: &[(&str, Part, &str)] = &[
     ("drums", Part::Drums, "No drums"),
     ("drum", Part::Drums, "No drums"),
     ("beat", Part::Drums, "No drums"),
+    ("beats", Part::Drums, "No drums"),
     ("percussion", Part::Drums, "No drums"),
     ("bass", Part::Bass, "No bass"),
+    ("bass guitar", Part::Bass, "No bass"),
+    ("electric bass", Part::Bass, "No bass"),
     ("chords", Part::Chords, "No chords"),
     ("pad", Part::Pad, "No pad"),
     ("pads", Part::Pad, "No pad"),
@@ -292,13 +308,16 @@ pub fn key_name(root: u8, minor: bool) -> String {
 
 /// Read a description. Never fails: with no word it knows it is a guess, and `heard` is empty.
 pub fn understand(text: &str) -> Understood {
-    let words = words(text);
-    let line = format!(" {} ", words.join(" "));
+    let tokens = tokens(text);
+    let words = without_pauses(tokens.clone());
+    let refused = refused(&tokens);
+    // Whoever wants no rap has not asked for a style with that name.
+    let line = wanted(&tokens, &refused);
     let says = |word: &str| line.contains(&format!(" {word} "));
     let says_any = |list: &[&str]| list.iter().any(|w| says(w));
     let (mut brief, mut heard) = (Brief::default(), vec![]);
 
-    let key = key(&words);
+    let key = key(&tokens);
     let said = key.and_then(|(_, minor)| minor).or_else(|| {
         let outright = |w: &String| [true, false].into_iter().find(|minor| w == mode(*minor));
         words.iter().find_map(outright)
@@ -370,14 +389,13 @@ pub fn understand(text: &str) -> Understood {
         });
     }
 
-    let without = left_out(&words);
     let mut rest = line.clone();
     for &(name, part, sound, label) in INSTRUMENTS {
         let name = format!(" {name} ");
-        if !asks_for(&rest, &name) {
+        if !rest.contains(&name) {
             continue;
         }
-        let alone = ["solo", "only", "just"]
+        let alone = ["solo", "only", "just", "only a", "just a"]
             .iter()
             .any(|w| rest.contains(&format!(" {w}{name}")));
         // Gone, so that a shorter name does not find it again.
@@ -396,7 +414,7 @@ pub fn understand(text: &str) -> Understood {
                 .or_insert_with(|| sound.into());
         }
     }
-    for (part, label) in without {
+    for (part, label) in refused.iter().filter_map(|name| name.part) {
         if brief.parts.contains(&part) {
             brief.parts.retain(|p| *p != part);
             heard.push(label.into());
@@ -422,9 +440,7 @@ pub fn understand(text: &str) -> Understood {
     }
     let absent = ABSENT.iter().copied();
     missing.extend(without_these(
-        &absent
-            .filter(|name| asks_for(&line, &format!(" {name} ")))
-            .collect::<Vec<_>>(),
+        &absent.filter(|name| says(name)).collect::<Vec<_>>(),
     ));
     let has_beat = says_any(&["drums", "beat"]);
     let in_style = |style: &Style| {
@@ -447,13 +463,6 @@ pub fn understand(text: &str) -> Understood {
             .map(|style| (style.id.clone(), in_style(style)))
             .collect(),
     }
-}
-
-/// Both with a space at either end. "No banjo" asks for none.
-fn asks_for(line: &str, name: &str) -> bool {
-    line.contains(name)
-        && !line.contains(&format!(" no{name}"))
-        && !line.contains(&format!(" without{name}"))
 }
 
 /// The sentence about instruments that are not there.
@@ -501,11 +510,27 @@ fn moods_said(style: &Style, line: &str) -> Vec<String> {
         .collect()
 }
 
-/// Small letters and digits, and the sharp sign, which belongs to a key.
-fn words(text: &str) -> Vec<String> {
-    let clean = text
-        .to_lowercase()
-        .replace(|c: char| !c.is_alphanumeric() && c != '#', " ");
+/// Small letters and digits, with the signs that belong to a key or a number. A comma of its own stands for every
+/// pause.
+fn tokens(text: &str) -> Vec<String> {
+    let text = text.to_lowercase().replace('♯', "#").replace('♭', "b");
+    let letters: Vec<char> = text.chars().collect();
+    let between = |at: usize, two: fn(&char) -> bool| {
+        at > 0 && two(&letters[at - 1]) && letters.get(at + 1).is_some_and(two)
+    };
+    let mut clean = String::with_capacity(text.len());
+    for (at, letter) in letters.iter().enumerate() {
+        match letter {
+            '#' => clean.push('#'),
+            letter if letter.is_alphanumeric() => clean.push(*letter),
+            // "92.5" and "92,5" are one number.
+            '.' | ',' if between(at, char::is_ascii_digit) => clean.push('.'),
+            '.' | ',' | ';' | '!' | '?' | '(' | ')' | '–' | '—' | '\n' => clean.push_str(" , "),
+            // "Slow - in A", but not "laid-back".
+            '-' if between(at, |c| c.is_whitespace()) => clean.push_str(" , "),
+            _ => clean.push(' '),
+        }
+    }
     clean
         .split_whitespace()
         .take(MAX_WORDS)
@@ -513,63 +538,88 @@ fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
+fn without_pauses(mut tokens: Vec<String>) -> Vec<String> {
+    tokens.retain(|token| token != ",");
+    tokens
+}
+
 fn words_of(phrase: &str) -> String {
-    words(phrase).join(" ")
+    without_pauses(tokens(phrase)).join(" ")
 }
 
 /// Slower and faster than that is no tempo.
-const TEMPOS: std::ops::RangeInclusive<f32> = 40.0..=240.0;
+const TEMPOS: RangeInclusive<f32> = 40.0..=240.0;
 
-/// "78 bpm", "78 beats per minute", "tempo 78" or "at 78". A number alone could be a year.
+/// "Infinity" can be read as a number too.
+fn number(word: &str) -> Option<f32> {
+    word.parse().ok().filter(|n: &f32| n.is_finite())
+}
+
+/// The tempo that these words begin with, and how many of them it takes: "78 bpm", "78 beats per minute", "bpm 78".
+fn tempo_first(words: &[String]) -> Option<(f32, usize)> {
+    let word = |at: usize| words.get(at).map_or("", String::as_str);
+    if matches!(word(0), "bpm" | "tempo") {
+        let bpm = number(word(1)).filter(|bpm| TEMPOS.contains(bpm));
+        return bpm.map(|bpm| (bpm, 2));
+    }
+    if let Some(bpm) = word(0).strip_suffix("bpm") {
+        return Some((number(bpm)?, 1));
+    }
+    let length = match (word(1), word(2), word(3)) {
+        ("bpm", ..) => 2,
+        ("beats", "per" | "a", "minute") => 4,
+        _ => return None,
+    };
+    Some((number(word(0))?, length))
+}
+
+/// The tempo somewhere in these words, "a tempo of 78" and "at 78" too. A number alone could be a year.
 fn tempo(words: &[String]) -> Option<f32> {
     let word = |i: usize| words.get(i).map(String::as_str);
-    // "Infinity" can be read as a number too.
-    let read = |word: &str| word.parse::<f32>().ok().filter(|n| n.is_finite());
-    let number = |i: usize| read(word(i)?);
-    let with_unit = |i: usize| match word(i)? {
-        "bpm" => number(i.checked_sub(1)?),
-        "beats" => {
-            let each = matches!(word(i + 1), Some("per" | "a")) && word(i + 2) == Some("minute");
-            number(i.checked_sub(1)?).filter(|_| each)
-        }
-        word => read(word.strip_suffix("bpm")?),
-    };
     // "A tempo of about 90". At 7 in the morning or at 1999 is none.
     let after = |lead: &str| {
         (0..words.len()).find_map(|i| {
             let said = word(i)? == lead;
             let filler = |at: &usize| matches!(word(*at), Some("of" | "about" | "around"));
             let at = (i + 1..).find(|at| !filler(at)).filter(|_| said)?;
-            number(at).filter(|bpm| TEMPOS.contains(bpm))
+            number(word(at)?).filter(|bpm| TEMPOS.contains(bpm))
         })
     };
     (0..words.len())
-        .find_map(with_unit)
+        .find_map(|i| tempo_first(&words[i..]))
+        .map(|(bpm, _)| bpm)
         .or_else(|| after("tempo"))
         .or_else(|| after("at"))
         .map(|bpm| bpm.clamp(*TEMPOS.start(), *TEMPOS.end()))
+}
+
+fn is_minor(mode: &str) -> Option<bool> {
+    match mode {
+        "minor" | "min" => Some(true),
+        "major" | "maj" => Some(false),
+        _ => None,
+    }
 }
 
 /// A key and, if it was said, whether it is minor. "In a cafe" is not in A, so A needs its mode or the end of what
 /// was said.
 fn key(words: &[String]) -> Option<(u8, Option<bool>)> {
     words.iter().enumerate().find_map(|(i, word)| {
-        let mut letters = word.chars();
-        let natural = match letters.next()? {
-            'c' => 0,
-            'd' => 2,
-            'e' => 4,
-            'f' => 5,
-            'g' => 7,
-            'a' => 9,
-            'b' => 11,
-            _ => return None,
-        };
-        let mut shift = match letters.as_str() {
-            "" => 0,
-            "#" => 1,
+        let (letter, rest) = word.split_at_checked(1)?;
+        let natural = match letter {
+            "c" => 0,
+            "d" => 2,
+            "e" => 4,
+            "f" => 5,
+            "g" => 7,
+            "a" => 9,
             "b" => 11,
             _ => return None,
+        };
+        let (mut shift, rest) = match (rest.strip_prefix('#'), rest.strip_prefix('b')) {
+            (Some(rest), _) => (1, rest),
+            (_, Some(rest)) => (11, rest),
+            _ => (0, rest),
         };
         let mut next = i + 1;
         match words.get(next).map(String::as_str) {
@@ -577,10 +627,10 @@ fn key(words: &[String]) -> Option<(u8, Option<bool>)> {
             Some("flat") => (shift, next) = (11, next + 1),
             _ => {}
         }
-        let minor = match words.get(next).map(String::as_str) {
-            Some("minor" | "min") => Some(true),
-            Some("major" | "maj") => Some(false),
-            _ => None,
+        let minor = match rest {
+            "" => words.get(next).and_then(|mode| is_minor(mode)),
+            "m" => Some(true),
+            mode => Some(is_minor(mode)?),
         };
         // "In a minor key" is in any of them.
         if word == "a" && next == i + 1 && words.get(i + 2).is_some_and(|w| w == "key") {
@@ -593,7 +643,9 @@ fn key(words: &[String]) -> Option<(u8, Option<bool>)> {
             _ => false,
         };
         let is_named = is_named && (word != "a" || says_no_more(&words[next..]));
-        (minor.is_some() || is_named).then_some(((natural + shift) % 12, minor))
+        // "F#m" is a key wherever it stands. "Am" can be a word, and the morning.
+        let has_mode = minor.is_some() && (rest != "m" || shift == 1);
+        (has_mode || is_named).then_some(((natural + shift) % 12, minor))
     })
 }
 
@@ -602,29 +654,100 @@ fn says_no_more(rest: &[String]) -> bool {
     match rest.first().map(String::as_str) {
         None => true,
         Some(
-            "and" | "at" | "but" | "for" | "no" | "on" | "please" | "using" | "with" | "without",
+            "," | "and" | "at" | "but" | "for" | "on" | "please" | "using" | "with" | "without",
         ) => true,
-        // "In A, 90 bpm" and not "in a 12 bar form".
-        Some(_) => tempo(&rest[..rest.len().min(2)]).is_some(),
+        // "In A no drums" and not "in a no-nonsense way".
+        Some("no") => name_at(rest, 1).is_some(),
+        // "In A 90 bpm" and not "in a 90 bpm groove" or "in a 12 bar form".
+        Some(_) => tempo_first(rest).is_some_and(|(_, length)| says_no_more(&rest[length..])),
     }
 }
 
-/// What stands after "no" or "without": "no drums or bass".
-fn left_out(words: &[String]) -> Vec<(Part, &'static str)> {
+/// An instrument, a part of a song or singing, and the words that name it.
+struct Name {
+    words: Range<usize>,
+    /// Only what a song can go without, and how that is said.
+    part: Option<(Part, &'static str)>,
+    is_singing: bool,
+}
+
+impl Name {
+    fn is_like(&self, other: &Self) -> bool {
+        (self.part.is_some(), self.is_singing) == (other.part.is_some(), other.is_singing)
+    }
+}
+
+/// The longest name that begins here: "guitar solo" is more than a guitar.
+fn name_at(tokens: &[String], at: usize) -> Option<Name> {
+    let named = |name: &str, part, is_singing| {
+        let words = at..at + name.split(' ').count();
+        let here = tokens.get(words.clone())?.iter().map(String::as_str);
+        here.eq(name.split(' ')).then_some(Name {
+            words,
+            part,
+            is_singing,
+        })
+    };
+    let instruments = INSTRUMENTS.iter().map(|(name, ..)| *name);
+    instruments
+        .chain(ABSENT.iter().copied())
+        .filter_map(|name| named(name, None, false))
+        .chain(SINGING.iter().filter_map(|name| named(name, None, true)))
+        // The last ones count where two are equally long: without a bass guitar there is no bass.
+        .chain(
+            PARTS
+                .iter()
+                .filter_map(|(name, part, label)| named(name, Some((*part, *label)), false)),
+        )
+        .max_by_key(|name| name.words.len())
+}
+
+/// The names after "no" and "without". "No piano, flute or guitar" is about all three, "no drums, trumpet" and "no
+/// drums and a trumpet" only about the drums.
+fn refused(tokens: &[String]) -> Vec<Name> {
+    let word = |at: usize| tokens.get(at).map_or("", String::as_str);
     let mut out = vec![];
-    for (i, word) in words.iter().enumerate() {
-        if word != "no" && word != "without" {
-            continue;
-        }
-        for word in &words[i + 1..] {
-            match PARTS.iter().find(|(name, ..)| name == word) {
-                Some((_, part, label)) => out.push((*part, *label)),
-                None if word == "or" || word == "and" => {}
-                None => break,
+    for no in (0..tokens.len()).filter(|at| matches!(word(*at), "no" | "without")) {
+        // Every name in a row, and what joins it to the one before.
+        let (mut row, mut at, mut joint) = (vec![], no + 1, "or");
+        loop {
+            while joint == "or" && matches!(word(at), "a" | "an" | "any" | "the") {
+                at += 1;
+            }
+            let Some(name) = name_at(tokens, at) else {
+                break;
+            };
+            at = name.words.end;
+            row.push((name, joint));
+            joint = "";
+            while matches!(word(at), "," | "and" | "or" | "nor") {
+                joint = match word(at) {
+                    "," => joint,
+                    "and" => "and",
+                    _ => "or",
+                };
+                at += 1;
             }
         }
+        let last = row.iter().rposition(|(_, joint)| *joint == "or");
+        let sure = last.map_or(0, |last| last + 1);
+        // The parts of a song are named in a row with nothing between them: "no drums, bass and lead".
+        let goes_on = |i: &usize| {
+            let (name, joint) = &row[*i];
+            name.is_like(&row[*i - 1].0) && (*joint == "and" || name.part.is_some())
+        };
+        let end = sure + (sure..row.len()).take_while(goes_on).count();
+        out.extend(row.into_iter().take(end).map(|(name, _)| name));
     }
     out
+}
+
+/// What somebody wrote, with a space at either end and without what they refused.
+fn wanted(tokens: &[String], refused: &[Name]) -> String {
+    let is_refused = |at: usize| refused.iter().any(|name| name.words.contains(&at));
+    let rest = tokens.iter().enumerate().filter(|(_, token)| *token != ",");
+    let rest = rest.map(|(at, token)| if is_refused(at) { "," } else { token });
+    format!(" {} ", rest.collect::<Vec<_>>().join(" "))
 }
 
 /// What a song is called that nobody named: "Pop in C major".
