@@ -49,6 +49,7 @@ use std::{
 };
 
 pub use crate::host::{ear::Input, instruments::InstrumentState, midi::GuitarLink};
+pub use tuner::Listening;
 
 /// How long an on-screen note may outlive the last finger.
 pub const LOST_AFTER: Duration = Duration::from_secs(2);

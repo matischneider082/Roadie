@@ -24,7 +24,12 @@ pub(super) struct TunerDesk {
     listening: Option<Input>,
     silent: bool,
     trouble: Option<Trouble>,
+    /// What it listens to for now instead of what was chosen. See [`Studio::turn_tuner_to`].
+    turned: Option<Listening>,
 }
+
+/// What the tuner listens to, and which of the audio inputs it would use.
+pub type Listening = (Source, Option<String>);
 
 impl Default for TunerDesk {
     fn default() -> Self {
@@ -37,6 +42,7 @@ impl Default for TunerDesk {
             listening: None,
             silent: false,
             trouble: None,
+            turned: None,
         }
     }
 }
@@ -94,7 +100,8 @@ impl Studio {
         self.tuner.reading.as_ref()
     }
 
-    /// Which string to listen for. Not remembered: the tuner opens with [`Choice::Auto`].
+    /// Which string to listen for. A string is held until the tuner is closed, and [`Choice::Chromatic`] stays until
+    /// it is switched off.
     pub fn tuner_choice(&self) -> Choice {
         self.tuner.tuner.config().choice
     }
@@ -125,19 +132,29 @@ impl Studio {
         self.disk.settings.tuner.sweetened = on;
     }
 
-    /// Where the pitch comes from. Remembered, and the guitar at first.
+    /// Where the pitch comes from. What was chosen is remembered, and the guitar at first.
     pub fn tuner_source(&self) -> Source {
-        if self.disk.settings.tuner.microphone {
-            Source::Microphone
-        } else {
-            Source::Guitar
+        match &self.tuner.turned {
+            Some((source, _)) => *source,
+            None if self.disk.settings.tuner.microphone => Source::Microphone,
+            None => Source::Guitar,
         }
     }
 
     pub fn set_tuner_source(&mut self, source: Source) {
-        let microphone = source == Source::Microphone;
-        if microphone != self.disk.settings.tuner.microphone {
-            self.disk.settings.tuner.microphone = microphone;
+        if source != self.tuner_source() {
+            self.tuner.turned = None;
+            self.disk.settings.tuner.microphone = source == Source::Microphone;
+            self.tuner.tuner.forget();
+        }
+    }
+
+    /// Listen to something for now, or to what was chosen again. That one stays what is remembered, also when the app is
+    /// closed meanwhile.
+    pub fn turn_tuner_to(&mut self, listening: Option<Listening>) {
+        if listening != self.tuner.turned {
+            self.tuner.turned = listening;
+            self.tuner.close_ear();
             self.tuner.tuner.forget();
         }
     }
@@ -156,11 +173,18 @@ impl Studio {
 
     /// The [`Input::id`] the player picked, or `None` for the one the system uses.
     pub fn chosen_microphone(&self) -> Option<&str> {
-        self.disk.settings.tuner.input.as_deref()
+        match &self.tuner.turned {
+            Some((_, input)) => input.as_deref(),
+            None => self.disk.settings.tuner.input.as_deref(),
+        }
     }
 
     pub fn choose_microphone(&mut self, id: Option<String>) {
-        if id != self.disk.settings.tuner.input {
+        if id.as_deref() != self.chosen_microphone() {
+            // Whoever picks another input than the one it has turned to wants it to go on with that.
+            if let Some((source, _)) = self.tuner.turned.take() {
+                self.disk.settings.tuner.microphone = source == Source::Microphone;
+            }
             self.disk.settings.tuner.input = id;
             // The next frame opens the other one.
             self.tuner.close_ear();
@@ -196,7 +220,9 @@ impl Studio {
         if !self.tuner_is_open() {
             if self.tuner.reading.take().is_some() {
                 self.tuner.close_ear();
-                self.configure_tuner(Choice::Auto);
+                if self.tuner_choice() != Choice::Chromatic {
+                    self.configure_tuner(Choice::Auto);
+                }
             }
             return;
         }
@@ -207,7 +233,7 @@ impl Studio {
         self.configure_tuner(self.tuner_choice());
         let microphone = self.tuner_source() == Source::Microphone;
         if microphone && self.tuner.ear.is_none() {
-            let wanted = self.disk.settings.tuner.input.clone();
+            let wanted = self.chosen_microphone().map(Into::into);
             let ear = Ear::open(wanted, self._wake.waker());
             let (low, high) = self.tuner.tuner.range();
             ear.listen_between(low, high);

@@ -2,6 +2,7 @@
 
 use super::{pretend, Ears, Pretend};
 use crate::{
+    files::{Places, Settings},
     studio::{guitar::GuitarInput, GuitarLink},
     ui::tests::Stage,
 };
@@ -58,6 +59,35 @@ fn a_guitar_on_the_cable_of_the_sound_is_heard_without_being_asked_for() {
     s.rest(14);
     assert_eq!(source(&mut s).0, Source::Guitar);
     assert!(s.has("Plug in your guitar"), "{:?}", s.controls);
+}
+
+#[test]
+fn what_it_turned_to_by_itself_is_not_remembered() {
+    let mut s = with_a_cable("tuner cable at the end");
+    open(&mut s, None);
+    assert_eq!(source(&mut s).0, Source::Microphone);
+    // The window is closed while the tuner listens to the cable.
+    s.studio = None;
+    let chosen = Settings::load(&Places::under(&s.folder)).tuner;
+    assert_eq!((chosen.microphone, chosen.input), (false, None));
+}
+
+#[test]
+fn any_note_stays_on_until_it_is_switched_off() {
+    let mut s = Stage::new("any note stays");
+    open(&mut s, None);
+    for (choice, later) in [
+        (Choice::Chromatic, Choice::Chromatic),
+        // A string is held for as long as the tuner is open.
+        (Choice::String(5), Choice::Auto),
+    ] {
+        s.studio().set_tuner_choice(choice);
+        s.rest(2);
+        s.studio().close_tuner();
+        s.rest(4);
+        open(&mut s, None);
+        assert_eq!(s.studio().tuner_choice(), later);
+    }
 }
 
 #[test]

@@ -3,18 +3,15 @@
 //! before when it closes. What the player chooses instead stays.
 
 use super::{settings, Ears};
-use crate::studio::Studio;
+use crate::studio::{Listening, Studio};
 use eframe::egui::{Context, Id};
 use rh_tuner::Source;
-
-/// What the tuner listens to, and which of the audio inputs it would use.
-type Listening = (Source, Option<String>);
 
 /// Outlives the page, because a pedal can close it.
 #[derive(Clone, Default)]
 struct Cable {
-    /// Where the tuner has turned from by itself, and where to.
-    turned: Option<[Listening; 2]>,
+    /// Where the tuner has turned to by itself.
+    turned: Option<Listening>,
     /// The input that the player did not want.
     declined: Option<Listening>,
 }
@@ -26,11 +23,6 @@ fn id() -> Id {
 fn listening(studio: &Studio) -> Listening {
     let input = studio.chosen_microphone().map(Into::into);
     (studio.tuner_source(), input)
-}
-
-fn listen(studio: &mut Studio, (source, input): Listening) {
-    studio.set_tuner_source(source);
-    studio.choose_microphone(input);
 }
 
 /// Whether the tuner listens to the input that the sound of the guitar comes from.
@@ -48,20 +40,15 @@ pub(super) fn follow(ctx: &Context, studio: &mut Studio) {
     let wanted = needed.then(|| (Source::Microphone, input.chosen.clone()));
     let now = listening(studio);
     match cable.turned.take() {
-        Some([from, to]) if now != to => {
-            if now.0 == Source::Guitar {
-                studio.choose_microphone(from.1);
-            }
-            cable.declined = Some(to);
-        }
-        Some([from, to]) if wanted.as_ref() != Some(&to) => listen(studio, from),
+        Some(to) if now != to => cable.declined = Some(to),
+        Some(to) if wanted.as_ref() != Some(&to) => studio.turn_tuner_to(None),
         turned => cable.turned = turned,
     }
     let now = listening(studio);
-    if let Some(to) = wanted.as_ref().filter(|to| **to != now) {
-        if cable.declined.as_ref() != Some(to) {
-            listen(studio, to.clone());
-            cable.turned = Some([now, to.clone()]);
+    if let Some(to) = wanted.filter(|to| *to != now) {
+        if cable.declined.as_ref() != Some(&to) {
+            studio.turn_tuner_to(Some(to.clone()));
+            cable.turned = Some(to);
         }
     }
     ctx.data_mut(|d| d.insert_temp(id(), cable));
@@ -77,11 +64,9 @@ pub fn at_rest(ctx: &Context, studio: &mut Studio) {
     let Some(mut cable) = ctx.data(|d| d.get_temp::<Cable>(id())) else {
         return;
     };
-    if let Some([from, to]) = cable.turned.take() {
-        if listening(studio) == to {
-            listen(studio, from);
-        }
-    }
+    // What the player has chosen instead meanwhile stays.
+    cable.turned = None;
+    studio.turn_tuner_to(None);
     // Nothing was plugged in that the tuner could have listened to instead.
     if studio.tuner_source() == Source::Guitar {
         cable.declined = None;
