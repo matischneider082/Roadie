@@ -738,7 +738,7 @@
 .song-results > .ask-for-song {
   grid-template: auto / auto minmax(0, 1fr);
 }
-.ask-for-song > .icon {
+.ask-for-song > .pick {
   align-self: center;
 }
 .song-results > .ask-for-song > span {

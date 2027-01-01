@@ -293,10 +293,6 @@ const drawings = {
       <path d="M12 18v3" />
     </>
   ),
-  /** Say what you want. */
-  speech: (
-    <path d="M5.5 5h13A1.5 1.5 0 0 1 20 6.5v8a1.5 1.5 0 0 1-1.5 1.5H12l-4.5 4v-4h-2A1.5 1.5 0 0 1 4 14.5v-8A1.5 1.5 0 0 1 5.5 5z" />
-  ),
   /** Hand something out as a file; the opposite of `capture`. */
   share: (
     <>

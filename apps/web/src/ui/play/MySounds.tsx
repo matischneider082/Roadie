@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStudio, useView } from '../../core/react';
 import type { Patch, Track } from '../../core/model';
 import { Button, MenuButton, Row, type IconName, type RowProps } from '../controls';
+import { RoadiePick } from '../ai/Pick';
 import { askPage } from '../ai/state';
 import { askPanel } from '../store';
 import { keepSound } from './chooseSound';
@@ -87,7 +88,7 @@ export function MySounds({ track, onChoose }: { track: Track; onChoose: ((id: st
             <Button icon="keep" edge="start" onClick={() => save(patch)}>
               Keep this sound
             </Button>
-            <Button icon="speech" onClick={() => { askPage.set('ask'); askPanel.set(true); }}>
+            <Button picture={<RoadiePick size={34} />} onClick={() => { askPage.set('ask'); askPanel.set(true); }}>
               Sound design
             </Button>
           </div>

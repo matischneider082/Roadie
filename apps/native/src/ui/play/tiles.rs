@@ -4,9 +4,12 @@ use super::sounds::is_loading;
 use crate::{
     studio::Studio,
     theme::{self, size},
-    ui::widgets::{
-        balanced, focus_ring, line, line_width, paint, paint_name, scrolling, square, touched,
-        Icon, NAME_AIR,
+    ui::{
+        frame::pick,
+        widgets::{
+            balanced, focus_ring, line, line_width, paint, paint_name, scrolling, square, touched,
+            Icon, NAME_AIR,
+        },
     },
 };
 use eframe::egui::{
@@ -197,12 +200,26 @@ pub fn action_width(ui: &Ui, label: &str, detail: &str) -> f32 {
 /// A glyph before a deed, and the space after it.
 const GLYPH: f32 = 30.0;
 
+/// What stands there.
+#[derive(Clone, Copy)]
+pub enum Sign {
+    Of(Icon),
+    /// Its pick, where Roadie is the one who does it.
+    Roadie,
+}
+
+impl From<Icon> for Sign {
+    fn from(icon: Icon) -> Self {
+        Self::Of(icon)
+    }
+}
+
 /// Something to do in the place of a sound: a deed with its glyph, and a few words about it under it, which are cut where
 /// they are too long and read out whole.
 pub fn action_tile(
     ui: &Ui,
     rect: Rect,
-    icon: Icon,
+    sign: impl Into<Sign>,
     label: &str,
     detail: &str,
     enabled: bool,
@@ -225,13 +242,13 @@ pub fn action_tile(
     } else {
         theme::ENGRAVED
     };
-    words_with_sign(ui, rect, icon, label, detail, ink);
+    words_with_sign(ui, rect, sign.into(), label, detail, ink);
     response
 }
 
 /// Something that has been done, in the place of the deed. There is nothing to tap.
 pub fn told(ui: &Ui, rect: Rect, icon: Icon, label: &str, detail: &str) {
-    words_with_sign(ui, rect, icon, label, detail, theme::QUIET);
+    words_with_sign(ui, rect, icon.into(), label, detail, theme::QUIET);
     let id = ui.unique_id().with(("told", label));
     let response = ui.interact(rect, id, Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, label));
@@ -241,7 +258,7 @@ pub fn told(ui: &Ui, rect: Rect, icon: Icon, label: &str, detail: &str) {
     about(ui, &response, detail);
 }
 
-fn words_with_sign(ui: &Ui, rect: Rect, icon: Icon, label: &str, detail: &str, ink: Color32) {
+fn words_with_sign(ui: &Ui, rect: Rect, sign: Sign, label: &str, detail: &str, ink: Color32) {
     let painter = ui.painter();
     let left = rect.left() + NAME_AIR;
     let y = rect.center().y;
@@ -250,7 +267,11 @@ fn words_with_sign(ui: &Ui, rect: Rect, icon: Icon, label: &str, detail: &str, i
     } else {
         (y - 9.5, Some(y + 12.0))
     };
-    icon.paint(painter, square(pos2(left + 11.0, first), 22.0), ink);
+    let at = pos2(left + 11.0, first);
+    match sign {
+        Sign::Of(icon) => icon.paint(painter, square(at, 22.0), ink),
+        Sign::Roadie => pick(painter, at, 22.0),
+    }
     let x = left + GLYPH;
     let room = rect.right() - x - 6.0;
     let (from, font) = (Align2::LEFT_CENTER, theme::label(size::LABEL));

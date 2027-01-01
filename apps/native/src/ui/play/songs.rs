@@ -5,7 +5,8 @@ use super::{
     radio::{role, Drummer},
     search::{Index, MOST_RESULTS},
     sounds::{is_loading, CATEGORIES},
-    tiles, Play,
+    tiles::{self, Sign},
+    Play,
 };
 use crate::{
     studio::Studio,
@@ -978,7 +979,7 @@ impl Search {
                     let typed = self.typed.trim();
                     let about =
                         format!("A language model makes a sound for \u{201c}{typed}\u{201d}");
-                    if tiles::action_tile(ui, place, Icon::Speech, words, &about, true).clicked() {
+                    if tiles::action_tile(ui, place, Sign::Roadie, words, &about, true).clicked() {
                         hit = Some(Hit::Ask);
                     }
                 }

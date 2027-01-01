@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
 import { useJam, useStudio, useView } from '../../core/react';
-import { Button, Chooser, Field, Icon, IconButton, isKeyboardUser, Lamp, type ButtonProps } from '../controls';
+import { RoadiePick } from '../ai/Pick';
+import { Button, Chooser, Field, IconButton, isKeyboardUser, Lamp, type ButtonProps } from '../controls';
 import { isCovered, isField } from '../frame/state';
 import { useStatus } from '../frame/useStatus';
 import { chooseSound } from './chooseSound';
@@ -237,7 +238,7 @@ export function SongSearch() {
         )}
         {!isEmpty && !jam && (
           <button type="button" className="ask-for-song" onClick={() => askForSong(typed)}>
-            <Icon name="speech" />
+            <RoadiePick size={34} />
             <span>
               {results.length === 0 ? 'Not in the list. Ask for it' : what === 'songs' ? 'Another song? Ask for it' : 'Another sound? Ask for it'}
               <small>A language model makes a sound for “{typed.trim()}”</small>

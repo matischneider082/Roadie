@@ -1,7 +1,7 @@
 //! The two lines at the top in every window they have to fit into, read with the eyes of a player.
 
 use super::{
-    by_eye::{inside, Text},
+    by_eye::{inside, picks, Text},
     Popup,
 };
 use crate::{
@@ -391,13 +391,7 @@ fn only_an_answer_has_an_outline() {
         });
         assert!(outlined.next().is_none(), "at the foot: {bottom}");
         // Its pick stands before the word.
-        let picks = output.shapes.iter().filter(|shape| match &shape.shape {
-            Shape::Path(it) => {
-                it.fill == theme::PICK && place.contains_rect(shape.shape.visual_bounding_rect())
-            }
-            _ => false,
-        });
-        assert_eq!(picks.count(), 1);
+        assert_eq!(picks(&output, place), 1);
     }
 }
 

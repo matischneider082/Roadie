@@ -879,6 +879,17 @@ describe.skipIf(!browserPath)('Play', () => {
       expect(lately).toEqual(await page.evaluate('studio.catalog.patches.slice(3, 9).map(({ name }) => name)'));
     }, 60_000);
 
+    it('shows Roadie itself on what leads to it, here and in the search', async () => {
+      await play(LARGE);
+      const shows = (selector: string) => page.evaluate<number[]>(`['.pick', '.icon'].map((what) => document.querySelector('${selector}').querySelectorAll(what).length)`);
+      await open('My sounds');
+      expect([await page.text('.shelf-empty .button:last-child'), await shows('.shelf-empty .button:last-child')]).toEqual(['Sound design', [1, 0]]);
+      await put('play/songs', 'isSearching', true);
+      await page.type('zz');
+      expect([await page.text('.ask-for-song'), await shows('.ask-for-song')]).toEqual([expect.stringContaining('Ask for it'), [1, 0]]);
+      expect(await crowded('.song-results')).toEqual([]);
+    }, 60_000);
+
     it('has the focus on the way back after a sound was deleted, and on the sound once it is back', async () => {
       await play(LARGE);
       await plain();

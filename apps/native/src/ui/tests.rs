@@ -3,7 +3,7 @@
 //! Controls are found by what a screen reader would say, so these tests also hold the interface to
 //! having a name for everything.
 
-use super::*;
+use super::{frame::by_eye::picks, *};
 use crate::{
     files::Places,
     host::bridge::{AudioEnd, EngineId, Rig},
@@ -1842,7 +1842,9 @@ fn a_song_can_be_asked_for_below_those_that_were_found() {
     assert!(s.has("Another song? Ask for it"), "{:?}", s.controls);
     s.ui.play.search.typed = "smoke on the water".into();
     s.rest(2);
-    assert!(s.has("Not in the list. Ask for it"));
+    // Roadie is who answers.
+    let place = s.find(Role::Button, "Not in the list. Ask for it");
+    assert_eq!(picks(&s.drawn(true, vec![]), place), 1);
 }
 
 /// "Next sound" on a pedal is the arrow beside the name.

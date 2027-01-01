@@ -1,7 +1,7 @@
 //! What can be read in the window, for tests: every piece of text that is painted, where it stands, and whether it is
 //! whole. What is said aloud can be right while the eye finds three dots.
 
-use crate::ui::tests::Stage;
+use crate::{theme, ui::tests::Stage};
 use eframe::egui::{
     accesskit::Node, vec2, Color32, Event, FullOutput, Modifiers, MouseWheelSource, MouseWheelUnit,
     Pos2, RawInput, Rect, Shape, TouchPhase,
@@ -22,6 +22,17 @@ pub struct Text {
     pub cut: bool,
     /// Something was painted over it.
     pub covered: bool,
+}
+
+/// How many of Roadie's picks stand in this place.
+pub fn picks(output: &FullOutput, place: Rect) -> usize {
+    let is_one = |shape: &Shape| match shape {
+        Shape::Path(it) => {
+            it.fill == theme::PICK && place.contains_rect(shape.visual_bounding_rect())
+        }
+        _ => false,
+    };
+    output.shapes.iter().filter(|it| is_one(&it.shape)).count()
 }
 
 impl Stage {
