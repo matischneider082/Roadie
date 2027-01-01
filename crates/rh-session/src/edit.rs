@@ -304,6 +304,11 @@ fn with_room(p: &mut Project, change: impl FnOnce(&mut Project) -> Outcome) -> O
     Ok(done)
 }
 
+/// Said by whatever takes something away.
+pub const UNDO: &str = "Undo brings it back.";
+/// Said instead while something is recorded, when Undo takes off what was played last.
+pub const UNDO_LATER: &str = "Undo can bring it back once the recording has stopped.";
+
 /// A whole track with all its blocks is gone at one tap, and the instrument may be on another one: say both.
 fn delete_track(p: &mut Project, track: TrackId, armed: Option<TrackId>) -> Outcome {
     let i = track_index(p, track)?;
@@ -313,7 +318,7 @@ fn delete_track(p: &mut Project, track: TrackId, armed: Option<TrackId>) -> Outc
     let now = next.map_or(String::new(), |t| format!(" You play {} now.", t.name));
     Ok(Done {
         label: "Delete track",
-        notice: Some(format!("{gone} is deleted.{now} Undo brings it back.")),
+        notice: Some(format!("{gone} is deleted.{now} {UNDO}")),
         ..Done::default()
     })
 }

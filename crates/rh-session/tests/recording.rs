@@ -335,6 +335,37 @@ fn undo_in_the_first_pass_starts_it_over() {
 }
 
 #[test]
+fn what_undo_cannot_bring_back_during_a_take_is_not_promised() {
+    let mut p = Player::new(Template::SlowSoul);
+    let ids: Vec<_> = p.project().tracks.iter().map(|t| t.id).collect();
+    let (name, before) = (p.project().tracks[1].name.clone(), p.project().clone());
+    p.act(Action::ArmTrack { track: ids[0] });
+    p.start_recording(0);
+    p.note(0, 400, 60);
+    p.act(Action::DeleteTrack { track: ids[1] });
+    let said = format!("{name} is deleted. Undo can bring it back once the recording has stopped.");
+    assert_eq!(p.notice(), said);
+    // The same goes for a block that was replaced.
+    let region = p.project().tracks[1].regions[0].id;
+    p.act(Action::MoveRegion {
+        region,
+        to_track: ids[3],
+        start: 0,
+    });
+    let said = "This replaced part of another block. Undo can bring it back once the recording has stopped.";
+    assert_eq!(p.notice(), said);
+
+    // Now it takes off what was played, as on any other day.
+    p.act(Action::Undo);
+    assert_eq!(p.project().tracks.len(), ids.len() - 1);
+    p.stop_recording(BAR);
+    while p.s.view().can_undo {
+        p.act(Action::Undo);
+    }
+    assert_eq!(p.project().tracks, before.tracks);
+}
+
+#[test]
 fn undo_finds_the_pass_under_a_pedal_move() {
     let mut p = two_passes();
     let track = p.armed();

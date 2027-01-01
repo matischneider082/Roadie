@@ -574,7 +574,7 @@ It has three decks, and each fills the window.
 - A MIDI keyboard or guitar that is connected works at once. The first track is armed with a sound that is ready, and Roadie finds out by itself whether the instrument uses one channel, several or MPE.
 - **Capture** always keeps the last five minutes of playing. One tap makes a block of an idea that was not recorded.
 - **Start when I play** waits for the first note and does not count in.
-- **Cycle** records a new layer on each pass. Undo takes off the last pass, and the music goes on.
+- **Cycle** records a new layer on each pass. Undo takes off the last pass, and the music goes on. So while Roadie records, a message about another change says that Undo can bring it back once the recording has stopped.
 - Frets as buttons: the same high fret (15 to 20) plucked twice quickly on the low E or the A string works the transport, the sounds or the footswitches of the pedalboard. It counts only when what is played around it rules out notes, strums, runs and harmonics.
 - Any footswitch or knob that sends MIDI can be taught to give a command (`RemoteCommand`) or to move a slider, under **Pedals and knobs** in **Hands-free**.
 

@@ -21,7 +21,7 @@ use std::collections::{HashSet, VecDeque};
 pub const TOO_LONG: &str = "The song cannot get any longer.";
 pub const TOO_LARGE: &str =
     "This would make the song too large to open again, so nothing was changed.";
-const REPLACED: &str = "This replaced part of another block. Undo brings it back.";
+const REPLACED: &str = "This replaced part of another block.";
 const TOO_EARLY: &str = "Notes that would come before the first bar were left out.";
 
 /// For every track of a song some of its regions, or some that go onto it.
@@ -61,7 +61,8 @@ impl Losses {
 
     pub fn notice(self) -> Option<String> {
         let early = self.too_early.then(|| TOO_EARLY.into());
-        let replaced = (self.replaced || self.silenced).then(|| REPLACED.into());
+        let replaced =
+            (self.replaced || self.silenced).then(|| format!("{REPLACED} {}", edit::UNDO));
         both(early, replaced)
     }
 }
