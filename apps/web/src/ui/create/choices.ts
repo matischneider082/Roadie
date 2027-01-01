@@ -47,7 +47,7 @@ export function tell(studio: Pick<Studio, 'understand'>, words: string): Told | 
 }
 
 /** Without a choice. A song that no words were said about gets its name from the core, after its style and key. */
-function plain({ words, brief, styles }: Told, style = brief.style): Brief {
+export function plain({ words, brief, styles }: Told, style = brief.style): Brief {
   const { name, ...meant } = styles?.[style] ?? { ...brief, style };
   return { ...meant, name: words.trim() ? name : '' };
 }

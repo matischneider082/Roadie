@@ -9,9 +9,9 @@ Everything is worked out on your device. Nothing you type is sent anywhere, and 
 Name a style, a mood, an instrument, a key or a tempo: “Lo-fi for a rainy night in D minor at 78 bpm with trumpet, no drums”. Under the field stands what Roadie understood, for a mood also what follows from it: “Sad, so in a minor key”. It also says there what it does not have, such as a banjo or a song in 6/8. Words it does not know change nothing. With an empty field, **Create** makes the example that stands in it.
 
 - **Styles:** lo-fi, soul, pop, rock, metal, house, 80s synth, country and folk, blues, bossa nova, reggae, trap and hip-hop, reggaeton, amapiano, jazz ballad, Latin, ambient and cinematic.
-- **Instruments:** piano, electric piano, harpsichord, celesta, organ, accordion, guitars, harp, basses, strings, violin, cello, brass, trumpet, French horn, saxophone, flute, clarinet, oboe, bassoon, harmonica, choir, synth, vibraphone and marimba.
+- **Instruments:** piano, electric piano, harpsichord, celesta, organ, accordion, guitars, harp, basses, strings, violin, cello, brass, trumpet, French horn, saxophone, flute, clarinet, oboe, bassoon, harmonica, choir, synth, vibraphone and marimba. Each part of a song has one of them. If you name more, Roadie says which it leaves out.
 - **Key and tempo:** write them as you like, such as “in D minor”, “key of E”, “78 bpm” or “at 78”. The tempo goes from 40 to 240.
-- **Leave somebody out:** “no drums”, “without bass or pad”, or “solo piano”.
+- **Leave somebody out:** “no drums”, “no guitar” or “without bass or pad”. After “solo piano” or “just a guitar, bass and drums” nobody else plays.
 - **How long:** “loop” for eight bars that go round, or “full” for 52 bars. Otherwise it is 24.
 
 ## Choose it yourself

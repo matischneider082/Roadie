@@ -125,6 +125,14 @@ fn a_tempo_is_understood_however_people_write_it() {
         "pop at the beach at 90",
         "pop, bpm 90",
         "pop, bpm: 90",
+        "pop, tempo - 90",
+        "pop, BPM – 90",
+        // The metre and the year stand before the word, and the number after it.
+        "pop, 4/4, BPM: 90",
+        "pop, time 4/4, BPM 90",
+        "pop 4/4 bpm 90",
+        "pop 4/4,90 bpm",
+        "pop 1985, BPM: 90",
     ] {
         let told = understand(words);
         assert_eq!(told.heard, ["Pop", "90 bpm"], "{words}");
@@ -170,6 +178,12 @@ fn a_key_is_understood_however_people_write_it() {
         ("pop in D♭ major", "Db major"),
         ("pop in E♭", "Eb major"),
         ("pop in F♯ minor", "F# minor"),
+        ("pop, key - F#", "F# major"),
+        ("pop, Key – C minor", "C minor"),
+        ("pop, C (minor)", "C minor"),
+        ("pop in C, minor", "C minor"),
+        ("pop in A (minor)", "A minor"),
+        ("pop in Fm", "F minor"),
         ("pop in Am", "A minor"),
         ("pop, key: Bbm", "Bb minor"),
         ("pop, F#m", "F# minor"),
@@ -186,6 +200,10 @@ fn a_key_is_understood_however_people_write_it() {
         understand("pop in A 90 bpm").heard,
         ["Pop", "90 bpm", "A major"]
     );
+    assert_eq!(
+        understand("pop, key - C, tempo - 90").heard,
+        ["Pop", "90 bpm", "C major"]
+    );
     for words in [
         "pop in a 90s club",
         "pop in a 12 bar form",
@@ -194,9 +212,15 @@ fn a_key_is_understood_however_people_write_it() {
         "pop for 3 am",
         "I am a pop fan",
         "pop for FM radio",
+        "pop in FM quality",
     ] {
         assert_eq!(understand(words).heard, ["Pop"], "{words}");
     }
+    assert_eq!(
+        understand("pop in a (minor) key").heard,
+        ["Pop", "Minor key"]
+    );
+    assert_eq!(understand("pop in a (slow) groove").heard, ["Pop", "Slow"]);
 }
 
 #[test]
@@ -345,23 +369,36 @@ fn it_names_the_instruments_it_does_not_have() {
 #[test]
 fn whoever_wants_less_does_not_get_more() {
     let heard = |words| understand(words).heard;
-    for words in [
-        "pop without a piano",
-        "pop, no piano or guitar",
-        "pop, no piano, guitar or trumpet",
-        "pop without any strings",
-        "pop, no piano and guitar",
-        "pop, no vocals",
-        "pop, no rap",
-        "pop, no banjo or mandolin",
+    for (words, without) in [
+        ("pop without a piano", &["No piano"][..]),
+        ("pop w/o piano", &["No piano"]),
+        ("pop, no piano or guitar", &["No piano", "No guitar"]),
+        ("pop, no piano/guitar", &["No piano", "No guitar"]),
+        ("pop, no piano and guitar", &["No piano", "No guitar"]),
+        ("pop, no piano & guitar", &["No piano", "No guitar"]),
+        (
+            "pop, no piano, guitar or French horn",
+            &["No piano", "No guitar", "No French horn"],
+        ),
+        ("pop without any strings", &["No strings"]),
+        ("pop, no vocals", &[]),
+        ("pop, no rap", &[]),
+        ("pop, no banjo or mandolin", &[]),
     ] {
-        assert_eq!(heard(words), ["Pop"], "{words}");
-        assert!(understand(words).brief.sounds.is_empty(), "{words}");
+        assert_eq!(heard(words)[0], "Pop", "{words}");
+        assert_eq!(heard(words)[1..], *without, "{words}");
         assert_eq!(understand(words).missing, [""; 0], "{words}");
     }
     // Ambient has no drums of its own, so only whoever asks for them gets some.
     let has_drums = |words| brief(words).parts.contains(&Part::Drums);
-    assert!(has_drums("ambient with a beat") && !has_drums("ambient"));
+    for words in [
+        "ambient with a beat",
+        "ambient with beats",
+        "ambient and percussion",
+    ] {
+        assert!(has_drums(words), "{words}");
+    }
+    assert!(!has_drums("ambient"));
     for words in [
         "ambient without a beat",
         "ambient, no beats",
@@ -382,9 +419,377 @@ fn whoever_wants_less_does_not_get_more() {
         assert_eq!(heard(words), ["Pop", "Trumpet", "No drums"], "{words}");
     }
     assert_eq!(understand("pop with vocals, no banjo").missing.len(), 1);
-    for words in ["pop, solo piano", "pop, just a piano"] {
-        let parts = brief(words).parts;
-        assert_eq!(parts, [Part::Chords, Part::Lead], "{words}");
+}
+
+/// Who can be heard in the sounds that the styles use, as somebody would say who listens to them.
+const HEARD_IN: &[(&str, &[&str])] = &[
+    (
+        "guitar",
+        &[
+            "arena-crunch",
+            "bachata-silk",
+            "chorus-coast",
+            "dust-road-twang",
+            "echo-yard",
+            "highlife-sparkle",
+            "iron-hall",
+            "lonely-steel",
+            "nylon-evening",
+            "porch-light",
+            "riverbank-steel",
+            "rust-and-honey",
+            "soft-electric",
+            "steel-front-porch",
+            "terracotta-nylon",
+        ],
+    ),
+    (
+        "acoustic guitar",
+        &[
+            "nylon-evening",
+            "riverbank-steel",
+            "steel-front-porch",
+            "terracotta-nylon",
+        ],
+    ),
+    (
+        "electric guitar",
+        &[
+            "arena-crunch",
+            "bachata-silk",
+            "chorus-coast",
+            "dust-road-twang",
+            "echo-yard",
+            "highlife-sparkle",
+            "iron-hall",
+            "lonely-steel",
+            "porch-light",
+            "rust-and-honey",
+            "soft-electric",
+        ],
+    ),
+    ("lead guitar", &["lonely-steel", "rust-and-honey"]),
+    (
+        "piano",
+        &[
+            "candlelight-grand",
+            "closing-credits",
+            "first-snow",
+            "glass-causeway",
+            "haunted-hallway",
+            "juke-upright",
+            "lazy-river-keys",
+            "midnight-tines",
+            "montuno-grand",
+            "open-grand",
+            "piano-at-six",
+            "satin-keys",
+            "skyline-grand",
+            "suitcase-soul",
+            "velvet-lounge",
+            "velvet-room",
+            "winter-garden",
+        ],
+    ),
+    (
+        "electric piano",
+        &[
+            "lazy-river-keys",
+            "midnight-tines",
+            "satin-keys",
+            "skyline-grand",
+            "suitcase-soul",
+            "velvet-lounge",
+            "velvet-room",
+        ],
+    ),
+    (
+        "organ",
+        &[
+            "bubble-organ",
+            "highway-organ",
+            "hollow-organ-bass",
+            "sunday-menace",
+            "sunday-organ",
+        ],
+    ),
+    (
+        "strings",
+        &[
+            "amber-cello",
+            "closing-credits",
+            "concert-strings",
+            "silver-screen-strings",
+            "velvet-strings",
+            "wide-curtain",
+        ],
+    ),
+    (
+        "synth",
+        &[
+            "bedroom-sub",
+            "breathy-lead",
+            "deep-sub-bass",
+            "dembow-low",
+            "glass-pad",
+            "mellow-lead",
+            "neon-lift",
+            "night-drive-bass",
+            "rubber-pulse",
+            "silk-lead",
+            "speedboat-lead",
+            "trunk-rattler",
+            "warehouse-stab",
+            "warm-analog-pad",
+        ],
+    ),
+    (
+        "synth bass",
+        &["bedroom-sub", "deep-sub-bass", "night-drive-bass"],
+    ),
+    ("upright bass", &["baby-upright", "old-oak-bass"]),
+    ("double bass", &["baby-upright", "old-oak-bass"]),
+    ("brass", &["sunset-brass"]),
+    ("trumpet", &["streetlight-trumpet"]),
+    ("sax", &["corner-booth-sax"]),
+    ("flute", &["morning-mist-flute"]),
+    ("cello", &["amber-cello"]),
+    ("harmonica", &["reed-harp"]),
+    (
+        "vibraphone",
+        &[
+            "after-hours-vibes",
+            "balcony-pluck",
+            "slow-halo",
+            "slow-jam-bells",
+        ],
+    ),
+];
+
+#[test]
+fn what_somebody_refuses_is_in_no_song() {
+    for &(name, heard_in) in HEARD_IN {
+        let told = understand(&format!("no {name}"));
+        for style in styles() {
+            let usual = understand("").styles[&style.id].clone();
+            for seed in 1..=8 {
+                let brief = Brief {
+                    seed,
+                    ..told.styles[&style.id].clone()
+                };
+                let song = compose(&brief);
+                let sounds = |song: &Project| -> Vec<String> {
+                    song.tracks.iter().map(|t| t.patch.id.clone()).collect()
+                };
+                let found = sounds(&song);
+                assert!(
+                    !found.iter().any(|id| heard_in.contains(&id.as_str())),
+                    "{}, no {name}: {found:?}",
+                    style.id
+                );
+                // Everybody else is there as before.
+                assert_eq!(brief.parts, usual.parts, "{}, no {name}", style.id);
+                let before = sounds(&compose(&Brief {
+                    seed,
+                    ..usual.clone()
+                }));
+                for (now, before) in found.iter().zip(&before) {
+                    assert!(
+                        now == before || brief.sounds.values().any(|id| id == now),
+                        "{}, no {name}: {now} for {before}",
+                        style.id
+                    );
+                }
+            }
+        }
+    }
+    // Only where it would have been heard does another sound take its place.
+    assert!(brief("pop, no trumpet").sounds.is_empty());
+    // Nor does a guitar for the chords go because nobody wants one for the tune.
+    assert_eq!(
+        understand("rock, no lead guitar").heard,
+        ["Rock", "No lead guitar"]
+    );
+    assert_eq!(
+        brief("rock, no lead guitar").sounds,
+        [(Part::Lead, "speedboat-lead".to_string())].into()
+    );
+    assert_eq!(
+        brief("rock with lead guitar").sounds,
+        [(Part::Lead, "rust-and-honey".to_string())].into()
+    );
+    assert_eq!(
+        brief("country, no electric guitar").sounds,
+        [
+            (Part::Chords, "riverbank-steel".to_string()),
+            (Part::Lead, "reed-harp".to_string())
+        ]
+        .into()
+    );
+    // Who was asked for stays.
+    let told = understand("folk with piano, no guitar");
+    assert_eq!(told.heard, ["Country and folk", "Piano", "No guitar"]);
+    assert_eq!(told.brief.sounds[&Part::Chords], "candlelight-grand");
+}
+
+#[test]
+fn whoever_is_named_alone_plays_with_nobody_but_who_was_named_too() {
+    use Part::{Bass, Chords, Drums, Lead, Pad};
+    let piano = "candlelight-grand";
+    let guitar = "riverbank-steel";
+    for (words, parts, sounds) in [
+        (
+            "pop, solo piano",
+            &[Chords, Lead][..],
+            &[(Chords, piano), (Lead, piano)][..],
+        ),
+        (
+            "pop, just a piano",
+            &[Chords, Lead],
+            &[(Chords, piano), (Lead, piano)],
+        ),
+        (
+            "pop with only an acoustic guitar",
+            &[Chords, Lead],
+            &[(Chords, guitar), (Lead, guitar)],
+        ),
+        (
+            "rock with just a guitar, bass and drums",
+            &[Drums, Bass, Chords, Lead],
+            &[(Chords, guitar), (Lead, guitar)],
+        ),
+        (
+            "jazz trio, just a piano, a bass and drums",
+            &[Drums, Bass, Chords, Lead],
+            &[(Chords, piano), (Lead, piano)],
+        ),
+        (
+            "lofi with just a piano and a beat",
+            &[Drums, Chords, Lead],
+            &[(Chords, piano), (Lead, piano)],
+        ),
+        (
+            "pop, just a piano and a violin",
+            &[Chords, Lead],
+            &[(Chords, piano), (Lead, "candlelit-violin")],
+        ),
+        (
+            "pop, only a piano and strings",
+            &[Chords, Pad, Lead],
+            &[
+                (Chords, piano),
+                (Pad, "silver-screen-strings"),
+                (Lead, piano),
+            ],
+        ),
+        (
+            "pop, just a flute",
+            &[Lead],
+            &[(Lead, "morning-mist-flute")],
+        ),
+        (
+            "pop, not just a piano",
+            &[Drums, Bass, Chords, Pad, Lead],
+            &[(Chords, piano)],
+        ),
+        (
+            "pop with just a beat",
+            &[Drums, Bass, Chords, Pad, Lead],
+            &[],
+        ),
+    ] {
+        let told = understand(words);
+        let sounds = sounds.iter().map(|(part, id)| (*part, id.to_string()));
+        assert_eq!(told.brief.parts, parts, "{words}");
+        assert_eq!(told.brief.sounds, sounds.collect(), "{words}");
+        assert_eq!(told.missing, [""; 0], "{words}");
+    }
+    assert_eq!(
+        understand("pop, just a piano and a violin").heard,
+        ["Pop", "Piano", "Violin"]
+    );
+}
+
+#[test]
+fn a_second_instrument_for_one_part_plays_the_tune_or_it_says_that_there_is_no_room() {
+    use Part::{Chords, Lead, Pad};
+    for (words, heard, sounds) in [
+        (
+            "pop with piano and guitar",
+            &["Pop", "Piano", "Guitar"][..],
+            &[(Chords, "candlelight-grand"), (Lead, "riverbank-steel")][..],
+        ),
+        (
+            "pop with an acoustic guitar and an electric guitar",
+            &["Pop", "Acoustic guitar", "Electric guitar"],
+            &[(Chords, "riverbank-steel"), (Lead, "soft-electric")],
+        ),
+        // Not a pad that swells for a tune.
+        (
+            "pop with synth and strings",
+            &["Pop", "Strings", "Synth"],
+            &[(Pad, "silver-screen-strings"), (Lead, "mellow-lead")],
+        ),
+        (
+            "pop with piano, guitar solo and guitar",
+            &["Pop", "Guitar solo", "Piano"],
+            &[(Chords, "candlelight-grand"), (Lead, "rust-and-honey")],
+        ),
+        // The same one again is nobody new.
+        (
+            "pop with electric piano, and the piano sounds old",
+            &["Pop", "Electric piano"],
+            &[(Chords, "suitcase-soul")],
+        ),
+        (
+            "pop with brass, and the horns are loud",
+            &["Pop", "Brass"],
+            &[(Pad, "golden-horn-section")],
+        ),
+    ] {
+        let told = understand(words);
+        let sounds = sounds.iter().map(|(part, id)| (*part, id.to_string()));
+        assert_eq!(told.heard, heard, "{words}");
+        assert_eq!(told.brief.sounds, sounds.collect(), "{words}");
+    }
+    for (words, sentence) in [
+        ("pop with piano and guitar", None),
+        (
+            "pop with electric piano, and the piano sounds old",
+            None,
+        ),
+        (
+            "pop with piano, guitar and trumpet",
+            Some("There is one instrument for each part, so Roadie leaves out the guitar."),
+        ),
+        (
+            "pop with trumpet and sax",
+            Some("There is one instrument for each part, so Roadie leaves out the saxophone."),
+        ),
+        (
+            "pop with a steel guitar and a French horn",
+            Some("There is one instrument for each part, so Roadie leaves out the French horn."),
+        ),
+        (
+            "pop with a double bass and a synth bass",
+            Some("There is one instrument for each part, so Roadie leaves out the synth bass."),
+        ),
+        // A kind of pop, and not an instrument that somebody would miss.
+        ("synth-pop with piano, strings and trumpet", None),
+        (
+            "pop with a synth, piano, strings and trumpet",
+            Some("There is one instrument for each part, so Roadie leaves out the synth."),
+        ),
+        (
+            "pop with piano, guitar, trumpet, sax and flute",
+            Some("There is one instrument for each part, so Roadie leaves out the guitar, the saxophone and the flute."),
+        ),
+    ] {
+        assert_eq!(
+            understand(words).missing,
+            sentence.into_iter().collect::<Vec<_>>(),
+            "{words}"
+        );
     }
 }
 
@@ -396,6 +801,7 @@ fn it_says_that_every_song_has_four_beats_to_the_bar() {
         "reggae in 6/8",
         "pop (3/4)",
         "jazz in 5/4, fast",
+        "pop in 3/4,90 bpm",
     ] {
         assert_eq!(understand(words).missing, [only], "{words}");
     }

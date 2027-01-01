@@ -37,7 +37,7 @@ What a sound for a station has to be:
 
 ## Styles that Create knows
 
-[`crates/rh-session/data/styles.json`](../../crates/rh-session/data/styles.json) has the 18 styles behind [Create](../guide/create-a-song.md): the words that name them, chord sequences, patterns for chords and bass, rhythms for the tune, and the sounds and drummers that fit. The table at the top of `crates/rh-session/src/compose.rs` explains the format. `brief.rs` beside it finds the words in a description. Write patterns that belong to a kind of music, never the ones of a song. `cargo test -p rh-session --test compose` makes a song in every style and checks its shape, its range and its loudness.
+[`crates/rh-session/data/styles.json`](../../crates/rh-session/data/styles.json) has the 18 styles behind [Create](../guide/create-a-song.md): the words that name them, chord sequences, patterns for chords and bass, rhythms for the tune, and the sounds and drummers that fit. The table at the top of `crates/rh-session/src/compose.rs` explains the format. `brief.rs` beside it finds the words in a description. An instrument that somebody refuses can be in a sound with another name, so `is_heard_in` asks what a sound is made of and what its blurb says. Check there that it knows the instruments in a sound that you add to a style. Write patterns that belong to a kind of music, never the ones of a song. `cargo test -p rh-session --test compose` makes a song in every style and checks its shape, its range and its loudness.
 
 ## Drummers
 

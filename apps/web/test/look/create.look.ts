@@ -405,6 +405,23 @@ describe.skipIf(!browserPath)('Create', () => {
     await says('One has to play');
   }, 40_000);
 
+  it('names in Advanced who plays what the words asked for, also an organ that has the tune', async () => {
+    await arrive();
+    await describeAs('Pop with organ and piano');
+    await showForm('Advanced');
+    const lead = 'select[aria-label="Sound of the lead"]';
+    const plays = () => page.evaluate<string>(`document.querySelector('${lead}').selectedOptions[0].innerText.trim()`);
+    const groups = () => page.evaluate(`[...document.querySelectorAll('${lead} optgroup')].map(({ label }) => label)`);
+    expect([await plays(), await groups()]).toEqual(['Slow Burn Organ', ['Leads', 'Guitar', 'Keys', 'Organ']]);
+    // Another one was tapped by mistake, and the organ is still there.
+    await page.evaluate(`{
+      const list = document.querySelector('${lead}');
+      list.value = 'mellow-lead';
+      list.dispatchEvent(new Event('change', { bubbles: true }));
+    }`).then(page.rest);
+    expect([await plays(), await groups()]).toEqual(['Mellow Lead', ['Leads', 'Guitar', 'Keys', 'Organ']]);
+  }, 40_000);
+
   it('leaves the tempo alone when a finger on it only scrolls, and follows one that slides', async () => {
     await arrive(PHONE);
     await showForm('Advanced');

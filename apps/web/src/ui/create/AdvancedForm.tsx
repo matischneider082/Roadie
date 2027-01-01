@@ -1,9 +1,10 @@
 import { useMemo, useRef, type DOMAttributes, type ReactNode } from 'react';
+import type { Part } from '../../core/compose';
 import type { Category } from '../../core/model';
 import { useStudio } from '../../core/react';
 import { Button, Chooser, Stepper } from '../controls';
 import {
-  bringChoicesBack, choose, choosePlayer, chooseSound, chosen, dropChoices, earlier, forgetName, isAny, KEYS, LENGTHS, PLAYERS,
+  bringChoicesBack, choose, choosePlayer, chooseSound, chosen, dropChoices, earlier, forgetName, isAny, KEYS, LENGTHS, plain, PLAYERS,
 } from './choices';
 import { CreateNote } from './CreateNote';
 import { useWish } from './useWish';
@@ -33,6 +34,12 @@ export function AdvancedForm() {
         {name}
       </option>
     ));
+  /** Where there are sounds for a part. The words may have named one of another kind: an organ that has the tune. */
+  const kindsFor = (part: Part, usual: readonly Category[]) => {
+    const named = [plain(told, choices.style).sounds[part], wish.sounds[part]];
+    const theirs = studio.catalog.patches.filter(({ id }) => named.includes(id)).map(({ category }) => category);
+    return [...new Set([...usual, ...theirs])];
+  };
 
   return (
     <div className="create-fields">
@@ -119,6 +126,7 @@ export function AdvancedForm() {
       <Labelled label="Who plays">
         <ul className="create-players">
           {PLAYERS.map(({ part, name, sounds }) => {
+            const kinds = kindsFor(part, sounds);
             const plays = wish.parts.includes(part);
             const isLast = plays && wish.parts.length === 1;
             return (
@@ -144,9 +152,9 @@ export function AdvancedForm() {
                     onChange={(event) => chooseSound(told, part, event.currentTarget.value)}
                   >
                     <option value="">What suits the style</option>
-                    {sounds.length === 1
-                      ? soundsOf(sounds[0]!)
-                      : sounds.map((kind) => (
+                    {kinds.length === 1
+                      ? soundsOf(kinds[0]!)
+                      : kinds.map((kind) => (
                           <optgroup key={kind} label={KINDS[kind]}>
                             {soundsOf(kind)}
                           </optgroup>
