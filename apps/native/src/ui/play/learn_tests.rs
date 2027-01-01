@@ -111,7 +111,7 @@ fn what_was_wrong_stays_when_the_fingers_lift() {
         "that is the next attempt"
     );
     let_go(&mut s, &[48]);
-    s.tap(Role::Button, "Am, Relative minor");
+    s.tap(Role::Button, "Am, Close, but sadder");
     let words = written(&mut s);
     assert!(!words.contains("ring too"), "another lesson: {words}");
 }
@@ -278,7 +278,7 @@ fn what_belongs_together_stands_together() {
         }
         // What was looked at before is one tap away, and that takes no room from anything.
         s.tap(Role::Button, "Fingering, more");
-        s.tap(Role::Button, "Am, Relative minor");
+        s.tap(Role::Button, "Am, Close, but sadder");
         assert_eq!(s.find(Role::Button, "Back"), back);
         s.tap(Role::Button, "Back");
         assert_eq!(s.find(Role::SpinButton, "Fingering"), shape);
@@ -453,10 +453,10 @@ fn back_undoes_every_change_of_the_lesson() {
 #[test]
 fn a_chord_to_try_answers_like_a_button_and_explains_itself() {
     let mut s = lesson("links", SMALLEST);
-    let link = s.find(Role::Button, "Csus4, Suspend the third");
+    let link = s.find(Role::Button, "Csus4, Leaves it hanging");
     let (name, why) = (
         text(&mut s, "Csus4").place,
-        text(&mut s, "Suspend the third").place,
+        text(&mut s, "Leaves it hanging").place,
     );
     assert!(
         (name.left() - why.left()).abs() < 2.0,
@@ -467,11 +467,11 @@ fn a_chord_to_try_answers_like_a_button_and_explains_itself() {
     s.frame(vec![Event::PointerMoved(link.center())]);
     s.rest(3);
     let words = written(&mut s);
-    let about = s.described("Csus4, Suspend the third");
+    let about = s.described("Csus4, Leaves it hanging");
     assert!(about.len() > 20 && about.ends_with('.'), "{about}");
     assert!(words.contains(&about) && !words.contains(tip), "{words}");
     // A finger rests on nothing, so the lesson that follows begins with it.
-    s.tap(Role::Button, "Csus4, Suspend the third");
+    s.tap(Role::Button, "Csus4, Leaves it hanging");
     s.frame(vec![Event::PointerGone]);
     s.rest(3);
     let words = written(&mut s);

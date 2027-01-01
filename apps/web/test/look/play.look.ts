@@ -1460,6 +1460,73 @@ describe.skipIf(!browserPath)('Play', () => {
       expect(await page.evaluate('[document.activeElement.tagName, document.activeElement.innerText]')).toEqual(['H1', 'C']);
     }, 60_000);
 
+    it('says of a chord to try what it does, to whoever looks at it and after it was chosen', async () => {
+      await learn(LARGE);
+      const tip = () => page.text('.lesson-tip');
+      const [own, minor, major7] = [await tip(), 'The relative minor shares two of the three notes and sounds darker.', 'A leading tone sits a semitone below the root and pulls towards it.'];
+      expect([own, await page.text('.lesson-links button')]).toEqual([expect.not.stringContaining('relative'), 'Am Close, but sadder']);
+      await page.evaluate(`document.querySelector('.lesson-links button').focus()`);
+      await page.until(`document.querySelector('.lesson-tip').textContent === '${minor}'`, 3000);
+      await page.evaluate('document.activeElement.blur()');
+      await page.until(`document.querySelector('.lesson-tip').textContent === '${own}'`, 3000);
+      const moveTo = async (selector: string, beside = 0) => {
+        const [x, y] = await page.evaluate<number[]>(`(({ left, right, top, height }) => [${beside} ? right + ${beside} : (left + right) / 2, top + height / 2])(document.querySelector('${selector}').getBoundingClientRect())`);
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+      };
+      await moveTo('.lesson-links button:nth-child(2)');
+      await page.until(`document.querySelector('.lesson-tip').textContent === '${major7}'`, 3000);
+      // On the way from one to the next it does not fall back.
+      await moveTo('.lesson-links button:nth-child(2)', 2);
+      await page.rest();
+      expect(await tip()).toBe(major7);
+      // What somebody plays is answered first.
+      await page.evaluate('studio.touchOn(77, 60, 90)');
+      await page.until(`document.querySelector('.lesson-tip').textContent !== '${major7}'`, 6000);
+      expect(await tip()).not.toBe(own);
+      await page.evaluate('studio.touchOff(77)');
+      await page.until(`document.querySelector('.lesson-tip').textContent === '${major7}'`, 6000);
+      await moveTo('.lesson h1');
+      await page.until(`document.querySelector('.lesson-tip').textContent === '${own}'`, 3000);
+      await page.tap('.lesson-links button');
+      await moveTo('.lesson h1');
+      await page.rest();
+      expect([await page.text('.lesson h1'), await tip()]).toEqual(['Am', minor]);
+      // What is chosen otherwise has nothing to do with it.
+      await page.press('Back');
+      await page.rest();
+      expect([await page.text('.lesson h1'), await tip()]).toEqual(['C', own]);
+    }, 60_000);
+
+    it.each<[number, number]>([LARGE, [820, 1180], PHONE, [320, 640]])('keeps the chords to try where they are at %i × %i while somebody looks at them', async (...size) => {
+      await learn(size);
+      await bring('.lesson-links button:last-child', 'end', size[0] < 800 ? '.lesson' : '.play');
+      const places = () => page.evaluate<number[]>(`[...document.querySelectorAll('.lesson-links button')].map((one) => Math.round(one.getBoundingClientRect().top))`);
+      const before = await places();
+      expect(before).toHaveLength(3);
+      for (const [i, says] of ['The relative minor', 'A leading tone', 'The third gives way'].entries()) {
+        await page.evaluate(`document.querySelectorAll('.lesson-links button')[${i}].focus({ preventScroll: true })`);
+        await page.until(`document.querySelector('.lesson-tip').textContent.startsWith('${says}')`, 3000);
+        await page.rest();
+        expect([i, await places()]).toEqual([i, before]);
+      }
+    }, 60_000);
+
+    it('lets a chord be heard as it lies on the strings, and on the keys as it lies under one hand', async () => {
+      await learn(LARGE);
+      await page.press('Listen');
+      await page.until('played.length === 5', 6000);
+      expect(await played()).toEqual([48, 52, 55, 60, 64]);
+      await page.close();
+      await play(LARGE);
+      await listen();
+      await put('frame/state', 'surface', 'keys');
+      await page.press('Learn');
+      await page.until('document.querySelector(".practice button")');
+      await page.press('Listen');
+      await page.until('played.length === 3', 6000);
+      expect(await played()).toEqual([48, 52, 55]);
+    }, 90_000);
+
     it('leads back to a lesson that works when one cannot be loaded', async () => {
       await learn(LARGE);
       // Whatever can be chosen has a lesson, so it is taken away here.

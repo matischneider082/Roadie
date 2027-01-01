@@ -44,19 +44,14 @@ type LessonKey = (Selection, [u8; 6], i8);
 struct Topic {
     study: Selection,
     data: Lesson,
-    /// The chord for one hand on the piano, or the scale, as it sounds.
-    grip: Vec<u8>,
     transpose: i8,
 }
 
 impl Topic {
     fn new((study, tuning, transpose): LessonKey) -> Self {
-        let data = lesson(study, tuning, transpose);
-        let grip = piano::grip(study, &data);
         Self {
             study,
-            data,
-            grip,
+            data: lesson(study, tuning, transpose),
             transpose,
         }
     }
@@ -232,6 +227,10 @@ impl Plan {
     const HEAD: f32 = 20.0;
     /// The most that is left free between two rows.
     const AIR: f32 = 44.0;
+    /// Around the words of a chord to try.
+    const AROUND: f32 = 10.0;
+    /// So much room has one that could stand in the place of a chord, for all of its words.
+    const WORDS: f32 = 142.0;
 
     fn new(width: f32, look: &Measures, on: On, kind: Kind) -> Self {
         let chord = kind == Kind::Chord;
@@ -240,7 +239,7 @@ impl Plan {
         let column = (on != On::Standing && width >= Self::SIDE_BY_SIDE).then_some(column);
         let room = width - column.unwrap_or(0.0);
         // There are at most so many, and they need so much for all of their words.
-        let (most, least) = if chord { (3, 142.0) } else { (7, 92.0) };
+        let (most, least) = if chord { (3, Self::WORDS) } else { (7, 92.0) };
         let across = ((room / least) as usize).clamp(1, most);
         let links = Self::HEAD + most.div_ceil(across) as f32 * size::TOUCH;
         let plan = Self {
@@ -774,15 +773,15 @@ impl Learn {
             (false, false) => 38.0,
             (false, true) => 44.0,
         };
-        let name = terms::title(topic);
+        let name = &topic.data.title;
         let painter = ui.painter();
         let fits = |size: &f32| {
-            *size <= largest && line_width(painter, &name, &theme::medium(*size)) <= room
+            *size <= largest && line_width(painter, name, &theme::medium(*size)) <= room
         };
         let mut sizes = [44.0, 38.0, 32.0, 28.0, 24.0].into_iter();
         let font = theme::medium(sizes.find(fits).unwrap_or(size::VIEW));
         let (at, from) = (pos2(left, y), Align2::LEFT_CENTER);
-        let title = line(painter, at, from, &name, &font, theme::IVORY, room);
+        let title = line(painter, at, from, name, &font, theme::IVORY, room);
         aloud(
             ui,
             title,
@@ -846,13 +845,13 @@ impl Learn {
         aloud(ui, rect, "what to listen for", Role::Status, said);
         let sounds = self.verdict.keys != [0; 4] && verdict.is_some();
         let looks = self.looks.and_then(|i| topic.data.links.get(i));
-        let looks = looks.map(|link| terms::about(&link.why));
+        let looks = looks.map(|link| &link.about);
         let ink = if sounds && looks.is_none() {
             theme::IVORY
         } else {
             theme::CHOICE
         };
-        let words = looks.as_ref().unwrap_or(said);
+        let words = looks.unwrap_or(said);
         two_lines(ui, rect, words, ink, [size::DENSE, size::BODY, size::SMALL]);
     }
 
@@ -879,8 +878,7 @@ impl Learn {
     /// Chords that could stand in the place of this one, or that belong to the scale: from `head` on, and below it on these
     /// lines. A tap leads to them.
     fn links(&mut self, ui: &Ui, head: Pos2, lines: [Rect; 2], topic: &Topic, plan: &Plan) {
-        /// Around the words of a chord.
-        const AIR: f32 = 10.0;
+        const AIR: f32 = Plan::AROUND;
         let heading = if topic.is_chord() {
             "Try a substitute"
         } else {
@@ -912,8 +910,7 @@ impl Learn {
             let response = ui.interact(hit, ui.unique_id().with(("try", i)), Sense::click());
             let name = format!("{}, {}", link.label, link.why);
             response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
-            let why = terms::about(&link.why);
-            about(ui, &response, &why);
+            about(ui, &response, &link.about);
             touched(ui, hit, &response);
             if response.has_focus() {
                 focus_ring(ui, hit);
@@ -927,7 +924,7 @@ impl Learn {
             line(painter, below, left, &link.why, &small, theme::QUIET, room);
             if response.clicked() {
                 self.change(ui, link.target);
-                (self.led, looks) = (Some(why), None);
+                (self.led, looks) = (Some(link.about.clone()), None);
             }
         }
         if self.looks != looks {
@@ -1117,6 +1114,24 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn every_chord_to_try_has_room_for_all_of_its_words() {
+        let ctx = eframe::egui::Context::default();
+        theme::install(&ctx);
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            let begin = Selection::default();
+            let count = lesson(begin, [60; 6], 0).options.len();
+            for index in 0..count {
+                for link in lesson(Selection { index, ..begin }, [60; 6], 0).links {
+                    let small = theme::text(size::SMALL);
+                    let wide = line_width(ui.painter(), &link.why, &small) + 2.0 * Plan::AROUND;
+                    assert!(wide <= Plan::WORDS, "{}: {wide}", link.why);
+                }
+            }
+        });
+        output.textures_delta.clear();
     }
 
     #[test]

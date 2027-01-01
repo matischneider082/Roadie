@@ -99,6 +99,10 @@ export function useLesson(isOpen: boolean) {
   const [history, remember] = useState<Study[]>([]);
   const [withDegrees, showDegrees] = useState(false);
   const [isShort, setShort] = useState(false);
+  /** What the chord does that led here. */
+  const [led, setLed] = useState('');
+  /** What the one does that somebody looks at. */
+  const looks = useRef('');
   const tip = useRef<HTMLParagraphElement>(null);
   const chart = useRef<HTMLDivElement>(null);
   /** On the chart. */
@@ -106,7 +110,7 @@ export function useLesson(isOpen: boolean) {
   /** What is touched or typed is reported as it sounds, and what a controller plays as if there were no capo. */
   const isAsHeard = () => example.sounding.size > 0 || fingers.current.size > 0 || typing.get();
   const last = useRef([-1, 0, 0, 0, 0]);
-  useEffect(() => void (last.current[0] = -1), [lesson, withDegrees]);
+  useEffect(() => void (last.current[0] = -1), [lesson, withDegrees, led]);
   useFrame((status) => {
     if (!lesson) return;
     const before = last.current;
@@ -122,30 +126,40 @@ export function useLesson(isOpen: boolean) {
     chart.current?.querySelectorAll<HTMLElement>('[data-key]').forEach((mark) => {
       mark.toggleAttribute('data-sounding', heard.has(Number(mark.dataset.key)));
     });
-    if (tip.current) tip.current.textContent = isExample || !keys.length ? lesson.tip : studio.feedback(study, keys);
+    if (tip.current) tip.current.textContent = isExample || !keys.length ? looks.current || led || lesson.tip : studio.feedback(study, keys);
   });
   if (!isOpen) return null;
   const isChord = study.kind === 'chord';
   const shape = lesson?.shapes[study.shape] ? study.shape : 0;
+  const lookAt = (about: string) => {
+    if (looks.current === about) return;
+    looks.current = about;
+    last.current[0] = -1;
+  };
+  const goTo = (target: Study, about = '') => {
+    lookAt('');
+    setLed(about);
+    studying.set(target);
+  };
   return {
     study, lesson, isChord, shape, fingering: lesson?.shapes[shape] ?? null, example, withDegrees, showDegrees, isShort, setShort,
-    tip, chart, fingers, isAsHeard,
-    choose: (change: Partial<Study>) => studying.set({ ...study, inversion: 0, shape: 0, ...change }),
-    follow: (target: Study) => {
+    tip, says: led || lesson?.tip, chart, fingers, isAsHeard, lookAt,
+    choose: (change: Partial<Study>) => goTo({ ...study, inversion: 0, shape: 0, ...change }),
+    follow: ({ target, about }: Content['links'][number]) => {
       remember([...history.slice(-15), study]);
-      studying.set(target);
+      goTo(target, about);
     },
     goBack: history.length ? () => {
-      studying.set(history[history.length - 1]!);
+      goTo(history[history.length - 1]!);
       remember(history.slice(0, -1));
     } : null,
-    startAgain: () => studying.set(first),
+    startAgain: () => goTo(first),
   };
 }
 
 /** The words of the lesson. */
 export function Lesson({ learning }: { learning: Learning }) {
-  const { study, lesson, isChord, shape, fingering, example, withDegrees, isShort, tip, choose, follow, goBack } = learning;
+  const { study, lesson, isChord, shape, fingering, example, withDegrees, isShort, tip, choose, lookAt, follow, goBack } = learning;
   const title = useRef<HTMLHeadingElement>(null);
   const from = neckFrom.use();
   const octave = keysOctave.use();
@@ -204,7 +218,7 @@ export function Lesson({ learning }: { learning: Learning }) {
         <Button
           icon={playing ? 'stop' : 'play'}
           aria-label={playing ? 'Stop example' : undefined}
-          onClick={() => playing ? stop() : play(lesson.preview, isChord)}
+          onClick={() => playing ? stop() : play(isOnKeys ? lesson.hand : lesson.preview, isChord)}
         >
           {playing ? <>Stop<span> example</span></> : 'Listen'}
         </Button>
@@ -244,13 +258,20 @@ export function Lesson({ learning }: { learning: Learning }) {
           </button>
         ))}
       </div>
-      <p ref={tip} className="lesson-tip" aria-live="polite">{lesson.tip}</p>
-      <div className="lesson-more">
+      <p ref={tip} className="lesson-tip" aria-live="polite">{learning.says}</p>
+      <div className="lesson-more" onPointerLeave={() => lookAt('')}>
         <h2>{isChord ? 'Try a substitute' : 'Chords in this scale'}</h2>
         <div className="lesson-links">
-          {lesson.links.map(({ label, why, target }) => (
-            <button type="button" key={`${target.root}-${target.index}`} onClick={afterwards(() => follow(target))}>
-              {label}<small>{why}</small>
+          {lesson.links.map((link) => (
+            <button
+              type="button"
+              key={`${link.target.root}-${link.target.index}`}
+              onPointerMove={(event) => { if (event.pointerType === 'mouse') lookAt(link.about); }}
+              onFocus={() => lookAt(link.about)}
+              onBlur={() => lookAt('')}
+              onClick={afterwards(() => follow(link))}
+            >
+              {link.label}<small>{link.why}</small>
             </button>
           ))}
         </div>

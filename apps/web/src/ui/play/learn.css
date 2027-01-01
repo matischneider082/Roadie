@@ -165,6 +165,10 @@
     .lesson > :is(div, p) {
       grid-area: auto / 1;
     }
+    /* What a chord below it does takes its place, in up to two lines. */
+    .lesson .lesson-tip {
+      min-height: 2lh;
+    }
   }
   @media (max-width: 1399px) {
     .lesson h1 {

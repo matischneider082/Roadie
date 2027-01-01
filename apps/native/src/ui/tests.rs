@@ -2315,7 +2315,7 @@ fn exploring_chords_and_modes_keeps_the_song_intact() {
     s.pick("1st (E)");
     assert!(s.has("1st (E)"));
     s.tap(Role::Button, "Fingering, more");
-    s.tap(Role::Button, "Am, Relative minor");
+    s.tap(Role::Button, "Am, Close, but sadder");
     assert!(s.has("Minor"));
     s.tap(Role::Button, "Back");
     assert!(s.has("1st (E)"));

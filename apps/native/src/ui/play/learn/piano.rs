@@ -12,21 +12,10 @@ use crate::{
 use eframe::egui::{
     accesskit::Role, pos2, Align2, PointerButton, Rect, Sense, Stroke, Ui, WidgetInfo,
 };
-use rh_guitar::harmony::{lesson, Kind, Lesson, Selection};
 
-/// What one hand plays, as it sounds. Where strings have no shape for a chord, the crate builds it note by note from the
-/// lowest one, as a hand on the keys does; six strings that are all tuned to a note outside of it never have one.
-pub(super) fn grip(study: Selection, data: &Lesson) -> Vec<u8> {
-    let outside = (48..60).find(|key| data.tones.iter().all(|tone| tone.pitch != key % 12));
-    match outside.filter(|_| study.kind == Kind::Chord) {
-        Some(key) => lesson(study, [key; 6], 0).preview,
-        None => data.preview.clone(),
-    }
-}
-
-/// The keys to press for it, moved by whole octaves to where the lowest and the highest key in sight are.
+/// The keys that one hand presses for it, moved by whole octaves to where the lowest and the highest key in sight are.
 pub(super) fn in_sight(topic: &Topic, (first, last): (u8, u8)) -> Vec<u8> {
-    let keys = topic.grip.iter();
+    let keys = topic.data.hand.iter();
     let keys = keys.map(|key| i16::from(*key) - i16::from(topic.transpose));
     let keys: Vec<i16> = keys.collect();
     let (Some(&low), Some(&high)) = (keys.iter().min(), keys.iter().max()) else {
@@ -123,36 +112,12 @@ mod tests {
     const STANDARD: [u8; 6] = [64, 59, 55, 50, 45, 40];
 
     #[test]
-    fn one_hand_plays_a_chord_from_its_lowest_note() {
-        for root in 0..12 {
-            for index in 0..21 {
-                for inversion in 0..3 {
-                    let study = Selection {
-                        root,
-                        index,
-                        inversion,
-                        ..Selection::default()
-                    };
-                    let topic = Topic::new((study, STANDARD, 0));
-                    let (keys, tones) = (&topic.grip, &topic.data.tones);
-                    let what = format!("{}: {keys:?}", topic.data.title);
-                    assert_eq!(keys.len(), tones.len(), "{what}");
-                    let (low, high) = (keys.iter().min().unwrap(), keys.iter().max().unwrap());
-                    assert!(high - low < 12, "{what}");
-                    let bass = tones.get(inversion).unwrap_or(&tones[0]);
-                    assert_eq!(low % 12, bass.pitch, "{what}");
-                }
-            }
-        }
-    }
-
-    #[test]
     fn a_lesson_comes_to_the_keys_that_are_in_sight() {
         let topic = |transpose| Topic::new((Selection::default(), STANDARD, transpose));
         assert_eq!(in_sight(&topic(0), (48, 72)), [48, 52, 55]);
         assert_eq!(in_sight(&topic(0), (72, 96)), [72, 76, 79]);
         assert_eq!(in_sight(&topic(0), (24, 48)), [36, 40, 43]);
-        // To be heard as a C, it is the key two half steps lower.
+        // To be heard as a C, it is the key two semitones lower.
         assert_eq!(in_sight(&topic(2), (48, 72)), [58, 62, 65]);
     }
 }
