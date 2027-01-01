@@ -71,7 +71,7 @@ The error banner inside **Roadie → Sound design** explains the cause and offer
 
 - **Desktop app**: open the song panel at the top left. Projects live as `.roadie.json` files inside `Documents/Roadie`, and your last open project reloads automatically even after an unexpected quit.
 - **Desktop app, two versions**: look for a number behind the name, such as `Rainy day 2`. Your song gets a file of its own when the first one was changed on another computer.
-- **Desktop app, a song on a USB stick or network drive**: while the drive is away, the song counts as not saved. Connect the drive and save again, or choose **Save as**.
+- **Desktop app, a stick or network drive that is away**: Roadie keeps what you change meanwhile, but cannot put it into that file. Connect the drive and try again.
 - **Browser app**: browser storage belongs to one browser profile on one device. Another browser, a private window, or cleared site data starts empty.
 - If Roadie ever crashed while it opened a song, it holds that song closed on the next launch and offers **Start empty** or **Open it anyway**. The song stays intact in your song list. In the desktop app, a song you had never saved is then in the list as **…, left behind**.
 

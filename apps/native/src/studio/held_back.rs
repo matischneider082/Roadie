@@ -392,7 +392,7 @@ mod tests {
             } else {
                 // Nobody knows whether it is in its file, so it is kept.
                 let said = b.studio().take_notice().unwrap();
-                assert!(said.contains("song left behind"), "{said}");
+                assert!(said.contains("\"Heavy, left behind\""), "{said}");
             }
         }
     }
