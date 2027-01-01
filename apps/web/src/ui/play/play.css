@@ -1988,11 +1988,6 @@
     --pad: 7px;
   }
 }
-@media (max-height: 339px), (max-height: 379px) and (max-width: 724px) {
-  .surface .neck {
-    flex: 1 0 156px;
-  }
-}
 /* On such a phone the neck lies right below what is chosen for it, and the other words of the lesson below the neck. */
 @media (max-width: 799px) and (min-height: 560px) and (max-height: 639px), (max-height: 559px) and (orientation: portrait) {
   .play .surface .neck {

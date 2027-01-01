@@ -291,35 +291,40 @@ describe.skipIf(!browserPath)('playing a song', () => {
     })()`);
     await start();
     await page.press('Pause');
-    await page.evaluate(`Promise.all([drawn(), import('/src/ui/play/neckShape.ts')]).then(([{ keyAt }]) => {
-      window.score = notes();
-      window.asked = () => [...new Set(framed.map(([x, y]) => keyAt(x, y)))];
-    })`);
+    await page.evaluate('window.score = notes()');
+    /** From now on `asked()` knows which keys are marked. The instrument is not as high in a pause as in a run. */
+    const look = () => page.evaluate('drawn().then(({ keyAt }) => { window.asked = () => [...new Set(framed.map(([x, y]) => keyAt(x, y)))]; })');
+    await look();
     // While it counts in there is time to find the first one.
     expect(await page.evaluate('asked()')).toEqual(expect.arrayContaining(await page.evaluate<number[]>('score[0]')));
     await page.press('Resume');
-    const { frames, cues, beat } = await page.evaluate<{ frames: [number, number[]][]; cues: [number, number[]][]; beat: number }>(`(async () => {
+    await look();
+    type Seen = { now: number; before: number; keys: number[] };
+    const { frames, cues, beat } = await page.evaluate<{ frames: Seen[]; cues: [number, number[]][]; beat: number }>(`(async () => {
       void perform(score);
+      const times = [now(), now()];
       const frames = [];
       while (now() < run.chart.countIn + 2 * run.chart.bar) {
         await new Promise(requestAnimationFrame);
-        frames.push([now(), asked()]);
+        // On a busy computer a frame takes its time, and what is seen was drawn in the one before. The clock of the sound may step back.
+        times.push(Math.max(times.at(-1), now()));
+        frames.push({ now: times.at(-1), before: times.at(-3), keys: asked() });
       }
       return { frames, cues: run.chart.cues.map(({ time }, i) => [time, score[i]]), beat: run.chart.bar / 4 };
     })()`);
-    const end = frames.at(-1)![0];
+    const end = frames.at(-1)!.now;
     const passed = cues.filter(([time]) => time < end);
     expect(passed.length).toBeGreaterThan(3);
     for (const [time, keys] of passed) {
-      const ahead = frames.filter(([now]) => now > time - beat * 0.9 && now < time - 0.05);
+      const ahead = frames.filter(({ now, before }) => before > time - beat && now < time);
       expect(ahead.length).toBeGreaterThan(0);
-      expect(ahead.filter(([, asked]) => !keys.every((key) => asked.includes(key)))).toEqual([]);
+      expect(ahead.filter((seen) => !keys.every((key) => seen.keys.includes(key)))).toEqual([]);
     }
-    // And nothing that was played, or is further off.
-    const wrong = frames.filter(([now, asked]) => {
-      const near = cues.filter(([time]) => time > now - 0.2 && time < now + beat + 0.1);
-      const next = cues.find(([time]) => time > now - 0.05);
-      return asked.some((key) => ![...near, ...(next ? [next] : [])].some(([, keys]) => keys.includes(key)));
+    // And nothing that is over, or further off. A note that was not hit can be for a third of a second.
+    const wrong = frames.filter(({ now, before, keys: marked }) => {
+      const near = cues.filter(([time]) => time > before - 0.4 && time < now + beat);
+      const next = cues.find(([time]) => time > before);
+      return marked.some((key) => ![...near, ...(next ? [next] : [])].some(([, keys]) => keys.includes(key)));
     });
     expect(wrong).toEqual([]);
   }, 60_000);

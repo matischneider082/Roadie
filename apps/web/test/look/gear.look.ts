@@ -561,7 +561,8 @@ describe.skipIf(!browserPath)('the gear', () => {
 
     it('answers a key for which nothing stands there, and tells those who cannot see a lamp what a key has done', async () => {
       await board(LAPTOP);
-      const said = () => page.evaluate<string[]>(`[...document.querySelectorAll('[role=status]')].map((e) => e.textContent).filter((text) => text && !text.includes('→'))`);
+      // Apart from the order of the units, and from the line of the sound, which says once that it is not as it was.
+      const said = () => page.evaluate<string[]>(`[...document.querySelectorAll('[role=status]:not(.board-path, .sound-state)')].map((e) => e.textContent).filter(Boolean)`);
       const revision = await page.evaluate('studio.view.revision');
       await page.key('2');
       expect(await page.text('.pedal-notice')).toBe('No dirt in this sound');
