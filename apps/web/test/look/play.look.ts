@@ -189,7 +189,7 @@ describe.skipIf(!browserPath)('Play', () => {
   /** An iPad held sideways, as much of it as its browser leaves, and the lowest window that is not taken for a phone. */
   const SHORT: [number, number, string][] = [[1080, 710, ''], [800, 600, ''], [1080, 710, ' beside Roadie'], [800, 600, ' beside Roadie']];
 
-  it.each([...EVERYWHERE, ...SHORT, [1280, 680, ''], [1366, 640, ''], [1536, 730, '']] as [number, number, string][])('gives everything that can be pressed at %i × %i%s a place of its own', async (width, height, beside) => {
+  it.each([...EVERYWHERE, ...SHORT, [1000, 560, ''], [1133, 744, ''], [1280, 680, ''], [1366, 640, ''], [1536, 730, ''], [1536, 695, ' beside Roadie']] as [number, number, string][])('gives everything that can be pressed at %i × %i%s a place of its own', async (width, height, beside) => {
     await play([width, height]);
     await besideRoadie(beside);
     const isPhone = width < 800 || height < 560;

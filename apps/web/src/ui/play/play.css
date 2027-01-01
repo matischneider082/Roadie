@@ -1123,6 +1123,9 @@
       position: relative;
       grid-template: 'name track steps' 64px / minmax(0, 1fr) auto auto;
     }
+    .sound[data-pinned][data-shows='board'] .track-menu {
+      margin-right: 0;
+    }
     .sound[data-pinned][data-shows='board'] .sound-line {
       position: absolute;
       inset: 0 auto 0 calc(100% + 32px);
@@ -1335,14 +1338,16 @@
   }
   /* The board needs the height more than the words do, and there is room for them beside the arrows, which stay where they are. Below them it has its choice between two places for echo and space. */
   @container view (min-width: 1121px) {
+    .sound {
+      /* The names of the units begin above the board. */
+      --clear: 10px;
+    }
     .sound[data-shows='board']:not([data-pinned]) .sound-title {
       grid-template:
         'name steps about track' var(--tap)
         'name steps . .' calc(var(--name-line) - var(--tap))
         '. . . .' calc(var(--clear) + 2 * var(--tap) - var(--name-line)) / calc(var(--shelves) - 126px) auto minmax(0, 1fr) auto;
       width: auto;
-      /* The names of the units begin above the board. */
-      --clear: 10px;
     }
     .app[data-patch-bottom] .sound[data-shows='board']:not([data-pinned]) .sound-title {
       grid-template:
@@ -1363,7 +1368,7 @@
     }
   }
   @container view (min-width: 1364px) {
-    .sound[data-shows='board']:not([data-pinned]) .sound-title {
+    .sound {
       --clear: 0px;
     }
   }
@@ -1407,6 +1412,14 @@
   }
   .sound[data-pinned] > .board {
     flex-basis: 191px;
+  }
+  /* Nor is there any in a low and narrow view, where what can be pressed in the title stands right above it. */
+  @media (max-height: 799px) {
+    @container view (max-width: 1179px) {
+      .sound:not([data-pinned]) > .board {
+        margin-top: calc(10px - var(--clear, 0px));
+      }
+    }
   }
   @container view (min-width: 1364px) {
     .sound > .board,
