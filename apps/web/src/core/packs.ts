@@ -114,11 +114,32 @@ function sameFile(a: Response, b: Response): boolean {
   return b.ok && names.every((name) => a.headers.get(name) === b.headers.get(name));
 }
 
-/** Write a response straight into the core's memory. */
+/**
+ * A server may compress a file for the way, as GitHub Pages does with every one. The browser unpacks it again, and the
+ * length that was announced is the one that travelled: near enough to say how far it is, and nothing to hold it to.
+ */
+const isCompressed = (response: Response): boolean => !/^(identity)?$/i.test(response.headers.get('content-encoding') ?? '');
+
+/** The same response, which tells how much of what was announced has come. */
+function counted(response: Response, size: number, progress: Progress): Response {
+  if (!size || !response.body) return response;
+  let done = 0;
+  const counter = new TransformStream<Bytes, Bytes>({
+    transform(piece, onwards) {
+      done += piece.length;
+      progress(Math.min(done / size, 1));
+      onwards.enqueue(piece);
+    },
+    flush: () => progress(1),
+  });
+  return new Response(response.body.pipeThrough(counter));
+}
+
+/** Write a response straight into the core's memory, if its length is known. */
 async function read(core: Core, response: Response, progress: Progress): Promise<void> {
   const size = Number(response.headers.get('content-length')) || 0;
-  if (!size || !response.body) {
-    const all = new Uint8Array(await response.arrayBuffer());
+  if (!size || !response.body || isCompressed(response)) {
+    const all = new Uint8Array(await counted(response, size, progress).arrayBuffer());
     const at = core.call((fn) => packs(fn).rh_pack_room(all.length)) >>> 0;
     core.memory.set(all, at);
     return;
