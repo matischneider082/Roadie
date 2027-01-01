@@ -28,27 +28,41 @@ export interface MenuProps {
   onClose: () => void;
 }
 
+/** The next entry after this one whose name starts with the letter, all the way round. */
+const byLetter = (entries: readonly HTMLElement[], at: number, letter: string): number | undefined =>
+  entries
+    .map((_, i) => (at + 1 + i) % entries.length)
+    .find((i) => entries[i]!.textContent!.trim().toLowerCase().startsWith(letter.toLowerCase()));
+
 /** A list of actions next to what opened it. Render it only while it is open. */
 export function Menu({ label, items, anchor, columns = 1, onClose }: MenuProps) {
   const isChoice = items.some((item) => item.checked !== undefined);
   const list = useRef<HTMLDivElement>(null);
+  // The panel has the focus by now, where no key is heard. It belongs to the entry in use, or to the first.
   useEffect(() => {
-    list.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest' });
+    const entry = (which: string) => list.current?.querySelector<HTMLButtonElement>(`button${which}:not(:disabled)`);
+    const first = entry('[aria-checked="true"]') ?? entry('');
+    first?.focus({ preventScroll: true });
+    first?.scrollIntoView({ block: 'nearest' });
   }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const to = {
-      ArrowDown: (at + 1) % buttons.length,
-      ArrowUp: (Math.max(at, 0) - 1 + buttons.length) % buttons.length,
-      Home: 0,
-      End: buttons.length - 1,
-    }[event.key];
-    if (to === undefined) return;
+    const isLetter = event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey;
+    const to = isLetter
+      ? byLetter(buttons, at, event.key)
+      : {
+          ArrowDown: (at + 1) % buttons.length,
+          ArrowUp: (Math.max(at, 0) - 1 + buttons.length) % buttons.length,
+          Home: 0,
+          End: buttons.length - 1,
+        }[event.key];
+    // Even a letter that no name starts with: behind the menu it could begin a recording.
+    if (to === undefined && !isLetter) return;
     event.preventDefault();
     event.stopPropagation();
-    buttons[to]?.focus();
+    if (to !== undefined) buttons[to]?.focus();
   };
 
   return (

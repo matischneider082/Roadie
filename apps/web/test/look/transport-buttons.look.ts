@@ -2,7 +2,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { browserPath, Look, type Page } from './browser';
 
 // Check the rendered controls because CSS overlaps and hidden focus targets survive unit tests.
-describe.skipIf(!browserPath)('player buttons', { timeout: 30_000 }, () => {
+// The first page of a new server takes longest, as every file is translated for it.
+describe.skipIf(!browserPath)('player buttons', { timeout: 60_000 }, () => {
   // Reuse one browser, with a private context for every song.
   let look: Look;
   let page: Page;
@@ -13,14 +14,10 @@ describe.skipIf(!browserPath)('player buttons', { timeout: 30_000 }, () => {
     expect(page?.errors).toEqual([]);
   });
 
-  it.each([[1440, 900], [390, 844]])('puts Start first in the tab order at %i × %i', async (width, height) => {
+  it.each([[1440, 900], [390, 844]])('has the focus on Start from the beginning at %i × %i', async (width, height) => {
     page = await look.home({ size: [width, height] });
     await page.send('Page.reload');
     await page.until('document.querySelector(".start-button")');
-    // Use a real Tab, including its virtual key code, so the browser chooses the next target.
-    const tab = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 };
-    await page.send('Input.dispatchKeyEvent', { ...tab, type: 'rawKeyDown' });
-    await page.send('Input.dispatchKeyEvent', { ...tab, type: 'keyUp' });
     expect(await page.evaluate('document.activeElement.matches(".start-button")')).toBe(true);
     await page.key('Enter');
     await page.until('document.querySelector(".play-button") && !document.querySelector(".start-screen")');
@@ -58,14 +55,12 @@ describe.skipIf(!browserPath)('player buttons', { timeout: 30_000 }, () => {
     await page.tap('.song-button');
     await page.tap('.song-play-entry');
     await page.until('document.querySelector("#stage-title")');
-    await page.press('Current song');
+    // The current song comes first in the list, by its name.
+    await page.tap('.stage-sources .row');
     await page.until('document.querySelector(".stage-setup")');
-    await page.evaluate('document.querySelector(".stage-settings [type=submit]").scrollIntoView({ block: "center" })');
+    await page.evaluate("[...document.querySelectorAll('.stage-choices label')].find(label => label.innerText.startsWith('Rhythm')).click()");
     await page.press('Start playing');
     await page.until('document.querySelector(".stage-highway canvas")');
-    await page.press('Pause');
-    await page.press('Finish this run');
-    await page.press('Switch to Rhythm');
     await page.until('document.querySelector(".stage-rhythm")');
     await page.press('Pause');
     for (const [width, height] of [[844, 390], [568, 320], [320, 568], [390, 844]] as const) {
@@ -92,7 +87,8 @@ describe.skipIf(!browserPath)('player buttons', { timeout: 30_000 }, () => {
     page = await look.home();
     await page.tap('.showroom-trigger');
     await page.until('document.querySelector(".showroom-tabs button")');
-    await page.evaluate('document.querySelector(".showroom-tabs button").focus()');
+    // It opens at the instrument of the track. After a tap the arrows lead on from there.
+    await page.press('Guitars');
     await page.key('ArrowRight');
     expect(await page.text('.showroom-tabs [aria-selected=true]:focus')).toBe('Basses');
     expect(await page.evaluate('document.querySelectorAll(".showroom-tabs [tabindex=\\\"0\\\"]").length')).toBe(1);

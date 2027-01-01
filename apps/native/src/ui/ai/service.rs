@@ -2,28 +2,39 @@
 
 use super::{
     parts::{
-        entry, field_id, field_place, hint, keep_in_sight, link, name_field, title, trouble, End,
+        aloud, asked, entry, field_id, field_place, fold, hint, keep_in_sight, link, name_field,
+        say_as, takes_over, title, trouble, way_on, End, IN_USE,
     },
     seen::{Deed, Seen},
-    words::{name_of, what_is_sent},
-    AskPanel,
+    words::{about_service, name_of, what_is_sent, what_it_takes},
+    AskPanel, Staged,
 };
 use crate::{
     host::agent::PAGE,
-    studio::ai::Lookup,
+    studio::ai::{about, Lookup},
     theme::{self, size},
     ui::{
         typing::clipboard_text,
         widgets::{
-            field, form, line, line_width, paint::side_margin, places, square, switch, text_field,
-            Button, Entry, Icon,
+            field, form, line, paint::side_margin, places, square, switch, text_field, Button,
+            Entry, Icon,
         },
         AskPage,
     },
 };
-use eframe::egui::{pos2, vec2, Align2, Context, Frame, Key, Margin, Rect, TextEdit, Ui};
-use rh_ai::provider::{catalogue, ModelInfo, ProblemKind, Provider};
+use eframe::egui::{
+    accesskit::Role, pos2, vec2, Align2, Context, Frame, Key, Margin, Rect, TextEdit, Ui,
+};
+use rh_ai::provider::{catalogue, ModelInfo, Provider, ProviderInfo};
 use zeroize::Zeroize;
+
+/// The one that costs nothing at first comes before the others.
+const WITH_KEY: [Provider; 4] = [
+    Provider::Gemini,
+    Provider::Claude,
+    Provider::OpenAi,
+    Provider::OpenRouter,
+];
 
 /// What is typed on these pages.
 #[derive(Default)]
@@ -33,8 +44,14 @@ pub(super) struct Forms {
     key_problem: Option<String>,
     /// A key is there, and the player is about to give another one.
     changing: bool,
+    /// The same, and it is about to be forgotten.
+    forgetting: bool,
     address: Option<String>,
     search: String,
+    /// The ways for few people are shown, or not. `None` until the player has said so.
+    more: Option<bool>,
+    /// They have just been opened and shall come into sight.
+    opened: bool,
 }
 
 impl Forms {
@@ -53,57 +70,103 @@ impl Forms {
         self.key.zeroize();
         TextEdit::store_state(ctx, field_id("key"), Default::default());
         (self.key_problem, self.changing) = (None, false);
+        self.forgetting = false;
         self.address = None;
         self.search.clear();
+    }
+
+    /// What a picture shows of it.
+    pub(super) fn pretend(&mut self, staged: &Staged) {
+        (self.forgetting, self.more) = (staged.forgetting, staged.more_ways.then_some(true));
+    }
+
+    /// Whether Escape has only closed a question on the page.
+    pub(super) fn takes_escape(&mut self) -> bool {
+        std::mem::take(&mut self.forgetting)
     }
 }
 
 impl AskPanel {
-    /// Everyone who can be asked, with what it takes.
+    /// Everyone who can be asked, with what it takes: first what people have anyway, and last what is for few of them.
     pub(super) fn services_page(&mut self, ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
+        let wish = self.wish.trim();
+        if !wish.is_empty() {
+            asked(ui, &format!("Your wish waits here: “{wish}”"));
+            ui.add_space(10.0);
+        }
         hint(
             ui,
-            "A language model turns your words into settings for a sound. Use an account you have, or a program \
-             on this computer.",
+            "A language model turns your words into settings for a sound. Which one can you use?",
         );
-        ui.add_space(18.0);
-        let sub_state = seen.subscription.map(|s| s.provider.name()).unwrap_or("");
-        if entry(
-            ui,
-            "subscription",
-            "Sign in with your subscription",
-            "Antigravity, Claude, or ChatGPT — no API key",
-            End::Leads(sub_state),
-        )
-        .clicked()
-        {
+        ui.add_space(10.0);
+        let (with, state) = match seen.subscription {
+            Some(account) => (account.provider.name(), IN_USE),
+            None => ("Quickest, with Claude, ChatGPT or Antigravity", ""),
+        };
+        let name = "Sign in with your subscription";
+        if entry(ui, "subscription", name, with, End::Leads(state)).clicked() {
             deeds.push(Deed::Go(AskPage::SignIn));
         }
-        ui.add_space(12.0);
-        for info in catalogue() {
-            let in_use = seen.ready && seen.subscription.is_none() && info.id == seen.who.id;
-            let state = if in_use { "In use" } else { "" };
-            if entry(ui, info.name, info.name, info.note, End::Leads(state)).clicked() {
-                deeds.push(Deed::Choose(info.id));
-                deeds.push(Deed::Go(AskPage::Service));
+        ui.add_space(14.0);
+        title(ui, "With an API key");
+        ui.add_space(4.0);
+        hint(
+            ui,
+            "A key is a long password that a service gives you for other apps. It is paid for apart from a \
+             subscription.",
+        );
+        ui.add_space(size::GAP);
+        let in_use = (seen.ready && seen.subscription.is_none()).then_some(seen.who.id);
+        for id in WITH_KEY {
+            service_entry(ui, about(id), in_use, deeds);
+        }
+        let others = || catalogue().iter().filter(|i| !WITH_KEY.contains(&i.id));
+        let one_is_in_use = others().any(|info| Some(info.id) == in_use);
+        let open = self.forms.more.unwrap_or(one_is_in_use);
+        if fold(ui, "More ways", open) {
+            (self.forms.more, self.forms.opened) = (Some(!open), !open);
+        }
+        if open {
+            let top = ui.cursor().min;
+            for info in others() {
+                service_entry(ui, info, in_use, deeds);
+            }
+            if std::mem::take(&mut self.forms.opened) {
+                ui.scroll_to_rect(Rect::from_min_max(top, ui.cursor().min), None);
             }
         }
-        apps_entry(ui, seen, deeds);
+        ui.add_space(14.0);
+        title(ui, "The other way round");
+        let state = if seen.apps.allowed { "On" } else { "" };
+        let does = "It changes your sounds and notes for you";
+        if entry(ui, "apps", PAGE, does, End::Leads(state)).clicked() {
+            deeds.push(Deed::Go(AskPage::Apps));
+        }
     }
 
     /// One service: its key or address, whether it answers, and which model does.
     pub(super) fn service_page(&mut self, ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
         let who = seen.who;
+        let is_claude = who.id == Provider::Claude;
+        let by_switch = is_claude && (seen.signed_in == Some(true) || seen.uses_sign_in);
         // About the key, which the sign-in replaces.
         if !seen.uses_sign_in {
-            hint(ui, who.note);
-            ui.add_space(18.0);
+            hint(ui, about_service(who));
+            let has_accounts = is_claude || matches!(who.id, Provider::OpenAi | Provider::Gemini);
+            if has_accounts && !seen.ready && !by_switch {
+                if way_on(ui, "Sign in with your subscription instead") {
+                    deeds.push(Deed::Go(AskPage::SignIn));
+                }
+                ui.add_space(10.0);
+            } else {
+                ui.add_space(18.0);
+            }
         }
         if who.edit_address {
             self.address(ui, seen, deeds);
             ui.add_space(18.0);
         }
-        if who.id == Provider::Claude && (seen.signed_in == Some(true) || seen.uses_sign_in) {
+        if by_switch {
             let about = if seen.signed_in == Some(false) {
                 "No sign-in was found on this computer any more. Use a key instead."
             } else {
@@ -147,8 +210,6 @@ impl AskPanel {
             ui.add_space(18.0);
         }
         hint(ui, &what_is_sent(who));
-        ui.add_space(20.0);
-        apps_entry(ui, seen, deeds);
     }
 
     /// The way on, always in sight once the service is set up.
@@ -184,8 +245,14 @@ impl AskPanel {
         let who = seen.who;
         let storage = seen.key_storage;
         if seen.has_key && !self.forms.changing {
-            title(ui, "Key");
-            let row = form::row(ui, 56.0);
+            if self.forms.forgetting {
+                return self.forget(ui, deeds);
+            }
+            let row = form::row(ui, size::TOUCH);
+            let (at, from) = (row.left_center(), Align2::LEFT_CENTER);
+            let (font, ink) = (theme::medium(18.0), theme::IVORY);
+            let said = line(ui.painter(), at, from, "Key", &font, ink, 60.0);
+            aloud(ui, said, "key", Role::Heading, "Key");
             let forget = Button::new("Forget").ink(theme::QUIET);
             let change = Button::new("Change");
             let (a, b) = (change.size(ui).x, forget.size(ui).x);
@@ -194,33 +261,17 @@ impl AskPanel {
                 Rect::from_center_size(pos2(row.right() + 14.0 - b / 2.0, y), vec2(b, size::TOUCH));
             let change_at =
                 Rect::from_center_size(pos2(forget_at.left() - a / 2.0, y), vec2(a, size::TOUCH));
-            if forget.at(ui, forget_at).clicked() {
-                deeds.push(Deed::ForgetKey);
-            }
             if change.at(ui, change_at).clicked() {
                 self.forms.changing = true;
                 ui.memory_mut(|m| m.request_focus(field_id("key")));
             }
-            // Wrap long storage warnings below the buttons so the time limit stays visible.
-            let room = change_at.left() - row.left() + Button::AIR - 6.0;
-            let fits = |s: &f32| line_width(ui.painter(), storage, &theme::text(*s)) <= room;
-            if let Some(size) = [size::LABEL, size::BODY, size::SMALL]
-                .into_iter()
-                .find(fits)
-            {
-                let (at, from) = (row.left_center(), Align2::LEFT_CENTER);
-                line(
-                    ui.painter(),
-                    at,
-                    from,
-                    storage,
-                    &theme::text(size),
-                    theme::IVORY,
-                    room,
-                );
-            } else {
-                hint(ui, storage);
+            let forget = forget.at(ui, forget_at);
+            takes_over(ui, "forget", &forget);
+            if forget.clicked() {
+                self.forms.forgetting = true;
+                ui.ctx().request_repaint();
             }
+            hint(ui, storage);
             return;
         }
         let name = if who.needs_key {
@@ -290,6 +341,28 @@ impl AskPanel {
         self.save_key |= enter && !empty;
     }
 
+    /// A slip beside "Change" must not cost a key that its service showed only once.
+    fn forget(&mut self, ui: &mut Ui, deeds: &mut Vec<Deed>) {
+        title(ui, "Key");
+        ui.add_space(size::GAP);
+        let words = "Forget this key? You need it again to ask for a sound, and many services show a key only once.";
+        let font = theme::text(size::LABEL);
+        say_as(ui, Role::Alert, words, font, theme::IVORY);
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            let keep = Button::new("Keep it").second().show(ui);
+            takes_over(ui, "forget", &keep);
+            let forget = Button::new("Forget the key").second().show(ui);
+            if forget.clicked() {
+                deeds.push(Deed::ForgetKey);
+            }
+            if keep.clicked() || forget.clicked() {
+                self.forms.forgetting = false;
+                ui.ctx().request_repaint();
+            }
+        });
+    }
+
     /// The recommended models first, then everything the service has. Any other name can be typed.
     pub(super) fn models_page(&mut self, ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
         let place = field_place(ui, "Search, or type a name");
@@ -307,7 +380,10 @@ impl AskPanel {
             Lookup::Done(found) => found,
             _ => &[],
         };
-        let (choices, own) = list_models(seen.who.models, found, &self.forms.search);
+        let known = seen.who.models;
+        let (choices, own) = list_models(known, found, &self.forms.search);
+        let first = choices.iter().filter(|c| known.iter().any(|k| k.0 == c.0));
+        let first = first.count();
         let mut picked = None;
         if let Some(own) = &own {
             let detail = "Use this name as it is";
@@ -315,14 +391,20 @@ impl AskPanel {
                 picked = Some(own.clone());
             }
         }
-        for (id, word) in &choices {
+        for (i, (id, word)) in choices.iter().enumerate() {
+            if i == first && first > 0 {
+                ui.add_space(14.0);
+                title(ui, "All models");
+                ui.add_space(4.0);
+            }
             let end = if *id == seen.service.model {
                 End::Chosen
             } else {
                 End::Nothing
             };
-            if entry(ui, id, id, &capitalized(word), end).clicked() {
-                picked = Some(id.to_string());
+            let (name, id) = called(id, word);
+            if entry(ui, (i, id), &name, id, end).clicked() {
+                picked = Some(choices[i].0.to_string());
             }
         }
         if enter {
@@ -335,7 +417,8 @@ impl AskPanel {
         ui.add_space(16.0);
         match seen.models {
             Lookup::NotYet | Lookup::Running => {
-                hint(ui, "Looking for more");
+                let font = theme::text(size::BODY);
+                say_as(ui, Role::Status, "Looking for more", font, theme::QUIET);
             }
             Lookup::Failed(problem) => {
                 trouble(ui, &problem.say);
@@ -360,13 +443,21 @@ impl AskPanel {
     }
 }
 
-/// The other way to get sounds: from an app that asks by itself.
-fn apps_entry(ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
-    let about = "Let Claude, Claude Code, Antigravity and others change your sounds while you talk to them. No \
-                 key needed.";
-    let state = if seen.apps.allowed { "On" } else { "" };
-    if entry(ui, "apps", PAGE, about, End::Leads(state)).clicked() {
-        deeds.push(Deed::Go(AskPage::Apps));
+/// One that can be asked. A tap leads to its page.
+fn service_entry(
+    ui: &mut Ui,
+    info: &ProviderInfo,
+    in_use: Option<Provider>,
+    deeds: &mut Vec<Deed>,
+) {
+    let state = match in_use == Some(info.id) {
+        true => IN_USE,
+        false => "",
+    };
+    let takes = what_it_takes(info);
+    if entry(ui, info.name, info.name, takes, End::Leads(state)).clicked() {
+        deeds.push(Deed::Choose(info.id));
+        deeds.push(Deed::Go(AskPage::Service));
     }
 }
 
@@ -385,21 +476,19 @@ fn key_field(ui: &mut Ui, rect: Rect, text: &mut String) -> eframe::egui::Respon
         .margin(Margin::ZERO)
         .align(Align2::LEFT_CENTER)
         .text_color(theme::IVORY);
-    ui.place(rect.shrink2(vec2(14.0, 4.0)), edit)
+    ui.place(rect.shrink2(vec2(14.0, 0.0)), edit)
 }
 
 /// Whether the service answers.
 fn test(ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
-    if let Lookup::Failed(problem) = seen.test {
-        if problem.kind == ProblemKind::BadKey {
-            // Testing again does not help; the button to change the key is right above.
-            return trouble(ui, &problem.say);
-        }
-    }
     let running = *seen.test == Lookup::Running;
-    let button = Button::new(if running { "Testing" } else { "Test" })
-        .enabled(!running)
-        .tag("test");
+    let button = match seen.test {
+        // Not switched off, which would take the keys from it.
+        Lookup::Running => Button::new("Testing").ink(theme::ENGRAVED),
+        // Also after a key was refused: a new one may take a minute to start working.
+        Lookup::Failed(_) => Button::new("Test again"),
+        _ => Button::new("Test"),
+    };
     // The next step, while nothing has answered yet.
     let next = !seen.ready && *seen.test == Lookup::NotYet;
     let button = if next { button.answer() } else { button };
@@ -408,7 +497,9 @@ fn test(ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
     let before = if next { 0.0 } else { Button::AIR };
     let wide = button.size(ui).x;
     let place = Rect::from_min_size(row.min - vec2(before, 0.0), vec2(wide, size::TOUCH));
-    if button.at(ui, place).clicked() {
+    let button = button.at(ui, place);
+    takes_over(ui, "test", &button);
+    if button.clicked() && !running {
         deeds.push(Deed::Test);
     }
     match seen.test {
@@ -421,7 +512,9 @@ fn test(ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
                 ui.painter()
                     .layout(said.clone(), theme::text(size::BODY), theme::IVORY, room);
             let at = pos2(left + 28.0, row.center().y - text.size().y / 2.0);
+            let around = Rect::from_min_size(at, text.size());
             ui.painter().galley(at, text, theme::IVORY);
+            aloud(ui, around, "tested", Role::Status, said);
         }
         Lookup::Failed(problem) => {
             ui.add_space(12.0);
@@ -439,24 +532,30 @@ fn test(ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
 
 /// The model in use; a tap leads to all of them.
 fn model_button(ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
-    let model = seen.service.model.as_str();
-    let known = seen.who.models.iter().find(|m| m.0 == model);
-    let name = if model.is_empty() {
-        "Choose one"
-    } else {
-        model
+    let found: &[ModelInfo] = match seen.models {
+        Lookup::Done(found) => found,
+        _ => &[],
     };
-    let detail = known.map_or(String::new(), |m| capitalized(m.1));
-    let entry = Entry::leads(name).about(&detail).says("Choose a model");
+    let (all, _) = list_models(seen.who.models, found, "");
+    let model = seen.service.model.as_str();
+    let word = all.iter().find(|m| m.0 == model).map_or("", |m| m.1);
+    let (name, id) = match model {
+        "" => ("Choose one".into(), ""),
+        model => called(model, word),
+    };
+    let entry = Entry::leads(&name).about(id).says("Choose a model");
     if entry.tag("model").show(ui).clicked() {
         deeds.push(Deed::Go(AskPage::Models));
     }
 }
 
-fn capitalized(words: &str) -> String {
-    let mut letters = words.chars();
-    let first = letters.next().map(|c| c.to_uppercase().to_string());
-    first.unwrap_or_default() + letters.as_str()
+/// What a model is good for comes first, and then the name that its maker gave it. Without the one the other is all.
+fn called<'a>(id: &'a str, word: &str) -> (String, &'a str) {
+    let mut letters = word.chars();
+    match letters.next() {
+        Some(first) => (first.to_uppercase().to_string() + letters.as_str(), id),
+        None => (id.into(), ""),
+    }
 }
 
 /// What to offer for what is typed: recommended ones first, each model once, and the typed text itself when

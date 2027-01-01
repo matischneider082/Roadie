@@ -70,7 +70,7 @@ pub const AMP_MODS: [Kind<AmpMod>; 3] = [
     ),
 ];
 
-/// Choose the response of the leveler to each attack.
+/// Choose the response of the leveller to each attack.
 pub const COMPS: [Kind<CompKind>; 3] = [
     kind(
         CompKind::Optical,
@@ -98,7 +98,7 @@ pub const ECHOES: [Kind<EchoKind>; 4] = [
     ),
     kind(
         EchoKind::Analog,
-        "Analog",
+        "Analogue",
         "Dark repeats with a drifting clock.",
     ),
     kind(

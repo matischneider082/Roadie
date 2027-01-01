@@ -5,11 +5,13 @@
  * songs and settings live. Saved songs are simply never opened. The small settings, which several parts
  * of the app keep in `localStorage`, go into a copy that is forgotten with the page.
  */
+import { PageStorage } from '../siteData';
+
 export function borrowStorage(): () => void {
   const real = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  let copy: Copy;
+  let copy: PageStorage;
   try {
-    copy = new Copy(globalThis.localStorage);
+    copy = new PageStorage(globalThis.localStorage);
     Object.defineProperty(globalThis, 'localStorage', { value: copy, configurable: true, writable: true });
   } catch {
     // A browser that does not allow this, or has no storage to protect.
@@ -21,34 +23,4 @@ export function borrowStorage(): () => void {
     if (real) Object.defineProperty(globalThis, 'localStorage', real);
     else delete (globalThis as { localStorage?: Storage }).localStorage;
   };
-}
-
-class Copy implements Storage {
-  #items = new Map<string, string>();
-
-  constructor(real: Storage | undefined) {
-    for (let i = 0; i < (real?.length ?? 0); i++) {
-      const key = real!.key(i);
-      const value = key === null ? null : real!.getItem(key);
-      if (key !== null && value !== null) this.#items.set(key, value);
-    }
-  }
-  get length(): number {
-    return this.#items.size;
-  }
-  key(index: number): string | null {
-    return [...this.#items.keys()][index] ?? null;
-  }
-  getItem(key: string): string | null {
-    return this.#items.get(String(key)) ?? null;
-  }
-  setItem(key: string, value: string): void {
-    this.#items.set(String(key), String(value));
-  }
-  removeItem(key: string): void {
-    this.#items.delete(String(key));
-  }
-  clear(): void {
-    this.#items.clear();
-  }
 }

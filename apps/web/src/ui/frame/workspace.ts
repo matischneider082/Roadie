@@ -7,8 +7,8 @@ export const docks = [
   ['transportBottom', 'Transport', 'Top', 'Bottom'],
   ['viewsBottom', 'Views', 'Top', 'Bottom'],
   ['instrumentTop', 'Neck or keys', 'Bottom', 'Top'],
-  ['patchBottom', 'Patch display', 'Top', 'Bottom'],
-  ['controlsLeft', 'MIDI controls', 'Right', 'Left'],
+  ['patchBottom', 'Sound name', 'Top', 'Bottom'],
+  ['controlsLeft', 'Sliders', 'Right', 'Left'],
   ['panelLeft', 'Roadie and Session', 'Right', 'Left'],
 ] as const;
 
@@ -19,7 +19,7 @@ export type Dock = (typeof docks)[number][0];
 export const dockGroups = [
   {
     id: 'bars',
-    title: 'Workstation bars',
+    title: 'Bars',
     keys: ['transportBottom', 'viewsBottom'] as const,
   },
   {
@@ -75,12 +75,14 @@ export function readWorkspace(value: unknown): Workspace {
   return result;
 }
 
-/** Return true when every dock, control order and panel mode matches factory defaults. */
+/** Nobody has changed this order. */
+export const isUsualOrder = (order: readonly number[]): boolean => order.every((slot, index) => slot === index);
+
+/** Return true when every dock, the order of the sliders and the panel mode match factory defaults. */
 export function isDefaultWorkspace(value: Workspace): boolean {
   if (value.agentMode !== 'docked') return false;
   if (docks.some(([key]) => value[key])) return false;
-  if (value.controls.some((slot, index) => slot !== index)) return false;
-  return value.midi.every((slot, index) => slot === index);
+  return isUsualOrder(value.controls);
 }
 
 /** Clamp a floating agent panel strictly inside the browser viewport. */
@@ -149,6 +151,15 @@ export const workspace = createStore(load(), (value) => {
     // Private browsing can still rearrange this window.
   }
 });
+
+/** All of the above as it comes, but the hands-free commands in the order that was given to them where they are taught. */
+export function resetLayout(): void {
+  workspace.set({ ...readWorkspace(null), midi: workspace.get().midi });
+}
+
+export function resetCommands(): void {
+  workspace.set({ ...workspace.get(), midi: readWorkspace(null).midi });
+}
 
 /** Swap two display slots in either the sound macro bank or the hands-free MIDI bank. */
 export function swapControls(a: number, b: number, bank: 'controls' | 'midi' = 'controls') {

@@ -39,7 +39,7 @@ without installing software or creating an account.
 
 Players may sit or stand about 1.5 metres from a main screen with both hands on a keyboard or guitar, or play
 directly on a tablet or phone. Hands-free control works through any learned MIDI pedal or knob, a paired phone or
-tablet in Companion Controller Mode (`Pedals`, `Shortcuts`, `XY Pad`), or optional high-fret buttons on a MIDI
+tablet in Companion Controller Mode (`Pedals`, `Shortcuts`, `XY pad`), or optional high-fret buttons on a MIDI
 guitar. Essential tasks never depend on guitar-specific gestures.
 
 In the browser app, somebody without an idea yet can describe a song and get editable tracks to play with (`Create`).
@@ -60,9 +60,9 @@ sliders or the full mix-and-match pedalboard, record layers and loops, then arra
 - `Create` writes songs on the device from Roadie's own patterns (`rh-session`). It has no singing, lyrics or generated
   audio, and says so. The desktop app has no screen for it yet.
 - Songs and `.rhprofile.json` sound profiles stay on the player's device. Desktop songs are files; browser songs and
-  saved profiles live in browser storage and can be exported as files. Profile Studio measures audio locally and
-  stores only numeric metrics and sound settings, never raw audio. Explain clearly whenever a feature sends data
-  elsewhere.
+  saved profiles live in browser storage and can be exported as files. `Measure a sound` in the showroom measures
+  audio locally and stores only numeric metrics and sound settings, never raw audio. Explain clearly whenever a
+  feature sends data elsewhere.
 - Roadie is free and open source under the MIT License, with no ads or account requirement.
   Players may sell their music. Preserve instrument and encyclopedia credits.
 

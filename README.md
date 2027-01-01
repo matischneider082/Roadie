@@ -10,7 +10,7 @@ A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, 
 
 - **167 factory sounds**, including 36 calibrated studio rigs. In the full library, 76 sounds use recordings from 45 packs. The [published set](docs/guide/credits.md) has 18 packs. Missing recordings use modelled sounds.
 - **Historic pedalboard:** 19 amp choices (18 modelled heads plus direct desk) with 3 circuit mods (`Stock`, `Boost`, `Hot rod`), 16 cabinets with dynamic speaker breakup and 6 microphones, 7 dirt pedals, 3 compressors with input noise gate, 4 echoes (including Reverse) with pre/post-amp routing, 5 reverbs, 9 motion effects, and 8 guitar pickup models, an Auto setting and palm mute. Shape any sound with six sliders or on the [pedalboard](docs/guide/song-tones.md#the-pedalboard).
-- **3D Showroom & Profile Studio:** Browse 33 procedural WebGL2 3D models and a sourced 102-entry gear encyclopedia in the browser app, or measure a 3-second mic clip or audio file locally to match a studio rig and save a `.rhprofile.json` profile.
+- **3D showroom:** Browse 39 procedural WebGL2 3D models and a sourced 102-entry gear encyclopedia in the browser app, or use **Measure a sound** there to measure a 3-second mic clip or audio file locally, match a studio rig and save a `.rhprofile.json` profile.
 - **Which song?** Pick from 398 songs to get [a sound that suits it](docs/guide/song-tones.md), or jam with the 23 stations of [Roadie Radio](docs/guide/play-along.md).
 - **[Create a song from words](docs/guide/create-a-song.md)** in the browser app: describe it and get editable tracks in one of 18 styles, written on your device. No singing or lyrics.
 - **[Play a song](docs/guide/play-a-song.md)** from your takes, a friend’s MIDI file or a recording. Follow the beat or play the full part, then replay the bars that need work.
@@ -20,7 +20,7 @@ A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, 
 - **[Roadie](docs/guide/ask-for-a-sound.md)** answers guide questions, plays backing and adjusts the mix locally. Sound design can use a model you choose.
 - **[Move the panels and controls](docs/guide/play-and-change-sounds.md#move-panels-and-reset-the-layout)** — float, drag, resize, edge-snap or pop out the Roadie agent panel into its own desktop window — and **[share a short video or GIF](docs/guide/play-and-change-sounds.md#share-a-video-or-gif)** of the neck or keys. Desktop clip export uses FFmpeg.
 - **[Connect an AI app](docs/guide/let-an-ai-app-do-it.md)** to the desktop app to edit sounds and notes. Claude Code and Codex use a terminal command. Roadie can update the settings files for Claude Desktop, Antigravity, Cursor and VS Code.
-- **Play on any screen, or with friends** who [join from a link](docs/guide/live-sessions.md) in their browser — on laptops, tablets and phones, or paired as a companion stage controller (`Pedals`, `Shortcuts`, `XY Pad`).
+- **Play on any screen, or with friends** who [join from a link](docs/guide/live-sessions.md) in their browser — on laptops, tablets and phones, or paired as a companion stage controller (`Pedals`, `Shortcuts`, `XY pad`).
 
 ## Get it
 
@@ -66,8 +66,8 @@ npm run dev
 
 The recorded instruments are too large for the repository. Without them, modelled stand-ins play in their place. [Build from source](docs/develop/build-from-source.md) explains how to fetch or build them.
 
-In the self-hosted web player, choose **Song → Enable live MCP** to let an AI app edit the
-open song, turn guitar or bass tabs into tracks, shape sounds and control playback.
+In the self-hosted web player, tap the name of your song at the top left, then **Enable live MCP**, to let an AI
+app edit the open song, turn guitar or bass tabs into tracks, shape sounds and control playback.
 [Roadie MCP](services/tones/workflows.md) also supports saved server arrangements. The [self-hosting guide](services/tones/README.md)
 covers the private FastMCP container and Tailscale Serve.
 

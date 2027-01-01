@@ -112,7 +112,10 @@ pub struct Control {
 impl Control {
     /// The error is a sentence for the user.
     pub fn new(fast: bool) -> std::result::Result<Self, String> {
-        let event = Event::new().map_err(|e| format!("Windows could not start the sound: {e}."))?;
+        let event = Event::new().map_err(|why| {
+            eprintln!("no event for the audio thread: {why}");
+            NOT_STARTED
+        })?;
         Ok(Self {
             event,
             stop: AtomicBool::new(false),
@@ -1063,6 +1066,9 @@ impl Clock {
     }
 }
 
+/// When Windows gives a reason that nobody can do anything about.
+const NOT_STARTED: &str = "Windows could not start the sound. Try again, or restart the computer.";
+
 /// What went wrong and what to do about it.
 fn plain_words(e: &Error) -> String {
     const NOT_FOUND: HRESULT = HRESULT(0x8007_0490_u32 as i32);
@@ -1074,7 +1080,11 @@ fn plain_words(e: &Error) -> String {
         AUDCLNT_E_DEVICE_INVALIDATED | AUDCLNT_E_RESOURCES_INVALIDATED => "The speakers or headphones were disconnected.",
         AUDCLNT_E_SERVICE_NOT_RUNNING => "The Windows audio service is not running. Restarting the computer usually helps.",
         E_ACCESSDENIED => "Windows did not allow access to the speakers.",
-        code => return format!("Windows could not start the sound (error {:08X}). Try again, or restart the computer.", code.0),
+        code => {
+            // A number helps nobody who wants to play, only whoever looks for the reason.
+            eprintln!("Windows could not start the sound: error {:08X}", code.0);
+            NOT_STARTED
+        }
     };
     known.into()
 }
@@ -1177,6 +1187,7 @@ mod tests {
         ] {
             let text = plain_words(&Error::from(code));
             assert!(text.ends_with('.') && !text.contains("HRESULT"), "{text}");
+            assert!(!text.contains(|c: char| c.is_ascii_digit()), "{text}");
         }
     }
 }

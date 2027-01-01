@@ -1,11 +1,11 @@
-/** What the phone layout remembers: which pedal shows the sound, the "Controls" sheet, and the headers of Arrange. */
-import { createStore } from '../store';
+/** What the phone layout remembers: which pedal shows the sound, the menu, and the headers of Arrange. */
+import { createSavedStore, createStore } from '../store';
 
 /** The Play view is three pedals on a phone; the pedalboard is a fourth, see `playShows`. */
 export type PhonePart = 'sounds' | 'play' | 'sliders';
-export const phonePart = createStore<PhonePart>('play');
+export const phonePart = createSavedStore<PhonePart>('roadie.phone-part', ['sounds', 'play', 'sliders'], 'play');
 
-/** Whether the "Controls" sheet is open. */
+/** Whether the menu is open. */
 export const mobileMoreOpen = createStore(false);
 
 /** Whether Arrange track headers are collapsed into a slim arm/mute rail on phones. */

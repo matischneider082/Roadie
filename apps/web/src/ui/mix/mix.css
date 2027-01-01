@@ -1,48 +1,75 @@
 /*
  * Every strip is laid out from the same few heights, so that names, faders and values stand in one line each, and one scale
- * at the left serves them all. The heights are those of the desktop app.
+ * at the left serves them all. How a strip is arranged goes by the room of the desk and not by the window: a phone held
+ * sideways has little height, but so has a laptop under the bars of its browser.
  */
 .mix {
   display: flex;
   flex-direction: column;
   height: 100%;
+  /* The strips have a least height. A view that is lower still is scrolled. */
+  overflow: hidden auto;
+}
+/*
+ * Only read aloud: the heading, because everybody else sees in the second row where they are, and why a strip is silent, which
+ * the lamp in Main says to the eye. Where a strip has the room it is written there as well, see below.
+ */
+.mix-title,
+.strip-silence i {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
   overflow: hidden;
+  clip-path: inset(50%);
 }
 .desk {
-  /* From the edge of the text to the first strip. */
-  --first: 56px;
-  /* The middle of the name, and of the line below it. */
+  container: desk / size;
+  /* The dials of the app. A low desk has smaller ones, see below. */
+  --dial: var(--knob);
+  /* What the width leaves over that the strips share in whole pixels. Set by MixView.tsx. */
+  --rest: 0px;
+  position: relative;
+  display: flex;
+  flex: 1 0 252px;
+  padding: 0 var(--margin) 0 var(--edge);
+}
+.desk > * {
+  /* Read by MixView.tsx: for how many strips there is at least room, how narrow they get, and from which width on their knobs and
+     switches stand beside the fader. */
+  --few: 2;
+  --least: 96px;
+  --beside: 184px;
+  /* A name: the middle of its first line, how far above that it can be touched, its type and its lines. */
   --name: 34px;
-  --about: 58px;
+  --head: 26px;
+  --size: 22px;
+  --line: 26px;
+  --lines: 2;
   /* The ends of all faders, from above and from below. */
   --above: 104px;
   --below: 82px;
-  /* Before the text of a strip hangs its lamp. */
-  --lead: 26px;
-  position: relative;
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  padding: 0 var(--margin) 0 var(--edge);
-}
-.desk:not([data-knobs='beside']) {
-  --above: 176px;
-  --below: 100px;
-  --knob: 50px;
-}
-.desk[data-knobs='narrow'] {
-  --below: 148px;
+  /* The number: how far below the fader, how high, and its type. */
+  --clear: 12px;
+  --number: 44px;
+  --digits: 24px;
+  /* Where the words of a strip begin, with their lamps before them, the touch area of its fader, and its number. */
+  --words: 26px;
+  --fader: 22px;
+  --value: var(--words);
+  /* Where its meter begins, and how long the lines behind both are. */
+  --meter: 66px;
+  --rule: 78px;
 }
 @media (max-width: 1399px) {
-  .desk {
-    --first: 48px;
+  .desk > * {
     --name: 28px;
-    --about: 50px;
-    --above: 88px;
-    --below: 70px;
-  }
-  .desk:not([data-knobs='beside']) {
-    --above: 160px;
+    --head: 22px;
+    --size: 18px;
+    --line: 24px;
+    --above: 94px;
+    --below: 74px;
+    --digits: 22px;
   }
 }
 .strips {
@@ -77,21 +104,38 @@
   background: var(--hair);
   content: '';
 }
-.mix-empty {
-  margin: 56px 0 0 var(--lead);
-  font: var(--type-heading);
+/* In the room of the tracks that are still to come. */
+.mix-next {
+  flex: 1;
+  align-self: center;
+  min-width: 0;
+  max-width: 480px;
+  margin: 0;
+  padding: 0 12px 0 var(--words);
+  color: var(--choice);
+  font: var(--type-text);
+  text-wrap: balance;
+}
+.mix-next p {
+  margin: 0 0 8px;
+}
+.mix-next > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
 }
 
 /* ---------------------------------------------------------------- the one scale */
 .mix-scale {
   position: relative;
   flex: none;
-  width: calc(var(--first) - var(--lead));
+  width: 30px;
   margin: var(--above) 0 var(--below);
 }
+/* Clear of the first strip, which has a lighter ground while it is the one you play. */
 .mix-scale span {
   position: absolute;
-  right: -4px;
+  right: 6px;
   bottom: calc(var(--db) * 100%);
   color: var(--quiet);
   font: 500 15px/16px var(--hand);
@@ -102,12 +146,19 @@
 /* ---------------------------------------------------------------- a strip */
 /* Channel strip bay with hairline division, armed elevation, and dedicated Main master bus surface. */
 .strip {
+  /* Small type, and whatever is silent. */
+  --faint: var(--quiet);
   position: relative;
   flex: none;
   width: var(--strip, 200px);
   box-shadow: inset -1px 0 0 color-mix(in srgb, var(--hair) 40%, transparent);
 }
+.strips > .strip:last-child {
+  width: calc(var(--strip, 200px) + var(--rest));
+}
 .strip[data-armed] {
+  /* On this ground the usual grey would be too dark to read. */
+  --faint: var(--choice);
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--lamp) 6%, var(--touch)) 0%,
@@ -115,36 +166,35 @@
   );
 }
 .strip.main {
-  width: 110px;
-  background:
-    radial-gradient(95% 42% at 50% 0%, color-mix(in srgb, var(--ai-signal) 8%, transparent), transparent 72%),
-    var(--bay-surface);
+  --words: 16px;
+  --fader: 12px;
+  --value: 16px;
+  /* The room for its longest number. It never goes by the form of the strips, which goes by what is left to them. */
+  width: 128px;
+  background: var(--bay-surface);
   box-shadow:
     inset 1px 0 0 color-mix(in srgb, var(--bay-border) 82%, transparent),
     var(--bay-sheen);
 }
-.strip[data-armed]::before {
-  position: absolute;
-  top: calc(var(--name) - 4px);
-  left: calc(var(--lead) - 19px);
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--lamp);
-  box-shadow: 0 0 9px 1px color-mix(in srgb, var(--halo) 50%, transparent);
-  content: '';
+@media (max-width: 1399px) {
+  .strip.main {
+    width: 120px;
+  }
+}
+.strip h3 {
+  margin: 0;
 }
 .strip-name {
   position: absolute;
-  top: calc(var(--name) - 26px);
-  right: 0;
-  left: calc(var(--lead) - 24px);
+  top: calc(var(--name) - var(--head));
+  right: 4px;
+  left: 4px;
   display: flex;
   gap: 10px;
-  align-items: center;
-  height: calc(var(--about) - var(--name) + 40px);
-  margin: 0;
-  padding: 0 4px 0 24px;
+  align-items: flex-start;
+  /* As far as the fader, or the knobs over it, without touching them. */
+  height: calc(var(--knobs, var(--above)) - 12px - var(--name) + var(--head));
+  padding: 0 0 0 calc(var(--words) - 4px);
   border: 0;
   border-radius: var(--radius);
   background: none;
@@ -163,68 +213,74 @@ button.strip-name:active {
   }
 }
 /* Visible keyboard focus across mixer strip headers, faders, knobs and switches. */
-.mix :is(button.strip-name, .fader, .knob, .strip-switches .button):focus-visible {
+.mix :is(button.strip-name, .fader, .knob, .strip .button):focus-visible {
   outline: 2px solid var(--ivory);
   outline-offset: -2px;
 }
 .strip.main .strip-name {
   cursor: default;
 }
-.strip-name span:not(.player-dot) {
-  align-self: start;
-  min-width: 0;
-  padding-top: 13px;
+.strip-name > .lamp {
+  position: absolute;
+  top: calc(var(--head) - 4px);
+  left: 4px;
 }
-.strip-name :is(b, small) {
-  display: block;
+.strip-name > .player-dot {
+  margin-top: calc(var(--head) - 13px);
+}
+/* The name first. What it leaves of the lines tells about it. */
+.strip-name > span:not(.player-dot) {
+  min-width: 0;
+  max-height: calc(var(--head) + (var(--lines) - 0.5) * var(--line));
+  padding-top: calc(var(--head) - var(--line) / 2);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .strip-name b {
-  font: 400 22px/26px var(--read);
+  display: -webkit-box;
+  overflow: hidden;
+  font: 400 var(--size) / var(--line) var(--read);
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines);
 }
 :is(.strip[data-armed], .strip.main) .strip-name b {
   font-weight: 500;
 }
 .strip-name small {
-  color: var(--quiet);
-  font: 400 15px/20px var(--read);
+  display: block;
+  overflow: hidden;
+  color: var(--faint);
+  font: 400 15px/18px var(--read);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.strip[data-silent] .strip-name b {
-  color: var(--quiet);
+.strip[data-silent] :is(.strip-name b, .level-text) {
+  color: var(--faint);
 }
-@media (max-width: 1399px) {
-  .strip-name b {
-    font-size: 18px;
-  }
+/* That a strip is silent is said before the rest of its name. */
+.strip-name b:has(+ .strip-silence) {
+  -webkit-line-clamp: calc(var(--lines) - 1);
 }
-.desk:not([data-knobs='beside']) .strip:not(.main) .strip-name b {
-  font-size: 18px;
+/* In the second line of Main, as high as there is room over its fader. Its touch area takes in the name, which is no button. */
+.strip.main > .button {
+  --pad: 0;
+  --top: calc(var(--name) + var(--line) / 2 + 1px);
+  position: absolute;
+  top: var(--top);
+  left: calc(var(--words) - 8px);
+  gap: 7px;
+  justify-content: flex-start;
+  width: 72px;
+  height: min(40px, var(--above) - 11.5px - var(--top));
+  min-height: 0;
+  padding: 0 0 0 8px;
+  font: var(--type-dense);
 }
-/* A name is worth more than the kind of instrument: here it has both lines, and one word leaves the second to the kind. */
-.desk[data-knobs='narrow'] .strip:not(.main) .strip-name {
-  padding-right: 0;
-  .player-dot {
-    display: none;
-  }
-  > span {
-    height: 58px;
-    padding-top: 15px;
-    margin-right: -5px;
-    overflow: hidden;
-  }
-  b {
-    display: -webkit-box;
-    font-size: 17px;
-    line-height: 22px;
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-  small {
-    padding-bottom: 20px;
-  }
+.strip.main > .button::before {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--tap);
+  content: '';
 }
 
 /* ---------------------------------------------------------------- fader and meter */
@@ -233,11 +289,23 @@ button.strip-name:active {
   position: absolute;
   top: calc(var(--above) - 3.5px);
   bottom: calc(var(--below) - 3.5px);
-  left: calc(var(--lead) - 4px);
+  left: var(--fader);
   width: 84px;
 }
 .strip-level .fader {
   width: 56px;
+}
+/* The number below it belongs to it, and is clear of the switches under it or at its side. */
+.strip-level .fader::before {
+  position: absolute;
+  top: calc(100% - 3.5px + var(--clear));
+  left: 0;
+  width: 88px;
+  height: calc(var(--number) - 8px);
+  content: '';
+}
+.strip.main .fader::before {
+  width: calc(4 * var(--digits) + 12px);
 }
 /* Recessed console fader slot matching Play's macro control bay. */
 .strip-level .fader.vertical::after {
@@ -267,43 +335,51 @@ button.strip-name:active {
 }
 .strip-level .meter {
   position: absolute;
-  inset: 3.5px auto auto 70.5px;
+  inset: 3.5px auto auto var(--meter);
   height: calc(100% - 7px);
-}
-.strip.main .meter {
-  left: 66px;
 }
 .strip-level > i {
   position: absolute;
   bottom: calc(3.5px + var(--db) * (100% - 7px));
-  left: 1px;
-  width: 82px;
+  left: 4px;
+  width: var(--rule);
   height: 1px;
   background: var(--hair);
   opacity: 0.55;
 }
 .level-text {
   position: absolute;
-  bottom: calc(var(--below) - 58px);
-  left: var(--lead);
-  height: 44px;
-  font: var(--type-value);
+  bottom: calc(var(--below) - var(--clear) - var(--number));
+  left: var(--value);
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  height: var(--number);
+  font: 500 var(--digits) / 1 var(--hand);
   font-variant-numeric: tabular-nums;
-  line-height: 44px;
   white-space: nowrap;
   pointer-events: none;
 }
-.strip[data-silent] .level-text {
+.level-text .icon {
+  flex: none;
   color: var(--quiet);
+}
+/* Eight pixels are left to the line of the strip. */
+:is(.desk[data-knobs='narrow'] .strip, .desk .strip.main) .level-text {
+  gap: 4px;
+}
+:is(.desk[data-knobs='narrow'] .strip, .desk .strip.main) .level-text .icon {
+  width: 14px;
+  height: 14px;
 }
 
 /* ---------------------------------------------------------------- pan, space, mute, solo */
 /* In a column of its own, as high as the fader and evenly spread. */
 .strip-side {
   position: absolute;
-  top: calc(var(--above) - 8px);
-  bottom: calc(var(--below) - 10px);
-  left: calc(var(--lead) + min(var(--strip), 224px) - 112px);
+  top: calc(var(--above) - 4px);
+  bottom: calc(var(--below) - 3.5px);
+  left: calc(var(--words) + min(var(--strip), 224px) - 112px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -319,212 +395,266 @@ button.strip-name:active {
 .strip-switches {
   display: flex;
   flex-direction: column;
+  gap: 8px;
 }
 .strip-switches .button {
+  --pad: 0;
   gap: 9px;
   justify-content: flex-start;
   width: 80px;
+  padding: 0 0 0 12px;
   font: var(--type-dense);
 }
-/* The knobs side by side over the fader, mute and solo under it. */
-.desk:not([data-knobs='beside']) {
-  .strip-side {
-    display: contents;
+
+@container desk (height >= 540px) {
+  .desk[data-knobs='beside'] {
+    .strip-name > span:has(.strip-silence) {
+      max-height: none;
+    }
+    .strip-name .strip-silence {
+      white-space: normal;
+    }
+    .strip-silence i {
+      position: static;
+      clip-path: none;
+      font-style: normal;
+    }
   }
-  .strip-knobs {
-    position: absolute;
-    top: calc(var(--about) + 20px);
-    left: calc(var(--lead) - 6px);
-    display: flex;
+  /* No room beside the fader: the knobs stand over it, mute and solo under it. */
+  .desk:not([data-knobs='beside']) {
+    > * {
+      --size: 17px;
+      --line: 20px;
+      --lines: 3;
+      --knobs: calc(var(--name) + 60px);
+      --above: calc(var(--knobs) + 84px);
+      --below: 96px;
+      --clear: 8px;
+      --number: 36px;
+    }
+    .strips {
+      --knob: 50px;
+    }
+    .strip-side {
+      display: contents;
+    }
+    .strip-knobs {
+      position: absolute;
+      top: var(--knobs);
+      right: 8px;
+      left: 8px;
+      display: flex;
+      gap: 8px;
+    }
+    .strip-knobs .knob {
+      flex: 1;
+      min-width: 48px;
+    }
+    .strip-switches {
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      left: 4px;
+      flex-direction: row;
+    }
+    .strip-switches .button {
+      gap: calc(var(--words) - 16px);
+      width: calc(50% - 4px);
+      padding-left: 4px;
+      font-size: 16px;
+    }
   }
-  .strip-knobs .knob {
-    width: clamp(48px, var(--strip) / 2, 64px);
-    min-width: 0;
-  }
-  .strip-knobs .knob-name {
-    font-size: 16px;
-  }
-  .strip-switches {
-    position: absolute;
-    bottom: 0;
-    left: calc(var(--lead) - 14px);
-    flex-direction: row;
-  }
-  .strip-switches .button {
-    --pad: 0;
-    gap: 7px;
-    justify-content: flex-start;
-    width: 66px;
-    padding-left: 1px;
-    font-size: 16px;
-  }
-}
-/* One below the other, their lamps in the margin and the words under the name. */
-.desk[data-knobs='narrow'] {
-  .strip-switches {
-    flex-direction: column;
-  }
-  .strip-switches .button {
-    width: 88px;
+  /* The least width: one thing below the other, and all of it from one line at the left. */
+  .desk[data-knobs='narrow'] {
+    > * {
+      --size: 16px;
+      --line: 18px;
+      --knobs: calc(var(--name) + 56px);
+      --above: calc(var(--knobs) + 116px);
+      --below: 152px;
+      --digits: 18px;
+    }
+    .strips {
+      --knob: 48px;
+      --words: 22px;
+      --fader: 4px;
+      --meter: 60px;
+      --rule: 64px;
+      --value: 7px;
+    }
+    .player-dot {
+      display: none;
+    }
+    .strip-name b[data-long] {
+      font-size: 15px;
+    }
+    .strip-name b[data-longest] {
+      letter-spacing: -0.35px;
+    }
+    .strip-knobs {
+      right: 4px;
+      left: 4px;
+      flex-direction: column;
+    }
+    /* The name beside the dial, and low, so that a finger that only rests on the dial does not put it back. */
+    .strip-knobs .knob {
+      flex: none;
+      flex-direction: row;
+      align-items: flex-end;
+    }
+    .strip-knobs .knob-name {
+      align-items: center;
+      height: 26px;
+      margin: 0 0 4px;
+      font-size: 15px;
+    }
+    .strip-switches {
+      flex-direction: column;
+    }
+    .strip-switches .button {
+      width: 88px;
+    }
   }
 }
 
-/* Phones: compact channel strips scroll smoothly beside a clearly accessible Main fader. */
+/*
+ * Low: everything stands beside the fader, which has nearly all of the height. In wide strips it is where it is in a higher desk,
+ * only closer together the less height there is.
+ */
+@container desk (height < 540px) {
+  .desk > * {
+    --least: 128px;
+    --name: clamp(13px, 12cqh - 31px, 28px);
+    --head: min(var(--name), 22px);
+    --above: calc(2 * var(--name) + 34px);
+    --below: calc(var(--name) + 31px);
+    --clear: 8px;
+    --number: 36px;
+  }
+  .strips {
+    --knob: clamp(48px, 40cqh - 100px, var(--dial));
+  }
+  /* In narrow ones it has a column that is as wide as a finger. */
+  .desk:not([data-knobs='beside']) {
+    > * {
+      --size: 16px;
+      --line: 18px;
+      --digits: 20px;
+    }
+    .strips {
+      --words: 22px;
+      --fader: 4px;
+      --meter: 60px;
+      --rule: 64px;
+      --value: 8px;
+      --knob: 48px;
+    }
+    .strip-side {
+      right: 4px;
+      bottom: var(--below);
+      left: 76px;
+      width: auto;
+    }
+    .strip-knobs .knob {
+      min-width: 48px;
+    }
+    .strip-knobs .knob-name {
+      font-size: 15px;
+    }
+    .strip-switches .button {
+      gap: 5px;
+      width: 48px;
+      padding: 0 0 0 3px;
+      font-size: 15px;
+    }
+  }
+}
+@container desk (364px <= height < 540px) {
+  .desk:not([data-knobs='beside']) .player-dot {
+    display: none;
+  }
+}
+/* No height for four things one below the other: two and two, in every strip. */
+@container desk (height < 364px) {
+  .desk > * {
+    --least: 178px;
+    --beside: 999px;
+  }
+  .desk:not([data-knobs='beside']) {
+    .strip-side {
+      left: calc(70px + min(12px, (var(--strip) - 178px) / 2));
+      display: grid;
+      grid-template-columns: repeat(2, minmax(48px, 64px));
+      gap: 12px 8px;
+      place-items: center;
+      place-content: center start;
+    }
+    .strip-switches {
+      display: contents;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- phones */
 @media (max-width: 799px), (max-height: 559px) {
   .mix {
     padding-top: 8px;
+  }
+  .desk {
+    padding: 0 8px;
   }
   /* As long as all strips fit, a finger that goes sideways is on its way to the next pedal. */
   .desk:not([data-scrolls]) .strips {
     touch-action: none;
   }
-  /* Nothing stands over the faders, so they get the height. */
-  .desk[data-knobs='beside'] {
-    --above: 88px;
-    --below: 76px;
+  /* Otherwise it brings the others, wherever it sets off, and the next pedal only where there are no more. */
+  .desk[data-scrolls] .strips :is(.fader, .knob, .knob *) {
+    touch-action: inherit;
   }
-  .desk {
-    --first: 34px;
-    --lead: 12px;
-    --name: 22px;
-    --about: 40px;
-    --above: 136px;
-    --below: 124px;
-    padding: 0 max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
+  .strips[data-after]:not([data-before]) {
+    touch-action: pan-right;
   }
-  .desk:not([data-knobs='beside']) {
-    --above: 136px;
-    --below: 124px;
-    --knob: 42px;
+  .strips[data-before]:not([data-after]) {
+    touch-action: pan-left;
   }
-  .desk[data-knobs='narrow'] {
-    --below: 124px;
+  .mix-scale {
+    width: 26px;
   }
   .mix-scale span {
-    right: -2px;
-    font-size: 15px;
+    right: 4px;
   }
-  .strip.main {
+  .desk .strip.main {
+    --digits: 16px;
+    --words: 12px;
+    --fader: 4px;
+    --meter: 60px;
+    --rule: 70px;
+    --value: 6px;
     width: 84px;
   }
-  .strip.main::after {
-    position: absolute;
-    inset: 8px auto 8px 0;
-    width: 1px;
-    background: var(--hair);
-    content: '';
-  }
-  .strip[data-armed]::before {
-    left: 2px;
-  }
-  .strip-name {
-    top: 0;
-    left: 0;
-    height: var(--tap);
-    padding: 0 4px 0 12px;
-  }
-  .strip-name span:not(.player-dot),
-  .desk[data-knobs='narrow'] .strip:not(.main) .strip-name > span {
-    height: auto;
-    margin-right: 0;
-    padding-top: 4px;
-  }
-  .strip-name b,
-  .desk:not([data-knobs='beside']) .strip:not(.main) .strip-name b,
-  .desk[data-knobs='narrow'] .strip:not(.main) .strip-name b {
-    display: block;
-    font-size: 16px;
-    line-height: 19px;
-    white-space: nowrap;
-    -webkit-line-clamp: unset;
-  }
-  .desk[data-knobs='narrow'] .strip:not(.main) .strip-name small {
-    padding-bottom: 0;
-  }
-  .strip-level {
-    left: calc(var(--lead) - 4px);
-    width: 68px;
-  }
-  .strip-level .fader {
-    width: 48px;
-  }
-  .strip-level .meter,
-  .strip.main .meter {
-    left: 56px;
-  }
-  .strip-level > i {
-    width: 66px;
-  }
-  .level-text {
-    left: var(--lead);
-    bottom: calc(var(--below) - 42px);
-    height: 36px;
-    font-size: 16px;
-    line-height: 36px;
-  }
-  .desk:not([data-knobs='beside']) .strip-knobs {
-    top: 50px;
-    left: 0;
-  }
-  .desk:not([data-knobs='beside']) .strip-knobs .knob {
-    width: 48px;
-    min-width: 48px;
-  }
-  .desk:not([data-knobs='beside']) .strip-knobs .knob-name {
-    font-size: 15px;
-  }
-  .desk:not([data-knobs='beside']) .strip-switches {
-    left: 0;
-    flex-direction: column;
-  }
-  .desk:not([data-knobs='beside']) .strip-switches .button {
-    width: 84px;
-    font-size: 15px;
+  .desk .strip.main .level-text {
+    gap: 3px;
   }
 }
-
-/* Landscape phones: keep vertical fader travel generous without knobs colliding with fader handles. */
-@media (max-height: 559px) and (orientation: landscape) {
-  .desk {
-    --above: 62px;
-    --below: 48px;
+@media (max-width: 799px) {
+  .desk > * {
+    --name: 13px;
+    --head: 13px;
   }
-  .desk[data-knobs='beside'] {
-    --above: 62px;
-    --below: 48px;
+}
+/* Upright, the only track takes the width, and what brings the next one stands below all faders. */
+@media (max-width: 799px) and (min-height: 560px) {
+  .desk:has(.strip + .mix-next) {
+    padding-bottom: 116px;
   }
-  /* No height for a column: the knobs in one line, and mute and solo below them. */
-  .desk[data-knobs='beside'] .strip-side {
-    left: calc(var(--lead) + 92px);
-    display: grid;
-    grid-template-columns: auto auto;
-    align-content: center;
-    justify-content: start;
-    width: auto;
-    gap: 12px 20px;
+  .strips:has(.strip + .mix-next) {
+    --few: 1;
   }
-  .desk[data-knobs='beside'] .strip-switches {
-    grid-column: 1 / -1;
-    flex-direction: row;
-  }
-  .desk:not([data-knobs='beside']),
-  .desk[data-knobs='narrow'] {
-    --above: 122px;
-    --below: 76px;
-    --knob: 34px;
-  }
-  .desk:not([data-knobs='beside']) .strip-knobs {
-    top: 48px;
-  }
-  .desk:not([data-knobs='beside']) .strip-knobs .knob-name {
-    height: 36px;
-    margin-top: -18px;
-  }
-  .desk:not([data-knobs='beside']) .strip-switches {
-    flex-direction: row;
-  }
-  .desk:not([data-knobs='beside']) .strip-switches .button {
-    width: 48px;
-    padding: 0;
+  .strip + .mix-next {
+    position: absolute;
+    inset: auto 0 0;
+    height: 116px;
+    max-width: none;
+    padding: 12px 16px 0;
   }
 }

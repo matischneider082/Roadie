@@ -21,7 +21,7 @@ const TO_TOUCH = SURFACES.filter(({ value }) => value !== 'learn');
 
 /**
  * The instrument along the bottom: neck or keys. The guitar's status and the chord stand over it. On a phone
- * the status is in the Controls sheet, and the instrument takes all the height its pedal has.
+ * the status is in the menu, and the instrument takes all the height its pedal has.
  */
 export function Surface({ children, hasLessons = true, focused = false }: { children?: ReactNode; hasLessons?: boolean; focused?: boolean }) {
   useIsNeck();

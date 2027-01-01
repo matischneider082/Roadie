@@ -3,7 +3,7 @@ type: Architecture
 title: "Crate Graph and Core Architecture"
 description: "Shared Rust workspace boundaries, wire contracts in `rh-model`, practice playback, native/WASM host separation, how hosts keep a song the core refuses, and how they keep one that changes somewhere else."
 tags: [architecture, rust, wasm, workspace, contracts]
-generated: { by: "claude-code/claude", at: "2026-12-31T21:58:45Z" }
+generated: { by: "claude-code/claude", at: "2027-01-01T03:20:12Z" }
 sources:
   - { id: "practice-wasm", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-wasm/src/play_song.rs", title: "Practice WASM interface" }
   - { id: "practice-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-practice/src/lib.rs", title: "Practice song and chart" }
@@ -45,7 +45,7 @@ The workspace is `crates/*` plus `apps/native`: 13 crates and one app package ca
 | `rh-engine` | Transport, sequencer, mixer, offline render | `rh-model`, `rh-dsp`, `rh-guitar` |
 | `rh-session` | Document, undo, recording, files | `rh-model`, `rh-dsp`, `rh-engine` |
 | `rh-practice-audio` | Local audio decoding, analysis and stretching | none |
-| `rh-practice` | Practice charts, MIDI import, guide rendering and judgement | `rh-model`, `rh-dsp`, `rh-engine`, `rh-session`, `rh-practice-audio` |
+| `rh-practice` | Practice charts, MIDI import, fitting a part to an instrument, guide rendering and judgement | `rh-model`, `rh-dsp`, `rh-engine`, `rh-session`, `rh-practice-audio` |
 | `rh-ai` | Sound design, MCP tools, derivations, `roadie-tones` worker | `rh-model`, `rh-dsp`, `rh-session`, `rh-guitar`, `rh-lab` |
 | `rh-pack` | Build tool for `.rhpack` files | `rh-model`, `rh-dsp`, `rh-lab` |
 | `rh-wasm` | C interface for the browser | `rh-model`, `rh-dsp`, `rh-guitar`, `rh-engine`, `rh-session`, `rh-ai`, `rh-tuner`, `rh-practice` |

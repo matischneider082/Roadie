@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { HostClock } from '../src/core/jam/clock';
 import { Follower } from '../src/core/jam/follower';
 import type { JamTransport } from '../src/core/jam/messages';
-import { advance, ticksBetween, ticksPerMs, type Tempo } from '../src/core/jam/position';
+import { advance, beatsLeft, ticksBetween, ticksPerMs, type Tempo } from '../src/core/jam/position';
 import { SpeakerClock } from '../src/core/jam/speaker';
 import type { MovingPosition, ToEngine } from '../src/core/protocol';
 
@@ -93,6 +93,25 @@ describe('positions', () => {
     expect(ticksBetween(3850, 3840 + 7670, LOOP)).toBe(-20);
     expect(ticksBetween(3840 + 7670, 3850, LOOP)).toBe(20);
     expect(ticksBetween(3840, 4800, LOOP)).toBe(960);
+  });
+});
+
+describe('the beats before a recording', () => {
+  // As `count_in_shows_the_beats_left_and_keeps_the_song_grid` in crates/rh-engine: a beat lasts half a second.
+  const threeFour: Tempo = { ...LOOP, timeSig: { num: 3, den: 4 } };
+  const shown = (start: number, bars: number, tempo: Tempo, moments: number[]) => moments.map((ms) => beatsLeft(start, ms, bars, tempo));
+
+  test('are counted down to one, which stays until the recording has begun', () => {
+    expect(shown(0, 1, threeFour, [0, 499, 501, 999, 1001, 1499])).toEqual([3, 3, 2, 2, 1, 1]);
+    // The news of the start may be late, and a clock may be a little off.
+    expect(shown(0, 1, threeFour, [-20, 1700])).toEqual([3, 1]);
+    expect(shown(0, 2, threeFour, [0, 2999])).toEqual([6, 1]);
+  });
+  test('fall on the beats of the song, wherever it starts from', () => {
+    expect(shown(960 + 480, 1, threeFour, [0, 249, 251, 749, 751, 1249, 1251, 1499])).toEqual([3, 3, 3, 3, 2, 2, 1, 1]);
+  });
+  test('are eighths where the song counts in eighths', () => {
+    expect(shown(0, 1, { ...LOOP, timeSig: { num: 6, den: 8 } }, [0, 251, 1251, 1499])).toEqual([6, 5, 1, 1]);
   });
 });
 

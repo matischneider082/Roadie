@@ -1,12 +1,14 @@
 /**
  * Pure controller logic: tap tempo averaging, XY pad geometry & presets, dynamic pedal subtitles
- * (future-proofed for optional amp cab/mic fields), quick recall slot building, and safe haptics.
+ * (future-proofed for optional amp cab/mic fields), quick recall slot building, what the connection means for the pads,
+ * and safe haptics.
  */
 import type { Jam } from '../../core/jam';
-import type { Patch, Track } from '../../core/model';
+import type { Patch, RemoteCommand, Track } from '../../core/model';
 import { MACRO_NAMES } from '../../core/music';
 import { AMPS, CABS, DIRTS, kindOf, MICS, MOTIONS } from '../board/kinds';
-import { isEmptyPlace, MACRO, resolvedCab, type Pedal } from '../board/pedals';
+import { isEmptyPlace, MACRO, resolvedCab, switchedOff, type Pedal } from '../board/pedals';
+import { connection, hostName, ownRights, waitingFor } from '../jam/peopleWords';
 
 /** The three large-target surfaces of the companion controller. */
 export type ControllerSurface = 'pedals' | 'shortcuts' | 'xy';
@@ -14,7 +16,7 @@ export type ControllerSurface = 'pedals' | 'shortcuts' | 'xy';
 /** Whether the XY pad holds its position on release or springs back to neutral. */
 export type XYMode = 'latch' | 'spring';
 
-/** Whether the 6 quick recall pads switch tracks or load presets on the armed track. */
+/** Whether the quick recall pads switch tracks or load presets on the armed track. */
 export type RecallKind = 'tracks' | 'sounds';
 
 /** A pair of macro indices controlled simultaneously on the XY pad. */
@@ -24,6 +26,9 @@ export interface XYPair {
   readonly x: number;
   readonly y: number;
 }
+
+/** What a finger moves sideways, and what upwards. */
+export type Knobs = Pick<XYPair, 'x' | 'y'>;
 
 /** Quick dual-axis presets for the XY expression pad. */
 export const XY_PRESETS: readonly XYPair[] = [
@@ -37,7 +42,7 @@ export const XY_PRESETS: readonly XYPair[] = [
 export const MIN_BPM = 30;
 export const MAX_BPM = 300;
 /** Gaps longer than this reset the tap streak (slower than ~27 BPM). */
-const TAP_RESET_MS = 2200;
+export const TAP_RESET_MS = 2200;
 /** Faster taps than this are bounce noise (faster than 400 BPM). */
 const TAP_MIN_MS = 150;
 /** Number of recent taps retained for the moving average. */
@@ -97,22 +102,28 @@ export function formatAmpRig(shape: Patch['shape']): string {
   return parts.join(' · ');
 }
 
+/** A pedal can be on and still change nothing. Beside its lamp, 0% would look like a fault. */
+function howMuch(value: number | undefined, words?: string): string {
+  const percent = Math.round(clamp01(value ?? 0) * 100);
+  return percent === 0 ? 'Turned down' : (words ?? `${percent}%`);
+}
+
 /** Live secondary label displayed on each of the 6 stompbox pads. */
 export function pedalSubtitle(patch: Patch, pedal: Pedal): string {
-  if (isEmptyPlace(patch, pedal)) return 'Empty';
+  if (isEmptyPlace(patch, pedal)) return `Add ${pedal}`;
   switch (pedal) {
     case 'leveler':
-      return `${Math.round(clamp01(patch.shape.squash) * 100)}%`;
+      return howMuch(patch.shape.squash);
     case 'dirt':
       return kindOf(DIRTS, patch.dirt.kind).name;
     case 'amp':
-      return formatAmpRig(patch.shape);
+      return kindOf(AMPS, patch.shape.amp).name;
     case 'motion':
-      return kindOf(MOTIONS, patch.motion).name;
+      return howMuch(patch.macros[MACRO.motion], kindOf(MOTIONS, patch.motion).name);
     case 'echo':
-      return `${Math.round(clamp01(patch.macros[MACRO.echo] ?? 0) * 100)}%`;
+      return howMuch(patch.macros[MACRO.echo]);
     case 'space':
-      return `${Math.round(clamp01(patch.macros[MACRO.space] ?? 0) * 100)}%`;
+      return howMuch(patch.macros[MACRO.space]);
   }
 }
 
@@ -131,15 +142,32 @@ export function xyValuesFromPoint(
   return { x, y };
 }
 
-/** Return the resting `(x, y)` macro values used when releasing the XY pad in Spring mode. */
+/**
+ * Return the resting `(x, y)` macro values used when releasing the XY pad in Spring mode: those of the sound itself, or
+ * where the finger found them when nobody knows these.
+ */
 export function xySpringNeutral(
   usualMacros: readonly number[] | null | undefined,
-  pair: Pick<XYPair, 'x' | 'y'>,
+  pair: Knobs,
+  before?: { x: number; y: number },
 ): { x: number; y: number } {
   return {
-    x: clamp01(usualMacros?.[pair.x] ?? 0.5),
-    y: clamp01(usualMacros?.[pair.y] ?? 0.5),
+    x: clamp01(usualMacros?.[pair.x] ?? before?.x ?? 0.5),
+    y: clamp01(usualMacros?.[pair.y] ?? before?.y ?? 0.5),
   };
+}
+
+/** Another knob for one of the two axes. The one that is on the other axis already changes places with it. */
+export function chooseAxis({ x, y }: Knobs, axis: 'x' | 'y', macro: number): Knobs {
+  if (axis === 'x') return { x: macro, y: macro === y ? x : y };
+  return { x: macro === x ? y : x, y: macro };
+}
+
+/** Why moving a knob changes nothing one can hear: what to switch on, or the place that is empty. */
+export function whatStops(sound: Patch, macro: number): { command: RemoteCommand } | { empty: 'motion' } | null {
+  if (macro === MACRO.motion && isEmptyPlace(sound, 'motion')) return { empty: 'motion' };
+  const off = switchedOff(sound, macro);
+  return off && { command: off.command };
 }
 
 /** Format a macro index and unit value as a compact readout, e.g. `"Drive 64"`. */
@@ -148,20 +176,21 @@ export function formatMacroReadout(index: number, value: number): string {
   return `${name} ${Math.round(clamp01(value) * 100)}`;
 }
 
-/** One of the 6 quick recall pads on the Shortcuts deck. */
+/** One of the quick recall pads on the Shortcuts deck. */
 export interface RecallSlot {
   readonly slot: number;
   readonly id: string | number;
   readonly title: string;
+  /** Empty when it would only say the title again. */
   readonly detail: string;
   readonly active: boolean;
   readonly kind: RecallKind;
 }
 
-/** Number of quick recall pads displayed on the Shortcuts deck. */
+/** Number of sounds offered on the Shortcuts deck. */
 export const RECALL_SLOT_COUNT = 6;
 
-/** Build up to 6 quick track or saved/factory sound recall slots for stage switching. */
+/** Build a slot for every track, or for 6 saved and factory sounds, for stage switching. */
 export function buildRecallSlots(
   tracks: readonly Track[],
   armedId: number | null,
@@ -170,11 +199,11 @@ export function buildRecallSlots(
   kind: RecallKind,
 ): RecallSlot[] {
   if (kind === 'tracks') {
-    return tracks.slice(0, RECALL_SLOT_COUNT).map((track, i) => ({
+    return tracks.map((track, i) => ({
       slot: i + 1,
       id: track.id,
       title: track.name,
-      detail: track.patch.name,
+      detail: track.patch.name === track.name ? '' : track.patch.name,
       active: track.id === armedId,
       kind: 'tracks',
     }));
@@ -219,20 +248,26 @@ export interface ConnectionSummary {
   readonly warning: boolean;
 }
 
-/** Derive the concise status strip text for either live companion mode or standalone local mode. */
+const atStart = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** What this screen controls, and whether that still holds. */
 export function connectionSummary(jam: Jam | null): ConnectionSummary {
-  if (!jam) {
-    return { label: 'Local rig', detail: 'Standalone', live: true, warning: false };
-  }
-  const host = jam.host ?? 'Host';
-  if (jam.state === 'reconnecting') {
-    return { label: host, detail: 'Reconnecting', live: false, warning: true };
-  }
-  if (jam.me?.muted) {
-    return { label: host, detail: 'Muted by host', live: false, warning: true };
-  }
-  const detail = jam.delay !== null ? `${jam.delay} ms` : 'Connected';
-  return { label: host, detail, live: jam.state === 'joined', warning: false };
+  if (!jam) return { label: 'This device only', detail: 'How to connect', live: false, warning: false };
+  const label = atStart(hostName(jam));
+  if (jam.state === 'reconnecting') return { label, detail: 'Connecting again', live: false, warning: true };
+  if (jam.me?.muted) return { label, detail: ownRights(jam), live: false, warning: true };
+  // Under the host's name, "Just came in" would be about them.
+  const isMeasured = jam.me !== null && jam.me.link !== 'new' && jam.me.link !== 'away';
+  return { label, detail: isMeasured ? connection(jam.me!) : 'Connected', live: jam.state === 'joined', warning: false };
+}
+
+/** Why no pad answers at the moment, or null while they do. */
+export function whyStopped(jam: Jam | null): { title: string; text: string } | null {
+  if (!jam) return null;
+  if (jam.state === 'reconnecting') return { title: 'Connecting again', text: waitingFor(jam) };
+  if (!jam.me?.muted) return null;
+  const host = hostName(jam);
+  return { title: `${atStart(host)} has muted you for now`, text: `Nothing can be changed until ${host} takes that back.` };
 }
 
 /** Trigger subtle tactile haptic feedback when the browser supports Vibration API. */

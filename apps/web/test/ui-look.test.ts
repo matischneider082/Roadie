@@ -71,7 +71,7 @@ describe('colours', () => {
     const files = sources(ui, /\.css$/);
     const known = new Set(files.flatMap(([, text]) => [...text.matchAll(/(--[a-z0-9-]+)\s*:/g)].map(([, name]) => name)));
     // Set from code.
-    const live = ['--at', '--own', '--share', '--heat', '--level', '--db', '--strip', '--row', '--player', '--covered', '--notice-right', '--notice-room', '--notice-y', '--pick', '--nod'];
+    const live = ['--at', '--own', '--share', '--heat', '--level', '--db', '--strip', '--row', '--player', '--covered', '--notice-right', '--notice-room', '--notice-y', '--beside-message', '--pick', '--nod'];
     const missing = files.flatMap(([file, text]) =>
       [...text.matchAll(/var\((--[a-z0-9-]+)/g)].map(([, name]) => name!).filter((name) => !known.has(name) && !live.includes(name)).map((name) => `${file}: ${name}`),
     );

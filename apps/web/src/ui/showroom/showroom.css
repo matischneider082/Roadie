@@ -3,6 +3,8 @@
   --room-air: rgb(16 19 19);
   --room-glass: rgb(29 34 33 / 0.91);
   --room-gutter: clamp(22px, 2.6vw, 46px);
+  /* Between two parts of a card, on each side of their line. */
+  --room-gap: clamp(14px, 2.4vh, 26px);
   position: fixed;
   inset: 0;
   width: 100%;
@@ -28,41 +30,60 @@
 .guitar-showroom::backdrop {
   background: var(--low);
 }
-.guitar-showroom :is(h1, p, dl, dd) {
+.guitar-showroom [hidden] {
+  display: none;
+}
+.guitar-showroom :where(h1, h2, p, dl, dd) {
   margin: 0;
 }
 .guitar-showroom button {
   touch-action: manipulation;
-  transition:
-    color var(--fade),
-    background-color var(--fade),
-    box-shadow var(--fade);
 }
-.guitar-showroom button:focus-visible {
-  outline: 2px solid var(--ivory);
-  outline-offset: -3px;
+@media (hover: hover) {
+  .guitar-showroom :is(.button:not(.answer), .chooser button, .showroom-tabs button, .showroom-items button, .gear-finishes button):hover:not([aria-disabled]) {
+    background-color: var(--touch);
+  }
+  .guitar-showroom .button.answer:hover {
+    background-color: var(--choice);
+  }
 }
-.guitar-showroom button:enabled:hover:not(.answer, .second, [aria-pressed='true'], [aria-current]) {
-  background-color: var(--touch);
+/* They have the focus only so that it is somewhere. */
+:root[data-keyboard] .guitar-showroom :is(h1, .showroom-stage, .showroom-panel):focus-visible {
+  outline: none;
 }
-.guitar-showroom .button.answer:enabled:hover {
-  background-color: var(--choice);
+.showroom-word {
+  white-space: nowrap;
 }
-.guitar-showroom .button.second:enabled:hover {
-  background-color: var(--touch);
+/* A name of the player's own can be one word that is longer than the line. */
+.showroom-name,
+.showroom-hits b,
+.showroom-way-in,
+.showroom-answer > p,
+.showroom-plan {
+  overflow-wrap: anywhere;
+}
+/* Only read aloud. */
+.showroom-aside {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
+/* ---------------------------------------------------------------- the stage */
 /* Light falls away before the stage edges so controls keep their contrast at every viewing angle. */
 .showroom-stage {
   position: relative;
+  /* What opens in its first line lies over the card. */
+  z-index: 1;
   isolation: isolate;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template: 'head head' auto 'shelf canvas' minmax(0, 1fr) 'shelf views' auto / auto minmax(0, 1fr);
   min-width: 0;
-  max-width: 100%;
   min-height: 0;
-  overflow: hidden;
+  outline: none;
   background:
     linear-gradient(0deg, rgb(10 13 13 / 0.94), transparent 29%),
     radial-gradient(ellipse at 48% 55%, rgb(202 169 122 / 0.17), transparent 53%),
@@ -99,196 +120,10 @@
   filter: blur(5px);
   content: '';
 }
-.showroom-tools,
-.showroom-cameras,
-.showroom-carousel,
-.showroom-strip,
-.showroom-price {
-  display: flex;
-  align-items: center;
-}
-.showroom-topbar {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  min-width: 0;
-  max-width: 100%;
-  margin: max(12px, env(safe-area-inset-top)) 16px 0;
-}
-.showroom-tools {
-  position: relative;
-  z-index: 1;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  min-width: 0;
-  max-width: 100%;
-}
-.showroom-browse {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  max-width: 100%;
-}
-.showroom-search {
-  flex: 1 1 180px;
-  min-width: 0;
-  max-width: 340px;
-  min-height: 36px;
-  padding: 6px 12px;
-  border: 1px solid var(--hair);
-  border-radius: 18px;
-  background: rgb(13 17 16 / 0.78);
-  color: var(--ivory);
-  font: var(--type-second);
-}
-.showroom-search::placeholder {
-  color: var(--quiet);
-}
-.showroom-tabs {
-  display: flex;
-  gap: 2px;
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  touch-action: pan-x;
-  padding: 2px;
-  border-radius: 18px;
-  background: rgb(13 17 16 / 0.65);
-}
-.showroom-tabs button {
-  flex-shrink: 0;
-  min-height: 32px;
-  padding: 4px 9px;
-  border: 0;
-  border-radius: 16px;
-  background: transparent;
-  color: var(--choice);
-  font: var(--type-dense);
-  cursor: pointer;
-}
-.showroom-tabs button[aria-selected='true'] {
-  background: var(--touch);
-  color: var(--ivory);
-  box-shadow: inset 0 0 0 1px var(--engraved);
-}
-/* Draw focus inside the scrolling strip so the end tabs keep a complete ring. */
-.showroom-tabs button:focus-visible {
-  outline: 2px solid var(--ivory);
-  outline-offset: -3px;
-}
-.showroom-chip-glyph {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border: 1px solid var(--hair);
-  border-radius: 10px;
-  color: var(--ivory);
-}
-.showroom-history {
-  display: grid;
-  gap: 6px;
-  margin-block: 12px;
-  padding-block: 10px;
-  border-block: 1px solid var(--hair);
-  color: var(--choice);
-  font: var(--type-second);
-}
-.showroom-history a {
-  color: var(--lamp);
-  font: var(--type-dense);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.showroom-lock {
-  display: grid;
-  gap: 6px;
-  margin-top: 14px;
-  padding: 10px 12px;
-  border: 1px solid var(--hair);
-  border-radius: 10px;
-  background: rgb(13 17 16 / 0.45);
-  font: var(--type-dense);
-}
-.showroom-lock > div:first-child {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--quiet);
-}
-.showroom-lock code {
-  color: var(--lamp);
-  font-size: 12px;
-}
-.showroom-lock-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.showroom-equip-wide {
-  grid-column: 1 / -1;
-}
-.showroom-empty {
-  display: grid;
-  gap: 10px;
-  padding-block: 24px;
-  color: var(--choice);
-}
-.profile-rig {
-  display: grid;
-  gap: 6px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--hair);
-  border-radius: 10px;
-  background: rgb(13 17 16 / 0.4);
-}
-.profile-rig h3 {
-  margin: 0;
-  font: var(--type-item);
-}
-/* Give native selectors in Profile Studio comfortable touch height and matching surface tokens. */
-.profile-studio .field select {
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--hair);
-  border-radius: 10px;
-  background: var(--low);
-  color: var(--ivory);
-  font: var(--type-second);
-}
-.showroom-tools > .icon-button {
-  position: absolute;
-  left: 0;
-}
-.showroom-cameras {
-  padding: 2px;
-  border-radius: 28px;
-  background: rgb(13 17 16 / 0.72);
-}
-.showroom-cameras .button {
-  padding-inline: clamp(14px, 1.6vw, 30px);
-  border-radius: 26px;
-  color: var(--choice);
-}
-.showroom-cameras [aria-pressed='true'] {
-  background: var(--touch);
-  color: var(--ivory);
-  box-shadow: inset 0 0 0 1px var(--engraved);
-}
 .showroom-canvas {
   position: relative;
+  grid-area: canvas;
   min-width: 0;
-  max-width: 100%;
   min-height: 0;
   overflow: hidden;
   touch-action: none;
@@ -304,330 +139,717 @@
   height: 100%;
   pointer-events: none;
 }
-.showroom-zoom {
-  position: absolute;
-  right: 16px;
-  bottom: 108px;
-  display: grid;
-  background: rgb(14 19 18 / 0.65);
-  border-radius: 25px;
-}
-.showroom-zoom .button:first-child {
-  box-shadow: 0 1px 0 rgb(235 234 217 / 0.14);
-}
-.showroom-zoom .button {
-  border-radius: 50%;
-}
-.showroom-carousel {
+.showroom-views {
+  display: flex;
+  grid-area: views;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 10px 16px max(18px, env(safe-area-inset-bottom));
+  padding: 0 16px max(8px, var(--safe-bottom));
 }
-.showroom-strip {
+.showroom-views .chooser {
+  margin-inline: 0;
+}
+
+/* ---------------------------------------------------------------- what to look for */
+.showroom-head {
   position: relative;
-  min-width: 0;
-  gap: 5px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  touch-action: pan-x;
+  z-index: 2;
+  display: flex;
+  grid-area: head;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  padding: max(8px, var(--safe-top)) 16px 0 max(12px, var(--safe-left));
 }
-.showroom-strip button {
-  display: grid;
-  flex: none;
-  place-items: center;
+.showroom-category {
+  display: none;
+}
+.showroom-song {
+  margin-left: auto;
+}
+.showroom-browse {
+  display: contents;
+}
+/* On lines of their own, below the button for the song. */
+.showroom-tabs {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  order: 1;
+}
+.showroom-tabs button {
+  position: relative;
   min-width: var(--tap);
   min-height: var(--tap);
-  padding: 0;
+  padding: 0 var(--pad);
   border: 0;
   border-radius: var(--radius);
   background: transparent;
-  color: var(--low);
+  color: var(--choice);
+  font: var(--type-dense);
+  white-space: nowrap;
   cursor: pointer;
 }
-.showroom-strip button {
-  width: clamp(48px, 4.25vw, 74px);
-  height: 68px;
+.showroom-tabs [aria-selected='true'] {
+  color: var(--ivory);
 }
-.showroom-mini {
-  width: 40px;
-  height: 56px;
-}
-.showroom-strip button[aria-current] {
-  background: linear-gradient(transparent, rgb(255 208 137 / 0.14));
-  box-shadow: inset 0 -2px var(--lamp);
-}
-.showroom-count {
-  flex: none;
-  min-width: 55px;
-  color: var(--choice);
-  font: var(--type-control);
-  text-align: center;
+.showroom-tabs [aria-selected='true']::after {
+  position: absolute;
+  inset: auto var(--pad) 9px;
+  border-bottom: 2px solid var(--ivory);
+  content: '';
 }
 
-/* Details scroll independently, leaving Audition and the primary action within reach. */
+.showroom-search {
+  position: relative;
+  /* What it found lies over the categories. */
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 420px;
+}
+/* It stays in its place while it is empty, or what it says would not be read aloud. */
+.showroom-results {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: min(62vh, 480px);
+  border-radius: var(--radius);
+}
+.showroom-search[data-open] .showroom-results {
+  padding: 8px;
+  background: var(--touch);
+  box-shadow: var(--shadow);
+}
+.showroom-results > p:not(:empty) {
+  padding: 6px var(--pad) 8px;
+  color: var(--choice);
+  font: var(--type-second);
+}
+.showroom-results > .button {
+  align-self: start;
+  margin-left: 0;
+}
+.showroom-hits {
+  position: relative;
+  min-height: 0;
+}
+.showroom-hits [role='option'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  gap: 2px 12px;
+  min-height: var(--tap);
+  padding: 4px var(--pad);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.showroom-hits b {
+  font: var(--type-control);
+  line-height: 1.2;
+}
+.showroom-hits small {
+  color: var(--choice);
+  font: var(--type-second);
+}
+.showroom-hits [aria-selected='true'] {
+  background: color-mix(in srgb, var(--ivory) 11%, var(--touch));
+}
+@media (hover: hover) {
+  .showroom-hits [role='option']:hover {
+    background: color-mix(in srgb, var(--ivory) 7%, var(--touch));
+  }
+}
+
+/* ---------------------------------------------------------------- the shelf */
+.showroom-shelf {
+  display: flex;
+  grid-area: shelf;
+  flex-direction: column;
+  width: clamp(208px, 18.4vw, 284px);
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 0 max(12px, var(--safe-bottom)) max(4px, var(--safe-left));
+}
+.showroom-items {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.showroom-items button {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  /* The lamp hangs in the margin before the name. */
+  padding: 7px var(--pad) 7px 26px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--choice);
+  font: var(--type-dense);
+  text-align: left;
+  cursor: pointer;
+}
+.showroom-items .lamp {
+  position: absolute;
+  top: calc(50% - 4px);
+  left: 10px;
+}
+.showroom-name b {
+  display: block;
+  font: inherit;
+  line-height: 1.24;
+  text-wrap: balance;
+}
+.showroom-name small {
+  display: block;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.showroom-items [aria-checked='true'] {
+  color: var(--ivory);
+}
+.showroom-items [aria-checked='true'] b {
+  text-decoration: underline 2px;
+  text-underline-offset: 5px;
+}
+.showroom-mini {
+  flex: none;
+  width: 27px;
+  height: 36px;
+}
+.showroom-hole {
+  fill: var(--low);
+}
+:root[data-keyboard] :is(.showroom-items, .showroom-hits, .showroom-details) :focus-visible {
+  outline-offset: -2px;
+}
+.showroom-way-in {
+  align-self: start;
+  padding-block: 8px;
+  white-space: normal;
+}
+.showroom-details > .showroom-way-in {
+  display: flex;
+  width: fit-content;
+  margin: 18px 0 12px;
+}
+.showroom-shelf .showroom-way-in {
+  max-width: calc(100% - 12px);
+  margin: 0 0 12px 12px;
+  padding-inline: 16px;
+}
+
+/* ---------------------------------------------------------------- the card */
+/* It scrolls by itself, so that what can be done with the thing is always within reach. */
 .showroom-panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   border-left: 1px solid rgb(233 226 202 / 0.14);
+  outline: none;
   background: linear-gradient(145deg, rgb(242 206 151 / 0.052), transparent 43%), var(--room-glass);
 }
 .showroom-details {
+  /* Or what is only read aloud would stay behind when it scrolls, and stretch the whole room. */
+  position: relative;
   flex: 1;
   min-height: 0;
-  padding: clamp(22px, 5vh, 72px) var(--room-gutter) 22px;
+  padding: clamp(20px, 5vh, 64px) max(var(--room-gutter), var(--safe-right)) 14px var(--room-gutter);
 }
 .showroom-details h1 {
-  font: 500 clamp(34px, 3.18vw, 56px)/1.04 var(--read);
+  color: var(--ivory);
+  font: 500 clamp(34px, 3.18vw, 56px) / 1.04 var(--read);
   letter-spacing: -0.028em;
   text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.showroom-details h2 {
+  color: var(--ivory);
+  font: var(--type-item);
 }
 .showroom-details p {
-  margin-top: 10px;
   color: var(--choice);
+  font: var(--type-text);
+}
+.showroom-details header p {
+  margin-top: 10px;
   font: var(--type-blurb);
 }
-.showroom-price {
-  flex-wrap: wrap;
-  gap: 3px 15px;
-  margin-top: 18px;
-  color: var(--quiet);
-  font: var(--type-second);
+.showroom-details > p {
+  margin-top: 12px;
 }
-.showroom-price strong {
-  color: var(--ivory);
-  font: var(--type-value);
+.showroom-details > :is(.showroom-part, .showroom-fold, .gear-finishes, .gear-specs) {
+  margin-top: var(--room-gap);
+  padding-top: var(--room-gap);
+  border-top: 1px solid var(--hair);
 }
-/* What the gear kit draws, with the distances of this panel. */
-.showroom-details .gear-finishes {
-  margin-block: clamp(14px, 2.7vh, 34px);
-  padding-block: 12px;
-  border-block: 1px solid var(--hair);
+.showroom-part > * + * {
+  margin-top: 10px;
 }
 .showroom-details .gear-tone {
-  gap: clamp(7px, 1.18vh, 15px);
-}
-.showroom-details .gear-specs {
-  margin-top: clamp(14px, 2.4vh, 30px);
-  padding-top: clamp(12px, 2vh, 26px);
-  border-top: 1px solid var(--hair);
+  gap: clamp(7px, 1.18vh, 13px);
 }
 .showroom-details .gear-specs :is(dt, dd) {
   font-size: clamp(15px, 1.17vw, 18px);
   line-height: 1.3;
 }
-/* One line between two parts is enough. */
-.showroom-details .gear-finishes + .showroom-history {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
+.showroom-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  color: var(--ivory);
+  font: var(--type-control);
+  text-decoration: none;
 }
-/* The bars after a list of circuits begin a part of their own. */
-.showroom-details .gear-specs + .gear-tone {
-  margin-top: clamp(14px, 2.4vh, 30px);
+.showroom-link > span:first-child {
+  line-height: 1.3;
+  text-decoration: underline 1px;
+  text-underline-offset: 5px;
 }
-.showroom-actions {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 6px 12px;
-  padding: 18px var(--room-gutter) max(14px, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--hair);
+.showroom-link .icon {
+  flex: none;
+  color: var(--quiet);
 }
-.showroom-actions > [role='status'],
-.showroom-actions .deed {
-  grid-column: 1 / -1;
-}
-.showroom-actions > [role='status'] {
+.showroom-deeds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   color: var(--choice);
-  font: var(--type-second);
-  text-align: center;
 }
-.showroom-actions > [role='status']:empty {
+.showroom-details > .showroom-deeds {
+  margin-top: 8px;
+}
+.showroom-details > .showroom-fold {
+  padding-top: 0;
+}
+.showroom-fold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap);
+  border-radius: var(--radius);
+  color: var(--choice);
+  font: var(--type-control);
+  list-style: none;
+  cursor: pointer;
+}
+.showroom-fold summary::-webkit-details-marker {
   display: none;
 }
-.showroom-actions .button:is(.answer, .second) {
-  padding-inline: 16px;
+.showroom-fold summary::after {
+  width: 7px;
+  height: 7px;
+  margin: -4px 6px 0;
+  border: solid var(--quiet);
+  border-width: 0 1.75px 1.75px 0;
+  rotate: 45deg;
+  content: '';
 }
-.showroom-actions .second {
-  width: 128px;
+.showroom-fold[open] > summary::after {
+  margin-top: 4px;
+  rotate: 225deg;
 }
-.showroom-actions .deed:enabled {
+.showroom-fold code {
+  display: block;
+  margin-top: 14px;
+  color: var(--choice);
+  font: 400 15px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.showroom-details + .showroom-actions {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------- a sound of one's own */
+.showroom-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 14px calc(-1 * var(--pad)) 0;
+}
+/* Until there is something to look at, these three are all there is to do. */
+.showroom-ways[data-first] {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.showroom-ways > :is(.answer, .second, p) {
+  margin-inline: var(--pad);
+}
+.showroom-ways > p:not(:empty) {
+  flex-basis: 100%;
+  color: var(--ivory);
+}
+.showroom-ways > p > b {
+  margin-left: 4px;
+  font: var(--type-value);
+}
+.showroom-form {
+  display: grid;
+  gap: 16px;
+}
+.showroom-form > * + * {
+  margin-top: 0;
+}
+.showroom-form h2 {
+  font: var(--type-control);
+}
+.showroom-form .showroom-fold > .field {
+  margin: 4px 0 14px;
+}
+.showroom-form .showroom-fold[open] {
+  border-bottom: 1px solid var(--hair);
+}
+.showroom-pick {
+  position: relative;
+}
+.showroom-pick select {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0 44px 0 14px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  appearance: none;
+  cursor: pointer;
+}
+.showroom-pick option {
+  background: var(--body);
+  color: var(--ivory);
+}
+.showroom-pick > .icon {
+  position: absolute;
+  right: 14px;
+  margin: 0;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- what can be done, and what was */
+.showroom-actions {
+  display: flex;
+  flex-direction: column;
+  padding: 12px max(var(--room-gutter), var(--safe-right)) max(14px, var(--safe-bottom)) var(--room-gutter);
+  border-top: 1px solid var(--hair);
+}
+.showroom-actions:not(:has(button, .showroom-answer > p:not(:empty))) {
+  padding: 0;
+  border: 0;
+}
+.showroom-answer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.showroom-answer > p:not(:empty) {
+  padding-block: 4px 8px;
+}
+.showroom-plan {
+  padding-bottom: 8px;
   color: var(--choice);
 }
+.showroom-heard {
+  color: var(--choice);
+  font: var(--type-second);
+}
+.showroom-heard:has(span:not(:empty)) {
+  padding-bottom: 8px;
+}
+.showroom-actions > .button {
+  align-self: start;
+}
+.showroom-presses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.showroom-presses .button {
+  padding-inline: 16px;
+}
+.showroom-presses .showroom-listen {
+  /* The same for both of its words. */
+  min-width: 136px;
+}
+.showroom-main {
+  flex: 1 1 auto;
+  max-width: 100%;
+  line-height: 1.15;
+  white-space: normal;
+}
+.showroom-main[aria-disabled] {
+  box-shadow: inset 0 0 0 1.5px var(--hair);
+  cursor: default;
+}
+.showroom-main[aria-disabled]:active {
+  background: transparent;
+}
+
+/* ---------------------------------------------------------------- less room */
 @media (max-height: 770px) {
   .showroom-details {
-    padding-block: 20px 14px;
+    padding-block: 18px 12px;
   }
   .showroom-details h1 {
     font-size: 34px;
   }
-  .showroom-price {
-    margin-top: 12px;
-  }
-  .showroom-details .gear-finishes {
-    margin-block: 14px;
-    padding-block: 7px;
-  }
-  .showroom-details .gear-specs {
-    margin-top: 14px;
-    padding-top: 12px;
-  }
   .showroom-actions {
-    padding-block: 10px max(8px, env(safe-area-inset-bottom));
+    padding-block: 10px max(8px, var(--safe-bottom));
   }
 }
-@media (max-width: 940px) {
-  /* Keep the close button in-flow on tablet and mobile so wrapped controls never overlap it. */
-  .showroom-tools {
-    justify-content: flex-start;
-    margin-inline: 0;
+/* Beside the thing there is no room for its names, so they stand below it. */
+@media (max-width: 1179px), (max-height: 559px) {
+  .showroom-stage {
+    grid-template: 'head' auto 'canvas' minmax(0, 1fr) 'views' auto 'shelf' auto / minmax(0, 1fr);
   }
-  .showroom-tools > .icon-button {
-    position: static;
+  .showroom-views {
+    padding-bottom: 0;
   }
-  .showroom-cameras {
-    max-width: 100%;
-    overflow-x: auto;
+  .showroom-shelf {
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    padding: 0 0 max(6px, var(--safe-bottom));
+  }
+  .showroom-shelf .showroom-way-in {
+    flex: none;
+    align-self: center;
+    max-width: 46%;
+    margin: 0 8px 0 16px;
+  }
+  .showroom-items.scrolls {
+    /* Where the browser does not move them with the finger, nothing fades. */
+    --fade-start: 0px;
+    --fade-end: 0px;
+    flex-direction: row;
+    mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+    animation-timeline: scroll(self inline);
+    touch-action: pan-x;
     scrollbar-width: none;
   }
-  .showroom-cameras .button {
-    padding-inline: 12px;
+  .showroom-items::-webkit-scrollbar {
+    height: 0;
   }
-  .showroom-tabs button {
-    min-height: 40px;
+  .showroom-items button {
+    max-width: 200px;
+    min-height: 56px;
+    padding-inline: 22px 10px;
   }
-  .showroom-carousel {
-    gap: 2px;
-    padding-inline: 6px;
+  .showroom-items .lamp {
+    left: 7px;
   }
-  .showroom-zoom {
-    right: 8px;
+  /* In the middle when there are only a few. */
+  .showroom-items button:first-child {
+    margin-left: auto;
+  }
+  .showroom-items button:last-child {
+    margin-right: auto;
+  }
+}
+@media (max-width: 799px), (max-height: 559px) {
+  .guitar-showroom {
+    --room-gutter: max(16px, var(--safe-left));
+  }
+  .showroom-head {
+    justify-content: space-between;
+    gap: 0;
+    padding: var(--safe-top) max(4px, var(--safe-right)) 0 max(4px, var(--safe-left));
+  }
+  .showroom-category {
+    display: inline-flex;
+  }
+  .showroom-song {
+    margin-left: 0;
+    padding: 0;
+  }
+  .showroom-song .button-label {
+    display: none;
+  }
+  /* Search and categories, when they are asked for. */
+  .showroom-browse {
+    display: none;
+  }
+  .showroom-browse[data-open] {
+    --engraved: color-mix(in srgb, var(--choice) 52%, var(--touch));
+    --body: var(--low);
+    position: fixed;
+    top: calc(var(--mobile-bar) + var(--safe-top));
+    right: 0;
+    left: 0;
+    display: grid;
+    gap: 6px;
+    max-height: calc(100dvh - var(--mobile-bar) - var(--safe-top));
+    padding: 8px max(16px, var(--safe-right)) 10px max(16px, var(--safe-left));
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--touch);
+    box-shadow: var(--shadow);
+    animation: showroom-open var(--open) ease-out;
+  }
+  .showroom-search {
+    max-width: none;
+  }
+  .showroom-tabs {
+    margin-inline: calc(-1 * var(--pad));
+  }
+  .showroom-tabs [aria-selected='false'] {
+    color: var(--choice);
+  }
+  /* What was found needs the place of the categories. */
+  .showroom-browse:has([data-open]) .showroom-tabs {
+    display: none;
+  }
+  .showroom-results {
+    position: static;
+    max-height: none;
+  }
+  .showroom-search[data-open] .showroom-results {
+    padding: 4px 0 0;
+    background: none;
+    box-shadow: none;
+  }
+  .showroom-results > p:not(:empty),
+  .showroom-hits {
+    margin-inline: calc(-1 * var(--pad));
+  }
+  .showroom-scrim {
+    position: fixed;
+    z-index: 1;
+    inset: 0;
+  }
+  .showroom-views {
+    padding-inline: 4px;
+  }
+  .showroom-shelf {
+    padding-bottom: 4px;
+  }
+  .showroom-items button {
+    max-width: 176px;
+    min-height: 52px;
+    padding-block: 4px;
+  }
+  .showroom-mini {
+    width: 24px;
+    height: 32px;
+  }
+  .showroom-details {
+    padding-block: 14px 10px;
+  }
+  .showroom-details h1 {
+    font-size: clamp(25px, 6.4vw, 32px);
+  }
+  .showroom-details header p {
+    margin-top: 4px;
+  }
+  /* The lamp of a switch has no margin to hang in. */
+  .showroom-details .row {
+    width: calc(100% + var(--pad));
+    margin-left: 0;
+  }
+  .showroom-actions {
+    padding-block: 8px max(8px, var(--safe-bottom));
+  }
+  .showroom-plan {
+    font: var(--type-second);
+  }
+  .showroom-presses .showroom-listen {
+    min-width: 122px;
+  }
+}
+@keyframes showroom-open {
+  from {
+    opacity: 0;
   }
 }
 @media (max-width: 799px) {
   .guitar-showroom[open] {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 53% minmax(0, 1fr);
+    grid-template: minmax(0, 53%) minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  /* There is more to read than to see. */
+  .guitar-showroom[open][data-measuring] {
+    grid-template-rows: minmax(0, 32%) minmax(0, 1fr);
+  }
+  .guitar-showroom[open]:has(.showroom-canvas[hidden]) {
+    grid-template-rows: auto minmax(0, 1fr);
   }
   .showroom-panel {
     border-top: 1px solid var(--hair);
-    border-left: none;
-  }
-  .showroom-tools {
-    justify-content: center;
-    margin-top: max(6px, env(safe-area-inset-top));
-  }
-  .showroom-details {
-    padding: 16px var(--room-gutter);
-  }
-  .showroom-details h1 {
-    font-size: clamp(27px, 6vw, 34px);
-  }
-  .showroom-details p {
-    margin-top: 4px;
-  }
-  .showroom-price {
-    margin-top: 10px;
-  }
-  .showroom-actions {
-    padding-block: 9px max(6px, env(safe-area-inset-bottom));
-    gap: 1px 10px;
-  }
-  .showroom-carousel {
-    padding-block: 2px 6px;
-  }
-  .showroom-strip button {
-    height: 56px;
-  }
-  .showroom-mini {
-    width: 34px;
-    height: 49px;
-  }
-  .showroom-zoom {
-    bottom: 71px;
+    border-left: 0;
   }
 }
-@media (max-width: 460px) {
-  .guitar-showroom {
-    --room-gutter: 16px;
-  }
-  .showroom-tools {
-    justify-content: flex-end;
-  }
-  .showroom-cameras .button {
-    padding-inline: clamp(6px, 2.55vw, 12px);
-    font: var(--type-dense);
-  }
-  .showroom-actions .button:is(.answer, .second) {
-    padding-inline: 10px;
-  }
-  .showroom-actions .second {
-    width: 112px;
-  }
-  .showroom-count {
-    min-width: 48px;
-    font: var(--type-dense);
+/* Two fingers do the same, and a mouse has its wheel. */
+@media (max-width: 380px) and (min-height: 481px) {
+  .showroom-zoom {
+    display: none;
   }
 }
 @media (max-height: 559px) and (orientation: landscape) {
-  .guitar-showroom[open] {
-    grid-template-columns: minmax(0, 1fr) clamp(278px, 42vw, 380px);
-    grid-template-rows: minmax(0, 1fr);
-    --room-gutter: 14px;
+  .guitar-showroom[open],
+  .guitar-showroom[open][data-measuring],
+  .guitar-showroom[open]:has(.showroom-canvas[hidden]) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(278px, 42vw, 380px);
   }
   .showroom-panel {
+    border-top: 0;
     border-left: 1px solid var(--hair);
   }
   .showroom-details {
-    padding-block: 12px;
-  }
-  .showroom-details h1 {
-    font-size: 27px;
-  }
-  .showroom-tools {
-    justify-content: flex-end;
-    margin: 2px 4px 0;
-  }
-  .showroom-cameras .button {
-    padding-inline: 7px;
-    font: var(--type-dense);
-  }
-  .showroom-zoom {
-    bottom: 64px;
-    right: 4px;
-  }
-  .showroom-carousel {
-    padding-block: 2px;
-  }
-  .showroom-strip button {
-    height: 52px;
-  }
-  .showroom-mini {
-    height: 48px;
-  }
-  .showroom-actions .button:is(.answer, .second) {
-    padding-inline: 7px;
-    font: var(--type-dense);
-  }
-  .showroom-actions .second {
-    width: 104px;
+    padding-left: 16px;
   }
   .showroom-actions {
-    gap: 2px 8px;
-    padding-block: 6px max(4px, env(safe-area-inset-bottom));
+    padding-left: 16px;
   }
 }
-@media (max-height: 559px) and (max-width: 620px) and (orientation: landscape) {
-  .showroom-cameras .button {
-    padding-inline: 5px;
-    font-size: 15px;
+/* Enlarged several times, there is room for one thing after the other, and for nothing that stays in its place. */
+@media (max-width: 480px) and (max-height: 480px) {
+  .guitar-showroom[open],
+  .guitar-showroom[open][data-measuring],
+  .guitar-showroom[open]:has(.showroom-canvas[hidden]) {
+    display: block;
+    overflow: auto;
   }
-  .showroom-count {
-    display: none;
+  .showroom-stage {
+    grid-template-rows: auto 132px auto auto;
+  }
+  .guitar-showroom:has(.showroom-canvas[hidden]) .showroom-stage {
+    grid-template-rows: auto;
+  }
+  /* Or it would turn and zoom where a finger or a wheel wants to go on. Its buttons do the same. */
+  .showroom-canvas {
+    pointer-events: none;
+  }
+  .showroom-browse[data-open] {
+    position: absolute;
+    top: 100%;
+    max-height: none;
+  }
+  .showroom-panel {
+    display: block;
+    border-top: 1px solid var(--hair);
+    border-left: 0;
+  }
+  .showroom-details.scrolls {
+    overflow: visible;
+    animation: none;
+    mask: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

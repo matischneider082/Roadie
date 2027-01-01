@@ -1,4 +1,3 @@
-import { Button } from '@astryxdesign/core/Button';
 import { ampHistoryOf, instrumentHistoryOf } from '../../ui/showroom/catalog';
 import { GUITARS } from '../../ui/showroom/guitars';
 import { AmpDrawing, GuitarPicture, InstrumentPicture, Room } from '../gear';
@@ -34,7 +33,7 @@ export function FrontGear() {
           ))}
         </div>
         <p className="more">
-          <Button label="See all of them" href="gear/" />
+          <a href="gear/">See all of them</a>
         </p>
       </Room>
     </section>

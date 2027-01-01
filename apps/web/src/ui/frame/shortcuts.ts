@@ -3,10 +3,10 @@ import { useStudio } from '../../core/react';
 import { PREVIEW_TOUCH } from '../../core/session';
 import type { Studio } from '../../core/studio';
 import { isKeyboardUser } from '../controls';
-import type { ViewName } from '../selection';
-import { goAsk, goBack, isCovered, isField, keysOctave, pressRecord, sheet, showView, toggleTuner, typing } from './state';
+import { getSelection, type ViewName } from '../selection';
+import { goAsk, goBack, isCovered, isField, keysOctave, pressRecord, redo, sheet, showView, singleKeys, switchTrack, toggleKeys, toggleTuner, typing, undo } from './state';
 
-/** For the list in the songs sheet. */
+/** For the list in `HelpSheet`, which calls them as they are called on the computer in use. */
 export const SHORTCUTS: readonly [keys: string, does: string][] = [
   ['Space', 'Play or stop'],
   ['R', 'Record'],
@@ -16,12 +16,15 @@ export const SHORTCUTS: readonly [keys: string, does: string][] = [
   ['K', 'Click on or off'],
   ['Ctrl + Z', 'Undo'],
   ['Ctrl + Shift + Z', 'Redo'],
+  ['0', 'Create'],
   ['1, 2, 3', 'Play, Arrange, Mix'],
   ['1 to 6', 'Footswitches, while the pedalboard is open'],
   ['T', 'Tuner on or off'],
   ['S', 'Ask Roadie'],
   ['Up, Down', 'Previous or next track'],
+  ['M, Shift + M', 'Mix: Mute or Solo for the chosen track'],
   ['N', 'Letters play notes, on or off'],
+  ['?', 'This list'],
   ['Ctrl + S', 'Save a copy as a file'],
   // In Arrange; see ArrangeView.tsx.
   ['Left, Right', 'Arrange: select a block, and then move it'],
@@ -35,6 +38,24 @@ export const SHORTCUTS: readonly [keys: string, does: string][] = [
   ['Enter', 'Arrange: open the notes of the selected block'],
   ['Escape', 'Arrange: let go of what is selected'],
 ];
+
+/** A letter, a digit or a sign, alone or with Shift. */
+const SINGLE = /^(Shift \+ )?\S$/;
+
+/** What keys of the list are called on this computer, without those that are switched off. Null when none is left. */
+export function keysHere(keys: string, isMac: boolean, withSingle: boolean): string | null {
+  const names = keys.split(/, | or | to /);
+  const left = withSingle ? names : names.filter((name) => !SINGLE.test(name));
+  if (left.length === 0) return null;
+  const here = left.length === names.length ? keys : left.join(', ');
+  if (!isMac) return here;
+  return here
+    .replaceAll('Ctrl + Shift + ', '⇧⌘')
+    .replaceAll('Ctrl + ', '⌘')
+    .replace(/Shift \+ (\S)(?!\S)/g, '⇧$1')
+    .replaceAll('Shift + ', '⇧ ')
+    .replaceAll('Enter', 'Return');
+}
 
 /** The two rows of letters as piano keys, by place on the keyboard, whatever its language. */
 const PIANO_KEYS: Record<string, number> = {
@@ -50,21 +71,32 @@ export const TYPING_HINT = 'A S D F G H J K are the white keys, W E T Y U the bl
 export const TYPED_ID = PREVIEW_TOUCH - 0x1000;
 const TYPED_VELOCITY = 92;
 
-/** A control reached with the Tab key, which Enter should press. */
-export const isKeyboardFocused = () => isKeyboardUser() && Boolean(document.activeElement?.matches('button'));
+/**
+ * Whether a control that was reached with the Tab key answers to this key itself: a button and a heading that folds to
+ * Enter and Space, a link to Enter. The song gets neither then.
+ */
+export const answersItself = (key: string): boolean =>
+  (key === 'Enter' || key === ' ') &&
+  isKeyboardUser() &&
+  Boolean(document.activeElement?.matches(key === 'Enter' ? 'button, summary, a[href]' : 'button, summary'));
 
 type Pressed = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>;
 
 /** What a key does, or null when it means nothing here. The pedalboard and the search for a song take some of them first. */
-export function commandFor(event: Pressed): ((studio: Studio) => void) | null {
+export function commandFor(event: Pressed): ((studio: Studio, byKey?: boolean) => void) | null {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const view = (name: ViewName) => (studio: Studio) => showView(studio, name);
   if (event.altKey) return null;
   if (event.ctrlKey || event.metaKey) {
-    if (key === 'z') return (s) => s.dispatch({ type: event.shiftKey ? 'redo' : 'undo' });
-    if (key === 'y') return (s) => s.dispatch({ type: 'redo' });
+    if (key === 'z') return event.shiftKey ? redo : undo;
+    if (key === 'y') return redo;
     if (key === 's') return (s) => (s.jam ? undefined : s.saveFile());
     return null;
+  }
+  if (key.length === 1 && key !== ' ') {
+    if (singleKeys.get() === 'off') return null;
+    // Beside the letters that play notes a finger slips. What leads out of it goes on working, and what needs Shift.
+    if (typing.get() && !['n', '?'].includes(key) && !(key === 'r' && event.shiftKey)) return null;
   }
   switch (key) {
     case ' ':
@@ -93,12 +125,20 @@ export function commandFor(event: Pressed): ((studio: Studio) => void) | null {
       return goBack;
     case 'n':
       return () => typing.set(!typing.get());
+    case '0':
+      return (s) => (s.jam ? undefined : showView(s, 'create'));
     case '1':
       return view('play');
     case '2':
       return view('arrange');
     case '3':
       return view('mix');
+    case 'm':
+      // Elsewhere the strips are out of sight, and behind an open menu nobody means them.
+      if (getSelection().view !== 'mix' || isCovered()) return null;
+      return (s) => switchTrack(s, event.shiftKey ? 'solo' : 'mute');
+    case '?':
+      return document.querySelector('.popover') ? null : toggleKeys;
     case 'ArrowUp':
     case 'ArrowDown':
       // Nobody means the tracks behind an open menu.
@@ -109,8 +149,11 @@ export function commandFor(event: Pressed): ((studio: Studio) => void) | null {
   }
 }
 
+/** A guest's small window has neither the views nor the tuner, which would silence the instrument unseen. */
+const NEEDS_ROOM = /^[0-3mt]$/i;
+
 /** Keyboard commands, as in Logic. Never while typing in a field. */
-export function useShortcuts(playingSong = false): void {
+export function useShortcuts(playingSong = false, inPocket = false): void {
   const studio = useStudio();
   useEffect(() => {
     /** Key codes that are down, with the note each started. */
@@ -134,12 +177,12 @@ export function useShortcuts(playingSong = false): void {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isField(event.target)) return;
       if ((!playingSong || document.querySelector('[data-song-typing]')) && playNote(event)) return event.preventDefault();
-      if (playingSong) return;
-      if (isKeyboardFocused() && (event.key === 'Enter' || (event.key === ' ' && sheet.get()))) return;
+      if (playingSong || (inPocket && NEEDS_ROOM.test(event.key))) return;
+      if (answersItself(event.key)) return;
       const run = commandFor(event);
       if (!run) return;
       event.preventDefault();
-      if (!event.repeat || event.key.startsWith('Arrow') || event.key.toLowerCase() === 'z') run(studio);
+      if (!event.repeat || event.key.startsWith('Arrow') || event.key.toLowerCase() === 'z') run(studio, true);
     };
     const release = (code: string) => {
       const id = held.get(code);
@@ -149,8 +192,8 @@ export function useShortcuts(playingSong = false): void {
     };
     const onKeyUp = (event: KeyboardEvent) => {
       release(event.code);
-      // Buttons are pressed when Space comes up, which already meant play or stop.
-      if (event.key === ' ' && !isField(event.target) && !sheet.get() && !playingSong) event.preventDefault();
+      // Buttons are pressed when Space comes up. After a click with the mouse it already meant play or stop.
+      if (event.key === ' ' && !isField(event.target) && !sheet.get() && !playingSong && !answersItself(' ')) event.preventDefault();
     };
     const releaseAll = () => [...held.keys()].forEach(release);
 
@@ -163,5 +206,5 @@ export function useShortcuts(playingSong = false): void {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', releaseAll);
     };
-  }, [studio, playingSong]);
+  }, [studio, playingSong, inPocket]);
 }

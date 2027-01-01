@@ -4,7 +4,7 @@ import lockFile from '../../../crates/rh-dsp/presets/lock.json';
 import samples from '../../../crates/rh-dsp/presets/instruments.json';
 import {
   AMPS_HISTORY, CABS_HISTORY, ENCYCLOPEDIA, FX_HISTORY, INSTRUMENTS, MICS_HISTORY,
-  ampHistoryOf, cabHistoryOf, fxHistoryOf, instrumentHistoryOf, micHistoryOf, searchCatalog,
+  ampHistoryOf, cabHistoryOf, fxHistoryOf, instrumentHistoryOf, kindName, micHistoryOf, searchCatalog,
   type CatalogHit,
 } from '../src/ui/showroom/catalog';
 import { GUITARS } from '../src/ui/showroom/guitars';
@@ -184,5 +184,31 @@ describe('smart search', () => {
     expect(ids(searchCatalog({ query: 'skylark', family: 'guitar' }, profiles))).toEqual(['skylark', 'first', 'second', 'suffix', 'tag', 'notes']);
     expect(ids(searchCatalog({ kind: 'profile', tag: 'skylark' }, profiles))).toEqual(['tag']);
     expect(searchCatalog({ query: 'skylark' })).toEqual([]);
+  });
+
+  // Whoever types what a thing is wants that thing, not an amplifier whose history mentions it.
+  it('puts the kind that was asked for before everything that only mentions it', () => {
+    const first = (query: string) => searchCatalog({ query })[0]!;
+    const kinds = (query: string) => searchCatalog({ query }).map(kindName);
+    expect(kinds('reverb').slice(0, 5)).toEqual(['Reverb', 'Reverb', 'Reverb', 'Reverb', 'Reverb']);
+    expect(kinds('delay').slice(0, 4)).toEqual(['Echo', 'Echo', 'Echo', 'Echo']);
+    expect(kinds('valve amp').slice(0, 3)).toEqual(['Amp', 'Amp', 'Amp']);
+    expect(first('bass amp')).toMatchObject({ kind: 'amp', id: 'bass' });
+    expect(first('ribbon microphone')).toMatchObject({ kind: 'mic', id: 'ribbon121' });
+    expect(kinds('drums').slice(0, 4)).toEqual(['Drums', 'Drums', 'Drums', 'Drums']);
+    expect(kinds('microphone').slice(0, 6)).toEqual(Array(6).fill('Microphone'));
+    // A name still comes before a kind, but a lamp is no amp.
+    expect(first('fuzz')).toMatchObject({ name: 'Velour Fuzz' });
+    expect(kinds('amp').slice(0, 19)).toEqual(Array(19).fill('Amp'));
+    // The bass on the wall of guitars is still a bass.
+    expect(kindName(searchCatalog({ id: 'studioBass' })[0]!)).toBe('Bass');
+  });
+
+  it('has a plain word for every kind of thing', () => {
+    const words = new Set(searchCatalog({}).map(kindName));
+    expect([...words]).toEqual([
+      'Guitar', 'Bass', 'Drums', 'Keys', 'Strings', 'Trumpet', 'Sax', 'Flute', 'Amp', 'Cabinet', 'Microphone',
+      'Drive pedal', 'Compressor', 'Echo', 'Reverb', 'Motion effect',
+    ]);
   });
 });

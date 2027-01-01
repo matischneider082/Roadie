@@ -1,9 +1,11 @@
 /** The foot of the pedal: what has to be hit without looking, always in the same place, whichever pedal is above it. */
 import { useRef, useState } from 'react';
 import { useJam, useStudio, useView } from '../../core/react';
-import { Button, LargeGlyph, Menu, useLongPress, type MenuItem } from '../controls';
-import { pressRecord, recordMode } from '../frame/state';
+import { Button, LargeGlyph, Menu, useLongPress } from '../controls';
+import { pressRecord } from '../frame/state';
+import { useRecordChoices } from '../frame/Transport';
 import { useStatus } from '../frame/useStatus';
+import { BARS } from '../frame/words';
 
 export function MobileFoot() {
   const studio = useStudio();
@@ -13,13 +15,14 @@ export function MobileFoot() {
   const running = state !== 'stopped';
   if (jam && !jam.granted.transport) return null;
   return (
-    <div className="pedal-foot" role="group" aria-label="Transport">
+    <div className="pedal-foot" role="group" aria-label="Transport" data-stays-free>
       {!jam && (
         <Button
           className="pedal-capture"
           icon="capture"
-          title="Keep what you just played"
-          disabled={!canCapture}
+          title={canCapture ? BARS.Capture : 'Play something first, then keep it'}
+          // It can still be tapped, and then says what has to come first.
+          aria-disabled={!canCapture}
           onClick={() => studio.dispatch({ type: 'capture' })}
         >
           Capture
@@ -29,7 +32,6 @@ export function MobileFoot() {
         type="button"
         className="transport-button play-button pedal-switch"
         aria-label={running ? 'Stop' : 'Play'}
-        aria-pressed={state === 'playing'}
         data-running={running || undefined}
         onClick={() => studio.dispatch({ type: 'playStop' })}
       >
@@ -40,42 +42,18 @@ export function MobileFoot() {
   );
 }
 
-/** A long press chooses how recording starts; so does "Recording starts" in the Controls sheet. */
+/** A long press chooses how recording starts; so does "Recording starts" in the menu. */
 function RecordSwitch({ isRecording, isArmed }: { isRecording: boolean; isArmed: boolean }) {
   const stops = isRecording || isArmed;
   const studio = useStudio();
   const [menuOpen, setMenuOpen] = useState(false);
   const place = useRef<HTMLSpanElement>(null);
   const isGuest = studio.jam !== null;
-  const mode = recordMode.use();
-  const metronome = useView((view) => view.project.metronome);
+  const items = useRecordChoices();
   const press = useLongPress(
     () => (isGuest ? pressRecord(studio) : setMenuOpen(true)),
     () => pressRecord(studio),
   );
-
-  const countIn = (countInBars: number, label: string, detail: string): MenuItem => ({
-    label,
-    detail,
-    checked: mode === 'countIn' && metronome.countInBars === countInBars,
-    onSelect: () => {
-      recordMode.set('countIn');
-      if (metronome.countInBars === countInBars) return;
-      studio.dispatch({ type: 'setMetronome', metronome: { ...metronome, countInBars } });
-      studio.dispatch({ type: 'endGesture' });
-    },
-  });
-  const items: MenuItem[] = [
-    countIn(1, 'Count me in', 'One bar of clicks first'),
-    countIn(2, 'Count me in for two bars', 'More time to get your hands ready'),
-    {
-      label: 'Start when I play',
-      detail: 'No clicks; your first note starts it',
-      checked: mode === 'firstNote',
-      onSelect: () => recordMode.set('firstNote'),
-    },
-    countIn(0, 'Start at once', 'No count-in'),
-  ];
 
   return (
     <span ref={place} className="pedal-record">
@@ -83,9 +61,8 @@ function RecordSwitch({ isRecording, isArmed }: { isRecording: boolean; isArmed:
         type="button"
         className="transport-button record-button pedal-switch"
         aria-label={stops ? 'Stop recording' : 'Record'}
-        aria-pressed={isRecording}
         data-armed={isArmed || undefined}
-        aria-haspopup={isGuest ? undefined : 'menu'}
+        data-recording={isRecording || undefined}
         {...press}
       >
         <LargeGlyph name={stops ? 'recording' : 'record'} />

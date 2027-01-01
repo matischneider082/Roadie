@@ -10,6 +10,9 @@ export interface Instruction {
   detail: string;
 }
 
+/** The string that somebody holds, or 0. */
+export const heldString = (choice: StringChoice): number => (typeof choice === 'object' ? choice.string : 0);
+
 /** What was heard last came from the guitar or the microphone, whichever was used then. Now it says nothing. */
 export const heardFrom = (source: TunerReading['source'], reading: TunerReading): TunerReading =>
   reading.source === source ? reading : { ...reading, state: 'waiting', turn: '', hint: '' };
@@ -17,9 +20,11 @@ export const heardFrom = (source: TunerReading['source'], reading: TunerReading)
 /**
  * Straight after plugging in, the switch on the guitar is not known, and with it which string a note comes
  * from. A note's name could then stand under the wrong string, so nothing is shown until a few were played.
+ * `held` is the string that somebody already holds, or 0.
  */
-export function unlessSure(reading: TunerReading, isSure: boolean): TunerReading {
+export function unlessSure(reading: TunerReading, isSure: boolean, held = 0): TunerReading {
   if (isSure) return reading;
+  const then = held > 0 ? ` After that you tune string ${held}.` : '';
   return {
     ...reading,
     state: 'waiting',
@@ -27,7 +32,7 @@ export function unlessSure(reading: TunerReading, isSure: boolean): TunerReading
     string: 0,
     allInTune: false,
     // When nothing arrives at all, that is the more useful thing to say.
-    hint: asksForMicrophone(reading) ? reading.hint : 'Play a few notes first. They show the tuner which string is which.',
+    hint: asksForMicrophone(reading) ? reading.hint : `Play a few notes first. They show the tuner which string is which.${then}`,
     strings: reading.strings.map((string) => ({ ...string, known: false, live: false, inTune: false })),
   };
 }
@@ -39,7 +44,9 @@ export function instruction(reading: TunerReading, choice: StringChoice): Instru
   if (state !== 'waiting') {
     const fretted = /^That sounds like fret \d+\./.exec(hint);
     if (fretted) return { word: 'Pluck the open string', detail: fretted[0] };
-    return { word: turn || (hint ? '' : 'Almost'), detail: hint };
+    // Another string than the one that is held says nothing about its peg.
+    if (hint && !turn && state === 'off') return inTwo(hint);
+    return { word: turn || 'Almost', detail: hint };
   }
   if (hint) return inTwo(hint);
   if (choice === 'chromatic') return { word: 'Play one note', detail: '' };
@@ -58,6 +65,13 @@ const SHORT = 36;
 function inTwo(hint: string): Instruction {
   const end = hint.indexOf('. ');
   return end < 0 || end > SHORT ? { word: '', detail: hint } : { word: hint.slice(0, end), detail: hint.slice(end + 2) };
+}
+
+/** The headline and its sentence as one text, to be settled together, and back. */
+export const inOne = ({ word, detail }: Instruction): string => (detail ? `${word}\n${detail}` : word);
+export function inLines(text: string): Instruction {
+  const [word = '', detail = ''] = text.split('\n');
+  return { word, detail };
 }
 
 /**
@@ -85,6 +99,55 @@ export class SteadyWords {
   }
 }
 const PATIENCE_MS = 120;
+
+/** What is read aloud: who looks sees the note, the distance and the advice at a glance, who listens needs them in one sentence. */
+function spoken(reading: TunerReading, { word, detail }: Instruction): string {
+  const { state, turn, allInTune, string, note, cents, source } = reading;
+  const isRight = state === 'inTune';
+  if (state === 'waiting' || (isRight && allInTune) || !(isRight || turn || state === 'close')) {
+    return [word, detail.replace(/\.$/, '')].filter(Boolean).map((sentence) => `${sentence}.`).join(' ');
+  }
+  const sharp = { '': '', '♯': ' sharp', '♭': ' flat' }[note.accidental];
+  const name = string > 0 ? `String ${string}, ${note.letter}${sharp}` : `${note.letter}${sharp} ${note.octave}`;
+  if (isRight) return `${name}, in tune.`;
+  const { number, unit } = distance(cents, source);
+  return `${name}, ${number} ${unit}, ${word.toLowerCase()}.${detail && ` ${detail}`}`;
+}
+
+/** Decides when something new is read aloud: another string and good news at once, the way of a peg only now and then. */
+export class Speaker {
+  #said = '';
+  #saidAt = -Infinity;
+  /** The last sentence was about a string. */
+  #saidOfString = false;
+  #about = '';
+  #since = 0;
+
+  /** What stands to be read aloud. `now` is in milliseconds. */
+  say(reading: TunerReading, words: Instruction, now: number): string {
+    const isWaiting = reading.state === 'waiting';
+    // Between two strings there is always a pause, which is no news.
+    if (isWaiting && !reading.hint && this.#saidOfString) return this.#said;
+    const text = spoken(reading, words);
+    const about = isWaiting ? text : `${reading.string} ${reading.state === 'inTune'}`;
+    if (about !== this.#about) {
+      this.#about = about;
+      this.#since = now;
+    }
+    const isNews = this.#since > this.#saidAt;
+    const isSettled = isWaiting || reading.state === 'inTune' || now - this.#since >= SETTLED_MS;
+    if (text !== this.#said && isSettled && (isNews || now - this.#saidAt >= PAUSE_MS)) {
+      this.#said = text;
+      this.#saidAt = now;
+      this.#saidOfString = !isWaiting;
+    }
+    return this.#said;
+  }
+}
+/** A string that has just been plucked still wavers. */
+const SETTLED_MS = 400;
+/** Between two sentences about the same string, long enough to hear one of them out. */
+const PAUSE_MS = 2000;
 
 /** Whether the hint is one that a microphone would solve, and nothing else is there to see. */
 export const asksForMicrophone = ({ source, state, hint }: TunerReading): boolean =>
@@ -120,8 +183,30 @@ export function stringWords({ known, inTune, cents }: Pick<StringReading, 'known
   return `${Math.max(1, Math.round(far))} ${side}`;
 }
 
+/** Where there is no room for the number, which stands large above. */
+export const farWords = (cents: number): string => `Far too ${cents < 0 ? 'low' : 'high'}`;
+
+/**
+ * Tells a keyboard from a guitar while it is open which string a note comes from. A guitar has given itself away
+ * long before more notes were played than it has open strings.
+ */
+export class DifferentKeys {
+  #before: readonly number[] = [0, 0, 0, 0];
+  #played = new Set<number>();
+
+  /** `keys` are those that sound now, a bit for each. True once there were too many for a guitar. */
+  hear(keys: readonly number[]): boolean {
+    keys.forEach((word, i) => {
+      for (let fresh = word & ~this.#before[i]!; fresh !== 0; fresh &= fresh - 1) this.#played.add(32 * i + 31 - Math.clz32(fresh & -fresh));
+    });
+    this.#before = [...keys];
+    return this.#played.size > STRINGS;
+  }
+}
+const STRINGS = 6;
+
 /** What a button in the middle of the tuner can do about trouble. */
-export type Remedy = 'start' | 'listenAgain' | 'useMicrophone' | 'useGuitar';
+export type Remedy = 'start' | 'listenAgain' | 'useMicrophone' | 'useGuitar' | 'allowGuitar' | 'anyNote' | 'chooseMicrophone' | 'stopSong';
 
 export interface Trouble {
   title: string;
@@ -131,12 +216,21 @@ export interface Trouble {
   late?: boolean;
 }
 
-/** Why nothing can be heard yet, or null when the tuner is listening. */
-export function trouble(tuner: TunerState, link: MidiLink, audio: AudioState): Trouble | null {
-  return tuner.source === 'microphone' ? microphoneTrouble(tuner) : guitarTrouble(link, audio);
+/** What else there is to know about whoever wants to tune. */
+export interface Around {
+  /** Notes arrive, but none of them belongs to a string. */
+  isStringless?: boolean;
+  isPlaying?: boolean;
+  /** In somebody else's session only the host can stop the song. */
+  mayStop?: boolean;
 }
 
-function microphoneTrouble({ mic, message }: TunerState): Trouble | null {
+/** Why nothing can be heard yet, or null when the tuner is listening. */
+export function trouble(tuner: TunerState, link: MidiLink, audio: AudioState, around: Around = {}): Trouble | null {
+  return tuner.source === 'microphone' ? microphoneTrouble(tuner, around) : guitarTrouble(link, audio, around);
+}
+
+function microphoneTrouble({ mic, message, inputs = [] }: TunerState, { isPlaying, mayStop }: Around): Trouble | null {
   if (mic === 'asking') {
     return {
       title: 'Allow the microphone',
@@ -148,38 +242,56 @@ function microphoneTrouble({ mic, message }: TunerState): Trouble | null {
   if (mic === 'failed') {
     return { title: 'The microphone cannot be used', text: message ?? '', remedies: ['listenAgain', 'useGuitar'] };
   }
+  if (message?.includes('silent')) {
+    const hasOthers = inputs.length > 1;
+    return {
+      title: 'This microphone is silent',
+      text: `Check that it is not muted, or ${hasOthers ? 'choose' : 'plug in'} another one.`,
+      remedies: hasOthers ? ['chooseMicrophone'] : [],
+    };
+  }
+  if (isPlaying && mayStop) {
+    return { title: 'Stop the song first', text: 'The microphone hears the loudspeaker as well as your guitar.', remedies: ['stopSong'] };
+  }
   return null;
 }
 
-function guitarTrouble(link: MidiLink, audio: AudioState): Trouble | null {
+const MICROPHONE = 'Tune with a microphone';
+
+function guitarTrouble(link: MidiLink, audio: AudioState, { isStringless }: Around): Trouble | null {
   if (audio.state === 'failed') return { title: 'There is no sound', text: audio.message ?? '', remedies: ['start'] };
   if (audio.state === 'off') return { title: 'Sound is paused', text: 'The guitar is heard once it runs again.', remedies: ['start'] };
   switch (link.state) {
     case 'connected':
-      return null;
+      if (!isStringless) return null;
+      return {
+        title: 'This controller has no strings to tune',
+        text: 'A MIDI guitar can be tuned here if it sends each string on a channel of its own.',
+        remedies: ['anyNote'],
+      };
     case 'none':
       return {
-        title: 'Plug in your guitar',
-        text: 'Connect the USB-C cable, or let the tuner listen through a microphone.',
+        title: MICROPHONE,
+        text: 'A MIDI guitar measures its own strings, and can be plugged in instead.',
         remedies: ['useMicrophone'],
       };
     case 'askPermission':
       return {
-        title: 'Allow your guitar',
-        text: 'The browser will ask about MIDI devices. Choose Allow.',
-        remedies: ['start', 'useMicrophone'],
+        title: MICROPHONE,
+        text: 'A MIDI guitar measures its own strings. The browser asks before Roadie may hear it: choose Allow.',
+        remedies: ['useMicrophone', 'allowGuitar'],
       };
     case 'busy':
       return {
-        title: 'The guitar is busy',
+        title: `${link.name ?? 'The MIDI controller'} is busy`,
         text: link.message ?? 'Another program is using it. Close that program, then try again.',
         remedies: ['start', 'useMicrophone'],
       };
     case 'denied':
     case 'unsupported':
       return {
-        title: 'The browser cannot reach your guitar',
-        text: link.message ?? 'Tune by microphone instead.',
+        title: MICROPHONE,
+        text: link.message ?? 'This browser does not let Roadie hear a MIDI guitar.',
         remedies: ['useMicrophone'],
       };
   }

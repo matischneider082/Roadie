@@ -4,18 +4,24 @@
 //! |---|---|
 //! | `top.rs` | the first line |
 //! | `second.rs` | the second one: the views, what belongs to the view, messages, Tuner and Session |
-//! | `guitar.rs` | the guitar's state, and the strip with the strings at the foot of a view |
+//! | `guitar.rs` | the way to "Guitar and sound", and the strip with the strings at the foot of a view |
+//! | `pick.rs` | what Roadie looks like |
 //! | `overlay.rs` | the count-in, and waiting for the first note |
 //! | `popups.rs` | the small panels that open from here |
 
+#[cfg(test)]
+pub(in crate::ui) mod by_eye;
 mod guitar;
 mod heard;
 mod knock;
 mod meter;
 mod notices;
 mod overlay;
+mod pick;
 mod popups;
 mod second;
+#[cfg(test)]
+mod tests;
 mod top;
 mod words;
 
@@ -23,17 +29,26 @@ pub use guitar::{armed_peak, Surface, STRIP};
 pub use heard::{note_name, note_names, Heard};
 pub use meter::{loudness, Meter};
 pub use notices::Notices;
-pub use popups::{add_track, no_track, option, repeats, Popup};
+pub use popups::{
+    add_track, caption, first_track, limits, no_track, option, repeats, Popup, CAPTION,
+};
 pub use top::tempo_words;
 pub use words::{mode_name, Pretend};
 
 use knock::Knock;
 
-use super::{jam::Door, state::SongWish, widgets::Swings};
+use super::{
+    jam::{Door, News},
+    state::SongWish,
+    widgets::Swings,
+};
 use crate::{studio::Studio, theme};
-use eframe::egui::{Rect, Ui};
+use eframe::egui::{accesskit::Live, text::LayoutJob, Color32, FontId, Galley, Rect, Response, Ui};
 use rh_model::Action;
-use std::cell::{Cell, RefCell};
+use std::{
+    cell::{Cell, RefCell},
+    sync::Arc,
+};
 
 /// How the record button starts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -83,14 +98,32 @@ pub struct Shell {
     /// Whether people who want to join are announced in the second line, rather than on an open page.
     pub(super) at_the_door: bool,
     door: Door,
-    /// Something else than messages was in the free part of the second line in this frame.
+    /// Who came and went in a session, and what guests did to the song.
+    news: News,
+    /// When the words in the middle of the second line were last away, because somebody at the door needed their room.
+    made_room: Option<f64>,
+    /// The free part of the second line could not hold what there was to say in this frame: something else than messages
+    /// was there, or the message is too long.
     taken: bool,
     /// Of the strings on the strip at the foot of Arrange and Mix.
     swings: RefCell<Swings>,
     master: Meter,
+    /// The main volume, and when it was moved last.
+    main: Option<(f32, f64)>,
+    before: Before,
+    /// It was said that a recording is not coming. Once is enough, because the way out is the same for all of them.
+    stand_in_told: bool,
     tempo: popups::TempoPad,
     /// Where the open popup belongs, from this frame's layout.
     anchors: Anchors,
+}
+
+/// How the song stood at the end of the last frame, to say what Undo has taken back.
+#[derive(Default)]
+struct Before {
+    revision: u32,
+    /// What Undo would have taken back.
+    label: String,
 }
 
 #[derive(Clone, Copy)]
@@ -135,15 +168,48 @@ impl Shell {
         self.tracks.take()
     }
 
-    /// Whether messages need another place than the second line, because somebody is at the door, for example.
+    /// Whether messages need another place than the second line, because somebody is at the door, for example, or because
+    /// they are too long for it.
     pub(super) fn row_is_taken(&self) -> bool {
         self.taken
     }
 
-    /// Whether a message is about to be shown above the neck, in place of the chord.
+    /// Whether a message that has to be read now is about to be shown above the neck, in place of the chord.
     pub fn talks_above_the_neck(&self) -> bool {
         self.taken && !self.notices.is_empty()
     }
+}
+
+/// What stands here is read out as soon as it is there or changes: `at_once`, or when the screen reader has finished.
+pub(in crate::ui) fn aloud(ui: &Ui, response: &Response, at_once: bool) {
+    let live = if at_once {
+        Live::Assertive
+    } else {
+        Live::Polite
+    };
+    ui.ctx()
+        .accesskit_node_builder(response.id, |node| node.set_live(live));
+}
+
+/// These words in so many lines at most, with dots for what has no room.
+fn laid(ui: &Ui, words: &str, font: FontId, ink: Color32, room: f32, rows: usize) -> Arc<Galley> {
+    let mut job = LayoutJob::simple(words.into(), font, ink, room.max(0.0));
+    job.wrap.max_rows = rows;
+    ui.painter().layout_job(job)
+}
+
+/// These words in the first of these ways in which they are whole: a font, and in how many lines at most.
+fn whole(
+    ui: &Ui,
+    words: &str,
+    ink: Color32,
+    room: f32,
+    ways: &[(FontId, usize)],
+) -> Option<Arc<Galley>> {
+    let mut texts = ways
+        .iter()
+        .map(|(font, rows)| laid(ui, words, font.clone(), ink, room, *rows));
+    texts.find(|text| !text.elided && text.size().x <= room)
 }
 
 /// 0 to 1 and back, about once a second. Steady when animations are off.

@@ -7,9 +7,11 @@
  */
 import { useId, type CSSProperties } from 'react';
 import { useView } from '../../core/react';
+import { Button } from '../controls';
 import { useStatus } from '../frame/useStatus';
 import { COLOURS, faceFor, pickColour, pickHears, pickMood, pickShape, SHAPES, type Face, type PickColour, type PickShape } from './pickLook';
 import './pick.css';
+import { useAiState } from './useAiState';
 
 interface PickProps {
   shape: PickShape;
@@ -91,12 +93,13 @@ function Eyes({ face }: { face: Face }) {
 export function RoadiePick({ size }: { size: number }) {
   const playing = useStatus((status) => status.state) !== 'stopped';
   const tempo = useView((view) => view.project.tempo);
-  const face = faceFor({ mood: pickMood.use(), typing: pickHears.use(), playing });
+  const waits = useAiState().unseen === 'sounds';
+  const face = faceFor({ mood: pickMood.use(), typing: pickHears.use(), playing, waits });
   // One nod in two beats, so that it stays calm in a fast song.
   return <Pick shape={pickShape.use()} colour={pickColour.use()} face={face} size={size} nod={120 / tempo} />;
 }
 
-export function PickChooser() {
+export function PickChooser({ onDone }: { onDone: () => void }) {
   const shape = pickShape.use();
   const colour = pickColour.use();
   return (
@@ -105,6 +108,7 @@ export function PickChooser() {
         picture={(one) => <Pick shape={one} colour={colour} size={34} />} />
       <Choices<PickColour> legend="Colour" of={COLOURS} value={colour} onChange={pickColour.set}
         picture={(one) => <Pick shape={shape} colour={one} size={34} />} />
+      <Button edge="start" onClick={onDone}>Done</Button>
     </div>
   );
 }

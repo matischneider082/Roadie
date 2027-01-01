@@ -1,7 +1,8 @@
 /*
  * The frame of the panel is `SidePanel`, in controls. What is inside begins at --inset, with room for lamps before it.
  * Restrained futuristic collaborator craft lives strictly here: cool-slate elevation, crisp hairline framing, and a
- * quiet signal-cyan/amber telemetry indicator contrasting with the analog wood-and-metal studio beside it.
+ * quiet signal-cyan rail contrasting with the analog wood-and-metal studio beside it. A lamp means on, here too, so
+ * nothing that only waits is amber.
  */
 .side-panel.ask-panel,
 .view > .side-panel.ask-panel {
@@ -10,7 +11,7 @@
   background: var(--ai-panel-bg);
   box-shadow: -14px 0 36px color-mix(in srgb, var(--chassis-well) 52%, transparent);
 }
-/* Precision 1px vertical rail shifting from quiet signal-cyan to warm amber while synthesizing a sound. */
+/* Precision 1px vertical rail, brighter while a sound is being made. */
 .side-panel.ask-panel::before {
   inset: 0 auto 0 0;
   background: linear-gradient(
@@ -24,7 +25,7 @@
 .side-panel.ask-panel.ask-panel-busy::before {
   background: linear-gradient(
     180deg,
-    var(--lamp) 0%,
+    var(--ai-signal) 0%,
     color-mix(in srgb, var(--ai-signal) 56%, var(--ai-hair)) 45%,
     var(--ai-hair) 100%
   );
@@ -35,44 +36,24 @@
 .ask-panel .panel-header h2 {
   letter-spacing: -0.02em;
 }
+/* After the arrow back there is less room, and a long title takes two lines. */
 .ask-panel .panel-header:has(> .icon-button:first-child) h2 {
-  font-size: 26px;
+  font: var(--type-heading);
+  text-wrap: balance;
+  white-space: normal;
+}
+/* They have the keys so that a new page or answer is read aloud; nothing can be done with them. */
+:root[data-keyboard] :is(.ask-panel h2, .ask-answer, .roadie-turn):focus-visible {
+  outline: none;
 }
 
-/* Precision hairline provider pill with quiet luminous status dot. */
+/* Precision hairline pill: the way to the other conversation. */
 .ask-panel .ask-service {
   background: color-mix(in srgb, var(--ai-surface-deep) 58%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-hair) 82%, transparent);
   color: var(--choice);
   font: var(--type-dense);
   transition: background-color var(--fade), box-shadow var(--fade), color var(--fade);
-}
-.ask-panel .ask-service .button-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.ask-signal {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ai-signal);
-  box-shadow: var(--ai-glow);
-  transition: background-color var(--fade), box-shadow var(--fade);
-}
-.ask-signal[data-busy] {
-  background: var(--lamp);
-  box-shadow: var(--jewel-glow);
-  animation: ask-pulse 1.5s ease-in-out infinite alternate;
-}
-@keyframes ask-pulse {
-  from {
-    opacity: 0.55;
-  }
-  to {
-    opacity: 1;
-  }
 }
 .ask-service .caret {
   rotate: -90deg;
@@ -95,6 +76,9 @@
   flex: 1;
   min-height: 0;
   padding: 14px var(--margin) 16px var(--inset);
+}
+:root[data-keyboard] .ask-talk:focus-visible {
+  outline-offset: -3px;
 }
 .ask-wish {
   display: -webkit-box;
@@ -143,9 +127,9 @@
 }
 .idea {
   position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 84px;
+  display: grid;
+  grid-template: 'name play keep' var(--tap) 'name tune tune' minmax(0, auto) / minmax(0, 1fr) var(--tap) 78px;
+  padding: 6px 0;
   box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--ai-hair) 44%, transparent);
 }
 .idea:last-child {
@@ -153,8 +137,9 @@
 }
 .idea-name {
   position: relative;
-  flex: 1;
-  align-self: stretch;
+  display: grid;
+  grid-area: name;
+  align-content: start;
   min-width: 0;
   margin-left: -26px;
   padding: 10px 8px 10px 26px;
@@ -175,7 +160,7 @@
 }
 .idea-name .lamp {
   position: absolute;
-  top: 22px;
+  top: 20px;
   left: 7px;
 }
 .idea-name .lamp[data-lit] {
@@ -183,39 +168,55 @@
   box-shadow: var(--jewel-glow);
 }
 .idea-name b {
-  display: block;
   font: 400 22px/1.25 var(--read);
 }
 .idea[data-current] .idea-name b {
   font-weight: 500;
 }
+/* These words tell the sounds apart, so all of them are there. */
 .idea-name span {
-  display: -webkit-box;
   margin-top: 2px;
-  overflow: hidden;
   color: var(--quiet);
   font: 400 16px/1.3 var(--read);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 /* As wide with the tick as without, so that the play buttons stand in line. */
-.idea .button:not(.icon-button) {
-  width: 78px;
+.idea-keep {
+  grid-area: keep;
   justify-content: flex-end;
 }
-.idea .button:not(.icon-button):disabled {
+.idea-keep[aria-disabled='true'] {
   color: var(--quiet);
+  cursor: default;
+}
+.idea-tune {
+  grid-area: tune;
+  justify-self: end;
 }
 .ideas + .hint {
   margin-top: 10px;
 }
+.ask-answer > h3 {
+  margin-top: 18px;
+}
+.ask-answer .ask-who {
+  margin-top: 8px;
+}
 
-.ask-welcome p {
+.ask-welcome > p {
   margin: 0 0 24px;
   color: var(--quiet);
   font: var(--type-text);
 }
-.ask-welcome button {
+.ask-welcome > .ask-who {
+  margin-bottom: 20px;
+}
+.ask-welcome > .starters {
+  margin-bottom: 8px;
+}
+.ask-welcome > button + h3 {
+  margin-top: 18px;
+}
+.ask-welcome > button:not(.row) {
   display: block;
   width: calc(100% + 2 * var(--pad));
   min-height: var(--tap);
@@ -230,14 +231,26 @@
   cursor: pointer;
   transition: background-color var(--fade);
 }
-.ask-welcome button:active {
+.ask-welcome > button:not(.row):active {
   background-color: var(--touch);
   color: var(--ivory);
   transition-duration: 0s;
 }
-.ask-welcome button:disabled {
+.ask-welcome > button:not(.row):disabled {
   color: var(--engraved);
   cursor: default;
+}
+
+.ask-cleared {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 calc(-1 * var(--pad)) 18px 0;
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--ai-hair) 46%, transparent);
+}
+.ask-cleared p {
+  margin: 0;
+  font: var(--type-text);
 }
 
 /* ---------------------------------------------------------------- waiting, and when it went wrong */
@@ -265,7 +278,7 @@
   position: absolute;
   inset: -0.5px 75% -0.5px 0;
   border-radius: 1px;
-  background: linear-gradient(90deg, var(--ai-signal), var(--lamp));
+  background: var(--ai-signal);
   box-shadow: var(--ai-glow);
   content: '';
   animation: ask-waiting 2.4s ease-in-out infinite alternate;
@@ -298,30 +311,33 @@
 }
 .ask-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 4px 16px;
+}
+/* The first word of a new line stands at the edge. */
+.ask-problem .ask-row {
+  column-gap: 28px;
+}
+.ask-problem .ask-row > .button:not(.answer) {
+  margin-left: calc(-1 * var(--pad));
 }
 
 /* ---------------------------------------------------------------- the way back, and the next wish */
 .ask-ways {
   display: flex;
-  flex: none;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px calc(var(--margin) - var(--pad)) 0 var(--inset);
+  margin: -6px calc(-1 * var(--pad)) 0 0;
 }
-.ask-back {
-  min-width: 0;
+.ask-ways .button {
   flex-shrink: 1;
+  min-width: var(--tap);
+  font: var(--type-dense);
 }
-.ask-back .button-label {
+.ask-ways .button-label {
   overflow: hidden;
   line-height: 1.3;
   text-overflow: ellipsis;
-}
-.ask-over {
-  margin-left: auto;
 }
 /* Precision hairline-framed wish deck recessed below the conversation stream. */
 .composer {
@@ -334,8 +350,10 @@
   );
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ai-hair) 72%, transparent);
 }
-.composer > .hint {
-  padding-bottom: 10px;
+.ask-nobody {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
 }
 .starters {
   display: flex;
@@ -366,9 +384,15 @@
 }
 .wish {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 8px 14px;
   align-items: flex-end;
-  margin-top: 10px;
+}
+.wish > .hint {
+  flex: 1 0 100%;
+}
+:is(.ask-ways, .starters, .composer > .hint) + .wish {
+  margin-top: 6px;
 }
 .wish .text-field {
   flex: 1;
@@ -399,7 +423,8 @@
     color: var(--ivory);
   }
   .idea-name:hover,
-  .ask-welcome button:hover,
+  .ask-way:hover,
+  .ask-welcome > button:not(.row):hover,
   .starters button:hover {
     background-color: color-mix(in srgb, var(--ai-signal) 9%, transparent);
     color: var(--ivory);
@@ -424,8 +449,13 @@
   padding: 0;
   list-style: none;
 }
-.services .row b {
+.ask-page .row b,
+.ask-page code {
   overflow-wrap: anywhere;
+}
+.ask-page code {
+  color: var(--ivory);
+  font: 500 0.92em/1.4 var(--mono);
 }
 .services .row-end .icon {
   color: var(--engraved);
@@ -448,7 +478,7 @@
 .ask-paste + .hint {
   margin-top: 8px;
 }
-.ask-secret:not(:placeholder-shown) {
+.ask-secret:not(:placeholder-shown, [data-shown]) {
   -webkit-text-security: disc;
 }
 .ask-key {
@@ -484,6 +514,22 @@
 .ask-page section .hint {
   margin-top: 4px;
 }
+.ask-page section > p:not(.hint) {
+  margin: 4px 0 12px;
+}
+.ask-page .hint + .services {
+  margin-top: 6px;
+}
+/* What few people need stands folded, last on its page. */
+.ask-fold > .button {
+  color: var(--choice);
+}
+.ask-fold .caret {
+  transition: rotate var(--fade);
+}
+.ask-fold > [aria-expanded='true'] .caret {
+  rotate: 180deg;
+}
 .ask-footer {
   flex: none;
   padding: 12px var(--margin) 28px var(--inset);
@@ -500,15 +546,10 @@
 }
 
 /* Scannable MCP retrieval tools, resources, and derivation reference inside AppsPage. */
-.ask-mcp {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 .ask-mcp-list {
   display: grid;
   gap: 10px;
-  margin: 0;
+  margin: 12px 0 0;
 }
 .ask-mcp-item {
   padding-top: 10px;
@@ -534,14 +575,8 @@
   background: color-mix(in srgb, var(--ai-surface-deep) 88%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-hair) 78%, transparent);
   color: var(--ai-signal);
-  font: 500 14px/1.4 var(--mono);
+  font-size: 15px;
   user-select: text;
-}
-
-@media (max-width: 799px), (max-height: 559px) {
-  .view > .side-panel.ask-panel {
-    box-shadow: none;
-  }
 }
 
 @media (max-height: 799px) {
@@ -562,40 +597,30 @@
     font-size: 18px;
     line-height: 1.35;
   }
-  .idea {
-    min-height: 68px;
-  }
-  .idea-name span {
-    -webkit-line-clamp: 1;
-  }
-  /* One row to push along, so that the sounds have more room. */
-  .starters {
-    flex-wrap: nowrap;
-    margin: 0 calc(-1 * var(--margin)) 0 calc(-1 * var(--pad));
-    overflow-x: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: none;
-    /* There are more of them. */
-    mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
-    touch-action: pan-x;
-  }
 }
 
+/* ---------------------------------------------------------------- the first page, with Roadie itself */
+.roadie-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.roadie-looks {
+  flex: 1;
+  min-height: 0;
+}
 /* The player can see which track will change while asking from any view. */
 .roadie-context {
-  margin: 0 var(--margin) 16px var(--inset);
-  overflow: hidden;
+  margin-top: 4px;
   color: var(--quiet);
   font: var(--type-second);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
-.roadie-talk .ask-welcome p {
-  margin-bottom: 12px;
-  color: var(--ivory);
-  font: var(--type-blurb);
+.roadie-meanwhile:not(:empty) {
+  flex: none;
+  padding: 0 var(--margin) 6px var(--inset);
 }
-.roadie-talk .ask-welcome button {
+.roadie-talk .ask-welcome > button {
   color: var(--ivory);
   font: var(--type-item);
   padding-block: 9px;
@@ -605,16 +630,53 @@
   margin-top: 2px;
 }
 .roadie-turn {
-  padding-top: 10px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
   overflow-wrap: anywhere;
   white-space: pre-line;
   user-select: text;
 }
-.roadie-turn + .roadie-turn {
-  border-top: 1px solid var(--hair);
-}
 .roadie-turn .ask-say {
   font: var(--type-text);
+}
+.roadie-turn .ask-steps {
+  margin: 0 0 12px;
+  font: var(--type-text);
+}
+.roadie-turn h3 {
+  margin: 14px 0 0;
+}
+.roadie-turn .starters button {
+  max-width: 100%;
+  line-height: 1.25;
+  text-align: left;
+  white-space: normal;
+}
+/* To another place: a page of the guide, or Sound design. */
+.ask-way {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: calc(100% + 2 * var(--pad));
+  min-height: var(--tap);
+  margin: 0 calc(-1 * var(--pad));
+  padding: 6px var(--pad);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--choice);
+  font: var(--type-dense);
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade), color var(--fade);
+}
+.ask-way:active {
+  background-color: var(--touch);
+  color: var(--ivory);
+  transition-duration: 0s;
 }
 .roadie-controls {
   padding-bottom: 16px;
@@ -623,78 +685,86 @@
 .roadie-controls .starters {
   justify-content: space-between;
 }
-.roadie-controls .wish {
-  margin-top: 6px;
-}
 .roadie-controls .text-field {
   min-height: var(--tap);
   font: var(--type-text);
 }
 
-/* ---------------------------------------------------------------- subscription sign-in & generative gear cards */
-.signin-page {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-.signin-section {
+/* ---------------------------------------------------------------- subscription sign-in */
+/* Parts and accounts are told apart by space and a hairline. */
+.signin-section,
+.signin-card,
+.signin-sas-card,
+.signin-waiting {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--ai-hair) 72%, transparent);
-  background: color-mix(in srgb, var(--ai-surface-deep) 68%, transparent);
+}
+.signin-section {
+  padding-top: 18px;
+  border-top: 1px solid var(--hair);
+}
+.signin-section h3 {
+  color: var(--ivory);
+  font: var(--type-control);
+  line-height: 1.25;
+}
+/* What it says after a tap stands before its first part, and most of its buttons are further down. */
+.signin-page > .ask-trouble,
+.signin-page > .hint:not(:first-child) {
+  position: sticky;
+  z-index: 1;
+  /* The browser counts from below the padding of the page. */
+  top: -14px;
+  margin-inline: calc(-1 * var(--inset)) calc(-1 * var(--margin));
+  /* The page fades out over its first 20 px. */
+  padding: 22px var(--margin) 12px var(--inset);
+  background: var(--ai-surface-deep);
+  box-shadow: inset 0 -1px 0 var(--ai-hair);
+}
+.signin-page > .hint:not(:first-child) {
+  color: var(--ivory);
 }
 .signin-row-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: 16px;
 }
 .signin-badge,
 .signin-provider {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--ivory);
-  font: var(--type-dense);
+}
+.signin-badge {
+  flex: none;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.signin-provider strong {
+  font: var(--type-control);
 }
 .signin-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  gap: 14px;
 }
-.signin-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--hair) 78%, transparent);
-  background: var(--chassis-face);
+.signin-card + .signin-card {
+  padding-top: 14px;
+  border-top: 1px solid var(--hair);
 }
-.signin-sas-card,
-.signin-waiting {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--lamp) 55%, var(--hair));
-  background: color-mix(in srgb, var(--ground) 88%, var(--walnut));
+.signin-section .ask-row > .button:first-child:not(.answer) {
+  margin-left: calc(-1 * var(--pad));
 }
-.signin-kicker,
-.gear-kicker {
+.signin-kicker {
   color: var(--quiet);
-  font: 600 11px/1 var(--mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font: var(--type-second);
 }
+/* To be compared or typed letter by letter. */
 .signin-sas,
 .signin-code {
-  color: var(--lamp);
-  font: 700 24px/1.1 var(--mono);
+  color: var(--ivory);
+  font: 600 26px/1.2 var(--mono);
   letter-spacing: 0.12em;
 }
 .signin-code-row {
@@ -708,186 +778,18 @@
   width: 100%;
   min-height: 96px;
   padding: 10px 12px;
+  font: 400 15px/1.4 var(--mono);
   resize: vertical;
-  font: 400 14px/1.4 var(--mono);
 }
 .signin-vault-inputs {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  gap: 12px;
 }
 .signin-vault-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--quiet);
-  font: var(--type-second);
-}
-
-.gear-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 10px 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--ai-hair) 78%, transparent);
-  background: var(--chassis-face);
-}
-.gear-card-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  min-height: var(--tap);
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: var(--ivory);
-  text-align: left;
-  cursor: pointer;
-}
-.gear-card-summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-.gear-card-summary b {
-  font: var(--type-dense);
-  color: var(--ivory);
-}
-.gear-card-summary span {
-  font: var(--type-second);
-  color: var(--quiet);
-}
-.gear-card-action {
-  color: var(--ai-signal);
-  font: var(--type-dense);
-  white-space: nowrap;
-}
-.gear-delta-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.gear-delta-chip {
-  padding: 3px 8px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--ai-signal) 38%, var(--ai-hair));
-  background: color-mix(in srgb, var(--ai-signal) 10%, var(--ai-surface-deep));
-  color: var(--ivory);
-  font: 500 11px/1.2 var(--mono);
-}
-.gear-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--hair) 68%, transparent);
-}
-.gear-amp,
-.gear-pedals {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.gear-amp-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.gear-seg {
-  display: inline-flex;
-  border-radius: 8px;
-  border: 1px solid var(--hair);
-  overflow: hidden;
-  background: var(--low);
-}
-.gear-seg button {
-  min-height: var(--tap);
-  padding: 0 10px;
-  border: 0;
-  background: transparent;
-  color: var(--choice);
-  font: var(--type-second);
-  cursor: pointer;
-}
-.gear-seg button[aria-pressed='true'] {
-  background: var(--lamp);
-  color: var(--low);
-}
-.gear-sliders {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 10px;
-}
-.gear-slider {
-  display: flex;
-  flex-direction: column;
   gap: 4px;
   color: var(--quiet);
-  font: 500 12px/1.2 var(--mono);
-}
-.gear-slider input[type='range'] {
-  width: 100%;
-  min-height: var(--tap);
-  accent-color: var(--lamp);
-}
-.gear-plaque {
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--brass) 30%, var(--hair));
-  background: color-mix(in srgb, var(--low) 84%, var(--walnut));
-  color: var(--quiet);
-  font: 400 13px/1.4 var(--read);
-}
-.gear-plaque strong {
-  color: var(--ivory);
-}
-.gear-plaque a {
-  color: var(--ai-signal);
-}
-.gear-pedal-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 8px;
-}
-.gear-pedal {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 56px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--hair);
-  background: var(--low);
-  color: var(--choice);
-  text-align: left;
-  cursor: pointer;
-}
-.gear-pedal[data-active] {
-  border-color: color-mix(in srgb, var(--lamp) 70%, var(--hair));
-  background: var(--chassis-face-on);
-  color: var(--ivory);
-}
-.gear-pedal-top {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  font: 600 10px/1 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--quiet);
-}
-.gear-pedal b {
-  font: var(--type-dense);
+  font: var(--type-second);
 }
 
 /* ---------------------------------------------------------------- floating movable agent */
@@ -905,6 +807,7 @@
 }
 .ask-panel-floating .panel-header {
   cursor: grab;
+  touch-action: none;
   user-select: none;
 }
 .ask-panel-floating .panel-header:active {
@@ -927,8 +830,8 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 32px;
-  height: 32px;
+  width: var(--tap);
+  height: var(--tap);
   border: 0;
   padding: 0;
   background: transparent;
@@ -945,4 +848,116 @@
   border-right: 2px solid var(--ai-hair);
   border-bottom: 2px solid var(--ai-hair);
   border-bottom-right-radius: 3px;
+}
+/* Nothing else in that corner. */
+.ask-panel-floating .composer > :is(.wish, .ask-nobody) {
+  margin-right: calc(var(--tap) + 6px - var(--margin));
+}
+.ask-panel-floating .ask-page {
+  padding-bottom: 60px;
+}
+
+/* ---------------------------------------------------------------- phones */
+@media (max-width: 799px), (max-height: 559px) {
+  .view > .side-panel.ask-panel {
+    box-shadow: none;
+  }
+  /* The lamps stand in the margin, which is narrower than the room they have elsewhere. */
+  .ask-panel :is(.row, .idea-name) {
+    margin-left: -16px;
+    padding-left: 16px;
+  }
+  .ask-panel .row {
+    width: calc(100% + 16px + var(--pad));
+  }
+  .ask-panel :is(.row, .idea-name) > .lamp {
+    left: 3px;
+  }
+}
+
+/* On its side a phone has no height to give away: what was above and below the talk stands beside it. */
+@media (max-height: 559px) and (orientation: landscape) {
+  .view > .side-panel.ask-panel .panel-header {
+    height: var(--tap);
+  }
+  .ask-talk {
+    padding-block: 4px 10px;
+  }
+  .view > .side-panel.ask-panel .composer {
+    padding-block: 8px calc(8px + var(--safe-bottom));
+  }
+  .roadie-body {
+    display: grid;
+    grid-template: 'talk head' auto 'talk meanwhile' auto 'talk commands' minmax(0, 1fr) 'field field' auto / minmax(0, 1fr) 236px;
+  }
+  .roadie-body > :is(.roadie-talk, .roadie-looks) {
+    grid-area: talk;
+  }
+  .roadie-body > .roadie-head {
+    grid-area: head;
+    gap: 10px;
+    padding: 4px var(--margin) 0 0;
+  }
+  .roadie-head p {
+    display: none;
+  }
+  .roadie-body > .roadie-looks {
+    padding-top: 10px;
+  }
+  .roadie-body > .roadie-meanwhile {
+    grid-area: meanwhile;
+    padding-left: 16px;
+  }
+  .roadie-body > .roadie-controls {
+    display: contents;
+  }
+  .roadie-controls > .starters {
+    display: grid;
+    grid-area: commands;
+    grid-template-columns: auto auto;
+    place-content: start;
+    justify-items: start;
+    margin: 0;
+  }
+  .roadie-controls > .wish {
+    grid-area: field;
+    margin: 0;
+    padding: 8px var(--margin) calc(8px + var(--safe-bottom)) var(--inset);
+    border-top: 1px solid var(--hair);
+  }
+  /* The sounds of an answer side by side, and one line for all that comes next. */
+  .ideas {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 20px;
+    margin-right: 0;
+  }
+  .idea {
+    grid-template: 'name name name' 1fr 'play tune keep' var(--tap) / var(--tap) minmax(0, 1fr) auto;
+    padding: 0;
+    box-shadow: none;
+  }
+  .idea-name {
+    padding-block: 6px;
+  }
+  .idea-name .lamp {
+    top: 14px;
+  }
+  .idea-name b {
+    font-size: 18px;
+  }
+  .idea-name span {
+    font: var(--type-second);
+  }
+  .ask-panel .composer:not(.roadie-controls) {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .ask-panel .composer > :is(.ask-ways, .wish) {
+    margin-block: 0;
+  }
+  .ask-panel .composer > .wish {
+    flex: 1;
+  }
 }

@@ -6,7 +6,9 @@ There are two ways for a language model to work with Roadie: **Sound design** in
 
 The Roadie button opens a local command and guide panel. The shared Rust module `rh_ai::roadie` accepts a bounded request and returns an ordered subset of [AG-UI events](https://github.com/ag-ui-protocol/ag-ui/blob/main/docs/sdk/js/core/events.mdx). Both hosts call it in process. There is no AG-UI network server. Tool arguments describe typed session actions. A guide answer is display text and can never dispatch an action. The local transcript stays separate from model prompts.
 
-To add a command, match the whole request in `roadie/commands.rs`, validate all arguments before the first edit and return steps using existing session actions. Test a valid request, a question and an invalid request against the session. To improve a guide answer, edit the matching guide heading and its first paragraph, then rebuild both apps.
+To teach it a command, add the words to `roadie/commands/said.rs` and what they do to `roadie/commands.rs`, validate all arguments before the first edit and return steps using existing session actions. A request has to be understood to its last word, or nothing is done. What is answered then is in `roadie/commands/unsure.rs`. Put the sentence into the tables of `roadie/commands/tests.rs`: one for what has to work, one for what must not be mistaken for a command. A question for the guide goes into the table in `roadie/guide.rs`. To improve a guide answer, edit the matching guide heading and its first paragraph, then rebuild both apps.
+
+Three kinds of lines in an answer can be tapped in both apps: requests in “…”, `Guide · Title · Heading`, and `Sound design · “…”`. See [`answer.ts`](../../apps/web/src/ui/ai/answer.ts) for the browser and [`answer.rs`](../../apps/native/src/ui/ai/answer.rs) for the desktop, whose test reads the answers of the core.
 
 Two commands do more than set a value. `roadie/timing.rs` asks `find_timing` in `rh-session` for the rhythm of a track and dispatches `FixTiming`, which only sets `Region::quantize`. `roadie/effects.rs` holds the words an effect can be described with: to teach it one, add a line to `WORDS`. Its result is an ordinary `Patch` for `SetSound`, matched in loudness to the sound before. `crates/rh-ai/tests/roadie_core.rs` and `crates/rh-session/tests/timing.rs` listen to what comes out of both.
 
@@ -29,11 +31,12 @@ The desktop app stores API keys in the operating system's credential store; on L
 
 `roadie-mcp` (`apps/native/src/bin/roadie-mcp.rs`) is a small companion binary spawned by local AI clients (**Claude Code**, **Claude Desktop**, **Antigravity**, **Cursor**, **VS Code**). It speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio, serves static `roadie://` resources directly in-process, and forwards live studio tool calls to the running desktop app over a local-only pipe/socket restricted to the current OS user.
 
-- The local connection is off until the player switches it on in Roadie.
+- The local connection is off until the player switches it on in Roadie. Once it is switched off, nothing more is carried out, not even a call that is already waiting.
 - Tools reach sounds, gear retrieval, reproducible sound profiles, tracks, notes, tempo, drummers and offline audio measurements. They cannot read or write arbitrary files, API keys or system settings.
 - Every change is announced in the app with the connected AI client's name.
 - An AI client can undo only its own most recent change, and only if the player has made no edits since.
-- Mutating calls are refused while a recording is in progress.
+- The player can send a single app away, which then can neither read nor change anything, and take back its latest change, also one to My sounds.
+- While a recording is in progress, calls that play a phrase or change notes, tracks, the tempo or playback are refused, and so is undo. Sounds can still be changed.
 
 ### The 27 MCP tools
 
@@ -44,7 +47,7 @@ The desktop app stores API keys in the operating system's credential store; on L
 | `get_studio` | Read tracks, note counts, armed track, current `Patch`, tempo, transport state and connected MIDI controller |
 | `list_sounds` | List factory presets and the player's saved sounds ("My sounds"), filtered by `category` or `search` |
 | `list_instruments` | List recorded `.rhpack` instruments available to `sampled` voices |
-| `show_gear_card` | Show an interactive amp, pedal or rig card in an app that supports MCP Apps |
+| `show_gear_card` | Show an interactive amp, pedal or rig card in an app that supports MCP Apps, by `kind` (`amp`, `pedal`, `rig`) and optional `pedal` |
 | `search_gear` | Search `encyclopedia.json` (instruments, amps, cabs, mics, pedals), locked factory derivations and "My sounds" by `kind`, `family`, `tag`, `id`, free-text `query` or acoustic bounds (`minWarmth`, `maxBrightnessHz`, `minSustain`) |
 | `get_sound_profile` | Return the `roadie-derivation/v1` profile (config, SHA-256 hashes, `Heard` metrics and `0..=100` stats) for a track or `soundId` |
 | `import_sound_profile` | Verify hashes and bounds, sanitise, level, check metric drift and save a `roadie-derivation/v1` profile or `.rhsound.json` object (up to 512 KB) into "My sounds", optionally equipping it on a track |
@@ -98,6 +101,8 @@ The desktop app stores API keys in the operating system's credential store; on L
 | `ui://roadie/amp-card` | Amp controls, cabinet and microphone |
 | `ui://roadie/pedal-card` | Pedal controls and bypass switch |
 | `ui://roadie/rig-card` | Full pedalboard and six macro controls |
+
+The cards are described in [Subscription bridge, AG-UI and MCP Apps cards](subscription-bridge.md).
 
 ### Add a tool
 

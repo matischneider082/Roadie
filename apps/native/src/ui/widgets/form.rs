@@ -1,8 +1,11 @@
 //! Pieces for the inside of a sheet, one under the other.
 
-use super::{icon_button, line, Icon};
+use super::{button::in_words, icons::square, line, slide::held, touched, Icon};
 use crate::theme::{self, size};
-use eframe::egui::{pos2, vec2, Align2, Rect, Ui};
+use eframe::egui::{
+    accesskit::{Action, Role},
+    pos2, vec2, Align2, Key, Modifiers, Rect, Sense, Ui, WidgetInfo,
+};
 
 /// A strip across the whole width for something of this height.
 pub fn row(ui: &mut Ui, height: f32) -> Rect {
@@ -48,20 +51,59 @@ pub fn note(ui: &mut Ui, text: &str) {
     ui.painter().galley(rect.min, galley, theme::QUIET);
 }
 
-/// Minus, a value in words, plus. Returns the step that was asked for: -1, 0 or 1.
+/// Minus, a value in words, plus. Returns the step that was asked for: -1, 0 or 1. For the Tab key and for a screen
+/// reader it is one control with a value, which the arrows change.
 pub fn stepper(ui: &Ui, rect: Rect, name: &str, value: &str, less: bool, more: bool) -> i32 {
     let side = rect.height();
     let minus = Rect::from_min_size(rect.min, vec2(side, side));
     let plus = minus.translate(vec2(rect.width() - side, 0.0));
+    let id = ui.unique_id().with(("stepper", name));
+    let all = held(ui, id, rect);
+    all.widget_info(|| {
+        let mut info = WidgetInfo::labeled(Role::SpinButton, true, name);
+        info.current_text_value = Some(value.into());
+        info
+    });
+    let up = [Key::ArrowUp, Key::ArrowRight];
+    let down = [Key::ArrowDown, Key::ArrowLeft];
     let mut step = 0;
-    for (at, icon, says, enabled, by) in [
-        (minus, Icon::Minus, "less", less, -1),
-        (plus, Icon::Plus, "more", more, 1),
+    for (at, icon, says, enabled, by, wish, keys) in [
+        (
+            minus,
+            Icon::Minus,
+            "less",
+            less,
+            -1,
+            Action::Decrement,
+            down,
+        ),
+        (plus, Icon::Plus, "more", more, 1, Action::Increment, up),
     ] {
         let says = format!("{name}, {says}");
-        let button = icon_button(icon, &says).enabled(enabled);
-        if button.at(ui, at).clicked() {
-            step = by;
+        let sense = if enabled {
+            Sense::CLICK
+        } else {
+            Sense::hover()
+        };
+        let sign = ui.interact(at, id.with(by), sense);
+        sign.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &says));
+        touched(ui, at, &sign);
+        let ink = if enabled {
+            theme::IVORY
+        } else {
+            theme::ENGRAVED
+        };
+        icon.paint(ui.painter(), square(at.center(), 24.0), ink);
+        in_words(&sign, &says);
+        let pressed = |key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, key));
+        let keyed = all.has_focus() && keys.into_iter().any(pressed);
+        let spoken = ui.input(|i| i.has_accesskit_action_request(id, wish));
+        if enabled {
+            ui.ctx()
+                .accesskit_node_builder(id, |node| node.add_action(wish));
+            if sign.clicked() || keyed || spoken {
+                step = by;
+            }
         }
     }
     let room = plus.left() - minus.right();

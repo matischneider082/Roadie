@@ -4,7 +4,8 @@ import type { Template } from '../../core/model';
 import type { SavedSong } from '../../core/studio';
 import type { TrackNow } from '../../core/tracks';
 import { Button, IconButton, Row, Sheet, useDraft } from '../controls';
-import { SHORTCUTS } from '../frame/shortcuts';
+import { openHelp } from '../frame/state';
+import { guidePage } from '../jam/links';
 import { AboutSounds } from './AboutSounds';
 import { Practice, PracticeControls } from './Practice';
 import { SharedPreset } from './SharedPreset';
@@ -34,7 +35,18 @@ export function SongsSheet({ onClose, onPlaySong }: { onClose: () => void; onPla
       </details>
       <NewSong onDone={onClose} />
       <SavedSongs onOpened={onClose} />
-      <Shortcuts />
+      <section>
+        <h3>Help</h3>
+        <Row detail="The words on this page, in one line each" onClick={() => openHelp('words')}>
+          What is what
+        </Row>
+        <Row detail="And how to switch letters and digits off" onClick={() => openHelp('keys')}>
+          Keyboard shortcuts
+        </Row>
+        <a className="button at-start" href={guidePage('arrange-and-mix', 'save-and-share')} target="_blank" rel="noopener noreferrer">
+          Guide: how to save and share a song
+        </a>
+      </section>
       <details className="song-score-import">
         <summary>Bar and track controls</summary>
         <PracticeControls />
@@ -291,22 +303,6 @@ function SavedSongs({ onOpened }: { onOpened: () => void }) {
           ),
         )}
       </ul>
-    </section>
-  );
-}
-
-function Shortcuts() {
-  return (
-    <section>
-      <h3>Keyboard shortcuts</h3>
-      <dl className="shortcuts">
-        {SHORTCUTS.map(([keys, does]) => (
-          <div key={keys}>
-            <dt>{keys}</dt>
-            <dd>{does}</dd>
-          </div>
-        ))}
-      </dl>
     </section>
   );
 }

@@ -9,12 +9,12 @@ This needs a self-hosted Roadie MCP server. The public [browser player](get-road
 1. Open the [self-hosted Roadie player](../../services/tones/README.md) at `/app/` and start sound.
    Connect your AI app to the same server’s `/mcp` endpoint using its private bearer token.
    Keep the token in the AI app’s connection settings.
-2. Open the song you want, click its name and choose **Enable live MCP**. The song button
-   shows **MCP live** and a six-character code.
+2. Open the song you want, tap its name at the top left and choose **Enable live MCP**. The song
+   panel shows a tab code of six characters, and the song button says **AI app can edit**.
 3. Tell the AI app the code. Try “On my live tab, turn the guitar tone down to 35,
    pan it 15 left, then play it.” You see the edits in the player and hear playback there.
-4. Use **Undo** in the player to revert a change. Choose **Song → Disconnect MCP** to end
-   access. Switching songs, reloading or losing the connection also ends access.
+4. Use **Undo** in the player to revert a change. Tap the name of your song at the top left
+   and choose **Disconnect MCP** to end access. Switching songs, reloading or losing the connection also ends access.
 
 Anyone with the server token can inspect this song and edit it while connected.
 Edits autosave in this browser. The AI app can read requested tracks and notes, change
@@ -28,12 +28,12 @@ Connect your AI app to the Roadie desktop app over the Model Context Protocol (`
 
 1. Tap **Roadie**, then **Sound design**, then open the list of services and choose **Connect an AI app**.
 2. Switch on **Let AI apps change my sounds and notes** (off by default).
-3. For **Claude Code** or **Codex (ChatGPT)**, copy the command shown and run it in a terminal. For **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code**, follow the steps to update the settings file.
+3. For **Claude Desktop**, **Antigravity**, **Cursor** or **VS Code**, choose the app and tap **Connect automatically**; the steps for doing it by hand stand below. For **Claude Code** or **Codex (ChatGPT)**, copy the command shown and run it in a terminal.
 4. Restart your AI app and ask it to inspect or change your studio.
 
 The command `roadie --connect-mcp all` updates settings files only where the configuration folder already exists. Claude Code and Codex still need their individual commands. We have tested Claude Code end to end. If any client fails to connect, [let us know](https://github.com/matischneider082/Roadie/issues).
 
-The connection page shows which client is active and its latest action, and Roadie displays an on-screen notice whenever an AI app changes a sound, track or note.
+The connection page shows which apps are connected and what they changed last, and Roadie displays an on-screen notice whenever an AI app changes a sound, track or note. **Send away** beside an app shuts out that one until you tap **Let in again** or open Roadie anew. **Take it back** reverses its last change for as long as you have changed nothing since.
 
 ## What an AI app can do on the desktop
 
@@ -72,7 +72,7 @@ Note-editing tools have been tested with synthetic test recordings and a live MI
 - Modifying notes, tracks, tempo or drummers while recording is active (live tone adjustments remain allowed).
 - Connecting over the network from another machine or another OS user account.
 
-Every AI change can be reversed with **Undo**. If Roadie is closed when a configured AI client invokes `roadie-mcp`, Roadie launches automatically. Switch **Let AI apps change my sounds and notes** off whenever you want to close access.
+**Undo** reverses what an AI app did to your song. A sound of yours that it deleted, renamed or replaced comes back with **Take it back** on the connection page, for as long as Roadie stays open. If Roadie is closed when a configured AI client invokes `roadie-mcp`, Roadie launches automatically. Switch **Let AI apps change my sounds and notes** off to close access at once, even for edits already waiting.
 
 > [!NOTE]
 > Whatever an AI app reads through `roadie-mcp` — track and preset names, patch parameters, sound profiles, requested note bars, and your chat messages — is sent to that AI app's provider under your account's terms.

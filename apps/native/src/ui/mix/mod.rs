@@ -1,23 +1,36 @@
 //! Mix: one strip per track and one for the whole song, and one scale for all of them at the left.
 //!
 //! A strip has a tall fader with its meter, a pan and a Space knob, mute and solo. Tapping its name gives the track to
-//! the guitar. The strips share the width; with many tracks they get narrower, down to what fingers need, and then
-//! swiping sideways anywhere scrolls.
+//! the guitar, and tapping the number under the fader is the way to type it. The strips share the width; with many
+//! tracks they get narrower, down to what fingers need, and then swiping sideways anywhere scrolls.
+//!
+//! | file | |
+//! |---|---|
+//! | `knob.rs` | pan and Space |
+//! | `level.rs` | loudness in decibels, the meters, and when it is too much |
+//! | `typed.rs` | the panel for a level as a number |
+//! | `whole.rs` | the name of a track where its strip has no room for it |
 
+#[cfg(test)]
+mod by_player;
 mod knob;
 pub mod level;
+mod typed;
+mod whole;
 
 use super::{
     arrange::{
         gesture::{Gesture, Gestures, Glide},
         sound_of,
     },
+    frame::first_track,
     jam::Dot,
+    play::original,
     state::UiState,
     widgets::{
-        line,
+        among, focus_ring, in_words, line, line_width,
         paint::{answer, down, fade_sides, lamp, surface, Lines},
-        Button, Dragged, Fader,
+        touched, Button, Dragged, Fader,
     },
 };
 use crate::{
@@ -25,17 +38,22 @@ use crate::{
     theme::{self, size, Measures},
 };
 use eframe::egui::{
+    accesskit::Role,
     pos2,
     text::{LayoutJob, TextFormat, TextWrapping},
-    vec2, Align2, Color32, Galley, Id, Painter, Rect, Sense, Ui, UiBuilder, Vec2,
+    vec2, Align2, Color32, Context, Event, FontId, Galley, Id, Painter, PointerButton, Rect,
+    Response, Sense, Tooltip, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use knob::knob;
-use level::{Meter, Meters};
-use rh_model::{Action, Mix, Track, TrackId};
+use level::{too_loud, Meter, Meters};
+use rh_model::{Action, Mix, Project, Track, TrackId};
 use std::sync::{Arc, Mutex};
+use typed::{Typed, UNITY};
+use whole::Whole;
 
-/// The macro called Space.
+/// The macro called Space, and what guitarists call it.
 const SPACE: u8 = 3;
+const REVERB: &str = "Reverb: how much room is around the sound";
 /// From one strip to the next: two fingers side by side at least, and never so far that they fall apart.
 const PITCH: (f32, f32) = (96.0, 324.0);
 /// From this pitch on, the knobs stand beside the fader instead of above it.
@@ -61,11 +79,12 @@ pub fn show(ui: &mut Ui, studio: &mut Studio, _: &mut UiState) {
     mixer.show(ui, area, studio);
 }
 
-/// Where a message covers nothing that can be touched: over the numbers, between the faders and Mute.
+/// Where a message covers no button: over the lower part of the faders, which can be taken hold of anywhere else. It ends
+/// above the numbers, or above Mute where that stands beside the faders.
 pub fn between_the_buttons(area: Rect, look: &Measures, tracks: usize) -> Rect {
-    let desk = Desk::new(area, look, tracks);
-    let top = desk.floor + if desk.pitch >= BESIDE { 10.0 } else { 0.0 };
-    Rect::from_x_y_ranges(area.x_range().shrink(24.0), top..=top + 52.0)
+    let strip = Desk::new(area, look, tracks).strip(0, 0.0);
+    let foot = strip.number.top().min(strip.mute.top()) - 2.0;
+    Rect::from_x_y_ranges(area.x_range().shrink(24.0), foot - 52.0..=foot)
 }
 
 #[derive(Default)]
@@ -76,6 +95,11 @@ struct Mixer {
     surface: Gestures,
     /// A swipe is scrolling; whatever it began on is left alone.
     scrolling: bool,
+    /// What the keys have led to in the strips, and in which of them.
+    focus: Option<Id>,
+    led: Option<usize>,
+    /// The number that was tapped.
+    typed: Option<Typed>,
 }
 
 /// Where the strips are, before anything is scrolled.
@@ -110,7 +134,8 @@ struct Parts {
     fader: Rect,
     /// Its middle is that of the meter.
     meter: Rect,
-    words: Rect,
+    /// What the fader is set to.
+    number: Rect,
     mute: Rect,
     solo: Rect,
 }
@@ -120,7 +145,8 @@ impl Desk {
         // The numbers of the scale begin at the text edge.
         let first = area.left() + look.left + if look.wide { 56.0 } else { 48.0 };
         let main = area.right() - look.right - MAIN;
-        let pitch = ((main - first) / count.max(1) as f32).floor();
+        // The controls of the last strip begin a little before its text.
+        let pitch = ((main - 8.0 - first) / count.max(1) as f32).floor();
         let pitch = pitch.clamp(PITCH.0, PITCH.1);
         // If they do not fit, a line divides those that can be scrolled from the last one.
         let fits = pitch * count as f32 <= main - first;
@@ -134,7 +160,7 @@ impl Desk {
             (false, wide) => {
                 let above = if wide { 176.0 } else { 160.0 };
                 let buttons = if pitch < SLIM { 96.0 } else { 48.0 };
-                (above, 52.0 + buttons)
+                (above, 54.0 + buttons)
             }
         };
         let (name, about) = if look.wide {
@@ -160,6 +186,19 @@ impl Desk {
     fn farthest(&self) -> f32 {
         let seen = self.tracks.right() - self.first;
         (self.pitch * self.count as f32 - 6.0 - seen).max(0.0)
+    }
+
+    /// Which strip is at this place, when they are scrolled this far.
+    fn under(&self, x: f32, scroll: f32) -> usize {
+        let i = (x - self.first + 24.0 + scroll) / self.pitch;
+        (i.max(0.0) as usize).min(self.count.saturating_sub(1))
+    }
+
+    /// How far to scroll so that the whole strip at `x` can be seen, no farther than it takes.
+    fn scroll_for(&self, x: f32, scroll: f32) -> f32 {
+        let left = self.under(x, scroll) as f32 * self.pitch;
+        let seen = self.tracks.right() - self.first;
+        scroll.max(left + self.pitch - 6.0 - seen).min(left)
     }
 
     fn strip(&self, i: usize, scroll: f32) -> Parts {
@@ -188,7 +227,12 @@ impl Desk {
         let lines = r(-24.0, self.name - 26.0, pitch - 26.0, self.about + 14.0);
         let fader = r(-4.0, top - CAP_END, 52.0, floor + CAP_END);
         let meter = r(61.0, fader.top(), 77.0, fader.bottom());
-        let words = r(0.0, floor + 14.0, 96.0, floor + 58.0);
+        // At one height in all strips.
+        let number = if self.pitch >= BESIDE {
+            r(-14.0, floor + 10.0, 96.0, floor + 58.0)
+        } else {
+            r(-14.0, floor + 6.0, 82.0, floor + 54.0)
+        };
         if pitch >= BESIDE {
             // Everything that is not the fader in a column of its own, as high as that.
             let column = |y: f32, tall: f32| {
@@ -208,7 +252,7 @@ impl Desk {
                 space: column(between - knob / 2.0, knob),
                 fader,
                 meter,
-                words,
+                number,
                 mute,
                 solo,
             }
@@ -217,7 +261,7 @@ impl Desk {
             let knobs = lines.bottom() + if self.wide { 8.0 } else { 4.0 };
             let ends = fader.top() - 6.0;
             let pair = |i: f32| r(-6.0 + i * half, knobs, -6.0 + (i + 1.0) * half, ends);
-            let under = floor + 52.0;
+            let under = floor + 54.0;
             let button = |i: f32| {
                 if pitch < SLIM {
                     let y = under + i * touch;
@@ -236,7 +280,7 @@ impl Desk {
                 space: pair(1.0),
                 fader,
                 meter,
-                words: words.with_max_y(under),
+                number,
                 mute: button(0.0),
                 solo: button(1.0),
             }
@@ -266,23 +310,40 @@ impl Mixer {
         self.swipe(ui, studio, &desk);
 
         let mut wanted: Vec<Action> = vec![];
+        // The fader whose number was tapped: that of a track, or of the whole song.
+        let mut tapped: Option<Option<TrackId>> = None;
         let tracks = desk.tracks;
         let mut inner = ui.new_child(UiBuilder::new().max_rect(tracks).id_salt("strips"));
         inner.set_clip_rect(tracks.intersect(ui.clip_rect()));
         let view = studio.view();
-        let any_solo = view.project.tracks.iter().any(|t| t.mix.solo);
+        let alone = view.project.tracks.iter().find(|t| t.mix.solo);
         let resting = self.surface.resting();
-        for (i, track) in view.project.tracks.iter().enumerate() {
-            let at = desk.strip(i, self.scroll);
-            // Even those out of sight keep their fingers; only painting is skipped.
-            let look = Look {
-                armed: view.armed == Some(track.id),
-                silent: track.mix.mute || (any_solo && !track.mix.solo),
-                touched: resting.is_some_and(|p| at.name.contains(p)),
-                meter: self.meters.track(track.id),
-                guest: studio.jam().player_on(track.id),
-            };
-            track_strip(&inner, &desk, &at, track, look, &mut wanted);
+        let ((), has) = among(&mut inner, |ui| {
+            for (i, track) in view.project.tracks.iter().enumerate() {
+                let at = desk.strip(i, self.scroll);
+                // Even those out of sight keep their fingers; only painting is skipped.
+                let look = Look {
+                    armed: view.armed == Some(track.id),
+                    alone: alone
+                        .filter(|_| !track.mix.mute && !track.mix.solo)
+                        .map(|t| t.name.as_str()),
+                    touched: resting.is_some_and(|p| at.name.contains(p)),
+                    led: self.led == Some(i),
+                    meter: self.meters.track(track.id),
+                    guest: studio.jam().player_on(track.id),
+                    space: original(studio, &track.patch).map(|p| p.macros[SPACE as usize]),
+                };
+                if track_strip(ui, &desk, &at, track, look, &mut wanted) {
+                    tapped = Some(Some(track.id));
+                }
+            }
+        });
+        self.led = has.map(|(_, rect)| desk.under(rect.center().x, self.scroll));
+        let before = std::mem::replace(&mut self.focus, has.map(|(id, _)| id));
+        if let Some((_, rect)) = has.filter(|_| self.focus != before) {
+            self.glide.stop();
+            self.scroll = desk.scroll_for(rect.center().x, self.scroll);
+            ui.ctx().request_repaint();
         }
         let farthest = desk.farthest();
         if farthest > 0.0 {
@@ -302,15 +363,10 @@ impl Mixer {
             &desk,
             area.left() + theme::measures(ui.ctx()).left,
         );
-        let volume = view.project.master_volume;
-        master_strip(ui, &desk, volume, self.meters.master, &mut wanted);
-        if count == 0 {
-            let free = area.with_max_x(tracks.right()).with_min_x(desk.first);
-            let font = theme::text(size::TITLE);
-            let text = "Add a track in Arrange to mix it here.";
-            let (at, room) = (free.center(), free.width() - 32.0);
-            let middle = Align2::CENTER_CENTER;
-            line(ui.painter(), at, middle, text, &font, theme::QUIET, room);
+        let loud = too_loud(ui, studio.status().master_peak);
+        let meters = self.meters.master;
+        if master_strip(ui, &desk, &view.project, meters, loud, &mut wanted) {
+            tapped = Some(None);
         }
         for action in wanted {
             // A swipe that began on a fader does not move it.
@@ -318,19 +374,66 @@ impl Mixer {
                 studio.dispatch(action);
             }
         }
+        if count == 0 {
+            let free = area
+                .with_max_x(tracks.right() - 16.0)
+                .with_min_x(desk.first);
+            first_track(ui, free, "Each track gets a fader here", studio);
+        }
+        if let Some(whose) = tapped {
+            let finger = |event: &Event| matches!(event, Event::Touch { .. });
+            let by_finger = ui.input(|i| i.events.iter().any(finger));
+            self.typed = Some(Typed::new(whose, !by_finger));
+        }
+        self.type_a_level(ui.ctx(), studio, &desk);
+    }
+
+    /// The panel that opens from a number, until it is closed. All that is done in it is one step to undo.
+    fn type_a_level(&mut self, ctx: &Context, studio: &mut Studio, desk: &Desk) {
+        let Some(typed) = &mut self.typed else {
+            return;
+        };
+        let project = &studio.view().project;
+        let place = |id| project.tracks.iter().position(|t| t.id == id);
+        let (name, at, was, mix) = match typed.whose.map(place) {
+            None => {
+                let was = project.master_volume;
+                ("Main volume".to_string(), desk.master(), was, None)
+            }
+            Some(Some(i)) => {
+                let Track { id, name, mix, .. } = &project.tracks[i];
+                let at = desk.strip(i, self.scroll);
+                (format!("Volume, {name}"), at, mix.volume, Some((*id, *mix)))
+            }
+            Some(None) => {
+                // Somebody else in the session has deleted it.
+                self.typed = None;
+                return;
+            }
+        };
+        let (volume, goes_on) = typed.show(ctx, &name, at.number, was);
+        if let Some(volume) = volume {
+            studio.dispatch(match mix {
+                Some((track, mix)) => Action::SetMix {
+                    track,
+                    mix: Mix { volume, ..mix },
+                },
+                None => Action::SetMaster { volume },
+            });
+        }
+        if !goes_on {
+            self.typed = None;
+            studio.dispatch(Action::EndGesture);
+        }
     }
 
     fn swipe(&mut self, ui: &Ui, studio: &mut Studio, desk: &Desk) {
         let (tracks, farthest) = (desk.tracks, desk.farthest());
-        let under = |x: f32, scroll: f32| {
-            let i = (x - desk.first + 24.0 + scroll) / desk.pitch;
-            (i.max(0.0) as usize).min(desk.count.saturating_sub(1))
-        };
         for gesture in self.surface.track(ui, tracks) {
             match gesture {
                 Gesture::Down { .. } => self.glide.stop(),
                 Gesture::Tap { pos, .. } => {
-                    let i = under(pos.x, self.scroll);
+                    let i = desk.under(pos.x, self.scroll);
                     let track = studio.view().project.tracks.get(i).map(|t| t.id);
                     let on_name = desk.strip(i, self.scroll).name.contains(pos);
                     if let Some(track) = track.filter(|_| on_name) {
@@ -346,7 +449,7 @@ impl Mixer {
                 } => {
                     if first {
                         let way = pos - from;
-                        let at = desk.strip(under(from.x, self.scroll), self.scroll);
+                        let at = desk.strip(desk.under(from.x, self.scroll), self.scroll);
                         // Knobs also turn sideways.
                         let knob = at.pan.contains(from) || at.space.contains(from);
                         self.scrolling = farthest > 0.0 && !knob && way.x.abs() > way.y.abs();
@@ -387,12 +490,17 @@ impl Mixer {
 
 struct Look<'a> {
     armed: bool,
-    silent: bool,
+    /// The track that is on solo, if this one is silent because of that alone.
+    alone: Option<&'a str>,
     /// A finger is on its name.
     touched: bool,
+    /// The keys have led to one of its controls.
+    led: bool,
     meter: Meter,
     /// Who plays on it from another computer.
     guest: Option<&'a Player>,
+    /// How much Space its sound came with, if anybody knows.
+    space: Option<f32>,
 }
 
 /// Dispatch a value while it is dragged, and close the undo step when the finger lifts.
@@ -405,6 +513,37 @@ fn follow(drag: Dragged, action: Action, wanted: &mut Vec<Action>) {
     }
 }
 
+/// A fader for a level. Whoever holds Shift while taking hold of it moves it a tenth as far, and then it does not stop at
+/// 0 dB by itself either.
+fn level_fader(
+    ui: &Ui,
+    fader: Fader,
+    whose: Option<TrackId>,
+    rect: Rect,
+    volume: &mut f32,
+) -> Dragged {
+    let id = ui.unique_id().with(("taken with Shift", whose));
+    // Known as long as a finger is on it.
+    let taken: Option<bool> = ui.ctx().data(|d| d.get_temp(id));
+    let fader = if taken == Some(true) {
+        let slowly = 10.0 * (rect.height() - 2.0 * CAP_END);
+        fader.neutral(-1.0).travel_px(slowly)
+    } else {
+        fader
+    };
+    let drag = fader.at(ui, rect, volume);
+    let shift = ui.input(|i| i.modifiers.shift);
+    ui.ctx().data_mut(|d| {
+        if drag.held {
+            d.insert_temp(id, taken.unwrap_or(shift));
+        } else {
+            d.remove::<bool>(id);
+        }
+    });
+    drag
+}
+
+/// Returns whether its number was tapped.
 fn track_strip(
     ui: &Ui,
     desk: &Desk,
@@ -412,21 +551,35 @@ fn track_strip(
     track: &Track,
     look: Look,
     wanted: &mut Vec<Action>,
-) {
+) -> bool {
     let painter = ui.painter();
     let whole = at.name.union(at.fader).union(at.solo).union(at.space);
     let visible = ui.is_rect_visible(whole);
     let id: TrackId = track.id;
-    let ink = if look.silent {
+    let ink = if track.mix.mute || look.alone.is_some() {
         theme::QUIET
     } else {
         theme::IVORY
     };
+    let about = match look.alone {
+        Some(alone) => format!("Silent, {alone} is on solo").into(),
+        None => sound_of(track, look.guest),
+    };
+    let mut read = Read::default();
     if visible {
         let share = answer(ui, ui.unique_id().with(("strip", id)), look.touched);
         surface(ui, at.name, share);
-        head(painter, desk, at, track, &look, ink);
+        read = head(painter, desk, at, track, &look, &about, ink);
     }
+    // For a screen reader. Fingers and the mouse are followed by the surface, and the arrows choose a track as well.
+    let title = ui.interact(at.name, ui.unique_id().with(("head", id)), Sense::CLICK);
+    title.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, look.armed, &track.name));
+    ui.ctx()
+        .accesskit_node_builder(title.id, |node| node.set_description(about.as_ref()));
+    if title.clicked() && !title.clicked_by(PointerButton::Primary) {
+        wanted.push(Action::ArmTrack { track: id });
+    }
+
     let mix = track.mix;
     let mut pan = mix.pan;
     // Every strip has the same words, so a screen reader also says whose they are.
@@ -448,6 +601,7 @@ fn track_strip(
         mix: Mix { pan, ..mix },
     };
     follow(drag, action, wanted);
+    let mut held = drag.held.then_some(at.pan);
     let mut space = track.patch.macros[SPACE as usize];
     let percent = |v: f32| format!("{:.0} %", v * 100.0);
     let drag = knob(
@@ -457,7 +611,7 @@ fn track_strip(
         of,
         id,
         0.0..=1.0,
-        0.0,
+        (0.0, look.space),
         &mut space,
         percent,
     );
@@ -467,6 +621,8 @@ fn track_strip(
         value: space,
     };
     follow(drag, action, wanted);
+    held = held.or(drag.held.then_some(at.space));
+    explain(ui, knob::id(ui, "Space", id), REVERB);
 
     let mut volume = mix.volume;
     if visible {
@@ -474,13 +630,17 @@ fn track_strip(
         meter(painter, at.meter, &[look.meter]);
     }
     let says = named("Volume");
-    let fader = Fader::vertical(&says).tag(id).neutral(0.8);
-    let drag = fader.at(ui, at.fader, &mut volume);
+    let fader = Fader::vertical(&says)
+        .tag(id)
+        .neutral(UNITY)
+        .words(level::fader_words);
+    let drag = level_fader(ui, fader, Some(id), at.fader, &mut volume);
     let action = Action::SetMix {
         track: id,
         mix: Mix { volume, ..mix },
     };
     follow(drag, action, wanted);
+    let level = number(ui, at.number, Some(id), &track.name, volume);
     if visible {
         readout(painter, desk, at, volume, drag.held, ink);
     }
@@ -503,31 +663,100 @@ fn track_strip(
         };
         wanted.extend([Action::SetMix { track: id, mix }, Action::EndGesture]);
     }
+
+    // What a held knob says is painted over the name in a narrow strip.
+    let bubble = held.map(|cell| knob::bubble_of(ui, cell));
+    let covered = bubble.is_some_and(|b| b.y_range().contains(desk.name));
+    let busy = drag.held || held.is_some() || look.led;
+    let cut = !(read.name && read.about);
+    if visible && (covered || (busy && !read.name) || (rests(&title) && cut)) {
+        let whole = Whole {
+            name: &track.name,
+            about: &about,
+            font: name_font(desk, &look),
+            left: at.left + ring(&look),
+            lines: [desk.name, desk.about],
+        };
+        whole.show(ui, title.id.with("whole"), bubble);
+    }
+    level.clicked()
 }
 
-/// The name of the track and what it plays. Before that of a guest's track stands the ring that is theirs everywhere.
-fn head(painter: &Painter, desk: &Desk, at: &Parts, track: &Track, look: &Look, ink: Color32) {
+/// A mouse, or a finger, rests on it. Once that was so, it may move on it.
+fn rests(response: &Response) -> bool {
+    let id = response.id.with("rests");
+    let before = response.ctx.data(|d| d.get_temp(id)).unwrap_or(false);
+    let rests = if before {
+        response.hovered()
+    } else {
+        Tooltip::should_show_tooltip(response, false)
+    };
+    response.ctx.data_mut(|d| d.insert_temp(id, rests));
+    rests
+}
+
+/// What a control does, for whoever listens to it or rests on it.
+fn explain(ui: &Ui, control: Id, words: &str) {
+    ui.ctx()
+        .accesskit_node_builder(control, |node| node.set_description(words));
+    if let Some(control) = ui.ctx().read_response(control) {
+        in_words(&control, words);
+    }
+}
+
+/// Which of the two lines of a head can be read as a whole.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Read {
+    name: bool,
+    about: bool,
+}
+
+/// The room of the ring before the name of a guest's track.
+fn ring(look: &Look) -> f32 {
+    if look.guest.is_some() {
+        36.0
+    } else {
+        0.0
+    }
+}
+
+fn name_font(desk: &Desk, look: &Look) -> FontId {
+    if look.armed {
+        theme::medium(desk.letters())
+    } else {
+        theme::text(desk.letters())
+    }
+}
+
+/// The name of the track and what it plays, or why it is silent. Before that of a guest's track stands the ring that is
+/// theirs everywhere.
+fn head(
+    painter: &Painter,
+    desk: &Desk,
+    at: &Parts,
+    track: &Track,
+    look: &Look,
+    about: &str,
+    ink: Color32,
+) -> Read {
     if look.armed {
         lamp(painter, pos2(at.left - 15.0, desk.name), true, 1.0);
     }
-    let mut left = at.left;
     if let Some(guest) = look.guest {
         let middle = (desk.name + desk.about) / 2.0;
-        Dot::of(guest).ring(painter, pos2(left + 13.0, middle), 13.0, &guest.name);
-        left += 36.0;
+        let center = pos2(at.left + 13.0, middle);
+        Dot::of(guest).ring(painter, center, 13.0, &guest.name);
     }
-    let letters = desk.letters();
-    let font = if look.armed {
-        theme::medium(letters)
-    } else {
-        theme::text(letters)
-    };
+    let left = at.left + ring(look);
     let room = at.left + at.room - left;
     if desk.pitch < SLIM {
         let ring = look.guest.is_some();
-        return both_lines(painter, desk, &track.name, ink, left, room, ring);
+        let name = both_lines(painter, desk, &track.name, ink, left, room, ring);
+        return Read { name, about: false };
     }
+    let whole = |words: &str, font: &FontId| line_width(painter, words, font) <= room;
     let from = Align2::LEFT_CENTER;
+    let font = name_font(desk, look);
     line(
         painter,
         pos2(left, desk.name),
@@ -537,13 +766,23 @@ fn head(painter: &Painter, desk: &Desk, at: &Parts, track: &Track, look: &Look, 
         ink,
         room,
     );
-    let sound = sound_of(track, look.guest);
     let small = theme::text(size::SMALL);
+    // That it is silent for another one matters more than for which.
+    let shorter = ["Silent, another is on solo", "Silent, solo is on"];
+    let shorter = shorter.into_iter().filter(|_| look.alone.is_some());
+    let shown = std::iter::once(about)
+        .chain(shorter)
+        .find(|words| whole(words, &small))
+        .unwrap_or(about);
     let below = pos2(left, desk.about);
-    line(painter, below, from, &sound, &small, theme::QUIET, room);
+    line(painter, below, from, shown, &small, theme::QUIET, room);
+    Read {
+        name: whole(&track.name, &font),
+        about: whole(about, &small),
+    }
 }
 
-/// A name that takes the place of what is said about it as well.
+/// A name that takes the place of what is said about it as well. Returns whether that was enough.
 fn both_lines(
     painter: &Painter,
     desk: &Desk,
@@ -552,8 +791,9 @@ fn both_lines(
     left: f32,
     room: f32,
     ring: bool,
-) {
+) -> bool {
     let (letters, galley) = on_two_lines(painter, name, ink, room, desk.about - desk.name);
+    let whole = !galley.elided && galley.text() == name;
     // Beside a ring a single line stands in the middle of it.
     let middle = (desk.name + desk.about) / 2.0;
     let alone = galley.rows.len() == 1 && ring;
@@ -563,6 +803,7 @@ fn both_lines(
     let middle = galley.rows.first().map_or(0.0, |row| row.rect().center().y);
     let lift = theme::lift(Align2::LEFT_CENTER, letters);
     painter.galley(at + vec2(0.0, lift - middle), galley, ink);
+    whole
 }
 
 /// As much of a name as goes on two lines: a little smaller before anything is left out, and then whole words of it.
@@ -602,7 +843,15 @@ fn on_two_lines(
     fits.unwrap_or_else(|| (size::DENSE, lay(name.into(), size::DENSE)))
 }
 
-fn master_strip(ui: &Ui, desk: &Desk, was: f32, meters: [Meter; 2], wanted: &mut Vec<Action>) {
+/// The strip of the whole song. Returns whether its number was tapped.
+fn master_strip(
+    ui: &Ui,
+    desk: &Desk,
+    project: &Project,
+    meters: [Meter; 2],
+    loud: bool,
+    wanted: &mut Vec<Action>,
+) -> bool {
     let painter = ui.painter();
     let at = desk.master();
     let font = theme::medium(desk.letters());
@@ -610,23 +859,56 @@ fn master_strip(ui: &Ui, desk: &Desk, was: f32, meters: [Meter; 2], wanted: &mut
     let place = pos2(at.left, desk.name);
     line(painter, place, from, "Main", &font, theme::IVORY, MAIN);
     let small = theme::text(size::SMALL);
-    let below = pos2(at.left, desk.about);
-    line(
-        painter,
-        below,
-        from,
-        "All tracks",
-        &small,
-        theme::QUIET,
-        MAIN,
-    );
+    let mut alone = project.tracks.iter().filter(|t| t.mix.solo).peekable();
+    let ends = if alone.peek().is_some() {
+        // The lamps themselves may be far apart, or out of sight.
+        let middle = pos2(at.left + 35.0, desk.about);
+        let rect = Rect::from_center_size(middle, vec2(MAIN + Button::AIR, size::TOUCH));
+        let button = Button::new("Solo").says("End solo").lamp(true).left();
+        Some(button.at(ui, rect)).filter(Response::clicked)
+    } else {
+        let below = pos2(at.left, desk.about);
+        let words = "All tracks";
+        line(painter, below, from, words, &small, theme::QUIET, MAIN);
+        None
+    };
+    if let Some(ends) = ends {
+        for track in alone {
+            let mix = Mix {
+                solo: false,
+                ..track.mix
+            };
+            wanted.push(Action::SetMix {
+                track: track.id,
+                mix,
+            });
+        }
+        wanted.push(Action::EndGesture);
+        if !ends.clicked_by(PointerButton::Primary) {
+            // The button goes away with the last solo. Below it the keys find the fader.
+            let fader = ui.unique_id().with(("fader", "Main volume", Id::NULL));
+            ui.memory_mut(|m| m.request_focus(fader));
+        }
+    }
+    if loud {
+        let words = level::TOO_LOUD;
+        let place = pos2(at.left, desk.about + 21.0);
+        let place = line(painter, place, from, words, &small, theme::IVORY, MAIN);
+        let said = ui.interact(place, ui.unique_id().with("too loud"), Sense::hover());
+        said.widget_info(|| WidgetInfo::labeled(Role::Label, true, words));
+        in_words(&said, level::ABOUT_TOO_LOUD);
+    }
     marks(painter, &at);
     meter(painter, at.meter.translate(vec2(4.5, 0.0)), &meters);
-    let mut volume = was;
-    let fader = Fader::vertical("Main volume").neutral(0.8);
-    let drag = fader.at(ui, at.fader, &mut volume);
+    let mut volume = project.master_volume;
+    let fader = Fader::vertical("Main volume")
+        .neutral(UNITY)
+        .words(level::fader_words);
+    let drag = level_fader(ui, fader, None, at.fader, &mut volume);
     follow(drag, Action::SetMaster { volume }, wanted);
+    let level = number(ui, at.number, None, "Main", volume);
     readout(painter, desk, &at, volume, drag.held, theme::IVORY);
+    level.clicked()
 }
 
 /// The height at which the cap of the fader beside it would stand for this position.
@@ -642,6 +924,8 @@ fn scale(painter: &Painter, desk: &Desk, left: f32) {
     for db in level::MARKS {
         let words = if db == 0.0 {
             "0".into()
+        } else if db > 0.0 {
+            format!("+{db:.0}")
         } else {
             format!("\u{2212}{:.0}", -db)
         };
@@ -706,6 +990,22 @@ fn meter(painter: &Painter, rect: Rect, channels: &[Meter]) {
     lines.paint(painter);
 }
 
+/// The place of the number under a fader, which leads to typing it.
+fn number(ui: &Ui, rect: Rect, whose: Option<TrackId>, name: &str, volume: f32) -> Response {
+    const TYPE: &str = "Type a level";
+    let response = ui.interact(rect, ui.unique_id().with(("number", whose)), Sense::click());
+    let level = level::fader_words(volume);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("{level}, {name}")));
+    ui.ctx()
+        .accesskit_node_builder(response.id, |node| node.set_description(TYPE));
+    touched(ui, rect, &response);
+    if response.has_focus() {
+        focus_ring(ui, rect);
+    }
+    in_words(&response, TYPE);
+    response
+}
+
 fn readout(painter: &Painter, desk: &Desk, at: &Parts, volume: f32, held: bool, ink: Color32) {
     let words = level::fader_words(volume);
     let ink = if held { theme::IVORY } else { ink };
@@ -715,11 +1015,8 @@ fn readout(painter: &Painter, desk: &Desk, at: &Parts, volume: f32, held: bool, 
         (false, false) => 21.0,
     };
     let font = theme::label(letters);
-    let place = pos2(
-        at.words.left(),
-        desk.floor + if desk.wide { 36.0 } else { 32.0 },
-    );
-    let room = at.words.width();
+    let place = pos2(at.left, at.number.center().y);
+    let room = at.number.right() - at.left;
     line(
         painter,
         place,
@@ -734,7 +1031,13 @@ fn readout(painter: &Painter, desk: &Desk, at: &Parts, volume: f32, held: bool, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::{arrange::tests::Bench, state::View};
+    use crate::ui::{
+        arrange::tests::Bench,
+        state::View,
+        tests::Stage,
+        widgets::by_keyboard::{walk, Room, Stop},
+    };
+    use eframe::egui::accesskit::Role;
     use rh_model::Template;
 
     #[test]
@@ -878,6 +1181,44 @@ mod tests {
             assert_eq!(long, ["Second", "guitar…"]);
         });
         output.textures_delta.clear();
+    }
+
+    #[test]
+    fn a_level_is_heard_as_it_is_written() {
+        let bench = Bench::new("mixheard", Template::SlowSoul);
+        let mut room = Room::new(bench, |ui, bench| {
+            show(ui, &mut bench.studio, &mut bench.state);
+        });
+        for track in &room.now.project().tracks {
+            let level = level::fader_words(track.mix.volume);
+            assert_eq!(room.values(&format!("Volume, {}", track.name)), [level]);
+        }
+        let volume = 0.4;
+        room.now.studio.dispatch(Action::SetMaster { volume });
+        room.rest(1);
+        let level = level::fader_words(volume);
+        assert_eq!(room.node("Main volume").value(), Some(level.as_str()));
+    }
+
+    #[test]
+    fn the_mixer_moves_to_the_strip_that_the_keys_lead_to() {
+        let mut s = Stage::new("many strips");
+        s.screen = vec2(1140.0, 660.0);
+        while s.studio().view().project.tracks.len() < 16 {
+            let track = s.studio().view().project.tracks[0].id;
+            s.studio().dispatch(Action::DuplicateTrack { track });
+        }
+        s.tap(Role::RadioButton, "Mix");
+        s.rest(20);
+        let mut hidden = vec![];
+        let stops = walk(&mut s);
+        assert!(stops.len() > 16 * 5, "only {} stops", stops.len());
+        for Stop { name, rect, seen } in stops {
+            if !seen.expand(1.0).contains_rect(rect) {
+                hidden.push(format!("{name} at {rect:?}, seen {seen:?}"));
+            }
+        }
+        assert!(hidden.is_empty(), "{hidden:#?}");
     }
 
     #[test]

@@ -14,7 +14,7 @@ Participants join the song open on the host's computer. Only MIDI performance ev
 
 ## One truth
 
-The host's session is authoritative. Guests and companion controllers send `wish` messages carrying standard `Action`s. The host validates each wish, applies it to the session, and broadcasts resulting `change` diffs in one total order to everyone connected. A client never mutates its local copy optimistically ahead of the host.
+The host's session is authoritative. Guests and companion controllers send `wish` messages carrying standard `Action`s. The host validates each wish, applies it to the session, and broadcasts resulting `change` diffs in one total order to everyone connected. A client waits for that before it changes its own copy. One exception: sliders, mixer and sound of a guest's own track, or of a track that a controller drives, change at once, and go back if the host refuses or does not answer ([`wishes.ts`](../../apps/web/src/core/jam/wishes.ts)).
 
 ## Messages
 
@@ -98,7 +98,7 @@ Read this before changing anything in `rh-jam` or `host/jam`. Every incoming fra
 - No port listens before a session starts or after it ends.
 - Each session generates a fresh 128-bit random secret placed in the URL fragment (`#join=...`), which browsers omit from HTTP requests. Secret comparison runs in constant time, and `Hidden` redacts secrets and tickets in `Debug` output.
 - Failed secret attempts are rate-limited and eventually dropped.
-- Every newcomer requires explicit host approval. Reconnect tickets last 10 minutes and bind to the client's network address; changing address triggers a fresh knock. Guests store the ticket in `sessionStorage` only and clear the URL fragment immediately.
+- Every newcomer requires explicit host approval. Reconnect tickets last 10 minutes and bind to the client's network address; changing address triggers a fresh knock. Guests store the ticket in `sessionStorage` only and clear the URL fragment immediately. The secret stays in the memory of the page. When Roadie itself loads the page anew, it puts the link back into the address for that moment (`apps/web/src/core/reload.ts`).
 - `grant` in [`crates/rh-jam/src/rights.rs`](../../crates/rh-jam/src/rights.rs) is the sole gateway from a `wish` into `rh-session`, rejecting unknown or out-of-scope actions by default (`Touches::Host`). Muting a participant blocks both their `notes` and their `wish` messages.
 - Hard caps bound every session: at most 8 participants (host included), 256 KB per WebSocket frame, 60,000 notes, 2,000 regions, 10,000 automation points per note and 200,000 points across a song.
 - Static web assets are indexed in memory when the session starts; request paths never touch the filesystem dynamically.

@@ -57,7 +57,7 @@ pub fn quality(quality: LinkQuality) -> &'static str {
 /// What somebody plays and may do, for the line under their name.
 pub fn doing(player: &Player) -> String {
     if player.quality == LinkQuality::Away {
-        return "Their place is kept for ten minutes".into();
+        return "Place kept for ten minutes".into();
     }
     if player.muted {
         return "Muted by you".into();
@@ -72,14 +72,40 @@ pub fn doing(player: &Player) -> String {
     }
 }
 
+/// Whether anybody hears what they play.
+fn is_heard(player: &Player) -> bool {
+    player.rights.plays_notes() && !player.muted && player.quality != LinkQuality::Away
+}
+
 /// How somebody is heard when it is not right away, for the line under the word about their connection.
 pub fn lateness(player: &Player) -> &'static str {
-    let plays = player.rights.plays_notes() && !player.muted;
-    if player.later && plays && player.quality != LinkQuality::Away {
+    if player.later && is_heard(player) {
         "One loop later"
     } else {
         ""
     }
+}
+
+/// What a slow connection does to the music, and what helps. `None` when there is nothing to explain.
+pub fn slowness(player: &Player) -> Option<String> {
+    let slow = quality(player.quality) == "Slow";
+    if !is_heard(player) || !(slow || player.later) {
+        return None;
+    }
+    let name = &player.name;
+    let mut words = match player.delay_ms {
+        Some(ms) => format!("Notes from {name} need {ms} ms."),
+        None => format!("Notes from {name} take their time."),
+    };
+    words.push_str(if player.later {
+        " They come one loop later, so that they fit."
+    } else {
+        " You hear them that much late."
+    });
+    if slow {
+        words.push_str(" A cable instead of Wi-Fi often helps.");
+    }
+    Some(words)
 }
 
 pub fn people(n: usize) -> String {

@@ -71,6 +71,12 @@
 .hosts-song {
   padding-right: 10px;
 }
+/* Its name, and the arrow that everything has behind which more opens. */
+.song-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .song-button {
   height: var(--tap-large);
   margin-left: calc(-1 * var(--pad));
@@ -111,6 +117,41 @@
   color: var(--quiet);
   font: var(--type-second);
   letter-spacing: 0.01em;
+}
+/* An AI app has the song in hand, or has lost it: a lamp or a sign, and words that are not quiet. */
+.song .ai-app {
+  color: var(--ivory);
+}
+.ai-app > :is(.lamp, .icon) {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+.ai-app > .lamp {
+  vertical-align: 1px;
+}
+/* Rather a word less than half a word. */
+@media (max-width: 1399px) {
+  .ai-app > span {
+    display: none;
+  }
+}
+/* For the ear only. */
+.read-aloud {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Grey, and still there for the keys and for whoever asks why. */
+.top-bar .button[aria-disabled='true'] {
+  color: var(--engraved);
+  cursor: default;
+}
+.top-bar .button[aria-disabled='true']:not(.capture-button) {
+  background-color: transparent;
 }
 
 .transport {
@@ -169,10 +210,10 @@
   border-color: var(--record);
   background: var(--chassis-well);
 }
-.transport-button.record-button[aria-pressed='true'] {
+.transport-button.record-button[data-recording] {
   color: var(--chassis-well);
 }
-.transport-button.record-button[aria-pressed='true']::before {
+.transport-button.record-button[data-recording]::before {
   border-color: transparent;
   background: var(--record);
 }
@@ -191,6 +232,13 @@
   from {
     opacity: 0;
   }
+}
+/* A guest reads there who has the buttons. */
+.hosts-transport {
+  margin: 0;
+  color: var(--quiet);
+  font: var(--type-control);
+  white-space: nowrap;
 }
 .record-place {
   display: flex;
@@ -300,8 +348,26 @@
 }
 
 .master {
+  display: flex;
   grid-column: 6;
+  align-items: center;
+  gap: 8px;
   height: var(--tap-large);
+}
+.master > .fader {
+  flex: 1;
+  min-width: 0;
+}
+/* In the phone's menu and beside a guest's pad it has a heading of its own, and on a tablet there is no room. */
+.master-name {
+  display: none;
+  color: var(--quiet);
+  font: var(--type-control);
+}
+@media (min-width: 1180px) {
+  .top-bar .master-name {
+    display: block;
+  }
 }
 /* Its line lies under those of the meter. */
 .master .fader {
@@ -396,59 +462,20 @@
     color: var(--ivory);
   }
 }
-/* Keep primary destination tabs crisp with tighter optical tracking and subtle active ground. */
+/* Keep primary destination tabs crisp with tighter optical tracking. */
 .second-row > .chooser.large button {
   letter-spacing: -0.01em;
-}
-.second-row > .chooser.large button[aria-checked='true'] {
-  background: color-mix(in srgb, var(--touch) 40%, transparent);
-}
-/* Give active view sub-controls (such as Sounds | Pedalboard) a subtle recessed mode bay. */
-.second-row > .view-line > .chooser {
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--chassis-well) 46%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hair) 52%, transparent);
-}
-/* Keep workspace utilities subordinate to the active destination until hovered or opened. */
-.second-row > :is(.showroom-trigger, .layout-button) {
-  color: var(--choice);
 }
 .second-row > .layout-button[aria-expanded='true'] {
   background-color: color-mix(in srgb, var(--touch) 76%, transparent);
   color: var(--ivory);
 }
-/* Give the social-jam Session trigger equal discoverability and purposeful studio-teal color beside DAW views. */
-.second-row .session-button {
-  background: color-mix(in srgb, var(--ai-signal) 12%, var(--body));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-signal) 42%, var(--hair));
-  color: var(--ivory);
-}
-.second-row .session-button > .icon {
-  color: var(--ai-signal);
-}
-.second-row .session-button[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--ai-signal) 22%, var(--touch));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-signal) 64%, var(--hair));
-}
-@media (hover: hover) {
-  .second-row .session-button:enabled:hover {
-    background: color-mix(in srgb, var(--ai-signal) 18%, var(--touch));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-signal) 58%, var(--hair));
-  }
-}
-/* Frame the live-jam room roster so active collaborative sessions stand out beside the views. */
+/* The people of a session: their rings are colour enough. People.tsx measures the room that they have. */
 .second-row .people {
-  background: color-mix(in srgb, var(--ai-signal) 10%, var(--body));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ai-signal) 36%, var(--hair));
+  width: fit-content;
+  max-width: 100%;
 }
-/* Give active desktop view tabs a subtle warm-amber undertone paired with their 2 px ivory rule. */
-.second-row > .chooser.large button[aria-checked='true']::after {
-  border-color: color-mix(in srgb, var(--lamp) 42%, var(--ivory));
-}
-/* A word there stands below "Cycle". */
 .view-line {
-  position: absolute;
-  left: calc(var(--column) + 16px);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -482,7 +509,7 @@
   content: '';
 }
 /* Separate active view sub-controls (such as Sounds | Pedalboard) from right-rail tools. */
-.second-row:has(.layout-button):has(.view-line:not(:empty)) > .line-end::before {
+.second-row:has(.view-line:not(:empty)) > .line-end::before {
   position: absolute;
   top: 50%;
   left: -12px;
@@ -493,13 +520,14 @@
   pointer-events: none;
   content: '';
 }
-/* Notices and the people have the room left between Showroom and the view controls. */
+/* Notices and the people have the room left between Layout and the view controls. */
 .second-row > .notice-place {
-  flex: 0 1 calc(var(--column) - var(--edge) - 436px);
+  flex: 1 1 0;
   min-width: 0;
 }
-.notice-place > * {
-  width: 100%;
+/* The people keep clear of where a finger meets the last view. */
+.second-row > .chooser + .notice-place {
+  margin-left: 8px;
 }
 
 /* ---------------------------------------------------------------- visible focus on frame chrome */
@@ -521,86 +549,11 @@
   outline-offset: 2px;
 }
 
-/* ---------------------------------------------------------------- grouped layout popover */
-/* Clarify how workstation bars, play panels, sliders and extras relate inside the Layout dialog. */
-.popover.layout-panel .layout-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-.popover.layout-panel .layout-head h2 {
-  margin: 0;
-  color: var(--ivory);
-  font: var(--type-heading);
-}
-.popover.layout-panel .layout-state {
-  color: var(--quiet);
-  font: var(--type-second);
-}
-.popover.layout-panel .layout-section {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--hair) 72%, transparent);
-}
-.popover.layout-panel .layout-section-title {
-  margin: 0 0 8px;
-  color: var(--quiet);
-  font: 500 15px/1.2 var(--hand);
-  letter-spacing: 0.01em;
-}
-.popover.layout-panel .dock-label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding-right: 12px;
-}
-.popover.layout-panel .dock-label strong {
-  color: var(--ivory);
-  font: 500 16px/1.25 var(--read);
-}
-.popover.layout-panel .dock-status {
-  color: var(--quiet);
-  font: var(--type-second);
-}
-.popover.layout-panel .layout-hint {
-  margin: 0 0 10px;
-  color: var(--quiet);
-  font: var(--type-second);
-}
-.popover.layout-panel .layout-hint[data-picking] {
-  color: var(--ivory);
-}
-@media (hover: hover) {
-  .popover.layout-panel .layout-slots button:hover {
-    background: color-mix(in srgb, var(--touch-up) 68%, var(--low));
-  }
-}
-.popover.layout-panel .layout-actions {
-  gap: 8px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid color-mix(in srgb, var(--hair) 72%, transparent);
-}
-
 /* Four views stand closer together than three did, so that a notice keeps the room it had. */
 @media (min-width: 800px) and (max-width: 1599px) {
   .second-row > .chooser.large,
   .second-row > .chooser.large button {
     --pad: 9px;
-  }
-}
-@media (min-width: 1400px) and (max-width: 1599px) {
-  .second-row > .showroom-trigger {
-    width: var(--tap);
-    min-width: var(--tap);
-    padding: 0;
-    justify-content: center;
-  }
-  .second-row > .showroom-trigger .button-label {
-    display: none;
   }
 }
 
@@ -629,6 +582,24 @@
   overflow: hidden;
   line-height: 1.25;
   text-overflow: ellipsis;
+}
+/* Two at the foot of a view, which is 72 px high. */
+.neck-strip .guitar-state span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+/* One line in the row. Where there is no more room at all, the name of a device gives way. */
+.second-row .guitar-state span {
+  white-space: nowrap;
+}
+.second-row > .line-end {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.line-end > .chord {
+  flex: none;
 }
 /* Nothing is wrong, there is only no guitar. */
 .guitar-state:not([data-kind='ok']) span {
@@ -680,12 +651,27 @@
 }
 .tempo-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
 }
-.text-field.tempo-field {
+/* Beside the middle of the field, not of the field and its hint. */
+.tempo-row > .button {
+  margin-top: 6px;
+}
+.tempo-typed {
+  display: grid;
   flex: 1;
-  width: 0;
+  gap: 8px;
+  min-width: 0;
+}
+.tempo-hint {
+  color: var(--quiet);
+  font: var(--type-second);
+  text-align: center;
+  text-wrap: balance;
+}
+.text-field.tempo-field {
+  width: 100%;
   height: 76px;
   font: var(--type-bar);
   font-variant-numeric: tabular-nums;
@@ -769,10 +755,13 @@
 .notice.at-left {
   left: var(--edge);
 }
-/* From the edge of the window to the sheet, whose Close button is in the same line. */
 .notice.narrowed {
-  --notice-right: var(--margin);
   max-width: calc(100vw - var(--sheet-width) - 2 * var(--margin));
+}
+@media (min-width: 800px) and (min-height: 560px) {
+  .notice.at-right.narrowed {
+    right: var(--margin);
+  }
 }
 .notice.trouble {
   padding: 2px 6px 2px 20px;
@@ -785,6 +774,39 @@
   border: 5px solid transparent;
   background-clip: padding-box;
 }
+/* In the place of a name; see noticePlace.ts, which also chooses the size of its letters. */
+.notice[data-placed] {
+  gap: 12px;
+  min-height: var(--tap);
+  padding: 4px 14px;
+  line-height: 1.25;
+}
+.notice.trouble[data-placed] {
+  padding: 0 2px 0 14px;
+}
+/* Nothing else stands there, so that it needs no body. */
+.notice[data-bare] {
+  justify-content: center;
+  padding: 0 8px;
+  background: none;
+  box-shadow: none;
+  font-weight: 500;
+  text-align: center;
+  text-wrap: balance;
+}
+/* No place is free for as long as trouble may last, so it gets a line between the first one and the view. */
+.notice[data-own-line] {
+  position: static;
+  flex: none;
+  order: -1;
+  max-width: none;
+  padding: 2px 8px 2px var(--edge);
+  border-radius: 0;
+  box-shadow: none;
+}
+.app:has(> [data-own-line]):not([data-transport-bottom]) > .top-bar {
+  order: -2;
+}
 
 /* Nothing else stands there, so that it needs no body. */
 @media (min-width: 1100px) and (min-height: 560px) {
@@ -793,15 +815,6 @@
     min-height: var(--tap);
     text-align: center;
     text-wrap: balance;
-  }
-  .notice.in-line:not(.pedal-notice) {
-    font: 500 18px/1.25 var(--read);
-  }
-  /* A long sentence and a button in one line. */
-  .notice.in-line.trouble {
-    gap: 12px;
-    font: 500 18px/1.2 var(--hand);
-    text-align: left;
   }
   .notice.in-line:not(.app:has(.notice:not(.pedal-notice)) .pedal-notice) {
     /* Its middle is that of the words beside it. */
@@ -880,11 +893,14 @@
 .start-strings line {
   translate: 0 calc(var(--at) * var(--pitch));
 }
+/* Struck once by the tap, and then one string after the other for as long as it takes. */
 .start-screen[data-plucked] .start-strings line {
-  animation: pluck 0.5s ease-out;
+  animation:
+    pluck 0.5s ease-out,
+    ring-on 3s calc(1s + var(--at) * 0.16s) ease-out infinite;
 }
-.start-strings line:nth-child(even) {
-  animation-delay: 0.04s;
+.start-screen[data-plucked] .start-strings line:nth-child(even) {
+  animation-delay: 0.04s, calc(1s + var(--at) * 0.16s);
 }
 @keyframes pluck {
   10% {
@@ -898,6 +914,20 @@
   }
   60% {
     transform: translateY(-2px);
+  }
+}
+@keyframes ring-on {
+  2% {
+    transform: translateY(3px);
+  }
+  5% {
+    transform: translateY(-2px);
+  }
+  9% {
+    transform: translateY(1px);
+  }
+  14% {
+    transform: none;
   }
 }
 .start-button,
@@ -957,7 +987,7 @@
   color: var(--quiet);
   font: var(--type-blurb);
 }
-.start-text p b {
+.start-text :is(p, span) b {
   color: var(--ivory);
   font-weight: 500;
 }
@@ -977,6 +1007,41 @@
 .start-actions {
   display: flex;
   gap: 16px;
+}
+.button.start-guide {
+  position: absolute;
+  top: calc((var(--top-bar) - var(--tap)) / 2);
+  right: calc(var(--margin) - var(--pad));
+  color: var(--quiet);
+}
+/* Only for those who hear the page. */
+.start-news {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* Too low for the strings, as with letters four times as large: the words stand one below the other, and scroll. */
+@media (max-height: 340px) {
+  .start-screen {
+    overflow-y: auto;
+  }
+  .start-strings {
+    display: none;
+  }
+  .start-button,
+  .start-screen > .start-text {
+    position: relative;
+    min-height: 100%;
+    padding-bottom: 12px;
+  }
+  .start-hint {
+    position: static;
+    height: auto;
+    margin-top: 12px;
+  }
 }
 
 /* ---------------------------------------------------------------- smaller windows */
@@ -1026,28 +1091,11 @@
   .second-row > .showroom-trigger::before {
     left: -6px;
   }
-  .second-row:has(.layout-button):has(.view-line:not(:empty)) > .line-end::before {
+  .second-row:has(.view-line:not(:empty)) > .line-end::before {
     left: -6px;
   }
   .view-line {
-    left: calc(100vw - 578px);
     gap: 4px;
-  }
-  /* Collapse Showroom to an icon below 1400 px so inline notices stay two lines tall and clear Capture. */
-  .second-row > .showroom-trigger {
-    width: var(--tap);
-    min-width: var(--tap);
-    padding: 0;
-    margin-left: 8px;
-    justify-content: center;
-  }
-  .second-row > .showroom-trigger .button-label {
-    display: none;
-  }
-  /* From Showroom to the first word of the line that a view has here. */
-  .second-row > .notice-place {
-    flex-basis: calc(100vw - 578px - 328px);
-    margin-left: 0;
   }
   .second-row > .layout-button {
     margin: 0 -8px;
@@ -1068,22 +1116,6 @@
   }
   .view-line .chooser + .button {
     margin-left: 0;
-  }
-}
-@media (min-width: 1100px) and (max-width: 1399px) {
-  .notice.in-line.trouble {
-    padding: 0 4px;
-  }
-  .notice.in-line.trouble > .icon {
-    display: none;
-  }
-  /* The sentence needs the room, so the answer is only a word here. */
-  .notice.in-line.trouble .button.answer {
-    min-width: var(--tap);
-    padding: 0 8px;
-    border: 0;
-    background: none;
-    color: var(--ivory);
   }
 }
 /* Tablet and narrow desktop (800..1179px): compact 48 px rhythm, visible scroll affordances and zero clipped focus. */
@@ -1109,9 +1141,16 @@
     left: -3px;
     height: 22px;
   }
-  .song {
-    flex: 0 1 112px;
-    min-width: 68px;
+  /* As wide for every name, or naming the song would move Play and Record. In a song of one's own it has what the line has
+     left, late in a long song too. */
+  .top-bar:not(.mobile-top-bar) > .song {
+    flex: 0 0 122px;
+  }
+  .top-bar:not(.mobile-top-bar) > .song:not(.hosts-song) {
+    flex-basis: clamp(122px, 100vw - 827px, 240px);
+  }
+  .hosts-transport {
+    padding: 0 10px;
   }
   .song-button {
     height: var(--tap);
@@ -1196,11 +1235,6 @@
     margin: 0;
     padding: 0 8px;
   }
-  .view-line {
-    position: static;
-    left: auto;
-    gap: 4px;
-  }
   .view-line .chooser.normal,
   .view-line .chooser.normal button {
     --pad: 9px;
@@ -1212,21 +1246,8 @@
     gap: 4px;
     margin-right: -4px;
   }
-  .line-end > .button {
+  .line-end > :is(.button, .guitar-state) {
     --pad: 8px;
-  }
-  /* Keep inline controller status on a single clean line in Arrange/Mix at tablet widths. */
-  .second-row .line-end > .guitar-state {
-    max-width: 148px;
-    white-space: nowrap;
-  }
-  .second-row .line-end > .guitar-state span {
-    white-space: nowrap;
-  }
-  .second-row > .notice-place {
-    flex: 1 1 0;
-    min-width: 0;
-    margin-left: 0;
   }
   /* Give pointer/mouse users a restrained slim horizontal scrollbar when either bar overflows. */
   @media (hover: hover) and (pointer: fine) {
@@ -1284,9 +1305,8 @@
   .top-bar:not(.mobile-top-bar) {
     gap: 3px;
   }
-  .song {
-    flex: 0 1 82px;
-    min-width: 60px;
+  .top-bar:not(.mobile-top-bar) > .song:not(.hosts-song) {
+    flex-basis: clamp(122px, 100vw - 696px, 240px);
   }
   .song-button {
     padding: 0 4px 0 var(--pad);
@@ -1297,7 +1317,7 @@
   }
   .song small {
     font-size: 15px;
-    line-height: 16px;
+    line-height: 18px;
   }
   .capture-button {
     padding-inline: 5px;
@@ -1337,6 +1357,8 @@
   }
   .second-row > .showroom-trigger {
     margin-left: 4px;
+    padding: 0 6px;
+    font-size: 16px;
   }
   .second-row > .layout-button {
     gap: 4px;
@@ -1354,7 +1376,7 @@
     gap: 2px;
     margin-right: -4px;
   }
-  .line-end > .button {
+  .line-end > :is(.button, .guitar-state) {
     --pad: 6px;
     gap: 5px;
     font-size: 16px;
@@ -1384,6 +1406,22 @@
   .tempo-editor {
     width: calc(100vw - 24px);
     padding: 16px;
+  }
+  /* A little lower than in a window, so that the footswitches stay free below on a small phone too. */
+  .text-field.tempo-field {
+    height: 60px;
+    padding: 0 4px;
+  }
+  /* Below the buttons too, or a sentence has the width of a number. */
+  .tempo-hint {
+    margin: 0 calc(-12px - var(--tap-large));
+  }
+  .tempo-row > .button {
+    margin-top: -2px;
+  }
+  .tap-pad {
+    height: 80px;
+    margin-top: 8px;
   }
   .time-signature .chooser {
     flex-wrap: wrap;
@@ -1423,21 +1461,22 @@
   }
 }
 
-/* Let the notices take only the space left by Showroom, Layout and the current view's controls. */
-.second-row:has(.layout-button) > .view-line {
-  position: static;
-}
-.second-row:has(.layout-button) > .view-line > .chooser {
+.second-row > .view-line > .chooser {
   margin-inline: 0;
 }
-.second-row:has(.layout-button) > .notice-place {
-  flex: 1 1 0;
-}
+/* Where there is no room for both, the word stays and its glyph goes. */
 @media (max-width: 1399px) {
+  .second-row:has(.layout-button) > .button > .icon,
   .second-row:has(.layout-button) .line-end > .button > .icon {
     display: none;
   }
-  .second-row:has(.layout-button) .line-end > .guitar-state {
-    max-width: 150px;
+  .second-row:has(.layout-button) .line-end > .button[data-here]::after {
+    left: var(--pad);
+  }
+}
+/* On a tablet every word for what is missing fits. The name of a device may be longer. */
+@media (max-width: 1179px) {
+  .second-row .line-end > .guitar-state {
+    max-width: 160px;
   }
 }

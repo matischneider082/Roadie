@@ -200,6 +200,8 @@ describe.skipIf(!browsers.length)('a host and seven guests in real browsers', ()
         await guest.touch('role=radio[name="Neck"]');
         await guest.picture(`${size.width}`);
 
+        // Until it has been read, that the screen may go dark takes the place of the people on a phone on its side.
+        if (await guest.page.locator('.dark-screen[data-open]').isVisible()) await guest.press('Got it');
         await guest.touch('.people');
         const list = guest.page.locator('.people-list');
         expect(await list.locator('li').count(), about).toBe(8);

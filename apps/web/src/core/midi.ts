@@ -11,12 +11,21 @@ export interface MidiPort {
   name: string;
 }
 
+/** No browser on this `device` has MIDI, none has it on this `page`, or only this `browser` lacks it. */
+type Lack = 'device' | 'page' | 'browser';
+/** `blocked` in the browser's settings, its question left `unanswered`, or allowed and yet `failed` to start. */
+type Refusal = 'blocked' | 'unanswered' | 'failed';
+
 export interface MidiLink {
   /**
    * `askPermission`: the browser will ask when `connect()` is called. `none`: nothing plugged in.
    * `busy`: the port exists but could not be opened.
    */
   state: 'unsupported' | 'askPermission' | 'denied' | 'none' | 'connected' | 'busy';
+  /** Why it is `unsupported` or `denied`. */
+  reason?: Lack | Refusal;
+  /** `connect()` is at work on it. Said even when it will change nothing, so that a retry is seen. */
+  trying?: boolean;
   /** The port in use, or the one that is busy. */
   name?: string;
   isJamstik?: boolean;
@@ -59,7 +68,7 @@ export function automaticPorts<P extends MidiPort>(ports: readonly P[], current?
 function busyMessage(name: string): string {
   return (
     `${deviceName(name)} is in use by another program, such as a DAW, companion app, or the Roadie desktop app. ` +
-    'Close it, then unplug your MIDI controller and plug it back in.'
+    'Close it and try again. If that does not help, unplug your MIDI controller and plug it back in.'
   );
 }
 
@@ -74,6 +83,9 @@ export class MidiInputs {
   /** Bumped by every refresh, so that a slow one does not overwrite a newer one. */
   #refreshes = 0;
   #connecting: Promise<void> | null = null;
+  /** The browser's settings for this page, which tell when they are changed. */
+  #settings: PermissionStatus | null = null;
+  #isDisposed = false;
 
   constructor(handlers: MidiHandlers, selected?: string) {
     this.#handlers = handlers;
@@ -84,18 +96,14 @@ export class MidiInputs {
   /** Connect now if the user has allowed it before, without asking. */
   async connectIfAllowed(): Promise<void> {
     if (this.link.state === 'unsupported') return;
-    try {
-      const permission = await navigator.permissions.query({ name: 'midi' as PermissionName });
-      if (permission.state === 'granted') await this.connect();
-      if (permission.state === 'denied') this.#set(this.#denied());
-    } catch {
-      // This browser cannot tell; connect() will find out.
-    }
+    const permission = await this.#permission();
+    if (permission === 'granted') await this.connect();
+    if (permission === 'denied') this.#set(this.#denied('blocked'));
   }
 
   /** Ask for permission if needed, then connect. Call again to retry. Never rejects. */
   connect(): Promise<void> {
-    this.#connecting ??= this.#requestAccess().finally(() => (this.#connecting = null));
+    this.#connecting ??= this.#attempt().finally(() => (this.#connecting = null));
     return this.#connecting;
   }
 
@@ -107,23 +115,53 @@ export class MidiInputs {
   }
 
   dispose(): void {
+    this.#isDisposed = true;
     this.#refreshes++;
+    if (this.#settings) this.#settings.onchange = null;
     if (this.#access) this.#access.onstatechange = null;
     this.#access = null;
     this.#release();
   }
 
+  async #attempt(): Promise<void> {
+    const { state } = this.link;
+    if (state === 'unsupported') return;
+    if (state !== 'connected' && state !== 'none') this.#set({ ...this.link, trying: true });
+    await this.#requestAccess();
+    this.#set({ ...this.link, trying: undefined });
+  }
+
   async #requestAccess(): Promise<void> {
-    if (this.link.state === 'unsupported') return;
     try {
       this.#access ??= await navigator.requestMIDIAccess({ sysex: false });
     } catch (error) {
       console.warn('MIDI access was refused', error);
-      this.#set(this.#denied());
+      this.#set(this.#denied(refusal(error, await this.#permission())));
       return;
     }
+    if (this.#isDisposed) return;
     this.#access.onstatechange = () => void this.#refresh();
     await this.#refresh();
+  }
+
+  /** What the browser's settings say, or nothing when it cannot tell. A change there is followed without a reload. */
+  async #permission(): Promise<PermissionState | undefined> {
+    try {
+      const settings = await navigator.permissions.query({ name: 'midi' as PermissionName });
+      if (this.#settings) this.#settings.onchange = null;
+      this.#settings = settings;
+      if (!this.#isDisposed) settings.onchange = () => this.#follow(settings.state);
+      return settings.state;
+    } catch {
+      return undefined;
+    }
+  }
+
+  #follow(permission: PermissionState): void {
+    if (this.#access) return;
+    if (permission === 'granted') void this.connect();
+    else if (permission === 'denied') this.#set(this.#denied('blocked'));
+    else this.#set({ state: 'askPermission', ports: [], selected: this.#selected });
   }
 
   async #refresh(): Promise<void> {
@@ -193,13 +231,8 @@ export class MidiInputs {
     return { state: 'busy', name: deviceName(name), isJamstik: isJamstik(name), message: busyMessage(name), ...base };
   }
 
-  #denied(): MidiLink {
-    return {
-      state: 'denied',
-      message: 'This browser is not allowed to use MIDI. Click the icon left of the address, allow MIDI devices, then reload.',
-      ports: [],
-      selected: this.#selected,
-    };
+  #denied(reason: Refusal): MidiLink {
+    return { state: 'denied', reason, message: REFUSED[reason](), ports: [], selected: this.#selected };
   }
 
   #set(link: MidiLink): void {
@@ -220,11 +253,39 @@ async function open(input: MIDIInput): Promise<boolean> {
   }
 }
 
+function refusal(error: unknown, permission: PermissionState | undefined): Refusal {
+  if (permission === 'denied') return 'blocked';
+  if (!(error instanceof DOMException) || !['NotAllowedError', 'SecurityError'].includes(error.name)) return 'failed';
+  return permission === 'prompt' ? 'unanswered' : 'blocked';
+}
+
+const REFUSED: Record<Refusal, () => string> = {
+  blocked: () => {
+    const press = globalThis.matchMedia?.('(pointer: coarse)').matches ? 'Tap' : 'Click';
+    return `MIDI is blocked on this page. ${press} the icon left of the address and allow MIDI devices.`;
+  },
+  unanswered: () => "The browser's question about MIDI was closed without an answer. Choose Allow when it asks again.",
+  failed: () => 'The browser could not start MIDI. Close the browser and open it again.',
+};
+
+const LACKING: Record<Lack, string> = {
+  device:
+    'Play with your fingers here, or connect your keyboard or MIDI guitar to a computer or an Android phone. ' +
+    'Browsers on iPhone and iPad have no MIDI.',
+  page: 'Browsers allow MIDI only at an address that starts with https. You can still play here without a controller.',
+  browser:
+    'This browser cannot talk to MIDI controllers (keyboards or MIDI guitars). Use Chrome or Edge, ' +
+    'or play here without one.',
+};
+
 /** Fallback link state for browsers without Web MIDI support for keyboards or MIDI guitars. */
 function unsupported(): MidiLink {
-  return {
-    state: 'unsupported',
-    message: 'This browser cannot talk to MIDI controllers (keyboards or MIDI guitars). Use Chrome or Edge.',
-    ports: [],
-  };
+  const reason = isAppleMobile() ? 'device' : globalThis.isSecureContext === false ? 'page' : 'browser';
+  return { state: 'unsupported', reason, message: LACKING[reason], ports: [] };
+}
+
+/** Every browser there runs on Safari's engine. An iPad says that it is a Mac, but no Mac can be touched. */
+function isAppleMobile(): boolean {
+  const { userAgent = '', maxTouchPoints = 0 } = navigator;
+  return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
 }

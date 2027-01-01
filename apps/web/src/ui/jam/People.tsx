@@ -1,39 +1,89 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import type { Jam, JamPlayer } from '../../core/jam';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { isSilent, type Jam, type JamPlayer } from '../../core/jam';
 import { useView } from '../../core/react';
-import { Popover } from '../controls';
+import { Button, Popover } from '../controls';
+import { openHelp } from '../frame/state';
+import { useStatus } from '../frame/useStatus';
+import { useIsPhone } from '../mobile/viewport';
 import './jam.css';
-import { connection, detailOf, hostName, ownRights, ownRightsInFull, timing } from './peopleWords';
+import { ABOUT_SESSIONS } from './links';
+import { connection, detailOf, inOrder, news, ownRights, ownRightsInFull, timing, waitingFor, whoIsHere } from './peopleWords';
 import { PlayerDot } from './PlayerDot';
+import { roomFor, type Room } from './room';
 
 /** Who is in the session; while the connection is gone, that it is being made again. */
 export function People({ jam }: { jam: Jam }) {
-  return jam.state === 'reconnecting' ? <ConnectingAgain jam={jam} /> : <Line jam={jam} />;
+  return (
+    <>
+      <News jam={jam} />
+      {jam.state === 'reconnecting' ? <ConnectingAgain jam={jam} /> : <Line jam={jam} />}
+    </>
+  );
+}
+
+/** For those who do not see that the door has opened, that somebody lets them do more, or that the connection is gone. */
+function News({ jam }: { jam: Jam }) {
+  const words = news(jam, useIsPhone());
+  // What a status says from the start is not read aloud, so it comes a moment later.
+  const [said, setSaid] = useState('');
+  useEffect(() => setSaid(words), [words]);
+  // The field with the name had the focus, and it is gone.
+  useEffect(() => {
+    const heading = document.querySelector<HTMLElement>('main h1');
+    if (!heading || document.activeElement !== document.body) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }, []);
+  return <p className="people-news" role="status">{said}</p>;
 }
 
 function ConnectingAgain({ jam }: { jam: Jam }) {
+  const isPhone = useIsPhone();
+  // What the host's speakers do is not known now.
+  const playsOn = useStatus((status) => status.state === 'playing' || status.state === 'recording') && !isSilent(jam);
   return (
-    <p className="people-lost" role="status">
+    <p className="people-lost">
       <span className="people-lost-mark" />
       <span>
         <b>Connecting again</b>
-        <small>The song plays on. Nothing can be changed until {hostName(jam)} is back.</small>
+        <small>
+          {playsOn && !isPhone && 'The song plays on. '}
+          {waitingFor(jam, isPhone)}
+        </small>
       </span>
     </p>
   );
 }
 
 /**
- * Everybody in one line: this guest first, with what they may do, then the host and the others. Those who do
- * not fit are counted. A tap lists them all.
+ * Everybody in one line: this guest first, with what they may do, then the host and the others. Where there is no room
+ * for names there are rings, and those who do not fit are counted. A tap lists them all.
  */
 function Line({ jam }: { jam: Jam }) {
+  const isPhone = useIsPhone();
   const [isOpen, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const showHelp = () => {
+    close();
+    openHelp('words');
+  };
   const button = useRef<HTMLButtonElement>(null);
-  const row = useRef<HTMLSpanElement>(null);
-  const others = jam.players.filter(({ id }) => id !== jam.me?.id);
-  const { shown, end } = useRoom(row, others);
-  const isListed = shown < others.length;
+  const people = inOrder(jam).map((player) => ({
+    player,
+    own: player.id === jam.me?.id,
+    detail: player.id === jam.me?.id ? ownRights(jam, isPhone) : detailOf(player),
+  }));
+  const { named, shown: fitting } = useRoom(button, people.map(({ player, detail }) => `${player.id} ${player.name} ${detail}`).join());
+  const line = people.map(({ player, own, detail }, i) => (
+    <Person key={player.id} player={player} detail={detail} own={own} words={i < named} hidden={i >= fitting} />
+  ));
+  if (fitting < people.length) {
+    line.splice(fitting, 0, (
+      <span key="more" className="people-more">
+        +{people.length - fitting}
+      </span>
+    ));
+  }
   return (
     <>
       <button
@@ -42,24 +92,18 @@ function Line({ jam }: { jam: Jam }) {
         className="people"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        aria-label={`${jam.players.length} people in this session. ${ownRights(jam)}.`}
+        aria-label={whoIsHere(jam, isPhone)}
         onClick={() => setOpen(!isOpen)}
       >
-        {jam.me && <Person player={jam.me} detail={ownRights(jam)} own />}
-        <span ref={row} className="people-others">
-          {others.map((player, i) => (
-            <Person key={player.id} player={player} detail={detailOf(player)} hidden={i >= shown} />
-          ))}
-          {isListed && (
-            <span className="people-more" style={{ left: end }}>
-              +{others.length - shown}
-            </span>
-          )}
-        </span>
+        {line}
       </button>
       {isOpen && (
-        <Popover anchor={button} label="People in this session" className="people-list" onClose={() => setOpen(false)}>
+        <Popover anchor={button} label="People in this session" className="people-list" onClose={close}>
           <PeopleList jam={jam} />
+          <p className="people-help">
+            {!isPhone && <Button onClick={showHelp}>Help</Button>}
+            <a className="button" href={ABOUT_SESSIONS} target="_blank" rel="noopener noreferrer">How sessions work</a>
+          </p>
         </Popover>
       )}
     </>
@@ -69,14 +113,16 @@ function Line({ jam }: { jam: Jam }) {
 interface PersonProps {
   player: JamPlayer;
   detail: string;
-  own?: boolean;
-  /** There is no room for it, but it has to be measured. */
-  hidden?: boolean;
+  own: boolean;
+  /** Name and detail stand beside the ring. */
+  words: boolean;
+  hidden: boolean;
 }
 
-function Person({ player, detail, own, hidden }: PersonProps) {
+/** What there is no room for is still there, unseen, to be measured. */
+function Person({ player, detail, own, words, hidden }: PersonProps) {
   return (
-    <span className="person" data-own={own || undefined} data-hidden={hidden || undefined} data-away={player.link === 'away' || undefined}>
+    <span className="person" data-own={own || undefined} data-words={words || undefined} data-hidden={hidden || undefined} data-away={player.link === 'away' || undefined}>
       <PlayerDot player={player} size={30} />
       <span className="person-text">
         <b>{player.name}</b>
@@ -86,33 +132,34 @@ function Person({ player, detail, own, hidden }: PersonProps) {
   );
 }
 
-/** Kept free for "+5". */
-const MORE_PX = 48;
-
-/** How many of them fit beside each other, and where the last of those ends. */
-function useRoom(row: { readonly current: HTMLElement | null }, people: readonly JamPlayer[]): { shown: number; end: number } {
-  const [room, setRoom] = useState({ shown: people.length, end: 0 });
-  const key = people.map(({ name, link, muted, rights }) => `${name} ${link} ${muted} ${rights}`).join();
+/** `key` says when somebody else is there, or somebody is called something else. */
+function useRoom(line: { readonly current: HTMLElement | null }, key: string): Room {
+  const [room, setRoom] = useState<Room>({ named: Infinity, shown: Infinity });
   useLayoutEffect(() => {
-    const element = row.current;
-    if (!element) return;
+    const element = line.current!;
+    // In the second line of the frame it is only as wide as its people, and could never find out that there is more room.
+    const place = element.closest('.notice-place') ?? element;
+    const texts = [...element.querySelectorAll<HTMLElement>('.person-text')];
     const measure = () => {
-      const { left, width } = element.getBoundingClientRect();
-      const ends = [...element.querySelectorAll('.person')].map((person) => person.getBoundingClientRect().right - left);
-      const all = (ends.at(-1) ?? 0) <= width + 1;
-      const shown = all ? ends.length : ends.filter((end) => end <= width - MORE_PX).length;
-      const end = ends[shown - 1] ?? 0;
-      setRoom((before) => (before.shown === shown && before.end === end ? before : { shown, end }));
+      const { paddingLeft, paddingRight } = getComputedStyle(element);
+      const words = texts.map((text) =>
+        // The width of what is cut off counts too. It is a whole number, and the letters may be half a pixel wider.
+        Math.min(parseFloat(getComputedStyle(text).maxWidth), 1 + Math.max(...[...text.children].map((one) => one.scrollWidth))),
+      );
+      const next = roomFor(place.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight), words);
+      setRoom((before) => (before.named === next.named && before.shown === next.shown ? before : next));
     };
     measure();
+    // The words change their width when the letters arrive.
     const resized = new ResizeObserver(measure);
-    resized.observe(element);
+    for (const one of [place, ...texts]) resized.observe(one);
     return () => resized.disconnect();
-  }, [row, key]);
-  return { ...room, shown: Math.min(room.shown, people.length) };
+  }, [line, key]);
+  return room;
 }
 
 function PeopleList({ jam }: { jam: Jam }) {
+  const isPhone = useIsPhone();
   const tracks = useView((view) => view.project.tracks);
   const about = (player: JamPlayer): string => {
     if (player.rights === 'control') return player.muted ? 'Control rig, muted' : 'Control rig';
@@ -128,8 +175,8 @@ function PeopleList({ jam }: { jam: Jam }) {
             <PlayerDot player={player} size={32} />
             <span className="person-text">
               <b>
-                {player.name}
-                {player.id === jam.me?.id && ' (you)'}
+                <span>{player.name}</span>
+                {player.id === jam.me?.id && <i>(you)</i>}
               </b>
               <small>{about(player)}</small>
             </span>
@@ -137,8 +184,9 @@ function PeopleList({ jam }: { jam: Jam }) {
           </li>
         ))}
       </ul>
-      <p>{ownRightsInFull(jam)}</p>
+      <p>{ownRightsInFull(jam, isPhone)}</p>
       <p>{timing(jam)}</p>
+      {!isPhone && !isSilent(jam) && <p>Volume, Main and Click change only what you hear yourself.</p>}
     </>
   );
 }

@@ -30,7 +30,7 @@ places Louis Johnson on bass and David Williams on guitar together on the basic 
 In [his 2022 account of the CS-80 chords](https://www.musicradar.com/news/bill-wolfer-michael-jackson-billie-jean),
 Wolfer attributes their vocal quality to a blend of moving pulse-wave strings and soft sawtooth brass.
 
-- **Bass · `flatwound`** — Raise Leveler slightly, shorten Sustain and use an even touch. Try reinforcing just the tonic with synth on a separate track.
+- **Bass · `flatwound`** — Raise Leveller slightly, shorten Sustain and use an even touch. Try reinforcing just the tonic with synth on a separate track.
 - **Chords · `glass-pad`** — Soften Tone, shorten Sustain and cut Reverb and Echo. Keep a little chorus for movement. Check for a gap between stabs.
 - **Chords · `kompa-shimmer`** — For the late guitar fills, remove the flanger and lower Gain. Clip the high notes so they clear the next bass attack.
 
@@ -75,7 +75,7 @@ recalls the solo on a Strat through a Fender Twin, with the selector held betwee
 [John Illsley](https://www.guitarworld.com/features/john-illsley-dire-straits) singles out the first two albums
 when explaining how he left room around the bass for the guitars.
 
-- **Lead · `dust-road-twang`** — Keep the Clean amp, ease off Leveler and turn off tremolo and Echo. Alternate soft finger plucks with snapped accents and check that both stay clean.
+- **Lead · `dust-road-twang`** — Keep the Clean amp, ease off Leveller and turn off tremolo and Echo. Alternate soft finger plucks with snapped accents and check that both stay clean.
 - **Chords · `soft-electric`** — Remove chorus and Echo, trim Reverb and release the strum before the lead answers.
 - **Bass · `round-bass`** — Lower Gain and shorten Sustain a little. Leave space at the ends of phrases for guitar fills.
 

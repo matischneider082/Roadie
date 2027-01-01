@@ -9,7 +9,7 @@
 | Clippy lints | `cargo clippy --workspace --all-targets -- -D warnings` |
 | Browser unit, UI, mobile and profiler parity tests | `cd apps/web && npm test` |
 | Browser WASM build and TypeScript check | `cd apps/web && npm run build` |
-| Browser layout and interaction in headless Chrome/Edge | `cd apps/web && npm run test:look` |
+| Browser layout and interaction, and the website, in headless Chrome/Edge | `cd apps/web && npm run test:look` |
 | A live session with eight people in real browsers | `cd apps/web && npm run test:guests` |
 | Website build, relative links, anchors and image checks | `node site/build.mjs --play apps/web/dist` |
 | Privacy check on tracked files | `node .github/scripts/nothing-private.mjs` |
@@ -24,10 +24,23 @@ Browser tests load the most recently compiled WebAssembly core. If a test report
 
 ## Browser, mobile viewports and real-browser layout
 
-- **`npm test` (`vitest run --project core`)** runs fast deterministic suites covering the WASM bridge, live-session guest sync, Companion Controller decks (`ui-controller.test.ts`), the 3D Showroom and gear catalogue (`showroom-catalog.test.ts`, `ui-showroom.test.ts`), acoustic measurement parity (`measure-profile.test.ts`), and **mobile/tablet responsive rules** (`ui-mobile.test.ts`, `ui-touch.test.ts`). The mobile suites verify viewport classification, `viewport-fit=cover`, `100dvh` and safe-area CSS invariants, snap-scrolling pedalboard layout, and non-overlapping touch geometry across portrait phones (`320 × 568`, `360 × 780`, `390 × 844`), landscape phones (`667 × 375`, `844 × 390`, `932 × 430`), tablets (`800–1179 px`) and desktop sizes (`1180 × 720`, `1536 × 864`).
-- **`npm run test:look` (`vitest run --project look`)** launches headless Edge or Chrome with audio muted and network access disabled. It measures real DOM geometry at `1536 × 864` and `1180 × 720`: verifying that preset names, pinned-song titles, tips and instrument menus never clip or overlap, that typing in **Which song?** never leaks into keyboard shortcuts, that footswitch notices appear cleanly across views, and that unencrypted Wi-Fi guest pages hide capabilities requiring a secure context. Set `BROWSER_PATH` to use a specific Chromium binary or `LOOK_PORT` to override port `5205`.
+- **`npm test` (`vitest run --project core`)** runs fast deterministic suites covering the WASM bridge, live-session guest sync, Companion Controller decks (`ui-controller.test.ts`), the 3D Showroom and gear catalogue (`showroom-catalog.test.ts`, `ui-showroom.test.ts`), acoustic measurement parity (`measure-profile.test.ts`), and **mobile/tablet responsive rules** (`ui-mobile.test.ts`, `ui-touch.test.ts`). The mobile suites verify viewport classification, `viewport-fit=cover`, `100dvh` and safe-area CSS invariants, a pedalboard without sideways snapping, and non-overlapping touch geometry across portrait phones (`320 × 568`, `360 × 780`, `390 × 844`), landscape phones (`667 × 375`, `844 × 390`, `932 × 430`), tablets (`800–1179 px`) and desktop sizes (`1180 × 720`, `1536 × 864`).
+  - Showroom: `showroom-put-on.test.ts` (what a press gives the track, and Undo), `showroom-audition.test.ts` (what is heard), `showroom-takes.test.ts` (catching one note), `showroom-models.test.ts` (what stands on the stage, and its cards) and `showroom-profiles.test.ts` (profiles that are made, kept and opened).
+  - Arrange and Mix: `arrange-select.test.ts` (several blocks), `arrange-sections.test.ts` (sections, copy and paste), `tracks.test.ts` (one audio file per track, and the ZIP) and `ui-mix.test.ts` (values and words of the mixer).
+  - Roadie: `conversation.test.ts` (what becomes of a wish and of the sounds in an answer), `ui-answer.test.ts` (what of an answer can be tapped) and `ui-ask-panel.test.ts` (its pages, who answers, the pick).
+  - MIDI controller: `guitar-words.test.ts` (the state of the instrument in words) and `ui-guitar.test.ts` (its sheet).
+  - Start and trouble: `opening.test.ts` (the page before the app), `startup-error.test.ts` (an app that cannot start), `audio-start.test.ts` (why there is no sound) and `site-data.test.ts` (a browser that keeps nothing).
+  - Website: `website-search.test.ts` (its search).
+- **`npm run test:look` (`vitest run --project look`)** launches headless Edge or Chrome with audio muted and network access disabled. It measures real DOM geometry at `1536 × 864` and `1180 × 720`, and much of it on tablets and phones too: verifying that preset names, pinned-song titles, tips and instrument menus never clip or overlap, that typing in **Which song?** never leaks into keyboard shortcuts, that footswitch notices appear cleanly across views, and that unencrypted Wi-Fi guest pages hide capabilities requiring a secure context. Set `BROWSER_PATH` to use a specific Chromium binary or `LOOK_PORT` to override port `5205`.
+  - The files end in `.look.ts`. A word after `--` runs only those with it in their name, such as `npm run test:look -- swipes`.
+  - Frame: `first-row`, `second-row`, `transport-buttons`, `messages`, `layout`, `popover` and `keys` (Enter and Space).
+  - Phones and small windows: `menu`, `swipes`, `back` and `zoom` (a window at 400 per cent).
+  - Start: `opening`, `start`, `questions` and `parts` (parts of the app that are fetched later).
+  - Views: `app`, `gear` (pedalboard, mixer and tuner in every window), `guitar` (the sheet of the MIDI controller), `score` (scores in the song sheet), `play-song`, `ask` (Roadie) and `showroom`.
+  - Live sessions: `jam` (the door, the people, a guest on a phone) and `controller`.
+  - Website: `design-pages` builds and measures `gear/`, `design/` and the gear part of the front page from `320 × 640` to `1280 × 800`. `website` builds the website into a folder of its own and visits it on a phone, a tablet and a computer, with a finger, with the Tab key and without scripts. It needs `npm ci` in `site/` once.
 
-Run `npm run test:look` whenever you touch `Play`, the pedalboard, **Which song?**, layout CSS or the live-session guest UI. Close heavy background workloads first so frame-timing assertions stay reliable.
+Run `npm run test:look` whenever you touch `Play`, the pedalboard, **Which song?**, layout CSS, `apps/web/src/design` or the live-session guest UI. After a change in `site/`, `npm run test:look -- website` is enough. Close heavy background workloads first so frame-timing assertions stay reliable.
 
 ## Eight people in real browsers
 

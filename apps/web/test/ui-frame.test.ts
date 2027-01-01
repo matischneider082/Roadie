@@ -1,5 +1,5 @@
 /** Small pieces of the interface that decide something. */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -19,18 +19,20 @@ vi.mock('react', async (importOriginal) => {
 });
 
 import type { MidiLink } from '../src/core/midi';
+import { MACRO_NAMES } from '../src/core/music';
 import { DoubleTap, FaderDrag, snap } from '../src/ui/controls/drag';
 import { guitarStatus } from '../src/ui/frame/guitarStatus';
 import { Layout, LayoutEditor } from '../src/ui/frame/Layout';
 import { Needle } from '../src/ui/frame/meter';
-import { formatTempo, parseTempo, TapTempo } from '../src/ui/frame/tapTempo';
+import { formatTempo, parseTempo, readTempo, TapTempo } from '../src/ui/frame/tapTempo';
 import { PREVIEW_TOUCH } from '../src/core/session';
 import { StartupError } from '../src/StartupError';
 import { FRET_COMMANDS } from '../src/ui/guitar/commands';
 import { troubleWords } from '../src/ui/frame/Notice';
-import { commandFor, SHORTCUTS, TYPED_ID } from '../src/ui/frame/shortcuts';
-import { askFocus, folded, goAsk, goBack, sheet, showView, toggleTuner } from '../src/ui/frame/state';
+import { commandFor, keysHere, SHORTCUTS, TYPED_ID } from '../src/ui/frame/shortcuts';
+import { askFocus, folded, goAsk, goBack, redo, sheet, showView, singleKeys, toggleTuner, typing, undo, undone } from '../src/ui/frame/state';
 import { recordStartWords } from '../src/ui/frame/Transport';
+import { BARS, PAGES, wordsFor } from '../src/ui/frame/words';
 import type { Studio } from '../src/core/studio';
 import { clearSelection, getSelection, setSelection, subscribeSelection } from '../src/ui/selection';
 import { askPanel, createSavedStore } from '../src/ui/store';
@@ -39,7 +41,10 @@ import {
   dockGroups,
   docks,
   isDefaultWorkspace,
+  isUsualOrder,
   readWorkspace,
+  resetCommands,
+  resetLayout,
   setAgentPlacement,
   setDock,
   swapControls,
@@ -101,6 +106,10 @@ describe('tempo', () => {
     expect(parseTempo('fast')).toBeNull();
     expect(parseTempo('')).toBeNull();
     expect(formatTempo(86.04)).toBe('86');
+    // The field has to know what was meant, to say that it was moved.
+    for (const text of ['120 bpm', '120BPM', ' 120 Bpm. ']) expect(readTempo(text), text).toBe(120);
+    expect([readTempo('999'), readTempo('5')]).toEqual([999, 5]);
+    for (const text of ['bpm', '-4', '0', '1/2', 'NaN']) expect(readTempo(text), text).toBeNull();
   });
 });
 
@@ -113,8 +122,8 @@ describe('MIDI controller status', () => {
     expect(guitarStatus(link('connected', { isJamstik: true }), null).text).toBe('MIDI controller is ready');
   });
   it('calls keyboards and other controllers by their name', () => {
-    expect(guitarStatus(link('connected', { name: 'Keystation' }), 'single').text).toBe('Keystation');
-    expect(guitarStatus(link('connected'), null).text).toBe('MIDI controller ready');
+    expect(guitarStatus(link('connected', { name: 'Keystation' }), 'single').text).toBe('Keystation is ready');
+    expect(guitarStatus(link('connected'), null).text).toBe('MIDI controller is ready');
   });
   it('says what to do generically for keyboards and MIDI guitars', () => {
     expect(guitarStatus(link('none'), null)).toEqual({ text: 'Plug in a MIDI controller', kind: 'idle' });
@@ -182,6 +191,7 @@ describe('the tuner and the panel for asking', () => {
   const pretend = () => {
     const studio = {
       view: { tuner: false },
+      status: { state: 'stopped' },
       openTuner: () => void (studio.view = { tuner: true }),
       closeTuner: () => void (studio.view = { tuner: false }),
     };
@@ -222,6 +232,40 @@ describe('the tuner and the panel for asking', () => {
     goBack(studio);
     expect(askPanel.get()).toBe(false);
   });
+  it('Escape stops a recording that is about to begin before it closes anything, for those who may', () => {
+    const asked: string[] = [];
+    const about = (state: string, jam: object | null = null) =>
+      ({ view: { tuner: false }, status: { state }, jam, dispatch: ({ type }: { type: string }) => asked.push(type) }) as unknown as Studio;
+    askPanel.set(true);
+    goBack(about('countIn'));
+    goBack(about('waiting'));
+    goBack(about('countIn', { granted: { transport: true } }));
+    expect([asked, askPanel.get()]).toEqual([['playStop', 'playStop', 'playStop'], true]);
+    goBack(about('countIn', { granted: { transport: false } }));
+    expect(askPanel.get()).toBe(false);
+    askPanel.set(true);
+    goBack(about('recording'));
+    expect([asked.length, askPanel.get()]).toEqual([3, false]);
+  });
+  it('Undo and Redo say what they did, but only on one\'s own page, which knows it at once', () => {
+    const at = (view: object, after: object = view, jam: object | null = null) => {
+      const studio = { view, jam, dispatch: () => void (studio.view = after) };
+      return studio as unknown as Studio;
+    };
+    undone.set('');
+    undo(at({ canUndo: false, undoLabel: null }));
+    expect(undone.get()).toBe('');
+    undo(at({ canUndo: true, undoLabel: 'Change sound' }));
+    expect(undone.get()).toBe('Undone: Change sound');
+    // The same words again have to be new to be read again.
+    undo(at({ canUndo: true, undoLabel: 'Change sound' }));
+    expect(undone.get()).not.toBe('Undone: Change sound');
+    expect(undone.get().trim()).toBe('Undone: Change sound');
+    redo(at({ canRedo: true, undoLabel: null }, { canRedo: false, undoLabel: 'Move region' }));
+    expect(undone.get()).toBe('Redone: Move region');
+    undo(at({ canUndo: true, undoLabel: 'Change sound' }, {}, {}));
+    expect(undone.get()).toBe('Redone: Move region');
+  });
   it('T, S and Escape do these, unless another key is held with them', () => {
     const key = (name: string, more = {}) => commandFor({ key: name, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...more });
     expect(key('t')).toBe(toggleTuner);
@@ -245,6 +289,136 @@ describe('the tuner and the panel for asking', () => {
   it('notes typed on the keyboard count as played, unlike what the app plays by itself', () => {
     expect(TYPED_ID + 16).toBeLessThan(PREVIEW_TOUCH);
     expect(TYPED_ID).toBeGreaterThan(1_000_000);
+  });
+});
+
+describe('the keys', () => {
+  const press = (key: string, more = {}) => commandFor({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...more });
+  /** Letters, digits and signs, as somebody presses them who dictates, or whose hand slips. */
+  const SINGLE = ['r', ',', 'c', 'k', 't', 's', 'n', '0', '1', '2', '3', 'm', '?'];
+  beforeEach(() => {
+    vi.stubGlobal('document', { querySelector: () => null });
+    singleKeys.set('on');
+    typing.set(false);
+    sheet.set(null);
+    setSelection({ view: 'mix' });
+    return () => {
+      vi.unstubAllGlobals();
+      singleKeys.set('on');
+      typing.set(false);
+      setSelection({ view: 'play' });
+    };
+  });
+
+  it('that are pressed alone can be switched off, and the others go on working', () => {
+    for (const key of SINGLE) expect(press(key), key).not.toBeNull();
+    singleKeys.set('off');
+    for (const key of SINGLE) expect(press(key), key).toBeNull();
+    for (const key of ['R', 'M', '?']) expect(press(key, { shiftKey: true }), `Shift + ${key}`).toBeNull();
+    for (const key of [' ', 'Enter', 'Escape', 'ArrowUp', 'ArrowDown']) expect(press(key), key).not.toBeNull();
+    for (const key of ['z', 'y', 's']) expect(press(key, { ctrlKey: true }), `Ctrl + ${key}`).not.toBeNull();
+  });
+  it('that lie beside those that play notes do nothing meanwhile', () => {
+    typing.set(true);
+    for (const key of SINGLE.filter((key) => !'n?'.includes(key))) expect(press(key), key).toBeNull();
+    expect(press('C', { shiftKey: true })).toBeNull();
+    // What leads out of it, and what nobody hits by accident.
+    for (const key of ['n', '?', ' ', 'Enter', 'Escape', 'ArrowUp']) expect(press(key), key).not.toBeNull();
+    expect(press('R', { shiftKey: true })).not.toBeNull();
+    expect(press('z', { ctrlKey: true })).not.toBeNull();
+  });
+  it('have one for Create too, which a guest does not have', () => {
+    const at = (jam: object | null) => ({ view: { tuner: false }, jam }) as unknown as Studio;
+    press('0')!(at({}));
+    expect(getSelection().view).toBe('mix');
+    press('0')!(at(null));
+    expect(getSelection().view).toBe('create');
+  });
+  it('mute the chosen track in Mix, or let it be heard alone, for whoever may do that', () => {
+    const asked: object[] = [];
+    const mix = { volume: 0.8, pan: 0.2, mute: false, solo: true };
+    const at = (view: object = {}, jam: object | null = null) =>
+      ({
+        view: { armed: 2, tuner: false, project: { tracks: [{ id: 1, mix: { ...mix, mute: true } }, { id: 2, mix }] }, ...view },
+        jam,
+        dispatch: (action: object) => asked.push(action),
+      }) as unknown as Studio;
+    press('m')!(at());
+    press('M', { shiftKey: true })!(at());
+    expect(asked).toEqual([
+      { type: 'setMix', track: 2, mix: { ...mix, mute: true } },
+      { type: 'setMix', track: 2, mix: { ...mix, solo: false } },
+    ]);
+    // A guest mutes their own track, and what everybody hears is for those who may change the song.
+    const guest = { granted: { track: (id: number) => id === 2, song: false } };
+    press('m')!(at({}, guest));
+    expect(asked).toHaveLength(3);
+    press('M', { shiftKey: true })!(at({}, guest));
+    press('m')!(at({ armed: 1 }, guest));
+    // Nothing is chosen, or the tuner stands where the strips would be.
+    press('m')!(at({ armed: null }));
+    press('m')!(at({ tuner: true }));
+    expect(asked).toHaveLength(3);
+    // Elsewhere the letter is free.
+    setSelection({ view: 'arrange' });
+    expect(press('m')).toBeNull();
+  });
+  it('that need something to be seen do nothing behind an open menu', () => {
+    vi.stubGlobal('document', { querySelector: (what: string) => (what === '.popover' ? {} : null) });
+    for (const key of ['m', '?', 'ArrowUp']) expect(press(key), key).toBeNull();
+    expect(press(' ')).not.toBeNull();
+  });
+  it('are called as they are on this computer, and only those that work', () => {
+    const here = (keys: string) => keysHere(keys, false, true);
+    for (const [keys] of SHORTCUTS) expect(here(keys), keys).toBe(keys);
+    const onMac = (keys: string) => keysHere(keys, true, true);
+    expect(onMac('Ctrl + Z')).toBe('⌘Z');
+    expect(onMac('Ctrl + Shift + Z')).toBe('⇧⌘Z');
+    expect(onMac('Shift + R')).toBe('⇧R');
+    expect(onMac('Enter or ,')).toBe('Return or ,');
+    expect(onMac('Ctrl + C, Ctrl + X')).toBe('⌘C, ⌘X');
+    expect(onMac('Shift + arrows')).toBe('⇧ arrows');
+    const without = (keys: string) => keysHere(keys, false, false);
+    expect(without('Enter or ,')).toBe('Enter');
+    expect(without('Up, Down')).toBe('Up, Down');
+    expect(without('Ctrl + Shift + Z')).toBe('Ctrl + Shift + Z');
+    for (const keys of ['R', 'Shift + R', '1, 2, 3', '1 to 6', 'M, Shift + M', '?']) expect(without(keys), keys).toBeNull();
+  });
+});
+
+describe('the help', () => {
+  const pages = Object.entries(PAGES);
+  const names = (groups: ReturnType<typeof wordsFor>) => groups.flatMap(({ words }) => words.map(([word]) => word));
+
+  it('has a line for each of the six sliders', () => {
+    expect(PAGES.play.words.slice(0, 6).map(([word]) => word)).toEqual([...MACRO_NAMES]);
+  });
+  it('says each word once on a page, in one short line', () => {
+    for (const [page, { words }] of [...pages, ['bars', { words: Object.entries(BARS) }] as const]) {
+      expect(new Set(words.map(([word]) => word)).size, page).toBe(words.length);
+      for (const [word, means] of words) expect(means, `${page}, ${word}`).toMatch(/^[A-Z].{8,60}[^.]$/);
+    }
+  });
+  it('leads from every page to the part of the guide about it', () => {
+    const headings = (page: string) => {
+      const file = join(import.meta.dirname, `../../../docs/guide/${page}.md`);
+      expect(existsSync(file), page).toBe(true);
+      return [...readFileSync(file, 'utf8').matchAll(/^##+ (.+)$/gm)].map(([, words]) => words!.toLowerCase().replaceAll(' ', '-'));
+    };
+    for (const [, { guide }] of pages) {
+      if (guide.part) expect(headings(guide.page)).toContain(guide.part);
+      else headings(guide.page);
+    }
+    expect(headings('arrange-and-mix')).toContain('save-and-share');
+  });
+  it('has the words of the page before those of the bars, of which a phone has most in its menu', () => {
+    const own = PAGES.mix.words.map(([word]) => word);
+    expect(names(wordsFor('mix', null, false))).toEqual([...own, ...Object.keys(BARS)]);
+    expect(names(wordsFor('mix', null, true))).toEqual([...own, 'Capture']);
+  });
+  it('has one word for all that can be added where Arrange has no room for more', () => {
+    expect(names(wordsFor('arrange', null, true)).slice(0, 3)).toEqual(['Track', 'Drummer', 'Section']);
+    expect(names(wordsFor('arrange', null, true, true))).toEqual(['Add', 'Select', 'Mute', 'Solo', 'Capture']);
   });
 });
 
@@ -394,6 +568,17 @@ describe('workspace preferences', () => {
     expect(workspace.get().controls[0]).toBe(4);
     expect(workspace.get().controls[4]).toBe(0);
   });
+
+  it('keeps the order of the hands-free commands apart from the layout', () => {
+    swapControls(0, 3, 'midi');
+    expect(isDefaultWorkspace(workspace.get())).toBe(true);
+    swapControls(0, 4, 'controls');
+    resetLayout();
+    expect(isUsualOrder(workspace.get().controls)).toBe(true);
+    expect(workspace.get().midi.slice(0, 4)).toEqual([3, 1, 2, 0]);
+    resetCommands();
+    expect(workspace.get()).toEqual(readWorkspace(null));
+  });
 });
 
 describe('workspace layout dialog and workstation frame styles', () => {
@@ -409,12 +594,12 @@ describe('workspace layout dialog and workstation frame styles', () => {
     expect(triggerHtml).toContain('Layout');
 
     const dockedHtml = renderToStaticMarkup(createElement(LayoutEditor, { close: () => {} }));
-    expect(dockedHtml).toContain('Workstation bars');
+    expect(dockedHtml).toContain('Bars');
     expect(dockedHtml).toContain('Play and side panels');
-    expect(dockedHtml).toContain('Sound sliders');
+    expect(dockedHtml).toContain('Order of the sliders');
     expect(dockedHtml).toContain('Default');
-    expect(dockedHtml).toContain('aria-label="Transport Top"');
-    expect(dockedHtml).toContain('aria-label="Roadie and Session Left"');
+    expect(dockedHtml).toContain('role="radiogroup" aria-label="Transport"');
+    expect(dockedHtml).toContain('role="radiogroup" aria-label="Roadie and Session"');
     expect(dockedHtml).toContain('aria-label="Move Tone"');
     expect(dockedHtml).not.toContain('Floating — choose a side to dock');
 
@@ -434,14 +619,13 @@ describe('workspace layout dialog and workstation frame styles', () => {
     // Console dividers and bottom-docked seam remain isolated from phone and Create.
     expect(css).toContain('.app[data-transport-bottom]:not([data-create]):not([data-phone]) .top-bar');
     expect(css).toContain('.app:not([data-create]):not([data-phone]) .top-bar > :is(.transport, .position, .toggles:not(:empty), .master)::before');
-    expect(css).toContain('.second-row:has(.layout-button):has(.view-line:not(:empty)) > .line-end::before');
-    // Narrow desktop/tablet (800–1179 px) keeps scroll padding, fine-pointer scrollbar, social Session elevation, and inline edge fade.
+    expect(css).toContain('.second-row:has(.view-line:not(:empty)) > .line-end::before');
+    // Narrow desktop/tablet (800–1179 px) keeps scroll padding, fine-pointer scrollbar, and inline edge fade.
     expect(css).toContain('@media (min-width: 800px) and (min-height: 560px) and (max-width: 1179px)');
     expect(css).toContain('scroll-padding-inline: var(--edge) var(--margin);');
     expect(css).toContain('scrollbar-width: thin;');
     expect(css).toContain('animation-timeline: scroll(self inline);');
     expect(css).toContain('.top-bar:not(.mobile-top-bar):not([data-recording])');
-    expect(css).toContain('.second-row .session-button');
     expect(css).toContain('.second-row .people');
     // Short-tablet Play rules keep macro columns >= 336 px total, wrap all 9 sound categories cleanly without clipping, and compress patch header.
     const playCss = readFileSync(join(import.meta.dirname, '../src/ui/play/play.css'), 'utf8');

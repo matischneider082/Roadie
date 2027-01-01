@@ -78,9 +78,13 @@ fn models(ids: &[(&str, &str)]) -> Lookup<Vec<ModelInfo>> {
 }
 
 /// Every state there is: its name, and the page it belongs to.
-pub const STATES: [(&str, AskPage); 29] = [
+pub const STATES: [(&str, AskPage); 39] = [
     ("new", AskPage::Ask),
     ("roadie", AskPage::Roadie),
+    ("commands", AskPage::Roadie),
+    ("steps", AskPage::Roadie),
+    ("guide", AskPage::Roadie),
+    ("forSound", AskPage::Roadie),
     ("noTrack", AskPage::Ask),
     ("typing", AskPage::Ask),
     ("waiting", AskPage::Ask),
@@ -89,13 +93,16 @@ pub const STATES: [(&str, AskPage); 29] = [
     ("answer", AskPage::Ask),
     ("untried", AskPage::Ask),
     ("long", AskPage::Ask),
+    ("cleared", AskPage::Ask),
     ("offline", AskPage::Ask),
     ("noCredit", AskPage::Ask),
     ("services", AskPage::Services),
     ("inUse", AskPage::Services),
+    ("moreWays", AskPage::Services),
     ("noKey", AskPage::Service),
     ("keySaved", AskPage::Service),
     ("keyWrong", AskPage::Service),
+    ("keyForget", AskPage::Service),
     ("signIn", AskPage::Service),
     ("ollama", AskPage::Service),
     ("ollamaOff", AskPage::Service),
@@ -106,8 +113,11 @@ pub const STATES: [(&str, AskPage); 29] = [
     ("appsOff", AskPage::Apps),
     ("appsOn", AskPage::Apps),
     ("appsHere", AskPage::Apps),
+    ("appsAway", AskPage::Apps),
     ("appsKnock", AskPage::Apps),
     ("appsFailed", AskPage::Apps),
+    ("appsDone", AskPage::Apps),
+    ("appsByHand", AskPage::Apps),
 ];
 
 impl Staged {
@@ -121,9 +131,24 @@ impl Staged {
             ..Self::default()
         };
         match page {
-            AskPage::Roadie => {}
+            AskPage::Roadie => {
+                s.asked = match name {
+                    "commands" => "Commands",
+                    "steps" => "How do I loop?",
+                    "guide" => "The guide",
+                    "forSound" => "warm electric piano in a small club at night",
+                    _ => "",
+                }
+                .into()
+            }
             AskPage::Ask => s.conversation(name),
-            AskPage::Services => (s.ready, s.has_key) = (name == "inUse", name == "inUse"),
+            AskPage::Services => {
+                (s.ready, s.has_key) = (name == "inUse", name == "inUse");
+                s.more_ways = name == "moreWays";
+                if s.more_ways {
+                    s.typed = "A warm electric piano in a small club at night".into();
+                }
+            }
             AskPage::SignIn => {}
             AskPage::Service => s.one_service(name),
             AskPage::Models => s.list(name),
@@ -206,6 +231,9 @@ impl Staged {
                 self.trying = Some((2, 0));
                 self.before = Some("Brick and Velvet with the long name".into());
             }
+            "cleared" => {
+                (self.cleared, self.before) = (true, Some("Dusty Suitcase".into()));
+            }
             "offline" => {
                 self.turns = vec![first_turn()];
                 let service = Service::of(Provider::Claude);
@@ -227,6 +255,7 @@ impl Staged {
         match name {
             "noKey" => (self.ready, self.has_key) = (false, false),
             "keySaved" => self.test = Lookup::Done("Claude answers. The key works.".into()),
+            "keyForget" => self.forgetting = true,
             "keyWrong" => {
                 self.service = Some(Service::of(Provider::Gemini));
                 self.test = Lookup::Failed(problem(
@@ -295,18 +324,27 @@ impl Staged {
     }
 
     fn apps(&mut self, name: &str) {
-        self.allowed = matches!(name, "appsOn" | "appsHere" | "appsFailed");
+        self.allowed = matches!(name, "appsOn" | "appsHere" | "appsAway" | "appsFailed");
+        let ago = |minutes| Duration::from_secs(minutes * MINUTE);
+        let sound = || "Claude changed the sound: Smoky Cellar".to_owned();
         match name {
             "appsHere" => {
-                self.visitors = vec![
-                    ("Claude".into(), Duration::from_secs(25 * MINUTE)),
-                    ("Antigravity".into(), Duration::from_secs(20)),
+                self.here = vec![
+                    ("Claude".into(), Some(ago(25))),
+                    ("Antigravity".into(), Some(Duration::from_secs(20))),
                 ];
-                self.last = Some((
-                    "Claude changed the sound: Smoky Cellar".into(),
-                    Duration::from_secs(3 * MINUTE),
-                ));
+                self.changes = vec![(sound(), ago(3), true)];
             }
+            "appsAway" => {
+                let deleted = "Antigravity deleted My cellar from My sounds";
+                self.here = vec![
+                    ("Claude".into(), Some(ago(25))),
+                    ("Antigravity".into(), None),
+                ];
+                self.changes = vec![(sound(), ago(3), false), (deleted.into(), ago(8), true)];
+            }
+            "appsDone" => self.connected = Some(true),
+            "appsByHand" => self.connected = Some(false),
             "appsFailed" => {
                 self.failed = Some(
                     "AI apps cannot connect: another Roadie is open. Close it, then switch this off and on."

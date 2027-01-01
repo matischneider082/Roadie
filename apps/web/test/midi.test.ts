@@ -152,4 +152,124 @@ describe('the connection', () => {
     expect(inputs.link.state).toBe('denied');
     expect(inputs.link.message).toMatch(/allow MIDI/);
   });
+
+  /** A browser that refuses while its settings say `permission`. */
+  async function refuse(permission: PermissionState, error: DOMException) {
+    const midi = new FakeMidi();
+    fakeBrowser(midi);
+    midi.permission = permission;
+    vi.stubGlobal('navigator', { ...midi.navigator(), requestMIDIAccess: () => Promise.reject(error) });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const links: MidiLink[] = [];
+    const inputs = new MidiInputs({ message: () => {}, lost: () => {}, change: (link) => links.push(link) });
+    await inputs.connect();
+    return { inputs, links };
+  }
+  const notAllowed = new DOMException('no', 'NotAllowedError');
+
+  test('says what to do in the order in which it works, by the finger or the mouse, and asks for no reload', async () => {
+    const byMouse = await refuse('denied', notAllowed);
+    expect(byMouse.inputs.link.message).toMatch(/blocked.*Click the icon left of the address and allow MIDI/);
+    expect(byMouse.inputs.link.message).not.toMatch(/reload/);
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
+    const byFinger = await refuse('denied', notAllowed);
+    expect(byFinger.inputs.link.message).toMatch(/Tap the icon left of the address/);
+  });
+
+  test('does not call a question blocked that was only closed', async () => {
+    const { inputs } = await refuse('prompt', notAllowed);
+    expect(inputs.link).toMatchObject({ state: 'denied', reason: 'unanswered' });
+    expect(inputs.link.message).toMatch(/closed.*Allow/);
+    expect(inputs.link.message).not.toMatch(/blocked|address/);
+  });
+
+  test('does not blame the settings when MIDI itself could not be started', async () => {
+    const { inputs } = await refuse('granted', new DOMException('no', 'InvalidStateError'));
+    expect(inputs.link).toMatchObject({ state: 'denied', reason: 'failed' });
+    expect(inputs.link.message).toMatch(/could not start MIDI/);
+    expect(inputs.link.message).not.toMatch(/blocked|address/);
+  });
+
+  test('shows that it tries, and when it is over, even if nothing came of it', async () => {
+    const { inputs, links } = await refuse('denied', notAllowed);
+    links.length = 0;
+    const again = inputs.connect();
+    expect(links).toMatchObject([{ state: 'denied', trying: true }]);
+    await again;
+    expect(links).toHaveLength(2);
+    expect(inputs.link.trying).toBeUndefined();
+    expect(inputs.link.state).toBe('denied');
+
+    const guitar = new FakeInput('j', 'Jamstik MIDI OUT');
+    guitar.busy = true;
+    const busy = await connect(new FakeMidi(guitar));
+    busy.links.length = 0;
+    await busy.inputs.connect();
+    expect(busy.links.map(({ state, trying }) => [state, trying])).toEqual([['busy', true], ['busy', undefined]]);
+  });
+
+  test('follows the settings of the browser without a reload', async () => {
+    const midi = new FakeMidi(new FakeInput('k', 'Keystation'));
+    fakeBrowser(midi);
+    midi.permission = 'denied';
+    const settings: { state: PermissionState; onchange: (() => void) | null } = { state: 'denied', onchange: null };
+    vi.stubGlobal('navigator', { ...midi.navigator(), permissions: { query: async () => settings } });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const inputs = new MidiInputs({ message: () => {}, lost: () => {}, change: () => {} });
+    await inputs.connectIfAllowed();
+    expect(inputs.link).toMatchObject({ state: 'denied', reason: 'blocked' });
+    const change = async (permission: PermissionState) => {
+      settings.state = midi.permission = permission;
+      settings.onchange?.();
+      await settle(3);
+    };
+    await change('prompt');
+    expect(inputs.link).toMatchObject({ state: 'askPermission' });
+    expect(inputs.link.message).toBeUndefined();
+    await change('granted');
+    expect(inputs.link).toMatchObject({ state: 'connected', name: 'Keystation' });
+    inputs.dispose();
+    expect(settings.onchange).toBeNull();
+  });
+
+  test('has nothing to try while it is connected', async () => {
+    const { inputs, links } = await connect(new FakeMidi(new FakeInput('k', 'Keystation')));
+    links.length = 0;
+    await inputs.connect();
+    expect(links).toEqual([]);
+  });
+});
+
+describe('a browser without MIDI', () => {
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15';
+  const linkOf = (navigator: object) => {
+    vi.stubGlobal('navigator', navigator);
+    return new MidiInputs({ message: () => {}, lost: () => {}, change: () => {} }).link;
+  };
+
+  test.each([
+    ['Safari on an iPhone', { userAgent: `${IPHONE} Version/18.5 Mobile/15E148 Safari/604.1`, maxTouchPoints: 5 }],
+    ['another browser on an iPhone', { userAgent: `${IPHONE} CriOS/137.0.7151.79 Mobile/15E148 Safari/604.1`, maxTouchPoints: 5 }],
+    ['an iPad, which says that it is a Mac', { userAgent: MAC, maxTouchPoints: 5 }],
+  ])('sends nobody to another one from %s', (_, navigator) => {
+    const link = linkOf(navigator);
+    expect(link).toMatchObject({ state: 'unsupported', reason: 'device' });
+    expect(link.message).toMatch(/with your fingers here.*computer or an Android phone.*iPhone and iPad/);
+    expect(link.message).not.toMatch(/Chrome|Edge/);
+  });
+
+  test('names the browsers that have it on a computer', () => {
+    const link = linkOf({ userAgent: MAC, maxTouchPoints: 0 });
+    expect(link).toMatchObject({ state: 'unsupported', reason: 'browser' });
+    expect(link.message).toMatch(/Use Chrome or Edge, or play here/);
+  });
+
+  test('says what is missing on a page that is not secure, where no browser has it', () => {
+    vi.stubGlobal('isSecureContext', false);
+    const link = linkOf({ userAgent: MAC, maxTouchPoints: 0 });
+    expect(link).toMatchObject({ state: 'unsupported', reason: 'page' });
+    expect(link.message).toMatch(/starts with https.*play here/);
+    expect(link.message).not.toMatch(/Chrome|Edge/);
+  });
 });

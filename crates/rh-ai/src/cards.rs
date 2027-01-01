@@ -251,7 +251,7 @@ pub fn build_card(
         },
         PedalCardData {
             slot: PedalSlot::Comp,
-            label: "Leveler".into(),
+            label: "Leveller".into(),
             kind: enum_id(&shape.comp),
             active: shape.squash > 0.01 && !patch.bypass.leveler,
             bypassed: patch.bypass.leveler,

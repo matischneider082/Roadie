@@ -53,7 +53,7 @@ The board has no state of its own. It shows the [`Patch`](../../crates/rh-model/
 | On the board | In the `Patch` |
 |---|---|
 | Instrument | `layers` (first and optional second layer), with macros Tone (`macros[0]`) and Sustain (`macros[5]`), plus `pickup` and `palm_mute` on plucked strings or `gain_db` and `gate` on `Live` |
-| Leveler | `shape.comp` (`Optical`, `Fet`, `Stomp`), `shape.gate` (Input gate, active even when bypassed), and `shape.squash` (Amount) |
+| Leveller | `shape.comp` (`Optical`, `Fet`, `Stomp`), `shape.gate` (Input gate, active even when bypassed), and `shape.squash` (Amount) |
 | Dirt | `dirt.kind` (`DirtKind`), `dirt.amount`, and `dirt.tone` |
 | Amp | `shape.amp` (`AmpKind`), `shape.amp_mod` (`Stock`, `PreampBoost`, `HotRod`), `shape.cab` (`CabKind`, including `Matched` and `Direct`), `shape.mic` (`MicKind`, inactive when `cab` resolves to `Direct`), macro Drive (`macros[1]`) as Gain, and `shape.low`, `shape.mid` (`shape.mid_hz`) and `shape.high` as Bass, Middle and Treble |
 | Motion | `motion` (`MotionKind`), with macro Motion (`macros[2]`) as Amount |
@@ -68,7 +68,7 @@ Switching a unit off sets its flag in `bypass` (`leveler`, `dirt`, `amp`, `motio
 
 ## Play a song
 
-[`rh-practice`](../../crates/rh-practice) builds a transient song from a project snapshot, Standard MIDI File or local recording. Both hosts render a selected range away from the audio thread. The desktop transfers a finished mono buffer through bounded queues and retires it on the UI thread. The browser prepares it in a dedicated worker and uses the output clock for playback and judgement. The judge pairs one attack with one eligible pitch. An optional input uses the tuner's pitch finder and confirms one pitch per pluck. Practice data never enters the saved project format.
+[`rh-practice`](../../crates/rh-practice) builds a transient song from a project snapshot, Standard MIDI File or local recording. Both hosts render a selected range away from the audio thread. The desktop transfers a finished mono buffer through bounded queues and retires it on the UI thread. The browser prepares it in a dedicated worker and uses the output clock for playback and judgement. The judge pairs one attack with one eligible pitch. `Fit` first brings the part within reach of the neck or keys it is played on, and `Judge::resume` says where the music goes on after a pause. Both apps use them. An optional input uses the tuner's pitch finder and confirms one pitch per pluck. Practice data never enters the saved project format.
 
 ## The way of a tap on the screen
 

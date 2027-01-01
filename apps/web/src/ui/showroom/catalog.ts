@@ -1,6 +1,8 @@
 import catalog from '../../../../../crates/rh-dsp/presets/encyclopedia.json';
+import type { Patch } from '../../core/model';
 import { plain } from '../play/findSongs';
 import type { Archetype, RGB } from './guitars';
+import { inBothUnits } from './lengths';
 import type { OrchestraModel } from './orchestra';
 
 // Keep the mesh and playback references separate because several instruments share one sample set.
@@ -56,12 +58,17 @@ export const ENCYCLOPEDIA = catalog as unknown as {
 
 // Share the original arrays so detail views and search always read the same records.
 export const {
-  instruments: INSTRUMENTS,
   amps: AMPS_HISTORY,
   cabs: CABS_HISTORY,
   mics: MICS_HISTORY,
   fx: FX_HISTORY,
 } = ENCYCLOPEDIA;
+
+// Lengths can only be compared in one unit, except for drums, which go by their inches everywhere.
+export const INSTRUMENTS: readonly InstrumentEntry[] = ENCYCLOPEDIA.instruments.map((entry) => {
+  if (entry.family === 'drums') return entry;
+  return { ...entry, specs: Object.fromEntries(Object.entries(entry.specs).map(([name, value]) => [name, inBothUnits(value)])) };
+});
 
 // Resolve an instrument by its individual ID because family and model can both repeat.
 export const instrumentHistoryOf = (id: string) => INSTRUMENTS.find((entry) => entry.id === id);
@@ -81,7 +88,7 @@ export type CatalogHit =
   | (CabEntry & { kind: 'cab' })
   | (MicEntry & { kind: 'mic' })
   | (FxEntry & { kind: 'fx' })
-  | (Pick<InstrumentEntry, 'id' | 'name' | 'tags'> & Partial<InstrumentEntry> & { kind: 'profile' });
+  | (Pick<InstrumentEntry, 'id' | 'name' | 'tags'> & Partial<InstrumentEntry> & { kind: 'profile'; patch?: Patch });
 export type CatalogKind = CatalogHit['kind'];
 export interface SearchQuery {
   kind?: CatalogKind;
@@ -91,8 +98,40 @@ export interface SearchQuery {
   query?: string;
 }
 
+/** What a thing is, in the word a player has for it, and other words they may type for the same. */
+const FAMILY_WORDS: Record<InstrumentFamily, readonly [name: string, others: string]> = {
+  guitar: ['Guitar', 'guitars'],
+  bass: ['Bass', 'basses'],
+  drums: ['Drums', 'drum kit percussion'],
+  keyboard: ['Keys', 'keyboard'],
+  strings: ['Strings', 'string'],
+  trumpet: ['Trumpet', 'trumpets brass'],
+  saxophone: ['Sax', 'saxophone'],
+  flute: ['Flute', 'flutes'],
+};
+const FX_WORDS: Record<FxGroup, readonly [name: string, others: string]> = {
+  dirt: ['Drive pedal', 'dirt distortion effect fx'],
+  comp: ['Compressor', 'leveler limiter pedal effect fx'],
+  echo: ['Echo', 'delay pedal effect fx'],
+  space: ['Reverb', 'space room pedal effect fx'],
+  motion: ['Motion effect', 'modulation pedal fx'],
+};
+function kindWords(hit: CatalogHit): readonly [name: string, others: string] {
+  // The bass on the wall of guitars is still a bass.
+  if (hit.kind === 'instrument') return FAMILY_WORDS[hit.id === 'studioBass' ? 'bass' : hit.family];
+  if (hit.kind === 'fx') return FX_WORDS[hit.group];
+  if (hit.kind === 'amp') return ['Amp', 'amplifier'];
+  if (hit.kind === 'cab') return ['Cabinet', 'cab speaker'];
+  if (hit.kind === 'mic') return ['Microphone', 'mic'];
+  return ['My profile', 'measured'];
+}
+export const kindName = (hit: CatalogHit): string => kindWords(hit)[0];
+
 // Accept the keyboard spelling of a cabinet size as well as the printed multiplication sign.
 const normalize = (text: string) => plain(text.replaceAll('×', 'x'));
+
+/** Whether one of the words begins like this, so that "amp" is an amplifier and not a lamp. */
+const begins = (text: string, word: string): boolean => ` ${text}`.includes(` ${word}`);
 
 // Keep name and tag matches distinct from historical mentions for ranking.
 function indexHit(hit: CatalogHit) {
@@ -101,6 +140,7 @@ function indexHit(hit: CatalogHit) {
   return {
     hit,
     name: normalize(hit.name),
+    is: normalize(kindWords(hit).join(' ')),
     tags: normalize(hit.tags.join(' ')),
     text: normalize([hit.era, hit.maker, hit.history, specs].join(' ')),
   };
@@ -122,8 +162,8 @@ export function searchCatalog(query: SearchQuery, customProfiles: ReadonlyArray<
   const phrase = normalize(typed);
   const words = phrase.split(' ');
   const tag = query.tag?.trim().toLowerCase();
-  const results: { hit: CatalogHit; rank: number }[] = [];
-  for (const { hit, name, tags, text } of builtIn.concat(customProfiles.map(indexHit))) {
+  const results: { hit: CatalogHit; rank: number; sum: number }[] = [];
+  for (const { hit, name, is, tags, text } of builtIn.concat(customProfiles.map(indexHit))) {
     if (query.kind && hit.kind !== query.kind) continue;
     if (query.family && (!('family' in hit) || hit.family !== query.family)) continue;
     if (query.id && hit.id !== query.id) continue;
@@ -131,12 +171,16 @@ export function searchCatalog(query: SearchQuery, customProfiles: ReadonlyArray<
 
     // Prefer a complete ID or a leading phrase to a match scattered across multiple fields.
     let rank = hit.id.toLowerCase() === typed ? 5 : name.startsWith(phrase) ? 4 : 3;
+    let sum = 0;
     if (rank === 3) {
       for (const word of words) {
-        rank = Math.min(rank, name.includes(word) ? 3 : tags.includes(word) ? 2 : text.includes(word) ? 1 : 0);
+        const found = begins(name, word) ? 3 : begins(is, word) ? 2.5 : name.includes(word) ? 2.2 : tags.includes(word) ? 2 : text.includes(word) ? 1 : 0;
+        rank = Math.min(rank, found);
+        sum += found;
       }
     }
-    if (rank) results.push({ hit, rank });
+    if (rank) results.push({ hit, rank, sum });
   }
-  return results.sort((a, b) => b.rank - a.rank).map(({ hit }) => hit);
+  // Among equals the other words decide: of all that mention valves, "valve amp" means the amps.
+  return results.sort((a, b) => b.rank - a.rank || b.sum - a.sum).map(({ hit }) => hit);
 }

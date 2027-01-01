@@ -1,25 +1,37 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { DesignerState, Turn } from '../../core/ai';
-import { useAi, useStudio, useView } from '../../core/react';
-import { Button } from '../controls';
+import { useStudio, useView } from '../../core/react';
+import { Button, Icon, Row } from '../controls';
 import { askFocus } from '../frame/state';
-import { GearCard } from './GearCard';
+import { arrowsScroll, startTyping } from './focus';
 import { Idea } from './Idea';
-import { askedBefore, askPage, ideaCount, wishDraft } from './state';
-import { EXAMPLES, helpFor, phaseLine, STARTERS, waitedFor } from './words';
+import { askedBefore, askPage, ideaCount, keepWish, shortcut, wishDraft, type AskPage as PageName } from './state';
+import { useAiState } from './useAiState';
+import { WishField } from './WishField';
+import { EXAMPLES, helpFor, phaseLine, STARTERS, waitedFor, whoAnswers, type Help } from './words';
+
+type Ask = (wish: string, ideas?: number) => void;
+
+/** From a button in the conversation, so that the arrow there leads straight back to it. */
+const goTo = (page: PageName) => {
+  shortcut.set(page);
+  askPage.set(page);
+};
 
 /** The conversation, the way back, and the field for the next wish. */
 export function AskPage({ designer }: { designer: DesignerState }) {
   const studio = useStudio();
-  const { before } = useAi();
-  const { phase, problem, turns } = designer;
+  const { cleared } = useAiState();
+  const { phase, problem, ready, turns } = designer;
   const busy = phase !== 'idle';
   const hasTrack = useView((view) => view.armed !== null);
   const talk = useRef<HTMLDivElement>(null);
   const newest = useRef<HTMLDivElement>(null);
-  useEffect(() => askedBefore.set('yes'), []);
+  useEffect(() => {
+    if (ready) askedBefore.set('yes');
+  }, [ready]);
 
-  const ask = (wish: string, ideas = Number(ideaCount.get())) => {
+  const ask: Ask = (wish, ideas = Number(ideaCount.get())) => {
     if (wish.trim()) void studio.ai.ask(wish, ideas);
   };
 
@@ -31,64 +43,143 @@ export function AskPage({ designer }: { designer: DesignerState }) {
 
   const current = turns.length - 1;
   const isEmpty = turns.length === 0 && !busy && !problem;
+  const canAsk = ready && !busy && hasTrack;
+  /** It gets the keys when what had them is gone. */
+  const block = { ref: newest, className: 'ask-answer', tabIndex: -1, 'data-newest': true };
   return (
     <>
-      <div ref={talk} className="ask-talk scrolls">
-        {isEmpty && <Welcome canAsk={hasTrack} onAsk={ask} />}
+      <div ref={talk} className="ask-talk scrolls" role="group" aria-label="Your conversation" tabIndex={0} onKeyDown={arrowsScroll}>
+        {isEmpty && (
+          <Welcome designer={designer} canAsk={canAsk} onAsk={ask}>
+            {cleared && (
+              <div className="ask-cleared">
+                <p role="status">Conversation cleared.</p>
+                <Button icon="undo" onClick={() => studio.ai.bringBack()}>
+                  Bring it back
+                </Button>
+              </div>
+            )}
+          </Welcome>
+        )}
         {turns.map((turn, i) =>
           i < current || busy || problem ? (
             <EarlierTurn key={i} turn={turn} index={i} />
           ) : (
-            <div key={i} ref={newest} className="ask-answer">
-              <Answer turn={turn} index={i} designer={designer} />
+            <div key={i} {...block}>
+              <Answer turn={turn} index={i} />
+              {ready && (
+                <>
+                  <h3>Go on from here</h3>
+                  <QuickWishes canAsk={canAsk} onAsk={ask} />
+                  <Who designer={designer} />
+                  <Button edge="start" onClick={() => studio.ai.startOver()}>
+                    Start over
+                  </Button>
+                </>
+              )}
             </div>
           ),
         )}
         {busy && (
-          <div ref={newest}>
+          <div key="busy" {...block}>
             <Waiting designer={designer} />
           </div>
         )}
         {problem && !busy && (
-          <div ref={newest}>
+          <div key="problem" {...block}>
             <Trouble designer={designer} onAsk={ask} />
           </div>
         )}
       </div>
-      {!isEmpty && !busy && (
-        <div className="ask-ways">
-          {before && (
-            <Button icon="undo" edge="start" className="ask-back" onClick={() => studio.ai.back()}>
-              Back to {before}
-            </Button>
-          )}
-          {turns.length > 0 && (
-            <Button className="ask-over" onClick={() => studio.ai.startOver()}>
-              Start over
-            </Button>
-          )}
-        </div>
-      )}
-      <Composer canAsk={!busy && hasTrack} onAsk={ask}>
+      <div className="composer">
+        {!busy && <WaysBack />}
         {!hasTrack && <p className="hint">Add a track first, so there is something to put the sound on.</p>}
-      </Composer>
+        {ready ? (
+          <WishField
+            draft={wishDraft}
+            most={600}
+            label="Your wish"
+            placeholder="Say what you want to hear"
+            verb="Ask"
+            isTall
+            isWaiting={!canAsk}
+            onSend={ask}
+            rest={talk}
+          />
+        ) : (
+          <div className="ask-nobody">
+            <p className="hint">To wish for more, choose who should answer first.</p>
+            <Button variant="answer" onClick={() => askPage.set('services')}>
+              Who should answer?
+            </Button>
+          </div>
+        )}
+      </div>
     </>
   );
 }
 
-function Welcome({ canAsk, onAsk }: { canAsk: boolean; onAsk: (wish: string) => void }) {
+function Welcome({ designer, canAsk, onAsk, children }: { designer: DesignerState; canAsk: boolean; onAsk: Ask; children: ReactNode }) {
   return (
     <div className="ask-welcome">
+      {children}
       <p>
         Describe a sound in your own words. It goes straight onto the track you are playing, and the one you have now
         stays one tap away.
       </p>
+      <Who designer={designer} />
       <h3>For example</h3>
       {EXAMPLES.map((wish) => (
         <button key={wish} type="button" disabled={!canAsk} onClick={() => onAsk(wish)}>
           {wish}
         </button>
       ))}
+      <h3>Or change the sound you have</h3>
+      <QuickWishes canAsk={canAsk} onAsk={onAsk} />
+    </div>
+  );
+}
+
+function QuickWishes({ canAsk, onAsk }: { canAsk: boolean; onAsk: Ask }) {
+  return (
+    <div className="starters" role="group" aria-label="Quick wishes">
+      {STARTERS.map((starter) => (
+        <button key={starter} type="button" disabled={!canAsk} onClick={() => onAsk(starter)}>
+          {starter}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Who gets the wish, and what else, said where it is typed. Leads to all who can answer. */
+function Who({ designer }: { designer: DesignerState }) {
+  const { name, gets } = whoAnswers(designer);
+  return (
+    <Row className="ask-who" detail={gets} end={<Icon name="right" size={18} />} onClick={() => askPage.set('services')}>
+      {name} answers
+    </Row>
+  );
+}
+
+/** To the sound from before the last wish, and to the one from before all of them. */
+function WaysBack() {
+  const { ai } = useStudio();
+  const { before, first } = useAiState();
+  if (!before && !first) return null;
+  return (
+    <div className="ask-ways">
+      <Button icon="undo" edge="start" onClick={() => (before ? ai.back() : ai.backToFirst())}>
+        Back to {before ?? first}
+      </Button>
+      {before && first && (
+        <>
+          <span className="hint">or</span>
+          <Button aria-label={`Back to ${first}`} onClick={() => ai.backToFirst()}>
+            {first}
+          </Button>
+        </>
+      )}
     </div>
   );
 }
@@ -96,7 +187,7 @@ function Welcome({ canAsk, onAsk }: { canAsk: boolean; onAsk: (wish: string) => 
 /** What was asked and what came of it, small. The sounds can still be tried. */
 function EarlierTurn({ turn, index }: { turn: Turn; index: number }) {
   const studio = useStudio();
-  const { trying } = useAi();
+  const { trying } = useAiState();
   return (
     <div className="ask-earlier">
       <p className="ask-wish">{turn.wish}</p>
@@ -114,13 +205,9 @@ function EarlierTurn({ turn, index }: { turn: Turn; index: number }) {
   );
 }
 
-function Answer({ turn, index, designer }: { turn: Turn; index: number; designer: DesignerState }) {
-  const { trying } = useAi();
+function Answer({ turn, index }: { turn: Turn; index: number }) {
+  const { trying } = useAiState();
   const several = turn.reply.sounds.length > 1;
-  const shown =
-    trying && trying.turn === index
-      ? (turn.reply.sounds[trying.idea] ?? turn.reply.sounds[0])
-      : turn.reply.sounds[0];
   return (
     <>
       <p className="ask-wish">{turn.wish}</p>
@@ -132,7 +219,6 @@ function Answer({ turn, index, designer }: { turn: Turn; index: number; designer
           <Idea key={sound.id} sound={sound} turn={index} idea={i} current={trying?.turn === index && trying.idea === i} />
         ))}
       </div>
-      {shown && <GearCard sound={shown} cards={designer.cards} deltas={designer.lastDeltas} />}
       {!trying && <p className="hint">{several ? 'Tap one to put it on your track.' : 'Tap it to put it on your track.'}</p>}
     </>
   );
@@ -150,35 +236,37 @@ function Waiting({ designer }: { designer: DesignerState }) {
     <div className="ask-waiting">
       <p className="ask-wish">{designer.wish}</p>
       <p className="ask-phase">
-        <span role="status">
-          {designer.aguiStep ? `AG-UI: ${designer.aguiStep.replace(/_/g, ' ')}` : phaseLine(designer.phase, designer.provider)}
-        </span>
+        <span role="status">{phaseLine(designer.phase, whoAnswers(designer), designer.aguiStep)}</span>
         <span className="ask-waited">{waitedFor(waited)}</span>
       </p>
       <div className="ask-progress" role="progressbar" aria-label="Waiting for the answer" />
       <p className="hint">{waited > 20_000 ? 'This can take a minute or two. ' : ''}Your sound stays as it is until then.</p>
-      <Button variant="second" onClick={() => studio.ai.cancel()}>
+      <Button
+        variant="second"
+        onClick={() => {
+          keepWish(designer);
+          studio.ai.cancel();
+          startTyping();
+        }}
+      >
         Cancel
       </Button>
     </div>
   );
 }
 
-function Trouble({ designer, onAsk }: { designer: DesignerState; onAsk: (wish: string, ideas?: number) => void }) {
+function Trouble({ designer, onAsk }: { designer: DesignerState; onAsk: Ask }) {
   const [details, setDetails] = useState(false);
   const problem = designer.problem!;
   const { wish } = designer;
-  const help = helpFor(problem, Number(ideaCount.get()));
+  const isPaired = Boolean(designer.subscription || designer.keychainApi);
+  const help = helpFor(problem, Number(ideaCount.get()), isPaired);
   const more = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (details) more.current!.scrollIntoView({ block: 'nearest' });
   }, [details]);
-  /** So that it waits in the field when the player comes back. */
-  const keepWish = () => {
-    if (!wishDraft.get()) wishDraft.set(wish);
-  };
-  const act = () => {
-    switch (help.does) {
+  const act = ({ does }: Pick<Help, 'does'>) => {
+    switch (does) {
       case 'again':
         return onAsk(wish);
       case 'one':
@@ -189,10 +277,11 @@ function Trouble({ designer, onAsk }: { designer: DesignerState; onAsk: (wish: s
         return askFocus.set(true);
       case 'service':
       case 'models':
-        keepWish();
-        return askPage.set(help.does);
+      case 'signin':
+        keepWish(designer);
+        return goTo(does);
       case 'link':
-        keepWish();
+        keepWish(designer);
         window.open(problem.link, '_blank', 'noopener,noreferrer');
     }
   };
@@ -203,8 +292,17 @@ function Trouble({ designer, onAsk }: { designer: DesignerState; onAsk: (wish: s
         {problem.say}
       </p>
       <div className="ask-row">
-        <Button variant="answer" onClick={act}>
+        <Button variant="answer" onClick={() => act(help)}>
           {help.label}
+        </Button>
+        {help.does === 'signin' && <Button onClick={() => act({ does: 'again' })}>Try again</Button>}
+        <Button
+          onClick={() => {
+            keepWish(designer);
+            askPage.set('services');
+          }}
+        >
+          Ask another service
         </Button>
         {problem.detail && (
           <Button aria-expanded={details} onClick={() => setDetails(!details)}>
@@ -217,61 +315,6 @@ function Trouble({ designer, onAsk }: { designer: DesignerState; onAsk: (wish: s
           {problem.detail}
         </p>
       )}
-    </div>
-  );
-}
-
-/** Enter sends. A plain field, so that Windows can write down what is said. */
-function Composer({ canAsk, onAsk, children }: { canAsk: boolean; onAsk: (wish: string) => void; children?: ReactNode }) {
-  const wish = wishDraft.use();
-  const wanted = askFocus.use();
-  const field = useRef<HTMLTextAreaElement>(null);
-  const canSend = canAsk && wish.trim() !== '';
-  useEffect(() => {
-    if (!wanted) return;
-    askFocus.set(false);
-    field.current!.focus();
-    field.current!.select();
-  }, [wanted]);
-
-  const send = () => {
-    if (!canSend) return;
-    onAsk(wish);
-    wishDraft.set('');
-    // The touch keyboard goes away, and Space plays again.
-    field.current!.blur();
-  };
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    send();
-  };
-  return (
-    <div className="composer">
-      {children}
-      <div className="starters" role="group" aria-label="Quick wishes">
-        {STARTERS.map((starter) => (
-          <button key={starter} type="button" disabled={!canAsk} onClick={() => onAsk(starter)}>
-            {starter}
-          </button>
-        ))}
-      </div>
-      <div className="wish">
-        <textarea
-          ref={field}
-          className="text-field"
-          value={wish}
-          maxLength={600}
-          aria-label="Your wish"
-          placeholder="Say what you want to hear"
-          enterKeyHint="send"
-          onChange={(event) => wishDraft.set(event.currentTarget.value)}
-          onKeyDown={onKeyDown}
-        />
-        <Button variant="answer" disabled={!canSend} onClick={send}>
-          Ask
-        </Button>
-      </div>
     </div>
   );
 }

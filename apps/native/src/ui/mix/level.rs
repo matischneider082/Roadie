@@ -1,10 +1,11 @@
 //! Loudness in decibels, and meters that move like meters.
 
+use eframe::egui::{Id, Ui};
 use rh_model::{fader_gain, EngineStatus, TrackId};
 use std::collections::HashMap;
 
 /// Marks beside a fader.
-pub const MARKS: [f32; 5] = [0.0, -6.0, -12.0, -24.0, -48.0];
+pub const MARKS: [f32; 6] = [6.0, 0.0, -6.0, -12.0, -24.0, -48.0];
 /// The quietest thing worth drawing.
 const FLOOR: f32 = -60.0;
 /// The top of the scale; the fader's top is +6 dB as well.
@@ -95,6 +96,31 @@ impl Meter {
     pub fn moving(&self) -> bool {
         self.peak > 0.0
     }
+}
+
+pub const TOO_LOUD: &str = "Too loud";
+pub const ABOUT_TOO_LOUD: &str =
+    "The loudest moments are held back. Turn Main down, or some of the tracks.";
+
+/// Whether the whole song is too loud, or was just now; `peaks` are the newest ones of it. Nothing louder than a certain
+/// peak leaves the engine: it presses the loudest moments down to that, which can be heard, and nobody would look for
+/// the reason at a meter.
+pub fn too_loud(ui: &Ui, peaks: [f32; 2]) -> bool {
+    /// What was held back has this peak.
+    const HELD_BACK: f32 = 0.96;
+    /// Long enough to be read between two strokes of a drum.
+    const STAYS: f64 = 3.0;
+    let now = ui.input(|i| i.time);
+    let id = Id::unique("too loud until");
+    if peaks.into_iter().any(|peak| peak >= HELD_BACK) {
+        ui.ctx().data_mut(|d| d.insert_temp(id, now + STAYS));
+    }
+    let until: Option<f64> = ui.ctx().data(|d| d.get_temp(id));
+    let left = until.map_or(0.0, |until| until - now);
+    if left > 0.0 {
+        ui.ctx().request_repaint_after_secs(left as f32 + 0.01);
+    }
+    left > 0.0
 }
 
 /// The meters of all tracks and the master.

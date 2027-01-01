@@ -1,6 +1,8 @@
 /** What arrives over the network is not believed until it was looked at. Also the way in and wishes. */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { keepTicket, takeEntry, type PageAddress } from '../src/core/jam/address';
+import { forgetInvitation, keepInvitation, keepTicket, putLinkBack, takeEntry, type PageAddress } from '../src/core/jam/address';
 import { applyEdits } from '../src/core/jam/copy';
 import { readCommands, readHostMsg, songCheck, type Edit, type PlayedNote, type Song } from '../src/core/jam/messages';
 import { essential, guestCommands, NoteSender, performed, SilentInstrument, Strokes } from '../src/core/jam/playing';
@@ -37,8 +39,10 @@ describe('the way in', () => {
     return { address, items };
   };
   const secret = 'ab'.repeat(16);
+  // What a page knows ends with it.
+  afterEach(forgetInvitation);
 
-  test('the secret is taken out of the address and kept nowhere', () => {
+  test('the secret is taken out of the address and stored nowhere', () => {
     const { address, items } = page(`#join=${secret}`);
     expect(takeEntry(address)).toEqual({ secret });
     expect(address.history.replaceState).toHaveBeenCalledWith(7, '', '/?x=1');
@@ -49,10 +53,9 @@ describe('the way in', () => {
     expect(takeEntry(page('#join=abc&from=Sam').address)).toEqual({ secret: null, from: 'Sam' });
   });
   test('a controller link sets controller mode while still stripping the secret from history', () => {
-    const { address, items } = page(`#join=${secret}&from=Sam&mode=controller`);
+    const { address } = page(`#join=${secret}&from=Sam&mode=controller`);
     expect(takeEntry(address)).toEqual({ secret, from: 'Sam', controller: true });
     expect(address.history.replaceState).toHaveBeenCalledWith(7, '', '/?x=1');
-    expect(items.size).toBe(0);
     // Any other mode value is ignored.
     expect(takeEntry(page(`#join=${secret}&mode=player`).address)).toEqual({ secret });
   });
@@ -80,6 +83,75 @@ describe('the way in', () => {
     const ctrl = page('');
     keepTicket('t2', 'iPad', 'Sam', ctrl.address, true);
     expect(takeEntry(ctrl.address)).toEqual({ ticket: 't2', name: 'iPad', host: 'Sam', controller: true });
+  });
+
+  describe('when the page loads itself anew', () => {
+    /** The address that the next page is loaded with, and what this tab has for it. */
+    const next = ({ address, items }: ReturnType<typeof page>) => {
+      putLinkBack(address);
+      const to = vi.mocked(address.history.replaceState).mock.lastCall?.[2] as string | undefined;
+      forgetInvitation();
+      return { to, ...page(to?.includes('#') ? to.slice(to.indexOf('#')) : '', Object.fromEntries(items)) };
+    };
+
+    test('the link stands in the address for that moment, as when it was opened', () => {
+      const first = page(`#join=${secret}&from=Sam%20P%C3%A9rez&mode=controller`);
+      const entry = takeEntry(first.address);
+      const second = next(first);
+      expect(second.to).toBe(`/?x=1#join=${secret}&from=Sam+P%C3%A9rez&mode=controller`);
+      expect(takeEntry(second.address)).toEqual(entry);
+      expect(second.address.history.replaceState).toHaveBeenCalledWith(7, '', '/?x=1');
+    });
+    test('what was typed goes with it, once, and the secret is stored nowhere on the way', () => {
+      const first = page(`#join=${secret}`);
+      takeEntry(first.address);
+      keepInvitation({ secret, from: 'Sam', name: 'Ana', controller: true, asked: 5 });
+      const second = next(first);
+      expect([...first.items.values()].join()).not.toContain(secret);
+      expect(takeEntry(second.address)).toEqual({ secret, from: 'Sam', name: 'Ana', controller: true, asked: 5 });
+      expect(second.items.size).toBe(0);
+      forgetInvitation();
+      // The same link, opened by somebody, begins at the beginning.
+      expect(takeEntry(page(`#join=${secret}`, Object.fromEntries(second.items)).address)).toEqual({ secret });
+    });
+    test('nothing is put back once it is not needed any more, or without a link', () => {
+      const first = page(`#join=${secret}`);
+      takeEntry(first.address);
+      forgetInvitation();
+      expect(next(first).to).toBe('/?x=1');
+      for (const hash of ['', '#join=abc']) {
+        const { address, items } = page(hash);
+        takeEntry(address);
+        vi.mocked(address.history.replaceState).mockClear();
+        putLinkBack(address);
+        expect(address.history.replaceState).not.toHaveBeenCalled();
+        expect(items.size).toBe(0);
+      }
+    });
+    test('what somebody else has written there is not believed', () => {
+      for (const broken of ['{', '3', 'null', '{"name":{},"asked":"now"}', `{"secret":"${secret}"}`]) {
+        const { address, items } = page(`#join=${secret}`, { 'roadie.jam-draft': broken });
+        expect(takeEntry(address)).toEqual({ secret });
+        expect(items.size).toBe(0);
+        expect(takeEntry(page('', { 'roadie.jam-draft': broken }).address)).toBeNull();
+      }
+    });
+    test('the app does it in one place only, where the link is put back', () => {
+      const src = join(import.meta.dirname, '../src');
+      const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((file) => /\.tsx?$/.test(file));
+      const found = files.filter((file) => readFileSync(join(src, file), 'utf8').includes('location.reload('));
+      // main.tsx may do so before it has looked at the address.
+      expect(found.map((file) => file.replaceAll('\\', '/')).sort()).toEqual(['core/reload.ts', 'main.tsx']);
+    });
+    test('a browser without room for it still opens the link', () => {
+      const first = page(`#join=${secret}`);
+      first.address.sessionStorage.setItem = () => {
+        throw new DOMException('full', 'QuotaExceededError');
+      };
+      takeEntry(first.address);
+      keepInvitation({ secret, name: 'Ana' });
+      expect(takeEntry(next(first).address)).toEqual({ secret });
+    });
   });
 });
 

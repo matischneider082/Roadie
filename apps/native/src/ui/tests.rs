@@ -31,6 +31,8 @@ pub struct Stage {
     pub down: Vec<u64>,
     pub screen: Vec2,
     pub folder: PathBuf,
+    /// The keys of [`Stage::heard`], as the engine counts them.
+    heard: [u32; 4],
 }
 
 impl Stage {
@@ -59,6 +61,7 @@ impl Stage {
             down: vec![],
             screen: SCREEN,
             folder,
+            heard: [0; 4],
         };
         stage.rest(3);
         stage
@@ -106,6 +109,9 @@ impl Stage {
                 .render(&mut self.rig, &mut [0.0; 128], &mut [0.0; 128]);
         }
         studio.tick();
+        for (heard, now) in self.heard.iter_mut().zip(studio.status().keys) {
+            *heard |= now;
+        }
         self.time += 1.0 / 60.0;
         let input = RawInput {
             events,
@@ -265,15 +271,24 @@ impl Stage {
     }
 
     pub fn sounding(&mut self) -> Vec<u8> {
-        let keys = self.studio().status().keys;
-        (0..128u8)
-            .filter(|k| keys[*k as usize / 32] >> (k % 32) & 1 == 1)
-            .collect()
+        keys(self.studio().status().keys)
+    }
+
+    /// What sounded in any frame since this was last asked. A note of a lesson rings for a third of a
+    /// second by the clock, and on a busy computer that is over before the frames of a tap are.
+    pub fn heard(&mut self) -> Vec<u8> {
+        keys(std::mem::take(&mut self.heard))
     }
 
     pub fn preset(&mut self) -> String {
         self.studio().view().project.tracks[0].patch.id.clone()
     }
+}
+
+fn keys(bits: [u32; 4]) -> Vec<u8> {
+    (0..128u8)
+        .filter(|k| bits[*k as usize / 32] >> (k % 32) & 1 == 1)
+        .collect()
 }
 
 impl Drop for Stage {
@@ -1611,7 +1626,7 @@ fn the_pedalboard_takes_the_place_of_tiles_and_sliders() {
         assert!(!s.has("Organ") && !s.has("Drive"), "{:?}", s.controls);
         assert_eq!(s.find(Role::Button, "Next sound"), name, "the name stays");
         assert_eq!(s.find(Role::Button, "Roadie"), ask);
-        for unit in ["Leveler", "Amp", "Echo", "Space"] {
+        for unit in ["Leveller", "Amp", "Echo", "Space"] {
             let foot = s.find(Role::Switch, unit);
             assert!(foot.height() >= 64.0, "{unit}: {foot:?}");
             assert!(foot.right() <= screen.x, "{unit}: {foot:?}");
@@ -1707,13 +1722,13 @@ fn a_tap_on_the_name_of_a_knob_leads_back() {
     let mut s = Stage::new("knob reset");
     s.tap(Role::RadioButton, "Pedalboard");
     let usual = sound(&mut s);
-    assert!(!s.has("Reset Leveler amount"));
-    let end = pull(&mut s, 1, "Leveler amount", 60.0);
+    assert!(!s.has("Reset Leveller amount"));
+    let end = pull(&mut s, 1, "Leveller amount", 60.0);
     s.lift(1, end);
     s.rest(3);
     assert!(sound(&mut s).shape.squash > usual.shape.squash + 0.2);
     // A drag that begins on the name turns the knob and does not send it back.
-    let foot = s.find(Role::Button, "Reset Leveler amount").center();
+    let foot = s.find(Role::Button, "Reset Leveller amount").center();
     let moved = sound(&mut s).shape.squash;
     s.press(1, foot);
     (1..=6).for_each(|i| s.drag(1, foot + vec2(0.0, 5.0 * i as f32)));
@@ -1721,7 +1736,7 @@ fn a_tap_on_the_name_of_a_knob_leads_back() {
     s.rest(3);
     let less = sound(&mut s).shape.squash;
     assert!(less < moved && less > usual.shape.squash, "{less}");
-    s.tap(Role::Button, "Reset Leveler amount");
+    s.tap(Role::Button, "Reset Leveller amount");
     assert_eq!(sound(&mut s).shape, usual.shape);
     s.tap(Role::Button, "Undo");
     assert_eq!(sound(&mut s).shape.squash, less, "a step of its own");
@@ -1808,7 +1823,7 @@ fn learned_footswitches_work_everywhere_and_say_what_they_did() {
     s.ui.guitar.tab = guitar::Tab::HandsFree;
     s.rest(3);
     // The list is longer than the screen, so it is only looked for and not tapped.
-    assert!(s.has("Learn: Echo on or off") && s.has("Learn: Leveler on or off"));
+    assert!(s.has("Learn: Echo on or off") && s.has("Learn: Leveller on or off"));
     let command = Some(RemoteCommand::Stomp5);
     s.studio().dispatch(Action::Learn { command });
     s.rig.engine.midi(&[0xB0, 80, 127]);
@@ -1833,19 +1848,19 @@ fn the_board_stays_open_beside_a_panel_when_there_is_room() {
     let mut s = Stage::new("board and panel");
     s.tap(Role::RadioButton, "Pedalboard");
     s.tap(Role::Button, "Roadie");
-    assert!(s.has("Leveler amount") && s.has("Sound design"));
+    assert!(s.has("Leveller amount") && s.has("Sound design"));
     let panel = s.screen.x - ai::width(s.screen.x);
     let last = s.find(Role::Switch, "Space");
     assert!(last.right() <= panel, "{last:?}");
     s.screen = vec2(1180.0, 720.0);
     s.rest(3);
     assert!(
-        !s.has("Leveler amount") && s.has("Drive"),
+        !s.has("Leveller amount") && s.has("Drive"),
         "too narrow for it"
     );
     s.screen = SCREEN;
     s.rest(3);
-    assert!(s.has("Leveler amount"), "and it comes back");
+    assert!(s.has("Leveller amount"), "and it comes back");
 }
 
 // ---------------------------------------------------------------- which song?
@@ -2452,7 +2467,7 @@ fn learn_turns_the_same_notes_and_hit_boxes_with_the_neck() {
                 let octave = s.find(Role::Button, "String 6, fret 12, E");
                 assert!(low.right() < high.left() && octave.top() > low.bottom());
                 s.tap_at(octave.center());
-                assert_eq!(s.sounding(), [52]);
+                assert_eq!(s.heard(), [52]);
             }
             s.tap(Role::RadioButton, "Horizontal");
             assert_eq!(notes(&s), before);
@@ -2493,7 +2508,7 @@ fn learn_keyboard_plays_the_focused_fret_with_a_panel_open() {
     let high = s.find(Role::Button, "String 1, fret 0, E");
     assert!(low.right() < high.left());
     activate(&mut s, Role::Button, "String 6, fret 0, E");
-    assert_eq!(s.sounding(), [40]);
+    assert_eq!(s.heard(), [40]);
 }
 
 #[test]

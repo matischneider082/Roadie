@@ -1,6 +1,7 @@
 //! Names below each other, and what scrolls.
 
 use super::{
+    focus::following,
     icons::square,
     line, line_width,
     paint::{fade_ends, focus_ring, lamp, touched},
@@ -77,7 +78,7 @@ pub fn scrolling(
         .auto_shrink(false)
         .show(&mut inner, |ui| {
             let (_, area) = ui.allocate_space(vec2(rect.width(), height));
-            add(ui, area);
+            following(ui, |ui| add(ui, area));
         });
     let above = out.state.clamped_offset().y;
     let below = out.content_size.y - above - out.inner_rect.height();

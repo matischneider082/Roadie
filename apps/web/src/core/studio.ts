@@ -533,13 +533,16 @@ export class Studio {
     download(this.#file('roadie.json'), json, 'application/json');
     this.#library.savedAsFile();
   }
-  /** A file that is not a song leaves the open one alone and says so in `view.notice`. */
-  async openFile(file: File): Promise<boolean> {
+  /**
+   * A file that is not a song leaves the open one alone and says so in `view.notice`. `isKept` is false when the player
+   * does not have this file, for example when it came through a link that works once.
+   */
+  async openFile(file: File, isKept = true): Promise<boolean> {
     if (file.size > LARGEST_FILE) {
       this.#notify(TOO_LARGE);
       return false;
     }
-    return this.#replace(async () => ({ action: { type: 'loadProject', json: await file.text() }, isFile: true }));
+    return this.#replace(async () => ({ action: { type: 'loadProject', json: await file.text() }, isFile: isKept }));
   }
   /** Own sounds as a file to give to someone else; all of them unless some are named. */
   shareSounds(ids: readonly string[] = []): void {

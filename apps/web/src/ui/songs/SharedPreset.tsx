@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStudio } from '../../core/react';
 import { PRESET_FRAGMENT, readPresetLink } from '../../core/presetShare';
-import { Button } from '../controls';
+import { Button, dropFragment } from '../controls';
 
 /** Never import a preset simply because its link was opened. */
 export function SharedPreset() {
@@ -18,7 +18,7 @@ export function SharedPreset() {
   // Clear only this sound, leaving a later navigation intact.
   const dismiss = () => {
     if (location.hash !== hash) return;
-    history.replaceState(history.state, '', location.pathname + location.search);
+    dropFragment();
     setHash('');
   };
   try {
@@ -28,8 +28,8 @@ export function SharedPreset() {
       <h3>Shared sound</h3>
       <p>Import <b>{preset.name}</b> into My sounds? This link contains settings only, not a recording or song. Only import sounds you trust.</p>
       <div className="practice-row">
+        <Button variant="second" onClick={dismiss}>Dismiss</Button>
         <Button variant="answer" onClick={() => { if (location.hash !== hash) return; studio.dispatch({ type: 'importSounds', json: preset.json }); dismiss(); }}>Import sound</Button>
-        <Button onClick={dismiss}>Dismiss</Button>
       </div>
     </section>;
   } catch {

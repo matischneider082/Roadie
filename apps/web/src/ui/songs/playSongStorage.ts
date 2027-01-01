@@ -31,8 +31,37 @@ export function defaultCorrections(song: PracticeSong): Corrections {
 }
 
 export function loadCorrections(song: PracticeSong): Corrections {
-  const saved = readLocal<Corrections>('chart', song.id);
-  if (!song.estimated || !saved || typeof saved !== 'object') return defaultCorrections(song);
+  return readCorrections(song, 'chart') ?? defaultCorrections(song);
+}
+
+/** Making a correction, or bringing the dropped ones back, settles it: nothing else comes back over it. */
+export function saveCorrections(song: PracticeSong, edits: Corrections): void {
+  writeLocal('chart', song.id, edits);
+  writeLocal('dropped', song.id, null);
+}
+
+/** Correcting a chart is slow handwork, so what is dropped can be brought back. */
+export function dropCorrections(song: PracticeSong, edits: Corrections): void {
+  writeLocal('dropped', song.id, edits);
+  writeLocal('chart', song.id, null);
+}
+
+export function dropped(song: PracticeSong): Corrections | undefined {
+  return readCorrections(song, 'dropped');
+}
+
+/** How much differs from what was read out of the recording: each note, the tempo and the first beat. */
+export function corrected(song: PracticeSong, { bpm, offset, notes }: Corrections): number {
+  const changed = Object.entries(notes).filter(([index, { time, key, removed }]) => {
+    const note = song.parts[0]?.notes[Number(index)];
+    return note && (removed || (time ?? note.time) !== note.time || (key ?? note.keys[0]) !== note.keys[0]);
+  });
+  return changed.length + Number(bpm !== song.bpm) + Number(offset !== song.offset);
+}
+
+function readCorrections(song: PracticeSong, section: 'chart' | 'dropped'): Corrections | undefined {
+  const saved = readLocal<Corrections>(section, song.id);
+  if (!song.estimated || !saved || typeof saved !== 'object') return undefined;
   const defaults = defaultCorrections(song);
   const notes: Record<number, NoteEdit> = {};
   for (const [index, edit] of Object.entries(saved.notes ?? {}).slice(0, 4096)) {
@@ -73,6 +102,46 @@ export function applyCorrections(song: PracticeSong, edit: Corrections): Practic
   };
 }
 
+export const SPEEDS = Array.from({ length: 13 }, (_, index) => 50 + index * 5);
+const WAYS = ['instrument', 'typing', 'mic'] as const;
+/** What one plays with. */
+export type Way = typeof WAYS[number];
+
+export interface Played {
+  settings: PracticeSettings;
+  repeat: boolean;
+}
+
+/** How this song was last played, as far as it still fits the song. */
+export function loadSettings(song: PracticeSong, bars: number): Played {
+  const kept = readLocal<Partial<Played>>('settings', song.id);
+  const { part, level, speed, guide, first, last }: Partial<PracticeSettings> = kept?.settings ?? {};
+  const within = (value: number | undefined, min: number, max: number): value is number =>
+    Number.isInteger(value) && value! >= min && value! <= max;
+  const plays = song.parts.flatMap(({ notes }, index) => notes.length > 0 ? [index] : []);
+  const span = within(first, 1, bars) && (last === 0 || within(last, first, bars));
+  return {
+    settings: {
+      part: plays.includes(part!) ? part! : plays[0] ?? 0,
+      level: plays.length === 0 ? 0 : within(level, 0, 3) ? level : 1,
+      speed: SPEEDS.includes(speed!) ? speed! : 100,
+      guide: Number.isFinite(guide) && guide! >= 0 && guide! <= 1 ? guide! : 0.65,
+      first: span ? first : 1,
+      last: span ? last! : 0,
+    },
+    repeat: kept?.repeat === true,
+  };
+}
+
+export function saveSettings(song: PracticeSong, played: Played): void {
+  writeLocal('settings', song.id, played);
+}
+
+export function loadInput(): Way {
+  const kept = readLocal<Way>('input', 'with');
+  return WAYS.find((way) => way === kept) ?? 'instrument';
+}
+
 interface Best {
   accuracy: number;
   streak: number;
@@ -86,7 +155,7 @@ export function saveBest(song: PracticeSong, settings: PracticeSettings, score: 
   const knownAccuracy = priorAccuracy !== undefined && Number.isFinite(priorAccuracy) && priorAccuracy >= 0 && priorAccuracy <= 100
     ? priorAccuracy : undefined;
   const knownStreak = priorStreak !== undefined && Number.isInteger(priorStreak) && priorStreak >= 0 ? priorStreak : 0;
-  const improved = knownAccuracy === undefined || score.accuracy > knownAccuracy;
+  const improved = score.accuracy > (knownAccuracy ?? 0);
   const best = {
     accuracy: Math.max(score.accuracy, knownAccuracy ?? 0),
     streak: Math.max(score.streak, knownStreak),

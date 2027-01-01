@@ -3,9 +3,10 @@ type: Architecture
 title: "Audio and MIDI Pipeline"
 description: "Real-time lock-free audio thread guarantees, MIDI/MPE handling, live input, tuner, practice timing and export of separate tracks."
 tags: [architecture, audio, midi, mpe, real-time, tuner]
-generated: { by: "antigravity/gemini-pro-orchestrator-neon", at: "2026-12-31T18:52:30Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T21:33:40Z" }
 sources:
   - { id: "judge", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-practice/src/judge.rs", title: "Practice timing and microphone attacks" }
+  - { id: "fit", resource: "../../crates/rh-practice/src/fit.rs", title: "Fitting a part to an instrument" }
   - { id: "practice-web", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/songPractice.ts", title: "Browser practice playback" }
   - { id: "practice-host", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/host/practice.rs", title: "Desktop practice playback" }
   - { id: "engine-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-engine/src/lib.rs", title: "rh-engine Threading Contract" }
@@ -93,7 +94,7 @@ A sound with `VoiceParams::Live` plays what arrives at an audio input. `Feed` ke
 
 ## Playing along
 
-Prepare backing audio and charts off the audio thread. Native hands the callback a complete guide through a bounded queue, counts output frames and retires the buffer on the UI side[^practice-host]. The browser schedules an AudioBuffer and uses the same smoothed speaker clock for both cues and input. Only practice batches carry the engine origin, so late events still stay out of Capture after exit[^practice-web][^worklet]. Drive scoring from audio time even if drawing stalls. Practice input stays out of record and Capture. Opt-in microphone scoring confirms one pitch per pluck, keeps its onset time and resets the detector on resume[^judge].
+Prepare backing audio and charts off the audio thread. Native hands the callback a complete guide through a bounded queue, counts output frames and retires the buffer on the UI side[^practice-host]. The browser schedules an AudioBuffer and uses the same smoothed speaker clock for both cues and input. Only practice batches carry the engine origin, so late events still stay out of Capture after exit[^practice-web][^worklet]. Drive scoring from audio time even if drawing stalls. Practice input stays out of record and Capture. Opt-in microphone scoring confirms one pitch per pluck, keeps its onset time and resets the detector on resume[^judge]. `Fit` brings a part within reach before it is judged[^fit], and `Judge::resume` says where it goes on after a pause[^judge]. Both apps fit the part, and count in one bar after a pause. The browser reaches the two through `rh_song_fit` and `rh_song_resume`.
 
 ## Export: the mix and separate tracks
 
@@ -141,3 +142,4 @@ Prepare backing audio and charts off the audio thread. Native hands the callback
 [^practice-host]: Desktop practice playback
 [^practice-web]: Browser practice playback
 [^judge]: Practice timing and microphone attacks
+[^fit]: Fitting a part to an instrument

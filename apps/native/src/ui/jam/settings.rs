@@ -5,13 +5,13 @@ use super::{
     words::{RIGHTS, TIMINGS},
 };
 use crate::ui::{
-    ai::parts::{entry, title, End},
-    widgets::switch,
+    ai::parts::{hint, title},
+    widgets::{places, switch},
 };
-use eframe::egui::Ui;
+use eframe::egui::{vec2, Ui};
 
 pub fn page(ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
-    let about = "Otherwise only you do";
+    let about = "With Play and Stop. Otherwise only you do";
     if let Some(on) = switch(
         ui,
         "Everybody can start and stop",
@@ -21,29 +21,26 @@ pub fn page(ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
         deeds.push(Deed::EveryoneStarts(on));
     }
     ui.add_space(14.0);
-    title(ui, "People who join may");
-    ui.add_space(6.0);
-    for (rights, name, about) in RIGHTS {
-        let end = chosen(seen.newcomers_may == rights);
-        if entry(ui, name, name, about, end).clicked() {
-            deeds.push(Deed::NewcomersMay(rights));
-        }
-    }
-    ui.add_space(18.0);
-    title(ui, "You hear each other");
-    ui.add_space(6.0);
-    for (timing, name, about) in TIMINGS {
-        let end = chosen(seen.timing == timing);
-        if entry(ui, name, name, about, end).clicked() {
-            deeds.push(Deed::Timing(timing));
-        }
-    }
+    let may = one_of(ui, "People who join may", RIGHTS, seen.newcomers_may);
+    deeds.extend(may.map(Deed::NewcomersMay));
+    ui.add_space(22.0);
+    let hear = one_of(ui, "You hear each other", TIMINGS, seen.timing);
+    deeds.extend(hear.map(Deed::Timing));
 }
 
-fn chosen<'a>(yes: bool) -> End<'a> {
-    if yes {
-        End::Chosen
-    } else {
-        End::Nothing
-    }
+/// A few words beside each other with a line under the chosen one, like the pages above, and what that one means. A lamp
+/// would say that something is on. Returns the one that was tapped.
+fn one_of<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    name: &str,
+    ways: [(T, &str, &str); 3],
+    now: T,
+) -> Option<T> {
+    title(ui, name);
+    let (_, row) = ui.allocate_space(vec2(ui.available_width(), 50.0));
+    let chosen = ways.iter().position(|way| way.0 == now);
+    let picked = places(ui, row, name, &ways.map(|way| way.1), chosen);
+    ui.add_space(4.0);
+    hint(ui, chosen.map_or("", |i| ways[i].2));
+    picked.map(|i| ways[i].0)
 }

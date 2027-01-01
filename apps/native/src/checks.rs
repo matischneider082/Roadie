@@ -745,6 +745,10 @@ impl Scene {
             any |= known.ok_or_else(|| format!("{key}={value} is not known"))?;
         }
         let states = scene.stage.map(Stage::states).unwrap_or_default();
+        let mut states = states;
+        if scene.stage == Some(Stage::Practice) {
+            states.extend(crate::ui::Ui::PRACTICE_STATES);
+        }
         if scene.state.is_empty() {
             scene.state = states.first().copied().unwrap_or_default().into();
         } else if !states.contains(&scene.state.as_str()) {

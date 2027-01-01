@@ -3,16 +3,17 @@ import '../board/board.css';
 import { arc, onDial } from '../controls/dial';
 
 interface AmpProps {
-  heat: 'cold' | 'warming' | 'hot';
+  heat: 'cold' | 'warming' | 'on' | 'hot';
 }
 
-const HEAT = { cold: 0, warming: 0.7, hot: 0.85 };
+const HEAT = { cold: 0, warming: 0.7, on: 0.25, hot: 0.85 };
 /** Where its three knobs stand, from 0 to 1. */
 const KNOBS = [0.36, 0.5, 0.62];
 
 /**
  * The app's tube amp, as on its icon, in the lines everything here is drawn with. Its two valves are those of the
- * pedalboard. They are cold until somebody is on the way in, so the picture says how far it is.
+ * pedalboard. They are cold until somebody is on the way in, so the picture says how far it is. Inside they are hot
+ * while something is heard.
  */
 export function Amp({ heat }: AmpProps) {
   return (

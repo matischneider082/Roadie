@@ -1,0 +1,58 @@
+/*
+ * What stands in the place of a part that is on its way or got lost. Over the whole window it is laid out like the start
+ * screen, whose styles it uses: words where the name of the sound will be, over the strings at rest.
+ */
+.fetched-page {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+  border: 0;
+  color: var(--ivory);
+}
+.fetched-view {
+  height: 100%;
+  padding: 64px var(--margin) 24px var(--edge);
+  overflow: hidden auto;
+}
+.fetched-panel .start-text {
+  padding: 12px var(--margin) 24px var(--inset);
+}
+/* The size of the words when a view stops working, in frame.css. */
+.fetched-view .start-text h1 {
+  font-size: 44px;
+  line-height: 1.15;
+}
+.fetched-panel .start-text h1 {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: 0;
+}
+/* Nothing to explain while it is on its way. */
+[data-waiting] h1 + .start-actions {
+  margin-top: 28px;
+}
+/* It has the focus so that it is read aloud; nothing can be done with it. */
+:root[data-keyboard] :is(.fetched-page, .fetched-view, .fetched-panel) h1:focus-visible {
+  outline: none;
+}
+/* Most parts are there in a moment. Words that only flash by would be noise. */
+.start-text[data-waiting] {
+  animation: fetched-words 0s 0.3s both;
+}
+@keyframes fetched-words {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 799px) {
+  .fetched-view {
+    padding-top: 28px;
+  }
+  .fetched-view .start-text h1 {
+    font-size: calc(var(--size-name) * 0.7);
+  }
+}

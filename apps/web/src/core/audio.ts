@@ -17,6 +17,8 @@ export interface AudioState {
   state: 'off' | 'starting' | 'running' | 'failed';
   /** Plain words for the user, when there is something to say. */
   message?: string;
+  /** With `failed`: another try on this page cannot help. */
+  isFinal?: boolean;
   /** From a note reaching the engine to the speaker, as far as the browser knows. */
   latencyMs?: number;
 }
@@ -68,6 +70,21 @@ const GESTURES = ['pointerup', 'keydown'] as const;
 
 const PAUSED = 'Sound is paused. Tap to carry on.';
 const NO_OUTPUT = 'Could not open the sound output. Check that speakers or headphones are connected, then try again.';
+const NOT_FETCHED = 'The sound engine could not be loaded. Check your connection, then try again.';
+const NOT_ABLE = 'This browser cannot run the sound engine. Update it, or open Roadie in another one.';
+/** On a plain http address no browser takes code for the sound. */
+const NOT_ON_THIS_LINK = 'Browsers allow no sound on this link. Open Roadie at an address that starts with https.';
+const NOT_STARTED = 'The sound engine did not start. If it fails again, restart the browser.';
+
+/** A start that failed for another reason than the output, in words for the player. */
+class NoEngine extends Error {
+  /** This page will never have a place for the engine. */
+  readonly isFinal: boolean;
+  constructor(message: string, { cause, isFinal = false }: { cause: unknown; isFinal?: boolean }) {
+    super(message, { cause });
+    this.isFinal = isFinal;
+  }
+}
 
 const decoder = new TextDecoder();
 
@@ -197,9 +214,10 @@ export class AudioHost {
     this.#set({ state: 'starting' });
     const opening = this.#launch()
       .catch((error: unknown) => {
-        console.error('Audio could not start', error);
+        const isEngine = error instanceof NoEngine;
+        console.error('Audio could not start', isEngine ? error.cause : error);
         this.#close();
-        this.#set({ state: 'failed', message: NO_OUTPUT });
+        this.#set({ state: 'failed', message: isEngine ? error.message : NO_OUTPUT, isFinal: isEngine && error.isFinal });
       })
       .finally(() => {
         // An engine that dies this early has already been followed by another attempt.
@@ -214,7 +232,13 @@ export class AudioHost {
     const context = new AudioContext({ latencyHint: LATENCY_HINTS[this.#latencyStep] });
     context.resume().catch(() => {});
     try {
-      await within(START_TIMEOUT_MS, context.audioWorklet.addModule(workletUrl));
+      if (!context.audioWorklet) {
+        const words = globalThis.isSecureContext === false ? NOT_ON_THIS_LINK : NOT_ABLE;
+        throw new NoEngine(words, { cause: 'There is no AudioWorklet.', isFinal: true });
+      }
+      await within(START_TIMEOUT_MS, context.audioWorklet.addModule(workletUrl)).catch((cause: unknown) => {
+        throw new NoEngine(NOT_FETCHED, { cause });
+      });
       let buffer = MidiQueue.create();
       let node: AudioWorkletNode;
       try {
@@ -229,7 +253,7 @@ export class AudioHost {
       await within(START_TIMEOUT_MS, this.#engineReady(node));
     } catch (error) {
       if (this.#live?.context !== context) void context.close();
-      throw error;
+      throw error instanceof NoEngine ? error : new NoEngine(NOT_STARTED, { cause: error });
     }
     if (this.#disposed) return this.#close();
     this.#listen(this.#live);

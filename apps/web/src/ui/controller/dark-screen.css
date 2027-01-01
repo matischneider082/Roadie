@@ -1,0 +1,24 @@
+/* One line across the page. Where it stands is for the page to say; see controller.css. */
+.dark-screen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dark-screen[data-open] {
+  min-height: var(--tap-large);
+  padding: 4px 16px;
+  background: var(--touch);
+}
+/* Its own look also on a page that has one for every paragraph, as that of a listener. */
+.dark-screen > [role='status'] {
+  flex: 1;
+  max-width: none;
+  margin: 0;
+  color: var(--ivory);
+  font: 400 16px/1.25 var(--read);
+}
+@media (max-width: 599px) {
+  .dark-screen > [role='status'] {
+    font-size: 15px;
+  }
+}

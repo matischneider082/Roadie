@@ -202,6 +202,11 @@ export class ShimElement extends ShimNode {
   hasAttribute(name: string): boolean {
     return this.attributes.has(name);
   }
+  toggleAttribute(name: string, isOn = !this.hasAttribute(name)): boolean {
+    if (isOn) this.setAttribute(name, '');
+    else this.removeAttribute(name);
+    return isOn;
+  }
   /** Check simple tag, class, or attribute selectors used by UI controls. */
   matches(selector: string): boolean {
     return selector.split(',').some((part) => {
@@ -343,6 +348,20 @@ function dispatchPath(topDown: ShimTarget[], event: ShimEvent, target: unknown =
   }
   return !event.defaultPrevented;
 }
+
+/**
+ * The history of the browser, whose way back closes a menu. It is counted a moment after the menu is gone, when a test
+ * may be over already, so it is there for good.
+ */
+Object.assign(globalThis, {
+  history: {
+    state: null as unknown,
+    pushState(state: unknown) { this.state = state; },
+    replaceState(state: unknown) { this.state = state; },
+    go(): void {},
+  },
+  addEventListener: (): void => {},
+});
 
 /** Install minimal global DOM shims and return a cleanup function. */
 export function installDomShim() {

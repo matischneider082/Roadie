@@ -193,7 +193,7 @@ export class Designer {
   async buildCopyPrompt(wish: string, current: Patch, ideas = 3): Promise<string> {
     return buildChatAppPrompt({ wish, current, turns: [...this.#state.turns], ideas }, this.#brain);
   }
-  /** Validate, level, and turn a pasted chat-app reply into a live turn with interactive Amp/Pedal cards. */
+  /** Validate, level, and turn a pasted chat-app reply into a live turn with up to three sounds. */
   async importReply(wish: string, rawText: string): Promise<Reply | null> {
     this.#change({ phase: 'listening', since: performance.now(), wish: wish.trim(), problem: null });
     const outcome = await parseChatAppReply(rawText, this.#brain);
@@ -341,6 +341,11 @@ export class Designer {
     this.cancel();
     this.#change({ turns: [], problem: null, wish: '' });
   }
+  /** Go on with a conversation that was cleared. */
+  bringBack(turns: readonly Turn[]): void {
+    this.cancel();
+    this.#change({ turns, problem: null, wish: '' });
+  }
 
   dismissProblem(): void {
     this.#change({ problem: null });
@@ -486,6 +491,8 @@ export class Designer {
     current: Patch,
     ideas: number,
   ): Promise<Reply | null> {
+    /** Why the service itself did not answer, in its own words. */
+    let refusal: string | null = null;
     try {
       const bridge = new SignInBridge();
       const liveCards: GenerativeCard[] = [];
@@ -504,6 +511,8 @@ export class Designer {
           } else if (event.type === 'CUSTOM' && event.name === CARD_EVENT_NAME && event.value) {
             liveCards.push(event.value as GenerativeCard);
             this.#change({ cards: [...liveCards] });
+          } else if (event.type === 'RUN_ERROR') {
+            refusal = event.message;
           }
         },
         mine.signal,
@@ -522,11 +531,10 @@ export class Designer {
       return reply;
     } catch (error) {
       if (mine.signal.aborted) return null;
-      const say = error instanceof Error ? error.message : 'Subscription bridge could not answer.';
-      this.#finish(mine, {
-        aguiStep: null,
-        problem: { kind: 'unreachable', say, link: '', detail: say, retryAfterSecs: null },
-      });
+      const problem: Problem = refusal
+        ? { kind: 'other', say: refusal, link: '', detail: '', retryAfterSecs: null }
+        : { kind: 'unreachable', say: NOT_PAIRED, link: '', detail: String(error), retryAfterSecs: null };
+      this.#finish(mine, { aguiStep: null, problem });
       return null;
     }
   }
@@ -595,6 +603,8 @@ export class Designer {
   }
 }
 
+const NOT_PAIRED =
+  'Roadie for the desktop did not answer, or no longer knows this browser. Open it on this computer, or pair this browser again.';
 const OUR_FAULT: Problem = {
   kind: 'other',
   say: 'Something went wrong in the sound designer. Reload the page and try again.',

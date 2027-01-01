@@ -333,7 +333,7 @@ impl Arrange {
         let (picked, aimed) = area
             .show(ui.ctx(), |ui| {
                 ui.set_clip_rect(all);
-                ui.allocate_rect(all, Sense::click_and_drag());
+                ui.allocate_rect(all, Sense::CLICK | Sense::DRAG);
                 let (row, shown, places) = lay_out(ui, bar, left);
                 // As far as the first of them.
                 let mut there = ROW.iter().zip(&places).filter(|(tool, _)| offered(**tool));

@@ -43,7 +43,15 @@ const pages: Plugin = {
   name: 'roadie-site-pages',
   enforce: 'post',
   async generateBundle(_options, bundle) {
-    const server = await createServer({ configFile: false, plugins: [react()], logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false } });
+    const server = await createServer({
+      configFile: false,
+      // The usual place is that of `npm run dev`, whose pages would then find React as it is made for this build, and stay empty.
+      cacheDir: 'node_modules/.vite-site',
+      plugins: [react()],
+      logLevel: 'error',
+      appType: 'custom',
+      server: { middlewareMode: true, hmr: false, ws: false },
+    });
     // The one that Vite has put together is for all pages. Each gets its own, with only what is in it.
     const [all] = Object.values(bundle).filter((file) => file.type === 'asset' && file.fileName.endsWith('.css'));
     if (all?.type !== 'asset') return this.error('There is no style sheet');

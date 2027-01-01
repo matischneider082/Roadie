@@ -7,8 +7,8 @@ import { BandPlace } from '../band/BandPlace';
 import { Button, IconButton, isKeyboardUser, type Anchor } from '../controls';
 import { EditorPanel } from '../editor/EditorPanel';
 import { NeckStrip } from '../frame/NeckStrip';
-import { isKeyboardFocused } from '../frame/shortcuts';
-import { isField } from '../frame/state';
+import { answersItself } from '../frame/shortcuts';
+import { isField, singleKeys, typing } from '../frame/state';
 import { arrangeSideCollapsed } from '../mobile/state';
 import { SHORT_PHONE_QUERY, useIsPhone, useMediaQuery } from '../mobile/viewport';
 import { getSelection, setSelection, useSelection } from '../selection';
@@ -109,6 +109,7 @@ export function ArrangeView() {
   const root = useRef<HTMLDivElement>(null);
   const room = useRoom(root);
   const hasSections = useView((view) => namedSections(view).length > 0);
+  const letters = singleKeys.use() === 'on';
 
   const editorId = useSelection((s) => s.editor);
   const edited = useView((view) => {
@@ -280,7 +281,8 @@ export function ArrangeView() {
             timeline.revealSelected();
             return true;
           }
-          if (!command && letter === 'm') {
+          // Not while letters are switched off, or play notes.
+          if (!command && letter === 'm' && singleKeys.get() === 'on' && !typing.get()) {
             if (isNew) nameNow();
             return true;
           }
@@ -323,7 +325,7 @@ export function ArrangeView() {
           return true;
         }
         // A button reached with the Tab key is pressed by it.
-        if (event.key === 'Enter' && places.length === 1 && !command && !event.shiftKey && !isKeyboardFocused()) {
+        if (event.key === 'Enter' && places.length === 1 && !command && !event.shiftKey && !answersItself(event.key)) {
           setSelection({ region: first.region.id, editor: first.region.id, notes: [] });
           return true;
         }
@@ -396,7 +398,7 @@ export function ArrangeView() {
           ref={surface}
           role="application"
           aria-label="Timeline"
-          aria-description={`Left and Right select a block. Enter opens its notes.${jam ? '' : ' M names a new section.'}`}
+          aria-description={`Left and Right select a block. Enter opens its notes.${jam || !letters ? '' : ' M names a new section.'}`}
           tabIndex={0}
         >
           <canvas ref={canvas} />

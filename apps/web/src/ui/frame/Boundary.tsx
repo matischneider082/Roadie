@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { reload } from '../../core/reload';
 import { Button } from '../controls';
 
 interface Props {
@@ -32,7 +33,7 @@ export class Boundary extends Component<Props, { broken: boolean }> {
           <Button size="large" variant="answer" onClick={() => this.setState({ broken: false })}>
             Show it again
           </Button>
-          <Button size="large" variant="second" onClick={() => location.reload()}>
+          <Button size="large" variant="second" onClick={reload}>
             Reload the app
           </Button>
         </div>

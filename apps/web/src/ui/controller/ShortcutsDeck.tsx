@@ -1,13 +1,20 @@
 /**
- * Shortcuts Deck surface: giant stage-ready transport, Capture, Rewind, Undo/Redo, Cycle, Click,
- * Tap Tempo, Tuner, Panic, huge current Sound Name with Prev/Next arrows, and 6 quick Recall Slots.
+ * Everything on stage that is not a pedal: the sound and what else one may want to play next, then the transport, then
+ * what is needed now and then. Panic stands apart, where nobody hits it for its neighbour.
  */
-import { useRef, useState } from 'react';
-import type { Track } from '../../core/model';
-import { useStudio, useView } from '../../core/react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { isControllerMode } from '../../core/jam';
+import type { Action, Project, Track } from '../../core/model';
+import { useJam, useStudio, useView } from '../../core/react';
 import { Chooser, Icon, Lamp, LargeGlyph } from '../controls';
+import { pressRecord } from '../frame/state';
 import { useStatus } from '../frame/useStatus';
-import { buildRecallSlots, haptic, TapTempo, type RecallKind } from './logic';
+import { hostName } from '../jam/peopleWords';
+import { buildRecallSlots, haptic, TAP_RESET_MS, TapTempo } from './logic';
+import { NoTrack } from './NoTrack';
+import { Pad } from './Pad';
+import { useNumberKeys, usePress } from './press';
+import { recall } from './state';
 
 const RECALL_OPTIONS = [
   { value: 'tracks', label: 'Tracks' },
@@ -18,13 +25,227 @@ export interface ShortcutsDeckProps {
   track: Track | null;
 }
 
-/** Performance deck with large stage targets, live sound stepper, tap tempo, and 6 quick recall pads. */
 export function ShortcutsDeck({ track }: ShortcutsDeckProps) {
+  return (
+    <div className="ctrl-shortcuts">
+      <div className="ctrl-next">
+        <SoundNow track={track} />
+        <Recall track={track} />
+      </div>
+      <div className="ctrl-deeds">
+        <Transport />
+        <Utilities />
+      </div>
+    </div>
+  );
+}
+
+/** Lets a hand feel that the press has counted, because the eyes are elsewhere. */
+function useDeed() {
   const studio = useStudio();
-  const state = useStatus((status) => status.state);
-  const { tracks, armed, tempo, cycle, metronome, canUndo, canRedo, undoLabel, tuner, mySounds } = useView((view) => ({
+  return (action: Action, buzz = 12) => {
+    haptic(buzz);
+    studio.dispatch(action);
+  };
+}
+
+function SoundNow({ track }: ShortcutsDeckProps) {
+  const deed = useDeed();
+  const previous = usePress(() => deed({ type: 'runRemote', command: 'prevSound' }));
+  const next = usePress(() => deed({ type: 'runRemote', command: 'nextSound' }));
+  return (
+    <section className="ctrl-sound" aria-label="Sound">
+      <button type="button" className="ctrl-sound-arrow" aria-label="Previous sound" disabled={!track} {...previous}>
+        <LargeGlyph name="previous" />
+      </button>
+      {track ? (
+        <div className="ctrl-sound-now">
+          <span className="ctrl-kicker">Sound</span>
+          <h2 className="ctrl-sound-name">{track.patch.name}</h2>
+        </div>
+      ) : (
+        <NoTrack />
+      )}
+      <button type="button" className="ctrl-sound-arrow" aria-label="Next sound" disabled={!track} {...next}>
+        <LargeGlyph name="next" />
+      </button>
+    </section>
+  );
+}
+
+/** Rows that are full where that can be, so that no pad is smaller than it has to be. */
+const inRows = (count: number) =>
+  ({
+    '--on-tablets': count > 4 ? 3 : 2,
+    '--on-desks': count > 6 ? Math.min(8, Math.ceil(count / 2)) : Math.max(4, count),
+  }) as CSSProperties;
+
+function Recall({ track }: ShortcutsDeckProps) {
+  const studio = useStudio();
+  const deed = useDeed();
+  const { tracks, armed, mySounds } = useView((view) => ({
     tracks: view.project.tracks,
     armed: view.armed,
+    mySounds: view.mySounds,
+  }));
+  const chosen = recall.use();
+  const kind = chosen === 'auto' ? (tracks.length > 1 ? 'tracks' : 'sounds') : chosen;
+  const slots = buildRecallSlots(tracks, armed, mySounds, studio.catalog.patches, kind);
+  const press = (index: number) => {
+    const slot = slots[index];
+    if (!slot || !track) return;
+    if (slot.kind === 'tracks') deed({ type: 'armTrack', track: slot.id as number });
+    else deed({ type: 'setPreset', track: track.id, preset: slot.id as string });
+  };
+  useNumberKeys(press);
+  return (
+    <section className="ctrl-recall" aria-labelledby="ctrl-recall">
+      <header>
+        <h2 id="ctrl-recall">Quick recall</h2>
+        <Chooser label="Quick recall of" options={RECALL_OPTIONS} value={kind} onChange={recall.set} />
+      </header>
+      <div className="ctrl-recall-grid" style={inRows(slots.length)}>
+        {slots.map((slot, index) => (
+          <RecallPad
+            key={`${slot.kind}-${slot.id}`}
+            number={slot.slot}
+            title={slot.title}
+            detail={slot.detail}
+            on={slot.active}
+            disabled={!track}
+            onPress={() => press(index)}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+interface RecallPadProps {
+  number: number;
+  title: string;
+  detail: string;
+  on: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}
+
+function RecallPad({ number, title, detail, on, disabled, onPress }: RecallPadProps) {
+  return (
+    <button
+      type="button"
+      className="ctrl-recall-pad"
+      data-on={on || undefined}
+      aria-pressed={on}
+      aria-keyshortcuts={number < 10 ? String(number) : undefined}
+      disabled={disabled}
+      {...usePress(onPress)}
+    >
+      <span className="ctrl-recall-num" aria-hidden="true">
+        {number}
+      </span>
+      <span className="ctrl-recall-words">
+        <b>{title}</b>
+        {detail && <small>{detail}</small>}
+      </span>
+      {on && <Lamp on />}
+    </button>
+  );
+}
+
+function Transport() {
+  const studio = useStudio();
+  const deed = useDeed();
+  const state = useStatus((status) => status.state);
+  const canCapture = useView((view) => view.canCapture);
+  const [isCaptured, capture] = useCapture();
+  const isRunning = state !== 'stopped';
+  const isWaiting = state === 'waiting';
+  const isTaking = state === 'recording' || state === 'countIn';
+  return (
+    <section className="ctrl-pads ctrl-transport" aria-label="Transport and recording">
+      <div className="ctrl-row" data-of="3">
+        <Pad sign={<LargeGlyph name="rewind" />} onPress={() => deed({ type: 'rewind' })}>
+          Rewind
+        </Pad>
+        <Pad
+          className="ctrl-pad-play"
+          data-on={isRunning || undefined}
+          sign={<LargeGlyph name={isRunning ? 'stop' : 'play'} />}
+          onPress={() => deed({ type: 'playStop' }, 14)}
+        >
+          {isRunning ? 'Stop' : 'Play'}
+        </Pad>
+        <Pad
+          className="ctrl-pad-record"
+          data-recording={state === 'recording' || undefined}
+          data-armed={state === 'countIn' || undefined}
+          aria-pressed={isTaking}
+          sign={<LargeGlyph name={isTaking ? 'recording' : 'record'} />}
+          onPress={() => {
+            haptic(16);
+            pressRecord(studio);
+          }}
+        >
+          {state === 'recording' ? 'Recording' : state === 'countIn' ? 'Counting in' : 'Record'}
+        </Pad>
+      </div>
+      <div className="ctrl-row" data-of="2">
+        <Pad
+          className="ctrl-pad-record"
+          data-armed={isWaiting || undefined}
+          aria-pressed={isWaiting}
+          aria-label={isWaiting ? 'Waiting. Start when I play' : undefined}
+          sign={<Icon name="note" />}
+          onPress={() => deed({ type: 'recordOnFirstNote' }, 14)}
+        >
+          {isWaiting ? 'Waiting' : 'Start when I play'}
+        </Pad>
+        <Pad title="Keep what you just played" disabled={!canCapture} sign={<Icon name="capture" />} onPress={capture}>
+          {isCaptured ? 'Captured' : 'Capture'}
+        </Pad>
+      </div>
+    </section>
+  );
+}
+
+const notesIn = ({ tracks }: Project): number =>
+  tracks.reduce((sum, { regions }) => regions.reduce((all, { notes }) => all + notes.length, sum), 0);
+
+/** A host across the room has this long to answer. */
+const ANSWER_MS = 4000;
+const NEWS_MS = 3000;
+
+/** Keeps what was just played, and is true for a moment once that has worked. A paired computer does not say it. */
+function useCapture(): [boolean, () => void] {
+  const studio = useStudio();
+  const deed = useDeed();
+  const { notes, last } = useView((view) => ({ notes: notesIn(view.project), last: view.undoLabel }));
+  const asked = useRef<{ notes: number; at: number } | null>(null);
+  const [isKept, setKept] = useState(false);
+  useEffect(() => {
+    const before = asked.current;
+    if (!before || notes <= before.notes || last !== 'Capture') return;
+    asked.current = null;
+    if (performance.now() - before.at < ANSWER_MS) setKept(true);
+  }, [notes, last]);
+  useEffect(() => {
+    if (!isKept) return;
+    const timer = setTimeout(() => setKept(false), NEWS_MS);
+    return () => clearTimeout(timer);
+  }, [isKept]);
+  const capture = () => {
+    asked.current = { notes: notesIn(studio.view.project), at: performance.now() };
+    deed({ type: 'capture' }, 14);
+  };
+  return [isKept, capture];
+}
+
+function Utilities() {
+  const studio = useStudio();
+  const jam = useJam();
+  const deed = useDeed();
+  const { tempo, cycle, metronome, canUndo, canRedo, undoLabel, tuner } = useView((view) => ({
     tempo: view.project.tempo,
     cycle: view.project.cycle,
     metronome: view.project.metronome,
@@ -32,273 +253,107 @@ export function ShortcutsDeck({ track }: ShortcutsDeckProps) {
     canRedo: view.canRedo,
     undoLabel: view.undoLabel,
     tuner: view.tuner,
-    mySounds: view.mySounds,
   }));
-
-  const [recallKind, setRecallKind] = useState<RecallKind>(() => (tracks.length > 1 ? 'tracks' : 'sounds'));
-  const [tapCount, setTapCount] = useState(0);
-  const tapper = useRef(new TapTempo());
-
-  const running = state !== 'stopped';
-  const recording = state === 'recording';
-  const waitingRec = state === 'countIn' || state === 'waiting';
-  const slots = buildRecallSlots(tracks, armed, mySounds, studio.catalog.patches, recallKind);
-
-  /** Record a tap and push the averaged tempo to the host or local session. */
-  const onTapTempo = () => {
-    haptic(10);
-    const bpm = tapper.current.tap(performance.now());
-    setTapCount(tapper.current.count);
-    if (bpm !== null) {
-      studio.dispatch({ type: 'setTempo', bpm });
-      studio.dispatch({ type: 'endGesture' });
-    }
+  const [isTapping, tap] = useTapTempo();
+  /** Switches are a step of their own in Undo. */
+  const flip = (action: Action) => {
+    deed(action, 10);
+    studio.dispatch({ type: 'endGesture' });
   };
-
-  /** Toggle the tuner on the host (in companion controller mode) or locally (in standalone mode). */
-  const onToggleTuner = () => {
+  /** That of the computer, when this device controls one. */
+  const toggleTuner = () => {
     haptic(12);
-    if (studio.jam) {
-      studio.dispatch({ type: 'setTuner', open: !tuner });
-    } else if (tuner) {
-      studio.closeTuner();
-    } else {
-      studio.openTuner();
-    }
+    if (tuner) studio.closeTuner();
+    else studio.openTuner();
   };
-
-  /** Step to previous or next sound on the armed track, respecting pinned song rows. */
-  const stepSound = (offset: -1 | 1) => {
-    haptic(12);
-    studio.dispatch({ type: 'runRemote', command: offset > 0 ? 'nextSound' : 'prevSound' });
-  };
-
   return (
-    <div className="ctrl-shortcuts">
-      <section className="ctrl-sound-banner" aria-label="Current sound">
-        <button
-          type="button"
-          className="ctrl-sound-arrow"
-          aria-label="Previous sound"
-          disabled={!track}
-          onClick={() => stepSound(-1)}
-        >
-          <LargeGlyph name="previous" />
-        </button>
-        <div className="ctrl-sound-center">
-          <span className="ctrl-sound-kicker">{track ? track.name : 'No track'}</span>
-          <h2 className="ctrl-sound-name">{track ? track.patch.name : 'Add a track'}</h2>
-        </div>
-        <button
-          type="button"
-          className="ctrl-sound-arrow"
-          aria-label="Next sound"
-          disabled={!track}
-          onClick={() => stepSound(1)}
-        >
-          <LargeGlyph name="next" />
-        </button>
-      </section>
-
-      <section className="ctrl-transport-row" role="group" aria-label="Transport and recording">
-        <button
-          type="button"
-          className="ctrl-pad ctrl-pad-transport"
-          aria-label="Rewind"
-          onClick={() => {
-            haptic(12);
-            studio.dispatch({ type: 'rewind' });
-          }}
-        >
-          <LargeGlyph name="rewind" />
-          <span>Rewind</span>
-        </button>
-
-        <button
-          type="button"
-          className="ctrl-pad ctrl-pad-transport ctrl-pad-play"
-          data-on={running || undefined}
-          aria-pressed={running}
-          aria-label={running ? 'Stop' : 'Play'}
-          onClick={() => {
-            haptic(14);
-            studio.dispatch({ type: 'playStop' });
-          }}
-        >
-          <LargeGlyph name={running ? 'stop' : 'play'} />
-          <span>{running ? 'Stop' : 'Play'}</span>
-        </button>
-
-        <button
-          type="button"
-          className="ctrl-pad ctrl-pad-transport ctrl-pad-record"
-          data-recording={recording || undefined}
-          data-armed={waitingRec || undefined}
-          aria-pressed={recording || waitingRec}
-          aria-label={recording || waitingRec ? 'Stop recording' : 'Record'}
-          onClick={() => {
-            haptic(16);
-            studio.dispatch({ type: 'toggleRecord' });
-          }}
-        >
-          <LargeGlyph name={recording || waitingRec ? 'recording' : 'record'} />
-          <span>{recording ? 'Recording' : waitingRec ? 'Waiting' : 'Record'}</span>
-        </button>
-
-        <button
-          type="button"
-          className="ctrl-pad ctrl-pad-transport"
-          data-armed={state === 'waiting' || undefined}
-          aria-label="Start recording on first note"
-          onClick={() => {
-            haptic(14);
-            studio.dispatch({ type: 'recordOnFirstNote' });
-          }}
-        >
-          <Icon name="note" size={26} />
-          <span>On note</span>
-        </button>
-
-        <button
-          type="button"
-          className="ctrl-pad ctrl-pad-transport"
-          aria-label="Capture what was just played"
-          onClick={() => {
-            haptic(14);
-            studio.dispatch({ type: 'capture' });
-          }}
-        >
-          <Icon name="capture" size={26} />
-          <span>Capture</span>
-        </button>
-      </section>
-
-      <section className="ctrl-utility-grid" role="group" aria-label="Performance utilities">
-        <button
-          type="button"
-          className="ctrl-pad ctrl-pad-switch"
+    <section className="ctrl-pads ctrl-utilities" aria-label="Tempo, tuner and undo">
+      <div className="ctrl-row" data-of="tap">
+        <Pad
           aria-pressed={cycle.on}
           data-on={cycle.on || undefined}
-          onClick={() => {
-            haptic(10);
-            studio.dispatch({ type: 'setCycle', cycle: { ...cycle, on: !cycle.on } });
-            studio.dispatch({ type: 'endGesture' });
-          }}
+          sign={<Lamp on={cycle.on} />}
+          onPress={() => flip({ type: 'setCycle', cycle: { ...cycle, on: !cycle.on } })}
         >
-          <Lamp on={cycle.on} />
-          <span>Cycle</span>
-        </button>
-
-        <button
-          type="button"
-          className="ctrl-pad ctrl-pad-switch"
+          Cycle
+        </Pad>
+        <Pad
           aria-pressed={metronome.on}
           data-on={metronome.on || undefined}
-          onClick={() => {
-            haptic(10);
-            studio.dispatch({ type: 'setMetronome', metronome: { ...metronome, on: !metronome.on } });
-            studio.dispatch({ type: 'endGesture' });
-          }}
+          sign={<Lamp on={metronome.on} />}
+          onPress={() => flip({ type: 'setMetronome', metronome: { ...metronome, on: !metronome.on } })}
         >
-          <Lamp on={metronome.on} />
-          <span>Click</span>
-        </button>
-
-        <button
-          type="button"
-          className="ctrl-pad ctrl-pad-tap"
-          aria-label={`Tap tempo, currently ${Math.round(tempo)} BPM`}
-          onClick={onTapTempo}
-        >
-          <strong className="ctrl-tap-bpm">{Math.round(tempo)}</strong>
-          <span>{tapCount > 1 ? 'Tap · locked' : 'Tap tempo'}</span>
-        </button>
-
-        <button
-          type="button"
-          className="ctrl-pad ctrl-pad-switch"
+          Click
+        </Pad>
+        <Pad className="ctrl-pad-tap" sign={<strong>{Math.round(tempo)}</strong>} onPress={tap}>
+          {isTapping ? 'Tap again' : 'Tap tempo'}
+        </Pad>
+      </div>
+      <div className="ctrl-row" data-of="panic">
+        <Pad
           aria-pressed={tuner}
           data-on={tuner || undefined}
-          onClick={onToggleTuner}
+          sign={
+            <>
+              <Lamp on={tuner} />
+              <Icon name="tuningFork" />
+            </>
+          }
+          detail={isControllerMode(jam) && `On ${hostName(jam!)}'s screen`}
+          onPress={toggleTuner}
         >
-          <Lamp on={tuner} />
-          <Icon name="tuningFork" size={20} />
-          <span>Tuner</span>
-        </button>
-
-        <button
-          type="button"
-          className="ctrl-pad"
+          Tuner
+        </Pad>
+        <Pad
+          className="ctrl-pad-undo"
           disabled={!canUndo}
-          title={undoLabel ? `Undo: ${undoLabel}` : 'Nothing to undo'}
-          onClick={() => {
-            haptic(10);
-            studio.dispatch({ type: 'undo' });
-          }}
+          sign={<Icon name="undo" />}
+          detail={canUndo && undoLabel}
+          onPress={() => deed({ type: 'undo' }, 10)}
         >
-          <Icon name="undo" size={22} />
-          <span>Undo</span>
-        </button>
-
-        <button
-          type="button"
-          className="ctrl-pad"
-          disabled={!canRedo}
-          onClick={() => {
-            haptic(10);
-            studio.dispatch({ type: 'redo' });
-          }}
+          Undo
+        </Pad>
+        <Pad disabled={!canRedo} sign={<Icon name="redo" />} onPress={() => deed({ type: 'redo' }, 10)}>
+          Redo
+        </Pad>
+        <Pad
+          className="ctrl-pad-panic"
+          title="Stop every note that sounds"
+          sign={<Icon name="mute" />}
+          onPress={() => deed({ type: 'panic' }, 18)}
         >
-          <Icon name="redo" size={22} />
-          <span>Redo</span>
-        </button>
-
-        <button
-          type="button"
-          className="ctrl-pad ctrl-pad-panic"
-          aria-label="Panic, stop all sounding notes"
-          onClick={() => {
-            haptic(18);
-            studio.dispatch({ type: 'panic' });
-          }}
-        >
-          <Icon name="mute" size={22} />
-          <span>Panic</span>
-        </button>
-      </section>
-
-      <section className="ctrl-recall" aria-label="Quick recall slots">
-        <div className="ctrl-recall-head">
-          <span className="ctrl-section-label">Quick recall</span>
-          <Chooser label="Recall slot type" size="dense" options={RECALL_OPTIONS} value={recallKind} onChange={setRecallKind} />
-        </div>
-        <div className="ctrl-recall-grid">
-          {slots.map((slot) => (
-            <button
-              key={`${slot.kind}-${slot.id}`}
-              type="button"
-              className="ctrl-recall-pad"
-              data-on={slot.active || undefined}
-              aria-pressed={slot.active}
-              onClick={() => {
-                haptic(12);
-                if (slot.kind === 'tracks') {
-                  studio.dispatch({ type: 'armTrack', track: slot.id as number });
-                } else if (track) {
-                  studio.dispatch({ type: 'setPreset', track: track.id, preset: slot.id as string });
-                }
-              }}
-            >
-              <span className="ctrl-recall-top">
-                <span className="ctrl-stomp-num">{slot.slot}</span>
-                <Lamp on={slot.active} />
-              </span>
-              <span className="ctrl-recall-title">{slot.title}</span>
-              <span className="ctrl-recall-detail">{slot.detail}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-    </div>
+          Panic
+        </Pad>
+      </div>
+    </section>
   );
+}
+
+/** All taps of one go are one step of Undo, which ends when another tap would start anew. */
+function useTapTempo(): [boolean, (at: number) => void] {
+  const studio = useStudio();
+  const taps = useRef(new TapTempo());
+  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [isTapping, setTapping] = useState(false);
+  useEffect(
+    () => () => {
+      if (pause.current === undefined) return;
+      clearTimeout(pause.current);
+      studio.dispatch({ type: 'endGesture' });
+    },
+    [studio],
+  );
+  const tap = (at: number) => {
+    haptic(10);
+    const bpm = taps.current.tap(at);
+    if (bpm !== null) studio.dispatch({ type: 'setTempo', bpm });
+    setTapping(true);
+    clearTimeout(pause.current);
+    pause.current = setTimeout(() => {
+      pause.current = undefined;
+      setTapping(false);
+      studio.dispatch({ type: 'endGesture' });
+    }, TAP_RESET_MS);
+  };
+  return [isTapping, tap];
 }

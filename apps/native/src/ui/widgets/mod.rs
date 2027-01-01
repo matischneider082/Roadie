@@ -29,7 +29,10 @@
 //! than once, for example on every track, add `.tag(track.id)`.
 
 mod button;
+#[cfg(test)]
+pub(in crate::ui) mod by_keyboard;
 mod fader;
+mod focus;
 mod footswitch;
 pub mod form;
 mod icons;
@@ -38,14 +41,18 @@ pub mod paint;
 mod places;
 mod rows;
 mod sheet;
+mod slide;
 mod strings;
 
 pub use button::{
-    chevron, field, icon_button, long_pressed, switch, switch_if, text_field, Button, Statement,
+    chevron, field, icon_button, in_words, long_pressed, switch, switch_if, text_field, Button,
+    Statement,
 };
 pub use fader::{Dragged, Fader};
+pub(in crate::ui) use focus::among;
 pub use footswitch::{empty_ring, footswitch, plain_ring, signal, Stop, RING};
 pub use icons::{square, station_mark, Icon};
+pub(in crate::ui) use knob::{below, bubble, place};
 pub use knob::{dial, Knob};
 pub use paint::{focus_ring, touched};
 pub use places::{places, Places};
@@ -53,6 +60,7 @@ pub use rows::{paint_name, scrolling, Entry, NAME_AIR};
 pub use sheet::{
     ask, choices, close_button, confirm, menu, popover, Choice, Item, Sheet, Side, POPOVER_MARGIN,
 };
+pub(in crate::ui) use slide::Slide;
 pub use strings::{gauge, paint_swing, Fretboard, Sounding, Swings};
 
 use crate::theme;

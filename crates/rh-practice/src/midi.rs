@@ -4,7 +4,7 @@ use super::MAX_NOTES;
 use rh_model::*;
 use std::collections::BTreeMap;
 
-const INVALID: &str = "Choose a valid format 0 or 1 MIDI file with beats as the time base.";
+const INVALID: &str = "Roadie cannot read this MIDI file. Export it again as a standard MIDI file, or try another one.";
 struct Reader<'a>(&'a [u8]);
 impl<'a> Reader<'a> {
     fn take(&mut self, n: usize) -> Result<&'a [u8], String> {

@@ -4,7 +4,7 @@ import { formatTempo } from './tapTempo';
 import { TempoEditor } from './TempoEditor';
 
 /** Tempo and time signature. They stand too close together to be told apart by a finger, so a tap opens both. */
-export function TempoButton() {
+export function TempoButton({ withClick }: { withClick?: boolean }) {
   const { tempo, timeSig } = useView((view) => ({ tempo: view.project.tempo, timeSig: view.project.timeSig }));
   const jam = useJam();
   const isFixed = jam !== null && !jam.granted.song;
@@ -29,7 +29,7 @@ export function TempoButton() {
           {timeSig.num}/{timeSig.den}
         </span>
       </button>
-      {editing && !isFixed && <TempoEditor anchor={button} onClose={() => setEditing(false)} />}
+      {editing && !isFixed && <TempoEditor anchor={button} withClick={withClick} onClose={() => setEditing(false)} />}
     </>
   );
 }

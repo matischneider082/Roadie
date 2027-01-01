@@ -213,7 +213,7 @@ export function cardFromPatch(patch: Patch, kind: CardKind = 'rig', activePedal?
     id.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
   const pedals: PedalCardData[] = [
     { slot: 'gate', label: 'Gate', kind: 'gate', active: s.gate > 0.01, bypassed: false, amount: pct(s.gate), tone: 50, preEcho: false },
-    { slot: 'comp', label: 'Leveler', kind: s.comp, active: s.squash > 0.01 && !patch.bypass.leveler, bypassed: patch.bypass.leveler, amount: pct(s.squash), tone: 50, preEcho: false },
+    { slot: 'comp', label: 'Leveller', kind: s.comp, active: s.squash > 0.01 && !patch.bypass.leveler, bypassed: patch.bypass.leveler, amount: pct(s.squash), tone: 50, preEcho: false },
     { slot: 'dirt', label: 'Dirt', kind: patch.dirt.kind, active: patch.dirt.kind !== 'none' && !patch.bypass.dirt, bypassed: patch.bypass.dirt, amount: pct(patch.dirt.amount), tone: pct(patch.dirt.tone), preEcho: false },
     { slot: 'motion', label: 'Motion', kind: patch.motion, active: patch.motion !== 'none' && macros.motion > 0 && !patch.bypass.motion, bypassed: patch.bypass.motion, amount: macros.motion, tone: 50, preEcho: false },
     { slot: 'echo', label: 'Echo', kind: s.echoKind, active: macros.echo > 0 && !patch.bypass.echo, bypassed: patch.bypass.echo, amount: macros.echo, tone: 50, preEcho: s.preEcho },

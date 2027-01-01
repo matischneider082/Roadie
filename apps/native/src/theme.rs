@@ -43,6 +43,10 @@ pub const LAMP: Color32 = Color32::from_rgb(0xff, 0xc7, 0x74);
 pub const HALO: Color32 = Color32::from_rgb(0xff, 0x9a, 0x3c);
 /// Recording, and nothing else.
 pub const RECORD: Color32 = Color32::from_rgb(0xff, 0x4b, 0x40);
+/// Roadie, the pick: what it is made of, the window its eyes are in, and their light.
+pub const PICK: Color32 = Color32::from_rgb(0x35, 0xd3, 0xbd);
+pub const PICK_WINDOW: Color32 = Color32::from_rgb(0x14, 0x10, 0x0f);
+pub const PICK_EYES: Color32 = Color32::from_rgb(0xff, 0xf3, 0xdc);
 
 /// String 1 (high e) first.
 const STRINGS: [Color32; 6] = [

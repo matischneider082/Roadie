@@ -4,7 +4,7 @@
  */
 import type { TunerReading } from '../../core/tuner';
 import { AT_REST, GAUGES, HAND, palette, READ, stringColor, type CanvasSize } from '../controls';
-import { stringWords } from './words';
+import { farWords, stringWords } from './words';
 
 /** Cents from the middle to either end. */
 const RANGE = 50;
@@ -25,6 +25,14 @@ const EACH_TURN = 5;
 const WOUND = 9;
 /** Clear ground around a mark, which keeps it apart from the band when that is lit. */
 const RING = 3;
+/** So far before the mark ends the string that is being tuned: it would lie in the windings otherwise. */
+const GAP = 8;
+/** The marks. That of the string being tuned is the largest, and as wide as the band where there is room. */
+const MARK = 9;
+const LEAST = 12;
+const LARGEST = 16;
+/** A letter has a line under it only where the next one is clear of it. */
+const UNDERLINED_FROM = 24;
 /** Seconds after a string has died away until its reading is as faint as it gets. */
 const FADE_SECS = 4;
 
@@ -71,7 +79,7 @@ export function scaleShape({ width, height }: CanvasSize, { nut, letters, margin
   const end = Math.max(nut + 40, width - margin - words - clear);
   // Desktop centers the band over the full window under the note; narrow phones center symmetrically between nut and words.
   const middle = width < NARROW_WIDTH ? Math.round((nut + end) / 2) : Math.round(width / 2);
-  const beyond = width < NARROW_WIDTH ? Math.min(BEYOND, Math.max(14, Math.round((end - nut) * 0.08))) : BEYOND;
+  const beyond = width < NARROW_WIDTH ? BEYOND / 2 : BEYOND;
   const cent = Math.max(1, end - beyond - middle) / RANGE;
   return { width, nut, end, middle, cent, first: head + spacing / 2, spacing, top: head - 4, bottom: height, letters, size, words, clear };
 }
@@ -112,36 +120,56 @@ export const pictureKey = ({ reading, held, anyNote, calm }: ScalePicture): stri
   return [state, held, anyNote, ...now, ...known].join();
 };
 
+/** How far a mark reaches to the left and to the right of its place. Off the scale it is an arrow that points to where the string is. */
+const reach = (cents: number, radius: number): [left: number, right: number] => {
+  if (Math.abs(cents) <= RANGE) return [radius, radius];
+  const [tip, base] = [radius * 1.5 + 6, radius * 0.4];
+  return cents < 0 ? [tip, base] : [base, tip];
+};
+
+type Piece = [from: number, to: number];
+
+/** The string that is being tuned, without the place of its mark. */
+function around(shape: ScaleShape, cents: number, radius: number): Piece[] {
+  const [left, right] = reach(cents, radius);
+  const x = centsX(shape, cents);
+  const pieces: Piece[] = [
+    [shape.nut, x - left - GAP],
+    [x + right + GAP, shape.end],
+  ];
+  return pieces.filter(([from, to]) => to > from);
+}
+
 export function drawScale(g: CanvasRenderingContext2D, shape: ScaleShape, picture: ScalePicture): void {
   const { reading, held, anyNote, calm } = picture;
   const { state, age, strings, cents, strobe } = reading;
   const tuned = anyNote ? 0 : reading.string;
   const isHeard = state !== 'waiting';
   const fresh = freshness(age);
+  const radius = Math.max(LEAST, Math.min(LARGEST, shape.cent * BAND - 1));
+  const pieces = around(shape, cents, radius);
   g.clearRect(0, 0, shape.width, shape.bottom);
   g.textBaseline = 'alphabetic';
 
   drawLines(g, shape);
   drawBand(g, shape);
   for (let string = 1; string <= 6; string++) {
-    line(g, shape.nut, shape.end, stringY(shape, string), GAUGES[string]!, AT_REST[string]!);
+    const isTuned = isHeard && tuned === string;
+    for (const [from, to] of isTuned ? pieces : [[shape.nut, shape.end] as const]) line(g, from, to, stringY(shape, string), GAUGES[string]!, AT_REST[string]!);
   }
   if (isHeard) {
     const y = stringY(shape, tuned || 3.5);
     const color = tuned ? stringColor(tuned) : palette.ivory;
     g.globalAlpha = fresh;
-    if (calm) line(g, shape.nut, shape.end, y, tuned ? GAUGES[tuned]! + 1.6 : 3, color);
-    else drawWound(g, shape, y, color, strobe);
+    if (calm) for (const [from, to] of pieces) line(g, from, to, y, tuned ? GAUGES[tuned]! + 1.6 : 3, color);
+    else drawWound(g, shape, pieces, y, color, strobe);
     g.globalAlpha = 1;
   }
   drawLight(g, shape, reading, fresh);
   strings.forEach((one, i) => {
-    if (one.known && !anyNote && !(isHeard && tuned === i + 1)) drawMark(g, shape, stringY(shape, i + 1), one.cents, stringColor(i + 1), 9, 1);
+    if (one.known && !anyNote && !(isHeard && tuned === i + 1)) drawMark(g, shape, stringY(shape, i + 1), one.cents, stringColor(i + 1), Math.min(MARK, shape.spacing * 0.4), 1);
   });
-  if (isHeard) {
-    const radius = Math.min(16, shape.cent * BAND - 1);
-    drawMark(g, shape, stringY(shape, tuned || 3.5), cents, tuned ? stringColor(tuned) : palette.ivory, radius, fresh);
-  }
+  if (isHeard) drawMark(g, shape, stringY(shape, tuned || 3.5), cents, tuned ? stringColor(tuned) : palette.ivory, radius, fresh);
   strings.forEach((one, i) => {
     const string = i + 1;
     const y = stringY(shape, string);
@@ -151,19 +179,25 @@ export function drawScale(g: CanvasRenderingContext2D, shape: ScaleShape, pictur
     g.textAlign = 'left';
     // After a strum those that need somebody stand out.
     g.fillStyle = !one.known ? palette.quiet : one.inTune && !isTuned ? palette.choice : palette.ivory;
-    writeWords(g, stringWords(one), shape, y, isTuned ? 500 : 400);
+    writeWords(g, one, shape, y, isTuned ? 500 : 400);
   });
   if (!anyNote || !isHeard) return;
   g.textAlign = 'left';
   g.fillStyle = palette.ivory;
-  writeWords(g, stringWords({ known: true, inTune: state === 'inTune', cents }), shape, stringY(shape, 3.5), 500);
+  writeWords(g, { known: true, inTune: state === 'inTune', cents }, shape, stringY(shape, 3.5), 500);
 }
 
-/** At the end of a string. "2 semitones low" is longer than what is usual, and takes the narrower letters. */
-function writeWords(g: CanvasRenderingContext2D, text: string, { end, size, words, clear }: ScaleShape, y: number, weight: number): void {
-  g.font = `${weight} ${size}px ${READ}`;
-  if (g.measureText(text).width > words + 2) g.font = `${weight} ${size}px ${HAND}`;
-  g.fillText(text, end + clear, y + size * 0.35);
+/** At the end of a string. "2 semitones low" is longer than what is usual, and takes the narrower letters. Even those have no room for eleven. */
+function writeWords(g: CanvasRenderingContext2D, one: Parameters<typeof stringWords>[0], shape: ScaleShape, y: number, weight: number): void {
+  const { end, size, words, clear } = shape;
+  const fits = (text: string) =>
+    [READ, HAND].some((face) => {
+      g.font = `${weight} ${size}px ${face}`;
+      return g.measureText(text).width <= words + 2;
+    });
+  const text = stringWords(one);
+  const short = one.known ? farWords(one.cents) : text;
+  g.fillText(fits(text) || !fits(short) ? text : short, end + clear, y + size * 0.35);
 }
 
 const crisp = (x: number): number => Math.round(x * devicePixelRatio) / devicePixelRatio;
@@ -230,13 +264,12 @@ function drawLight(g: CanvasRenderingContext2D, shape: ScaleShape, { state, hold
 }
 
 /** The string that is being tuned, so near that its windings can be seen to run. */
-function drawWound(g: CanvasRenderingContext2D, shape: ScaleShape, y: number, color: string, strobe: number): void {
-  const { nut, end } = shape;
+function drawWound(g: CanvasRenderingContext2D, shape: ScaleShape, pieces: Piece[], y: number, color: string, strobe: number): void {
   const top = y - WOUND / 2;
-  line(g, nut, end, y, WOUND, color);
+  for (const [from, to] of pieces) line(g, from, to, y, WOUND, color);
   g.save();
   g.beginPath();
-  g.rect(nut, top, end - nut, WOUND);
+  for (const [from, to] of pieces) g.rect(from, top, to - from, WOUND);
   g.clip();
   g.fillStyle = palette.low;
   g.globalAlpha *= 0.72;
@@ -277,13 +310,13 @@ function drawMark(g: CanvasRenderingContext2D, shape: ScaleShape, y: number, cen
 /** As beside the neck, but large enough for two metres. The one that is held has a line under it. */
 function drawLetter(
   g: CanvasRenderingContext2D,
-  { letters, size }: ScaleShape,
+  { letters, size, spacing }: ScaleShape,
   y: number,
   { letter, accidental, octave }: TunerReading['note'],
   color: string,
   isHeld: boolean,
 ): void {
-  const tall = size + 4;
+  const tall = Math.min(size + 4, spacing * 1.1);
   g.textAlign = 'left';
   g.fillStyle = color;
   g.font = `500 ${tall}px ${READ}`;
@@ -297,7 +330,7 @@ function drawLetter(
   g.fillStyle = palette.quiet;
   g.font = `500 15px ${HAND}`;
   g.fillText(String(octave), x + 2, y + tall * 0.35);
-  if (!isHeld) return;
+  if (!isHeld || spacing < UNDERLINED_FROM) return;
   x += 2 + g.measureText(String(octave)).width;
   g.fillStyle = palette.ivory;
   g.fillRect(letters, y + tall * 0.35 + 5, x - letters, 2);

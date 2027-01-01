@@ -6,7 +6,7 @@ export const byName = (text: string, host: string | null): string =>
   host ? text.replace(/\bthe host\b/gi, host) : text;
 
 export const LISTENING = 'You are listening. The host can let you play.';
-export const MUTED = 'The host has muted you for now. You hear yourself, the others do not.';
+export const MUTED = 'The host has muted you for now. The others do not hear you.';
 export const NOT_CONNECTED = 'Not connected at the moment, so nothing can be changed.';
 export const HOSTS_SONG = 'This song belongs to the host. Only they can save or export it.';
 export const NO_SONGS = 'Your own songs are not part of this session. They are safe where they are.';

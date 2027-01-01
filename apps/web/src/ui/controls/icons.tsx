@@ -132,6 +132,8 @@ const drawings = {
   // Frame and sheets
   close: <path d="m6 6 12 12M18 6 6 18" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  /** Everything there is, one under the other. */
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   more: (
     <>
       <circle cx="5.5" cy="12" r="1.7" {...solid} stroke="none" />
@@ -269,6 +271,14 @@ const drawings = {
     </>
   ),
   /** The few settings of one thing, as opposed to a sheet. */
+  amplifier: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+      <path d="M3.5 9.5h17" />
+      <circle cx="12" cy="14.5" r="2.75" />
+      <path d="M7 7h.01M10.3 7h.01M13.7 7h.01M17 7h.01" />
+    </>
+  ),
   sliders: (
     <>
       <path d="M4 7.5h8M17 7.5h3M4 16.5h3M12 16.5h8" />
@@ -311,6 +321,12 @@ const drawings = {
   sparkle: (
     <>
       <path d="M12 3.5 14.3 9.7 20.5 12l-6.2 2.3L12 20.5l-2.3-6.2L3.5 12l6.2-2.3z" />
+    </>
+  ),
+  help: (
+    <>
+      <circle cx="12" cy="12" r="8.75" />
+      <path d="M9.4 9.7a2.6 2.6 0 1 1 3.9 2.3c-.9.5-1.3 1-1.3 1.9M12 16.7v.1" />
     </>
   ),
   warning: (

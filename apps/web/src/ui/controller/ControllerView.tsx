@@ -1,145 +1,120 @@
 /**
- * Dedicated Companion Device Controller UI.
- * Works both when connected to a desktop host with `Rights::Control` and standalone locally (`jam === null`).
+ * The controller: pads for the feet and the fingers, for the song on this device or, once a computer has let it in, for
+ * the one there. What it controls and whether that still holds is always in sight.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import type { Jam } from '../../core/jam';
 import { barBeat } from '../../core/music';
 import { useFrame, useJam, useStudio, useView } from '../../core/react';
-import { Button, Chooser, Icon, Lamp } from '../controls';
+import { Button, Chooser, Icon } from '../controls';
+import { Fetched } from '../Fetched';
 import { Notice } from '../frame/Notice';
 import { useStatus } from '../frame/useStatus';
 import { LeaveButton } from '../jam/LeaveButton';
+import { hostName } from '../jam/peopleWords';
+import { useIsPhone } from '../mobile/viewport';
+import { tuner } from '../parts';
 import '../tokens.css';
 import '../jam/jam.css';
+import { Connection } from './Connection';
 import './controller.css';
-import { connectionSummary, haptic, type ControllerSurface } from './logic';
+import { DarkScreen } from './DarkScreen';
+import { haptic, whyStopped } from './logic';
+import { NoTrack } from './NoTrack';
 import { PedalsDeck } from './PedalsDeck';
+import { useNumberKeys, usePress } from './press';
 import { ShortcutsDeck } from './ShortcutsDeck';
-import { useWakeLock } from './useWakeLock';
+import { page } from './state';
 import { XYPadDeck } from './XYPadDeck';
 
-const SURFACES = [
+const PAGES = [
   { value: 'pedals', label: 'Pedals' },
   { value: 'shortcuts', label: 'Shortcuts' },
-  { value: 'xy', label: 'XY Pad' },
+  { value: 'xy', label: 'XY pad' },
 ] as const;
 
 export interface ControllerViewProps {
-  /** Optional exit handler (for example returning from standalone controller mode to the full workstation). */
+  /** Back to the song, where the controller is one of many views. Without it, it is all this device shows. */
   onExit?: () => void;
 }
 
-/** Full-viewport companion pedalboard, performance shortcuts deck, and XY expression surface. */
 export function ControllerView({ onExit }: ControllerViewProps) {
   const studio = useStudio();
   const jam = useJam();
-  const state = useStatus((status) => status.state);
-  const { tracks, armed, tempo } = useView((view) => ({
+  const isRecording = useStatus((status) => status.state === 'recording');
+  const { tracks, armed, isTuning } = useView((view) => ({
     tracks: view.project.tracks,
     armed: view.armed,
-    tempo: view.project.tempo,
+    isTuning: view.tuner,
   }));
-  const [surface, setSurface] = useState<ControllerSurface>('pedals');
-
-  useWakeLock(true);
-
-  const recording = state === 'recording';
-  const activeIndex = tracks.findIndex(({ id }) => id === armed);
-  const activeTrack = (activeIndex >= 0 ? tracks[activeIndex] : tracks[0]) ?? null;
-  const trackPosition = activeIndex >= 0 ? activeIndex + 1 : tracks.length > 0 ? 1 : 0;
-  const conn = connectionSummary(jam);
-
-  /** Step armed track backwards or forwards on the host or local session. */
-  const stepTrack = (offset: -1 | 1) => {
-    haptic(12);
-    studio.dispatch({ type: 'armNeighbour', offset });
-  };
+  const shown = page.use();
+  const stopped = whyStopped(jam);
+  /** The tuner of a computer shows on its own screen. */
+  const isTunerHere = isTuning && !jam;
+  const track = tracks.find(({ id }) => id === armed) ?? tracks[0] ?? null;
+  useNumberKeys();
 
   return (
-    <div className="controller" data-recording={recording || undefined}>
+    <div className="controller" data-recording={isRecording || undefined}>
       <header className="ctrl-header">
-        <div className="ctrl-conn" role="status" aria-label={`Connection: ${conn.label}, ${conn.detail}`}>
-          <Lamp on={conn.live} />
-          <span className="ctrl-conn-text">
-            <b>{conn.label}</b>
-            <small data-warning={conn.warning || undefined}>{conn.detail}</small>
-          </span>
-        </div>
-
-        <div className="ctrl-track-switch" role="group" aria-label="Active track">
-          <button
-            type="button"
-            className="ctrl-track-btn"
-            aria-label="Previous track"
-            disabled={tracks.length < 2}
-            onClick={() => stepTrack(-1)}
-          >
-            <Icon name="left" size={22} />
-          </button>
-          <span className="ctrl-track-now">
-            <b>{activeTrack?.name ?? 'No track'}</b>
-            {tracks.length > 0 && (
-              <small>
-                {trackPosition} / {tracks.length}
-              </small>
-            )}
-          </span>
-          <button
-            type="button"
-            className="ctrl-track-btn"
-            aria-label="Next track"
-            disabled={tracks.length < 2}
-            onClick={() => stepTrack(1)}
-          >
-            <Icon name="right" size={22} />
-          </button>
-        </div>
-
-        <div className="ctrl-clock">
-          {recording && <span className="ctrl-rec-dot" aria-label="Recording" />}
-          <BarBeat />
-          <span className="ctrl-tempo" aria-label={`${Math.round(tempo)} beats per minute`}>
-            {Math.round(tempo)} <small>BPM</small>
-          </span>
-        </div>
-
-        <div className="ctrl-header-end">
-          {jam && <LeaveButton jam={jam} />}
-          {onExit && (
-            <Button
-              icon="close"
-              className="ctrl-exit"
-              aria-label="Exit controller mode"
-              onClick={() => {
-                haptic(10);
-                onExit();
-              }}
-            >
-              Exit
-            </Button>
-          )}
-        </div>
+        <Connection jam={jam} />
+        <TrackSwitch isStopped={stopped !== null} />
+        <Clock isRecording={isRecording} />
+        {onExit ? (
+          <Button icon="close" className="ctrl-exit" aria-label="Exit controller mode" onClick={onExit}>
+            Exit
+          </Button>
+        ) : (
+          jam && <LeaveButton jam={jam} />
+        )}
       </header>
 
-      <nav className="ctrl-tabs" aria-label="Controller surfaces">
+      <nav className="ctrl-tabs" aria-label="Pages of the controller" data-behind-sheets>
         <Chooser
-          label="Controller surface"
+          label="Page of the controller"
           size="large"
-          options={SURFACES}
-          value={surface}
+          options={PAGES}
+          value={shown}
           onChange={(next) => {
             haptic(8);
-            setSurface(next);
+            if (isTunerHere) studio.closeTuner();
+            page.set(next);
           }}
         />
       </nav>
 
-      <main className="ctrl-body">
-        {surface === 'pedals' &&
-          (activeTrack ? <PedalsDeck track={activeTrack} /> : <EmptyTrack />)}
-        {surface === 'shortcuts' && <ShortcutsDeck track={activeTrack} />}
-        {surface === 'xy' &&
-          (activeTrack ? <XYPadDeck track={activeTrack} /> : <EmptyTrack />)}
+      <DarkScreen />
+
+      <main className="ctrl-body" data-behind-sheets>
+        <Heading
+          jam={jam}
+          page={isTunerHere ? 'Tuner' : PAGES.find(({ value }) => value === shown)!.label}
+          isStopped={stopped !== null}
+        />
+        <div className="ctrl-deck scrolls" inert={stopped !== null}>
+          {isTunerHere ? (
+            <Tuning />
+          ) : shown === 'shortcuts' ? (
+            <ShortcutsDeck track={track} />
+          ) : !track ? (
+            <div className="ctrl-none">
+              <NoTrack />
+            </div>
+          ) : shown === 'pedals' ? (
+            <PedalsDeck track={track} />
+          ) : (
+            <XYPadDeck track={track} />
+          )}
+        </div>
+        {stopped && (
+          <div className="ctrl-stopped">
+            <strong>{stopped.title}</strong>
+            <p>{stopped.text}</p>
+          </div>
+        )}
+        <p className="ctrl-spoken" role="status">
+          {stopped ? `${stopped.title}. ${stopped.text}` : jam && `Connected to ${hostName(jam)}.`}
+        </p>
       </main>
 
       <Notice beside={null} />
@@ -147,7 +122,79 @@ export function ControllerView({ onExit }: ControllerViewProps) {
   );
 }
 
-/** Smooth 60 fps Bar.Beat readout updated directly through a ref to avoid React re-renders. */
+/** Says where one has come to, and takes the focus, so that the next Tab is the first pad. */
+function Heading({ jam, page, isStopped }: { jam: Jam | null; page: string; isStopped: boolean }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    // Back to the way in, when nothing else has taken the focus. The song draws its lines anew once it has a neck.
+    return () => {
+      requestAnimationFrame(() => {
+        if (document.activeElement !== document.body) return;
+        document.querySelector<HTMLElement>('.mobile-more-button, .guitar-button')?.focus({ preventScroll: true });
+      });
+    };
+  }, []);
+  // What had it is gone with its page or with a sheet, or it cannot be reached any more.
+  useLayoutEffect(() => {
+    const has = document.activeElement;
+    const isLost = has === document.body || (isStopped && has?.closest('.ctrl-deck, .ctrl-track-switch'));
+    if (isLost) heading.current?.focus({ preventScroll: true });
+  }, [isStopped, page]);
+  const what = jam && !(jam.me && jam.me.rights !== 'control') ? `Controller for ${hostName(jam)}` : 'Controller';
+  return (
+    <h1 ref={heading} className="ctrl-spoken" tabIndex={-1}>
+      {what}, {page === 'XY pad' ? page : page.toLowerCase()}
+    </h1>
+  );
+}
+
+/** The track that the pads act on. */
+function TrackSwitch({ isStopped }: { isStopped: boolean }) {
+  const studio = useStudio();
+  const { tracks, armed } = useView((view) => ({ tracks: view.project.tracks, armed: view.armed }));
+  const step = (offset: -1 | 1) => () => {
+    haptic(12);
+    studio.dispatch({ type: 'armNeighbour', offset });
+  };
+  const previous = usePress(step(-1));
+  const next = usePress(step(1));
+  const at = Math.max(0, tracks.findIndex(({ id }) => id === armed));
+  const isAlone = tracks.length < 2 || isStopped;
+  return (
+    <div className="ctrl-track-switch" role="group" aria-label="Track">
+      <button type="button" className="ctrl-track-btn" aria-label="Previous track" disabled={isAlone} {...previous}>
+        <Icon name="left" />
+      </button>
+      <span className="ctrl-track-now">
+        <b>{tracks[at]?.name ?? 'No track yet'}</b>
+        {tracks.length > 0 && (
+          <small>
+            Track {at + 1} of {tracks.length}
+          </small>
+        )}
+      </span>
+      <button type="button" className="ctrl-track-btn" aria-label="Next track" disabled={isAlone} {...next}>
+        <Icon name="right" />
+      </button>
+    </div>
+  );
+}
+
+function Clock({ isRecording }: { isRecording: boolean }) {
+  const tempo = useView((view) => Math.round(view.project.tempo));
+  return (
+    <div className="ctrl-clock">
+      {isRecording && <span className="ctrl-rec-dot" role="img" aria-label="Recording" />}
+      <BarBeat />
+      <span className="ctrl-tempo">
+        {tempo} <small>bpm</small>
+      </span>
+    </div>
+  );
+}
+
+/** Written past React, which would have to draw everything anew sixty times a second. */
 function BarBeat() {
   const studio = useStudio();
   const ref = useRef<HTMLSpanElement>(null);
@@ -167,11 +214,20 @@ function BarBeat() {
   );
 }
 
-/** Calm fallback when a song currently has zero tracks. */
-function EmptyTrack() {
+/** The tuner in place of the pads. On a phone it has no way out of its own, because there it is one of the pedals. */
+function Tuning() {
+  const studio = useStudio();
+  const isPhone = useIsPhone();
   return (
-    <div className="ctrl-empty" role="status">
-      <p>No track is open on the rig yet.</p>
+    <div className="ctrl-tuning">
+      <Fetched part={tuner} name="the tuner">
+        {(Tuner) => <Tuner />}
+      </Fetched>
+      {isPhone && (
+        <Button size="large" variant="second" onClick={() => studio.closeTuner()}>
+          Done
+        </Button>
+      )}
     </div>
   );
 }

@@ -16,7 +16,7 @@
  * For a guest in somebody else's song it is slimmer: the people stand beside the views, and what guests cannot
  * have is left out. What they see before and after is in jam/Door.tsx.
  */
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './tokens.css';
 import './App.css';
 import { isControllerMode } from '../core/jam';
@@ -24,12 +24,16 @@ import { useJam, useOpened, useStudio, useView } from '../core/react';
 import { PRESET_FRAGMENT } from '../core/presetShare';
 import { PedalNotice } from './board/PedalNotice';
 import { playShows } from './board/pedals';
+import { DarkScreen } from './controller/DarkScreen';
 import { CreateNav } from './create/CreateNav';
 import { useExtra } from './extras/extras';
+import { Fetched } from './Fetched';
 import { workspace } from './frame/workspace';
+import { BackCloses } from './controls';
 import { Boundary } from './frame/Boundary';
 import './frame/devGuitar';
 import './frame/frame.css';
+import { HelpSheet } from './frame/HelpSheet';
 import { Notice } from './frame/Notice';
 import { RecordOverlay } from './frame/RecordOverlay';
 import { SecondRow } from './frame/SecondRow';
@@ -38,6 +42,7 @@ import { StartScreen } from './frame/StartScreen';
 import { controllerOpen, sheet, showroomOpen } from './frame/state';
 import { TopBar } from './frame/TopBar';
 import { GuitarSheet } from './guitar/GuitarSheet';
+import { LeaveButton } from './jam/LeaveButton';
 import { Listening } from './jam/Listening';
 import { Pocket } from './jam/Pocket';
 import './mobile/mobile.css';
@@ -45,40 +50,20 @@ import { MobileMoreSheet } from './mobile/MobileMoreSheet';
 import { PhoneShell } from './mobile/PhoneShell';
 import { mobileMoreOpen } from './mobile/state';
 import { useIsPhone } from './mobile/viewport';
+import { arrange, askRoadie, controller, create, guitarShowroom, mix, playSong, tuner } from './parts';
 import { PlayView } from './play/PlayView';
 import { clearSelection, setSelection, useSelection } from './selection';
 import { SongsSheet } from './songs/SongsSheet';
 import { askPanel } from './store';
 
-/** Lazily loaded secondary views to keep initial Play load fast. */
-const [ArrangeView, loadArrange] = ahead(async () => (await import('./arrange/ArrangeView')).ArrangeView);
-const CreateView = lazy(async () => ({ default: (await import('./create/CreateView')).CreateView }));
-const [MixView, loadMix] = ahead(async () => (await import('./mix/MixView')).MixView);
-const [TunerView, loadTuner] = ahead(async () => (await import('./tuner/TunerView')).TunerView);
-const AskPanel = lazy(async () => ({ default: (await import('./ai/AskPanel')).AskPanel }));
-const ControllerView = lazy(async () => ({ default: (await import('./controller')).ControllerView }));
-const PlaySong = lazy(async () => ({ default: (await import('./songs/PlaySong')).PlaySong }));
-const GuitarShowroom = lazy(async () => ({ default: (await import('./showroom/GuitarShowroom')).GuitarShowroom }));
-
-/**
- * Like `lazy`, and the second part fetches it before it is wanted. What is there by then is shown at once: React would
- * otherwise leave the place empty for a moment, and a finger that is quick would touch nothing.
- */
-function ahead(load: () => Promise<ComponentType>): [ComponentType, () => Promise<unknown>] {
-  let ready: { default: ComponentType } | undefined;
-  const fetch = async () => (ready = { default: await load() });
-  // React takes the answer of this one within the call.
-  const now = { then: (done: (view: typeof ready) => void) => done(ready) } as unknown as ReturnType<typeof fetch>;
-  return [lazy(() => (ready ? now : fetch())), fetch];
-}
-
 /** Top-level application frame switching cleanly between desktop, tablet, and phone workstation shells. */
 export function App({ projectLink = null }: { projectLink?: string | null }) {
-  // A guest who has already joined can use the studio without another audio gesture.
   const studio = useStudio();
   const layout = workspace.use();
   const jam = useJam();
   const [started, setStarted] = useState(() => {
+    // Whoever comes for a song sees the song.
+    if (studio.jam || projectLink) controllerOpen.set(false);
     if (!studio.jam) return false;
     setSelection({ view: 'play' });
     // The tap on Join was the first one. After a reload there was none yet.
@@ -88,11 +73,13 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   // A guest has nothing to write in somebody else's song.
   const chosen = jam && wanted === 'create' ? 'play' : wanted;
   const tuning = useView((view) => view.tuner);
-  const controlling = controllerOpen.use();
+  // The first tap belongs to the sound.
+  const controlling = controllerOpen.use() && started;
   const showroom = showroomOpen.use();
   const asking = askPanel.use();
   const graphite = useExtra('graphite');
-  const view = tuning ? 'tuner' : controlling ? 'controller' : chosen;
+  // The controller shows the tuner itself, where its pads are.
+  const view = controlling ? 'controller' : tuning ? 'tuner' : chosen;
   const open = sheet.use();
   const [playingSong, setPlayingSong] = useState(false);
   const moreOpen = mobileMoreOpen.use();
@@ -101,15 +88,22 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   /** Create has a frame of its own: ways to go at the left, the song along the bottom. Phones keep theirs. */
   const hasOwnFrame = view === 'create' && !isPhone;
   const close = () => sheet.set(null);
-  // Suspend studio commands while the start screen or song player owns the keyboard.
-  useShortcuts(!started || playingSong);
+  const leaveShowroom = () => showroomOpen.set(false);
+  const leaveSong = () => {
+    setPlayingSong(false);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.song-play-entry')?.focus());
+  };
+  useShortcuts(playingSong, jam !== null && isPhone && !isControllerMode(jam));
+  const start = !started && <StartScreen projectLink={jam ? null : projectLink} onDone={() => setStarted(true)} />;
   useNoBrowserGestures();
   useFreshSelection();
   useEffect(() => {
     if (studio.jam) return;
     // A pasted link can change just the fragment, without mounting the app again.
     const offerSound = () => {
-      if (location.hash.startsWith(PRESET_FRAGMENT)) sheet.set('songs');
+      if (!location.hash.startsWith(PRESET_FRAGMENT)) return;
+      controllerOpen.set(false);
+      sheet.set('songs');
     };
     offerSound();
     window.addEventListener('hashchange', offerSound);
@@ -117,28 +111,35 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   }, [studio]);
   // A swipe shows the next pedal at once, so it has to be there. What fails now is asked for again when it is wanted.
   useEffect(() => {
-    if (isPhone && started) void Promise.allSettled([loadArrange(), loadMix(), loadTuner()]);
+    if (isPhone && started) void Promise.allSettled([arrange.fetch(), mix.fetch(), tuner.fetch()]);
   }, [isPhone, started]);
+  const isController = isControllerMode(jam);
+  useEffect(() => {
+    if (isController) void controller.fetch().catch(() => {});
+  }, [isController]);
 
-  // Keep covered buttons and their dialogs out of the tab order until the first gesture.
-  if (!started) return <StartScreen projectLink={jam ? null : projectLink} onDone={() => setStarted(true)} />;
-  if (isControllerMode(jam)) {
+  // Phones of guests have one page of their own, which has no frame to stand behind this.
+  if (start && jam && (isController || isPhone)) return start;
+  if (jam && isController) {
     return (
-      <Boundary fallback={null}>
-        <Suspense fallback={null}>
-          <ControllerView />
-        </Suspense>
-      </Boundary>
+      <Fetched part={controller} name="the controller" place="window" out={<LeaveButton jam={jam} />}>
+        {(Controller) => <Controller />}
+      </Fetched>
     );
   }
   if (jam && isPhone) return <Pocket jam={jam} />;
   if (view === 'controller') {
+    const exit = () => {
+      if (studio.view.tuner) studio.closeTuner();
+      controllerOpen.set(false);
+    };
     return (
-      <Boundary fallback={null}>
-        <Suspense fallback={null}>
-          <ControllerView onExit={() => controllerOpen.set(false)} />
-        </Suspense>
-      </Boundary>
+      <>
+        <BackCloses onClose={exit} />
+        <Fetched part={controller} name="the controller" place="window" out="Exit" onOut={exit}>
+          {(Controller) => <Controller onExit={exit} />}
+        </Fetched>
+      </>
     );
   }
   const front = (
@@ -146,28 +147,28 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
       <div className="view-main">
         {/* Everything drawn on a canvas is drawn anew in another look. */}
         <Boundary key={graphite ? 'graphite' : 'slate'} resetKey={view}>
-          <Suspense fallback={null}>
-            {view === 'play' && (jam?.rights === 'listen' ? <Listening jam={jam} /> : <PlayView />)}
-            {view === 'create' && <CreateView />}
-            {view === 'arrange' && <ArrangeView />}
-            {view === 'mix' && <MixView />}
-            {view === 'tuner' && <TunerView />}
-          </Suspense>
+          {view === 'play' && (jam?.rights === 'listen' ? <Listening jam={jam}><DarkScreen /></Listening> : <PlayView />)}
+          {view === 'create' && <Fetched part={create} name="Create">{(Create) => <Create />}</Fetched>}
+          {view === 'arrange' && <Fetched part={arrange} name="Arrange">{(Arrange) => <Arrange />}</Fetched>}
+          {view === 'mix' && <Fetched part={mix} name="Mix">{(Mix) => <Mix />}</Fetched>}
+          {view === 'tuner' && <Fetched part={tuner} name="the tuner">{(Tuner) => <Tuner />}</Fetched>}
         </Boundary>
       </div>
+      {/* On a phone it lies over the pedal, elsewhere it stands beside the view. */}
+      {asking && !jam && isPhone && <BackCloses onClose={() => askPanel.set(false)} />}
       {asking && !jam && (
-        <Boundary fallback={null}>
-          <Suspense fallback={<aside className="side-panel" />}>
-            <AskPanel />
-          </Suspense>
-        </Boundary>
+        <Fetched part={askRoadie} name="Roadie" place="panel" onOut={() => askPanel.set(false)}>
+          {(Panel) => <Panel />}
+        </Fetched>
       )}
       <RecordOverlay overNeck={view === 'play'} />
     </main>
   );
   return (
     <>
-      <div className="app" inert={playingSong || undefined} data-phone={isPhone || undefined}
+      {/* In front, so that the Tab key goes on with the first control of the studio once this is gone. */}
+      {start}
+      <div className="app" inert={playingSong || !started || undefined} data-phone={isPhone || undefined}
         data-create={hasOwnFrame || undefined}
         data-transport-bottom={layout.transportBottom || hasOwnFrame || undefined}
         data-views-bottom={layout.viewsBottom || undefined}
@@ -184,29 +185,36 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
             {front}
           </div>
         )}
-        {/* What is said while the player for songs covers all of this waits until it can be read. */}
-        {!playingSong && <Notice beside={open} />}
+        {/* What there is to say from before the start waits until it can be read, and so does the sheet that a link opens.
+            While the player for songs covers all of this, it waits too. */}
+        {started && !playingSong && <Notice beside={open} />}
         <PedalNotice beside={open} />
-        <Boundary resetKey={`${open ?? ''}-${moreOpen ? 'more' : ''}`} fallback={null}>
-          {open === 'songs' && !jam && !playingSong && <SongsSheet onClose={close} onPlaySong={() => setPlayingSong(true)} />}
-          {open === 'guitar' && <GuitarSheet onClose={close} />}
-          {showroom && !jam && (
-            <Suspense fallback={null}>
-              <GuitarShowroom onClose={() => showroomOpen.set(false)} />
-            </Suspense>
-          )}
-          {moreOpen && isPhone && <MobileMoreSheet onClose={() => mobileMoreOpen.set(false)} />}
-        </Boundary>
+        {started && (
+          <Boundary resetKey={`${open ?? ''}-${moreOpen ? 'more' : ''}`} fallback={null}>
+            {open === 'songs' && !jam && !playingSong && <SongsSheet onClose={close} onPlaySong={() => setPlayingSong(true)} />}
+            {open === 'guitar' && <GuitarSheet onClose={close} />}
+            {open === 'help' && !playingSong && <HelpSheet onClose={close} />}
+            {moreOpen && isPhone && <MobileMoreSheet onClose={() => mobileMoreOpen.set(false)} />}
+          </Boundary>
+        )}
+        {showroom && !jam && (
+          <>
+            <BackCloses onClose={leaveShowroom} />
+            <Fetched part={guitarShowroom} name="the showroom" place="window" out="Close" onOut={leaveShowroom}>
+              {(Showroom) => <Showroom onClose={leaveShowroom} />}
+            </Fetched>
+          </>
+        )}
       </div>
       {playingSong && !jam && (
-        <Boundary fallback={<button type="button" onClick={() => setPlayingSong(false)}>Back to songs</button>}>
-          <Suspense fallback={<p role="status">Opening Play a song…</p>}>
-            <PlaySong onExit={() => {
-              setPlayingSong(false);
-              requestAnimationFrame(() => document.querySelector<HTMLElement>('.song-play-entry')?.focus());
-            }} />
-          </Suspense>
-        </Boundary>
+        <>
+          {/* It leads back to the sheet it was opened from. */}
+          {open && <BackCloses onClose={close} />}
+          <BackCloses onClose={leaveSong} />
+          <Fetched part={playSong} name="Play a song" place="window" out="Back to songs" onOut={leaveSong}>
+            {(PlaySong) => <PlaySong onExit={leaveSong} />}
+          </Fetched>
+        </>
       )}
     </>
   );

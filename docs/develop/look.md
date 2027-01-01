@@ -8,13 +8,13 @@ Both apps are drawn by these rules. What each control does and how it is worded 
 
 The window is one sheet of deep slate enamel, like the faceplate of a studio amplifier. Nothing sits inside decorative cards. Elements align to one shared left text edge by space and typography. Only music has a filled body: regions (called `blocks` in the player guide), notes and played strings. Controls are lines, words and glyphs.
 
-Tokens live in one place per app: [`apps/native/src/theme.rs`](../../apps/native/src/theme.rs) and [`apps/web/src/ui/tokens.css`](../../apps/web/src/ui/tokens.css). The website and the gear kit take theirs from [the design system](design-system.md), whose colours for the stage are the same ones.
+Tokens live in one place per app: [`apps/native/src/theme.rs`](../../apps/native/src/theme.rs) and [`apps/web/src/ui/tokens.css`](../../apps/web/src/ui/tokens.css). The website and the gear kit take theirs from [the design system](design-system.md), whose colours for the stage are the same ones. One page of the website shows all of it: [the design page](https://getroadie.cloud/design/).
 
 ## Rules
 
-1. **No boxes.** Filled surfaces are limited to: an open menu or popover, a text field, the patch display, a timeline region (`block`), a white QR code tile, and at most one primary filled action button (rule 6).
+1. **No boxes.** Filled surfaces are limited to: an open menu or popover, a text field, the patch display, a timeline region (`block`), a white QR code tile, and at most one primary filled action button (rule 6). The browser app makes two exceptions on purpose: Play and Record are solid keys, and in **Play a song** the secondary buttons have a solid face, so that nobody takes a lane or a caption for a button.
 2. **One lamp.** A small warm amber light means "on" (`Cycle`, `Click`, an active footswitch, a connected MIDI controller, the current sound, an active live session). It means nothing else.
-3. **Where you are** is `ivory` text with a 2 px `ivory` underline in every chooser: `Play | Arrange | Mix`, `Sounds | Pedalboard`, sound categories, `Neck | Keys | Learn`, pinned-song parts, session tabs, Companion Controller tabs (`Pedals | Shortcuts | XY Pad`), and the names of the pedals on a phone (`Sounds | Play | Sliders | Pedalboard | Arrange | Mix | Tuner`). Unselected destinations use `choice`. Never a pill, never a lamp.
+3. **Where you are** is `ivory` text with a 2 px `ivory` underline in every chooser: `Play | Arrange | Mix`, `Sounds | Pedalboard`, sound categories, `Neck | Keys | Learn`, pinned-song parts, session tabs, Companion Controller tabs (`Pedals | Shortcuts | XY pad`), the names of the pedals on a phone (`Create | Sounds | Play | Sliders | Pedalboard | Arrange | Mix | Tuner`), and the kinds of gear on the page `gear/` of the website. Unselected destinations use `choice`. Never a pill, never a lamp.
 4. **Deeds** (actions such as `Roadie`, `Layout`, `Showroom`, `Tuner`, `Session`, `Add drummer`, `Edit`, `Duplicate`) are `ivory` words preceded by a small glyph. `Roadie` has its pick there instead of a glyph. Controls that open a menu end with a chevron. Navigation tabs never carry glyphs, so a destination is distinguishable from an action at a glance.
 5. **Record red is only for recording.** String colours belong exclusively to strings and the notes played on them.
 6. **At most one filled ivory button** on screen at a time, reserved for the primary answer Roadie is waiting on (`Let in`, `Copy the link`, `Ask`). Secondary answers are outlined.
@@ -46,9 +46,9 @@ String at rest: 42% mixed into `ground`. Recorded note: 90% string colour (10% g
 
 ### Roadie, the pick
 
-The assistant is a guitar pick with a dark window for its eyes, and nothing else: no hair, no clothes, no limbs. It stands in the top right corner before the word `Roadie`, larger in its panel, and in place of a glyph wherever a button opens that panel. It never lies over the neck, the timeline or a control. Its colours are the `pick-` tokens in `tokens.css`; the shapes are in [`pickLook.ts`](../../apps/web/src/ui/ai/pickLook.ts).
+The assistant is a guitar pick with a dark window for its eyes, and nothing else: no hair, no clothes, no limbs. It stands in the top right corner before the word `Roadie`, larger in its panel, and in place of a glyph wherever a button opens that panel. It never lies over the neck, the timeline or a control. Its colours are the `pick-` tokens in `tokens.css`; the shapes are in [`pickLook.ts`](../../apps/web/src/ui/ai/pickLook.ts). The desktop app draws it too, with the resting face only ([`pick.rs`](../../apps/native/src/ui/frame/pick.rs)).
 
-It makes five faces, the newest reason first: glad after it changed something, speaking after it only answered, looking down while somebody writes to it, nodding while the song plays, and otherwise resting. A command that was refused is an answer, not a success. With reduced motion the faces change and nothing moves.
+It makes five faces, the newest reason first: glad after it changed something or while new sounds wait to be tried, speaking after it only answered, looking down while somebody writes to it, nodding while the song plays, and otherwise resting. A command that was refused is an answer, not a success. With reduced motion the faces change and nothing moves.
 
 ### Extras
 
@@ -59,7 +59,7 @@ What is described here is the usual look. Two things can be switched on in **Lay
 | Element | Font | Desktop `>= 1400 px` / `1180–1399 px` | Phone (`<= 799 px` or `<= 559 px` tall) |
 |---|---|---|---|
 | Patch display | Barlow Medium | `36` down to `16`, one line | `36` down to `16` |
-| Tuner note | Barlow Regular | `300`, octave `44` | Scaled proportionally to viewport height |
+| Tuner note | Barlow Regular | Desktop app `300 / 236`, octave `44`; browser app at most `420 / 236`, on tablets `200` | `220`, also in windows lower than `720 px` |
 | Bar and beat | Semi Condensed Medium, tabular digits | `54 / 46` (room for `128.4`) | `20` |
 | Chord | Semi Condensed SemiBold | `44 / 38` above the neck (shown once per screen) | `22` |
 | Sheet / panel title | Barlow Medium | `30 / 26` | `22` |
@@ -69,6 +69,8 @@ What is described here is the usual look. Two things can be switched on in **Lay
 | Other controls | Semi Condensed Medium | `18`, dense rows `17` | `16`, dense rows `15` |
 | Descriptions / blurbs | Barlow Regular | `20 / 18` | `15` |
 | Second lines, scale numbers | Barlow Regular | `15`, nothing smaller | `15`, nothing smaller |
+
+On phones the number beside the tuner note is `34` to `56 px` upright and at most `48 px` in landscape, and a long word gets smaller until it fits.
 
 ## Frame
 
@@ -90,14 +92,17 @@ Controller status sits on the line immediately above the neck. In `Arrange` and 
 
 ## Parts
 
-- **Sliders**: 1.5 px `engraved` track, 2.5 px `ivory` active travel, `40 × 5 px` `ivory` handle with 6 px clearance above and below; the entire column is draggable. Modified values show a reset glyph beside the number and a 4 px ring at the preset's saved position. Bypassed units render `engraved` with `Off` in place of the number.
-- **A pedal on a phone**: the view is one chassis plate (`chassis-face`, `chassis-bevel`, corners `18 px`) on a darker board, `8 px` from the edges of the window. `4 px` of its neighbours show at both sides. While a finger moves it, the next plate shows its name in `quiet`. It settles in 160 ms; with reduced motion the pedal changes at once. Below it Play and Record are rings of `64 px` on one signal line, which is as wide as the window.
+- **Sliders**: 1.5 px `engraved` track, 2.5 px `ivory` active travel, `40 × 5 px` `ivory` handle with 6 px clearance above and below; the entire column is draggable. Modified values show a reset glyph beside the number and a 4 px ring at the preset's saved position. Bypassed units render `engraved` with `Off` in place of the number. In the desktop app's Mix the reset sign stands inside the ring of the knob, because there is no room beside the number when there are many tracks. A fader has no sign there: its number leads to `Back to 0 dB`.
+- **A pedal on a phone**: the view is one chassis plate (`chassis-face`, `chassis-bevel`, corners `18 px`) on a darker board, `8 px` from the edges of the window. `4 px` of its neighbours show at both sides. While a finger moves it, the next plate shows its name in `quiet`. It settles in 160 ms; with reduced motion the pedal changes at once. Below it Play and Record have the same solid faces as on larger screens, in the same place under every pedal.
+- **Play and Record** (browser app): a face of `56 px` with corners of `8 px` in a target of `64 px`. Play is `ivory` and turns to the colour of the lamp while the song runs, count-in included. Record is a dark key with a red glyph. It has a red edge while it counts in or waits, and fills with `record` red while a take is recorded.
 - **Knobs**: 270-degree arc (`r = 27 / 22`, `52 px` cell on smaller screens and phones), 1.5 px ring, 2.5 px `ivory` active arc, pointer from `0.3 r` to the ring. Bipolar knobs (`Bass`, `Middle`, `Treble`, `Pan`) centre at twelve o'clock.
-- **Faders**: `48 × 7 px` handle; meters dimmer than the handle; one shared dB scale on the left. Channel strips cap at 200 px wide, narrow down to 96 px as track count grows, and scroll horizontally beyond that. `Mute` and `Solo` are words paired with a lamp.
+- **Faders**: `48 × 7 px` handle; meters dimmer than the handle; one shared dB scale on the left. `Mute` and `Solo` are words paired with a lamp.
+  - Browser app: channel strips cap at 328 px wide and narrow down to 96 px as track count grows, to 128 px where the desk is lower than 540 px and to 178 px where it is lower than 364 px, because dials and words always stand beside the fader there. Beyond that they scroll horizontally. Below 136 px `Pan` stands above `Space` and `Mute` above `Solo`. A small reset arrow stands at a changed number.
+  - Desktop app: the strips stand up to 324 px apart, and what is in them ends at 200 px. The scale begins at +6. From 184 px the knobs stand beside the fader, and below 152 px `Mute` stands above `Solo`.
 - **Neck**: string gauges `3.4, 2.9, 2.4, 1.9, 1.5, 1.2 px`; fret wires in `hair`, thinner than every string; open-string letters in string colours. Fretted notes draw a `0.38 × pitch` disc carrying the note letter. Only the vibrating segment from finger to bridge illuminates and oscillates up to `0.35 × pitch` with loudness, standing still when `prefers-reduced-motion` is set.
-- **Pedalboard**: units sit along one horizontal signal line. Each footswitch is an `r = 19` ring with a centred lamp; when bypassed, the signal line arcs over it in a semicircle. Empty `Dirt` or `Motion` slots show a dotted ring with `Add dirt` or `Add motion`. Two 112 px valves stand free in the `Amp` unit and glow with `Gain`.
+- **Pedalboard**: units sit along one horizontal signal line, in the browser app in windows from about 1024 px; upright tablets have two such lines. Each footswitch is an `r = 19` ring with a centred lamp; when bypassed, the signal line arcs over it in a semicircle. In the browser app the lamp is dark and the line arcs over the ring for an effect that stands at 0 too. Empty `Dirt` or `Motion` slots show a dotted ring with `Add dirt` or `Add motion`. Two 112 px valves stand free in the `Amp` unit where there is room for them, and glow with `Gain`.
 - **Arrange**: timeline regions (`blocks` in the guide) use `body` fill with a clear title patch, notes in string colours, drum hits as upright ticks, brightness scaled by velocity. Selected regions switch to `touch` fill with a 1.5 px `ivory` outline and edge grips. `Cycle` is a single `lamp`-coloured bar between musical repeat signs with 48 px grab zones at each end. Selected region actions sit in a single row at the foot (`Delete` isolated at the far right), replaced by note-editing actions when the lower-half piano-roll editor is open.
-- **Tuner**: oversized note name in its string colour, cent offset on the left, tuning direction on the right, and the six strings below as the sole scale with a central `"In tune"` band and animated string windings that settle still when in tune.
+- **Tuner**: oversized note name in its string colour, cent offset on the left, tuning direction on the right, and the six strings below as the sole scale with a central `"In tune"` band and animated string windings that settle still when in tune. In the browser app the mark of the string that is tuned is the largest, `12` to `16 px` in radius, on clear ground: the windings end `8 px` before it. In tune, note and word also get the glow of a lit lamp, so that they change in brightness as well. On phones the string keys stand below the scale, in landscape and in windows lower than `720 px` at its left. In landscape the settings have two columns, and on every phone they end above Play and Record.
 - **Text fields**: `body` fill, 1 px `engraved` border, 6 px radius, 2 px `ivory` focus ring.
 - **People**: initial letter inside a thin ring of the participant's assigned colour, echoed on their track header.
 - **Menus and popovers**: `touch` fill, 8 px radius, soft elevation shadow, 48 px row height.

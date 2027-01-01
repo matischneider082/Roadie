@@ -23,8 +23,8 @@ lost its response, check the list before retrying.
 
 ## Control an open web song
 
-1. In the self-hosted player, start sound, click the song name and choose **Enable live MCP**.
-   Keep the tab open. The code beside **MCP live** identifies it.
+1. In the self-hosted player, start sound, tap the song name at the top left and choose
+   **Enable live MCP**. Keep the tab open. The **Tab code** shown there identifies it.
 2. Call `list_web_sessions`. Match the player’s code to the returned `code` and use the full
    `web-…` project id in subsequent calls. If no tab matches, ask the player to connect.
    Never guess between tabs, switch to the desktop or create a copy on a failed live call.

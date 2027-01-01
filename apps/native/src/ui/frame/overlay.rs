@@ -1,15 +1,19 @@
 //! What the player sees while recording is about to start.
 
-use super::{pulse, Shell};
+use super::{aloud, pulse, Shell};
 use crate::{
     studio::Studio,
     theme::{self, size},
     ui::widgets::{line, line_width},
 };
-use eframe::egui::{emath::TSTransform, pos2, vec2, Align2, Painter, Pos2, Rect, Shape, Ui};
+use eframe::egui::{
+    accesskit::Role, emath::TSTransform, pos2, vec2, Align2, FontId, Painter, Pos2, Rect, Sense,
+    Shape, Ui, WidgetInfo,
+};
 use rh_model::TransportState;
 
 const WAITING: &str = "Waiting for your first note";
+const STOPS: &str = "Tap Stop to cancel.";
 
 /// The largest letters that egui draws are this many physical pixels high, and higher ones are missing without a word.
 const HIGHEST: f32 = 1000.0;
@@ -36,6 +40,59 @@ fn figure(painter: &Painter, middle: Pos2, text: &str, size: f32) {
     painter.add(shape);
 }
 
+/// The same for those who listen to the screen, as soon as it stands there or changes.
+fn told(ui: &Ui, rect: Rect, role: Role, words: &str, at_once: bool) {
+    let id = ui.unique_id().with(("told", role));
+    let response = ui.interact(rect, id, Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(role, true, words));
+    aloud(ui, &response, at_once);
+}
+
+/// How the sentence and the way out of it stand in the free part of a line.
+struct InLine {
+    font: FontId,
+    how: FontId,
+    /// Both of them on one line.
+    beside: bool,
+    /// From the light to the end of the words.
+    wide: f32,
+}
+
+impl InLine {
+    /// From the edge of the light to the words.
+    const LIGHT: f32 = 26.0;
+    const APART: f32 = 14.0;
+
+    /// All the ways, from the largest letters on.
+    fn ways(ui: &Ui) -> impl Iterator<Item = Self> + '_ {
+        let wide = |words: &str, font: &FontId| line_width(ui.painter(), words, font).ceil();
+        let ways = [
+            (size::TITLE, true),
+            (size::LABEL, true),
+            (size::LABEL, false),
+            (size::BODY, false),
+            (size::SMALL, false),
+        ];
+        ways.into_iter().map(move |(size, beside)| {
+            let font = theme::medium(size);
+            let how = theme::text(size.min(if beside { size::BODY } else { size::SMALL }));
+            let (a, b) = (wide(WAITING, &font), wide(STOPS, &how));
+            let words = if beside {
+                a + Self::APART + b
+            } else {
+                a.max(b)
+            };
+            let wide = Self::LIGHT + words;
+            Self {
+                font,
+                how,
+                beside,
+                wide,
+            }
+        })
+    }
+}
+
 impl Shell {
     /// One huge number over the whole view. True when it is shown; then the view is not drawn.
     pub fn count_in(&self, ui: &Ui, rect: Rect, studio: &Studio) -> bool {
@@ -52,10 +109,13 @@ impl Shell {
         let number = status.count_in.max(1).to_string();
         let middle = pos2(rect.center().x, rect.top() + high / 2.0);
         figure(painter, middle, &number, size);
+        let (above, below) = rect.split_top_bottom_at_y(rect.bottom() - words);
+        told(ui, above, Role::Timer, &number, true);
         let center = Align2::CENTER_CENTER;
         let at = pos2(rect.center().x, rect.bottom() - words / 2.0);
         let font = theme::text(look.about);
         let words = "Recording starts after the count";
+        told(ui, below, Role::Status, words, false);
         line(
             painter,
             at,
@@ -86,25 +146,48 @@ impl Shell {
         let at = pos2(left + 2.0 * LIGHT + 24.0, y);
         let from = Align2::LEFT_CENTER;
         line(painter, at, from, WAITING, &font, theme::IVORY, room);
-        let at = pos2(at.x, y + font.size * 0.5 + 30.0);
-        let words = "Recording starts when you play. Tap Stop to cancel.";
-        let font = theme::text(look.about);
-        line(painter, at, from, words, &font, theme::QUIET, room);
+        let below = pos2(at.x, y + font.size * 0.5 + 30.0);
+        let words = format!("Recording starts when you play. {STOPS}");
+        let about = theme::text(look.about);
+        let end = line(painter, below, from, &words, &about, theme::QUIET, room);
+        let place = Rect::from_min_max(pos2(left, y - font.size), pos2(left + room, end.bottom()));
+        let words = format!("{WAITING}. {words}");
+        told(ui, place, Role::Status, &words, false);
+    }
+
+    /// How wide the free part of the second line has to be for [`Shell::waiting_in_line`].
+    pub(super) fn waiting_needs(ui: &Ui) -> f32 {
+        InLine::ways(ui).last().map_or(0.0, |least| least.wide)
     }
 
     /// The same in the free part of the second line, for views that need all their space.
     pub fn waiting_in_line(ui: &Ui, rect: Rect) {
         const LIGHT: f32 = 7.0;
+        let fits = |way: &InLine| way.wide <= rect.width();
+        let way = InLine::ways(ui).find(fits);
+        let Some(way) = way.or_else(|| InLine::ways(ui).last()) else {
+            return;
+        };
         let painter = ui.painter();
-        let font = theme::medium(size::TITLE);
-        let room = rect.width() - 30.0;
-        let wide = line_width(painter, WAITING, &font).min(room);
-        let left = rect.center().x - (wide + 30.0) / 2.0;
+        let wide = way.wide.min(rect.width());
+        let place = Rect::from_center_size(rect.center(), vec2(wide, rect.height()));
+        // Two lines stand around the middle of the row.
+        let (up, down) = if way.beside { (0.0, 0.0) } else { (11.0, 11.0) };
+        let first = pos2(place.left() + InLine::LIGHT, place.center().y - up);
         let light = theme::RECORD.gamma_multiply(0.35 + 0.65 * pulse(ui));
-        painter.circle_filled(pos2(left + LIGHT, rect.center().y), LIGHT, light);
-        let at = pos2(left + 30.0, rect.center().y);
+        painter.circle_filled(pos2(place.left() + LIGHT, first.y), LIGHT, light);
         let from = Align2::LEFT_CENTER;
-        line(painter, at, from, WAITING, &font, theme::IVORY, wide + 1.0);
+        let room = place.right() - first.x + 1.0;
+        let said = line(painter, first, from, WAITING, &way.font, theme::IVORY, room);
+        let at = if way.beside {
+            pos2(said.right() + InLine::APART, first.y)
+        } else {
+            pos2(first.x, place.center().y + down)
+        };
+        let room = place.right() - at.x + 1.0;
+        line(painter, at, from, STOPS, &way.how, theme::QUIET, room);
+        let words = format!("{WAITING}. {STOPS}");
+        told(ui, place, Role::Status, &words, false);
     }
 }
 
