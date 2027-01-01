@@ -27,6 +27,8 @@ const HELP = `
 /** Another song is open only once this one is saved, which `dispatch` does not wait for. */
 const dispatch = (page: Page, action: { type: string; [more: string]: unknown }) =>
   page.evaluate(`studio.${action.type === 'newProject' ? 'replaceSong' : 'dispatch'}(${JSON.stringify(action)})`).then(page.rest);
+/** The playhead lives in the engine, which says a moment later where it stands. */
+const seek = (page: Page, tick: number) => dispatch(page, { type: 'seek', tick }).then(() => page.until(`studio.status.tick === ${tick}`));
 const showBoard = (page: Page) => page.press('Pedalboard');
 /** Where something is: left, top, right, bottom. */
 const boxOf = (page: Page, selector: string) =>
@@ -1551,7 +1553,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
 
         // With something to paste, as far on as the longest words go.
         await page.press('Copy');
-        await dispatch(page, { type: 'seek', tick: 128 * BAR });
+        await seek(page, 128 * BAR);
         await page.until(`document.querySelector('[aria-label="Paste at bar 129"]')`);
         const paste = 'Paste at bar 129';
         expect(await foot()).toEqual({ names: [...always, 'Copy', paste, ...duplicate, 'Select', 'More', 'Delete'], faults: [] });
@@ -1743,7 +1745,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await press('Cut', '.menu');
       expect(await focus()).toBe(isWide ? 'Select' : 'Zoom out');
 
-      await dispatch(page, { type: 'seek', tick: 14 * BAR });
+      await seek(page, 14 * BAR);
       if (!isWide) {
         await press('Add');
         await press('Section', '.menu');
@@ -1849,7 +1851,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await said()).toMatch(/, bars \d+ to \d+, on /);
       const before = await count();
       await page.key('c', 'ctrl');
-      await dispatch(page, { type: 'seek', tick: 70 * BAR });
+      await seek(page, 70 * BAR);
       await page.key('v', 'ctrl');
       expect(await count()).toBe(before + 1);
       expect(await said()).toContain('bars 71 to ');
@@ -1860,7 +1862,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       expect(await count()).toBe(before);
 
       // A name of one's own for a new section, and then that is what M is about.
-      await dispatch(page, { type: 'seek', tick: 9 * BAR });
+      await seek(page, 9 * BAR);
       await page.key('m');
       expect(await page.text('.section-panel h3')).toBe('New section at bar 10');
       await page.evaluate(`document.querySelector('.section-panel input').focus()`);
@@ -1909,7 +1911,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
         await page.press('Add');
         await page.press('Section');
       };
-      await dispatch(page, { type: 'seek', tick: 14 * BAR });
+      await seek(page, 14 * BAR);
       await open();
       expect(await page.text('.section-panel h3')).toBe('New section at bar 15');
       expect(await faults()).toEqual([]);
@@ -1940,7 +1942,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
         const outside = [...panel.querySelectorAll('button, input')].filter((e) => e.getBoundingClientRect().right > edge);
         return [...(panel.scrollWidth > panel.clientWidth ? ['it scrolls sideways'] : []), ...outside.map((e) => e.ariaLabel ?? e.innerText)];
       })()`);
-      await dispatch(page, { type: 'seek', tick: 14 * BAR });
+      await seek(page, 14 * BAR);
       await page.key('m');
       expect(await page.text('.section-panel h3')).toBe('New section at bar 15');
       expect(await cut()).toEqual([]);
