@@ -169,20 +169,27 @@ describe.skipIf(!browserPath)('makes the page larger', { timeout: 60_000 }, () =
       expect([await page.evaluate('taken'), await valueOf(slider)]).toEqual([2, 0.9]);
     });
 
-    it('on the pad of the stage controller: it springs back', async () => {
+    it.each(['Latch', 'Spring'])('on the pad of the stage controller, with %s: both sliders are where they were', async (mode) => {
       await startLarger(ON_ITS_SIDE, 'play');
       await page.evaluate(`import('/src/ui/frame/state.ts').then((state) => state.openController(studio))`);
       await page.until('document.querySelector(".ctrl-tabs")', 15_000);
       await page.evaluate(`document.querySelector('.ctrl-tabs [data-value=xy]').click()`);
       await page.until('document.querySelector(".ctrl-xy-pad")');
-      await page.evaluate(`[...document.querySelectorAll('.ctrl-letting-go button')].find((one) => one.innerText === 'Spring').click()`);
+      await page.evaluate(`[...document.querySelectorAll('.ctrl-letting-go button')].find((one) => one.innerText === '${mode}').click()`);
       await bring('.ctrl-xy-pad');
       const macros = () => page.evaluate<number[]>('studio.view.project.tracks.find(({ id }) => id === studio.view.armed).patch.macros');
-      const usual = await macros();
+      // Somebody has moved them before: Spring would go back to the sound's own values if the finger had been lifted.
+      const own = await macros();
+      await page.evaluate(`{
+        for (let index = 0; index < 6; index++) studio.dispatch({ type: 'setMacro', track: studio.view.armed, index, value: index % 2 ? 0.25 : 0.75 });
+        studio.dispatch({ type: 'endGesture' });
+      }`).then(page.rest);
+      const before = await macros();
+      expect(before).not.toEqual(own);
       const [x, y] = await middleOf('.ctrl-xy-pad');
       await rest([x + 90, y - 60], [x - 60, y - 40]);
       expect(await page.evaluate('taken')).toBe(2);
-      expect([await macros(), await page.has('.ctrl-xy-pad[data-dragging]')]).toEqual([usual, false]);
+      expect([await macros(), await page.has('.ctrl-xy-pad[data-dragging]')]).toEqual([before, false]);
     });
 
     it('on the title of the notes: they stay as high as they were', async () => {

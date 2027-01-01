@@ -785,6 +785,14 @@ describe.skipIf(!browserPath)('Play', () => {
       await page.evaluate(`document.querySelector('.board-amp-info').scrollIntoView({ block: 'center', inline: 'center' })`);
       await page.tap('.board-amp-info');
       expect(await page.evaluate<number>(`document.querySelectorAll('.rig-popover h3').length`)).toBe(3);
+      // The Showroom does not open in a session, so nothing leads there.
+      expect(await page.evaluate<string[]>(`[...document.querySelectorAll('.rig-popover button')].map((one) => one.innerText)`)).toEqual([]);
+      const [above, below] = await page.evaluate<[above: number, below: number]>(`(() => {
+        const panel = document.querySelector('.rig-popover').getBoundingClientRect();
+        const ends = [...document.querySelectorAll('.rig-popover a')].map((one) => one.getBoundingClientRect().bottom);
+        return [document.querySelector('.rig-popover h3').getBoundingClientRect().top - panel.top, panel.bottom - Math.max(...ends)];
+      })()`);
+      expect(below).toBeGreaterThanOrEqual(above);
       await page.key('Escape');
       expect(await page.evaluate(`document.querySelectorAll('.board-units [role=slider][aria-valuenow]').length`)).toBeGreaterThan(10);
       expect(await page.has('.board [inert]')).toBe(false);
@@ -1029,6 +1037,38 @@ describe.skipIf(!browserPath)('Play', () => {
       await page.press('Add');
       expect(await count()).toBe(1);
       expect(await page.has('.sheet')).toBe(false);
+    }, 60_000);
+
+    it('has the recordings on their way of both sounds that the arrows lead to, also round My sounds and a station', async () => {
+      await play(LARGE);
+      /** Recordings of these two that nobody has asked for yet, and how many they have. */
+      const beside = () =>
+        page.evaluate<[missing: string[], all: number]>(`import('/src/ui/play/shelves.ts').then(({ recordingsIn, shownSounds, soundAfter }) => {
+          const { patch } = studio.view.project.tracks.find(({ id }) => id === studio.view.armed);
+          const sounds = [...studio.view.mySounds, ...studio.catalog.patches];
+          const both = [1, -1].map((step) => soundAfter(patch, step, shownSounds.get(), studio));
+          const recordings = both.flatMap((id) => recordingsIn(sounds.find((one) => one.id === id)));
+          return [recordings.filter((id) => !studio.instruments.has(id)), recordings.length];
+        })`);
+      const goRound = async (steps: number) => {
+        let all = 0;
+        for (let step = 0; step < steps; step++) {
+          await expect.poll(async () => (await beside())[0], { message: (await name()) ?? '' }).toEqual([]);
+          all += (await beside())[1];
+          await page.press('Next sound');
+        }
+        return all;
+      };
+      // One of every kind, as somebody may have played them lately.
+      await page.evaluate(`Promise.all(['play/lately', 'play/shelves'].map((file) => import('/src/ui/' + file + '.ts'))).then(([{ lately }, { KINDS, recordingsIn }]) =>
+        void lately.set(KINDS.flatMap((kind) => studio.catalog.patches.find((one) => one.category === kind && recordingsIn(one).length > 0)?.id ?? [])))`);
+      await open('My sounds');
+      await page.tap('[aria-label="Played lately"] .sound-tile');
+      expect(await goRound(4)).toBeGreaterThan(4);
+      await open('Roadie Radio');
+      await page.evaluate(`document.querySelector('.stations [data-id=gloriana-blues-radio]').click()`).then(page.rest);
+      await page.tap('.along-sounds .sound-tile');
+      expect(await goRound(4)).toBeGreaterThan(4);
     }, 60_000);
 
     it('has no fold beside the name on a phone, which would hide nothing there', async () => {

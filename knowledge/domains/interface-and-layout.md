@@ -3,7 +3,7 @@ type: Contract
 title: "Interface Rules and Workspace Layout"
 description: "Shared vocabulary, responsive desktop/mobile layout, the second line, the focused song player, the tuner, pedalboard mapping and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:41:28Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T20:36:16Z" }
 sources:
   - { id: "practice-guide", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/guide/play-a-song.md", title: "Play a song guide" }
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
@@ -102,7 +102,7 @@ Whatever follows a finger has to let go on `pointercancel` as well as on `lostpo
 - A lesson is drawn on the instrument itself (`Practice.tsx`), on the neck or on the keys (`lessonOn`). Its texts come from `rh_guitar::harmony`, so both apps say the same: `why` is at most 19 characters, which is the room in the smallest desktop window, `about` a sentence, `hand` what one hand plays on the keys[^harmony].
 - Every list of sounds is one stop of the Tab key, and the arrows move in it (`useListKeys.ts`).
 - A guest may look at the sound and the pedalboard of somebody else (`useIsFixed`). Everything that would be refused is switched off there, each button and knob by itself (`BoardIsFixed` on the pedalboard), so that what only tells something, such as `Info`, still opens.
-- The order of the shelves is in `core/shelves.ts`, because the page has the recordings of the two sounds beside the current one fetched before the arrows are pressed.
+- `soundBeside` in `core/shelves.ts` says where the arrows beside a sound lead, because `studio.ts` has the recordings of both sounds fetched before one is pressed. My sounds and a station are gone round while they are open, which the page tells it with `goRound`.
 - The desktop app marks a changed sound beside its name with `Changed`. Both apps compare what can be heard (`same_voice` in `rh-session` and the knobs, `isChanged` in `shelves.ts`), and not what was touched.
 
 ## The foot of Arrange (browser)
@@ -116,7 +116,7 @@ Whatever follows a finger has to let go on `pointercancel` as well as on `lostpo
 - `selection.ts` holds a list of blocks or one section, never both. `region` is the only selected block, or null[^web-selection].
 - One selected block sends the single Actions (`moveRegion`, `duplicateRegion`), several send the group ones (`moveRegions`, `duplicate`). Guests get no group Actions, so `Timeline` ignores Shift, Ctrl and `Select` for them.
 - Undo belongs to the whole song, and a guest without the right to change the song has none. `question.tsx` asks them before a block, several notes or what a copy lands on is gone for good (`beforeLoss`). Whoever can take it back is not asked.
-- `useInstrument.ts` lends the instrument to the track whose notes or sound are open, and gives it back when they close. It does not while a recording runs, or when the instrument went to another track meanwhile.
+- `useInstrument.ts` lends the instrument to the track whose notes or sound are open, and gives it back when they close. It does not when the instrument went to another track meanwhile, nor while something is recorded or about to be: the take lands on the track that has the instrument when it begins. `view.recording` is still empty during the count-in and while Roadie waits for the first note, so the browser app asks for `status.state` too, and the desktop app asks `Studio::is_recording`.
 - The playhead and both ends of the cycle are sliders for the keyboard: `RulerHandles.tsx`, and `arrange/handles.rs` in the desktop app. Nothing of them is seen but the focus ring. `Tab` reaches them before the blocks in the browser app, and before the tracks in the desktop app.
 
 ## The pedalboard is the `Patch`

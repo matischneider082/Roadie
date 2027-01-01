@@ -617,6 +617,7 @@ describe.skipIf(!browserPath)('the gear', () => {
         expect(shelf.filter(Boolean)).toHaveLength(2);
         const lines = await page.evaluate<string[]>(`[...document.querySelectorAll('.rig-popover small')].map((e) => e.innerText)`);
         shelf.forEach((name, i) => (name ? expect(lines[i]).toContain(`In the Showroom: ${name}`) : expect(lines[i]).not.toContain('Showroom')));
+        expect(await page.evaluate<string[]>(`[...document.querySelectorAll('.rig-popover button')].map((e) => e.innerText.trim())`)).toEqual(['Open in Showroom']);
         const faults = await page.evaluate<string[]>(`(() => {
           const panel = document.querySelector('.popover');
           const found = [...panel.querySelectorAll('a')].filter((a) => boxOf(a).height < 24).map((a) => nameOf(a) + ' is ' + boxOf(a).height + ' high');

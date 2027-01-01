@@ -89,13 +89,14 @@ export function XYPadDeck({ track }: XYPadDeckProps) {
     active.isStill = false;
     send(xyValuesFromPoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect()));
   };
-  /** Also when the browser took the finger to move the page with it: of one that rests nothing more is heard. */
+  /** When the browser takes a finger to move the page with it, nobody has let go, and both sliders are where they were. */
   const letGoOf = (event: PointerEvent<HTMLDivElement>) => {
     const active = drag.current;
     if (active?.pointer !== event.pointerId) return;
     drag.current = null;
     setDragging(false);
-    if (mode === 'spring') send(xySpringNeutral(usual?.macros, knobs, active.before));
+    if (event.type === 'pointercancel') send(active.before);
+    else if (mode === 'spring') send(xySpringNeutral(usual?.macros, knobs, active.before));
     endGesture();
   };
 

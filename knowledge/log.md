@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Said in [Interface Rules and Workspace Layout](domains/interface-and-layout.md) that a take that has yet to begin keeps its track too, and how the page tells which sounds the arrows go round.
 - Added to [Interface Rules and Workspace Layout](domains/interface-and-layout.md) that whatever follows a finger lets go on `pointercancel`, what a slider that lies across leaves to the page, how somebody else's pedalboard is switched off, and where the order of the shelves stands.
 - Described the lists of keys in groups, the names of the gear, when a notice goes, what high contrast asks of a new layer, what a guest may look at, and when a microphone listens, in [Interface Rules and Workspace Layout](domains/interface-and-layout.md). The website build now also follows every link from the apps into the guide, see [Verification and CI Playbook](workflows/verification-and-ci.md).
 - Described where the browser says what is out of the ordinary with a sound, where a lesson and its words come from, the pedalboard in low windows and the search for sounds in [Interface Rules and Workspace Layout](domains/interface-and-layout.md). Both apps now ask for the place of Echo and Space once, for both units.

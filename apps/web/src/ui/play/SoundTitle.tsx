@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useStudio, useView } from '../../core/react';
 import type { Track } from '../../core/model';
 import { playShows } from '../board/pedals';
@@ -9,7 +10,7 @@ import { ViewLine } from '../frame/ViewLine';
 import { useIsPhone } from '../mobile/viewport';
 import { chooseSound } from './chooseSound';
 import { lessonOn } from './Learn';
-import { aboutSound, shownSounds, soundAfter, type Stock } from './shelves';
+import { aboutSound, roundOf, shownSounds, soundAfter, type Stock } from './shelves';
 import { SoundLine } from './SoundLine';
 import { useStationPart } from './SoundPicker';
 import { currentPart, hasSteps, isDrummer, partAfter, pinnedSong, playPart } from './songs';
@@ -31,9 +32,13 @@ export function SoundTitle({ track }: { track: Track }) {
   const { name } = track.patch;
   const heading = useFitting(name);
   const stock: Stock = { catalog: studio.catalog, mySounds: useView((view) => view.mySounds) };
+  const open = shownSounds.use();
+  useEffect(() => {
+    studio.goRound(roundOf(open));
+  }, [studio, open]);
   const step = (offset: 1 | -1) => {
     if (hasSteps(pinned, track.patch)) playPart(studio, pinned.song, partAfter(pinned, track.patch, offset));
-    else chooseSound(studio, track, soundAfter(track.patch, offset, shownSounds.get(), stock));
+    else chooseSound(studio, track, soundAfter(track.patch, offset, open, stock));
   };
   const thing = hasSteps(pinned, track.patch) ? 'part' : 'sound';
   const part = currentPart(pinned, track.patch);

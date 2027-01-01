@@ -600,6 +600,10 @@
   gap: 32px;
   padding: 20px 24px 8px;
 }
+/* A session has no showroom, and so nothing below. */
+.rig-stories:last-child {
+  padding-bottom: 20px;
+}
 .rig-stories section {
   display: grid;
   align-content: start;

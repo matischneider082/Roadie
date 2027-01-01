@@ -24,6 +24,7 @@
  *   styles(), understand(text), create(brief)      writing a new song on this device, see `compose.ts`
  *   ai                                             asking a language model for sounds, see `ideas.ts`
  *   instruments                                    how far each recorded instrument is, by id
+ *   goRound(ids | null)                            where the arrows beside a sound lead, to fetch ahead
  *   shareSounds(ids?), importSounds(file)          My sounds as a file
  *   saveFile, openFile, exportMidi, exportWav      browser downloads and uploads
  *   exportTracks(), cancelExport()                 a WAV file for each track, in one ZIP
@@ -51,7 +52,7 @@ import { Playhead } from './playhead';
 import { Opening } from './opening';
 import { packMidi } from './protocol';
 import { CoreCrash, PREVIEW_TOUCH, SessionCore, type RoadieEvent } from './session';
-import { neighbours } from './shelves';
+import { soundBeside } from './shelves';
 import type { Study } from './harmony';
 import type { Brief, StyleInfo, Understood } from './compose';
 import { emptyStatus, readStatus, STATUS_LEN } from './status';
@@ -156,6 +157,8 @@ export class Studio {
   #disposed = false;
   // The first Record press can still be waiting for browser audio permission.
   #startingTakes = 0;
+  /** See `goRound`. */
+  #round: readonly string[] | null = null;
   #playhead = new Playhead();
   #touches = new Map<number, Touch>();
   /** Timers of the notes of `playDemo` that have not started or ended yet. */
@@ -258,6 +261,12 @@ export class Studio {
   /** Recorded instruments that were asked for so far, by id. Until one is ready a modelled voice plays. */
   get instruments(): ReadonlyMap<string, InstrumentState> {
     return this.#audio.instruments.states;
+  }
+
+  /** The sounds that the arrows beside a sound go round at the moment, or null for the shelves. Their recordings are fetched ahead. */
+  goRound(sounds: readonly string[] | null): void {
+    this.#round = sounds;
+    this.#askForInstruments();
   }
 
   /** Where to draw the playhead right now: `status.tick`, gliding between snapshots. */
@@ -734,8 +743,9 @@ export class Studio {
     const needed = this.#try((session) => session.instrumentsNeeded()) ?? [];
     const { project, armed, mySounds } = this.view;
     const sound = project.tracks.find((track) => track.id === armed)?.patch;
-    const near = sound ? neighbours(sound, mySounds, this.catalog.patches) : [];
-    for (const { voice } of near.flatMap(({ layers }) => layers)) {
+    const near = sound ? ([1, -1] as const).map((step) => soundBeside(sound, step, this.#round, this.catalog.patches)) : [];
+    const known = [...mySounds, ...this.catalog.patches];
+    for (const { voice } of near.flatMap((id) => known.find((one) => one.id === id)?.layers ?? [])) {
       if (voice.type === 'sampled') needed.push(voice.instrument);
     }
     this.#audio.instruments.need([...new Set(needed)]);

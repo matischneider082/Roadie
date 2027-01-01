@@ -53,13 +53,16 @@ export interface Shown {
 /** What the arrows beside the name go round while My sounds or a station is open. Null for the kinds, whose order is known. */
 export const shownSounds = createStore<Shown | null>(null);
 
+export const roundOf = (open: Shown | null): readonly string[] | null =>
+  open?.shelf === 'mine' || open?.shelf === 'along' ? open.sounds : null;
+
 /** Where the arrows beside the name lead: along the shelves, or round what the player kept or a station while that is open. */
-export function soundAfter(sound: Pick<Patch, 'id' | 'category'>, step: 1 | -1, open: Shown | null, { catalog }: Stock): string {
-  const isRound = (open?.shelf === 'mine' || open?.shelf === 'along') && open.sounds.includes(sound.id);
-  if (!isRound) return soundBeside(sound, step, catalog.patches).id;
-  const row = open.sounds;
-  return row[(row.indexOf(sound.id) + step + row.length) % row.length]!;
-}
+export const soundAfter = (
+  sound: Pick<Patch, 'id' | 'category'>,
+  step: 1 | -1,
+  open: Shown | null,
+  { catalog }: Pick<Stock, 'catalog'>,
+): string => soundBeside(sound, step, roundOf(open), catalog.patches);
 
 export interface StationRow {
   id: string;

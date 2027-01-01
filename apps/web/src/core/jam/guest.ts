@@ -614,6 +614,7 @@ export class GuestStudio implements StudioShape {
   readonly exporting = null;
   dropHeldBack(): void {}
   broke(): void {}
+  goRound(): void {}
 
   styles(): never[] {
     return [];

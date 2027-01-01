@@ -792,6 +792,8 @@ describe.skipIf(!browserPath)('the controller, in a real browser', () => {
       await state('waiting');
       await page.evaluate(`studio.dispatch({ type: 'playStop' })`);
       await state('stopped');
+      // The pad says "Waiting" until it is drawn again.
+      await page.until(`button('Start when I play')`);
       await page.press('Start when I play');
       await state('waiting');
       await page.rest();
