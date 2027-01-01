@@ -222,6 +222,8 @@
 }
 .fader.horizontal {
   --across: 22px;
+  /* A finger that goes up or down moves the page it stands on. */
+  touch-action: pan-y;
 }
 .fader.level {
   --end: 3.5px;

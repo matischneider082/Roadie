@@ -26,7 +26,7 @@ export interface SlideOptions {
  */
 export function useSlide(options: SlideOptions) {
   const { value, min, max, step, defaultValue, orientation, travel, disabled, onChange, onEnd, onTap } = options;
-  const drag = useRef<{ pointer: number; motion: FaderDrag; x: number; y: number; moved: boolean } | null>(null);
+  const drag = useRef<{ pointer: number; motion: FaderDrag; x: number; y: number; from: number; moved: boolean } | null>(null);
   const taps = useRef(new DoubleTap());
   const keyed = useRef(false);
   const [dragging, setDragging] = useState(false);
@@ -43,7 +43,7 @@ export function useSlide(options: SlideOptions) {
     const length = travel ?? (orientation === 'vertical' ? box.height : box.width);
     const { clientX: x, clientY: y } = event;
     const motion = new FaderDrag(value, x, y, { min, max, length, orientation });
-    drag.current = { pointer: event.pointerId, motion, x, y, moved: false };
+    drag.current = { pointer: event.pointerId, motion, x, y, from: value, moved: false };
     setDragging(true);
   };
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
@@ -62,6 +62,11 @@ export function useSlide(options: SlideOptions) {
       active.moved = true;
     }
     change(active.motion.move(event.clientX, event.clientY));
+  };
+  /** The browser took the finger to move the page with it, so it never meant this. */
+  const onPointerCancel = (event: PointerEvent<HTMLElement>) => {
+    const active = drag.current;
+    if (active?.pointer === event.pointerId) change(active.from);
   };
   const onLostPointerCapture = (event: PointerEvent<HTMLElement>) => {
     const active = drag.current;
@@ -106,7 +111,7 @@ export function useSlide(options: SlideOptions) {
 
   return {
     dragging,
-    pointer: { onPointerDown, onPointerMove, onLostPointerCapture },
+    pointer: { onPointerDown, onPointerMove, onPointerCancel, onLostPointerCapture },
     keys: { onKeyDown, onKeyUp, onBlur: onKeyUp },
   };
 }
