@@ -151,6 +151,31 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate('downloads')).toBe(0);
   }, 30_000);
 
+  it('keeps what is said while a song is played until it can be read', async () => {
+    await home({ size: SMALL });
+    await page.openSlowSoul();
+    await page.tap('.song-button');
+    await page.tap('.song-play-entry');
+    await page.until('document.querySelector("#stage-title")');
+    // The row of the open song, which carries its name.
+    await page.evaluate(`[...document.querySelectorAll('.stage-sources .row')].find((row) => /Current song/.test(row.innerText)).click()`);
+    await page.until('document.querySelector("#stage-song")');
+    await page.press('Start playing');
+    await page.until('document.querySelector(".stage-highway canvas")');
+    // As when it was chosen a moment before this began.
+    expect(await page.evaluate(`studio.replaceSong({ type: 'newProject', template: 'empty' })`)).toBe(false);
+    expect(await page.has('.notice')).toBe(false);
+    await page.press('Pause');
+    await page.press('Finish this run');
+    await page.until('document.querySelector(".stage-results-score")');
+    await page.press('Songs');
+    await page.until('document.querySelector("#stage-title")');
+    await page.press('Back to Song menu');
+    await page.until('document.querySelector(".notice")');
+    expect(await page.text('.notice')).toBe('Finish practising first, then open the other song again.');
+    expect(await page.evaluate('studio.view.project.name')).toBe('Slow soul');
+  }, 30_000);
+
   it('says why the last song did not open, also to somebody who takes their time over the first tap', async () => {
     await home();
     // It was saved by a newer version.
@@ -177,6 +202,83 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.text('.notice')).toMatch(/newer version of Roadie/);
     await page.until('!document.querySelector(".notice")');
   }, 30_000);
+
+  it('keeps a song that was changed in two tabs twice, and says so', async () => {
+    await home();
+    await dispatch(page, { type: 'renameProject', name: 'Rainy day' });
+    await page.evaluate('studio.listSaved()');
+    const id = await page.evaluate<string>('studio.currentSong');
+    const second = await look.home({ profile: page.profile });
+    // Quick enough for the first to have only just opened it, which is no sign of trouble.
+    expect(await second.evaluate('[studio.currentSong, studio.heldBack]')).toEqual([id, null]);
+    await second.evaluate(`studio.dispatch({ type: 'addRegion', track: studio.view.project.tracks[0].id, start: 0, len: 3840 })`);
+    await second.evaluate('studio.listSaved()');
+    await dispatch(page, { type: 'setTempo', bpm: 77 });
+    await page.until('document.querySelector(".notice")');
+    expect(await page.text('.notice')).toBe('"Rainy day" was also changed in another tab. Both are kept under Your songs.');
+    const songs = `studio.listSaved().then((all) => Promise.all(all.map(async ({ id }) => {
+      const { tempo, tracks } = JSON.parse(await studio.practice.file(id));
+      return [id, tempo === 77, tracks[0].regions.length];
+    })))`;
+    expect(await page.evaluate(songs)).toEqual([[await page.evaluate('studio.currentSong'), true, 0], [id, false, 1]]);
+    expect(await page.evaluate('studio.view.canUndo')).toBe(true);
+    expect(await second.has('.notice')).toBe(false);
+    // Deleting is no second version, and nothing brings the song back but a change.
+    await second.evaluate('studio.listSaved().then((all) => Promise.all(all.map(({ id }) => studio.deleteSaved(id))))');
+    await page.evaluate('document.querySelector(".notice")?.click()');
+    expect(await page.evaluate('studio.listSaved()')).toEqual([]);
+    await dispatch(page, { type: 'setTempo', bpm: 78 });
+    await page.until('document.querySelector(".notice")');
+    expect(await page.text('.notice')).toBe('"Rainy day" was deleted in another tab. You changed it here, so this one is kept under Your songs.');
+    expect(await page.evaluate('studio.listSaved().then((all) => all.map(({ id }) => id === studio.currentSong))')).toEqual([true]);
+    expect(second.errors).toEqual([]);
+    await second.close();
+  }, 60_000);
+
+  it.each([
+    ['large window', LARGE], ['small window', SMALL], ['phone', [390, 844] as [number, number]],
+    ['laptop', [1440, 900] as [number, number]], ['small laptop', [1280, 800] as [number, number]],
+  ])('does not leave a song that cannot be saved before there is a file of it, on a %s', async (_, size) => {
+    await home({ size });
+    await dispatch(page, { type: 'renameProject', name: 'Rainy day' });
+    await page.evaluate('studio.listSaved()');
+    await page.evaluate(`(async () => {
+      await studio.replaceSong({ type: 'newProject', template: 'empty' });
+      studio.dispatch({ type: 'renameProject', name: 'Mine' });
+      // As with a full disk, and the browser does not open its database again by itself either.
+      const start = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (stores, mode) {
+        const transaction = start.call(this, stores, mode);
+        if (mode === 'readwrite') setTimeout(() => { try { transaction.abort(); } catch {} this.close(); });
+        return transaction;
+      };
+      window.files = 0;
+      HTMLAnchorElement.prototype.click = () => { files++; };
+    })()`);
+    await page.tap('.song-button');
+    await page.until('document.querySelector(".saved-song")');
+    const choose = async () => {
+      await page.evaluate(`document.querySelector('.saved-song:not([aria-current])').scrollIntoView({ block: 'center' })`);
+      await page.tap('.saved-song:not([aria-current])');
+    };
+    for (let i = 0; i < 2; i++) {
+      await choose();
+      await page.until('document.querySelector(".notice")');
+      expect(await page.text('.notice')).toBe('"Mine" could not be saved in this browser, so it stays open. Save it as a file, then open the other one again.');
+      expect(await page.evaluate('studio.view.project.name')).toBe('Mine');
+      expect(await page.has('.sheet')).toBe(true);
+      // Whoever wants to go on with this song after all does not have to put the notice away first.
+      expect(await page.evaluate('overlap(".notice", ".sheet [aria-label=Close]")')).toBe(false);
+      // Read, and put away.
+      await page.tap('.notice');
+      expect(await page.has('.notice')).toBe(false);
+    }
+    await page.evaluate(`document.querySelector('.song-actions').scrollIntoView({ block: 'center' })`);
+    await page.press('Save as a file');
+    expect(await page.evaluate('files')).toBe(1);
+    await choose();
+    await page.until('studio.view.project.name === "Rainy day" && !document.querySelector(".sheet")');
+  }, 60_000);
 
   it('imports a local MIDI exercise and saves a best after the full run', async () => {
     await home({ size: SMALL });

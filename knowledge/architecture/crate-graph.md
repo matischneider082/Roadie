@@ -1,9 +1,9 @@
 ---
 type: Architecture
 title: "Crate Graph and Core Architecture"
-description: "Shared Rust workspace boundaries, wire contracts in `rh-model`, practice playback, native/WASM host separation and how hosts keep a song the core refuses."
+description: "Shared Rust workspace boundaries, wire contracts in `rh-model`, practice playback, native/WASM host separation, how hosts keep a song the core refuses, and how they keep one that changes somewhere else."
 tags: [architecture, rust, wasm, workspace, contracts]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T21:33:40Z" }
+generated: { by: "claude-code/claude", at: "2027-01-01T03:20:12Z" }
 sources:
   - { id: "practice-wasm", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-wasm/src/play_song.rs", title: "Practice WASM interface" }
   - { id: "practice-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-practice/src/lib.rs", title: "Practice song and chart" }
@@ -19,6 +19,7 @@ sources:
   - { id: "jam-messages", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-jam/src/messages.rs", title: "Live Session Wire Messages" }
   - { id: "fits-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/how-it-fits-together.md", title: "How It Fits Together" }
   - { id: "web-library", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/library.ts", title: "Browser Song Library" }
+  - { id: "web-storage", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/storage.ts", title: "Browser Storage" }
   - { id: "web-studio", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/studio.ts", title: "Browser Studio" }
   - { id: "native-files", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/files.rs", title: "Desktop Files and Recovery" }
   - { id: "native-studio", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/studio.rs", title: "Desktop Studio" }
@@ -97,10 +98,22 @@ $env:TS_RS_EXPORT_DIR = "$PWD/apps/web/src/core/types"; cargo test -p rh-model -
 
 `Action::LoadProject` can be refused, for a higher `version` or damaged JSON. The session then keeps the song it has, leaves `revision` alone and says why in `view.notice`[^session-lib]. Hosts save by themselves, so whatever is open next must never be written over the refused song:
 
-- **Browser:** `Library.restore()` only names the last song. `library.current` becomes its id through `startNew(id)` after the core has opened it, at the start as well as from **Your songs**[^web-library][^web-studio].
+- **Browser:** `Library.restore()` only names the last song. `library.current` becomes its id through `startNew(id, project, savedAt)` after the core has opened it, at the start as well as from **Your songs**[^web-library][^web-studio].
 - **Compare `revision` within one `SessionCore` only.** After a crash the rebuilt session counts from the start, so a different number does not mean that a song was opened[^web-studio].
 - **Crash recovery:** when the song cannot be put back, `#recover` goes on with a new id, and with the settings of the device[^web-studio].
 - **Desktop:** `Recovery::set_aside` gives a whole song a file that can be opened like any other, and keeps a damaged recovery file as it is. While that fails, `recovery_writable` is false and `write_everything` leaves the file alone[^native-files][^native-studio].
+
+## A song that changes somewhere else
+
+Song folders are shared between computers, and browser storage between tabs. A host never saves over a version it has not seen, never brings back a song that was deleted, and never leaves a song whose changes are not safe without saying so. When in doubt it keeps both.
+
+- **Core:** `NewProject` and `LoadProject` are refused from the moment a take is asked for, which includes the count-in and the wait for the first note. `revision` stays and `view.notice` says why[^session-lib].
+- **Browser, which version:** `Storage.saveSong` compares the `savedAt` of the entry with the one this page has seen, inside the transaction that writes. The text is read only when they differ. If it is unseen, or the entry is gone, the song goes under another id. `studio.currentSong` changes then; `studio.opened` changes only with another song[^web-storage][^web-studio].
+- **Browser, leaving a song:** use `replaceSong`, `create`, `openFile` or `openSaved`. They are true only when that song is open, and `studio.said` has the reason when it is not. `Library` counts changes; ask `isSafe(change)`, never whether something is waiting to be saved, because two callers can wait behind the same failing save[^web-library][^web-studio].
+- **Browser, settings:** tabs share them. After the core has taken them, `settingsTaken(settings)` notes each of My sounds, and a save writes only those this page has changed since. A sound changed in two tabs is kept under a second id, `my-` and a random part[^web-library].
+- **Browser, notices:** show `studio.said`, a new object each time something is said. Comparing the words of `view.notice` hides a notice that is said twice[^web-studio].
+- **Desktop:** `Seen` is the length and FNV-1a 64 hash of what the app last read or wrote in a song's file, and is kept in `Recovery` too. The clerk looks again before it replaces or removes that file, decides where the song goes and answers `Saved` or `NotSaved`, both with the file the song belongs to now. **Save as** replaces what the player has agreed to[^native-files].
+- **Desktop, at the start:** `Look` waits at most 0.8 s for the last song's file. When nobody can tell what it holds, the song counts as unsaved[^native-files][^native-studio].
 
 ## The desktop package
 
@@ -129,6 +142,7 @@ $env:TS_RS_EXPORT_DIR = "$PWD/apps/web/src/core/types"; cargo test -p rh-model -
 [^add-instrument-doc]: Add an Instrument
 [^practice-lib]: Practice song and chart
 [^web-library]: Browser Song Library
+[^web-storage]: Browser Storage
 [^web-studio]: Browser Studio
 [^native-files]: Desktop Files and Recovery
 [^native-studio]: Desktop Studio

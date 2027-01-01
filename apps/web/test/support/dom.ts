@@ -202,6 +202,11 @@ export class ShimElement extends ShimNode {
   hasAttribute(name: string): boolean {
     return this.attributes.has(name);
   }
+  toggleAttribute(name: string, isOn = !this.hasAttribute(name)): boolean {
+    if (isOn) this.setAttribute(name, '');
+    else this.removeAttribute(name);
+    return isOn;
+  }
   /** Check simple tag, class, or attribute selectors used by UI controls. */
   matches(selector: string): boolean {
     return selector.split(',').some((part) => {

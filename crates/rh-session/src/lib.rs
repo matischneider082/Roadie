@@ -105,6 +105,8 @@ pub struct Session {
 }
 
 const FINISH_RECORDING: &str = "Finish recording first. This moves the rest of the song.";
+const TAKE_WOULD_BE_LOST: &str =
+    "Finish recording first. Opening another song would lose what you are recording.";
 
 impl Default for Session {
     fn default() -> Self {
@@ -271,6 +273,11 @@ impl Session {
                 }
         );
         let cmds = match action {
+            // Also while it counts in or waits for the first note, which the view does not show.
+            Action::NewProject { .. } | Action::LoadProject { .. } if self.is_recording() => {
+                self.view.notice = Some(TAKE_WOULD_BE_LOST.into());
+                vec![]
+            }
             Action::NewProject { template } => self.open(templates::build(template)),
             Action::LoadProject { json } => self.load(&json),
             Action::PreviewGroove { groove } => vec![groove

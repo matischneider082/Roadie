@@ -11,7 +11,7 @@
  *
  * Public interface:
  *   catalog, view, status, audio, link             what to draw
- *   said                                           how often there was something to say in `view.notice`
+ *   said                                           the last notice, new each time that something is said
  *   subscribe(fn)                                  returns the function that unsubscribes
  *   dispatch(action)                               fractions of a tick are rounded for you
  *   start()                                        also resumes, and retries after a failure
@@ -22,6 +22,8 @@
  *   openTuner(source?), closeTuner()               `tuner` has the rest: reading, state, settings
  *   playDemo(), stopDemo()                         a few notes, to hear a sound without the guitar
  *   styles(), understand(text), create(brief)      writing a new song on this device, see `compose.ts`
+ *   replaceSong(action)                            another song, once the open one is safe; also create, openFile
+ *                                                  and openSaved. True only when it is open; `said` tells why not
  *   ai                                             asking a language model for sounds, see `ideas.ts`
  *   instruments                                    how far each recorded instrument is, by id
  *   shareSounds(ids?), importSounds(file)          My sounds as a file
@@ -29,6 +31,7 @@
  *   exportTracks(), cancelExport()                 a WAV file for each track, in one ZIP
  *   exporting                                      what of this is under way, and how far it is
  *   currentSong, listSaved, openSaved, deleteSaved songs kept in this browser, saved by themselves
+ *   opened                                         another value for each song that is opened
  *   heldBack, dropHeldBack()                       the last song, if the page did not survive it
  *   broke()                                        the interface cannot go on; it may be the song
  *   dispose()
@@ -40,7 +43,7 @@
 import { LivePlayer } from './live';
 import { AudioHost, type AudioState } from './audio';
 import { download, fileName } from './download';
-import { Library } from './library';
+import { Library, type Restored } from './library';
 import { MidiInputs, type MidiLink } from './midi';
 import { Ai, type AiState } from './ideas';
 import type { InstrumentState } from './instruments';
@@ -50,11 +53,12 @@ import type { Action, Catalog, EngineCmd, EngineEvent, EngineStatus, SessionView
 import { Playhead } from './playhead';
 import { Opening } from './opening';
 import { packMidi } from './protocol';
+import { KEEPS_NOTHING } from './siteData';
 import { CoreCrash, PREVIEW_TOUCH, SessionCore, type RoadieEvent } from './session';
 import type { Study } from './harmony';
 import type { Brief, StyleInfo, Understood } from './compose';
 import { emptyStatus, readStatus, STATUS_LEN } from './status';
-import type { SavedSong } from './storage';
+import type { Elsewhere, SavedSong, StoredSong } from './storage';
 import { TunerHost, type TunerSource, type TunerState } from './tuner';
 import { gatherTracks, Refused, type TrackNow, type TracksZip } from './tracks';
 import type { Bytes } from './wasm';
@@ -77,7 +81,31 @@ const LARGEST_FILE = 50 * 2 ** 20;
 const TOO_LARGE = 'That file is larger than 50 MB, so it is not a song or a sound from this app. Choose another one.';
 const NOTHING_TO_EXPORT = 'There is nothing in this song to export yet.';
 const ONE_EXPORT = 'One export at a time. The current one is not finished yet.';
-const NOT_SAVED = 'Your song could not be saved in this browser. Save it as a file to be safe.';
+
+/** As much of the name of a song as there is room for in a notice. */
+function called(name: string): string {
+  const letters = [...name];
+  return `"${letters.length > 32 ? `${letters.slice(0, 30).join('').trimEnd()}…` : name}"`;
+}
+const notSaved = (name: string) => `${called(name)} could not be saved in this browser. Save it as a file to be safe.`;
+const staysOpen = (name: string) =>
+  `${called(name)} could not be saved in this browser, so it stays open. Save it as a file, then open the other one again.`;
+const changedMeanwhile = (name: string) => `${called(name)} was changed just now, so it stays open. Open the other one again.`;
+const KEPT_APART: Record<Elsewhere, (name: string) => string> = {
+  changed: (name) => `${called(name)} was also changed in another tab. Both are kept under Your songs.`,
+  deleted: (name) => `${called(name)} was deleted in another tab. You changed it here, so this one is kept under Your songs.`,
+};
+const FILE_UNREAD = 'That song could not be read. Try opening it again.';
+const GONE = 'That song is no longer there.';
+/** As the core says it. It does not know of the take yet while the first press of Record waits for the sound. */
+const TAKE_WOULD_BE_LOST = 'Finish recording first. Opening another song would lose what you are recording.';
+const PRACTISING = 'Finish practising first, then open the other song again.';
+const unreadable = (name: string, unnamed: string) =>
+  `This browser could not read ${name ? called(name) : unnamed}, so it stayed closed. It is still under Your songs.`;
+const SETTINGS_NOT_SAVED = 'Your settings and My sounds could not be saved in this browser. There may be no room left.';
+const SETTINGS_UNREAD = 'Your settings and My sounds could not be read. Reload the page to try again.';
+const SETTINGS_WAIT =
+  'Your settings and My sounds are not saved, because the ones from before could not be read. Reload the page to get them back.';
 
 /** Beyond the touches the editor uses to let notes be heard. */
 const FIRST_DEMO_ID = PREVIEW_TOUCH + 0x10_0000;
@@ -101,6 +129,27 @@ interface Touch {
 /** Sound being made into files. `now` is null until the first track is on its way. */
 export type Exporting = { what: 'mix' } | { what: 'tracks'; now: TrackNow | null };
 
+/** Something the player was told. A new one each time, so that the same words said twice are not taken for one. */
+export interface Said {
+  readonly text: string;
+  /** Only true as long as this song is open, by what `opened` is then. */
+  readonly song?: string;
+}
+
+/** What takes the place of the open song. */
+type SongChange = Extract<Action, { type: 'newProject' | 'loadProject' }>;
+interface Found {
+  action: SongChange;
+  /** Where it is kept in this browser, and what was read there. */
+  saved?: Pick<SavedSong, 'id'> & StoredSong;
+  /** The player has it as a file. */
+  isFile?: boolean;
+}
+interface Wish {
+  opened: string;
+  changes: number;
+}
+
 export interface PracticeAccess {
   module: WebAssembly.Module;
   startAudio(): Promise<void>;
@@ -117,17 +166,12 @@ function loadSnapshot(session: SessionCore, json: string): boolean {
   return session.view.revision !== revision;
 }
 
-// Only project replacements need to wait for a durable save. Musical controls stay synchronous.
-type SongChange = Extract<Action, { type: 'newProject' | 'loadProject' }>;
-
 export class Studio {
   readonly catalog: Catalog;
   view: SessionView;
   readonly status: EngineStatus = emptyStatus();
   audio: AudioState = { state: 'off' };
   link: MidiLink;
-  /** Counts what is said in `view.notice`, as the same words can be the answer twice in a row. */
-  said = 0;
   /** Its `state` changes tell `subscribe` too. */
   readonly tuner: TunerHost;
   readonly ai: Ai;
@@ -141,6 +185,8 @@ export class Studio {
   heldBack: SavedSong | null = null;
   /** Replaced when it changes, and tells `subscribe`. */
   exporting: Exporting | null = null;
+  /** What was said last, until the player does the next thing. `view.notice` has only the words. */
+  said: Said | null = null;
 
   #stopExport: (() => void) | null = null;
   #module: WebAssembly.Module;
@@ -151,10 +197,17 @@ export class Studio {
   #midi: MidiInputs;
   #library: Library;
   #opening = new Opening();
-  // An old page must never complete a pending switch after another Studio takes over.
+  /** This browser was told to keep nothing for the page. Then that is all there is to say about the settings. */
+  #keepsNothing = false;
+  /** An old page must not open anything once another one has taken over. */
   #disposed = false;
-  // The first Record press can still be waiting for browser audio permission.
+  /** How many presses of Record still wait for the sound, which a browser may ask permission for. */
   #startingTakes = 0;
+  /**
+   * When another song was asked for last: what was open then, and how often it had been changed. Opening one takes a
+   * moment, and only the latest wish still counts. Null when the player wants to stay.
+   */
+  #wish: Wish | null = null;
   #playhead = new Playhead();
   #touches = new Map<number, Touch>();
   /** Timers of the notes of `playDemo` that have not started or ended yet. */
@@ -168,9 +221,9 @@ export class Studio {
 
   /**
    * Loads the core, the last open song and this device's settings; or somebody else's song, for a guest.
-   * `notice` is something to tell the player that happened before.
+   * `notice` is something to tell the player that happened before. `keepsNothing`: see `standInForSiteData`.
    */
-  static async create(notice: string | null = null): Promise<Studio> {
+  static async create(notice: string | null = null, keepsNothing = false): Promise<Studio> {
     await current?.dispose();
     // Start downloading the shared core while the server identifies itself, even on a slow network.
     const entry = takeEntry();
@@ -179,6 +232,7 @@ export class Studio {
     if (host) return asGuest({ secret: null }, module);
     const studio = new Studio(module);
     current = studio;
+    studio.#keepsNothing = keepsNothing;
     await studio.#restore();
     // The core may have something to say about the last song.
     if (notice) studio.#notify([notice, studio.view.notice].filter(Boolean).join(' '));
@@ -202,8 +256,14 @@ export class Studio {
       name: () => this.view.project.name,
       projectJson: () => this.#session.projectJson(),
       settingsJson: () => this.#settings,
-      failed: () => this.#notify(NOT_SAVED),
-      copied: () => this.#notify('This song changed in another tab. Your edits are saved as a separate copy in Your songs.'),
+      failed: (song) => {
+        if (song !== null) return this.#notify(notSaved(song), true);
+        this.#notify(this.#keepsNothing ? KEEPS_NOTHING : this.#library.settingsUnread ? SETTINGS_WAIT : SETTINGS_NOT_SAVED);
+      },
+      copied: (name, elsewhere, from, to) => {
+        this.#opening.moved(from, to);
+        this.#notify(KEPT_APART[elsewhere](name));
+      },
     });
     this.#audio = new AudioHost(module, {
       ready: () => {
@@ -306,7 +366,7 @@ export class Studio {
       startAudio: () => this.#audio.start(),
       context: () => this.#audio.playbackContext,
       time: () => this.#audio.practiceTime(),
-      file: id => this.#library.load(id),
+      file: id => this.#library.load(id).catch(() => { throw new Error('This browser could not read that song.'); }),
       begin: (preset, key, lost) => this.#beginPractice(preset, key, lost),
     };
   }
@@ -438,16 +498,19 @@ export class Studio {
   understand(description: string): Understood | null {
     return this.#try((session) => session.understand(description)) ?? null;
   }
-  // Template and score controls need to know whether it is safe to close their dialog.
+  /**
+   * A new song, or one from its text that is not kept here yet. As with `create`, `openFile` and `openSaved` it is true
+   * only when that song is open. If not, the open one stays and `said` tells why, so whatever has asked can stay too.
+   */
   replaceSong(action: SongChange): Promise<boolean> {
-    return this.#replace(() => action);
+    return this.#replace(() => ({ action }));
   }
 
-  // A generated song needs its first save even when it has no undo history.
+  /** Write a new song and open it. The one that was open stays under Your songs, but its undo steps are lost. */
   create(brief: Brief): Promise<boolean> {
     return this.#replace(() => {
       const json = this.#try((session) => session.compose(brief));
-      return json ? { type: 'loadProject', json } : null;
+      return json === undefined ? null : { action: { type: 'loadProject', json } };
     });
   }
 
@@ -468,15 +531,22 @@ export class Studio {
   // ------------------------------------------------------------------ files
 
   saveFile(): void {
-    download(this.#file('roadie.json'), this.#session.projectJson(), 'application/json');
+    const json = this.#try((session) => session.projectJson());
+    // After a crash the player has been told about that. They have no file.
+    if (json === undefined) return;
+    download(this.#file('roadie.json'), json, 'application/json');
+    this.#library.savedAsFile();
   }
-  /** A file that is not a song leaves the open one alone and says so in `view.notice`. */
-  async openFile(file: File): Promise<boolean> {
+  /**
+   * A file that is not a song leaves the open one alone and says so in `view.notice`. `isKept` is false when the player
+   * does not have this file, for example when it came through a link that works once.
+   */
+  async openFile(file: File, isKept = true): Promise<boolean> {
     if (file.size > LARGEST_FILE) {
       this.#notify(TOO_LARGE);
       return false;
     }
-    return this.#replace(async () => ({ type: 'loadProject', json: await file.text() }));
+    return this.#replace(async () => ({ action: { type: 'loadProject', json: await file.text() }, isFile: isKept }));
   }
   /** Own sounds as a file to give to someone else; all of them unless some are named. */
   shareSounds(ids: readonly string[] = []): void {
@@ -592,23 +662,36 @@ export class Studio {
 
   // ------------------------------------------------------------------ songs kept in this browser
 
-  /** Id of the open song. `listSaved` only has it once something in it was changed. */
+  /**
+   * Id of the open song. `listSaved` only has it once something in it was changed. The song gets another one when it
+   * was also changed in another tab, or deleted there.
+   */
   get currentSong(): string {
     return this.#library.current;
+  }
+  /** Changes when another song is opened, and only then. For what belongs to the song on the screen. */
+  get opened(): string {
+    return this.#library.opened;
   }
   /** Newest first. */
   listSaved(): Promise<SavedSong[]> {
     return this.#library.list();
   }
-  // Track the selected song as opening only once it is ready to take over.
   async openSaved(id: string): Promise<boolean> {
-    if (id === this.#library.current) return true;
+    if (id === this.#library.current) {
+      // Staying is a choice too.
+      this.#wish = null;
+      return true;
+    }
     return this.#replace(async () => {
-      const json = await this.#library.load(id);
-      if (json !== undefined) return { type: 'loadProject', json };
-      this.#notify('That song is no longer there.');
-      return null;
-    }, id);
+      try {
+        const song = await this.#library.open(id);
+        return song ? { action: { type: 'loadProject', json: song.project }, saved: { id, ...song } } : GONE;
+      } catch (error) {
+        console.error('A song could not be read', error);
+        return unreadable(await this.#library.nameOf(id), 'that song');
+      }
+    });
   }
   /** Go on with a new song. The one that was held back stays in the list. */
   dropHeldBack(): void {
@@ -648,69 +731,151 @@ export class Studio {
 
   // ------------------------------------------------------------------ inside
 
-  // The core knows about a count-in or a pending first note before the preview is visible.
-  #canSwitch(): boolean {
-    return !this.#disposed && !this.#practice && !this.#startingTakes && !this.view.recording &&
-      this.#try((session) => session.transport().recording) === false;
-  }
-
-  // The save, file read or another request can outlive the song, its edits or the session.
-  async #replace(read: () => SongChange | null | Promise<SongChange | null>, songId?: string): Promise<boolean> {
-    if (!this.#canSwitch()) return false;
-    // Check again after each wait so a late response cannot replace a newer edit or take.
-    const before = this.#session;
-    const { revision } = this.view;
-    const unchanged = () => before === this.#session && this.view.revision === revision && this.#canSwitch();
-    if (!(await this.#library.flush()) || !unchanged()) return false;
-    // Files can become unreadable and storage can close while the player is choosing a song.
-    let action: SongChange | null;
+  /**
+   * Another song takes the place of the open one. True when it is open. `find` gets it, or words that say why there is
+   * none, or null if those have been said.
+   *
+   * Saving the open song and reading the other one take a moment. The open one stays when it is not safe by then, when
+   * something in it was changed or a take was begun meanwhile, and when the player has asked for yet another one.
+   */
+  async #replace(find: () => Found | string | null | Promise<Found | string | null>): Promise<boolean> {
+    const library = this.#library;
+    const wish = { opened: library.opened, changes: library.changes };
+    this.#wish = wish;
+    if (this.#disposed || this.#isBusy()) return false;
+    // What is safe already is left at once, within the same tap.
+    if (!library.isSaved) {
+      await library.flush(true);
+      if (!this.#mayLeave(wish)) return false;
+    }
+    let found: Found | string | null;
     try {
-      action = await read();
-    } catch {
-      if (unchanged()) this.#notify('That song could not be read. Try opening it again.');
+      const finding = find();
+      if (finding instanceof Promise) {
+        found = await finding;
+        if (!this.#mayLeave(wish)) return false;
+      } else {
+        found = finding;
+      }
+    } catch (error) {
+      console.error('A file could not be read', error);
+      if (this.#mayLeave(wish)) this.#notify(FILE_UNREAD);
       return false;
     }
-    if (!action || !unchanged()) return false;
-    if (songId) this.#opening.begin(songId);
-    this.#dispatch(action);
-    // Recovery can replace the core and reset its revision without opening the requested song.
-    if (before !== this.#session || this.view.revision === revision) {
-      // A refused song is not to blame for whatever happens from here on.
-      if (songId && before === this.#session) this.#opening.begin(this.#library.current);
+    if (found === null) return false;
+    if (typeof found === 'string') {
+      this.#notify(found);
+      return false;
+    }
+
+    const { action, saved, isFile } = found;
+    let arrived: string | undefined;
+    if (saved) this.#opening.begin(saved.id);
+    this.#dispatch(action, () => {
+      library.startNew(saved?.id, saved?.project, saved?.savedAt);
+      if (!saved) this.#opening.begin(library.current);
+      // One from a template is only worth keeping once something is in it.
+      if (!saved && action.type === 'loadProject') library.songChanged();
+      if (isFile) library.savedAsFile();
+      this.heldBack = null;
+      arrived = library.opened;
+    });
+    // The core refuses what is not a song. It can also crash over one that it has just taken, and then `#recover` may
+    // have gone on with a new one.
+    if (library.opened !== arrived) {
+      // What did not open is not to blame for what happens from here on.
+      if (saved) this.#opening.begin(library.current);
       return false;
     }
     this.live?.disconnect();
-    this.#library.startNew(songId, songId && action.type === 'loadProject' ? action.json : undefined);
-    this.heldBack = null;
-    if (!songId) this.#opening.begin(this.#library.current);
-    if (songId) void this.#library.remember();
-    else if (action.type === 'loadProject') this.#library.songChanged();
+    if (saved) void library.remember();
     return true;
   }
 
-  // Apply one accepted action immediately so controls never wait for browser storage.
-  #dispatch(action: Action): void {
-    if (this.#practice) return;
-    if (this.#ownNotice) this.#notify(null);
-    if (action.type === 'setSoundRow') this.#soundRow = action;
-    this.#update((session) => session.dispatch(action));
-    // The session forgets its notice at every action, but passes on only what changed. So what stands there now is the
-    // answer to this one, even if the last one was the same.
-    if (this.view.notice === null) return;
-    this.said++;
-    this.#changed();
+  /** Nothing opens during a take or while practising. Then the player hears why. */
+  #isBusy(): boolean {
+    if (this.#practice) {
+      this.#notify(PRACTISING);
+      return true;
+    }
+    if (this.#startingTakes > 0) {
+      this.#notify(TAKE_WOULD_BE_LOST);
+      return true;
+    }
+    // Asked of the core, because the view shows neither a count-in nor the wait for the first note.
+    const recording = this.#try((session) => session.transport().recording);
+    // It refuses whatever song it is given now, and says why.
+    if (recording) this.#dispatch({ type: 'loadProject', json: '' });
+    // Unknown after a crash, which the player has been told about.
+    return recording !== false;
   }
 
-  /** Let the session do something, then pass on its commands and show what changed. */
-  #update(f: (session: SessionCore) => Bytes | null): void {
-    const commands = this.#try(f);
+  /** Asked whenever a moment has passed. If the open song has to stay the player has heard why. */
+  #mayLeave(wish: Wish): boolean {
+    const library = this.#library;
+    // After a crash another song may be open, which the player knows.
+    if (this.#disposed || library.opened !== wish.opened) return false;
+    // They will hear about the one they have asked for since.
+    if (this.#wish !== null && this.#wish !== wish) return false;
+    const { name } = this.view.project;
+    // Even if they want to stay by now, nobody else has told them this.
+    if (!library.isSafe(wish.changes)) {
+      library.told();
+      this.#notify(staysOpen(name), true);
+      return false;
+    }
+    if (this.#wish === null || this.#isBusy()) return false;
+    if (library.changes === wish.changes) return true;
+    this.#notify(changedMeanwhile(name), true);
+    return false;
+  }
+
+  /**
+   * Applies an action at once, so that no control waits for the browser's storage. `opens` is called when the core has
+   * taken another song, before anybody sees it.
+   */
+  #dispatch(action: Action, opens?: () => void): void {
+    if (this.#practice) return;
+    if (this.#ownNotice) this.#notify(null);
+    this.said = null;
+    if (action.type === 'setSoundRow') this.#soundRow = action;
+    this.#update((session) => {
+      // Asked of the same session: one that takes over after a crash counts from the start.
+      const { revision } = session.view;
+      const commands = session.dispatch(action);
+      if (session.view.revision !== revision) opens?.();
+      return commands;
+    }, true);
+  }
+
+  /**
+   * Let the session do something, then pass on its commands and show what changed. An action of the player takes away
+   * what the session said before it, so whatever it says then is news, even in the same words. It does not tell of
+   * those, because nothing in the view is different. Anything else leaves the old words where they are.
+   */
+  #update(f: (session: SessionCore) => Bytes | null, isAction = false): void {
+    const known = this.#session.notice;
+    const { opened } = this.#library;
+    let isDone = false;
+    const commands = this.#try((session) => {
+      const made = f(session);
+      isDone = true;
+      return made;
+    });
     if (commands) this.#audio.send({ type: 'commands', json: commands }, [commands.buffer]);
     const before = this.view;
-    const view = this.#session.view;
+    const { notice } = this.#session;
+    const isNews = isDone && notice !== null && (isAction || notice !== known);
+    if (isNews) {
+      this.said = { text: notice };
+      if (this.#session.view.notice !== notice) this.#session.view = { ...this.#session.view, notice };
+    }
+    const { view } = this.#session;
     // After a crash the session is a new one and has nothing in common with the old view.
-    if (view === before) return;
+    if (view === before && !isNews) return;
     this.view = view;
-    if (view.project !== before.project) this.#library.songChanged();
+    // Another song is not a change of the one before it.
+    if (view.project !== before.project && opened === this.#library.opened) this.#library.songChanged();
     if (view.project !== before.project || view.armed !== before.armed) {
       this.#askForInstruments();
       this.ai.songChanged();
@@ -778,22 +943,31 @@ export class Studio {
     }
   }
 
-  // Restore into a fresh save slot so a rejected song survives the first edit.
+  /** What was kept from last time. A song that does not open keeps its place, and what is played now gets another. */
   async #restore(): Promise<void> {
-    const { settings, id, project, held } = await this.#library.restore(this.#opening.suspect);
+    const suspect = await this.#opening.suspect();
+    const { settings, id, project, savedAt, held, songUnread }: Restored = await this.#library.restore(suspect);
     this.heldBack = held ?? null;
     if (settings) this.#try((session) => session.loadSettings(settings));
     // Before the song: should the core crash over that, `#recover` puts these back.
     this.#settings = this.#session.settingsJson();
+    if (settings) this.#library.settingsTaken(settings);
     if (id && project) {
       this.#opening.begin(id);
       const opened = this.#try((session) => loadSnapshot(session, project));
-      // Otherwise it stays in the list as it is, and what is played now becomes a song of its own.
-      if (opened) this.#library.startNew(id, project);
+      if (opened) this.#library.startNew(id, project, savedAt);
       else this.#opening.begin(this.#library.current);
       if (opened === undefined) this.#notify(STARTED_NEW);
     }
     this.view = this.#session.view;
+    // Beside what the core has to say about the song.
+    const { notice } = this.view;
+    const words = [
+      this.#keepsNothing ? KEEPS_NOTHING : this.#library.settingsUnread && SETTINGS_UNREAD,
+      songUnread !== undefined && unreadable(songUnread, 'your last song'),
+      notice,
+    ];
+    if (notice || words.some(Boolean)) this.#notify(words.filter(Boolean).join(' '));
     this.tuner.configure({ tuning: this.view.input.tuning });
     this.#askForInstruments();
   }
@@ -848,9 +1022,9 @@ export class Studio {
   }
 
   /** Show a message the way the session shows its own. */
-  #notify(notice: string | null): void {
+  #notify(notice: string | null, isAboutSong = false): void {
     this.#ownNotice = notice !== null;
-    if (notice !== null) this.said++;
+    if (notice !== null) this.said = { text: notice, ...(isAboutSong && { song: this.opened }) };
     this.view = { ...this.view, notice };
     this.#session.view = this.view;
     this.#changed();

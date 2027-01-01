@@ -10,6 +10,8 @@
  *     const ai = useAi();                               // the sound designer; opens it when first used
  *     const piano = useInstrument('upright-piano');     // loading, ready, missing
  *     const exporting = useExporting();                 // null, or which track it makes now
+ *     const song = useCurrentSong();                    // the id of the open song, for lists of songs
+ *     const opened = useOpened();                       // another value for each song that is opened
  *     const jam = useJam();                             // null, unless a guest in somebody else's song
  *     useFrame((status, playhead) => { meter.current!.style.scale = `1 ${status.masterPeak[0]}`; });
  *
@@ -92,6 +94,18 @@ export function useLink(): MidiLink {
 export function useExporting(): Exporting | null {
   const studio = useStudio();
   return useSyncExternalStore(studio.subscribe, () => studio.exporting);
+}
+
+/** The id of the open song among those kept in this browser. */
+export function useCurrentSong(): string {
+  const studio = useStudio();
+  return useSyncExternalStore(studio.subscribe, () => studio.currentSong);
+}
+
+/** Another value for each song that is opened, for what belongs to the song on the screen. */
+export function useOpened(): string {
+  const studio = useStudio();
+  return useSyncExternalStore(studio.subscribe, () => studio.opened);
 }
 
 /** The session this page is a guest in, or null when the song is one's own. */

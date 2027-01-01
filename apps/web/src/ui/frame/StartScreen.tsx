@@ -98,8 +98,8 @@ export function StartScreen({ onDone, projectLink = null }: { onDone: () => void
       return;
     }
     if (trying.current !== mine) return;
-    // A concurrent edit must not be mistaken for a successful import.
-    const isOpen = await studio.openFile(file.current);
+    // The link works once, so the copy in this browser is the only one.
+    const isOpen = await studio.openFile(file.current, false);
     forgetProjectLink();
     if (!isOpen) return setCopy({ refused: refusal(studio.view.notice) });
     if (studio.heldBack) studio.dropHeldBack();

@@ -12,4 +12,5 @@
 | Security | Done: `reviews/2026-12-31-security-review.md`. All findings fixed |
 | Outside reviews | Briefs ready: `briefs/challenge.md`, `briefs/easier.md`. Not received |
 | Release | Browser app: published on GitHub Pages. Desktop app: not started |
-| Fix: a song that does not open is not saved over | Done in both apps, in a pull request of its own |
+| Fix: a song that does not open is not saved over | Merged with pull request 39 |
+| Fix: six older ways to lose work | Done in both apps, in pull request 41 |

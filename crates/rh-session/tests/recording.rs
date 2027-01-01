@@ -366,6 +366,75 @@ fn a_held_note_ends_at_the_loop_point_unless_it_was_an_early_first_beat() {
     assert_eq!(p.notes(), [(0, 700, 64), (2 * BAR - 1000, 1000, 60)]);
 }
 
+/// A take is not in the song before it ends, so nobody has saved it.
+#[test]
+fn another_song_does_not_open_over_a_take() {
+    let mut p = Player::new(Template::SlowSoul);
+    p.start_recording(BAR);
+    p.note(BAR + 100, 480, 60);
+    let (before, revision) = (p.project().clone(), p.s.view().revision);
+    let template = Template::Empty;
+    let json = rh_session::Session::new().to_json();
+    for action in [
+        Action::NewProject { template },
+        Action::LoadProject { json },
+    ] {
+        assert!(p.act(action.clone()).is_empty());
+        assert!(
+            p.notice().starts_with("Finish recording first."),
+            "{action:?}"
+        );
+        assert_eq!(
+            p.s.view().revision,
+            revision,
+            "how a host sees that it did not open"
+        );
+        assert_eq!(p.project(), &before);
+        assert!(p.s.view().recording.is_some());
+    }
+    p.stop_recording(2 * BAR);
+    assert_ne!(p.project(), &before, "the take is in the song now");
+    p.act(Action::NewProject {
+        template: Template::JustPlay,
+    });
+    // Late news of the old recording changes nothing in the new song.
+    p.event(EngineEvent::RecordStopped { tick: 3 * BAR });
+    assert!(p.s.view().recording.is_none());
+    assert_eq!(p.spans(), []);
+    assert_eq!(p.act(Action::PlayStop), [EngineCmd::Play]);
+}
+
+/// Before the first note nothing is lost yet. But what is played next would go into another song than the player had
+/// in mind, and the view does not show a take that a host could look at.
+#[test]
+fn another_song_does_not_open_while_a_take_is_about_to_begin() {
+    for record in [Action::ToggleRecord, Action::RecordOnFirstNote] {
+        let mut p = Player::new(Template::SlowSoul);
+        assert!(!p.act(record.clone()).is_empty());
+        let (before, revision) = (p.project().clone(), p.s.view().revision);
+        let json = rh_session::Session::new().to_json();
+        let template = Template::Empty;
+        for action in [
+            Action::NewProject { template },
+            Action::LoadProject { json },
+        ] {
+            assert!(p.s.is_recording() && p.s.view().recording.is_none());
+            assert!(p.act(action.clone()).is_empty());
+            assert!(
+                p.notice().starts_with("Finish recording first."),
+                "{record:?}, {action:?}"
+            );
+            assert_eq!(p.s.view().revision, revision);
+            assert_eq!(p.project(), &before);
+        }
+        // Whoever has thought better of it is not kept.
+        p.act(record.clone());
+        assert!(!p.s.is_recording());
+        p.act(Action::NewProject { template });
+        assert_ne!(p.s.view().revision, revision, "{record:?}");
+    }
+}
+
 #[test]
 fn deleting_the_track_being_recorded_is_survivable() {
     let mut p = Player::new(Template::JustPlay);
@@ -377,18 +446,4 @@ fn deleting_the_track_being_recorded_is_survivable() {
     p.on(500, true, 60, 90);
     p.stop_recording(BAR);
     assert!(p.project().tracks.is_empty());
-}
-
-#[test]
-fn loading_a_song_ends_the_take() {
-    let mut p = Player::new(Template::JustPlay);
-    p.start_recording(0);
-    p.note(0, 400, 60);
-    p.act(Action::NewProject {
-        template: Template::JustPlay,
-    });
-    assert!(p.s.view().recording.is_none());
-    p.event(EngineEvent::RecordStopped { tick: 900 });
-    assert_eq!(p.spans(), []);
-    assert_eq!(p.act(Action::PlayStop), [EngineCmd::Play]);
 }

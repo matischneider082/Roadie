@@ -96,8 +96,12 @@ export function Practice({ onOpened }: { onOpened: () => void }) {
     if (!score || studio.jam) return;
     try {
       const project = scoreProject(score, studio.catalog.patches, selected);
-      const opened = await studio.replaceSong({ type: 'loadProject', json: JSON.stringify(project) });
-      if (!opened) throw new Error(studio.view.notice || NOT_OPENED);
+      const before = studio.said;
+      if (!(await studio.replaceSong({ type: 'loadProject', json: JSON.stringify(project) }))) {
+        // The score stays for another try. Nothing is said when the player has asked for another song meanwhile.
+        if (studio.said !== before) setError(studio.said?.text ?? '');
+        return;
+      }
       setScore(null);
       setSelection({ view: 'arrange' });
       onOpened();
