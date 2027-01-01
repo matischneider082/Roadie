@@ -133,11 +133,11 @@ impl Trouble {
             Self::Gone => "The chosen microphone is not connected. Plug it in again, or choose another one.".into(),
             Self::Blocked if cfg!(windows) => "Windows does not let this app use the microphone. In the Windows settings, open Privacy & security, then Microphone, and switch on \"Let desktop apps access your microphone\".".into(),
             Self::Blocked if cfg!(target_os = "macos") => "macOS does not let this app use the microphone. In System Settings, open Privacy & Security, then Microphone, and switch on Roadie.".into(),
-            Self::Blocked => "This user may not use the microphone. Adding the user to the group \"audio\" usually helps.".into(),
+            Self::Blocked => "Your account on this computer may not use the microphone. Ask whoever looks after the computer to add it to the group \"audio\", then sign in again.".into(),
             Self::Busy => "Another program is using this microphone all by itself. Close it, then try again.".into(),
             Self::NoService if cfg!(windows) => "The Windows audio service is not running. Restarting the computer usually helps.".into(),
             Self::NoService => "The sound system is not running. Restarting the computer usually helps.".into(),
-            Self::Other(code) => format!("{NAME} could not open the microphone (error {code:08X}). Try another one, or restart the computer."),
+            Self::Other(_) => format!("{NAME} could not open the microphone. Try another one, or restart the computer."),
         }
     }
 
@@ -400,6 +400,10 @@ impl Listener {
                 continue;
             };
             if told != Some(trouble) {
+                if let Trouble::Other(code) = trouble {
+                    // A number helps nobody who wants to play, only whoever looks for the reason.
+                    eprintln!("The microphone could not be opened: error {code:08X}");
+                }
                 self.report(Report::Failed(trouble));
                 told = Some(trouble);
             }
@@ -560,6 +564,8 @@ mod tests {
         ] {
             let text = trouble.explain();
             assert!(text.ends_with('.') && !text.contains("HRESULT"), "{text}");
+            assert!(!text.contains("error"), "a number helps nobody: {text}");
+            assert!(!text.contains("This user"), "that is who reads it: {text}");
             assert_eq!(trouble.is_privacy(), text.contains("Privacy"));
         }
     }

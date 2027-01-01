@@ -7,7 +7,7 @@ use crate::{
 };
 use eframe::egui::{accesskit::Role, pos2, vec2, Key, Modifiers, Rect, Vec2};
 use rh_model::{Action, EngineStatus, GuitarMode, InputConfig, ModeSetting};
-use rh_tuner::Source;
+use rh_tuner::{Choice, Source};
 
 const SMALLEST: Vec2 = vec2(1140.0, 660.0);
 const TROUBLE: &str = "Another program is using this input. Close it, then try again.";
@@ -165,6 +165,32 @@ fn strings_say_nothing_until_something_listens() {
     assert_eq!(written(&mut s, "Not heard yet"), 6);
     assert_eq!(written(&mut s, "Tap a string to stay with it"), 1);
     assert_eq!(s.described("String 6, E2"), "Not heard yet");
+}
+
+#[test]
+fn whoever_plays_through_roadie_reads_why_they_are_silent_now() {
+    const OFF: &str = "Your sound is off while you tune";
+    let cable = Ears::Microphone("box".into());
+    for ears in [cable, Ears::Guitar, Ears::Unsure("Stage keys".into())] {
+        let mut s = with_a_cable("tuner silence");
+        s.screen = SMALLEST;
+        // It turns to the cable by itself.
+        open(&mut s, None);
+        open(&mut s, Some(ears.clone()));
+        assert!(s.has(OFF), "{ears:?}: {:?}", s.controls);
+        // The longest words that stand in the same line.
+        s.studio().set_tuner_choice(Choice::String(6));
+        s.rest(4);
+        let all = s.read();
+        let at = |begins: &str| all.iter().find(|t| t.words.starts_with(begins)).unwrap();
+        let (held, off) = (at("Staying with this string"), at(OFF));
+        assert!(!held.cut && !off.cut && !off.covered, "{held:?} {off:?}");
+        assert!(held.place.right() + 20.0 < off.place.left());
+    }
+    // A guitar in front of a microphone sounds by itself.
+    let mut s = Stage::new("tuner beside a microphone");
+    open(&mut s, Some(Ears::Microphone("Webcam".into())));
+    assert!(s.has("Pluck a string") && !s.has(OFF), "{:?}", s.controls);
 }
 
 #[test]

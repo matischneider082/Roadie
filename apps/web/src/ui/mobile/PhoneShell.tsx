@@ -62,7 +62,7 @@ export function PhoneShell({ children }: { children: ReactNode }) {
     const arrive = () => {
       settling.current = 0;
       delete shell.current!.dataset.settling;
-      if (next) flushSync(() => showPane(studio, next.value));
+      if (next) flushSync(() => showPane(studio, next.value, { bySwipe: true }));
       place(0);
       if (next && !isCalm) row.current!.querySelector('.view')?.animate([{ opacity: 0 }, { opacity: 1 }], 120);
     };

@@ -90,12 +90,15 @@ export function showView(studio: Studio, view: ViewName): void {
   setSelection({ view });
 }
 
-/** Opens or closes the tuner, in place of the view or of the controller's pads, and puts away the sheet over it. */
-export function toggleTuner(studio: Studio): void {
+/**
+ * Opens or closes the tuner, in place of the view or of the controller's pads, and puts away the sheet over it. Without
+ * `listen` a microphone is only opened once somebody asks for it there.
+ */
+export function toggleTuner(studio: Studio, listen = true): void {
   if (isWithoutInputs(studio.jam)) return;
   if (studio.view.tuner) return studio.closeTuner();
   sheet.set(null);
-  studio.openTuner();
+  studio.openTuner(undefined, listen);
 }
 
 /** Someone is about to type a wish: the field of the panel takes the focus and sets this back. */

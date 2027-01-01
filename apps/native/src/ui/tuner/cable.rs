@@ -33,8 +33,14 @@ fn listen(studio: &mut Studio, (source, input): Listening) {
     studio.choose_microphone(input);
 }
 
-/// In every frame of the tuner. Returns whether it listens to the cable.
-pub(super) fn follow(ctx: &Context, studio: &mut Studio) -> bool {
+/// Whether the tuner listens to the input that the sound of the guitar comes from.
+pub(super) fn is_heard(studio: &Studio) -> bool {
+    let input = studio.guitar_input();
+    input.on && listening(studio) == (Source::Microphone, input.chosen.clone())
+}
+
+/// In every frame of the tuner.
+pub(super) fn follow(ctx: &Context, studio: &mut Studio) {
     let mut cable: Cable = ctx.data(|d| d.get_temp(id())).unwrap_or_default();
     let over_midi = Ears::over_midi(studio.link(), &studio.view().input, studio.status());
     let input = studio.guitar_input();
@@ -59,7 +65,6 @@ pub(super) fn follow(ctx: &Context, studio: &mut Studio) -> bool {
         }
     }
     ctx.data_mut(|d| d.insert_temp(id(), cable));
-    wanted.is_some_and(|to| to == listening(studio))
 }
 
 /// In every frame, as it is not only the tuner itself that closes it. A tuning of one's own is remembered here as well,

@@ -409,11 +409,11 @@ export class Studio {
 
   /**
    * Show the tuner. Playing is not heard until it is closed. For the microphone, call it from a tap;
-   * without a source it listens to the same one as last time.
+   * without a source it listens to the same one as last time. Without `listen` a microphone waits for the next call.
    */
-  openTuner(source: TunerSource = this.tuner.state.source): void {
+  openTuner(source: TunerSource = this.tuner.state.source, listen = true): void {
     if (source === 'guitar' && this.audio.state === 'off') void this.start();
-    void this.tuner.open(source);
+    void this.tuner.open(source, listen);
     if (!this.view.tuner) this.#dispatch({ type: 'setTuner', open: true });
   }
   closeTuner(): void {
@@ -718,8 +718,8 @@ export class Studio {
     if (view.input !== before.input) this.tuner.configure({ tuning: view.input.tuning });
     if (view.tuner !== before.tuner) {
       // A pedal or the frets can open and close it too.
-      if (view.tuner) void this.tuner.open(this.tuner.state.source);
-      else this.tuner.close();
+      if (!view.tuner) this.tuner.close();
+      else if (!this.tuner.state.open) void this.tuner.open(this.tuner.state.source);
     }
     if (view.input !== before.input || view.mappings !== before.mappings || view.mySounds !== before.mySounds) {
       this.#settings = this.#try((session) => session.settingsJson()) ?? this.#settings;

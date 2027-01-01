@@ -47,12 +47,13 @@ export function usePanes() {
   return { pane, panes, before: panes[at - 1], after: at < 0 ? undefined : panes[at + 1] };
 }
 
-export function showPane(studio: Studio, pane: Pane): void {
+/** A swipe may have wanted to see more of the mixer, and has not asked for the microphone. */
+export function showPane(studio: Studio, pane: Pane, { bySwipe = false } = {}): void {
   closeMobileOverlays();
   sheet.set(null);
   askPanel.set(false);
   if (pane === 'tuner') {
-    if (!studio.view.tuner) toggleTuner(studio);
+    if (!studio.view.tuner) toggleTuner(studio, !bySwipe);
     return;
   }
   if (pane === 'create' || pane === 'arrange' || pane === 'mix') return showView(studio, pane);

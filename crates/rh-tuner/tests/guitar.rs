@@ -693,6 +693,11 @@ fn a_guitar_that_sends_no_bends_is_never_in_tune() {
     assert_eq!((reading.string, reading.state), (5, State::Waiting));
     assert_eq!(reading.hint, Hint::NoPitch);
     assert!(!reading.strings[4].known);
+    // Any guitar may be one. The word that one make has for it comes second.
+    assert_eq!(
+        reading.hint.text(),
+        "The guitar does not send exact notes. Turn on pitch bends in its settings (Pitch Bend Send on a Jamstik), or use the microphone."
+    );
 }
 
 #[test]

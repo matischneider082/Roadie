@@ -217,7 +217,10 @@ pub fn show(ui: &mut Ui, studio: &mut Studio, _state: &mut UiState) {
     let pretend: Pretend = ctx
         .data(|d| d.get_temp(Id::unique("tuner pretends")))
         .unwrap_or_default();
-    let by_cable = pretend.ears.is_none() && cable::follow(&ctx, studio);
+    if pretend.ears.is_none() {
+        cable::follow(&ctx, studio);
+    }
+    let by_cable = cable::is_heard(studio);
     let ears = pretend.ears.unwrap_or_else(|| Ears::of(studio));
     // Opened during this very frame: the first reading comes with the next one.
     let Some(reading) = pretend.reading.or_else(|| studio.tuner_reading().copied()) else {
@@ -273,7 +276,13 @@ pub fn show(ui: &mut Ui, studio: &mut Studio, _state: &mut UiState) {
         });
     }
     if ears.listens() {
-        caption(ui, layout.caption, layout.top.width(), choice);
+        let silent = by_cable || !matches!(ears, Ears::Microphone(_));
+        let taken = if silent {
+            sound_is_off(ui, pos2(layout.top.right(), layout.caption.y)) + 24.0
+        } else {
+            0.0
+        };
+        caption(ui, layout.caption, layout.top.width() - taken, choice);
     }
 
     let source = settings::button(ui, layout.top, studio, &ears, choice, reading.level);
@@ -413,6 +422,16 @@ fn accept(studio: &mut Studio, offer: Offer) {
         Offer::Permission => studio.open_microphone_settings(),
         Offer::TryAgain => studio.retry_microphone(),
     }
+}
+
+/// For whoever plays through Roadie. A pedal opens the tuner too, and who then hears nothing looks for the fault in the
+/// cable. Returns how wide it is.
+fn sound_is_off(ui: &Ui, at: Pos2) -> f32 {
+    const WORDS: &str = "Your sound is off while you tune";
+    let (from, font) = (Align2::RIGHT_CENTER, theme::text(size::SMALL));
+    let place = line(ui.painter(), at, from, WORDS, &font, theme::QUIET, 400.0);
+    parts::aloud(ui, place, "sound is off", Role::Label, WORDS);
+    place.width()
 }
 
 fn caption(ui: &Ui, at: Pos2, room: f32, choice: Choice) {

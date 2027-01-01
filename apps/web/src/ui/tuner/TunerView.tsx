@@ -151,6 +151,9 @@ function Bar({
   ]
     .filter(Boolean)
     .join(', ');
+  // A pedal opens the tuner too. Whoever then hears nothing looks for the fault in the cable.
+  const silence = isThere && !isMicrophone && (isPhone ? 'Sound off' : 'Your sound is off while you tune');
+  const below = [unusual && unusual[0]!.toUpperCase() + unusual.slice(1), silence].filter(Boolean).join('. ');
   return (
     <>
       <header
@@ -162,7 +165,7 @@ function Bar({
         <Lamp on={isListening} />
         <div>
           <p className="tuner-source">{!isThere ? 'Not listening yet' : isListening && !isPhone ? `Listening to ${inSentence}` : name}</p>
-          {unusual && <p className="tuner-unusual">{unusual[0]!.toUpperCase() + unusual.slice(1)}</p>}
+          {below && <p className="tuner-unusual">{below}</p>}
           {isListening && <Level />}
         </div>
         <Button ref={button} icon="sliders" opens aria-expanded={isOpen} onClick={() => onOpen(!isOpen)}>

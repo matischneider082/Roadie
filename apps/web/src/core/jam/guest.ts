@@ -487,8 +487,8 @@ export class GuestStudio implements StudioShape {
     const { input, tuner } = this.#desk.view;
     if (input !== before.input) this.tuner.configure({ tuning: input.tuning });
     if (tuner !== before.tuner) {
-      if (tuner) void this.tuner.open(this.tuner.state.source);
-      else this.tuner.close();
+      if (!tuner) this.tuner.close();
+      else if (!this.tuner.state.open) void this.tuner.open(this.tuner.state.source);
     }
   }
 
@@ -580,13 +580,13 @@ export class GuestStudio implements StudioShape {
 
   // ------------------------------------------------------------------ tuner and theory
 
-  openTuner(source: TunerSource = this.tuner.state.source): void {
+  openTuner(source: TunerSource = this.tuner.state.source, listen = true): void {
     if (this.#me?.rights === 'control') {
       if (!this.view.tuner) this.dispatch({ type: 'setTuner', open: true });
       return;
     }
     if (source === 'guitar' && this.audio.state === 'off') void this.start();
-    void this.tuner.open(source);
+    void this.tuner.open(source, listen);
     if (!this.view.tuner) this.dispatch({ type: 'setTuner', open: true });
   }
   closeTuner(): void {

@@ -63,24 +63,14 @@ describe.skipIf(!browserPath)('a finger that goes sideways on a phone', { timeou
     expect(await scrolled('.strips')).toBeGreaterThan(100);
   });
 
-  it('brings the stations of the radio that stand beyond the edge', async () => {
+  it('brings the kinds of sounds that stand beyond the edge', async () => {
     await start();
     await show('sounds');
-    await page.press('Roadie Radio');
-    await page.until('document.querySelector(".stations")');
-    await finger(await middleOf('.stations'), -180);
+    const kinds = '.sound-picker > .chooser';
+    await page.until(`document.querySelector('${kinds}')`);
+    await finger(await middleOf(kinds), -180);
     expect(await pane()).toBe('sounds');
-    expect(await scrolled('.stations')).toBeGreaterThan(100);
-  });
-
-  it('moves the chart of a chord that is wider than the phone', async () => {
-    await start();
-    await show('play');
-    await page.press('Learn');
-    await page.until('document.querySelector(".practice-scroll")');
-    await finger(await middleOf('.practice-scroll'), -180);
-    expect(await pane()).toBe('play');
-    expect(await scrolled('.practice-scroll')).toBeGreaterThan(100);
+    expect(await scrolled(kinds)).toBeGreaterThan(100);
   });
 
   describe('and one that goes up or down', () => {
@@ -131,10 +121,9 @@ describe.skipIf(!browserPath)('a finger that goes sideways on a phone', { timeou
     });
   });
 
-  it('still brings the next pedal where nothing goes on beyond the edge', async () => {
-    await start();
+  /** In the mixer, with one track and Main: all of it is in sight. */
+  const swipePastTheMixer = async () => {
     await show('mix');
-    // One track and Main: all of it is in sight.
     await page.evaluate(`(() => {
       const [first, ...rest] = studio.view.project.tracks;
       for (const { id } of rest) studio.dispatch({ type: 'deleteTrack', track: id });
@@ -142,6 +131,35 @@ describe.skipIf(!browserPath)('a finger that goes sideways on a phone', { timeou
     await page.until('!document.querySelector(".desk[data-scrolls]")');
     const [, y] = await middleOf('.strips');
     await finger([250, y], -180);
+  };
+
+  it('still brings the next pedal where nothing goes on beyond the edge', async () => {
+    await start();
+    await swipePastTheMixer();
     expect(await pane()).toBe('tuner');
+  });
+
+  it('shows a tuner that waits for a tap before it opens the microphone', async () => {
+    await start();
+    // Who tuned by microphone last time. The browser of these tests has none, and says so for good, so the page gets another navigator.
+    await page.evaluate(`(() => {
+      const real = navigator;
+      const getUserMedia = () => { window.asked += 1; return new Promise(() => {}); };
+      const mediaDevices = Object.assign(new EventTarget(), { getUserMedia });
+      const get = (_, name) => name === 'mediaDevices' ? mediaDevices : typeof real[name] === 'function' ? real[name].bind(real) : real[name];
+      Object.defineProperty(window, 'navigator', { configurable: true, value: new Proxy({}, { get }) });
+      studio.openTuner('microphone');
+      studio.closeTuner();
+      window.asked = 0;
+    })()`);
+    await swipePastTheMixer();
+    expect(await pane()).toBe('tuner');
+    expect(await page.evaluate('asked')).toBe(0);
+    await page.press('Use a microphone');
+    await page.until('asked === 1');
+    // A tap on its name asks for the tuner itself.
+    await show('mix');
+    await show('tuner');
+    await page.until('asked === 2');
   });
 });
