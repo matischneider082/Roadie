@@ -65,7 +65,7 @@ Roadie shows up to five shapes for a chord, all within four frets and four finge
 
 ## Keep a sound
 
-If you like what you made, open **My sounds** and tap **Keep this sound**, or **Save changes** if it is one of your own. In the browser app the same button stands under the name of the sound as soon as you change it, beside **Put back**. You find the sounds you keep in every song.
+If you like what you made, open **My sounds** and tap **Keep this sound**, or **Save changes** if it is one of your own. As soon as you change a sound, the same button also stands at its name, together with **Put back**: in the browser app under the name, and in the desktop app behind the word **Changed**. You find the sounds you keep in every song.
 
 - **The three dots** beside a sound have **Rename**, **Make a copy**, **Share as a file** and **Delete**. If you deleted the wrong one, put it back in the same list: in the desktop app until you close it, and in the browser app straight away.
 - **Share as a file** saves a small file for somebody else, and **Import sounds** opens one. In the browser app that is under **Back up or move sounds**, at the end of **My sounds**.
@@ -110,9 +110,9 @@ On a computer keyboard these work in every view, unless a list below says otherw
 | Esc | Close the open panel or menu |
 | ? | Help (browser app) |
 
-On macOS, use Command instead of Ctrl, and Option instead of Alt. While letters play notes, the other letters and digits rest. In the browser app, **Letters and digits control the studio** in **Help** turns them off.
+On macOS, use Command instead of Ctrl, and Option instead of Alt. While letters play notes, the other letters and digits rest.
 
-Each app has such a list too: the browser app in **Help**, and the desktop app further down in the song panel.
+Each app has such a list too: the browser app in **Help**, and the desktop app further down in the song panel. **Letters and digits control the studio** stands there as well. Switch it off if you control your computer by voice, or if you press those keys by accident.
 
 ### Shortcuts in Arrange
 
@@ -128,6 +128,7 @@ Each app has such a list too: the browser app in **Help**, and the desktop app f
 | Delete | Delete the selected blocks |
 | Enter | Open the notes of the selected block |
 | M | Name a new section |
+| Tab | Reach the playhead and the cycle, which the arrow keys then move |
 | Esc | Let go of what is selected |
 
 ### Shortcuts for notes

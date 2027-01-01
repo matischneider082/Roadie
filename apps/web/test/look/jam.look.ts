@@ -434,7 +434,7 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       expect(keys).toEqual([
         'K', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'N', '?',
         'Left, Right', 'Ctrl + D', 'Delete', 'Enter', 'Escape',
-        'Left, Right', 'Up, Down', 'Shift + arrows', '+, -', 'Enter', 'Ctrl + A', 'Delete', 'Escape',
+        'Left, Right', 'Up, Down', 'Shift + Up, Down', 'Shift + Left, Right', '+, -', 'Enter', 'Ctrl + A', 'Delete', 'Escape',
       ]);
       expect(does[keys.indexOf('N')]).toBe('Letters play notes, on or off');
       // In a low window the last of them are scrolled to.

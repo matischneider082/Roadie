@@ -16,6 +16,8 @@ Each of the six strings has a mark below. It stays where the string was when you
 
 This works for an acoustic guitar, an electric guitar and any other instrument. Tap **Use a microphone** where the tuner offers it, or open its settings and choose **Microphone** under **Listen to**. In the desktop app both also name a cable, because an audio interface works as well. The first time, your browser or your computer asks whether Roadie may use the microphone.
 
+On a phone, you can also swipe to the tuner. A microphone then stays off until you tap **Use a microphone**.
+
 If you play [your real guitar](real-guitar.md) through the desktop app, the tuner listens to the same input by itself.
 
 - The microphone is open only while you see the tuner. What it hears is measured and not kept.
@@ -25,7 +27,7 @@ If you play [your real guitar](real-guitar.md) through the desktop app, the tune
 
 Some MIDI guitars measure their own strings, such as a Jamstik Core with its switch at position **II** or **III**. They tune over their USB cable, without a microphone.
 
-If Roadie says that no pitch bends arrive from a Jamstik, switch on **Pitch Bend Send** in the Jamstik utility app, or let the tuner listen to a microphone instead.
+If Roadie says that the guitar does not send its pitch or exact notes, switch on pitch bends in the settings of the guitar. On a Jamstik this is **Pitch Bend Send**, in its utility app. Or let the tuner listen to a microphone instead.
 
 ## Settings
 

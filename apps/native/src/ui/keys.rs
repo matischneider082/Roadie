@@ -97,10 +97,8 @@ pub const LIST: [(&str, &[Row]); 5] = [
         &[
             ("Left, Right", "Choose a note, and then move it"),
             ("Up, Down", "Higher or lower"),
-            (
-                "Shift + arrows",
-                "An octave higher or lower, longer or shorter",
-            ),
+            ("Shift + Up, Down", "An octave higher or lower"),
+            ("Shift + Left, Right", "Shorter or longer"),
             ("+, -", "Louder or quieter"),
             ("Enter", "Write a note"),
             ("Ctrl + A", "Select all notes"),
@@ -584,20 +582,23 @@ mod tests {
             "Enter",
             "Esc",
             "Tab",
-        ];
+        ]
+        .as_slice();
         let notes = [
             "Left, Right",
             "Up, Down",
-            "Shift + arrows",
+            "Shift + Up, Down",
+            "Shift + Left, Right",
             "+, -",
             "Enter",
             "Ctrl + A",
             "Delete",
             "Esc",
-        ];
+        ]
+        .as_slice();
         for (place, all) in [("Arrange", arrange), ("Notes of a block", notes)] {
             for name in all {
-                let there = rows(place).iter().any(|(keys, _)| *keys == name);
+                let there = rows(place).iter().any(|(keys, _)| keys == name);
                 assert!(there, "{place}: {name}");
             }
         }

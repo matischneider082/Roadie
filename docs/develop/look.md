@@ -219,6 +219,14 @@ On phones the number beside the note in the tuner is 34 to 56 px upright and at 
 ### Menus and small panels
 
 - They are filled with `touch`, with corners of 8 px, a soft shadow and rows of 48 px.
+- Browser app: what is dangerous, such as **Delete**, stands apart at the end, below a line.
+
+### High contrast (browser app)
+
+Some people let their system replace all colours with a few strong ones (`forced-colors`).
+
+- Words, grounds and edges then take the colours of the system. Lamps, the lines of sliders and knobs, and every layer over the page have to follow, because a browser does not know what they mean. It leaves out gradients, so such a layer needs a plain ground of its own.
+- The neck, the keys, the timeline and the meters keep our colours and our ground, because there a colour says something.
 
 ### Count-in and recording
 

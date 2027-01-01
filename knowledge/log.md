@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Described the lists of keys in groups, the names of the gear, when a notice goes, what high contrast asks of a new layer, what a guest may look at, and when a microphone listens, in [Interface Rules and Workspace Layout](domains/interface-and-layout.md). The website build now also follows every link from the apps into the guide, see [Verification and CI Playbook](workflows/verification-and-ci.md).
 - Described where the browser says what is out of the ordinary with a sound, where a lesson and its words come from, the pedalboard in low windows and the search for sounds in [Interface Rules and Workspace Layout](domains/interface-and-layout.md). Both apps now ask for the place of Echo and Space once, for both units.
 - Divided long pages of the guide and arranged the pages for developers anew. Described what the website build now holds against the code, and that it marks what the published download lacks, in [Verification and CI Playbook](workflows/verification-and-ci.md) and [Privacy, Licensing, and Release Policy](workflows/privacy-and-release.md).
 - Added to [Interface Rules and Workspace Layout](domains/interface-and-layout.md) that names and colours on the pages of rules are compared with both apps, that a guest without Undo is asked before something is gone, who has the instrument while notes or a sound are open, and the sliders of the ruler.

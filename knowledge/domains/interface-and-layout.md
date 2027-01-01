@@ -3,7 +3,7 @@ type: Contract
 title: "Interface Rules and Workspace Layout"
 description: "Shared vocabulary, responsive desktop/mobile layout, the second line, the focused song player, the tuner, pedalboard mapping and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T13:39:03Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:07:14Z" }
 sources:
   - { id: "practice-guide", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/guide/play-a-song.md", title: "Play a song guide" }
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
@@ -30,6 +30,9 @@ sources:
   - { id: "native-search", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/ui/play/search.rs", title: "Desktop Song Search" }
   - { id: "geometry", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/showroom/geometry.ts", title: "Showroom Model Geometry" }
   - { id: "put-on", resource: "../../apps/web/src/ui/showroom/putOn.ts", title: "What the Showroom Does to a Track" }
+  - { id: "web-keys", resource: "../../apps/web/src/ui/frame/shortcuts.ts", title: "Keys of the Browser App" }
+  - { id: "native-keys", resource: "../../apps/native/src/ui/keys.rs", title: "Keys of the Desktop App" }
+  - { id: "ground-rules", resource: "../../apps/web/src/ui/App.css", title: "Browser Ground Rules" }
   - { id: "site-build", resource: "https://github.com/matischneider082/Roadie/blob/main/site/build.mjs", title: "Static Website Build and Validator" }
 ---
 
@@ -45,6 +48,13 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 - When something fails, say what happened and then what to do next. No error codes, no blame[^interface-doc].
 - The words in bold in `docs/develop/interface.md` and `look.md` are names on the screen. The website build looks for each of them in the source of the app that its heading, its sentence or its column names, and stops when it is not there[^site-build]. So a button that gets another name gets it on those pages in the same change.
 - A few things still have a name in each app. They stand in a table of their own in `interface.md`. Take the row out when both apps say the same[^interface-doc].
+- Cabinets, microphones and effects are named after their models in the showroom and in the encyclopedia, and in plain words on the pedalboard (`kinds.ts`, `kinds.rs`). Each place says the other name, and the search finds both.
+
+## Keys
+
+- Both apps keep one list, in groups by the place where the keys work: `SHORTCUTS`[^web-keys] and `LIST`[^native-keys]. The guests' list is `ui/jam/keys.ts`. Call the same place the same in all of them.
+- A key that is added also goes into the table for its place in `docs/guide/play-and-change-sounds.md`. The website build compares both lists with these tables and stops at a place without one[^site-build].
+- A key that works without `Ctrl`, `Alt` or `Cmd` can slip. It has to rest while **Letters and digits control the studio** is off, which the browser keeps as `roadie.single-keys` and the desktop app in its settings.
 
 ## Touch and access
 
@@ -53,6 +63,7 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 - Every control has an accessible name, works from the keyboard and shows a 2 px ivory focus ring. Colour is never the only sign[^interface-doc].
 - Amber lamp colour means "on" and record red means recording. String colours belong to strings and their notes. Use them for nothing else[^look-doc].
 - Controls are lines, words and glyphs without a box. The browser app makes two exceptions on purpose: Play and Record, and the secondary buttons of **Play a song**, have a solid face[^look-doc].
+- With the high-contrast colours of the system (`forced-colors`) a browser leaves out gradients and replaces colours. So a new layer over the page needs a plain ground in that block of `App.css`, and a lamp or a line that says something needs a system colour there[^ground-rules]. Drawings on a canvas keep our colours (`test/look/high-contrast.look.ts`).
 - In the browser app every view keeps its name and a way to its neighbours in a window at 400 per cent, such as 320 × 256. What does not fit scrolls (`test/look/zoom.look.ts`)[^interface-doc].
 
 ## Colours live in one place per app
@@ -78,6 +89,7 @@ Two fingers, a touchpad, or Ctrl with the wheel make the page larger, except whe
 
 - It holds the views, what belongs to the open view, and `Layout`, `Tuner`, `Session` and `Roadie`[^interface-doc].
 - A notice stands in its free space and covers no control. Where there is none, it takes the place of a name for a moment in the browser app. In the desktop app the middle of the line makes room for somebody at the door[^interface-doc].
+- In the browser app a notice goes when a sheet, a menu or a small panel is opened, because it would be read as being about that. Whatever opens over the view has to call `tellOpened` (`ui/controls/opened.ts`) once it is there. What was said by the same tap stays.
 - `Guitar and sound` is the desktop's name for the sheet about guitars, keyboards, pedals and the sound (`PLACE`)[^native-words]. The way to it stands above the neck and before the strip with the strings, and in the second line where neither is there[^interface-doc]. In the browser app the sheet is called `MIDI controller`.
 
 ## The name of the sound and the instrument (browser)
@@ -87,6 +99,8 @@ Two fingers, a touchpad, or Ctrl with the wheel make the page larger, except whe
 - What is said about the player's own instrument comes from `guitarStatus` and `missing` in `guitarStatus.ts` only, in every view and for guests[^guitar-status].
 - A lesson is drawn on the instrument itself (`Practice.tsx`), on the neck or on the keys (`lessonOn`). Its texts come from `rh_guitar::harmony`, so both apps say the same: `why` is at most 19 characters, which is the room in the smallest desktop window, `about` a sentence, `hand` what one hand plays on the keys[^harmony].
 - Every list of sounds is one stop of the Tab key, and the arrows move in it (`useListKeys.ts`).
+- A guest may look at the sound and the pedalboard of somebody else (`useIsFixed`). Everything that would be refused is switched off there, in one `fieldset`. Knobs are no native controls and need their own `disabled`.
+- The desktop app marks a changed sound beside its name with `Changed`. Both apps compare what can be heard (`same_voice` in `rh-session` and the knobs, `isChanged` in `shelves.ts`), and not what was touched.
 
 ## The foot of Arrange (browser)
 
@@ -145,6 +159,8 @@ Keep a single Songs entry for the focused player. Use the same Rhythm, Notes, Gr
 
 - A tap on a string holds it, a second one lets go. On phones and in windows lower than 720 px each string has a key of its own for that in the browser app: a row of six below the scale, or two columns of three at its left[^interface-doc].
 - What is in the way stands in the place of the note, with the reason and buttons for what helps[^interface-doc].
+- While the tuner is open the engine plays no live notes. Both apps say so to whoever plays through Roadie.
+- In the browser app only a deed that means the tuner lets a microphone listen: its button, `T`, the menu or a learned pedal. A swipe past it on a phone opens it with `listen = false` (`openTuner` in `core/studio.ts`).
 
 ## Showroom (browser only)
 
@@ -182,5 +198,8 @@ Look at Play, Arrange and Mix at 1180 × 720 and 1536 × 864, and at a phone siz
 [^native-search]: Desktop Song Search
 [^geometry]: Showroom Model Geometry
 [^put-on]: What the Showroom Does to a Track
+[^web-keys]: Keys of the Browser App
+[^native-keys]: Keys of the Desktop App
+[^ground-rules]: Browser Ground Rules
 [^site-build]: Static Website Build and Validator
 [^practice-guide]: Play a song guide

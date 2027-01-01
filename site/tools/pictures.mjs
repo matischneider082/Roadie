@@ -444,7 +444,7 @@ try {
       await wait(1200);
       const app = hands(page);
       if (!door) {
-        await app.tap('Tap to start');
+        await app.tap('Start');
         await wait(900);
         await app.sounds();
         await page.run(() => window.studio.dispatch({ type: 'renameProject', name: 'Late evening' }));

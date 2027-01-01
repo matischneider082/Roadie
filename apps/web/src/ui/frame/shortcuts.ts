@@ -50,7 +50,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   // See noteEditor.ts.
   ['Left, Right', 'Choose a note, and then move it', NOTES],
   ['Up, Down', 'Higher or lower', NOTES],
-  ['Shift + arrows', 'An octave higher or lower, longer or shorter', NOTES],
+  ['Shift + Up, Down', 'An octave higher or lower', NOTES],
+  ['Shift + Left, Right', 'Shorter or longer', NOTES],
   ['+, -', 'Louder or quieter', NOTES],
   ['Enter', 'Write a note', NOTES],
   ['Ctrl + A', 'Select all notes', NOTES],

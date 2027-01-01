@@ -27,7 +27,7 @@ A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, 
 | | |
 |---|---|
 | **[Browser app](https://getroadie.studio/)** | Nothing to install; runs on laptops, tablets and phones. Use Chrome or Edge for Web MIDI keyboards and MIDI guitars |
-| **[Desktop app](https://github.com/matischneider082/Roadie/releases/latest)** | Download v0.1.0 to play, record and host live sessions. The features above describe the current source, and the download is older: [the guide on the website](https://getroadie.cloud/guide/what-roadie-is/#two-versions) marks what it does not have yet. Unsigned — [read this first](docs/guide/get-roadie.md#the-desktop-app) |
+| **[Desktop app](https://github.com/matischneider082/Roadie/releases/latest)** | Download v0.1.0 to play, record and host live sessions. The features above describe the current source and may be newer than the download. Unsigned — [read this first](docs/guide/get-roadie.md#the-desktop-app) |
 
 No MIDI controller at hand? Tap the on-screen neck or piano keys, or type notes on your computer keyboard. [The guide](docs/guide/README.md) explains the rest, and you can search it on [the website](https://getroadie.cloud/guide/).
 

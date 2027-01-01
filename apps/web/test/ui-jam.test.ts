@@ -180,7 +180,7 @@ describe('the keys that a guest is told about', () => {
   /** What a guest does in Arrange, on a track of their own. The clipboard, the sections and several blocks at once are for the owner. */
   const BLOCKS = [
     ...['Left, Right', 'Ctrl + D', 'Delete', 'Enter', 'Escape'].map((key) => `Arrange: ${key}`),
-    ...['Left, Right', 'Up, Down', 'Shift + arrows', '+, -', 'Enter', 'Ctrl + A', 'Delete', 'Escape'].map((key) => `Notes of a block: ${key}`),
+    ...['Left, Right', 'Up, Down', 'Shift + Up, Down', 'Shift + Left, Right', '+, -', 'Enter', 'Ctrl + A', 'Delete', 'Escape'].map((key) => `Notes of a block: ${key}`),
   ];
   const OWN = ['K', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'N', '?', ...BLOCKS];
 

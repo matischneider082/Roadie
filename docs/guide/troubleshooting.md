@@ -90,6 +90,8 @@ If you used Roadie at another address before, your songs are still there. Open i
 
 In the browser app, spread two fingers on a touchscreen or touchpad, or hold `Ctrl` (`Command` on a Mac) and press plus. Two fingers do not enlarge the page where they play or move something, such as on the neck and the timeline. While it is larger, one finger moves the page, and two bring it back from anywhere.
 
+If your system uses high-contrast colours, the browser app takes them too.
+
 ## None of this helps
 
 [Tell us on GitHub](https://github.com/matischneider082/Roadie/issues), which asks for an account. Say what you did, what you expected and what happened, and name your system, your browser or the version of the app, and your controller. Everybody can read it, so leave out keys and links to your session. For a security problem, follow [the security policy](../../SECURITY.md) instead.

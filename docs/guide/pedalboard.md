@@ -67,7 +67,7 @@ Three more menus belong to the amp:
 - **Cab** is the loudspeaker. **Matched cab** takes the one that belongs to the amp, and **Direct** leaves out the loudspeaker and the microphone. The 14 others reach from **1x8 small combo** to **8x10 tall bass**: the first number counts the speakers, the second is their size in inches. Any of them goes with any amp.
 - **Mic** is the microphone and where it stands, from **Close dynamic** right on the loudspeaker to **Across the room**. Roadie remembers your choice while **Direct** is on.
 
-In the browser app, **Info** tells where the amp, its Mod, the cabinet and the microphone come from, with a source for each. **Open in Showroom** there shows the amp in [3D](showroom.md).
+In the browser app, **Info** tells where the amp, its Mod, the cabinet and the microphone come from, with a source for each. **Open in Showroom** there shows the amp in [3D](showroom.md). Cabinets, microphones and effects have another name in the showroom, and each of the two places says what the other calls them.
 
 The amps, cabinets and microphones are modelled on kinds of studio gear and not on products. The pictures are our own.
 

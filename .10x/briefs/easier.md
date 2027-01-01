@@ -22,7 +22,7 @@ Can a person who has never used a workstation get from a first visit to a finish
 - This is a design review. Your only change to the repository is one new folder, `.10x/reviews/easier/`. That includes `knowledge/`: `AGENTS.md` tells you to correct outdated concepts, but for this task list them in your review instead.
 - Read `AGENTS.md` first. Read `docs/develop/interface.md` and `docs/develop/look.md` after Part 1.
 - `AGENTS.md` says not to commit or push unless asked. I am asking you to commit that one folder and push that branch. Do not open a pull request, merge anything or comment on GitHub. If you cannot push, give me the files directly instead.
-- The repository is public. Before you commit, check that git uses a GitHub no-reply address (`docs/develop/release-checklist.md`, step 1). If it does not, stop and tell me.
+- The repository is public. Before you commit, check that git uses a GitHub no-reply address (`CONTRIBUTING.md`, Keep private things private). If it does not, stop and tell me.
 - Commit only Markdown, HTML, and PNG or WebP pictures under 1 MB with their metadata removed. Do not commit exported songs, audio or video. Do not start a file name with `draft-`, `tmp-`, `temp-` or `scratch-`.
 - Leave out personal names, email addresses, keys and home-folder paths. Run `node .github/scripts/nothing-private.mjs` before you commit. It searches every file for the name set in git, so a name such as "Antigravity" also matches old files. Only your own folder has to be clean. Do not edit the others.
 

@@ -48,7 +48,7 @@ The link takes about 20 seconds. Roadie shows it once it can be reached from out
 
 ![The join screen a guest sees first: a small two-valve amp, a name field, the answers Join as a player and Connect as a controller, and Join](../../site/pictures/join.webp)
 
-- **As a player** you get a track and a sound of your own, and a neck or keys on the screen. On a phone you have your neck or keys, your sounds, and where the song is. The [pedalboard](pedalboard.md), the timeline and the mixer need a tablet or a computer. On an **Anywhere** link you can plug in a MIDI keyboard or a MIDI guitar.
+- **As a player** you get a track and a sound of your own, and a neck or keys on the screen. On a phone you have your neck or keys, your sounds, and where the song is. The [pedalboard](pedalboard.md), the timeline and the mixer need a tablet or a computer. There you can also look at the sound of somebody else. On an **Anywhere** link you can plug in a MIDI keyboard or a MIDI guitar.
 - **As a controller** your device makes no sound and gets no track. It shows the [stage controller](record-and-loop.md#companion-controller-mode), which works on the track, the pedalboard, the tuner and the playback of the host.
 
 If the connection breaks off, your browser comes back by itself, and your place is kept for ten minutes. You also get your track back if you load the page again or knock with the same name. If you load the page again before you were let in, open the invitation once more.
@@ -63,7 +63,7 @@ A new player gets the role **Play**, and a controller asks for **Control rig**. 
 |---|---|
 | **Listen** | Hear and see the song |
 | **Play** | Play, and change the sound of their own track |
-| **Play and change the song** | Change blocks, notes and the mix on every track |
+| **Play and change the song** | Change blocks, notes and the mix on every track, and undo what anybody did |
 | **Control rig** | Control the sound, the pedalboard, **Capture**, the tuner and the playback of the host. They have no track of their own |
 | **Mute** | Nothing: nobody hears their notes, and they can change nothing |
 | **Remove** | They leave the session. On **Same Wi-Fi** they can knock again after ten minutes |

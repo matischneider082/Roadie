@@ -17,10 +17,11 @@
     "guide/play-and-change-sounds/#change-the-sound": { "part": "searching for a sound, and **Played lately**" },
     "guide/play-and-change-sounds/#the-neck-and-keys": { "part": "**Type to play**" },
     "guide/play-and-change-sounds/#learn-a-chord-or-scale": {},
+    "guide/play-and-change-sounds/#keep-a-sound": { "part": "**Changed** at the name of the sound", "browser": false },
     "guide/play-and-change-sounds/#recorded-and-modelled-instruments": {
       "says": "The 0.1.0 download has 94 sounds, with the recordings of 18 instruments."
     },
-    "guide/play-and-change-sounds/#shortcuts": { "part": "`N`, `Ctrl + O` and `Ctrl + N`", "browser": false },
+    "guide/play-and-change-sounds/#shortcuts": { "part": "`N`, `Ctrl + O` and `Ctrl + N`, and the switch for letters and digits", "browser": false },
     "guide/play-and-change-sounds/#shortcuts-in-arrange": {
       "says": "Not in the 0.1.0 download yet, but in the [browser app](https://getroadie.studio/): the keys that select, copy, cut or paste blocks, and `M`. In the download, `Up` and `Down` alone take the selected block to another track."
     },

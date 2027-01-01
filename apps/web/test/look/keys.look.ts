@@ -233,7 +233,7 @@ describe.skipIf(!browserPath)('the keys of somebody who works without a pointer'
       // Create, Arrange and the notes. Nothing is left of Mix.
       'Ctrl + Enter',
       'Left, Right', 'Alt + Up, Down', 'Shift + arrows', 'Ctrl + A', 'Ctrl + C, Ctrl + X', 'Ctrl + V', 'Ctrl + D', 'Delete', 'Enter', 'Escape', 'Tab',
-      'Left, Right', 'Up, Down', 'Shift + arrows', 'Enter', 'Ctrl + A', 'Delete', 'Escape',
+      'Left, Right', 'Up, Down', 'Shift + Up, Down', 'Shift + Left, Right', 'Enter', 'Ctrl + A', 'Delete', 'Escape',
     ]);
     expect(await places()).toEqual(['On every page', 'Create', 'Arrange', 'Notes of a block']);
     await page.key('Escape');

@@ -75,7 +75,8 @@ These things still have a name in each app. A new control gets one name for both
 - It asks before another song, new or saved, takes the place of one that has undo steps.
 - It opens no other song while something is recorded.
 - What was chosen in **Advanced** counts over the words until it is taken back.
-- It says what it understood and what it cannot do.
+- It says what it understood and what it cannot do. An instrument that Roadie does not have is named.
+- The same words sent once more write another take. Other words keep the notes as far as they fit.
 - What came of a tap stands beside the button.
 
 ### The second line
@@ -96,6 +97,7 @@ These things still have a name in each app. A new control gets one name for both
 - Undo and redo say what they did, such as “Undone: Delete block”. In the browser app only screen readers say it.
 - Browser app:
   - Where there is no free space, a notice takes the place of a name for a moment.
+  - It goes as soon as a sheet, a menu or a small panel is opened, unless it was said by the same tap.
   - In **Arrange** it stays clear of the names of the sections.
   - Trouble with the sound has a line of its own, with **Try again**.
 - Desktop app:
@@ -133,6 +135,7 @@ These things still have a name in each app. A new control gets one name for both
   - The small panels begin below the second line.
 - The count-in lies over the view with one large number for the beat.
 - Browser app: `Escape` ends the count-in, and the wait for the first note as well.
+- Browser app: while a phone waits for the first note, only what stands above the strings is covered, so that they can be seen.
 
 ### The instrument
 
@@ -157,12 +160,17 @@ The sheet of the controller has four pages in each app.
   - **Tuning and feel** ends with **If something sounds wrong** (**Bend range**, **String order** and **First channel**) and **Back to the usual settings**.
   - **Hands-free** and **Sound output** are the other two.
 
+### Keys
+
+- Each app lists its keys by the place where they work, such as **On every page**, **Arrange** and **Notes of a block**. Browser app: in **Help**, those of the open page first. Desktop app: in the songs sheet.
+- The switch **Letters and digits control the studio** stands with the list. Once it is off, every letter, digit and sign that works by itself rests, in all views. Only `+` and `-` still change how loud a note is, and only while the notes have the focus.
+- While the letters play notes, the other letters rest.
+- A control that has a key says so to a pointer that rests on it, to the focus and to screen readers.
+
 ### Help and the start screen (browser app)
 
 - `?` opens **Help**. It has **What is what**, one line for every word on the screen, and **Keyboard shortcuts**.
-- The switch **Letters and digits control the studio** turns those keys off.
-- While the letters play notes, the other letters rest.
-- On the start screen **Tap to start** has the focus, so `Enter` is enough. Other keys rest until then.
+- On the start screen **Start** has the focus, so `Enter` is enough. Other keys rest until then. For a guest who is back after a reload it says **Play on**.
 - A question such as **Open the song from this link?** is answered in that place, and `Escape` gives the answer that changes nothing.
 
 ## Play
@@ -177,7 +185,7 @@ At the top stands the name of the sound, with one line below it and large arrows
   - whose track it is, when a guest may only look,
   - **Changed.**, with **Keep this sound** and **Put back**,
   - and that changes are gone, with **Put them back**.
-- Desktop app: the line also says what a footswitch has just changed.
+- Desktop app: the line also says what a footswitch has just changed. A sound that was changed is marked **Changed** beside its name, and a tap on that word offers **Keep this sound** or **Save changes**, and **Put back**.
 
 ### The list of sounds
 
@@ -258,7 +266,7 @@ At the top stands the name of the sound, with one line below it and large arrows
   - The number of songs and the number of sounds that were found are two buttons above the results. What was typed decides which comes first.
   - On phones the search closes when its pedal is left.
 - Desktop app:
-  - The two halves are called **Songs** and **Sounds**.
+  - The two halves are called **Songs** and **Sounds**. Each shows 40 at most, and says how many fit.
   - From 900 px the results stand in two columns, and the left and right arrows go from one to the other.
   - A sound that was chosen leaves the search open until **Done**.
 - A song that is picked puts the sound of its first part on the armed track, and is pinned above the name of the sound.
@@ -328,6 +336,7 @@ Desktop app: **Your guitar** (`VoiceParams::Live`) sends the input of an audio i
 - **Showroom** in the second line, or **Open in Showroom** in the **Info** of the pedalboard, opens it (`GuitarShowroom.tsx`).
 - It has 13 tabs: **Guitars**, **Basses**, **Drums**, **Keys**, **Strings**, **Trumpets**, **Sax**, **Flute**, **Amps**, **Cabs**, **Mics**, **FX** and **My profiles**.
 - Its 39 models are made in code and drawn with WebGL2 (`SHOWCASE_MODELS` in `apps/web/src/ui/showroom/geometry.ts`). They can be turned, and have views to choose from.
+- Cabinets, microphones and effects are named after their models here, and in plain words on the pedalboard. Each place says what the other calls them, and the search knows both names.
 - Its search goes through the 102 entries of the encyclopedia (`crates/rh-dsp/presets/encyclopedia.json`), all with their sources: 33 instruments, 19 amps, 16 cabinets, 6 microphones and 28 effects.
 - Beside them stand locked hashes (`roadie-derivation/v1`), measured numbers, and bars from 0 to 100 to compare sounds by.
 - **Audition** plays an item just as the armed track would sound with it, and the main button (**Put on …**) puts it there. Both ask `soundWith` in `putOn.ts`.
@@ -431,6 +440,7 @@ Desktop app: **Your guitar** (`VoiceParams::Live`) sends the input of an audio i
 - Each track has a strip with a fader, a meter for peak and level, **Pan**, **Space** for what goes into the room, and **Mute** and **Solo** as words with a lamp. **Main** stands with them. One scale in dB at the left is for all.
 - The name of a strip has a lamp for the track you play, and a tap on it plays that track.
 - While a track is on solo, every silent strip says so (**Silent, … is on solo**), and **Main** shows a lit **Solo** that ends it.
+- **Too loud** appears at **Main**, here and wherever else that volume stands, while the loudest moments are held back and for three seconds after. Browser app: it takes the place of the meter lines.
 - Browser app:
   - A tap on a number that was changed goes back to 0 dB, and a tap on **Pan** or **Space** to where it came from.
   - The arrow keys leave 0 dB with the first press, and stop there once on the way across. Only a finger is held there.
@@ -441,7 +451,6 @@ Desktop app: **Your guitar** (`VoiceParams::Live`) sends the input of an audio i
   - The number under a fader opens a small panel, in which the level is typed, goes in steps of half a decibel or back to 0 dB.
   - `Shift` makes a fader or a knob move a tenth as far.
   - A knob that was turned has the reset sign.
-  - **Too loud** appears at **Main**, here and in the top line of every view, while the loudest moments are held back.
 
 ### Export
 
@@ -460,10 +469,12 @@ Desktop app: **Your guitar** (`VoiceParams::Live`) sends the input of an audio i
 - A tap on a string holds it, and a second one lets go.
 - Browser app: on phones and in windows lower than 720 px each string has a key of its own for that. They are a row of six below the scale, or two columns of three at its left on a phone on its side and in those low windows.
 - In tune, the note, the band and the label turn to the warm colour of the lamp.
+- While the instrument that is tuned plays through Roadie, the tuner says **Your sound is off while you tune**. On phones it says **Sound off**.
 - As long as nobody knows how the switch of a multi-channel guitar stands, the tuner asks for a few notes and does not guess a string.
 - What is in the way stands in the place of the note: a short headline, a reason, and buttons for what helps. Examples in the browser app are **This microphone is silent**, **Stop the song first** and **This controller has no strings to tune**.
 - **Any note** stays on until it is switched off. In the desktop app a tap on a string ends it too.
 - Browser app:
+  - A microphone that was used last listens again after a tap on **Tuner**, the key `T`, the menu or a pedal. A swipe on a phone that arrives at the tuner leaves it off until **Use a microphone** is tapped.
   - A tuning of one's own stays in the settings as **Own tuning**.
   - What is read aloud is one sentence, such as “String 4, D, 31 cents low, tighten.”
   - `Esc` closes a menu, then the settings, then the tuner.
@@ -492,6 +503,7 @@ On a phone **Menu → Roadie** opens the panel over the full width. On its side 
 
 - It opens at the right of any view, also beside the tuner.
 - Before a session it has the name of the host, then **Same Wi-Fi** and **Anywhere**, each with one plain explanation.
+- Whoever is about to invite people reads that no whole band has tried this yet, with the way to what the guide says about it.
 - **Anywhere** asks for permission before it downloads or starts `cloudflared` for the first time. Where Cloudflare's program is missing on macOS or Linux, the panel leads through three steps, with a button that opens the file for this system.
 - During a session it has four tabs: **People**, **Same Wi-Fi**, **Anywhere** and **Settings**.
 - **End session** stays at the foot. It asks again only when guests are connected.
@@ -521,6 +533,8 @@ They are in `apps/web/src/ui/jam`.
 - Guests who play or listen have a slim top line with the people and **Leave**.
 - What only a host can do is left out, and not shown as switched off: opening and saving files, exporting, **Capture**, **Sound design** and teaching pedals.
 - Whoever may only listen gets a calm view for that.
+- A guest can look at the sound and the pedalboard of somebody else. What they may not change there is switched off and stays readable.
+- Undo goes through everybody's changes, so it needs the right to change the song. Whoever does not have it reads why.
 - A guest whose browser makes no sound is told once that their notes are heard from the host's speakers.
 - After a reload the open view is there again.
 - Guests on phones have one page:
@@ -528,7 +542,8 @@ They are in `apps/web/src/ui/jam`.
   - whether the song stands, counts in, plays or records, and at which bar,
   - **Play** and **Record**, as far as the host allows them,
   - their own sound, with its list and the way back to the one before,
-  - a lamp for the MIDI controller, and the neck or the keys.
+  - a lamp for the MIDI controller, and the neck or the keys,
+  - and on a phone on its side that is narrower than 560 px all of this scrolls, so that the strings keep their distance.
 - Listeners on phones have the state of the song, the bar and a volume of their own.
 - Without a link to a session, **Session** explains that live sessions are hosted from the desktop app.
 

@@ -72,7 +72,7 @@ While a track is on solo, the silent ones say so, and **Solo** under **Main** en
 - **Tap the number** under a fader to go back to 0 dB. In the desktop app you can also type a level there.
 - **Tap Pan** to go back to the centre, and **Space** to go back to the amount that came with the sound.
 - **Hold Shift** in the desktop app to move a fader or a knob in small steps.
-- **Turn Main down**, or some of the tracks, if the desktop app says **Too loud** under **Main**.
+- **Turn Main down**, or some of the tracks, if Roadie says **Too loud** at **Main**. You read it wherever that volume stands.
 
 ![The Mix view: a channel strip with a fader and meter for each track, and Main on the right](../../site/pictures/mix.webp)
 

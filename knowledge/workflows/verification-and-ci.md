@@ -9,7 +9,7 @@ tags:
   - rust
   - wasm
   - web
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T14:21:59Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:07:14Z" }
 sources:
   - id: web-restore
     resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/test/studio.test.ts"
@@ -90,7 +90,8 @@ Use the checks for the files you changed. The pinned toolchain provides `clippy`
     - an entry in `site/download.json` names no heading, or the download links are about another version,
     - a name in bold in `docs/develop/interface.md` or `look.md` is not in the source of the app it is about, or a colour in `look.md` is not the one in `tokens.css` and `theme.rs`,
     - the tables of tools and resources in `docs/develop/sound-designer.md`, or the numbers of songs, sounds and amps that the pages tell, differ from the code,
-    - a key that `shortcuts.ts` or `keys.rs` lists is missing under `Shortcuts` in `docs/guide/play-and-change-sounds.md`,
+    - a key that `shortcuts.ts` or `keys.rs` lists is missing in the table for its place under `Shortcuts` in `docs/guide/play-and-change-sounds.md`,
+    - an app leads to a page or a heading of the guide that is not there. An old address in `site/moved.json` counts. Prefer it in an app for as long as the published website does not have the new page,
     - a page has one of the American spellings that it knows, or `->` for the way through menus.
   - Windows commits can drop executable bits on `*.sh`/`*.command`; restore with `git update-index --chmod=+x`[^test-yml].
 

@@ -680,22 +680,34 @@ const keysUnder = (heading, end) =>
   ({ heading, keys: [...between(shortcuts, `\n${heading}\n`, end).matchAll(/^\| (.+?) \|/gm)].flatMap(([, keys]) => keysIn(keys)) });
 const anywhere = keysUnder('## Shortcuts', '\n## ');
 const mixAndCreate = keysUnder('### Shortcuts in Mix and Create', '\n#');
+/** By what the lists of both apps call the place. */
 const places = {
+  'On every page': anywhere,
+  Play: anywhere,
   Arrange: keysUnder('### Shortcuts in Arrange', '\n#'),
-  Notes: keysUnder('### Shortcuts for notes', '\n#'),
+  'Notes of a block': keysUnder('### Shortcuts for notes', '\n#'),
   Mix: mixAndCreate,
   Create: mixAndCreate,
 };
-for (const [app, list] of [
-  ['browser', between('apps/web/src/ui/frame/shortcuts.ts', 'export const SHORTCUTS', '\n];')],
-  ['desktop', between('apps/native/src/ui/keys.rs', 'pub const LIST', '\n];')],
-]) {
-  // Like ("Ctrl + A", "Notes: select all of them").
-  const entries = [...list.matchAll(/[[(]\s*(['"])(.+?)\1,\s*['"](?:(\w+): )?/g)];
-  if (!entries.length) unlessLenient(`The list of keys in the ${app} app is no longer where this looks for it`);
-  for (const [, , keys, place] of entries) {
-    const table = places[place] ?? anywhere;
-    for (const key of keysIn(keys)) if (!table.keys.includes(key)) unlessLenient(`${shortcuts}, ${table.heading.replace(/^#+ /, '')}: ${key} is missing, which the ${app} app lists`);
+/** Like ['Ctrl + A', 'Select all notes', NOTES], where nothing in the third place means every page. */
+function keysOfBrowser() {
+  const source = read('apps/web/src/ui/frame/shortcuts.ts');
+  const named = Object.fromEntries([...source.matchAll(/^const ([A-Z]+) = '(.+)';$/gm)].map(([, name, text]) => [name, text]));
+  return [...between('apps/web/src/ui/frame/shortcuts.ts', 'export const SHORTCUTS', '\n];').matchAll(/^ {2}\['(.+?)', '.+?'(?:, (?:'(.+?)'|([A-Z]+)))?\],$/gm)]
+    .map(([, keys, place, name]) => ({ keys, place: place ?? (name ? named[name] : 'On every page') }));
+}
+/** Like ("Notes of a block", &[("Ctrl + A", "Select all notes")]), where the name of the place begins a group. */
+function keysOfDesktop() {
+  let place;
+  return [...between('apps/native/src/ui/keys.rs', 'pub const LIST', '\n];').matchAll(/\(\s*"([^"]+)",\s*(&\[)?/g)]
+    .flatMap(([, text, group]) => (group ? ((place = text), []) : [{ keys: text, place }]));
+}
+for (const [app, list] of [['browser', keysOfBrowser()], ['desktop', keysOfDesktop()]]) {
+  if (!list.length) unlessLenient(`The list of keys in the ${app} app is no longer where this looks for it`);
+  for (const { keys, place } of list) {
+    const table = places[place];
+    if (!table) unlessLenient(`${shortcuts}: there is no table for the keys under "${place}" in the ${app} app`);
+    for (const key of table ? keysIn(keys) : []) if (!table.keys.includes(key)) unlessLenient(`${shortcuts}, ${table.heading.replace(/^#+ /, '')}: ${key} is missing, which the ${app} app lists`);
   }
 }
 // The words in bold in the two pages of rules are on the screen. Where a rule holds for one app, they have to be in that one.
@@ -780,6 +792,18 @@ for (const [old, now] of moved) {
   if (!placeAt(old.split('#')[0])) wrong.push(`site/moved.json: there is no page ${old.split('#')[0]}`);
   else if (placeAt(old)) wrong.push(`site/moved.json: ${old} has not moved`);
   if (!placeAt(now)) wrong.push(`site/moved.json: ${old} moved to ${now}, which does not exist`);
+}
+// A link from an app leads to something that is there. An old address will do.
+for (const app of ['apps/web/src', 'apps/native/src']) {
+  for (const file of readdirSync(join(root, app), { recursive: true }).map(unixPath).filter((file) => /\.(?:rs|tsx?)$/.test(file))) {
+    const code = read(`${app}/${file}`);
+    const links = [
+      ...[...code.matchAll(/https:\/\/getroadie\.cloud\/((?:guide|develop)\/[\w-]+\/(?:#[\w-]+)?)/g)].map(([, to]) => to),
+      ...[...code.matchAll(/new URL\(['`]\.\.\/([\w-]+\/(?:#[\w-]+)?)/g)].map(([, to]) => `guide/${to}`),
+      ...[...code.matchAll(/\bguide: \{ page: '([\w-]+)'(?:, part: '([\w-]+)')?/g)].map(([, page, part]) => `guide/${page}/${part ? `#${part}` : ''}`),
+    ];
+    for (const to of links) if (!placeAt(moved.get(to) ?? to)) wrong.push(`${app}/${file} leads to ${to}, which does not exist`);
+  }
 }
 // What is said about the download has to be about something that is there.
 for (const address of Object.keys(download.lacks)) if (!marked.has(address)) wrong.push(`site/download.json: there is no ${address}`);

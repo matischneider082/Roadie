@@ -5,7 +5,7 @@ Play in your browser, or download the desktop app for Windows, macOS or Linux. B
 ## In the browser
 
 1. Open [the browser player](https://getroadie.studio/) in **Chrome** or **Edge**. Without a MIDI controller, any other browser will do as well.
-2. **Tap to start**, or press `Enter`. Browsers keep quiet until then.
+2. Tap **Start**, or press `Enter`. Browsers keep quiet until then.
 3. Choose **Allow** when the browser asks whether Roadie may use MIDI devices. Then Roadie hears your MIDI keyboard or MIDI guitar.
 
 Recorded instruments are loaded the first time you use them. If a recording is not there, Roadie plays a modelled sound. Once the browser has loaded Roadie you can play offline too, for as long as it keeps that data. Live sessions and online services need a connection.

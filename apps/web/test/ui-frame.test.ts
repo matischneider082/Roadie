@@ -431,9 +431,13 @@ describe('the help', () => {
       expect(existsSync(file), page).toBe(true);
       return [...readFileSync(file, 'utf8').matchAll(/^##+ (.+)$/gm)].map(([, words]) => words!.toLowerCase().replaceAll(' ', '-'));
     };
+    // An old address is as good: the website leads it on.
+    const moved: Record<string, string> = JSON.parse(readFileSync(join(import.meta.dirname, '../../../site/moved.json'), 'utf8'));
     for (const [, { guide }] of pages) {
-      if (guide.part) expect(headings(guide.page)).toContain(guide.part);
-      else headings(guide.page);
+      const address = `guide/${guide.page}/${guide.part ? `#${guide.part}` : ''}`;
+      const [, page, part] = /^guide\/([^/]+)\/(?:#(.+))?$/.exec(moved[address] ?? address)!;
+      const there = headings(page!);
+      if (part) expect(there).toContain(part);
     }
     expect(headings('arrange-and-mix')).toContain('save-and-share');
   });
