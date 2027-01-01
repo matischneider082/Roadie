@@ -1,6 +1,6 @@
-# Extras: what can be switched on and off as a whole
+# Extras
 
-Try it: open **Layout** beside Mix and turn on **The band**, then **Graphite look**. Go to Arrange and play a song. Turn both off again, and everything is as it was. On a phone the switches are under **Menu**.
+An extra is a part of the app that can be switched on and off as a whole, such as another look. Try it: open **Layout** beside Mix and turn on **The band**, then **Graphite look**. Go to Arrange and play a song. Turn both off again, and everything is as it was. On a phone the switches are under **Menu**.
 
 An extra is off until somebody turns it on. The app is complete without it. The choice stays on the device: it does not go into a song, a session or an undo step. So far there are extras in the browser app only.
 

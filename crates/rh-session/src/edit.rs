@@ -156,11 +156,7 @@ pub fn apply(
 
         Action::AddTrack { preset } => add_track(p, known(mine, &preset)?),
         Action::DuplicateTrack { track } => duplicate_track(p, track),
-        Action::DeleteTrack { track } => {
-            let i = track_index(p, track)?;
-            p.tracks.remove(i);
-            done("Delete track")
-        }
+        Action::DeleteTrack { track } => delete_track(p, track, armed),
         Action::RenameTrack { track, name } => {
             let track = track_mut(p, track)?;
             track.name = repair::name(&name, &track.patch.name);
@@ -306,6 +302,25 @@ fn with_room(p: &mut Project, change: impl FnOnce(&mut Project) -> Outcome) -> O
         return Err(Refusal::Because(chosen::TOO_LARGE.into()));
     }
     Ok(done)
+}
+
+/// Said by whatever takes something away.
+pub const UNDO: &str = "Undo brings it back.";
+/// Said instead while something is recorded, when Undo takes off what was played last.
+pub const UNDO_LATER: &str = "Undo can bring it back once the recording has stopped.";
+
+/// A whole track with all its blocks is gone at one tap, and the instrument may be on another one: say both.
+fn delete_track(p: &mut Project, track: TrackId, armed: Option<TrackId>) -> Outcome {
+    let i = track_index(p, track)?;
+    let gone = p.tracks.remove(i).name;
+    // The session hands the instrument to the one that takes its place.
+    let next = (p.tracks.get(i).or(p.tracks.last())).filter(|_| armed == Some(track));
+    let now = next.map_or(String::new(), |t| format!(" You play {} now.", t.name));
+    Ok(Done {
+        label: "Delete track",
+        notice: Some(format!("{gone} is deleted.{now} {UNDO}")),
+        ..Done::default()
+    })
 }
 
 // ---------------------------------------------------------------- finding things
@@ -550,8 +565,13 @@ fn add_groove(
     region.notes = groove.notes(p.time_sig, bars);
     Ids(&mut p.next_id).renew(&mut region);
     let i = track_index(p, track)?;
-    chosen::place(p, i, vec![region], &mut Losses::default());
-    done("Add drummer")
+    let mut losses = Losses::default();
+    chosen::place(p, i, vec![region], &mut losses);
+    Ok(Done {
+        label: "Add drummer",
+        notice: losses.notice(),
+        ..Done::default()
+    })
 }
 
 // ---------------------------------------------------------------- whole parts

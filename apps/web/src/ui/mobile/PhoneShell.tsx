@@ -8,6 +8,7 @@ import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } 
 import { flushSync } from 'react-dom';
 import { useStudio } from '../../core/react';
 import { Chooser, IconButton, useReducedMotion } from '../controls';
+import { isLarger } from '../larger';
 import { MobileFoot } from './MobileFoot';
 import { showPane, usePanes, type Pane } from './panes';
 import { follow, landing, meaning } from './swipe';
@@ -61,7 +62,7 @@ export function PhoneShell({ children }: { children: ReactNode }) {
     const arrive = () => {
       settling.current = 0;
       delete shell.current!.dataset.settling;
-      if (next) flushSync(() => showPane(studio, next.value));
+      if (next) flushSync(() => showPane(studio, next.value, { bySwipe: true }));
       place(0);
       if (next && !isCalm) row.current!.querySelector('.view')?.animate([{ opacity: 0 }, { opacity: 1 }], 120);
     };
@@ -104,7 +105,7 @@ export function PhoneShell({ children }: { children: ReactNode }) {
       if (!finger.current.isSwipe) finger.current = null;
       return;
     }
-    if (settling.current || event.button !== 0) return;
+    if (settling.current || event.button !== 0 || isLarger()) return;
     // React counts what lies in a menu as inside.
     if (!event.currentTarget.contains(target) || target.closest(NOT_FOR_SWIPES) || isOnRow(target, event.currentTarget)) return;
     const { pointerId: id, clientX: x, clientY: y, timeStamp: at } = event;

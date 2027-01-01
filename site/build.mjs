@@ -130,6 +130,29 @@ function nameHeading(text, taken) {
   return name;
 }
 
+/** The address of a page or of a heading in it, as moved.json and download.json write it: `guide/tune/#microphone`. */
+const addressOf = (to, id = '') => to.replace(/index\.html$/, '') + (id && `#${id}`);
+
+/** Old addresses of headings that are called something else since, or stand on another page, and their new ones. */
+const moved = new Map(Object.entries(JSON.parse(read('site/moved.json'))));
+/** What the published desktop app does not have yet. It is an older one than these pages describe. */
+const download = JSON.parse(read('site/download.json'));
+const marked = new Set();
+/** The apps show the same pages as their help, where this would be wrong. So it is no part of them, and the search leaves it out. */
+function mark(address) {
+  const about = download.lacks[address];
+  if (!about) return '';
+  marked.add(address);
+  const { part, called, says, browser = true } = about;
+  const studio = `<a href="${STUDIO}">browser app</a>`;
+  const line = says ? markdown.renderInline(says)
+    : called ? `The ${download.version} download calls it <strong>${escape(called)}</strong>.`
+    : part ? `Not in the ${download.version} download yet${browser ? `, but in the ${studio}` : ''}: ${markdown.renderInline(part)}.`
+    : `Not in the ${download.version} download yet.${browser ? ` The ${studio} has it.` : ''}`;
+  for (const [version] of line.matchAll(/\b\d+\.\d+\.\d+\b/g)) if (version !== download.version) wrong.push(`site/download.json: ${address} speaks of ${version}, and the download is ${download.version}`);
+  return `<p class="not-yet">${line}</p>\n`;
+}
+
 const rules = markdown.renderer.rules;
 rules.heading_open = (tokens, i, _options, env) => {
   const { tag } = tokens[i];
@@ -137,10 +160,15 @@ rules.heading_open = (tokens, i, _options, env) => {
   const text = plain(tokens[i + 1].children);
   const id = nameHeading(text, env.ids);
   env.sections.push({ heading: text, id, tag, text: '' });
+  // Whoever comes by a name that this heading had before arrives here as well.
+  const before = [...moved].filter(([old, now]) => now === addressOf(env.to, id) && old.startsWith(addressOf(env.to) + '#'));
   // For whoever wants the address of this place, with the mouse. The Tab key would stop here for nothing.
-  return `<${tag} id="${id}"><a href="#${id}" tabindex="-1">`;
+  return `<${tag} id="${id}">${before.map(([old]) => `<span id="${old.split('#')[1]}"></span>`).join('')}<a href="#${id}" tabindex="-1">`;
 };
-rules.heading_close = (tokens, i) => (tokens[i].tag === 'h1' ? '</h1>\n' : `</a></${tokens[i].tag}>\n`);
+rules.heading_close = (tokens, i, _options, env) => {
+  const { tag } = tokens[i];
+  return tag === 'h1' ? `</h1>\n${mark(addressOf(env.to))}` : `</a></${tag}>\n${mark(addressOf(env.to, env.sections.at(-1).id))}`;
+};
 
 /** Up to this many characters, code stays in one piece. What is longer may be broken after a slash or a comma. */
 const SHORT = 20;
@@ -175,6 +203,23 @@ markdown.core.ruler.after('inline', 'tables', ({ tokens }) => {
       if (sum('longest') <= 45 || (columns.length === 2 && columns[0].longest <= 24 && sum('piece') <= 26)) table.info = ' small';
       else if (columns.length > 2 && sum('longest') > 160) table.info = ' large';
     }
+  });
+});
+/** The table that compares the two apps has one more column here, for whoever has the download. */
+const answered = new Set();
+markdown.core.ruler.before('tables', 'download', (state) => {
+  const { tokens, env, Token } = state;
+  const { page, name, rows } = download.table;
+  if (!env.to || addressOf(env.to) !== page || !tokens.some(({ type }) => type === 'table_open')) return;
+  let row;
+  state.tokens = tokens.flatMap((token, i) => {
+    if (token.type === 'tr_open') row = plain(tokens[i + 2].children);
+    if (token.type !== 'tr_close') return [token];
+    const kind = tokens[i - 1].type === 'th_close' ? 'th' : 'td';
+    if (kind === 'td' && !rows[row]) wrong.push(`site/download.json does not say what the download has of "${row}"`);
+    answered.add(row);
+    const text = Object.assign(new Token('text', '', 0), { content: kind === 'th' ? name : (rows[row] ?? '') });
+    return [new Token(`${kind}_open`, kind, 1), Object.assign(new Token('inline', '', 0), { children: [text] }), new Token(`${kind}_close`, kind, -1), token];
   });
 });
 rules.table_open = (tokens, i) => `<div class="table${tokens[i].info}"><table role="table">\n`;
@@ -276,11 +321,15 @@ for (const book of BOOKS) {
   const index = markdown.parse(read(`${book.folder}/README.md`), {});
   // The lists of links in README.md are the table of contents.
   book.groups = [];
+  book.called = new Map();
   index.forEach((token, i) => {
     if (token.type === 'heading_open' && token.tag === 'h2') book.groups.push({ name: plain(index[i + 1].children), pages: [] });
     if (token.type !== 'inline' || index[i - 2]?.type !== 'list_item_open') return;
-    const first = token.children.find((t) => t.type === 'link_open')?.attrGet('href');
-    if (first && /^[\w-]+\.md$/.test(first)) book.groups.at(-1).pages.push(first);
+    const at = token.children.findIndex((t) => t.type === 'link_open');
+    const first = token.children[at]?.attrGet('href');
+    if (!first || !/^[\w-]+\.md$/.test(first)) return;
+    book.groups.at(-1).pages.push(first);
+    book.called.set(first, plain(token.children.slice(at + 1, token.children.findIndex((t, n) => n > at && t.type === 'link_close'))));
   });
   const listed = book.groups.flatMap((g) => g.pages);
   const there = readdirSync(join(root, book.folder)).filter((f) => f.endsWith('.md') && f !== 'README.md');
@@ -423,10 +472,34 @@ const searchBox = (to, where, book) => `<search class="search" id="search" data-
 <div id="found"></div>
 </search>`;
 
+// All of them first, because a page names headings of others.
+for (const page of pages) page.html = markdown.renderer.render(page.tokens, markdown.options, page.env);
+
+/** The page and the heading at an address in one of the books. */
+function placeAt(address) {
+  const [path, id] = address.split('#');
+  const page = pages.find((p) => addressOf(p.to) === path);
+  const section = page?.env.sections.find((s) => s.id === id);
+  return page && (id === undefined || section) ? { page, name: section?.heading || page.title } : undefined;
+}
+/**
+ * Headings that stand on another page since leave a link at the foot of the page they were on, where their old address
+ * ends without scripts. With them book.js goes on to the new one at once.
+ */
+function elsewhere(page) {
+  const here = addressOf(page.to);
+  const gone = [...moved].filter(([old, now]) => old.startsWith(`${here}#`) && !now.startsWith(`${here}#`) && placeAt(now));
+  if (!gone.length) return '';
+  const item = ([old, now]) => {
+    const at = placeAt(now);
+    return `<li id="${old.split('#')[1]}"><a href="${link(page.to, at.page.to)}${now.includes('#') ? `#${now.split('#')[1]}` : ''}">${escape(at.name)}</a></li>`;
+  };
+  return `<nav class="elsewhere" aria-labelledby="on-other-pages">\n<h2 id="on-other-pages">On other pages</h2>\n<ul>\n${gone.map(item).join('\n')}\n</ul>\n</nav>\n`;
+}
+
 const search = [];
 for (const page of pages) {
-  const { book, env, tokens } = page;
-  let html = markdown.renderer.render(tokens, markdown.options, env);
+  const { book, env, tokens, html } = page;
   // What the search looks through: the text under each heading.
   let section = 0;
   tokens.forEach((t, i) => {
@@ -457,7 +530,7 @@ ${groups}
 </nav>
 </div>
 <main id="main" class="text">
-${html}<p class="edit"><a href="${REPOSITORY}/edit/main/${page.source}">Improve this page on GitHub</a></p>
+${html}${elsewhere(page)}<p class="edit"><a href="${REPOSITORY}/edit/main/${page.source}">Improve this page on GitHub</a></p>
 <nav class="steps" aria-label="Next pages">${step(book.pages[at - 1], 'prev', 'Previous')}${step(book.pages[at + 1], 'next', 'Next')}</nav>
 </main>
 </div>`;
@@ -558,6 +631,8 @@ for (const [to, html] of written) {
     else if (url.hash && written.has(file) && !anchors(written.get(file)).has(decodeURIComponent(url.hash.slice(1)))) {
       wrong.push(`${to}: ${target}: there is no such heading`);
     }
+    const old = moved.get(addressOf(file, decodeURIComponent(url.hash.slice(1))));
+    if (old) wrong.push(`${to}: ${target} has moved to ${old}`);
   }
   const own = html.replace(/<meta[^>]*>/g, '');
   if (/<(?:script|img|source|link rel="(?:stylesheet|preload|icon)")[^>]*(?:src|srcset|href)="https?:/.test(own)) wrong.push(`${to}: loads something from another website`);
@@ -566,6 +641,173 @@ for (const [to, html] of written) {
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   if (new Set(ids).size !== ids.length) wrong.push(`${to}: the same id twice: ${ids.filter((id, i) => ids.indexOf(id) !== i).join(', ')}`);
 }
+/** What a reader reads, without the code in it. */
+const words = (tokens) => tokens.flatMap((t) => (t.type === 'text' ? [t.content] : t.children ? words(t.children) : []));
+/** The words of this project are British ones. */
+const AMERICAN = /\b(?:catalog(?:s|ed|ing)?|colou?rized|(?:color|center|gray|favorite|behavior|honor|neighbor|flavor)(?:s|ed|ing)?|(?:level|label|model|cancel|travel|signal)(?:ed|ing|er)|analog|fulfill|(?:summar|normal|organ|recogn|custom|minim|maxim|optim|real|util)iz(?:e|es|ed|ing)|analyz(?:e|es|ed|ing))\b/i;
+for (const page of pages) {
+  const called = page.book.called.get(page.file);
+  if (called && called !== page.title) wrong.push(`${page.book.folder}/README.md calls ${page.file} "${called}", but its title is "${page.title}"`);
+  for (const text of words(page.tokens)) {
+    if (/(?:^|\s)-+>(?:\s|$)/.test(text)) wrong.push(`${page.source}: the way through menus is written with →, not with ->: "${shorten(text, 60)}"`);
+    const american = AMERICAN.exec(text)?.[0];
+    if (american) wrong.push(`${page.source}: "${american}" is the American spelling`);
+  }
+}
+// The published files are named with their version, which is the one that the marks are about.
+for (const { source } of pages) {
+  for (const [address, version] of read(source).matchAll(/releases\/download\/v([\d.]+)\/[^)\s]*/g)) {
+    if (version !== download.version || !address.includes(`Roadie-${version}-`)) wrong.push(`${source}: ${address} is not the download ${download.version} of site/download.json`);
+  }
+}
+// The tables of what an AI app can use have to name what the code has, and nothing else.
+const sameAs = (what, page, pattern, there) => {
+  const named = [...read(page).matchAll(pattern)].map((m) => m[1]);
+  for (const name of there) if (!named.includes(name)) unlessLenient(`${page}: the ${what} ${name} is missing`);
+  for (const name of named) if (!there.includes(name)) unlessLenient(`${page}: there is no ${what} ${name}`);
+};
+const between = (path, from, to) => read(path).split(from)[1]?.split(to)[0] ?? '';
+sameAs('tool', 'docs/develop/sound-designer.md', /^\| `([a-z_]+)` \|/gm,
+  [...between('crates/rh-ai/src/tools.rs', 'pub fn parse(', '\n}\n').matchAll(/^ {8}"([a-z_]+)" =>/gm)].map((m) => m[1]));
+sameAs('resource', 'docs/develop/sound-designer.md', /^\| `((?:roadie|ui):\/\/[a-z/-]+)` \|/gm, [
+  ...between('apps/native/src/host/agent/rpc.rs', 'fn resource_list()', '\n}\n').matchAll(/"(roadie:\/\/[a-z/-]+)"/g),
+  ...read('crates/rh-ai/src/cards.rs').matchAll(/_CARD_URI: &str = "(ui:\/\/[a-z/-]+)"/g),
+].map((m) => m[1]));
+// Every key in the list that an app shows stands in the guide, in the table for the place where it works.
+const shortcuts = 'docs/guide/play-and-change-sounds.md';
+const keysIn = (cell) => cell.split(/, | or | to | and /).map((key) => ({ ',': 'comma', Escape: 'Esc' })[key] ?? key);
+const keysUnder = (heading, end) =>
+  ({ heading, keys: [...between(shortcuts, `\n${heading}\n`, end).matchAll(/^\| (.+?) \|/gm)].flatMap(([, keys]) => keysIn(keys)) });
+const anywhere = keysUnder('## Shortcuts', '\n## ');
+const mixAndCreate = keysUnder('### Shortcuts in Mix and Create', '\n#');
+/** By what the lists of both apps call the place. */
+const places = {
+  'On every page': anywhere,
+  Play: anywhere,
+  Arrange: keysUnder('### Shortcuts in Arrange', '\n#'),
+  'Notes of a block': keysUnder('### Shortcuts for notes', '\n#'),
+  Mix: mixAndCreate,
+  Create: mixAndCreate,
+};
+/** Like ['Ctrl + A', 'Select all notes', NOTES], where nothing in the third place means every page. */
+function keysOfBrowser() {
+  const source = read('apps/web/src/ui/frame/shortcuts.ts');
+  const named = Object.fromEntries([...source.matchAll(/^const ([A-Z]+) = '(.+)';$/gm)].map(([, name, text]) => [name, text]));
+  return [...between('apps/web/src/ui/frame/shortcuts.ts', 'export const SHORTCUTS', '\n];').matchAll(/^ {2}\['(.+?)', '.+?'(?:, (?:'(.+?)'|([A-Z]+)))?\],$/gm)]
+    .map(([, keys, place, name]) => ({ keys, place: place ?? (name ? named[name] : 'On every page') }));
+}
+/** Like ("Notes of a block", &[("Ctrl + A", "Select all notes")]), where the name of the place begins a group. */
+function keysOfDesktop() {
+  let place;
+  return [...between('apps/native/src/ui/keys.rs', 'pub const LIST', '\n];').matchAll(/\(\s*"([^"]+)",\s*(&\[)?/g)]
+    .flatMap(([, text, group]) => (group ? ((place = text), []) : [{ keys: text, place }]));
+}
+for (const [app, list] of [['browser', keysOfBrowser()], ['desktop', keysOfDesktop()]]) {
+  if (!list.length) unlessLenient(`The list of keys in the ${app} app is no longer where this looks for it`);
+  for (const { keys, place } of list) {
+    const table = places[place];
+    if (!table) unlessLenient(`${shortcuts}: there is no table for the keys under "${place}" in the ${app} app`);
+    for (const key of table ? keysIn(keys) : []) if (!table.keys.includes(key)) unlessLenient(`${shortcuts}, ${table.heading.replace(/^#+ /, '')}: ${key} is missing, which the ${app} app lists`);
+  }
+}
+// The words in bold in the two pages of rules are on the screen. Where a rule holds for one app, they have to be in that one.
+/** Every text in the source of an app that could be on its screen: what stands in quotes, and beside a tag. */
+function textsOf(...places) {
+  const files = places.flatMap((place) => (statSync(join(root, place)).isDirectory()
+    ? readdirSync(join(root, place), { recursive: true }).filter((file) => /\.(?:rs|tsx?)$/.test(file)).map((file) => `${place}/${unixPath(file)}`)
+    : [place]));
+  const source = new Map(files.map((file) => [file, read(file).replace(/\/\*[\s\S]*?\*\/|(?<=^|[^:"'])\/\/.*/g, '')]));
+  // A name that only a test knows is not on a screen.
+  const tests = [...source.values()].flatMap((code) => [...code.matchAll(/#\[cfg\(test\)\]\s*(?:pub )?mod (\w+);/g)].map(([, name]) => name));
+  const found = new Set();
+  for (const [file, code] of source) {
+    if (file.split(/[/.]/).some((part) => tests.includes(part))) continue;
+    const text = code.split(/#\[cfg\(test\)\]\s*(?:pub )?mod \w+ \{/)[0].replace(/\\\n\s*/g, '').replaceAll('&amp;', '&').replace(/\{' '\}/g, ' ');
+    // From every quotation mark to the next of its kind: which of them opens does not matter, and a text may hold the other kinds.
+    const quoted = [...text.split('\n').flatMap((line) => [/(?<!\\)"/, /(?<!\\)'/].map((mark) => line.split(mark))), text.split(/(?<!\\)`/)].flatMap((parts) => parts.slice(1, -1));
+    const between = file.endsWith('.rs') ? [] : [text, text.split(/<\/?(?:span|b|i|em|strong)\b[^>]*>/).join('')]
+      .flatMap((code) => [...code.matchAll(/>([^<>]+)(?=<)/g), ...code.matchAll(/[>}]([^<>{}]+)(?=[<{])/g)].map((m) => m[1]));
+    for (const one of [...quoted, ...between]) found.add(one.replace(/\s+/g, ' ').trim());
+  }
+  return found;
+}
+const SCREENS = { Browser: textsOf('apps/web/index.html', 'apps/web/public/opening.js', 'apps/web/src'), Desktop: textsOf('apps/native/src') };
+/** "…" stands for what changes. */
+const isThere = (texts, name) => {
+  if (!name.includes('…')) return texts.has(name);
+  const like = new RegExp(`^${name.split('…').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+')}$`);
+  return [...texts].some((text) => like.test(text));
+};
+/** Which app the words are about that come next: one that is named at the beginning of a sentence. */
+const named = (text, before) => [...text.matchAll(/(?:^|[.:] )(Browser|Desktop) app\b/g)].at(-1)?.[1] ?? before;
+for (const rules of ['docs/develop/interface.md', 'docs/develop/look.md']) {
+  let heading;
+  let columns = [];
+  let column = 0;
+  const points = [];
+  const { tokens } = pages.find(({ source }) => source === rules);
+  tokens.forEach((token, i) => {
+    if (token.type === 'list_item_open') points.push(points.at(-1) ?? heading);
+    else if (token.type === 'list_item_close') points.pop();
+    else if (token.type === 'thead_open') columns = [];
+    else if (token.type === 'tr_open') column = 0;
+    if (token.type !== 'inline') return;
+    const before = tokens[i - 1].type;
+    if (before === 'heading_open') heading = /\((browser|desktop) app\)$/.exec(plain(token.children))?.[1].replace(/^./, (letter) => letter.toUpperCase());
+    if (before === 'th_open') columns.push(named(plain(token.children), heading));
+    let app = before === 'td_open' ? columns[column++] : (points.at(-1) ?? heading);
+    let said = '';
+    token.children.forEach(({ type }, n) => {
+      if (type === 'strong_open') {
+        const apps = app ? [app] : Object.keys(SCREENS);
+        for (const name of plain(token.children.slice(n + 1, n + 2)).split(' → ')) {
+          if (!apps.some((one) => isThere(SCREENS[one], name))) unlessLenient(`${rules}: "${name}" is not in the ${app ? `${app.toLowerCase()} app` : 'apps'}`);
+        }
+      }
+      said += plain([token.children[n]]);
+      app = before === 'td_open' ? app : named(said, app);
+    });
+    if (points.length) points[points.length - 1] = app;
+  });
+}
+// The colours in the table of the look are those of both apps.
+const [styles, theme, look] = ['apps/web/src/ui/tokens.css', 'apps/native/src/theme.rs', 'docs/develop/look.md'].map(read);
+const painted = (name) => {
+  const string = /^string-(\d)$/.exec(name)?.[1];
+  const from = string ? theme.split('const STRINGS')[1]?.split('from_rgb(')[string] : theme.split(`const ${name.toUpperCase()}: Color32 = Color32::from_rgb(`)[1];
+  return `#${(from?.split(')')[0].match(/(?<=0x)\w\w/g) ?? []).join('')}`;
+};
+for (const [, names, values] of look.matchAll(/^\| (`[a-z][^|]*) \| (`#[^|]*) \|/gm)) {
+  const colours = values.match(/#\w+/g);
+  const [, first] = /`string-(\d)` to /.exec(names) ?? [];
+  const tokens = first ? colours.map((_, i) => `string-${first - i}`) : names.match(/[a-z]+/g);
+  tokens.forEach((name, i) => {
+    for (const [app, its] of [['browser', new RegExp(`--${name}: (#\\w+);`).exec(styles)?.[1]], ['desktop', painted(name)]]) {
+      if (its !== colours[i]) unlessLenient(`docs/develop/look.md: ${name} is ${colours[i]}, and ${its} in the ${app} app`);
+    }
+  });
+}
+// What moved has to have arrived, and nothing may stand in its old place.
+for (const [old, now] of moved) {
+  if (!placeAt(old.split('#')[0])) wrong.push(`site/moved.json: there is no page ${old.split('#')[0]}`);
+  else if (placeAt(old)) wrong.push(`site/moved.json: ${old} has not moved`);
+  if (!placeAt(now)) wrong.push(`site/moved.json: ${old} moved to ${now}, which does not exist`);
+}
+// A link from an app leads to something that is there. An old address will do.
+for (const app of ['apps/web/src', 'apps/native/src']) {
+  for (const file of readdirSync(join(root, app), { recursive: true }).map(unixPath).filter((file) => /\.(?:rs|tsx?)$/.test(file))) {
+    const code = read(`${app}/${file}`);
+    const links = [
+      ...[...code.matchAll(/https:\/\/getroadie\.cloud\/((?:guide|develop)\/[\w-]+\/(?:#[\w-]+)?)/g)].map(([, to]) => to),
+      ...[...code.matchAll(/new URL\(['`]\.\.\/([\w-]+\/(?:#[\w-]+)?)/g)].map(([, to]) => `guide/${to}`),
+      ...[...code.matchAll(/\bguide: \{ page: '([\w-]+)'(?:, part: '([\w-]+)')?/g)].map(([, page, part]) => `guide/${page}/${part ? `#${part}` : ''}`),
+    ];
+    for (const to of links) if (!placeAt(moved.get(to) ?? to)) wrong.push(`${app}/${file} leads to ${to}, which does not exist`);
+  }
+}
+// What is said about the download has to be about something that is there.
+for (const address of Object.keys(download.lacks)) if (!marked.has(address)) wrong.push(`site/download.json: there is no ${address}`);
+for (const row of Object.keys(download.table.rows)) if (!answered.has(row)) wrong.push(`site/download.json: ${download.table.page} has no row "${row}"`);
 // The front door on GitHub is checked too, although it is not a page here.
 const readme = read('README.md');
 for (const [, , path] of readme.matchAll(/(\]\(|(?:src|href)=")([^)"#\s]+)/g)) {
@@ -589,6 +831,30 @@ for (const station of JSON.parse(read('crates/rh-session/data/stations.json'))) 
   }
 }
 if (silent.size) unlessLenient(`stations.json names sounds that are not in crates/rh-dsp/presets: ${[...silent].join(', ')}`);
+// Numbers that the pages tell and the code can count. Whoever leaves one out of a page takes it out here as well.
+const data = (name) => JSON.parse(read(`crates/rh-session/data/${name}.json`));
+const kinds = (name) => [...between('crates/rh-model/src/patch.rs', `pub enum ${name} {`, '\n}').matchAll(/^ {4}[A-Z]\w*,$/gm)].length;
+const songs = data('songs');
+const onStations = songs.filter(({ station }) => station).length;
+const recorded = presets.filter(({ layers }) => layers.some(({ voice }) => voice.type === 'sampled')).length;
+const instruments = JSON.parse(read('crates/rh-dsp/presets/instruments.json')).length;
+const rigs = JSON.parse(read('crates/rh-dsp/presets/amps.json')).length;
+// "No amp", "Matched cab" and "Direct" are choices, but no amp and no cabinet.
+const [amps, cabinets, microphones] = [kinds('AmpKind') - 1, kinds('CabKind') - 2, kinds('MicKind')];
+const SAID = {
+  'README.md': [`${presets.length} factory sounds`, `${recorded} sounds use recordings`, `${instruments} packs`, `${songs.length} songs`, `${data('stations').length} stations`, `${data('styles').length} styles`, `${data('grooves').length} drummers`],
+  'site/pages/front.html': [`${songs.length} songs`, `${presets.length} sounds`],
+  'docs/guide/README.md': [`${songs.length} songs`],
+  'docs/guide/song-tones.md': [`${songs.length} songs`, `${onStations} of them come from the ${data('stations').length} stations`, `The other ${songs.length - onStations} are`],
+  'docs/guide/play-along.md': [`${data('stations').length} stations`],
+  'docs/guide/arrange-and-mix.md': [`${data('grooves').length} drummers`],
+  'docs/guide/play-and-change-sounds.md': [`${presets.length} sounds`, `${recorded} of them use recordings of ${instruments} real instruments`, `The other ${presets.length - recorded} are modelled`],
+  'docs/guide/credits.md': [`${recorded} of the ${presets.length} sounds`, `recordings of ${instruments} instruments`],
+  'docs/guide/pedalboard.md': [`[${amps} amps](#the-amps), ${cabinets} cabinets, ${microphones} microphones`, `${rigs} of the factory sounds are finished rigs`, `lists ${amps} amps`, `The ${cabinets} others`],
+};
+for (const [source, phrases] of Object.entries(SAID)) {
+  for (const phrase of phrases) if (!read(source).includes(phrase)) unlessLenient(`${source} does not say "${phrase}", which is what the code has`);
+}
 // Nothing about the computer or the person this was written on.
 const PRIVATE = /[A-Z]:[\\/]Users[\\/]|\/(?:home|Users)\/[a-z]|[\w.+-]+@[\w-]+\.[a-z]{2,}/;
 for (const [name, text] of [['README.md', readme], ...pages.map((p) => [p.source, read(p.source)]), ...written]) {
@@ -618,6 +884,8 @@ if (cloud && !wrong.length) {
     '@player path /play /play/',
     `redir @player "${STUDIO}#" 302`,
     ...[...sources].sort().map((suffix) => `redir /source${suffix} ${REPOSITORY}${suffix} 302`),
+    // The first thing that git asks for when somebody clones. From the answer it knows where the rest is.
+    `redir /source.git/info/refs ${REPOSITORY}.git/info/refs?service=git-upload-pack 302`,
   ];
   writeFileSync(redirects, routes.join('\n') + '\n');
 }

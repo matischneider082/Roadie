@@ -151,7 +151,7 @@ export const PICTURES = {
     async show(app) {
       await app.tap('Jamstik');
       await app.tap('Hands-free');
-      await app.tap('Use the two lowest guitar strings as a remote');
+      await app.tap('Use the two lowest strings as a remote');
       // The frets and what they do stand below the commands.
       await app.page.run(() => document.querySelector('.fret-remote').scrollIntoView({ block: 'end' }));
     },
@@ -313,7 +313,7 @@ PICTURES['arrange-phone'] = {
 const APP_PICTURES = {
   session: { words: ['view=session-live', 'state=people', 'show=guitar'] },
   // The page is about the panel, so the picture begins at the pedalboard.
-  'real-guitar': { words: ['view=board', 'state=live-panel'], from: 276 },
+  'real-guitar': { words: ['view=board', 'state=live-panel'], from: 266 },
 };
 
 // ---------------------------------------------------------------- taking them
@@ -444,7 +444,7 @@ try {
       await wait(1200);
       const app = hands(page);
       if (!door) {
-        await app.tap('Tap to start');
+        await app.tap('Start');
         await wait(900);
         await app.sounds();
         await page.run(() => window.studio.dispatch({ type: 'renameProject', name: 'Late evening' }));

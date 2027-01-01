@@ -1,13 +1,12 @@
 //! The audio input behind a sound that is made of the player's real guitar: whether the app listens to it, which
 //! one it is, and what to do when nothing comes through. It opens at the first unit of the board.
 
-use super::HEAD;
 use crate::{
     studio::{
         guitar::{GuitarInput, InputState},
         Studio,
     },
-    theme::{self, size},
+    theme::size,
     ui::{
         ai::parts::{entry, hint, title, trouble, End},
         frame::loudness,
@@ -34,9 +33,7 @@ impl Panel {
     }
 
     /// Show it below the head of the unit. True when it should close.
-    pub fn show(&mut self, ctx: &Context, unit: Rect, studio: &mut Studio) -> bool {
-        // It begins where the valves do, like the menus.
-        let head = unit.with_max_y(unit.top() + HEAD - 6.0);
+    pub fn show(&mut self, ctx: &Context, head: Rect, studio: &mut Studio) -> bool {
         let room = ctx.content_rect().bottom() - head.bottom() - 16.0;
         let high = (self.high + 2.0 * POPOVER_MARGIN.y).min(room);
         let (used, close) = popover(ctx, "audio input", head, vec2(WIDTH, high), |ui| {
@@ -84,6 +81,13 @@ fn content(ui: &mut Ui, studio: &mut Studio) {
         ui.add_space(12.0);
         trouble(ui, warning);
     }
+    if studio.jam().is_live() {
+        ui.add_space(12.0);
+        hint(
+            ui,
+            "Guests do not hear your real guitar. Only notes are sent.",
+        );
+    }
     if let Some(advice) = input.advice {
         ui.add_space(14.0);
         hint(ui, advice);
@@ -118,19 +122,31 @@ fn inputs(ui: &mut Ui, studio: &mut Studio, input: &GuitarInput) {
     }
 }
 
-/// What the footswitch of the unit has room for: how things are, and what a tap is good for.
+/// What the footswitch of the unit has room for: how things are, and what to do about it or what a tap is good for.
 pub fn in_short(input: &GuitarInput) -> (String, &'static str) {
     match &input.state {
-        InputState::Listening { .. } if input.too_loud => ("Too loud".into(), ""),
         InputState::Listening {
-            name,
-            silent: Some(_),
-            ..
-        } => (name.clone(), "Nothing arrives"),
+            silent: Some(_), ..
+        } => ("Nothing arrives".into(), "Check the cable"),
+        InputState::Listening { .. } if input.too_loud => ("Too loud".into(), "Turn the gain down"),
         InputState::Listening { name, .. } => (name.clone(), ""),
         InputState::Opening => ("Opening the input".into(), ""),
         InputState::Failed { .. } => ("No input".into(), "Tap to see why"),
-        InputState::Off | InputState::NotNeeded => ("Input is off".into(), "Tap to switch on"),
+        InputState::Off | InputState::NotNeeded => ("Input is off".into(), "Tap to set it up"),
+    }
+}
+
+/// What is wrong with it and what to do about that, in one line for somebody who stands away from the screen.
+pub fn trouble_in(input: &GuitarInput, on_the_board: bool) -> Option<String> {
+    match &input.state {
+        InputState::Listening {
+            silent: Some(_), ..
+        } => Some("Nothing arrives. Check the cable and the volume of your guitar.".into()),
+        InputState::Listening { .. } if input.too_loud => {
+            Some("Too loud. Turn the gain on your audio interface down.".into())
+        }
+        InputState::Failed { .. } => why_silent(input, on_the_board),
+        _ => None,
     }
 }
 
@@ -159,18 +175,43 @@ pub fn share(input: &GuitarInput) -> f32 {
     loudness(input.level)
 }
 
-/// The colour in which [`in_short`] is written.
-pub fn ink(input: &GuitarInput) -> eframe::egui::Color32 {
-    match input.state {
-        InputState::Listening { .. } if input.too_loud => theme::IVORY,
-        _ => theme::IVORY,
+/// A name of at most so many letters. Two inputs of one box often differ at the end alone, so that stays as well.
+pub fn shortened(name: &str, most: usize) -> String {
+    let letters: Vec<char> = name.trim().chars().collect();
+    if letters.len() <= most {
+        return letters.into_iter().collect();
     }
+    let end = most / 3;
+    let (start, end) = (most.saturating_sub(end + 1), letters.len() - end);
+    let part = |letters: &[char]| letters.iter().collect::<String>();
+    let (start, end) = (part(&letters[..start]), part(&letters[end..]));
+    format!("{}…{}", start.trim_end(), end.trim_start())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::studio::guitar::STATES;
+
+    #[test]
+    fn a_long_name_keeps_both_of_its_ends() {
+        assert_eq!(
+            shortened(" Line (audio interface) ", 36),
+            "Line (audio interface)"
+        );
+        let long = "Input 2 of the audio interface on the desk (left and right)";
+        let short = shortened(long, 24);
+        assert!((22..=24).contains(&short.chars().count()), "{short}");
+        assert!(
+            short.starts_with("Input 2 of") && short.ends_with("right)"),
+            "{short}"
+        );
+        assert_eq!(
+            shortened("Größenwahn", 7).chars().count(),
+            7,
+            "counted in letters"
+        );
+    }
 
     #[test]
     fn every_state_has_words_and_a_meter() {
@@ -183,6 +224,15 @@ mod tests {
             let silent = why_silent(&input, false).is_some();
             assert_eq!(silent, !listening && state != "opening", "{state}");
             assert_eq!(silent, second.starts_with("Tap"), "{state}");
+            let trouble = trouble_in(&input, false);
+            assert_eq!(
+                trouble.is_some(),
+                ["silent", "too-loud", "blocked", "gone"].contains(&state),
+                "{state}"
+            );
+            if let Some(whole) = trouble.filter(|_| listening) {
+                assert!(whole.starts_with(&first) && !second.is_empty(), "{state}");
+            }
             if state == "listening" {
                 let share = share(&input);
                 assert!((0.4..0.9).contains(&share), "ordinary playing: {share}");

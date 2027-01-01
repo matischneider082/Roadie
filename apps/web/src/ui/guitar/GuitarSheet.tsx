@@ -14,7 +14,7 @@ import { sameTuning, TUNINGS } from './tunings';
 
 /** Velocity response curves shared by MIDI keyboards and MIDI guitars. */
 const FEELS: readonly (Option<PickFeel> & { detail: string })[] = [
-  { value: 'auto', label: 'Auto', detail: 'Learns how hard you play as you go, and sets itself to it.' },
+  { value: 'auto', label: 'Automatic', detail: 'Learns how hard you play as you go, and sets itself to it.' },
   { value: 'soft', label: 'Soft', detail: 'Light playing already speaks up.' },
   { value: 'natural', label: 'Natural', detail: 'As loud as you play.' },
   { value: 'firm', label: 'Firm', detail: 'Only firm playing reaches full volume.' },
@@ -39,7 +39,7 @@ const STRING_ORDERS: readonly Option<StringOrder>[] = [
 /** Tabs of the MIDI controller sheet; values stay stable for saved tab state and automated checks. */
 const PAGES: readonly Option<GuitarPage>[] = [
   { value: 'guitar', label: 'Connection' },
-  { value: 'feel', label: 'Tuning & feel' },
+  { value: 'feel', label: 'Tuning and feel' },
   { value: 'remote', label: 'Hands-free' },
   { value: 'others', label: 'Strings' },
 ];
@@ -169,7 +169,7 @@ function RemotePage({ config, set, kind }: PartProps & { kind: Kind }) {
         <section>
           <h3>Frets as buttons</h3>
           <Switch
-            label="Use the two lowest guitar strings as a remote"
+            label="Use the two lowest strings as a remote"
             detail="Pluck one of these frets twice, quickly, and nothing in between: on the A string for the footswitches of the pedalboard, on the low E for the rest. They make no sound while this is on."
             on={config.fretRemote}
             onChange={(fretRemote) => set({ fretRemote })}
@@ -224,7 +224,7 @@ function explainTranspose(semitones: number): string {
 }
 
 const BEND_RANGES: readonly Option<number>[] = [
-  { value: 0, label: 'Auto' },
+  { value: 0, label: 'Automatic' },
   { value: 2, label: '2' },
   { value: 12, label: '12' },
   { value: 24, label: '24' },

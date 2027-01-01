@@ -397,6 +397,7 @@ p.people-news {
 .pocket-sound h1 {
   /* How long the name is. OwnSound.tsx counts its letters. */
   --letters: 16;
+  display: flex;
   flex: 1;
   min-width: 0;
   margin: 0;
@@ -436,20 +437,6 @@ p.people-news {
 .pocket .chord b {
   font-size: 26px;
 }
-.pocket-midi {
-  --pad: 8px;
-  z-index: 2;
-  grid-area: surface;
-  align-self: start;
-  justify-self: start;
-  min-height: var(--bar);
-  margin-left: var(--tools);
-  color: var(--choice);
-  font: var(--type-dense);
-}
-.pocket-midi ~ .surface .surface-tools {
-  margin-right: var(--midi);
-}
 
 /* For somebody who listens. */
 .pocket .listening {
@@ -476,24 +463,11 @@ p.people-news {
 .pocket ~ * > .notice {
   top: calc(68px + var(--safe-top));
 }
-/* On its side: what the song does and who is there in one line, and the sound in the line over the neck. */
-@media (orientation: landscape) and (min-width: 480px) {
-  .pocket {
-    --back: var(--tap);
-    --bar: var(--tap-large);
-    grid-template:
-      'now transport people leave' 64px
-      'surface surface surface surface' minmax(0, 1fr) / auto auto minmax(0, 1fr) auto;
-  }
-  .pocket .people,
-  .pocket .people-lost {
-    margin-left: 0;
-  }
+/* On its side, or so low that little would be left for the strings: what the song does in one line. */
+@media (orientation: landscape) and (min-width: 560px), (orientation: portrait) and (max-height: 539px) {
   .now {
-    grid-template: 'place state' auto 'place song' auto / auto 118px;
-    justify-content: start;
+    grid-template: 'place state' auto 'place song' auto / auto minmax(0, 1fr);
     column-gap: 14px;
-    padding-right: 0;
     container-type: normal;
   }
   .now > :not(:first-child) {
@@ -510,6 +484,40 @@ p.people-news {
   }
   .now-song {
     font-size: 15px;
+  }
+}
+/* Upright, a small phone with the bars of its browser. */
+@media (orientation: portrait) and (max-height: 539px) {
+  .pocket {
+    --bar: var(--tap);
+    grid-template-rows: 52px minmax(60px, 1fr) minmax(var(--tap), auto) 64px minmax(0, 51%);
+  }
+  .pocket .dark-screen {
+    align-self: center;
+    margin: 0 8px;
+  }
+  .pocket .dark-screen[data-open] {
+    min-height: 60px;
+    padding-block: 0;
+  }
+}
+/* On its side: who is there in the same line, and the sound in the line over the neck. */
+@media (orientation: landscape) and (min-width: 560px) {
+  .pocket {
+    --back: var(--tap);
+    --bar: var(--tap-large);
+    grid-template:
+      'now transport people leave' 64px
+      'surface surface surface surface' minmax(0, 1fr) / auto auto minmax(0, 1fr) auto;
+  }
+  .pocket .people,
+  .pocket .people-lost {
+    margin-left: 0;
+  }
+  .now {
+    grid-template-columns: auto 118px;
+    justify-content: start;
+    padding-right: 0;
   }
   /* There is room for the name on the desk of the host. */
   .now-song span:first-child {
@@ -575,14 +583,18 @@ p.people-news {
     font-size: 15px;
   }
 }
-@media (orientation: landscape) and (min-width: 480px) and (max-width: 639px) {
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 639px) {
   .pocket-sound {
     margin-right: 104px;
+  }
+  /* Beside what the song does the words would be higher than their line. Until they are read they take its place. */
+  .pocket:not(:has(> .transport)) .dark-screen {
+    grid-column: 1 / 4;
   }
 }
 
 /* A window that is lower than it is wide because everything in it is four times as large: one thing under the other. */
-@media (orientation: landscape) and (max-width: 479px) {
+@media (orientation: landscape) and (max-width: 559px) {
   .pocket {
     grid-template-rows: 64px 120px minmax(var(--tap), auto) 64px 240px;
     overflow-y: auto;

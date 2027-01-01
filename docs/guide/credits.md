@@ -4,9 +4,7 @@ Roadie builds on the generosity of musicians, sample makers and open-source auth
 
 ## Recorded instruments
 
-In the full library, 76 of the 167 factory sounds use recordings from 45 instrument packs. The first release, `instruments-1`, contains 18 packs. It uses earlier grand piano and string section recordings and a different upright bass, [Meatbass by Karoryfer Samples](https://github.com/sfzinstruments/karoryfer.meatbass), played by D. Smolken and recorded by Ludwik Zamenhof (CC0). See the [original credits](https://github.com/matischneider082/Roadie/releases/download/instruments-1/CREDITS.md) for that release.
-
-The full library credits the following musicians and sample makers.
+76 of the 167 sounds that come with Roadie use recordings of 45 instruments. These musicians and sample makers made them:
 
 | Instrument | Recorded by |
 |---|---|
@@ -31,14 +29,16 @@ The full library credits the following musicians and sample makers.
 | Hand percussion | FreePats (Xavimart, Gonzalo, Roberto) and Versilian Studios (VCSL) |
 | Live and rock drum kits | Lars Muldjord (DrumGizmo.org), stereo version by Roberto for FreePats, FreePats World Percussion and Versilian Studios (VCSL) |
 
-All 45 sample packs were edited and packaged for Roadie under CC0, CC BY 3.0 or CC BY 4.0. [`assets/instruments/CREDITS.md`](../../assets/instruments/CREDITS.md) lists the exact licence and source URL for each pack. Both apps display recording credits in the song panel under **About the sounds** (tap **Who made them** there in the desktop app). In the desktop app, a tap on an address there opens or copies it.
+The browser app has a first set of 18 instruments so far. Its grand piano and its strings are earlier recordings, and its upright bass is another one: [Meatbass by Karoryfer Samples](https://github.com/sfzinstruments/karoryfer.meatbass), played by D. Smolken and recorded by Ludwik Zamenhof (CC0). That set has [credits of its own](https://github.com/matischneider082/Roadie/releases/download/instruments-1/CREDITS.md).
+
+All recordings were edited for Roadie, and are under the licences CC0, CC BY 3.0 or CC BY 4.0. [The full list](../../assets/instruments/CREDITS.md) has the licence and the source of each. Both apps show the credits in the song panel under **About the sounds**. In the desktop app, tap **Who made them** there. A tap on an address opens or copies it.
 
 If you publish music with these recordings, include the relevant credits. You can copy these lines and add any changes you made.
 
-- **Live or rock drum kit** — Drum samples provided by DrumGizmo.org. Use the full credit for [MuldjordKit](https://github.com/freepats/muldjordkit) from the pack credits, including contributors, edits and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Live or rock drum kit** — Drum samples provided by DrumGizmo.org. Use the full credit for [MuldjordKit](https://github.com/freepats/muldjordkit) from [the full list](../../assets/instruments/CREDITS.md), including contributors, edits and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Concert choir** — Choir samples derived from [VocalSet](https://doi.org/10.5281/zenodo.1442513) by J. Wilkins, P. Seetharaman, A. Wahl and B. Pardo (2018) and [epic-choir](https://github.com/thepok/epic-choir), looped and edited for Roadie, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-All remaining factory sounds — including the physical string/pickup models and the 36 calibrated studio rigs — are synthesised in real time. Historical gear notes in the 102-entry **Showroom** encyclopedia and under **Info** on the pedalboard's **Amp** unit, both in the browser app, carry direct links to their public reference sources.
+All other sounds are modelled: Roadie works them out while you play. In the browser app, what the [Showroom](showroom.md) and **Info** on the [Amp unit](pedalboard.md#the-amps) say about real gear has links to the public sources.
 
 ## Typeface
 
@@ -46,7 +46,7 @@ Barlow and Barlow Semi Condensed, by The Barlow Project Authors, under the SIL O
 
 ## Software
 
-The desktop app and the browser app use open-source Rust and JavaScript packages under compatible licences; [`THIRD_PARTY.md`](../../THIRD_PARTY.md) summarises them and explains how the full dependency licence list is generated. For **Anywhere** live-session links, the desktop app uses `cloudflared` by Cloudflare under the Apache License 2.0.
+Both apps use open-source packages under licences that fit together. [A list](../../THIRD_PARTY.md) sums them up and says how to get all the licences. For [live sessions](live-sessions.md) on **Anywhere**, the desktop app uses `cloudflared` by Cloudflare under the Apache License 2.0.
 
 ## Names
 
@@ -64,4 +64,4 @@ Station, song and game names are used solely to indicate what style of tone a pr
 
 Roadie is open source under the [MIT License](../../LICENSE). You may use, change, share and sell the software. Include the copyright and permission notices in all copies or substantial portions of the software. The recordings have their own licences and credits.
 
-**The music you make with Roadie is yours, and you may sell it.** If you use sounds with recordings under CC BY, name the people who made them where you publish the music. Check the pack credits or **About the sounds** in the app for the licences.
+**The music you make with Roadie is yours, and you may sell it.** If you use sounds with recordings under CC BY, name the people who made them where you publish the music. The full list and **About the sounds** in the app say which licence each recording has.

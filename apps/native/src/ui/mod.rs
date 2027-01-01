@@ -178,7 +178,11 @@ impl Ui {
         let covered = self.shell.count_in(ui, rect, studio);
         let tuning = studio.tuner_is_open();
         if covered || tuning || self.state.view != View::Play {
-            self.play.leave(studio);
+            if covered && !tuning && self.state.view == View::Play {
+                self.play.cover(ui.ctx(), studio);
+            } else {
+                self.play.leave(studio);
+            }
             // Play says it itself, beside the name of the sound or on the board.
             let now = ui.input(|i| i.time);
             if let Some(pressed) = self.play.listen(studio, now) {

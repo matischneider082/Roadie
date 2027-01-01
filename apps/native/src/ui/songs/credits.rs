@@ -5,6 +5,7 @@ use crate::{
     theme::{self, size},
     ui::{
         ai::parts::{aloud, link_that_says, takes_over},
+        keys::Row,
         typing::shortcut,
         widgets::{form, line, Button, Icon, Sheet, Side},
     },
@@ -203,42 +204,45 @@ fn copy(ui: &mut Ui, address: &str, called: &str, says: &str) {
     }
 }
 
-/// What the keys of the computer keyboard do, for the songs sheet.
-pub fn shortcuts(ui: &mut Ui, list: &[(&str, &str)]) {
+/// What the keys of the computer keyboard do, for the songs sheet: those that work in one place under its name.
+pub fn shortcuts(ui: &mut Ui, list: &[(&str, Vec<Row>)]) {
+    /// From the edge of the text to what a key does.
+    const WORDS: f32 = 170.0;
+    const ROW: f32 = 32.0;
     ui.spacing_mut().item_spacing.y = 0.0;
-    for (keys, does) in list {
-        let keys = shortcut(keys);
-        let row = form::row(ui, 32.0);
-        let font = theme::label(size::LABEL);
-        let at = row.left_center();
-        line(
-            ui.painter(),
-            at,
-            Align2::LEFT_CENTER,
-            &keys,
-            &font,
-            theme::IVORY,
-            160.0,
-        );
-        let font = theme::text(size::LABEL);
-        let at = pos2(row.left() + 170.0, row.center().y);
-        let room = row.right() - at.x;
-        line(
-            ui.painter(),
-            at,
-            Align2::LEFT_CENTER,
-            does,
-            &font,
-            theme::QUIET,
-            room,
-        );
+    let from = Align2::LEFT_CENTER;
+    for (place, rows) in list {
+        let row = form::row(ui, 46.0);
+        // Closer to its own rows than to those above it.
+        let at = pos2(row.left(), row.bottom() - ROW / 2.0);
+        let (font, room) = (theme::medium(size::LABEL), row.width());
+        line(ui.painter(), at, from, place, &font, theme::IVORY, room);
+        aloud(ui, row, place, Role::Heading, place);
+        for (keys, does) in rows {
+            let keys = shortcut(keys);
+            let font = theme::text(size::LABEL);
+            let room = ui.available_width() - WORDS;
+            let painter = ui.painter();
+            let words = painter.layout((*does).into(), font.clone(), theme::QUIET, room);
+            let first = painter.fonts_mut(|f| f.row_height(&font));
+            let row = form::row(ui, ROW + words.size().y - first);
+            let y = row.top() + ROW / 2.0;
+            let (at, room) = (pos2(row.left(), y), WORDS - 10.0);
+            let font = theme::label(size::LABEL);
+            line(ui.painter(), at, from, &keys, &font, theme::IVORY, room);
+            let top = y - first / 2.0 + theme::lift(from, size::LABEL);
+            let at = pos2(row.left() + WORDS, top);
+            ui.painter().galley(at, words, theme::QUIET);
+            let words = format!("{keys}: {does}");
+            aloud(ui, row, &words, Role::Label, &words);
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::{tests::Stage, typing::pretend as desk, OpenSheet};
+    use crate::ui::{frame::by_eye::Text, keys, tests::Stage, typing::pretend as desk, OpenSheet};
     use eframe::egui::{accesskit::Role, Key, Modifiers};
 
     fn info(name: &str, credit: &str) -> InstrumentInfo {
@@ -369,6 +373,59 @@ mod tests {
         assert!(is_in_sight(&stage));
         stage.key(Modifiers::NONE, Key::Enter);
         assert_eq!(desk::pages(), ["https://example.com/one"]);
+    }
+
+    /// All of the songs sheet at once, which nobody has room for.
+    fn songs(name: &str) -> Stage {
+        let mut stage = Stage::new(name);
+        stage.screen = vec2(1140.0, 4000.0);
+        stage.ui.state.sheet = Some(OpenSheet::Songs);
+        stage.rest(30);
+        stage
+    }
+
+    #[test]
+    fn each_key_can_be_read_whole_under_the_place_where_it_works() {
+        let mut stage = songs("list-of-keys");
+        let read = stage.read();
+        let title = read.iter().find(|text| text.words == "Keyboard shortcuts");
+        let mut above = title.unwrap().place.bottom();
+        for (place, rows) in keys::LIST {
+            // The views are called like some of them, and stand above.
+            let next = |text: &&Text| text.words == place && text.place.top() >= above;
+            let heading = read.iter().find(next);
+            let heading = heading.unwrap_or_else(|| panic!("nothing says {place}"));
+            above = heading.place.bottom();
+            for (keys, does) in rows {
+                let keys = shortcut(keys);
+                // The same key does one thing here and another one there.
+                let below = |text: &&Text| text.words == *does && text.place.top() >= above - 1.0;
+                let words = read.iter().find(below);
+                let words = words.unwrap_or_else(|| panic!("nothing says {does}"));
+                assert!(!words.cut, "{does}");
+                let beside = read.iter().find(|text| {
+                    text.words == keys && (text.place.top() - words.place.top()).abs() < 2.0
+                });
+                assert!(beside.is_some_and(|keys| !keys.cut), "{keys}: {does}");
+                above = words.place.bottom();
+                stage.find(Role::Label, &format!("{keys}: {does}"));
+            }
+        }
+    }
+
+    #[test]
+    fn letters_and_digits_are_switched_off_above_the_list_of_keys() {
+        let mut stage = songs("switch-of-keys");
+        let listed = |stage: &Stage| stage.has("K: Click on or off");
+        assert!(listed(&stage));
+        stage.tap(Role::Switch, "Letters and digits control the studio");
+        assert!(!stage.studio().single_keys());
+        assert!(!listed(&stage) && stage.has("Space: Play or stop"));
+        stage.ui.state.sheet = None;
+        stage.rest(3);
+        let before = stage.studio().view().project.metronome.on;
+        stage.key(Modifiers::NONE, Key::K);
+        assert_eq!(stage.studio().view().project.metronome.on, before);
     }
 
     #[test]

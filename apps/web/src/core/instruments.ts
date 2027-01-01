@@ -18,7 +18,8 @@ export type InstrumentState =
   | { state: 'ready' }
   /** There is no pack for it. The modelled voice stays. */
   | { state: 'missing' }
-  | { state: 'failed'; reason: string };
+  /** `isFinal` when asking again would end the same way. */
+  | { state: 'failed'; reason: string; isFinal?: true };
 
 export interface InstrumentHandlers {
   /** The engine can play it now. Sounds that use it have to be built again to do so. */
@@ -40,6 +41,15 @@ const KEEP_BYTES = 400 * 2 ** 20;
 const WORKER_IDLE_MS = 5000;
 /** Most of the wait is the download, the first time; handing over is the rest. */
 const FETCHING_SHARE = 0.7;
+/** Another sound is a good moment to try again for what broke off, but not every step past it. */
+const PAUSE_MS = 10_000;
+
+const lists = new Set<Instruments>();
+
+/** Try once more to get instruments that are missing or failed, because the player asks for it. */
+export function askAgain(ids: readonly string[]): void {
+  for (const list of lists) list.askAgain(ids);
+}
 
 const startWorker = (): InstrumentWorker =>
   new Worker(new URL('./instruments.worker.ts', import.meta.url), { type: 'module' });
@@ -59,12 +69,15 @@ export class Instruments {
   #current: { id: string; handingOver: boolean } | null = null;
   /** Size of each instrument in the engine, least recently needed first. */
   #loaded = new Map<string, number>();
+  #failedAt = new Map<string, number>();
 
   constructor(module: WebAssembly.Module, handlers: InstrumentHandlers, start = startWorker, keepBytes = KEEP_BYTES) {
     this.#module = module;
     this.#handlers = handlers;
     this.#start = start;
     this.#keepBytes = keepBytes;
+    lists.add(this);
+    globalThis.window?.addEventListener('online', this.#onOnline);
   }
 
   /**
@@ -74,11 +87,17 @@ export class Instruments {
   need(ids: readonly string[]): void {
     if (ids.length === this.#needed.length && ids.every((id, i) => id === this.#needed[i])) return;
     this.#needed = [...ids];
+    this.#forget((state, id) => state === 'failed' && Date.now() - this.#failedAt.get(id)! >= PAUSE_MS);
     for (const id of ids) {
       const bytes = this.#loaded.get(id);
       // Used again, so among the last to be dropped.
       if (bytes !== undefined && this.#loaded.delete(id)) this.#loaded.set(id, bytes);
     }
+    this.#next();
+  }
+
+  askAgain(ids: readonly string[]): void {
+    this.#forget((state, id) => ids.includes(id) && (state === 'missing' || state === 'failed'));
     this.#next();
   }
 
@@ -91,7 +110,7 @@ export class Instruments {
   /** The engine panicked. If that was while taking an instrument, there was no room for it. */
   engineCrashed(): void {
     if (!this.#current?.handingOver) return;
-    this.#set(this.#current.id, { state: 'failed', reason: 'The browser has no room for it.' });
+    this.#set(this.#current.id, { state: 'failed', reason: 'The browser has no room for it.', isFinal: true });
     this.#current = null;
   }
 
@@ -104,8 +123,21 @@ export class Instruments {
   }
 
   dispose(): void {
+    lists.delete(this);
+    globalThis.window?.removeEventListener('online', this.#onOnline);
     this.#send = null;
     this.#dismiss();
+  }
+
+  #onOnline = (): void => {
+    this.#forget((state) => state === 'failed');
+    this.#next();
+  };
+
+  /** What has no state is asked for as soon as it is needed. */
+  #forget(which: (state: InstrumentState['state'], id: string) => boolean): void {
+    const states = [...this.states].filter(([id, one]) => 'isFinal' in one || !which(one.state, id));
+    if (states.length < this.states.size) this.#replace(new Map(states));
   }
 
   /** Start on the most urgent instrument that is not there yet, if nothing else is under way. */
@@ -196,6 +228,7 @@ export class Instruments {
   }
 
   #set(id: string, state: InstrumentState): void {
+    if (state.state === 'failed') this.#failedAt.set(id, Date.now());
     this.#replace(new Map(this.states).set(id, state));
   }
 

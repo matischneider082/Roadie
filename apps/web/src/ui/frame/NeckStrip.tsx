@@ -4,7 +4,7 @@ import { useCanvas, useReducedMotion } from '../controls';
 import { NeckPainter } from '../play/neckPainter';
 import { Chord } from './Chord';
 import { GuitarState } from './GuitarState';
-import { useIsNeck } from './state';
+import { typing, useIsNeck } from './state';
 
 /** The nut stands this far inside the canvas, so that the finger on an open string is whole. */
 const NUT = 8;
@@ -41,7 +41,9 @@ function Strip() {
   useFrame((status, _, now) => {
     if (!ref.current) return;
     const { tuning, transpose } = setup.current;
-    const neck = { tuning, transpose, fingers: NO_FINGERS, placeOf: (key: number) => studio.placeOnNeck(key) };
+    // What is typed is reported as it sounds, and what a controller plays as if there were no capo.
+    const placeOf = (key: number) => studio.placeOnNeck(typing.get() ? key - transpose : key);
+    const neck = { tuning, transpose, fingers: NO_FINGERS, placeOf };
     painter.frame(ref.current.getContext('2d')!, status, neck, now, isCalm);
   });
   return (

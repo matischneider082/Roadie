@@ -10,7 +10,7 @@ export interface MenuItem {
   icon?: IconName;
   /** A second, smaller line. */
   detail?: string;
-  /** Makes the item one of a choice; the one in use has a lamp. */
+  /** Makes the item one of a choice; the one in use has a lamp. A deed leaves it out, also in a menu of choices. */
   checked?: boolean;
   /** Takes something away, so it stands apart from the others. */
   danger?: boolean;
@@ -34,9 +34,12 @@ const byLetter = (entries: readonly HTMLElement[], at: number, letter: string): 
     .map((_, i) => (at + 1 + i) % entries.length)
     .find((i) => entries[i]!.textContent!.trim().toLowerCase().startsWith(letter.toLowerCase()));
 
+/** What takes something away stands below a line, and so does the first deed after a choice. */
+const isApart = ({ danger, checked }: MenuItem, before: MenuItem | undefined): boolean =>
+  Boolean(danger) || (checked === undefined && before?.checked !== undefined);
+
 /** A list of actions next to what opened it. Render it only while it is open. */
 export function Menu({ label, items, anchor, columns = 1, onClose }: MenuProps) {
-  const isChoice = items.some((item) => item.checked !== undefined);
   const list = useRef<HTMLDivElement>(null);
   // The panel has the focus by now, where no key is heard. It belongs to the entry in use, or to the first.
   useEffect(() => {
@@ -72,13 +75,13 @@ export function Menu({ label, items, anchor, columns = 1, onClose }: MenuProps) 
           <Fragment key={item.label}>
             {item.group !== undefined && item.group !== items[i - 1]?.group && <h3 className="menu-group">{item.group}</h3>}
             <Row
-              role={isChoice ? 'menuitemradio' : 'menuitem'}
+              role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
               icon={item.icon}
               detail={item.detail}
-              current={isChoice ? Boolean(item.checked) : undefined}
-              aria-checked={isChoice ? Boolean(item.checked) : undefined}
+              current={item.checked}
+              aria-checked={item.checked}
               disabled={item.disabled}
-              data-danger={item.danger || undefined}
+              data-apart={isApart(item, items[i - 1]) || undefined}
               onClick={() => {
                 onClose();
                 item.onSelect();

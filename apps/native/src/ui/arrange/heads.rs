@@ -6,7 +6,7 @@ use super::{
     gesture::{Gesture, Glide},
     paint,
     scene::Scene,
-    sheets::Open,
+    sheets::{Drummer, Open, Sounds},
     Arrange,
 };
 use crate::{
@@ -20,7 +20,7 @@ use crate::{
         widgets::{
             icon_button, line,
             paint::{answer, fade_ends, ground, handle, lamp, surface, Lines},
-            square, Button, Icon,
+            square, Button, Dragged, Icon, Slide,
         },
     },
 };
@@ -60,6 +60,14 @@ pub(super) struct Parts {
     pub(super) volume: Rect,
 }
 
+impl Parts {
+    /// What answers by itself. The volume only goes along with a finger or keys: a tap on it is nothing, above all not
+    /// one on the track.
+    fn own(&self) -> impl Iterator<Item = Rect> {
+        [self.more, self.mute, self.solo, self.volume].into_iter()
+    }
+}
+
 pub(super) fn parts(scene: &Scene, head: Rect) -> Parts {
     let (left, right) = (scene.text.min, scene.text.max);
     let cell = |x: f32, y: f32| Rect::from_center_size(pos2(x, y), vec2(size::TOUCH, size::TOUCH));
@@ -86,8 +94,10 @@ pub(super) fn parts(scene: &Scene, head: Rect) -> Parts {
     let below = middle + (tall * 0.27).min(27.0) + 4.0;
     let below = below.min(head.bottom() - size::TOUCH / 2.0);
     let more = cell(right - 8.0, name.max(head.top() + size::TOUCH / 2.0));
-    let mute = cell(left + 50.0, below);
-    let solo = cell(left + 98.0, below);
+    // For a word with its lamp.
+    let word = vec2(if scene.wide { 62.0 } else { 54.0 }, size::TOUCH);
+    let mute = Rect::from_min_size(pos2(left + 16.0, below - word.y / 2.0), word);
+    let solo = mute.translate(vec2(word.x, 0.0));
     Parts {
         handle: Rect::from_min_max(
             pos2(head.left(), mute.top()),
@@ -218,8 +228,7 @@ impl Arrange {
             return;
         };
         let at = parts(scene, scene.head(row, self.scroll));
-        // Those have their own buttons.
-        if [at.more, at.mute, at.solo].iter().any(|r| r.contains(pos)) {
+        if at.own().any(|r| r.contains(pos)) {
             return;
         }
         let track = track.id;
@@ -261,7 +270,7 @@ impl Arrange {
                 let Some(track) = tracks.iter().find(|t| t.id == id) else {
                     return;
                 };
-                let long = scene.text.max - scene.text.min - 132.0;
+                let long = rail(scene, parts(scene, scene.head(0, 0.0)).volume).width();
                 let mut volume = (*was + (pos.x - *from) / long).clamp(0.0, 1.0);
                 // Unity holds on a little.
                 if (volume - 0.8).abs() < 0.02 {
@@ -308,7 +317,11 @@ impl Arrange {
         scene: &Scene,
         editing: bool,
     ) {
-        let mut wanted: Vec<Action> = vec![];
+        let mut wanted = Wanted {
+            open: self.open.take(),
+            actions: vec![],
+            turned: self.turned,
+        };
         let mut inner = ui.new_child(UiBuilder::new().max_rect(scene.heads).id_salt("heads"));
         inner.set_clip_rect(scene.heads.intersect(ui.clip_rect()));
         let view = studio.view();
@@ -322,10 +335,10 @@ impl Arrange {
         };
         let any_solo = tracks.iter().any(|t| t.mix.solo);
         let resting = self.heads.resting();
-        let mut one = |ui: &Ui, open: &mut Option<Open>, track: &Track, head: Rect, up: bool| {
+        let mut one = |ui: &Ui, track: &Track, head: Rect, up: bool| {
             let at = parts(scene, head);
             let touched = resting.is_some_and(|p| {
-                let own = [at.more, at.mute, at.solo].iter().any(|r| r.contains(p));
+                let own = at.own().any(|r| r.contains(p));
                 scene.heads.contains(p) && head.contains(p) && !own
             });
             let look = Look {
@@ -337,27 +350,26 @@ impl Arrange {
                 level: self.meters.track(track.id).level,
                 guest: studio.jam().player_on(track.id),
             };
-            header(ui, scene, track, head, look, open, &mut wanted);
+            header(ui, scene, track, head, look, &mut wanted);
         };
-        let mut open = self.open.take();
         for (i, track) in tracks.iter().enumerate() {
             let head = scene.head(self.row_of(tracks, i), self.scroll);
             if held.is_some_and(|(home, ..)| home == i) || !head.intersects(scene.heads) {
                 continue;
             }
-            one(&inner, &mut open, track, head, false);
+            one(&inner, track, head, false);
         }
         if let Some((home, _, y)) = held {
             let size = vec2(scene.heads.width(), scene.row);
             let head = Rect::from_min_size(pos2(scene.heads.left(), y), size);
-            one(&inner, &mut open, &tracks[home], head, true);
+            one(&inner, &tracks[home], head, true);
         }
-        self.open = open;
+        (self.open, self.turned) = (wanted.open, wanted.turned);
         // What is scrolled out leaves softly.
         let hidden = scene.deepest(tracks.len()) - self.scroll;
         fade_ends(inner.painter(), scene.heads, [self.scroll, hidden]);
-        for action in wanted {
-            act(studio, action);
+        for action in wanted.actions {
+            studio.dispatch(action);
         }
         ground(ui.painter(), scene.corner);
         self.corner(ui, studio, scene, editing);
@@ -420,42 +432,15 @@ impl Arrange {
             (add("Track"), add("Drummer"), add("Section"));
         self.section_button = place;
         if track {
-            self.open = Some(Open::AddTrack(first_category(studio)));
+            self.open = Some(Open::Sounds(Sounds::for_new_track(studio)));
         }
         if drummer {
-            let bars = drummer_bars(studio);
-            self.open = Some(Open::AddDrummer { bars });
+            self.open = Some(Open::Drummer(Drummer::new(studio)));
         }
         if section {
             self.name_section(studio, state, place);
         }
     }
-}
-
-/// As long as the cycle when it is on, otherwise two phrases.
-fn drummer_bars(studio: &Studio) -> u16 {
-    let project = &studio.view().project;
-    let cycle = project.cycle;
-    let bars = (cycle.end - cycle.start) / project.time_sig.bar_ticks();
-    match bars {
-        2 | 4 | 8 | 16 | 32 if cycle.on => bars as u16,
-        _ => 8,
-    }
-}
-
-/// The add sheet starts with something the song does not have yet.
-fn first_category(studio: &Studio) -> Category {
-    let tracks = &studio.view().project.tracks;
-    let has = |c: Category| tracks.iter().any(|t| t.patch.category == c);
-    [
-        Category::Keys,
-        Category::Bass,
-        Category::Pads,
-        Category::Guitar,
-    ]
-    .into_iter()
-    .find(|c| !has(*c))
-    .unwrap_or(Category::Keys)
 }
 
 struct Look<'a> {
@@ -464,7 +449,7 @@ struct Look<'a> {
     armed: bool,
     silent: bool,
     lifted: bool,
-    /// Its volume is being dragged.
+    /// Its volume is being dragged, or keys would change it.
     volume: bool,
     level: f32,
     /// Who plays on it from another computer.
@@ -483,15 +468,15 @@ pub fn sound_of<'a>(track: &'a Track, guest: Option<&Player>) -> Cow<'a, str> {
     }
 }
 
-fn header(
-    ui: &Ui,
-    scene: &Scene,
-    track: &Track,
-    head: Rect,
-    look: Look,
-    open: &mut Option<Open>,
-    wanted: &mut Vec<Action>,
-) {
+/// What somebody does with the headers.
+struct Wanted {
+    open: Option<Open>,
+    actions: Vec<Action>,
+    /// The track whose volume a key that is down is changing.
+    turned: Option<TrackId>,
+}
+
+fn header(ui: &Ui, scene: &Scene, track: &Track, head: Rect, mut look: Look, wanted: &mut Wanted) {
     let painter = ui.painter();
     let at = parts(scene, head);
     let y = at.name.center().y;
@@ -550,36 +535,91 @@ fn header(
             pos2(at.name.left() + 3.0, at.mute.center().y),
             look.lifted,
         );
-        let more = icon_button(Icon::More, "Track menu").tag(id);
+        let name = format!("More for {}", track.name);
+        let more = icon_button(Icon::More, &name).known_as("More").tag(id);
         let more = more.icon_size(23.0).ink(theme::QUIET);
         if more.at(ui, at.more).clicked() {
-            *open = Some(Open::Menu {
+            wanted.open = Some(Open::Menu {
                 track: id,
                 anchor: at.more,
             });
         }
-        volume(painter, scene, at.volume, track, &look);
     }
 
     let Mix { mute, solo, .. } = track.mix;
-    let quiet = |icon, name, on: bool| {
-        let button = icon_button(icon, name).lamp(on).tag(id);
-        button.icon_size(24.0).ink(theme::QUIET)
+    let word = theme::label(match scene.wide {
+        true => size::DENSE,
+        false => size::SMALL,
+    });
+    let switch = |icon, name, on: bool| {
+        let button = match one_line {
+            // There is no room for its word.
+            true => icon_button(icon, name).icon_size(24.0),
+            false => Button::new(name).font(word.clone()),
+        };
+        let button = button.lamp(on).tag(id);
+        if on {
+            button
+        } else {
+            button.ink(theme::QUIET)
+        }
     };
-    if quiet(Icon::Mute, "Mute", mute).at(ui, at.mute).clicked() {
-        let mix = Mix {
+    // Crossed out, a speaker says that there is no sound.
+    let speaker = if mute { Icon::Mute } else { Icon::Speaker };
+    let mut set = |mix| {
+        let mix = Action::SetMix { track: id, mix };
+        wanted.actions.extend([mix, Action::EndGesture]);
+    };
+    if switch(speaker, "Mute", mute).at(ui, at.mute).clicked() {
+        set(Mix {
             mute: !mute,
             ..track.mix
-        };
-        wanted.push(Action::SetMix { track: id, mix });
+        });
     }
-    if quiet(Icon::Solo, "Solo", solo).at(ui, at.solo).clicked() {
-        let mix = Mix {
+    if switch(Icon::Solo, "Solo", solo).at(ui, at.solo).clicked() {
+        set(Mix {
             solo: !solo,
             ..track.mix
-        };
-        wanted.push(Action::SetMix { track: id, mix });
+        });
     }
+    if !one_line {
+        look.volume |= volume_by_keys(ui, scene, at.volume, track, wanted);
+        volume(painter, scene, at.volume, track, &look);
+    }
+}
+
+/// Returns whether the keys lead to the volume of this track.
+fn volume_by_keys(ui: &Ui, scene: &Scene, area: Rect, track: &Track, wanted: &mut Wanted) -> bool {
+    let line = rail(scene, area);
+    let place = Rect::from_center_size(line.center(), vec2(line.width() + 18.0, area.height()));
+    let name = format!("{} volume", track.name);
+    let slide = Slide {
+        name: &name,
+        words: &level::fader_words,
+        range: 0.0..=1.0,
+        rest: Some(0.8),
+    };
+    let (id, track_id) = (ui.unique_id().with(("volume", track.id)), track.id);
+    let mut keyed = wanted.turned == Some(track_id);
+    let (mut volume, mut out) = (track.mix.volume, Dragged::default());
+    let focused = slide.keys(ui, id, place, &mut volume, &mut keyed, &mut out);
+    if keyed {
+        wanted.turned = Some(track_id);
+    } else if wanted.turned == Some(track_id) {
+        wanted.turned = None;
+    }
+    if out.changed {
+        let mix = Mix {
+            volume,
+            ..track.mix
+        };
+        let track = track_id;
+        wanted.actions.push(Action::SetMix { track, mix });
+    }
+    if out.ended {
+        wanted.actions.push(Action::EndGesture);
+    }
+    focused
 }
 
 fn volume(painter: &Painter, scene: &Scene, area: Rect, track: &Track, look: &Look) {

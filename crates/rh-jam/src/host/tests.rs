@@ -1,6 +1,6 @@
 use super::*;
 use crate::fixtures;
-use rh_model::{Cycle, Hearing, NoteId, PerfEvent, RemoteCommand, TransportState};
+use rh_model::{Cycle, Hearing, NoteId, PerfEvent, RemoteCommand, TransportState, MAX_TRACKS};
 use std::net::Ipv4Addr;
 
 const SECRET: [u8; 16] = [7; 16];
@@ -1087,6 +1087,35 @@ fn wishes_are_checked_and_every_one_is_answered() {
     assert_eq!(stage.sent(ana.conn).0, answers);
 }
 
+/// Whoever takes back what they did on their own track has not changed "the song for everybody" a moment before.
+#[test]
+fn an_undo_that_is_refused_says_why_and_who_can_do_it() {
+    let mut stage = Stage::new();
+    let ana = stage.join("Ana", 2);
+    let wishes = [Action::Undo, Action::Redo, Action::SetTempo { bpm: 90.0 }];
+    for (id, action) in (1..).zip(wishes) {
+        stage.send(ana, &GuestMsg::Wish { id, action });
+    }
+    let steps = "Undo and redo go through everybody's changes. Ask the host to do it.";
+    let answers = [(1, steps), (2, steps), (3, Why::ChangesTheSong.text())];
+    let answers = answers.map(|(id, text)| HostMsg::Answer {
+        id,
+        refused: Some(Refusal {
+            why: Why::ChangesTheSong,
+            text: text.into(),
+        }),
+    });
+    assert_eq!(stage.sent(ana.conn).0, answers);
+    assert_eq!(stage.events(), []);
+
+    // Somebody who may change the song may take steps back as well.
+    stage.host.set_rights(ana.id, Rights::Change);
+    assert_eq!(
+        stage.host.allows(ana.id, Action::Undo, &stage.view.project),
+        Ok(Action::Undo)
+    );
+}
+
 #[test]
 fn too_many_wishes_are_refused_not_forgotten() {
     let mut stage = Stage::new();
@@ -1198,6 +1227,40 @@ fn a_player_without_a_track_gets_one_when_they_may_play() {
     stage.follow();
     assert!(stage.events().contains(&needs), "somebody deleted it");
     assert_eq!(stage.host.players()[1].track, None);
+}
+
+#[test]
+fn a_player_for_whom_the_song_had_no_room_gets_a_track_as_soon_as_it_has() {
+    let mut stage = Stage::new();
+    let conn = stage.knock("Ana");
+    while stage.view.project.tracks.len() < MAX_TRACKS {
+        let id = 100 + stage.view.project.tracks.len() as TrackId;
+        stage.view.project.tracks.push(fixtures::track(id, vec![]));
+    }
+    let id = stage.let_in(conn, None).unwrap();
+    let needs = Event::NeedsTrack {
+        player: id,
+        sound: Some("velvet-room".into()),
+    };
+    assert!(stage.events().contains(&needs));
+    // There was none to give. Nobody is asked again and again about it.
+    stage.follow();
+    stage.follow();
+    assert!(!stage.events().contains(&needs));
+    stage.view.project.tracks.pop();
+    stage.follow();
+    let asked = stage.events().iter().filter(|e| **e == needs).count();
+    assert_eq!(asked, 1);
+    stage.follow();
+    assert!(!stage.events().contains(&needs));
+    // Whoever has one is left alone.
+    let last = stage.view.project.tracks[3].id;
+    stage.host.set_track(id, Some(last));
+    stage.view.project.tracks.push(fixtures::track(200, vec![]));
+    stage.follow();
+    stage.view.project.tracks.pop();
+    stage.follow();
+    assert!(!stage.events().contains(&needs));
 }
 
 #[test]
@@ -1396,7 +1459,16 @@ fn one_non_loopback_address_cannot_fill_the_door() {
     // A second simultaneous knock from the same LAN IP is refused without draining the global bucket.
     for _ in 0..20 {
         let dup = stage.knock_from(THEIRS, "Eve");
-        assert_eq!(closed(&stage.sent(dup).0), Some(ClosedWhy::Full));
+        let (messages, _) = stage.sent(dup);
+        assert_eq!(closed(&messages), Some(ClosedWhy::Full));
+        // Whoever opened the link twice waits for nobody but the host.
+        let Some(HostMsg::Closed(Closed { text, .. })) = messages.last() else {
+            panic!("{messages:?}")
+        };
+        assert_eq!(
+            text,
+            "Another page or device here is already asking. The host has to answer that one first."
+        );
         stage.host.disconnect(stage.now, dup);
     }
     assert_eq!(stage.host.knocks().len(), 1);

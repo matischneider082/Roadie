@@ -17,7 +17,7 @@ clearer sentence in the guide is just as welcome.
 
 ## Build it
 
-You need [Rust](https://rustup.rs). The browser app also needs [Node.js](https://nodejs.org) 22 or newer. Rust
+You need [Rust](https://rustup.rs). The browser app also needs [Node.js](https://nodejs.org) 22.12 or newer. Rust
 fetches the version and the parts it needs on the first build.
 
 - **Windows:** also "Desktop development with C++" from Visual Studio Build Tools.
@@ -51,7 +51,7 @@ check needs `npm ci` in `apps/web` once.
 
 If you change a screen of the browser app, also run `npm run test:look` there. It needs Edge or Chrome, and is not part
 of the checks on GitHub. If you change live sessions, run `npm run test:guests`, which is.
-[Tests](docs/develop/tests.md) says what they look at.
+[Tests](docs/develop/tests.md) says what they look at, and what to do when one fails.
 
 A bug fix should come with a test that fails without it. Please also say what you tried by hand and with which
 guitar, and what you could not try. That somebody has used the app on macOS or Linux, or a live session between two
@@ -109,8 +109,19 @@ Industries sells tuners that are called Roadie, too. We are not connected with t
 
 Everything in an issue or a pull request is public for good, also after you delete it. Before you send something,
 take out keys, invitation links, e-mail addresses and folder names with your own name in them. How you play is yours as
-well: for a test make something up, and call the file `made-<what>.csv`. Commits show an e-mail address too: GitHub can
-[hide yours](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address).
+well: for a test make something up, and call the file `made-<what>.csv`.
+
+Commits show an e-mail address too. GitHub can
+[hide yours](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address):
+under Settings, Emails, switch on "Keep my email addresses private" and "Block command line pushes that expose my email".
+Then give git the address that it shows there, of the form `<number>+<name>@users.noreply.github.com`:
+
+```
+git config --local user.name "<your GitHub name>"
+git config --local user.email "<the no-reply address>"
+```
+
+Commits show your time zone as well. If you do not want that, commit with `TZ=UTC git commit`.
 
 ## Licence
 

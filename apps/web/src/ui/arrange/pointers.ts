@@ -1,5 +1,6 @@
 /** Connects an element's pointer and wheel events to `Gestures`. */
 import { useEffect, type RefObject } from 'react';
+import { isLarger } from '../larger';
 import { Gestures, type GestureHandlers, type PointerKind, type Point2 } from './gestures';
 
 export interface SurfaceHandlers extends GestureHandlers {
@@ -48,6 +49,7 @@ export function usePointers(
     const lost = (event: PointerEvent) => machine.up(event.pointerId, event.timeStamp, true);
     const leave = () => handlers.hover?.(null);
     const wheel = (event: WheelEvent) => {
+      if (isLarger()) return;
       event.preventDefault();
       const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE_PX : 1;
       const [dx, dy] = event.shiftKey && event.deltaX === 0 ? [event.deltaY, 0] : [event.deltaX, event.deltaY];

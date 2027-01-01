@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackCloses } from './back';
+import { tellOpened } from './opened';
 
 /** Where a popover points: an element, or a place on the screen such as a long press. */
 export type Anchor = RefObject<HTMLElement | null> | { x: number; y: number };
@@ -55,6 +56,7 @@ export function Popover({ anchor, onClose, label, role = 'dialog', className, ke
   const opened = useRef<{ middle: number; above: number; below: number }>(null);
   const close = useEffectEvent(onClose);
   useBackCloses(onClose);
+  useLayoutEffect(tellOpened, []);
   const place = useEffectEvent(() => {
     const element = panel.current;
     if (!element) return;

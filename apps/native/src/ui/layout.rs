@@ -59,6 +59,8 @@ pub fn panel(rect: Rect, wide: f32, layout: Workspace) -> (Rect, Rect) {
 /// How wide it is inside the panel: the places and the order of the sliders, or the order of the commands.
 const PLACES: f32 = 476.0;
 const COMMANDS: f32 = 700.0;
+/// The button that closes it.
+const DONE: f32 = 100.0;
 /// Heights in the panel: a title, the name of a place above its two sides, and the line that says why a choice waits.
 const TITLE: f32 = 28.0;
 const CAPTION: f32 = 22.0;
@@ -176,12 +178,15 @@ impl Editor {
             // As wide on both pages: the way back stands where the way to the other page was.
             let bottom = area.with_min_y(area.bottom() - size::TOUCH);
             let bottom = bottom.with_max_x(area.left() + PLACES);
-            let words = if self.before.is_some() {
-                "Put my layout back"
+            let resets = ["Reset layout", "Put my layout back"].map(Button::new);
+            let wide = resets.iter().map(|button| button.size(ui).x);
+            let widest = wide.fold(0.0, f32::max) - Button::AIR;
+            let [reset, put_back] = resets;
+            let reset = if self.before.is_some() {
+                put_back
             } else {
-                "Reset layout"
+                reset
             };
-            let reset = Button::new(words);
             let changed = self.before.is_some() || layout != Workspace::default();
             let at = bottom.translate(vec2(-Button::AIR, 0.0));
             let at = at.with_max_x(at.left() + reset.size(ui).x);
@@ -201,12 +206,17 @@ impl Editor {
                 self.swapped = None;
                 self.selected = None;
             }
-            let switch = if self.midi { "Controls" } else { "MIDI learn" };
-            if Button::new(switch)
-                .at(
-                    ui,
-                    Rect::from_center_size(bottom.center(), vec2(120.0, 48.0)),
-                )
+            let switch = Button::new(if self.midi {
+                "Controls"
+            } else {
+                "Order of the commands"
+            });
+            // In the middle of what the other two leave, whichever words the first one has now.
+            let free = bottom.with_min_x(bottom.left() + widest);
+            let free = free.with_max_x(bottom.right() - DONE);
+            let at = Rect::from_center_size(free.center(), switch.size(ui));
+            if switch
+                .at(ui, at)
                 .keeps_the_keys(&mut self.regain[1])
                 .clicked()
             {
@@ -217,7 +227,7 @@ impl Editor {
             let end = area.with_min_y(bottom.top());
             Button::new("Done")
                 .answer()
-                .at(ui, end.with_min_x(end.right() - 100.0))
+                .at(ui, end.with_min_x(end.right() - DONE))
                 .clicked()
         });
         if layout != studio.workspace() {
@@ -567,7 +577,7 @@ mod tests {
                 let mut s = opened(&name, screen, layout);
                 let place = panel(&mut s).body;
                 // The way to the other page stands where the way back is.
-                let page = s.find(Role::Button, "MIDI learn").center();
+                let page = s.find(Role::Button, "Order of the commands").center();
                 let (window, look) = (
                     Rect::from_min_size(Pos2::ZERO, screen),
                     theme::measures_at(screen.x),
@@ -660,7 +670,7 @@ mod tests {
         for name in ["Patch", "MIDI controls", "controls"] {
             assert!(!says.contains(name), "{name}: {says}");
         }
-        s.tap(Role::Button, "MIDI learn");
+        s.tap(Role::Button, "Order of the commands");
         let says = panel(&mut s).says();
         assert!(
             says.contains("Order of the commands in Hands-free"),
@@ -680,7 +690,7 @@ mod tests {
             "Neck or keys Top",
             "Move Tone",
             "Move Echo",
-            "MIDI learn",
+            "Order of the commands",
             "Move MIDI Record",
             "Move MIDI Undo",
         ] {
@@ -704,6 +714,31 @@ mod tests {
         s.tap(Role::Button, "Layout");
         assert!(s.has("Reset layout") && !s.has("Put my layout back"));
         assert_eq!(s.studio().workspace(), Workspace::default());
+    }
+
+    /// The first of the three has longer words after a reset.
+    #[test]
+    fn the_buttons_at_the_foot_keep_their_distance() {
+        let layout = Workspace {
+            views_bottom: true,
+            ..Workspace::default()
+        };
+        let mut s = opened("layout-foot", SMALLEST, layout);
+        let page = s.find(Role::Button, "Order of the commands");
+        let done = s.find(Role::Button, "Done");
+        for reset in ["Reset layout", "Put my layout back"] {
+            let reset = s.find(Role::Button, reset);
+            assert!(
+                page.left() - reset.right() >= size::GAP,
+                "{reset:?} {page:?}"
+            );
+            assert!(done.left() - page.right() >= size::GAP, "{page:?} {done:?}");
+            s.tap_at(reset.center());
+            s.rest(3);
+            assert_eq!(s.find(Role::Button, "Order of the commands"), page);
+        }
+        s.tap_at(page.center());
+        assert_eq!(s.find(Role::Button, "Controls").center(), page.center());
     }
 
     #[test]
@@ -731,7 +766,7 @@ mod tests {
         assert_eq!(s.node(told).live(), Some(Live::Polite));
         assert_eq!(s.studio().workspace().controls, [4, 1, 2, 3, 0, 5]);
         // What is said belongs to what one sees.
-        s.tap(Role::Button, "MIDI learn");
+        s.tap(Role::Button, "Order of the commands");
         assert!(!s.has(told));
     }
 
@@ -835,12 +870,12 @@ mod tests {
         go_to(&mut s, "Move Sustain");
         s.key(Modifiers::NONE, Key::Enter);
         assert_eq!(s.studio().workspace().controls, [0, 5, 2, 3, 4, 1]);
-        go_to(&mut s, "MIDI learn");
+        go_to(&mut s, "Order of the commands");
         s.key(Modifiers::NONE, Key::Enter);
         assert!(s.has("Move MIDI Record"));
         // It is the same button, whatever it is called now.
         s.key(Modifiers::NONE, Key::Enter);
-        assert_eq!(s.focused(), "MIDI learn");
+        assert_eq!(s.focused(), "Order of the commands");
         s.key(Modifiers::NONE, Key::Escape);
         assert_eq!(s.focused(), "Layout");
         assert!(!s.ui.shell.layout.open());
@@ -854,7 +889,7 @@ mod tests {
                 screen,
                 Workspace::default(),
             );
-            let page = s.find(Role::Button, "MIDI learn").center();
+            let page = s.find(Role::Button, "Order of the commands").center();
             for (first, count) in [("Transport Top", 12 + 6 + 2), ("Move MIDI Record", 25 + 2)] {
                 let body = panel(&mut s).body;
                 let on_top: Vec<Rect> = s.ctx.viewport(|view| {

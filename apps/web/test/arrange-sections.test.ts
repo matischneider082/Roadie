@@ -27,6 +27,7 @@ import {
   startOfBar,
 } from '../src/ui/arrange/commands';
 import { TOP_H } from '../src/ui/arrange/drawTimeline';
+import { LastQuestion } from '../src/ui/arrange/question';
 import { roomOf, RoomProvider, roomWords, type Room } from '../src/ui/arrange/room';
 import { NewSection, RenameSection } from '../src/ui/arrange/SectionPanel';
 import { SectionRow } from '../src/ui/arrange/SectionRow';
@@ -551,6 +552,43 @@ describe('what stands around the timeline', () => {
     expect(names()).toEqual(['Track', 'Drummer', 'Edit', 'Duplicate', 'More', 'Delete']);
     await press('More');
     expect(names().some((name) => name.startsWith('Cut'))).toBe(false);
+  });
+
+  it('a guest without Undo is asked before something of theirs is gone for good, and whoever has it is not', async () => {
+    const join = (song: boolean) => {
+      const granted = { track: () => true, song, transport: true, record: true };
+      Object.assign(studio, { jam: { state: 'joined', host: 'Mira', granted, players: [], me: { track: null } } });
+    };
+    const question = () => page().querySelector('.leave-question');
+    const answer = (words: string) =>
+      act(async () => question()!.querySelectorAll('button').find((one) => nameOf(one) === words)!.click());
+    const [first, second] = rig.session.view.project.tracks[0]!.regions;
+    join(false);
+    await show([bar(), createElement(LastQuestion, { key: 'question' })]);
+    await choose({ region: first!.id });
+
+    await press('Delete');
+    expect(question()!.querySelector('p')!.textContent).toBe(`Delete ${first!.name}? Only Mira can bring it back.`);
+    await answer('Cancel');
+    expect([question(), dispatched, getSelection().region]).toEqual([null, [], first!.id]);
+    await press('Delete');
+    await answer('Delete');
+    expect([question(), dispatched]).toEqual([null, [{ type: 'deleteRegion', region: first!.id }]]);
+
+    // The copy has no room before the next block, which is where it begins.
+    dispatched.length = 0;
+    await choose({ region: second!.id });
+    await press('Duplicate');
+    expect(question()!.querySelector('p')!.textContent).toMatch(/^The copy replaces (part of )?.+\. Only Mira can bring it back\.$/);
+    expect(dispatched).toEqual([]);
+    await answer('Duplicate');
+    expect(dispatched).toEqual([{ type: 'duplicateRegion', region: second!.id }]);
+
+    dispatched.length = 0;
+    join(true);
+    await choose({ region: second!.id });
+    await press('Delete');
+    expect([question(), dispatched]).toEqual([null, [{ type: 'deleteRegion', region: second!.id }]]);
   });
 
   it('a new section gets its name with one tap, at the bar where the panel was opened', async () => {

@@ -44,6 +44,18 @@
   scroll-padding-inline: 112px;
   scrollbar-width: none;
 }
+/* A guest at the board of somebody else reads it. What stands there is not greyed, only what would open or move is. */
+.board[data-fixed] {
+  .board-unit-kind {
+    color: var(--choice);
+  }
+  .caret {
+    visibility: hidden;
+  }
+  .footswitch {
+    cursor: default;
+  }
+}
 .board-unit,
 .board-empty-place {
   position: relative;
@@ -588,6 +600,10 @@
   gap: 32px;
   padding: 20px 24px 8px;
 }
+/* A session has no showroom, and so nothing below. */
+.rig-stories:last-child {
+  padding-bottom: 20px;
+}
 .rig-stories section {
   display: grid;
   align-content: start;
@@ -801,7 +817,7 @@
     }
   }
   /* Lower still, a name has no line of its own and stands beside the ring, as that of the cabinet always does. */
-  @container board (min-width: 1300px) and (height < 177px) {
+  @container board (min-width: 1300px) and (height < 191px) {
     .board-units {
       --inside: 6px;
       --names: 0px;
@@ -816,8 +832,12 @@
     }
     .board .board-unit[data-unit='amp'] {
       /* Its names share the room by the longest word of each. */
-      grid-template-columns: calc(var(--tap-large) + 8px - var(--inside)) repeat(4, minmax(min-content, auto)) auto;
+      grid-template-columns: calc(var(--tap-large) + 8px - var(--inside)) var(--kinds, repeat(4, minmax(min-content, auto))) auto;
       column-gap: 8px;
+    }
+    /* The room of a modification that it does not have goes to the microphone, which may have a sentence there. */
+    .board-unit[data-unit='amp']:not(:has(.board-amp-header > .board-unit-kind ~ .board-unit-kind)) {
+      --kinds: repeat(2, minmax(min-content, auto)) minmax(min-content, 1fr);
     }
     .board :is(.board-knobs, .board-valves) {
       grid-area: 1 / 1 / auto / -1;
@@ -898,7 +918,7 @@
     }
   }
   /* The room for the word beside the play sign. */
-  @container board (min-width: 1360px) and (height < 177px) {
+  @container board (min-width: 1360px) and (height < 191px) {
     .board-units {
       grid-template-columns: minmax(216px, 216fr) minmax(144px, 144fr) minmax(134px, 134fr) minmax(402px, 430fr) minmax(140px, 140fr) minmax(128px, 128fr) minmax(134px, 134fr);
     }
@@ -934,6 +954,53 @@
     }
   }
 }
+/* In a low window, and under a song, the words about the sound have the place beside its name. The choice stands below them, or beside them, and the units say the rest. */
+@media (min-width: 1180px) and (min-height: 560px) and (max-height: 719px) {
+  @container board (min-width: 1116px) {
+    .sound:not([data-pinned]) .board-route {
+      bottom: calc(100% + 10px);
+    }
+    .sound:not([data-pinned]) .board-path {
+      position: absolute;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .app[data-patch-bottom] .sound:not([data-pinned]) .board-route {
+      top: 100%;
+      bottom: auto;
+    }
+  }
+  @container board (min-width: 1300px) {
+    .sound:not([data-pinned]) .board-route {
+      bottom: 100%;
+    }
+  }
+}
+@media (min-width: 1180px) and (max-width: 1399px) and (min-height: 560px), (min-width: 1400px) and (min-height: 560px) and (max-height: 799px) {
+  @container board (min-width: 1116px) {
+    .sound[data-pinned] .board-route {
+      right: 0;
+      bottom: 100%;
+      left: auto;
+      display: block;
+    }
+    /* Close to its answers, over what can be touched above them. */
+    .sound[data-pinned] .board-route > span {
+      display: block;
+      margin-bottom: -8px;
+      pointer-events: none;
+    }
+    .sound[data-pinned] .board-path {
+      position: absolute;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .app[data-patch-bottom] .sound[data-pinned] .board-route {
+      top: 100%;
+      bottom: auto;
+    }
+  }
+}
 
 /*
  * On a phone the units stand one below the other, in the order of the signal, and scroll with the thumb: sideways is the way
@@ -953,7 +1020,7 @@
     padding-block: 0 16px;
     overflow: hidden auto;
     scroll-padding: 0;
-    touch-action: pan-y;
+    touch-action: var(--fingers-y);
   }
   .board :is(.board-unit, .board-empty-place) {
     flex: none;
@@ -1101,8 +1168,8 @@
     font-size: 20px;
   }
 }
-/* Low phones have the width for two in a row, and for a thumb beside them. */
-@media (max-height: 559px) and (orientation: landscape) {
+/* Low phones have the width for two in a row, and for a thumb beside them. A window that is that narrow at 400 per cent has neither. */
+@media (max-height: 559px) and (min-width: 500px) and (orientation: landscape) {
   .board {
     flex-direction: row;
     gap: 12px;
@@ -1126,6 +1193,9 @@
     align-self: end;
     justify-content: center;
     gap: 6px;
+    /* Also where not the units move but the whole pedal. */
+    position: sticky;
+    bottom: 12px;
     width: var(--tap-large);
     height: auto;
     margin: 0 0 12px;

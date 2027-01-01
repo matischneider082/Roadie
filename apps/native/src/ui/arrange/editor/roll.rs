@@ -175,6 +175,20 @@ impl Roll {
         )
     }
 
+    /// Scroll as little as possible so that a note can be seen, with a row of air. Returns whether that was sideways.
+    pub fn reveal(&mut self, area: Rect, h: &Heard) -> bool {
+        /// As far as a note must be from the right edge to be seen as one.
+        const EDGE: f32 = 40.0;
+        let least = self.rows.row(h.key) as f32 + 2.0;
+        let most = least + area.height() / self.row - 3.0;
+        self.top = self.top.clamp(least, most.max(least));
+        if (0.0..area.width() - EDGE).contains(&self.axis.x(h.start as f64)) {
+            return false;
+        }
+        self.axis.from = h.start as f64 - (area.width() / 3.0) as f64 / self.axis.scale;
+        true
+    }
+
     /// The moments at the edges of the area.
     pub fn span(&self, area: Rect) -> (Tick, Tick) {
         (
@@ -231,6 +245,43 @@ impl Roll {
             }
         });
         ids
+    }
+}
+
+/// As much of the loop as the region has room for.
+pub fn once(region: &Region) -> Tick {
+    region.content_len.min(region.len)
+}
+
+/// The notes that are heard. Those behind the end of a region that was cut shorter are kept, but silent.
+fn audible(region: &Region) -> &[Note] {
+    let end = region.notes.partition_point(|n| n.start < once(region));
+    &region.notes[..end]
+}
+
+/// A moment of the song as one of the loop: the nearest there is, for one outside the region.
+pub fn inside(region: &Region, tick: Tick) -> Tick {
+    let within = (tick - region.start).clamp(0, (region.len - 1).max(0));
+    within % region.content_len.max(1)
+}
+
+/// The note nearest to a moment of the song, and of a chord the lowest.
+pub fn near(region: &Region, tick: Tick) -> Option<&Note> {
+    let at = inside(region, tick);
+    audible(region).iter().min_by_key(|n| (n.start - at).abs())
+}
+
+/// The one before or after the place of another, by time and then by pitch. Beyond the last one there is that one.
+pub fn beside<'a>(region: &'a Region, from: &Note, way: i32) -> Option<&'a Note> {
+    let notes = audible(region);
+    let place = |n: &Note| (n.start, n.key, n.id);
+    let from = place(from);
+    if way > 0 {
+        let next = notes.iter().find(|n| place(n) > from);
+        next.or(notes.last())
+    } else {
+        let next = notes.iter().rev().find(|n| place(n) < from);
+        next.or(notes.first())
     }
 }
 
@@ -417,6 +468,74 @@ mod tests {
         assert_eq!((out[0].len, out[1].len), (SHORTEST, 40));
         assert_eq!(louder(&[note(1, 0, 60)], 500)[0].vel, 127);
         assert_eq!(louder(&[note(1, 0, 60)], -500)[0].vel, 1);
+    }
+
+    #[test]
+    fn the_keys_find_a_note_and_then_the_ones_beside_it() {
+        let mut region = region(vec![
+            note(1, 0, 60),
+            note(2, PPQ, 50),
+            note(3, PPQ, 64),
+            note(4, PPQ * 3, 48),
+            note(5, PPQ * 9, 48),
+        ]);
+        let id = |found: Option<&Note>| found.map(|n| n.id);
+        let near = |tick: Tick| id(super::near(&region, tick));
+        assert_eq!(near(0), Some(1), "before the region");
+        assert_eq!(near(2 * BAR + PPQ + 10), Some(2), "the lowest of a chord");
+        assert_eq!(
+            near(4 * BAR + PPQ * 3),
+            Some(4),
+            "in the second time around"
+        );
+        assert_eq!(near(99 * BAR), Some(4), "behind it");
+
+        let beside = |from: usize, way: i32| id(super::beside(&region, &region.notes[from], way));
+        assert_eq!(
+            (beside(0, 1), beside(1, 1), beside(2, 1)),
+            (Some(2), Some(3), Some(4))
+        );
+        assert_eq!(beside(3, 1), Some(4), "the next one is never heard");
+        assert_eq!((beside(3, -1), beside(0, -1)), (Some(3), Some(1)));
+        // Where one was that is no longer there.
+        assert_eq!(
+            id(super::beside(&region, &note(9, PPQ * 2, 1), -1)),
+            Some(3)
+        );
+        region.notes.clear();
+        assert_eq!(
+            (
+                id(super::near(&region, 0)),
+                id(super::beside(&region, &note(9, 0, 1), 1))
+            ),
+            (None, None)
+        );
+    }
+
+    #[test]
+    fn a_note_comes_into_sight_with_as_little_scrolling_as_possible() {
+        let notes = vec![note(1, 0, 60), note(2, PPQ, 90), note(3, PPQ * 7, 61)];
+        let region = region(notes);
+        let mut roll = Roll::fit(&region, false, area(), BAR, 0);
+        let heard = |id: u32| heard::first_time(&region, id).unwrap();
+        let whole = roll;
+        assert!(
+            !roll.reveal(area(), &heard(1)) && roll == whole,
+            "it is there"
+        );
+
+        roll.zoom_keys(0.0, 3.0);
+        roll.axis.zoom(0.0, 4.0);
+        assert!(!roll.reveal(area(), &heard(1)));
+        let y = roll.y(60);
+        assert!(y > 0.0 && y + roll.row <= area().height(), "{y}");
+        assert!(roll.reveal(area(), &heard(3)));
+        let x = roll.axis.x((2 * BAR + PPQ * 7) as f64);
+        assert!(
+            (area().width() * 0.2..area().width() * 0.5).contains(&x),
+            "{x}"
+        );
+        assert_eq!(roll.y(60), y, "a row further up is seen as well");
     }
 
     #[test]

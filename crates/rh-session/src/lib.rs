@@ -579,6 +579,10 @@ impl Session {
                 self.view.made = made
                     .filter(|_| self.author.is_none())
                     .or(self.view.made.take());
+                let notice = match self.take {
+                    Some(_) => notice.map(|said| said.replace(edit::UNDO, edit::UNDO_LATER)),
+                    None => notice,
+                };
                 let said = self.view.notice.take();
                 self.view.notice = said.into_iter().chain(notice).reduce(|a, b| a + " " + &b);
                 // Adding a track in the middle of a take does not take the guitar away, and nor does

@@ -3,7 +3,7 @@ type: Contract
 title: "Presets, Encyclopedia, and Derivations"
 description: "Factory preset schema, recording maps, loudness calibration, sourced gear encyclopedia, and `roadie-derivation/v1` lockfile parity."
 tags: [presets, sounds, encyclopedia, derivations, lockfile]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T18:55:40Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T13:39:03Z" }
 sources:
   - { id: "presets-rs", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-dsp/src/presets.rs", title: "Factory Preset Loader and Tests" }
   - { id: "songs-rs", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-session/src/songs.rs", title: "Song Catalogue and Per-Part Tone Variations" }
@@ -40,7 +40,7 @@ Counted from the JSON on 2026-12-26. Count again before quoting a number, becaus
 | Songs, stations and drummers in `crates/rh-session/data` | 398, 23 and 18 |
 | Song parts and per-part tuned variations (`song-*` in `song-tones.json`) | 1011, 1011[^song-tones-json] |
 
-`docs/guide/get-roadie.md` still says 18 recorded instrument packs.
+The website build compares such numbers in the README, on the front page and in the guide with the data. The published desktop app may hold less: `docs/guide/get-roadie.md` says how many recorded instruments come with the download, and `site/download.json` the rest.
 
 ## Rules for a preset
 

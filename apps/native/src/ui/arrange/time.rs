@@ -101,6 +101,17 @@ pub fn floor(tick: f64, step: Tick) -> Tick {
     ((tick / step as f64).floor() as Tick * step).max(0)
 }
 
+/// So many lines further on. From between two of them the first step goes to the one on that side.
+pub fn beside(tick: Tick, step: Tick, lines: i64) -> Tick {
+    let line = floor(tick as f64, step);
+    let to = match lines {
+        0 => tick,
+        n if n > 0 || line == tick => line + n * step,
+        n => line + (n + 1) * step,
+    };
+    to.max(0)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Line {
     /// The first beat of a bar; the number is given when there is room for it.
@@ -235,6 +246,17 @@ mod tests {
         assert_eq!(a.snap(1000.0, PPQ, [1100, 9000]), 1100);
         assert_eq!(a.snap(1000.0, PPQ, [2000]), 960);
         assert_eq!(a.snap(-500.0, PPQ, []), 0, "not before the song");
+    }
+
+    #[test]
+    fn steps_go_from_line_to_line_and_from_between_two_to_the_one_on_that_side() {
+        assert_eq!(beside(BAR, BAR, 1), 2 * BAR);
+        assert_eq!(beside(BAR, BAR, -1), 0);
+        assert_eq!(beside(BAR + 100, BAR, 1), 2 * BAR);
+        assert_eq!(beside(BAR + 100, BAR, -1), BAR);
+        assert_eq!(beside(BAR + 100, BAR, -2), 0);
+        assert_eq!(beside(BAR + 100, BAR, 0), BAR + 100);
+        assert_eq!(beside(0, BAR, -1), 0, "not before the song");
     }
 
     #[test]

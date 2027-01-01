@@ -216,12 +216,14 @@
   min-width: var(--tap);
   min-height: var(--tap);
   border-radius: var(--radius);
-  touch-action: none;
+  touch-action: var(--fingers-play);
   cursor: grab;
   transition: background-color var(--fade);
 }
 .fader.horizontal {
   --across: 22px;
+  /* A finger that goes up or down moves the page it stands on. */
+  touch-action: var(--fingers-slide);
 }
 .fader.level {
   --end: 3.5px;
@@ -421,7 +423,7 @@
   align-items: center;
   min-width: var(--tap-large);
   border-radius: var(--radius);
-  touch-action: none;
+  touch-action: var(--fingers-play);
   cursor: grab;
   transition: background-color var(--fade);
 }
@@ -437,7 +439,7 @@
   position: relative;
   border-radius: 50%;
 }
-.knob-dial svg {
+.knob-dial > svg {
   display: block;
   width: var(--knob);
   height: var(--knob);
@@ -446,7 +448,7 @@
   stroke: var(--ink);
   stroke-width: 2.5px;
 }
-.knob-dial svg * {
+.knob-dial > svg * {
   vector-effect: non-scaling-stroke;
 }
 .knob-dial .knob-way {
@@ -465,6 +467,23 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5px;
+}
+/* What it is turned to, as large as the dial allows. It holds back until somebody has turned it. */
+.knob-number {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--quiet);
+  font: 500 clamp(15px, calc(var(--knob) / 3.75), 17px) / 1 var(--hand);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  word-spacing: -1px;
+  pointer-events: none;
+  transition: color var(--fade);
+}
+.knob:not([data-off]) .knob-number[data-changed] {
+  color: var(--ivory);
 }
 /* Fingers reach it through the knob, which has to know first whether they came to turn it. */
 .knob-name {
@@ -736,10 +755,10 @@ textarea.text-field {
 .menu .row > .lamp {
   left: 10px;
 }
-.menu .row:not(:first-child)[data-danger] {
+.menu .row:not(:first-child)[data-apart] {
   margin-top: 13px;
 }
-.menu .row:not(:first-child)[data-danger]::before {
+.menu .row:not(:first-child)[data-apart]::before {
   position: absolute;
   inset: -7px 8px auto;
   height: 1px;

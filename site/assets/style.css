@@ -441,7 +441,10 @@ html:has(.whole) { overflow: hidden; scrollbar-gutter: stable; background: var(-
 .text h2 a:hover, .text h3 a:hover { text-decoration: underline; }
 .text :is(h2, h3) { scroll-margin-top: 1.2rem; }
 .text p, .text ul, .text ol { margin-bottom: 1.05rem; }
-.text h1 + p { font-size: 1.3rem; line-height: 1.5; color: var(--muted); }
+.text h1 + p:not(.not-yet), .text h1 + .not-yet + p { font-size: 1.3rem; line-height: 1.5; color: var(--muted); }
+/* What the published download does not have yet, below the heading it is about: a lamp that is not lit. */
+.text .not-yet { font-size: 1.05rem; line-height: 1.45; color: var(--muted); }
+.not-yet::before { content: ''; display: inline-block; width: .6em; height: .6em; margin-right: .5em; border: 2px solid var(--engraved); border-radius: 50%; }
 .text ul, .text ol { padding-left: 1.5rem; }
 .text li { margin-bottom: .45rem; }
 .text li::marker { color: var(--muted); }
@@ -487,6 +490,14 @@ html:has(.whole) { overflow: hidden; scrollbar-gutter: stable; background: var(-
 .box:is(.warning, .caution) { border-width: 6px; border-color: var(--careful); }
 .box:is(.warning, .caution) .box-title { font-size: 1.3rem; font-weight: 600; color: var(--careful); }
 
+/* Headings that stand on another page since. Without scripts their old address ends here. */
+.elsewhere { margin-top: 3rem; border-top: 1px solid var(--line); }
+.elsewhere h2 { font-size: 1.32rem; margin: 1.3rem 0 .3rem; }
+.text .elsewhere ul { list-style: none; padding: 0; margin: 0; }
+.elsewhere li { margin: 0; padding-left: 0; scroll-margin-top: 30vh; }
+.elsewhere li:target { border-left: 6px solid var(--lamp); padding-left: 1rem; }
+.elsewhere a { display: inline-flex; align-items: center; min-height: 48px; }
+
 .edit { margin-top: 3rem; font-size: 1rem; }
 .edit a { display: inline-flex; align-items: center; min-height: 48px; }
 .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; border-top: 1px solid var(--line); padding-top: 1.2rem; margin-top: 1rem; }
@@ -516,7 +527,7 @@ html:has(.whole) { overflow: hidden; scrollbar-gutter: stable; background: var(-
   .text { padding: 1.4rem 0 4rem; }
   .to-contents { width: 100%; padding-inline: var(--side); background: var(--page); border-bottom: 1px solid var(--line); text-align: left; }
   .contents:not([popover]) { display: none; }
-  .text h1 + p { font-size: 1.2rem; }
+  .text h1 + p:not(.not-yet), .text h1 + .not-yet + p { font-size: 1.2rem; }
 }
 @media (max-width: 54rem) and (min-height: 20rem) {
   .to-contents { position: sticky; top: 0; z-index: 1; }

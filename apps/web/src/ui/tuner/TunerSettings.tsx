@@ -64,11 +64,11 @@ export function TunerSettings({ anchor, onClose }: { anchor: Anchor; onClose: ()
         </div>
         <div className="tuner-row">
           <span>
-            Reference pitch
+            Pitch of A
             <small>Most people use 440.</small>
           </span>
           <Stepper
-            label="Reference pitch"
+            label="Pitch of A"
             value={config.reference}
             min={lowest}
             max={highest}

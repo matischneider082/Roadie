@@ -131,7 +131,8 @@ export class Page {
       .find((one) => one.getClientRects().length && [one.ariaLabel, one.innerText?.trim()].includes(${JSON.stringify(words)}))`;
     return this.evaluate(`${mark}?.setAttribute('data-look', '')`)
       .then(() => this.tap('[data-look]'))
-      .finally(() => this.evaluate(`document.querySelectorAll('[data-look]').forEach((one) => one.removeAttribute('data-look'))`));
+      // A button may have led to another page, and the mark is gone with this one.
+      .finally(() => this.evaluate(`document.querySelectorAll('[data-look]').forEach((one) => one.removeAttribute('data-look'))`).catch(() => undefined));
   }
   /** `held`: Shift or Ctrl, which go down first. */
   async key(key: string, held?: 'shift' | 'ctrl'): Promise<void> {

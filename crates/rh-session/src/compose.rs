@@ -12,7 +12,7 @@
 //! | `lines`    | rhythms for the tune, two bars each                                                 |
 //! | `quiet`    | parts that only play when they are asked for                                        |
 
-use crate::brief::{Brief, Length, Part, ALL_PARTS};
+use crate::brief::{plain_name, Brief, Length, Part, ALL_PARTS};
 use crate::{edit::push_track, grooves, regions, repair, sounds, templates};
 use rh_dsp::find_patch;
 use rh_model::*;
@@ -50,6 +50,19 @@ pub struct Style {
 struct Player {
     sounds: Vec<String>,
     bars: Vec<String>,
+}
+
+impl Style {
+    /// The sounds that a part chooses from. The drummer's belongs to the groove.
+    pub(crate) fn usual(&self, part: Part) -> &[String] {
+        match part {
+            Part::Drums => &[],
+            Part::Bass => &self.bass.sounds,
+            Part::Chords => &self.chords.sounds,
+            Part::Pad => &self.pad,
+            Part::Lead => &self.lead,
+        }
+    }
 }
 
 pub static STYLES: LazyLock<Vec<Style>> = LazyLock::new(|| {
@@ -106,7 +119,7 @@ pub fn compose(brief: &Brief) -> Project {
         .collect();
 
     let mut song = templates::build(Template::Empty);
-    song.name = repair::name(&brief.name, "New song");
+    song.name = repair::name(&brief.name, &plain_name(brief));
     song.tempo = if (40.0..=240.0).contains(&brief.tempo) {
         brief.tempo
     } else {
@@ -217,14 +230,11 @@ fn sound(
     groove: &grooves::Groove,
     dice: &mut Dice,
 ) -> Patch {
+    if part == Part::Drums {
+        return groove.patch();
+    }
     // The dice are thrown in any case, or a chosen sound would change the notes.
-    let usual = match part {
-        Part::Drums => return groove.patch(),
-        Part::Bass => dice.pick(&style.bass.sounds),
-        Part::Chords => dice.pick(&style.chords.sounds),
-        Part::Pad => dice.pick(&style.pad),
-        Part::Lead => dice.pick(&style.lead),
-    };
+    let usual = dice.pick(style.usual(part));
     let asked = brief.sounds.get(&part).and_then(|id| find_patch(id));
     let category = match part {
         Part::Bass => Category::Bass,

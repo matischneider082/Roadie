@@ -41,6 +41,8 @@ export interface EditorScene {
   selected: ReadonlySet<number>;
   /** Keys that sound right now. */
   sounding: ReadonlySet<number>;
+  /** Rows whose name somebody needs to read: of what is chosen, and where the mouse is. */
+  named: ReadonlySet<number>;
   marquee: Marquee | null;
   bubble: { text: string; x: number; y: number } | null;
 }
@@ -268,14 +270,34 @@ function drawLoudness(ctx: CanvasRenderingContext2D, scene: EditorScene, top: nu
   });
 }
 
+/** A name needs this much height for itself. */
+const NAME_PX = 16;
+/** Without room for all white keys these three are named, which are never closer than that. */
+const LANDMARKS = [0, 4, 9];
+
+/** The names that stand beside the rows from `first` to `last`. Two never touch, and those in `named` go first. */
+export function namesBeside({ rows, rowH, named }: Pick<EditorScene, 'rows' | 'rowH' | 'named'>, first: number, last: number): Set<number> {
+  const shown = new Set<number>();
+  const reach = Math.ceil(NAME_PX / rowH) - 1;
+  const add = (row: number) => {
+    for (let near = row - reach; near <= row + reach; near++) if (shown.has(near)) return;
+    shown.add(row);
+  };
+  for (const row of [...named].sort((a, b) => a - b)) if (row >= first && row <= last) add(row);
+  for (let row = first; row <= last; row++) {
+    if (rowH < 20 ? LANDMARKS.includes(rows.keyAt(row) % 12) : !rows.black(row)) add(row);
+  }
+  return shown;
+}
+
 function drawKeys(ctx: CanvasRenderingContext2D, scene: EditorScene, bottom: number): void {
-  const { rows, rowH, gutter, sounding } = scene;
+  const { rows, rowH, scrollY, gutter, sounding, named } = scene;
   ctx.textBaseline = 'middle';
   if (rows.drums) {
     ctx.font = labelFont(Math.min(17, Math.max(15, rowH * 0.62)), 500);
     ctx.textAlign = 'right';
     eachRow(scene, bottom, (row, y) => {
-      const on = sounding.has(rows.keyAt(row));
+      const on = sounding.has(rows.keyAt(row)) || named.has(row);
       ctx.fillStyle = on ? palette.ivory : palette.choice;
       ctx.fillText(fitText(ctx, rows.name(row), gutter - 16), gutter - 10, y + rowH / 2 + 1);
     });
@@ -283,6 +305,7 @@ function drawKeys(ctx: CanvasRenderingContext2D, scene: EditorScene, bottom: num
   }
   // Only the black keys are drawn, and the names of the white ones: what is needed to find a note.
   const [from, to] = [gutter - 26, gutter - 6];
+  const names = namesBeside(scene, Math.max(0, Math.floor(scrollY / rowH)), Math.min(rows.count - 1, Math.floor((scrollY + bottom - RULER_H) / rowH)));
   ctx.textAlign = 'right';
   eachRow(scene, bottom, (row, y) => {
     const key = rows.keyAt(row);
@@ -293,8 +316,8 @@ function drawKeys(ctx: CanvasRenderingContext2D, scene: EditorScene, bottom: num
       ctx.roundRect(from, y + 1, to - from, Math.max(2, rowH - 2), 1);
       ctx.fill();
     }
-    if (key % 12 !== 0 && (rows.black(row) || rowH < 20)) return;
-    ctx.fillStyle = on ? palette.ivory : palette.quiet;
+    if (!names.has(row)) return;
+    ctx.fillStyle = on || named.has(row) ? palette.ivory : palette.quiet;
     ctx.font = labelFont(15, 500);
     ctx.fillText(rows.name(row), from - 7, y + rowH / 2 + 1);
   });

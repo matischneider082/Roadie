@@ -9,7 +9,7 @@ const CLEAR_PX = 8;
 type Side = 'before' | 'after';
 type Out = Record<Side, string[]>;
 
-const unitsOf = (row: HTMLElement): HTMLElement[] => [...row.querySelectorAll<HTMLElement>(':scope > [data-name]')];
+const unitsOf = (row: HTMLElement): HTMLElement[] => [...row.querySelectorAll<HTMLElement>('[data-name]')];
 
 /** What stands beyond the left and the right side of the row, by name. */
 function outOfSight(row: HTMLElement): Out {

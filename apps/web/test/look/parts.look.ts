@@ -139,6 +139,28 @@ describe.skipIf(!browserPath)('parts that are fetched when they are wanted', () 
     await expectAppBack();
   }, 60_000);
 
+  it.each<[string, Size]>([['a computer', LARGE], ['a tablet', [800, 1180]]])('keeps the ways out of Create as they look with it, on %s', async (_, size) => {
+    await home(size);
+    await lose('*/src/ui/create/CreateView*');
+    await page.tap('.second-row [data-value=create]');
+    await says('Create could not be loaded');
+    const look = async () => {
+      // No way lies below the pointer, and none of them is changing.
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: size[0] - 2, y: 2 });
+      await page.evaluate('new Promise((done) => setTimeout(done, 300))');
+      return page.evaluate<unknown[]>(`[...document.querySelectorAll('.create-nav, .create-nav button')].map((one) => {
+        const { width, height } = one.getBoundingClientRect();
+        const { backgroundColor, color, fontSize, borderTopWidth } = getComputedStyle(one);
+        return [one.innerText.trim().split(/\\s+/).join(' '), Math.round(width), Math.round(height), backgroundColor, color, fontSize, borderTopWidth];
+      })`);
+    };
+    const before = await look();
+    await lose();
+    await page.press('Try again');
+    await page.until('document.querySelector(".create")', 15_000);
+    expect(before).toEqual(await look());
+  }, 60_000);
+
   it('says so in the place of a view that could not be loaded, while the song plays on', async () => {
     await home(LARGE);
     await page.evaluate(`studio.dispatch({ type: 'newProject', template: 'slowSoul' })`);
@@ -151,6 +173,33 @@ describe.skipIf(!browserPath)('parts that are fetched when they are wanted', () 
     await page.press('Try again');
     await page.until('document.querySelector(".arrange")', 15_000);
     expect(await page.evaluate('studio.status.state')).toBe('playing');
+  }, 60_000);
+
+  it.each([['its field', true], ['its title', false]])('leaves the cursor where somebody types when Roadie comes late, and gives it to %s when nobody does', async (_, byButton) => {
+    await home(LARGE);
+    await page.evaluate(`import('/src/ui/selection.ts').then((it) => it.setSelection({ view: 'play' }))`);
+    await page.evaluate(`import('/src/ui/parts.ts').then(({ askRoadie }) => {
+      const { fetch } = askRoadie;
+      askRoadie.fetch = () => new Promise((done) => (window.letCome = done)).then(fetch);
+    })`);
+    const isOpen = (value: boolean) => page.evaluate(`import('/src/ui/store.ts').then((it) => it.askPanel.set(${value}))`);
+    await (byButton ? page.tap('.roadie-button') : isOpen(true));
+    await page.press('Which song?');
+    await page.type('bl');
+    expect(await page.has('.ask-panel')).toBe(false);
+    await page.evaluate('letCome()');
+    await page.until('document.querySelector(".ask-panel")', 15_000);
+    await page.rest();
+    await page.type('ues');
+    expect(await page.evaluate(`document.querySelector('.song-field input').value`)).toBe('blues');
+    await page.key('Escape');
+    expect(await focused()).toBe('Which song?');
+    // It is here now, and nobody types.
+    await isOpen(false);
+    await page.rest();
+    await (byButton ? page.tap('.roadie-button') : isOpen(true));
+    await page.until('document.querySelector(".ask-panel")?.contains(document.activeElement)', 4000);
+    expect(await page.evaluate(`document.activeElement.matches('${byButton ? 'input, textarea' : 'h2'}')`)).toBe(true);
   }, 60_000);
 
   it('says in the panel that Roadie could not be loaded', async () => {

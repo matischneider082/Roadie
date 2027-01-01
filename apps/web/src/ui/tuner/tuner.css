@@ -685,6 +685,10 @@
     .tuner-source {
       font-size: 15px;
     }
+    /* The word says it, and what is unusual needs the place. */
+    .tuner-bar .button > .icon:first-child {
+      display: none;
+    }
   }
 }
 /* Two lines of keys, or a window that is as low as they come. */
@@ -713,6 +717,10 @@
   }
   .tuner-bar {
     grid-column: 1 / -1;
+  }
+  /* In the line of the name, where that leaves room for it. */
+  .tuner-unusual {
+    flex-basis: auto;
   }
   .tuner-strings canvas {
     --edge: 0px;
@@ -748,12 +756,12 @@
     align-items: center;
   }
   .tuner-instruction[data-with-button] p {
-    --size-word: min(6cqw, 30cqh, 36px);
+    --size-word: min(6cqw, 26cqh, 36px);
     grid-area: auto / 1;
   }
   .tuner-instruction[data-with-button] small {
     grid-area: auto / 1;
-    font-size: clamp(15px, min(4cqw, 19cqh), 21px);
+    font-size: clamp(15px, min(4cqw, 15cqh), 21px);
   }
   .tuner-instruction[data-with-button] .button {
     grid-area: 1 / 2 / span 2;
@@ -851,8 +859,8 @@
   }
 }
 
-/* The smallest ones give the place of the scale to a sentence with a button, as upright ones do. */
-@media (max-width: 703px) and (max-height: 359px) and (orientation: landscape) {
+/* The small ones give the place of the scale to a sentence with a button, as upright ones do. */
+@media (max-width: 703px) and (max-height: 559px) and (orientation: landscape) {
   .tuner:has([data-with-button]) {
     grid-template-rows: 44px minmax(0, 1fr) 0;
   }

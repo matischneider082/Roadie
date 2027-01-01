@@ -394,13 +394,13 @@ describe.skipIf(!browserPath)('the showroom', () => {
     await page.type('reverb');
     const hits = await page.evaluate<string[]>(`[...document.querySelectorAll('${ROOM} [role=option]')].map((one) => one.innerText.replace(/\\s+/g, ' ').trim())`);
     expect(hits.length).toBeGreaterThan(3);
-    expect(hits[0]).toMatch(/ Reverb$/);
+    expect(hits[0]).toMatch(/ Reverb\. On the pedalboard: /);
     expect(await page.text(`${ROOM} [role=search] [role=status]`)).toBe(`${hits.length} found`);
     // The categories lie behind the list, and not on it.
     expect((await boxes(`${ROOM} [role=search] :is([role=status], [role=option])`)).filter(({ isFree }) => !isFree).map(({ name }) => name)).toEqual([]);
     await page.key('ArrowDown');
     await page.key('Enter');
-    expect(`${await heading()} Reverb`).toBe(hits[1]);
+    expect(hits[1]!.split('.')[0]).toBe(`${await heading()} Reverb`);
     expect(await tabNow()).toBe('FX');
     await page.tap(`${ROOM} input`);
     await page.type('bassqq');
@@ -414,6 +414,21 @@ describe.skipIf(!browserPath)('the showroom', () => {
     expect(await page.has(ROOM)).toBe(true);
     await leave();
   }, 60_000);
+
+  it('says what the pedalboard calls a thing, and finds it by that name too', async () => {
+    await open({ tab: 'cab', item: 'cab4x12Green' });
+    await says('On the pedalboard it is called 4x12 warm stack.');
+    await page.tap(`${ROOM} input`);
+    await page.type('ratchet');
+    const hits = await page.evaluate<string[]>(`[...document.querySelectorAll('${ROOM} [role=option]')].map((one) => one.innerText.replace(/\\s+/g, ' ').trim())`);
+    expect(hits).toEqual(['Basement Rodent Drive pedal. On the pedalboard: Ratchet']);
+    await page.key('Enter');
+    await says('On the pedalboard it is called Ratchet.');
+    // The heads have one name in both places.
+    await leave();
+    await enter('amp', 'stack');
+    expect(await page.text(`${ROOM} .showroom-details`)).not.toContain('On the pedalboard');
+  }, 30_000);
 
   // ---------------------------------------------------------------- the song, and Audition
 

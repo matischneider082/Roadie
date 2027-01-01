@@ -4,13 +4,13 @@
 
 An open-source music workstation for MIDI keyboards, MIDI guitars and MPE controllers.
 
-[![The Play screen: the patch name in a compact display, sounds to choose from, six sliders and a neck that shows a chord in the colours of the strings](site/pictures/play.webp)](https://getroadie.cloud/)
+[![The Play screen: the name of the sound in a lit display, sounds to choose from, six sliders and a neck that shows a chord in the colours of the strings](site/pictures/play.webp)](https://getroadie.cloud/)
 
 A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, a string section or a wall of historic amps. Roadie records what you play as expressive notes — velocity, bends, polyphonic aftertouch and per-string dynamics — so you can change the instrument or rig after a take. Most of it works hands-free with a MIDI pedal, a phone or tablet in companion controller mode, or high frets on a guitar.
 
 - **167 factory sounds**, including 36 calibrated studio rigs. In the full library, 76 sounds use recordings from 45 packs. The [published set](docs/guide/credits.md) has 18 packs. Missing recordings use modelled sounds.
-- **Historic pedalboard:** 19 amp choices (18 modelled heads plus direct desk) with 3 circuit mods (`Stock`, `Boost`, `Hot rod`), 16 cabinets with dynamic speaker breakup and 6 microphones, 7 dirt pedals, 3 compressors with input noise gate, 4 echoes (including Reverse) with pre/post-amp routing, 5 reverbs, 9 motion effects, and 8 guitar pickup models, an Auto setting and palm mute. Shape any sound with six sliders or on the [pedalboard](docs/guide/song-tones.md#the-pedalboard).
-- **3D showroom:** Browse 39 procedural WebGL2 3D models and a sourced 102-entry gear encyclopedia in the browser app, or use **Measure a sound** there to measure a 3-second mic clip or audio file locally, match a studio rig and save a `.rhprofile.json` profile.
+- **Historic pedalboard:** 19 amp choices (18 modelled heads plus direct desk) with 3 circuit mods (`Stock`, `Boost`, `Hot rod`), 14 cabinets with dynamic speaker breakup and 6 microphones, 7 dirt pedals, 3 compressors with input noise gate, 4 echoes (including Reverse) with pre/post-amp routing, 5 reverbs, 9 motion effects, and 8 guitar pickup models, an Auto setting and palm mute. Shape any sound with six sliders or on the [pedalboard](docs/guide/pedalboard.md).
+- **[3D showroom](docs/guide/showroom.md):** Browse 39 procedural WebGL2 3D models and a sourced 102-entry gear encyclopedia in the browser app, or use **Measure a sound** there to measure a 3-second mic clip or audio file locally, match a studio rig and save a `.rhprofile.json` profile.
 - **Which song?** Pick from 398 songs to get [a sound that suits it](docs/guide/song-tones.md), or jam with the 23 stations of [Roadie Radio](docs/guide/play-along.md).
 - **[Create a song from words](docs/guide/create-a-song.md)** in the browser app: describe it and get editable tracks in one of 18 styles, written on your device. No singing or lyrics.
 - **[Play a song](docs/guide/play-a-song.md)** from your takes, a friend’s MIDI file or a recording. Follow the beat or play the full part, then replay the bars that need work.
@@ -18,7 +18,7 @@ A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, 
 - **Record, loop, arrange and mix**, with 18 drummers, alternate guitar tunings, and a [Capture](docs/guide/record-and-loop.md#capture) button for the last five minutes you played when nothing was recording.
 - **Tune** with a MIDI guitar's own pitch sensors or any microphone and audio input.
 - **[Roadie](docs/guide/ask-for-a-sound.md)** answers guide questions, plays backing and adjusts the mix locally. Sound design can use a model you choose.
-- **[Move the panels and controls](docs/guide/play-and-change-sounds.md#move-panels-and-reset-the-layout)** — float, drag, resize, edge-snap or pop out the Roadie agent panel into its own desktop window — and **[share a short video or GIF](docs/guide/play-and-change-sounds.md#share-a-video-or-gif)** of the neck or keys. Desktop clip export uses FFmpeg.
+- **[Move the panels and controls](docs/guide/layout-and-clips.md#move-panels-and-reset-the-layout)** — float, drag, resize, edge-snap or pop out the Roadie agent panel into its own desktop window — and **[share a short video or GIF](docs/guide/layout-and-clips.md#share-a-video-or-gif)** of the neck or keys. Desktop clip export uses FFmpeg.
 - **[Connect an AI app](docs/guide/let-an-ai-app-do-it.md)** to the desktop app to edit sounds and notes. Claude Code and Codex use a terminal command. Roadie can update the settings files for Claude Desktop, Antigravity, Cursor and VS Code.
 - **Play on any screen, or with friends** who [join from a link](docs/guide/live-sessions.md) in their browser — on laptops, tablets and phones, or paired as a companion stage controller (`Pedals`, `Shortcuts`, `XY pad`).
 
@@ -27,7 +27,7 @@ A MIDI keyboard, MPE pad or MIDI guitar becomes a grand piano, an upright bass, 
 | | |
 |---|---|
 | **[Browser app](https://getroadie.studio/)** | Nothing to install; runs on laptops, tablets and phones. Use Chrome or Edge for Web MIDI keyboards and MIDI guitars |
-| **[Desktop app](https://github.com/matischneider082/Roadie/releases/latest)** | Download v0.1.0 to play, record and host live sessions. The features above describe the current source and may be newer than the download. Unsigned — [read this first](docs/guide/get-roadie.md#the-app) |
+| **[Desktop app](https://github.com/matischneider082/Roadie/releases/latest)** | Download v0.1.0 to play, record and host live sessions. The features above describe the current source and may be newer than the download. Unsigned — [read this first](docs/guide/get-roadie.md#the-desktop-app) |
 
 No MIDI controller at hand? Tap the on-screen neck or piano keys, or type notes on your computer keyboard. [The guide](docs/guide/README.md) explains the rest, and you can search it on [the website](https://getroadie.cloud/guide/).
 
@@ -56,7 +56,7 @@ The desktop app:
 cargo run --release -p roadie
 ```
 
-Friends can only join a live session when the browser app has been built too, with `npm run build` in `apps/web`. To run the browser app in development, with [Node.js](https://nodejs.org) 22 or newer:
+Friends can only join a live session when the browser app has been built too, with `npm run build` in `apps/web`. To run the browser app in development, with [Node.js](https://nodejs.org) 22.12 or newer:
 
 ```
 cd apps/web

@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useStudio } from '../../core/react';
 import { Icon } from '../controls';
 
 /** Where the sounds come from. Naming who recorded the instruments is a condition of using some of them. */
 export function AboutSounds() {
-  const { instruments } = useStudio().catalog;
+  const studio = useStudio();
+  const { instruments } = studio.catalog;
+  const recordings = useSyncExternalStore(studio.subscribe, () => studio.instruments);
+  /** Only known of those that a sound has asked for. */
+  const isAbsent = (id: string) => ['missing', 'failed'].includes(recordings.get(id)?.state ?? '');
   const [open, setOpen] = useState(false);
   const section = useRef<HTMLElement>(null);
   // It is the last thing in the sheet, so what opens would lie below the edge.
@@ -28,7 +32,7 @@ export function AboutSounds() {
             {instruments.map(({ id, name, credit }) => (
               <div key={id}>
                 <dt>{name}</dt>
-                <dd>{credit}</dd>
+                <dd>{credit}{isAbsent(id) && ' This recording is not here now. You hear a stand-in.'}</dd>
               </div>
             ))}
             <div>

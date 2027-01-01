@@ -8,7 +8,8 @@ use rh_tuner::{Choice, Hint, NoteName, Reading, State, Turn};
 /// A button that helps out of a difficulty.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Offer {
-    UseMicrophone,
+    /// A microphone, or the cable of an audio interface.
+    UseInput,
     UseGuitar,
     /// The page of the Windows settings about microphones.
     Permission,
@@ -19,8 +20,8 @@ impl Offer {
     /// Button caption for a recovery action when the tuner cannot hear a pitch.
     pub fn label(self) -> &'static str {
         match self {
-            Self::UseMicrophone => "Use a microphone",
-            Self::UseGuitar => "Use the guitar",
+            Self::UseInput => "Use a microphone or cable",
+            Self::UseGuitar => "Use a MIDI guitar",
             Self::Permission if cfg!(windows) => "Open Windows settings",
             Self::Permission => "Open System Settings",
             Self::TryAgain => "Try again",
@@ -35,7 +36,7 @@ pub struct Words {
     pub note: bool,
     pub line: String,
     pub detail: String,
-    /// The first one is the most likely to help.
+    /// As they stand beside each other. The last one is the most likely to help.
     pub offers: Vec<Offer>,
     /// All six are right, and nothing sounds any more.
     pub done: bool,
@@ -77,12 +78,19 @@ pub fn say(reading: &Reading, ears: &Ears, choice: Choice) -> Words {
         Ears::NoGuitar => {
             return Words::page(
                 "Plug in your guitar",
-                "Connect your MIDI guitar over USB, or let the tuner listen through a microphone.",
-                &[Offer::UseMicrophone],
+                "Connect a MIDI guitar over USB, or tune any other guitar with a microphone or a cable.",
+                &[Offer::UseInput],
+            )
+        }
+        Ears::Stringless(_) => {
+            return Words::page(
+                "This controller has no strings to tune",
+                "A MIDI guitar can be tuned here if it sends each string on a channel of its own.",
+                &[Offer::UseInput],
             )
         }
         Ears::Busy(message) => {
-            return Words::page("The guitar is busy", message, &[Offer::UseMicrophone])
+            return Words::page("The guitar is busy", message, &[Offer::UseInput])
         }
         Ears::Opening => {
             return Words::page(
@@ -100,26 +108,21 @@ pub fn say(reading: &Reading, ears: &Ears, choice: Choice) -> Words {
             permission,
             silent,
         } => {
-            let help = if *permission {
-                Offer::Permission
-            } else {
-                Offer::TryAgain
+            let (line, help) = match (*silent, *permission) {
+                (true, _) => ("Nothing arrives from this input", Offer::TryAgain),
+                (_, true) => ("The microphone cannot be used", Offer::Permission),
+                _ => ("This input cannot be used", Offer::TryAgain),
             };
-            let line = if *silent {
-                "The microphone hears nothing"
-            } else {
-                "The microphone cannot be used"
-            };
-            return Words::page(line, words, &[help, Offer::UseGuitar]);
+            return Words::page(line, words, &[Offer::UseGuitar, help]);
         }
-        Ears::Guitar | Ears::Microphone(_) => {}
+        Ears::Guitar | Ears::Unsure(_) | Ears::Microphone(_) => {}
     }
     match reading.hint {
         Hint::NoPitch => {
             return Words::page(
                 "The guitar does not send its pitch",
-                "Turn on pitch bend on your MIDI guitar (Pitch Bend Send in Jamstik Creator), or use a microphone.",
-                &[Offer::UseMicrophone],
+                "Turn on pitch bend on your MIDI guitar (Pitch Bend Send in Jamstik Creator), or use a microphone or a cable.",
+                &[Offer::UseInput],
             )
         }
         Hint::OtherString(_) => {
@@ -128,6 +131,17 @@ pub fn say(reading: &Reading, ears: &Ears, choice: Choice) -> Words {
         _ => {}
     }
     let ringing = reading.strings.iter().filter(|s| s.live).count();
+    if let (Ears::Unsure(name), Choice::Auto | Choice::Chromatic, 0, 0) =
+        (ears, choice, ringing, reading.string)
+    {
+        let line = match choice {
+            Choice::Chromatic => "Play one note",
+            _ => "Pluck a string",
+        };
+        let detail =
+            format!("{name} is connected. If it has no strings, use a microphone or a cable.");
+        return Words::page(line, detail, &[Offer::UseInput]);
+    }
     match choice {
         Choice::Chromatic => return Words::page("Play one note", "", &[]),
         Choice::String(_) => return Words::about_note("Pluck this string", detail(reading.hint)),
@@ -147,8 +161,8 @@ pub fn say(reading: &Reading, ears: &Ears, choice: Choice) -> Words {
     match reading.hint {
         Hint::Unheard => Words::page(
             "Nothing heard yet",
-            "The guitar may ignore a string that is far too loose. Tighten it a little, or use a microphone.",
-            &[Offer::UseMicrophone],
+            "The guitar may ignore a string that is far too loose. Tighten it a little, or use a microphone or a cable.",
+            &[Offer::UseInput],
         ),
         _ if strum => Words::page("Pluck a string", "Or strum all six to see which ones need you.", &[]),
         hint => Words::page("Pluck a string", detail(hint), &[]),
@@ -232,15 +246,18 @@ const SEMITONE: f32 = 95.0;
 pub const TUNINGS: [([u8; STRINGS], &str); 5] = [
     ([64, 59, 55, 50, 45, 40], "Standard"),
     ([64, 59, 55, 50, 45, 38], "Drop D"),
-    ([63, 58, 54, 49, 44, 39], "Half step down"),
+    ([63, 58, 54, 49, 44, 39], "Semitone down"),
     ([62, 57, 55, 50, 45, 38], "DADGAD"),
     ([62, 59, 55, 50, 43, 38], "Open G"),
 ];
 
-/// Return the preset name for six open-string MIDI pitches, or "Own tuning".
+/// What a tuning is called that the player has made string by string.
+pub const OWN_TUNING: &str = "Own tuning";
+
+/// Return the preset name for six open-string MIDI pitches, or [`OWN_TUNING`].
 pub fn tuning(open: [u8; STRINGS]) -> &'static str {
     let known = TUNINGS.iter().find(|(keys, _)| *keys == open);
-    known.map_or("Own tuning", |(_, name)| name)
+    known.map_or(OWN_TUNING, |(_, name)| name)
 }
 
 /// "Low E", "A", and so on, for the button of a string.
@@ -267,6 +284,7 @@ mod tests {
     fn there_is_always_something_to_do() {
         let ears = [
             Ears::Guitar,
+            Ears::Stringless("Stage keys".into()),
             Ears::NoGuitar,
             Ears::Busy("Close the other program.".into()),
             Ears::Opening,
@@ -285,6 +303,25 @@ mod tests {
                 assert_eq!(stuck, !words.offers.is_empty(), "{ears:?} {choice:?}");
             }
         }
+    }
+
+    #[test]
+    fn what_may_have_no_strings_is_named_until_one_of_them_sounds() {
+        let ears = Ears::Unsure("Stage keys".into());
+        let words = say(&silence(Choice::Auto), &ears, Choice::Auto);
+        assert_eq!(words.line, "Pluck a string");
+        assert!(
+            words.detail.starts_with("Stage keys is connected."),
+            "{words:?}"
+        );
+        assert_eq!(words.offers, [Offer::UseInput]);
+        // Once a string is chosen or has sounded, the page is about that.
+        let words = say(&silence(Choice::String(3)), &ears, Choice::String(3));
+        assert_eq!((words.note, words.offers.len()), (true, 0));
+        let mut reading = silence(Choice::Auto);
+        reading.strings[2].live = true;
+        let words = say(&reading, &ears, Choice::Auto);
+        assert!(words.offers.is_empty(), "{words:?}");
     }
 
     #[test]

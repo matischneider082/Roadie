@@ -139,6 +139,21 @@ impl<T> Room<T> {
         values
     }
 
+    /// What a screen reader comes to, in its order: what each thing is, and its name.
+    fn reads(&self) -> Vec<(Role, &str)> {
+        let node = |id: &accesskit::NodeId| self.nodes.iter().find(|(other, _)| other == id);
+        let mut inside: Vec<_> = self.nodes.iter().flat_map(|(_, n)| n.children()).collect();
+        inside.sort();
+        let top = self.nodes.iter().map(|(id, _)| id);
+        let mut next: Vec<_> = top.filter(|id| inside.binary_search(id).is_err()).collect();
+        let mut all = vec![];
+        while let Some((_, node)) = next.pop().and_then(node) {
+            all.extend(node.label().map(|name| (node.role(), name)));
+            next.extend(node.children().iter().rev());
+        }
+        all
+    }
+
     /// All that is written in the window, and where.
     pub fn text(&self) -> Vec<(&str, Rect)> {
         let text = self.text.iter();
@@ -519,6 +534,55 @@ fn a_minus_and_a_plus_are_one_control_that_says_its_value() {
     assert_eq!(room.now, 1);
 }
 
+#[test]
+fn a_sign_that_is_held_down_goes_on_by_itself() {
+    let mut room = Room::new(0, |ui, pitch| {
+        let place = Rect::from_min_size(pos2(40.0, 40.0), vec2(300.0, 56.0));
+        let words = format!("{pitch} Hz");
+        *pitch += form::stepper(ui, place, "Pitch", &words, *pitch > 0, *pitch < 30);
+    });
+    let place = room.node("Pitch, more").bounds().unwrap();
+    let plus = pos2((place.x0 + place.x1) as f32, (place.y0 + place.y1) as f32) / 2.0;
+    room.point(plus);
+    // A short tap is one step, when the finger comes up, also one that takes its time.
+    for frames in [1, 20] {
+        let before = room.now;
+        room.press(plus, true);
+        room.rest(frames);
+        assert_eq!(room.now, before);
+        room.press(plus, false);
+        room.rest(2);
+        assert_eq!(room.now, before + 1);
+    }
+    // Held for half a second, for one and for two: letting go is no step of its own.
+    for (frames, wanted) in [(30, 1..=2), (60, 6..=7), (120, 15..=17)] {
+        room.now = 0;
+        room.press(plus, true);
+        room.rest(frames);
+        let far = room.now;
+        assert!(wanted.contains(&far), "{far} steps after {frames} frames");
+        room.press(plus, false);
+        room.rest(2);
+        assert_eq!(room.now, far);
+    }
+    // At the end it stops.
+    room.now = 28;
+    room.press(plus, true);
+    room.rest(90);
+    assert_eq!(room.now, 30);
+    room.press(plus, false);
+    room.rest(2);
+    // A finger that moves the page goes on over it without a word, and comes back to it.
+    room.now = 0;
+    room.press(plus, true);
+    room.point(plus + vec2(0.0, 24.0));
+    room.point(plus);
+    room.rest(60);
+    room.press(plus, false);
+    room.rest(2);
+    assert!(room.now <= 1, "{}", room.now);
+}
+
 /// A corridor of buttons, each of which opens something else.
 #[derive(Default)]
 struct Hall {
@@ -662,6 +726,85 @@ fn arrows_walk_through_a_menu() {
     assert_eq!(after(Key::ArrowUp), "Bass");
     assert_eq!(after(Key::ArrowUp), "Drums");
     assert_eq!(after(Key::ArrowUp), "Drums");
+}
+
+/// A button with a menu, whose current choice is the first line that can be chosen.
+#[derive(Default)]
+struct Way {
+    open: bool,
+    picked: Option<usize>,
+    /// Nobody can choose the line above it.
+    shut: bool,
+}
+
+fn way(ui: &mut Ui, now: &mut Way) {
+    let place = Rect::from_min_size(pos2(40.0, 40.0), vec2(160.0, 48.0));
+    now.open |= Button::new("Way").at(ui, place).clicked();
+    if !now.open {
+        return;
+    }
+    let mut items = vec![
+        Item::new("Up").checked(true),
+        Item::new("Down"),
+        Item::new("Both"),
+    ];
+    if now.shut {
+        items.insert(0, Item::new("Neither").enabled(false));
+    }
+    let choice = menu(ui.ctx(), "way", place, &items);
+    now.open = choice == Choice::Open;
+    if let Choice::Picked(i) = choice {
+        now.picked = Some(i);
+    }
+}
+
+#[test]
+fn a_menu_begins_at_the_current_choice_also_where_nothing_stands_above_it() {
+    for shut in [false, true] {
+        let now = Way {
+            shut,
+            ..Way::default()
+        };
+        let mut room = Room::new(now, way);
+        room.key(Key::Tab);
+        room.key(Key::Enter);
+        room.rest(20);
+        assert_eq!(room.focused(), "Up");
+        room.key(Key::Enter);
+        assert_eq!(room.now.picked, Some(usize::from(shut)), "nothing changes");
+    }
+}
+
+#[test]
+fn a_screen_reader_hears_to_which_group_a_line_of_a_menu_belongs() {
+    let mut room = Room::new((), |ui, ()| {
+        let long = "A name of a group that needs more room than three hundred pixels";
+        let wide = "A line that is as wide as it takes for the name of its group to stand in one";
+        let items = [
+            Item::new("None"),
+            Item::new("Small").group("Clean"),
+            Item::new("Large").group("Clean"),
+            Item::new(wide).group(long),
+        ];
+        let place = Rect::from_min_size(pos2(40.0, 40.0), vec2(160.0, 48.0));
+        menu(ui.ctx(), "amps", place, &items);
+    });
+    room.rest(20);
+    let order = room.reads();
+    let at = |words: &str| {
+        let place = order.iter().position(|(_, name)| name.starts_with(words));
+        place.unwrap_or_else(|| panic!("nobody hears {words}: {order:?}"))
+    };
+    assert_eq!(order[at("Clean")].0, Role::Heading);
+    let places = ["None", "Clean", "Small", "Large", "A name of", "A line"].map(at);
+    assert!(places.is_sorted(), "{order:?}");
+    let drawn = room.text();
+    let whole = |words: &str| {
+        drawn
+            .iter()
+            .any(|(line, _)| line.starts_with(words) && !line.ends_with('…'))
+    };
+    assert!(whole("A name of"), "{drawn:?}");
 }
 
 /// How well one colour can be read on the other: from 1, not at all, to 21.

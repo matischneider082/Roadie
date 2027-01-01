@@ -1,6 +1,6 @@
 /** What the mixer makes of its values, and how it says them. */
 import { describe, expect, it } from 'vitest';
-import { panText, settle, whySilent } from '../src/ui/mix/values';
+import { panNumber, panText, settle, volumeText, whySilent } from '../src/ui/mix/values';
 
 /** One step after the other, as somebody does who holds the key down. */
 const steps = (from: number, step: number, count: number, at = 0.8, within = 0.012): number[] => {
@@ -40,6 +40,10 @@ describe('a value that matters', () => {
 describe('the words in the mixer', () => {
   it('say where a track stands between left and right', () => {
     expect([-1, -0.32, 0, 0.004, 0.07].map(panText)).toEqual(['100 left', '32 left', 'Centre', 'Centre', '7 right']);
+    expect([-1, -0.32, 0, 0.004, 0.07].map(panNumber)).toEqual(['100 L', '32 L', '0', '0', '7 R']);
+  });
+  it('say how loud it is, with a minus as wide as the plus', () => {
+    expect([0, 0.05, 0.4, 0.8, 0.801, 0.9, 1].map(volumeText)).toEqual(['Silent', 'Silent', '−18.1 dB', '0 dB', '0 dB', '+3.0 dB', '+6.0 dB']);
   });
   it('say why a track is silent that is not muted', () => {
     const track = (name: string, solo = false, mute = false) => ({ name, mix: { volume: 0.8, pan: 0, mute, solo } });

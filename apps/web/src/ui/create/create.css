@@ -1,76 +1,10 @@
 /*
- * Create has a frame of its own: ways to go at the left, the form, the songs, and the song that plays along the bottom.
- * It is almost black, so that covers and the one warm button stand out. Colours are the --night, --spark and --cover
- * tokens; everything that can be touched is as large as elsewhere.
+ * What stands in the frame of Create: the form and the songs. The frame itself and the ways at its left are in nav.css,
+ * because they are there before this is. Everything that can be touched is as large as elsewhere.
  */
-.app[data-create] {
-  background: var(--night);
-}
-.app[data-create] > .below {
-  flex-direction: row;
-}
-.app[data-create] .top-bar {
-  padding-top: 0;
-  border-top: 1px solid var(--night-line);
-  background: var(--night-raised);
-  box-shadow: none;
-}
-
-/* ---------------------------------------------------------------- the ways to go */
-.create-nav {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 18px;
-  width: 232px;
-  padding: 24px 14px;
-  overflow-y: auto;
-  border-right: 1px solid var(--night-line);
-}
-.create-ways {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.create-ways h2 {
-  margin: 0;
-  padding: 0 14px 4px;
-  color: var(--quiet);
-  font: var(--type-second);
-}
-.create-way,
-.create-nav .session-button {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 14px;
-  width: 100%;
-  min-height: var(--tap);
-  margin: 0;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--choice);
-  font: var(--type-control);
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--fade);
-}
-.create-way:is(:hover, [aria-expanded='true']),
-.create-nav .session-button:hover {
-  background: var(--night-raised);
-}
-.create-way[aria-current] {
-  background: var(--body);
-  color: var(--ivory);
-}
-:is(.create-way, .create-go, .create-ideas button, .create-cover-button, .create-song):focus-visible {
+:is(.create-go, .create-ideas button, .create-cover-button, .create-song):focus-visible {
   outline: 2px solid var(--ivory);
   outline-offset: 2px;
-}
-.create-nav > :last-child {
-  margin-top: auto;
 }
 
 /* ---------------------------------------------------------------- the form and the songs */
@@ -84,7 +18,7 @@
 }
 .create-main {
   min-height: 0;
-  padding: 28px var(--margin) 40px;
+  padding: 20px var(--margin) 40px;
 }
 .create-main form {
   max-width: 680px;
@@ -92,7 +26,7 @@
 }
 .create-songs {
   min-height: 0;
-  padding: 28px 24px 40px;
+  padding: 20px 24px 40px;
   border-left: 1px solid var(--night-line);
 }
 .create-head {
@@ -107,23 +41,47 @@
   margin: 0;
   font: var(--type-title);
 }
-.create-label {
+.create-main .create-head {
+  margin-bottom: 8px;
+}
+/* What it is about, and at its end something to do with it. */
+.create-label,
+.create-line {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   margin: 0 0 10px;
   color: var(--ivory);
   font: 500 18px/1.3 var(--read);
 }
+.create-label:has(.stepper),
+.create-line {
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-height: var(--tap);
+  margin: 0;
+}
+.create-line :is(h2, label) {
+  margin: 0;
+  font: inherit;
+}
+/* On the narrowest phone it stands under those words instead, and begins where they do. */
+:is(.create-line, .create-chosen) .button {
+  margin-inline: calc(-1 * var(--pad));
+}
+/* As wide for three digits as for two, so that minus stays under the finger. */
+.create-label .stepper {
+  margin-right: calc(-1 * var(--pad));
+}
 .create-label output {
-  color: var(--choice);
-  font-variant-numeric: tabular-nums;
+  min-width: 104px;
 }
 .create .text-field {
   border-color: var(--engraved);
   background: var(--night-raised);
 }
 .create-words {
+  display: block;
   min-height: 128px;
   padding: 14px 16px;
   font: 400 20px/1.45 var(--read);
@@ -131,29 +89,28 @@
 }
 /* Always as high as one line of words, so that the button under it does not jump while somebody types. */
 .create-heard {
-  min-height: 60px;
+  --lines: 1;
+  min-height: calc(var(--lines) * 1.45em + 26px);
   padding: 12px 0 14px;
   color: var(--quiet);
 }
 .create-heard p {
   margin: 0;
 }
-.create-heard > span {
-  margin-right: 12px;
-}
-.create-heard ul {
-  display: inline;
+/* Some of the words have a comma of their own, so only the room between them tells them apart. */
+.create-said,
+.create-said ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  min-width: 0;
   margin: 0;
   padding: 0;
+  color: var(--quiet);
   list-style: none;
 }
-.create-heard li {
-  display: inline;
+.create-said li {
   color: var(--ivory);
-}
-.create-heard li:not(:last-child)::after {
-  color: var(--quiet);
-  content: ', ';
 }
 .create-heard .create-missing {
   display: flex;
@@ -162,11 +119,27 @@
   margin-top: 8px;
   color: var(--ivory);
 }
+.create-count {
+  margin: 0 0 14px;
+  color: var(--quiet);
+  font: var(--type-second);
+}
+.create-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-bottom: 12px;
+}
+.create-chosen .create-said {
+  flex: 1 1 260px;
+}
 .create-ideas {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 0 0 26px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -196,7 +169,6 @@
   color: var(--ivory);
 }
 .create .create-chips {
-  flex-wrap: wrap;
   gap: 8px;
   margin-inline: 0;
 }
@@ -206,12 +178,25 @@
 
 .create-fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   margin-bottom: 28px;
 }
+/* Whoever comes with the Tab key sees the whole of a field, with its label. */
+.create-fields * {
+  scroll-margin-block: 16px;
+}
+/* Only its words can be tapped, not the empty line beside them. */
+.create-fields > .button {
+  justify-self: start;
+}
+/* The three lengths are wider than the narrowest phone. */
+.create-fields .chooser {
+  flex-wrap: wrap;
+}
 .create-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
 }
 .create-fields input[type='range'] {
@@ -241,15 +226,27 @@
   min-height: var(--tap);
   cursor: pointer;
 }
+.create-players label:has(:disabled) {
+  cursor: default;
+}
+/* Its words begin where those of the lists under it do. */
+.create-players span {
+  padding-left: 15px;
+  color: var(--quiet);
+}
 .create-players input {
   width: 22px;
   height: 22px;
   margin: 0;
   accent-color: var(--ivory);
 }
+.create-players + .create-note {
+  margin-top: 8px;
+}
 
 /* The one warm thing on the screen. Dark words on it can be read at either end of the colours. */
 .create-go {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -276,21 +273,31 @@
   cursor: default;
   filter: none;
 }
+/* The keys that do the same are there for whoever has some. */
+.create-go kbd {
+  position: absolute;
+  right: 24px;
+  display: none;
+  font: 500 15px/1 var(--hand);
+}
+@media (hover: hover) and (pointer: fine) {
+  .create-go kbd {
+    display: block;
+  }
+}
+/* The button, and under it what came of a tap on it. */
 .create-finish {
-  /* The long form scrolls behind it, so that Create is always in reach. */
-  position: sticky;
-  z-index: 1;
-  bottom: 0;
-  margin: 0 -8px;
-  padding: 12px 8px;
-  background: linear-gradient(transparent, var(--night) 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+  scroll-margin-bottom: 12px;
 }
 .create-ask {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  min-height: 60px;
 }
 .create-ask p {
   flex: 1 1 100%;
@@ -300,14 +307,53 @@
   font-weight: 500;
 }
 .create-news {
-  min-height: 27px;
-  margin: 2px 0 0;
+  margin: 0;
   text-align: center;
 }
+/* It has to be there before there is something to read out. */
+.create-news:empty {
+  margin-bottom: -12px;
+}
 .create-note {
-  margin: 14px 0 0;
+  margin: 0;
   color: var(--quiet);
   font: var(--type-second);
+}
+.create-finish .create-deeds {
+  display: none;
+  justify-content: center;
+  margin-inline: calc(-1 * var(--pad));
+}
+/* The fields are longer than the window. They scroll behind the button and fade out over it, and none looks out below. */
+@media (min-height: 560px) {
+  [data-form='advanced'] > .create-main {
+    padding-bottom: 0;
+  }
+  [data-form='advanced'] .create-finish {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    margin: 0 -8px;
+    padding: 12px 8px 28px;
+    background: var(--night);
+    scroll-margin: 0;
+  }
+  [data-form='advanced'] .create-finish::before {
+    position: absolute;
+    inset: auto 0 100%;
+    height: 28px;
+    background: linear-gradient(transparent, var(--night));
+    content: '';
+    pointer-events: none;
+  }
+  /* What is said stands over the button, so that the button stays where it is. */
+  [data-form='advanced'] .create-go {
+    order: 1;
+  }
+  /* And no field stops behind it, not even while it says something. */
+  .create-fields * {
+    scroll-margin-bottom: 250px;
+  }
 }
 
 /* ---------------------------------------------------------------- songs */
@@ -338,13 +384,20 @@ button.create-song {
 button.create-song:hover {
   background: var(--night-raised);
 }
+button.create-song:disabled {
+  background: none;
+  color: var(--quiet);
+  cursor: default;
+}
+button.create-song:disabled .create-cover {
+  opacity: 0.4;
+}
+/* Never cut: two takes of a song differ only at the end. */
 .create-song :is(h3, b) {
   display: block;
   margin: 0;
-  overflow: hidden;
   font: 500 18px/1.3 var(--read);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .create-song :is(p, small) {
   display: block;
@@ -411,13 +464,38 @@ button.create-song:hover {
   flex-wrap: wrap;
   margin: 0 -6px;
 }
+.create-open > .create-news {
+  padding-inline: 6px;
+  text-align: left;
+  scroll-margin-bottom: 12px;
+}
+.create-songs > :is(p, .create-trouble) {
+  margin: 14px 0 0;
+}
+.create-trouble p {
+  margin: 0;
+}
+/* Most of the time they are there at once, and then nobody has to read this. */
+.create-looking {
+  animation: create-late 1ms 300ms backwards;
+}
+@keyframes create-late {
+  from {
+    visibility: hidden;
+  }
+}
 .create-others {
   margin: 14px 0 0;
   padding: 0;
   list-style: none;
 }
+.create-songs .create-ask,
+.create-others [role='alert'] {
+  margin: 0;
+  padding: 6px 6px 12px;
+}
 
-/* Beside the Roadie panel, or on a phone, the songs stand under the form. */
+/* Beside the Roadie panel, or on a phone, the songs stand under the form, and their deeds are far below the button. */
 @container view (max-width: 880px) {
   .create {
     display: block;
@@ -428,36 +506,78 @@ button.create-song:hover {
     overflow: visible;
   }
   .create-songs {
+    /* As wide as the form, which is 680 px at most. */
+    padding-inline: max(var(--margin), 50% - 340px);
     border-top: 1px solid var(--night-line);
     border-left: 0;
+  }
+  .create-finish .create-deeds {
+    display: flex;
   }
 }
 @container view (max-width: 520px) {
   .create-main,
   .create-songs {
-    padding: 16px var(--margin) 28px var(--edge);
+    padding: 8px var(--margin) 28px var(--edge);
+  }
+  .create-words {
+    min-height: 0;
+    height: 117px;
+  }
+  .create-heard {
+    --lines: 2;
+  }
+  .create-go kbd {
+    display: none;
+  }
+  /* Both answers in one line, down to 320 px. */
+  .create-ask {
+    column-gap: 8px;
   }
   .create-pair {
     gap: 12px;
   }
   .create-players li {
-    grid-template-columns: 110px minmax(0, 1fr);
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+  /* What suits the style takes 176 px. Where there are no more, on 320 px, it goes on up to the arrow. */
+  .create-players .text-field {
+    padding-right: min(14px, 100% - 176px);
   }
 }
-/* A tablet has no room for the words. */
-@media (max-width: 1179px) {
-  .create-nav {
-    width: 76px;
-    padding-inline: 12px;
+/* A phone on its side, or the keyboard of a phone over its lower half: the wish, what came of it and the button first. */
+@media (max-height: 559px) {
+  .create-main {
+    padding-block: 0 20px;
   }
-  .create-ways h2,
-  .create-way span,
-  .create-nav .session-button .button-label {
-    display: none;
+  .create-main .create-head {
+    margin-bottom: 0;
   }
-  .create-way,
-  .create-nav .session-button {
-    justify-content: center;
-    padding: 0;
+  .create-words {
+    min-height: 0;
+    height: 80px;
+    padding-block: 10px;
+  }
+  .create-heard {
+    min-height: calc(var(--lines) * 1.45em + 16px);
+    padding-block: 8px;
+  }
+  @container view (min-width: 640px) {
+    [data-form='simple'] form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      column-gap: 24px;
+      max-width: none;
+    }
+    [data-form='simple'] form > :is(header, section) {
+      grid-column: 1 / -1;
+    }
+    [data-form='simple'] .create-songs {
+      padding-inline: var(--margin);
+    }
+    /* Level with the field. */
+    [data-form='simple'] .create-finish {
+      padding-top: var(--tap);
+    }
   }
 }

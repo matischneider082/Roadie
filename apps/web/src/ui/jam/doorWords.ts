@@ -99,7 +99,7 @@ function outside({ why, canAsk, host, message, turnedAwayUntil }: Known): Omit<D
     case 'notNow':
       return { heading: 'Not yet', text: said, action: join('Ask again') };
     case 'full':
-      return { heading: 'No room at the moment', text: said, action: join('Try again') };
+      return { heading: 'You cannot come in yet', text: said, action: join('Try again') };
     case 'unreachable':
       return { heading: 'Nobody answers', text: said, action: join('Try again') };
     case 'lost':

@@ -37,7 +37,7 @@ What a sound for a station has to be:
 
 ## Styles that Create knows
 
-[`crates/rh-session/data/styles.json`](../../crates/rh-session/data/styles.json) has the 18 styles behind [Create](../guide/create-a-song.md): the words that name them, chord sequences, patterns for chords and bass, rhythms for the tune, and the sounds and drummers that fit. The table at the top of `crates/rh-session/src/compose.rs` explains the format. `brief.rs` beside it finds the words in a description. Write patterns that belong to a kind of music, never the ones of a song. `cargo test -p rh-session --test compose` makes a song in every style and checks its shape, its range and its loudness.
+[`crates/rh-session/data/styles.json`](../../crates/rh-session/data/styles.json) has the 18 styles behind [Create](../guide/create-a-song.md): the words that name them, chord sequences, patterns for chords and bass, rhythms for the tune, and the sounds and drummers that fit. The table at the top of `crates/rh-session/src/compose.rs` explains the format. `brief.rs` beside it finds the words in a description. An instrument that somebody refuses can be in a sound with another name, so `is_heard_in` asks what a sound is made of and what its blurb says. Check there that it knows the instruments in a sound that you add to a style. Write patterns that belong to a kind of music, never the ones of a song. `cargo test -p rh-session --test compose` makes a song in every style and checks its shape, its range and its loudness.
 
 ## Drummers
 
@@ -54,19 +54,19 @@ Names of songs, artists and stations are here only to say what suits what. That 
 [Song tones](../../crates/rh-session/data/song-tones.json) hold absolute pedalboard settings for each
 part in [songs.json](../../crates/rh-session/data/songs.json). Match by artist and title. Keep the parts
 in the same order and check the base instrument and role. Keep the existing tone ids when reordering
-or renaming songs. Assign a fresh id to each new part. A catalog test checks coverage and uniqueness.
+or renaming songs. Assign a fresh id to each new part. A catalogue test checks coverage and uniqueness.
 The six percentages are Tone, Drive, Motion, Space, Echo and Sustain. The three signed EQ percentages
 are Bass, Middle and Treble. Gain is in dB. Optional motion type and expression override the factory choice.
 
 Both clients send the tone id when choosing a part or setting a footswitch row. The shared session
-resolves it to a complete patch. A saved project keeps its sound even if a later catalog changes.
+resolves it to a complete patch. A saved project keeps its sound even if a later catalogue changes.
 The factory library and station lists stay separate.
 
 ### Evidence and interpretation
 
 The [reference index](../../services/tones/references.json) uses the first part id of each song.
 It records the specific preview edition, including remasters and the performers of classical works.
-During the December 2026 pass we matched artist and title through the Deezer and Apple catalogs
+During the December 2026 pass we matched artist and title through the Deezer and Apple catalogues
 and checked version differences. See the [session accounts](song-recording-notes.md) and
 [studio guitar example](../../.agents/skills/sonic-profile/references/studio-example.md) for
 first-hand evidence that informed individual patches.
@@ -79,7 +79,7 @@ power below 150 Hz, the 95th to 20th percentile energy range in dB and the side-
 ratio in dB over the whole clip. The service stores no excerpts and makes no streaming requests.
 
 Use the measurements for context. For example, a dense low end suggests making space under a
-chord part, while a wide mix can support a wide pad with the bass close to center. The instrument
+chord part, while a wide mix can support a wide pad with the bass close to centre. The instrument
 choice and playing cues guide larger changes such as shortening a muted stab, leaving gaps around
 a delayed lead or keeping a bass line even. These are design decisions. The 12 entries without
 measured seconds are provisional, including unresolved releases and mixes. A URL by itself
@@ -95,7 +95,7 @@ cargo run --locked --release -p rh-ai --bin roadie-tones -- audit
 
 Each JSON line compares a factory instrument with its tuned variant on an original test phrase.
 Add `--level` for suggested trim values. Check the full phrase after applying them. The hard pick
-can peak higher than the short leveling pass. With the 18 published packs and the stored trims, all 1,011 variants
+can peak higher than the short levelling pass. With the 18 published packs and the stored trims, all 1,011 variants
 produced audible phrases. The highest sample peak was −0.4 dBFS. Applying the suggested
 trims without checking the full phrases would push one peak to +1.5 dBFS.
 The release manifest omits the stage electric piano, so the engine uses its modelled substitute.

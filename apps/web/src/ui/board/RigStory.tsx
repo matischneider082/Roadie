@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Patch } from '../../core/model';
+import { useJam } from '../../core/react';
 import { Button, Popover } from '../controls';
 import { openShowroom } from '../frame/state';
 import { ampHistoryOf, cabHistoryOf, micHistoryOf } from '../showroom/catalog';
@@ -13,6 +14,7 @@ export const isModelled = (amp: Patch['shape']['amp']): boolean => amp !== 'none
 export function RigStory({ shape }: Pick<Patch, 'shape'>) {
   const button = useRef<HTMLButtonElement>(null);
   const [isOpen, setOpen] = useState(false);
+  const jam = useJam();
   const { amp, cab, mic, ampMod } = shape;
   const head = ampHistoryOf(amp);
   const stories = [
@@ -49,6 +51,7 @@ export function RigStory({ shape }: Pick<Patch, 'shape'>) {
                       <h3>{name}</h3>
                       <small>
                         {part}, {story.era}
+                        {story.name !== name && `. In the Showroom: ${story.name}`}
                       </small>
                       <p>{story.history}</p>
                       {more && (
@@ -63,17 +66,20 @@ export function RigStory({ shape }: Pick<Patch, 'shape'>) {
                   ),
               )}
             </div>
-            <div className="rig-foot">
-              <Button
-                icon="guitar"
-                onClick={() => {
-                  setOpen(false);
-                  openShowroom('amp', amp);
-                }}
-              >
-                Open in Showroom
-              </Button>
-            </div>
+            {/* There is no showroom in a session. */}
+            {!jam && (
+              <div className="rig-foot">
+                <Button
+                  icon="guitar"
+                  onClick={() => {
+                    setOpen(false);
+                    openShowroom('amp', amp);
+                  }}
+                >
+                  Open in Showroom
+                </Button>
+              </div>
+            )}
           </div>
         </Popover>
       )}

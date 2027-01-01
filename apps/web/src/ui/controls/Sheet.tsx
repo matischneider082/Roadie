@@ -1,7 +1,8 @@
-import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackCloses } from './back';
 import { IconButton } from './Button';
+import { tellOpened } from './opened';
 
 export interface SheetProps {
   title: string;
@@ -33,6 +34,7 @@ export function Sheet({ title, onClose, side = 'right', size, footer, children }
   const titleId = useId();
   const close = useEffectEvent(onClose);
   useBackCloses(onClose);
+  useLayoutEffect(tellOpened, []);
 
   useEffect(() => {
     const id = Symbol(title);

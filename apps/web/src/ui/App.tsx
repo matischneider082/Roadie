@@ -47,10 +47,12 @@ import { Listening } from './jam/Listening';
 import { Pocket } from './jam/Pocket';
 import './mobile/mobile.css';
 import { MobileMoreSheet } from './mobile/MobileMoreSheet';
+import { paneOf } from './mobile/panes';
 import { PhoneShell } from './mobile/PhoneShell';
-import { mobileMoreOpen } from './mobile/state';
+import { mobileMoreOpen, phonePart } from './mobile/state';
 import { useIsPhone } from './mobile/viewport';
 import { arrange, askRoadie, controller, create, guitarShowroom, mix, playSong, tuner } from './parts';
+import { lostChanges } from './play/chooseSound';
 import { PlayView } from './play/PlayView';
 import { clearSelection, setSelection, useSelection } from './selection';
 import { SongsSheet } from './songs/SongsSheet';
@@ -85,6 +87,7 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   const moreOpen = mobileMoreOpen.use();
   const shows = playShows.use();
   const isPhone = useIsPhone();
+  const part = phonePart.use();
   /** Create has a frame of its own: ways to go at the left, the song along the bottom. Phones keep theirs. */
   const hasOwnFrame = view === 'create' && !isPhone;
   const close = () => sheet.set(null);
@@ -161,7 +164,7 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
           {(Panel) => <Panel />}
         </Fetched>
       )}
-      <RecordOverlay overNeck={view === 'play'} />
+      <RecordOverlay overNeck={isPhone ? paneOf(tuning, chosen, shows, part) === 'play' : view === 'play'} />
     </main>
   );
   return (
@@ -219,29 +222,24 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   );
 }
 
-/** A long press must not open the browser's menu, nor a pinch or Ctrl with the wheel zoom the page. */
+/** A long press must not open the browser's menu, nor a mouse drag a picture away. */
 function useNoBrowserGestures(): void {
   useEffect(() => {
     const onContextMenu = (event: Event) => {
       // Fields keep it: that is how a finger pastes.
       if (!(event.target as Element).closest('input, textarea')) event.preventDefault();
     };
-    const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey) event.preventDefault();
-    };
     const onDrag = (event: DragEvent) => event.preventDefault();
     document.addEventListener('contextmenu', onContextMenu);
-    document.addEventListener('wheel', onWheel, { passive: false });
     document.addEventListener('dragstart', onDrag);
     return () => {
       document.removeEventListener('contextmenu', onContextMenu);
-      document.removeEventListener('wheel', onWheel);
       document.removeEventListener('dragstart', onDrag);
     };
   }, []);
 }
 
-/** Selected ids mean nothing in another song. */
+/** What is selected means nothing in another song, nor does a sound whose changes were lost. */
 function useFreshSelection(): void {
   const studio = useStudio();
   // `currentSong` is replaced after the view, so this looks one step later.
@@ -251,5 +249,6 @@ function useFreshSelection(): void {
     if (studio.currentSong === song) return;
     setSong(studio.currentSong);
     clearSelection();
+    lostChanges.set(null);
   }, [project, song, studio]);
 }

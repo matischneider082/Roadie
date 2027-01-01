@@ -6,8 +6,14 @@ use rh_model::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Family {
     Pianos,
+    Keys,
     Guitars,
     Basses,
+    Strings,
+    Winds,
+    Voices,
+    Percussion,
+    Synths,
     Others,
     /// Never beside the others, so they need no heading.
     Drums,
@@ -17,25 +23,68 @@ impl Family {
     pub fn heading(self) -> &'static str {
         match self {
             Self::Pianos => "Pianos",
+            Self::Keys => "Organs and keys",
             Self::Guitars => "Guitars",
             Self::Basses => "Basses",
+            Self::Strings => "Strings",
+            Self::Winds => "Winds and brass",
+            Self::Voices => "Voices",
+            Self::Percussion => "Percussion",
+            Self::Synths => "Synths",
             Self::Others => "Others",
             Self::Drums => "",
         }
     }
 
-    /// The catalogue counts everything with keys as one kind, a vibraphone as well.
+    /// The catalogue says how a recording is played: a vibraphone counts as keys there, a violin as a lead and a harp as
+    /// a guitar. Its name tells more.
     fn of(category: Category, name: &str) -> Self {
-        let name = name.to_lowercase();
-        match category {
-            Category::Keys if name.contains("piano") || name.contains("grand") => Self::Pianos,
-            Category::Guitar => Self::Guitars,
-            Category::Bass => Self::Basses,
-            Category::Drums => Self::Drums,
-            _ => Self::Others,
+        if category == Category::Drums {
+            return Self::Drums;
         }
+        let name = name.to_lowercase();
+        let words: Vec<&str> = name.split(|c: char| !c.is_alphanumeric()).collect();
+        let name = format!(" {} ", words.join(" "));
+        let named = |names: &[&str]| names.iter().any(|it| name.contains(&format!(" {it} ")));
+        let known = BY_NAME.iter().find(|(_, names)| named(names));
+        known.map_or(
+            match category {
+                Category::Keys | Category::Organ => Self::Keys,
+                Category::Guitar => Self::Guitars,
+                Category::Bass => Self::Basses,
+                _ => Self::Others,
+            },
+            |(family, _)| *family,
+        )
     }
 }
+
+const BY_NAME: [(Family, &[&str]); 5] = [
+    (Family::Pianos, &["piano", "grand"]),
+    (
+        Family::Strings,
+        &["violin", "viola", "cello", "harp", "string section"],
+    ),
+    (
+        Family::Winds,
+        &[
+            "sax", "clarinet", "oboe", "bassoon", "flute", "trumpet", "trombone", "horn", "tuba",
+            "brass",
+        ],
+    ),
+    (Family::Voices, &["choir", "voice", "voices"]),
+    (
+        Family::Percussion,
+        &["vibraphone", "marimba", "xylophone", "timpani", "bells"],
+    ),
+];
+
+/// What everybody knows stands before what is special.
+const FIRST: [&str; 3] = [
+    "sampled grand-piano",
+    "sampled stage-piano",
+    "sampled upright-piano",
+];
 
 /// An instrument that can take the place of another one, with the whole pedalboard left as it is.
 pub struct Voice {
@@ -98,6 +147,11 @@ const ITS_OWN_SOUND: &str =
 /// "Electric piano". For the strings themselves, "Your guitar".
 pub fn name_of(voice: &VoiceParams, catalog: &Catalog) -> String {
     identify(voice, catalog).1
+}
+
+/// What there is to say about it. Of a synth, nothing.
+pub fn about_of(voice: &VoiceParams, catalog: &Catalog) -> String {
+    identify(voice, catalog).2
 }
 
 /// Synths differ in what they are for, so there is one of each.
@@ -170,7 +224,8 @@ pub fn choices(catalog: &Catalog, drums: bool) -> Vec<Voice> {
             transpose: 0,
         });
     }
-    all.sort_by_key(|v| v.family);
+    let rank = |v: &Voice| FIRST.iter().position(|id| *id == v.id);
+    all.sort_by_key(|v| (v.family, rank(v).unwrap_or(FIRST.len())));
     all
 }
 
@@ -178,7 +233,9 @@ pub fn choices(catalog: &Catalog, drums: bool) -> Vec<Voice> {
 fn family(voice: &VoiceParams, category: Category, name: &str) -> Family {
     match voice {
         VoiceParams::Electric(_) | VoiceParams::Grand(_) => Family::Pianos,
-        VoiceParams::Organ(_) => Family::Others,
+        VoiceParams::Organ(_) => Family::Keys,
+        VoiceParams::Synth(_) if category == Category::Bass => Family::Basses,
+        VoiceParams::Synth(_) => Family::Synths,
         VoiceParams::Plucked(p) => match p.material {
             StringMaterial::Nylon | StringMaterial::Steel => Family::Guitars,
             StringMaterial::BassFlat | StringMaterial::BassRound => Family::Basses,
@@ -235,11 +292,47 @@ mod tests {
         let family = |name: &str| all.iter().find(|v| v.name == name).unwrap().family;
         assert_eq!(family("Grand piano"), Family::Pianos);
         assert_eq!(family("Felt piano"), Family::Pianos, "played by a model");
-        assert_eq!(family("Vibraphone"), Family::Others, "not a piano");
+        assert_eq!(family("Vibraphone"), Family::Percussion, "not a piano");
         assert_eq!(family("Nylon strings"), Family::Guitars);
         assert_eq!(family("Your guitar"), Family::Guitars);
         assert_eq!(family("Synth bass"), Family::Basses);
-        assert_eq!(family("Tenor sax"), Family::Others);
+        assert_eq!(family("Tenor sax"), Family::Winds);
+    }
+
+    #[test]
+    fn an_instrument_stands_where_a_player_looks_for_it() {
+        let all = choices(&rh_session::catalog(), false);
+        let named = |family| {
+            let all = all.iter().filter(move |v| v.family == family);
+            all.map(|v| v.name.as_str()).collect::<Vec<_>>()
+        };
+        for (family, some) in [
+            (
+                Family::Strings,
+                &["Solo violin", "String section", "Concert harp"][..],
+            ),
+            (Family::Winds, &["Flute", "French horn", "Brass section"]),
+            (Family::Voices, &["Concert choir"]),
+            (Family::Percussion, &["Concert marimba", "Timpani"]),
+            (
+                Family::Keys,
+                &["Organ", "Cathedral pipe organ", "Concert harpsichord"],
+            ),
+            (Family::Guitars, &["Steel-string guitar", "Nylon strings"]),
+            (Family::Synths, &["Synth keys", "Synth lead", "Synth pad"]),
+        ] {
+            let names = named(family);
+            let there = some.iter().all(|name| names.contains(name));
+            assert!(there, "{family:?}: {names:?}");
+        }
+        assert_eq!(named(Family::Others), Vec::<&str>::new());
+        let pianos = named(Family::Pianos);
+        let known = [
+            "Grand piano",
+            "Stage electric piano",
+            "Studio upright piano",
+        ];
+        assert_eq!(pianos[..3], known, "before the special ones");
     }
 
     #[test]

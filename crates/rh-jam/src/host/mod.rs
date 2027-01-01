@@ -20,10 +20,12 @@ use crate::{
     *,
 };
 use door::Line;
-use rh_model::{Action, EngineCmd, EngineEvent, EngineStatus, Project, SessionView, TrackId};
+use rh_model::{
+    Action, EngineCmd, EngineEvent, EngineStatus, Project, SessionView, TrackId, MAX_TRACKS,
+};
 use std::{
     collections::{BTreeMap, VecDeque},
-    fmt,
+    fmt, mem,
     net::IpAddr,
     sync::Arc,
 };
@@ -151,6 +153,9 @@ const HOLDING_MS: Ms = 7_000.0;
 const MOST_EVENTS: usize = 20_000;
 
 const PLACES: usize = MAX_PLAYERS + 1;
+/// Why whoever may change only their own track cannot take a step back, even one of their own.
+const EVERYBODYS_STEPS: &str =
+    "Undo and redo go through everybody's changes. Ask the host to do it.";
 
 /// A live session. Create it when the host starts one, drop it after [`Host::end`].
 ///
@@ -168,6 +173,8 @@ pub struct Host {
     seats: Vec<Seat>,
     /// While somebody listens.
     song: Option<Song>,
+    /// Does the song have all the tracks it can have?
+    is_full: bool,
     follower: Follower,
     events: VecDeque<Event>,
     /// What the host is holding.
@@ -201,6 +208,7 @@ impl Host {
             lines: BTreeMap::new(),
             seats: vec![],
             song: None,
+            is_full: false,
             follower: Follower::default(),
             events: VecDeque::new(),
             voices: Voices::default(),
@@ -354,18 +362,21 @@ impl Host {
         self.look_after_tracks(&view.project);
     }
 
-    /// Players whose track was deleted, or who are in another song now, need a new one.
+    /// Players whose track was deleted, or who are in another song now, need a new one. So do those
+    /// for whom the song had no room, once it has.
     fn look_after_tracks(&mut self, project: &Project) {
-        let is_there = |id: TrackId| project.tracks.iter().any(|t| t.id == id);
-        let lost: Vec<PlayerId> = self
-            .seats
-            .iter()
-            .filter(|s| s.track.is_some_and(|track| !is_there(track)))
-            .map(|s| s.id)
-            .collect();
-        for player in lost {
-            self.set_track(player, None);
-            self.ask_for_track(player);
+        let is_full = project.tracks.len() >= MAX_TRACKS;
+        let has_room_again = mem::replace(&mut self.is_full, is_full) && !is_full;
+        let is_gone = |id: TrackId| project.tracks.iter().all(|t| t.id != id);
+        let seats = self.seats.iter().map(|s| (s.id, s.track));
+        for (player, track) in seats.collect::<Vec<_>>() {
+            let has_lost_it = track.is_some_and(is_gone);
+            if has_lost_it {
+                self.set_track(player, None);
+            }
+            if has_lost_it || has_room_again {
+                self.ask_for_track(player);
+            }
         }
     }
 
@@ -441,7 +452,14 @@ impl Host {
             transport: self.settings.everyone_transport,
             taken: &taken,
         };
-        rights::grant(action, standing, project).map_err(Refusal::from)
+        let is_step = matches!(action, Action::Undo | Action::Redo);
+        rights::grant(action, standing, project).map_err(|why| match why {
+            Why::ChangesTheSong if is_step => Refusal {
+                why,
+                text: EVERYBODYS_STEPS.to_owned(),
+            },
+            _ => why.into(),
+        })
     }
 
     // -------------------------------------------------------- for drawing

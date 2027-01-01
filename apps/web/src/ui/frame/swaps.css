@@ -22,7 +22,7 @@
   font: var(--type-dense);
   cursor: grab;
   /* A finger that goes up or down scrolls what they stand in. */
-  touch-action: pan-y;
+  touch-action: var(--fingers-y);
 }
 @media (hover: hover) {
   .swaps button:hover {

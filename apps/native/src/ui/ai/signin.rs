@@ -214,7 +214,7 @@ impl AskPanel {
 
     /// Draw the localhost PKCE/SAS browser bridge toggle, pending approvals, and paired origins.
     fn bridge_section(&mut self, ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
-        title(ui, "Browser & AG-UI bridge");
+        title(ui, "Bridge for the browser app");
         ui.add_space(size::GAP);
         let desc = "Lets the browser app use the subscriptions you are signed in to here, once a code has matched on both sides. Only programs on this computer can reach it (127.0.0.1:47621).";
         if let Some(on) = switch(

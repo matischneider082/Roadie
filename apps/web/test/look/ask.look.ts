@@ -407,6 +407,18 @@ describe.skipIf(!browserPath)('Roadie beside the views', () => {
       expect(await sound()).toBe(first);
     }, 60_000);
 
+    it('leaves a sound that can be changed and put back, like every other', async () => {
+      await ask();
+      await wish('Worn piano');
+      const usual = await macros();
+      await page.evaluate(`void ['setMacro', 'endGesture'].forEach((type) => studio.dispatch({ type, track: studio.view.armed, index: 0, value: 0.9 }))`);
+      await page.rest();
+      expect(await macros()).not.toEqual(usual);
+      await page.press('Put back');
+      expect([await sound(), await macros()]).toEqual(['Cellar Keys', usual]);
+      expect(await page.text('.sound-title')).not.toContain('Put back');
+    }, 60_000);
+
     it('goes on with a wish while the panel is closed, and changes nothing until a sound is tried', async () => {
       await ask();
       const first = await sound();
@@ -589,6 +601,35 @@ describe.skipIf(!browserPath)('Roadie beside the views', () => {
       await go('service');
       expect(await title()).toBe('Google Gemini');
       expect(await page.text('.ask-page')).not.toContain('vault');
+    }, 60_000);
+
+    it('says that the desktop app is not running, also in a browser that was paired with it before', async () => {
+      await open('desktop', { query: '?ai=new' });
+      await page.evaluate(`{
+        const nobody = 'http://127.0.0.1:9';
+        localStorage.setItem('roadie-signin-bridge-url', nobody);
+        localStorage.setItem('roadie-signin-bridge-token-origin', nobody);
+        localStorage.setItem('roadie-signin-bridge-token', 'from-yesterday');
+      }`);
+      await go('signin');
+      await page.until(`document.querySelector('.signin-badge').textContent !== 'Checking' || document.querySelector('.ask-trouble')`);
+      expect(await page.text('.signin-badge')).toBe('Not running');
+      const words = (await page.text('.ask-page'))!;
+      expect(words).toContain('Turn on Allow browser sign-in bridge in Roadie Desktop');
+      expect(words).toContain('Check again');
+      expect(words).not.toMatch(/fetch/i);
+    }, 60_000);
+
+    it('says in plain words what becomes of a key and of a pasted answer', async () => {
+      await at('signin');
+      const words = await page.evaluate<string>(`(() => {
+        const page = document.querySelector('.ask-page');
+        const named = [...page.querySelectorAll('[aria-label], [placeholder]')].flatMap((one) => [one.ariaLabel, one.placeholder]);
+        return [page.innerText, ...named].join(' ').replace(/\\s+/g, ' ');
+      })()`);
+      expect(words).toContain('encrypted with a passphrase that only you know');
+      expect(words).toContain('paste the whole answer here');
+      expect(words).not.toMatch(/JSON|PBKDF2|SHA-|AES|GCM|[Ss]tandalone/);
     }, 60_000);
 
     it.each(['desktop', 'phone'] as const)('says where it can be seen that a pasted reply is no sound, on %s', async (size) => {

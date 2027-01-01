@@ -18,7 +18,7 @@
  *         sideways is finer; a double tap returns to defaultValue.
  *     <Meter channels={2} read={(status, channel) => status.masterPeak[channel] ?? 0} />
  *     <Knob name="Gain" value={gain} usual={0.4} onChange={setGain} onEnd={done} />
- *         Drag up or down anywhere on it. `usual` is marked, and a tap on the name goes back to it.
+ *         Its number in the middle. Drag up or down anywhere on it. `usual` is marked, and a tap on the name goes back to it.
  *     <Footswitch label="Echo" on={on} figure={5} onPress={press} />
  *
  *     <Row current={isIt} detail="Warm and round" onClick={choose}>Velvet Room</Row>
@@ -66,6 +66,7 @@ export { Menu, MenuButton, type MenuItem, type MenuProps } from './Menu';
 export { Meter } from './Meter';
 export { AT_REST, fromPalette, GAUGES, HAND, mix, palette, READ, RECORDED, STRING_COLORS, stringColor } from './palette';
 export { useReducedMotion } from './motion';
+export { whenOpened } from './opened';
 export { Popover, type Anchor, type PopoverProps } from './Popover';
 export { Row, type RowProps } from './Row';
 export { Sheet, type SheetProps } from './Sheet';

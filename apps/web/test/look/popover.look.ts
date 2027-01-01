@@ -1,5 +1,5 @@
 /**
- * What opens beside a button on a phone, in a real browser: a menu or a small panel is as large as it likes, but Play and
+ * What opens beside a button, in a real browser. On a phone a menu or a small panel is as large as it likes, but Play and
  * Record stay in reach, as they do below a sheet.
  *
  *     npm run test:look
@@ -27,6 +27,57 @@ const HELP = `
     return [Math.round(left), Math.round((foot.height > foot.width ? foot.left : innerWidth) - right)];
   };
 `;
+
+const COMPUTERS: [string, Size][] = [['a desk', [1536, 864]], ['a small window', [1180, 720]], ['a tablet', [1024, 768]]];
+
+describe.skipIf(!browserPath)('a menu', { timeout: 60_000 }, () => {
+  let look: Look;
+  let page: Page;
+  beforeAll(async () => {
+    look = await Look.start();
+  }, 120_000);
+  afterAll(() => look?.stop(), 30_000);
+  afterEach(async () => {
+    const errors = page?.errors ?? [];
+    await page?.close();
+    expect(errors).toEqual([]);
+  });
+
+  it.each(COMPUTERS)('sets a deed apart from the choices before it, on %s', async (_, size) => {
+    page = await look.home({ size });
+    await page.evaluate(`studio.replaceSong({ type: 'newProject', template: 'slowSoul' })`);
+    await page.until('studio.view.project.tracks.length === 4');
+    await page.rest();
+    await page.tap('.track-menu');
+    await page.until('document.querySelector(".popover.menu")');
+    const rows = await page.evaluate<object[]>(`[...document.querySelectorAll('.popover.menu .row')].map((one) => ({
+      role: one.getAttribute('role'),
+      checked: one.ariaChecked,
+      hasSign: Boolean(one.querySelector('.icon')),
+      isApart: getComputedStyle(one, '::before').content !== 'none',
+    }))`);
+    const track = { role: 'menuitemradio', checked: 'false', hasSign: false, isApart: false };
+    expect(rows).toEqual([{ ...track, checked: 'true' }, track, track, track, { role: 'menuitem', checked: null, hasSign: true, isApart: true }]);
+    await page.press('Add a track');
+    await page.until('studio.view.project.tracks.length === 5');
+  });
+
+  it.each(COMPUTERS)('says all that there is to say about each instrument, on %s', async (_, size) => {
+    page = await look.home({ size });
+    await page.press('Pedalboard');
+    await page.evaluate(`document.querySelector('[data-unit=instrument] .board-unit-kind').scrollIntoView({ block: 'center', inline: 'center' })`);
+    await page.tap('[data-unit=instrument] .board-unit-kind');
+    await page.until('document.querySelector(".popover.menu.wide")');
+    await page.rest();
+    const { count, cut } = await page.evaluate<{ count: number; cut: string[] }>(`(() => {
+      const words = [...document.querySelectorAll('.popover.menu.wide :is(b, small)')];
+      const isCut = (one) => one.scrollWidth > one.clientWidth || one.scrollHeight > one.clientHeight + 1;
+      return { count: words.length, cut: words.filter(isCut).map((one) => one.innerText) };
+    })()`);
+    expect(count).toBeGreaterThan(60);
+    expect(cut).toEqual([]);
+  });
+});
 
 describe.skipIf(!browserPath)('what opens beside a button on a phone', { timeout: 90_000 }, () => {
   let look: Look;

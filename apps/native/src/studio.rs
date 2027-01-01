@@ -49,6 +49,7 @@ use std::{
 };
 
 pub use crate::host::{ear::Input, instruments::InstrumentState, midi::GuitarLink};
+pub use tuner::Listening;
 
 /// How long an on-screen note may outlive the last finger.
 pub const LOST_AFTER: Duration = Duration::from_secs(2);
@@ -413,6 +414,13 @@ impl Studio {
 
     pub fn status(&self) -> &EngineStatus {
         &self.status
+    }
+
+    /// Recording, counting in, or waiting for the first note. The view has a take only once it has begun.
+    pub fn is_recording(&self) -> bool {
+        let state = self.status.state;
+        self.session.is_recording()
+            || !matches!(state, TransportState::Stopped | TransportState::Playing)
     }
 
     pub fn catalog(&self) -> &Catalog {
@@ -1005,6 +1013,15 @@ impl Studio {
         self.disk.settings.record_on_first_note = on;
     }
 
+    /// Whether letters, digits and signs do something alone. Remembered.
+    pub fn single_keys(&self) -> bool {
+        !self.disk.settings.single_keys_off
+    }
+
+    pub fn set_single_keys(&mut self, on: bool) {
+        self.disk.settings.single_keys_off = !on;
+    }
+
     pub(crate) fn workspace(&self) -> files::Workspace {
         self.disk.settings.workspace
     }
@@ -1591,6 +1608,16 @@ mod tests {
         b.run(2);
         b.restart();
         assert!(b.studio().record_on_first_note());
+    }
+
+    #[test]
+    fn letters_and_digits_that_are_switched_off_stay_off() {
+        let mut b = Bench::new("single-keys");
+        assert!(b.studio().single_keys());
+        b.studio().set_single_keys(false);
+        b.run(2);
+        b.restart();
+        assert!(!b.studio().single_keys());
     }
 
     #[test]

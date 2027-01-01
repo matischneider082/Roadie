@@ -447,7 +447,8 @@ fn edge(items: &[Item]) -> f32 {
 /// Where everything in a menu goes, from its upper left corner.
 struct Plan<'a> {
     cells: Vec<(Rect, Option<Arc<Galley>>)>,
-    groups: Vec<(f32, &'a str)>,
+    /// The first line of each group, from where its name takes its room, and the name.
+    groups: Vec<(usize, f32, &'a str)>,
     wide: f32,
     high: f32,
 }
@@ -477,7 +478,8 @@ impl<'a> Plan<'a> {
         };
         for group in items.chunk_by(|a, b| a.group == b.group) {
             if !group[0].group.is_empty() {
-                plan.groups.push((plan.high, group[0].group));
+                let first = plan.cells.len();
+                plan.groups.push((first, plan.high, group[0].group));
                 plan.high += GROUP;
             }
             for row in group.chunks(columns) {
@@ -526,24 +528,24 @@ fn list(
             .show(&mut inner, |ui| {
                 ui.spacing_mut().item_spacing = Vec2::ZERO;
                 let (_, all) = ui.allocate_space(vec2(plan.wide, plan.high));
-                for (top, name) in &plan.groups {
-                    let at = all.min + vec2(before_the_words(items), top + GROUP - 14.0);
-                    let font = theme::text(size::SMALL);
-                    let left = Align2::LEFT_CENTER;
-                    line(ui.painter(), at, left, name, &font, theme::QUIET, 300.0);
-                }
                 let (edge, words) = (edge(items), before_the_words(items));
                 for (n, (item, (cell, about))) in items.iter().zip(&plan.cells).enumerate() {
+                    if let Some((_, top, name)) = plan.groups.iter().find(|group| group.0 == n) {
+                        let at = all.min + vec2(words, top + GROUP - 14.0);
+                        group_name(ui, at, name, plan.wide - words - EDGE);
+                    }
                     let row = cell.translate(all.min.to_vec2());
                     if item.checked && opens {
                         let still = ScrollAnimation::none();
                         ui.scroll_to_rect_animation(row, Some(Align::Center), still);
                     }
-                    if arrives && current == Some(n) {
-                        ui.memory_mut(|m| m.request_focus(row_id(ui, n)));
-                    }
                     if menu_row(ui, row, n, item, about.as_ref(), edge, words) {
                         picked = Some(n);
+                    }
+                    // Only now that it is there: whoever arrives is led to the first line anyway, and if that had been asked
+                    // for before, to the second.
+                    if arrives && current == Some(n) {
+                        ui.memory_mut(|m| m.request_focus(row_id(ui, n)));
                     }
                 }
             });
@@ -567,6 +569,14 @@ fn list(
         None if closed => Choice::Closed,
         None => Choice::Open,
     }
+}
+
+/// Over the lines that belong together. A screen reader comes to it before them.
+fn group_name(ui: &Ui, at: Pos2, name: &str, room: f32) {
+    let (font, left) = (theme::text(size::SMALL), Align2::LEFT_CENTER);
+    let drawn = line(ui.painter(), at, left, name, &font, theme::QUIET, room);
+    let heading = ui.interact(drawn, ui.unique_id().with(("group", name)), Sense::hover());
+    heading.widget_info(|| egui::WidgetInfo::labeled(Role::Heading, true, name));
 }
 
 fn row_id(ui: &Ui, n: usize) -> Id {

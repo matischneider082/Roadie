@@ -125,7 +125,7 @@ impl Hint {
                     .into()
             }
             Self::NoPitch => {
-                "The guitar does not say how exact its notes are. Turn on Pitch Bend Send in the Jamstik app, or use the microphone."
+                "The guitar does not send exact notes. Turn on pitch bends in its settings (Pitch Bend Send on a Jamstik), or use the microphone."
                     .into()
             }
             Self::Unheard => {

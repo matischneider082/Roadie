@@ -1,5 +1,13 @@
 // What the pages of the two books can do besides being read. Everything that is in them is there without this as well.
 
+/** An old address of something that stands on another page since ends at a link to it, and goes on from there by itself. */
+function goOn() {
+  const old = [...document.querySelectorAll('.elsewhere li')].find(({ id }) => location.hash === `#${id}`);
+  if (old) location.replace(old.querySelector('a').href);
+}
+addEventListener('hashchange', goOn);
+goOn();
+
 /** The contents, beside the text or over it: they show where the open page is, and make way for the part one chose. */
 const contents = document.getElementById('contents');
 const here = contents.querySelector('[aria-current]');

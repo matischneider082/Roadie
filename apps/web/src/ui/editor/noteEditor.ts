@@ -3,8 +3,8 @@
  * Like `Timeline`, it depends on neither React nor the DOM tree.
  */
 import { beatTicks, PPQ } from '../../core/music';
-import type { EngineStatus, Note, Region } from '../../core/model';
-import { clamp, fitRange, placeName, snapDown, snapTo, tickAt, xOf, zoomAround, type TimeAxis } from '../arrange/axis';
+import type { EngineStatus, Note, Region, TimeSig } from '../../core/model';
+import { clamp, fitRange, placeName, snap, snapDown, snapTo, tickAt, xOf, zoomAround, type TimeAxis } from '../arrange/axis';
 import type { Painter } from '../arrange/canvas';
 import { findRegion, type Host } from '../arrange/commands';
 import type { GestureHandlers, Point2, PointerKind, Press } from '../arrange/gestures';
@@ -13,18 +13,31 @@ import { eachHeard, type HeardNote } from '../arrange/heard';
 import { TimeScroll, type Side } from '../arrange/timeScroll';
 import { getSelection, setSelection } from '../selection';
 import { drawEditor, DRUM_W, eachLoudness, LOUDNESS_H, loudnessY, noteX, PIANO_W, RULER_H, type EditorScene } from './drawEditor';
-import { hitNote, louder, moveNotes, resizeNotes, transposeNotes, type NoteEdge } from './noteEdits';
+import { hitNote, louder, moveNotes, noteBeside, noteNear, resizeNotes, transposeNotes, type NoteEdge } from './noteEdits';
 import { drumRows, pianoRows, type Rows } from './rows';
 import type { Sounder } from './sounder';
 
 const MARGIN_PX = 24;
+/** As much stays free behind the last bar as in the timeline, so that the bars of a whole song stand below each other. */
+const END_PX = 56;
 const EDGE_PX = 48;
 const EDGE_SPEED = 700;
 const NEW_VELOCITY = 88;
-/** Without the lane at least this much is left for notes. */
-const MIN_NOTES_PX = 150;
+/** About 5 % of the loudest, which can just be heard. */
+const LOUDER = 6;
+/** The lane for loudness gets lower before it leaves less than this for the notes, */
+const MIN_NOTES_PX = 140;
+/** but never so low that no finger could pull at its bars. */
+const MIN_LOUDNESS_PX = 48;
 
 export type Tool = 'draw' | 'select';
+
+const written = (notes: readonly Note[]): string => notes.map(({ id, start, len, key, vel }) => `${id} ${start} ${len} ${key} ${vel}`).join();
+const beatsLong = (ticks: number, sig: TimeSig): string => {
+  const beats = Math.round((ticks / beatTicks(sig)) * 100) / 100;
+  return `${beats} ${beats === 1 ? 'beat' : 'beats'}`;
+};
+const howLoud = (vel: number): string => `Loudness ${Math.round((vel / 127) * 100)} %`;
 
 type Drag =
   | { kind: 'pan'; from: Point2; axis: TimeAxis; scrollY: number; lock: 'x' | 'y' | null }
@@ -37,6 +50,8 @@ type Drag =
 
 export interface EditorHost extends Host {
   seek(tick: number): void;
+  /** Before notes are deleted: for asking whoever could not take it back. */
+  losing?(count: number, go: () => void): void;
 }
 
 export interface EditorListener {
@@ -74,6 +89,12 @@ export class NoteEditor implements Painter, GestureHandlers {
   #lost: Side | null = null;
   /** The user has chosen what part of the keyboard to see; from then on it stays. */
   #ownRows = false;
+  /** The row a mouse is over. */
+  #pointed: number | null = null;
+  /** What was let go of or deleted last, and where the playhead was: from there Left and Right go on. */
+  #last: { note: Note; playhead: number } | null = null;
+  /** What a key has just done, for as long as the notes stay as it left them. */
+  #told: { words: string; of: string } | null = null;
 
   constructor(
     private readonly host: EditorHost,
@@ -122,7 +143,8 @@ export class NoteEditor implements Painter, GestureHandlers {
     return this.#gutter + MARGIN_PX;
   }
   get #loudnessH(): number {
-    return habits.loudness && this.height - RULER_H - LOUDNESS_H >= MIN_NOTES_PX ? LOUDNESS_H : 0;
+    const room = this.height - RULER_H;
+    return habits.loudness && room > 2 * MIN_LOUDNESS_PX ? clamp(room - MIN_NOTES_PX, MIN_LOUDNESS_PX, LOUDNESS_H) : 0;
   }
   get #notesH(): number {
     return Math.max(1, this.height - RULER_H - this.#loudnessH);
@@ -154,6 +176,20 @@ export class NoteEditor implements Painter, GestureHandlers {
     return ids.size === 0 ? [] : this.region.notes.filter((n) => ids.has(n.id));
   }
 
+  /** What is chosen, or what has just been done to it. The notes are a drawing, so a screen reader hears this. */
+  get words(): string {
+    const { selected } = this;
+    const [first] = selected;
+    if (!first) return this.#told?.of === '' ? this.#told.words : '';
+    if (this.#told?.of === written(selected)) return this.#told.words;
+    if (selected.length > 1) return `${selected.length} notes selected`;
+    return `${this.rows.name(this.#rowOf(first))}, ${placeName(this.#heardAt(first), this.host.view.project.timeSig).toLowerCase()}`;
+  }
+  #tell(words: string): void {
+    this.#told = { words, of: written(this.selected) };
+    this.onHabits?.();
+  }
+
   // ------------------------------------------------------------------ view
 
   resize(width: number, height: number): void {
@@ -174,10 +210,11 @@ export class NoteEditor implements Painter, GestureHandlers {
   fit(): void {
     const { region } = this;
     const { width } = this.time;
-    const once = Math.min(region.len, region.contentLen);
-    const fitted = fitRange(region.start, region.start + once, width, MARGIN_PX);
+    const fitted = fitRange(region.start, region.start + this.#once, width - END_PX + MARGIN_PX, MARGIN_PX);
     const beat = beatTicks(this.host.view.project.timeSig);
-    const zoom = clamp(fitted.zoom, 30 / beat, 190 / beat);
+    // On a phone closer together, so that three bars are in sight.
+    const least = clamp((width - MARGIN_PX) / 12, 22, 30);
+    const zoom = clamp(fitted.zoom, least / beat, 190 / beat);
     this.time.stop();
     this.time.set({ zoom, scroll: region.start - MARGIN_PX / zoom });
     this.#fitRows();
@@ -210,6 +247,32 @@ export class NoteEditor implements Painter, GestureHandlers {
   catchPlayhead(): void {
     this.time.following = true;
     this.time.pageTo(this.#playhead, performance.now());
+  }
+
+  #rowOf(note: Note): number {
+    return this.rows.rowOf(clamp(note.key + this.region.transpose, 0, 127));
+  }
+  /** When a note is heard the first time: tidied, it is not where it was played. */
+  #heardAt(note: Note): number {
+    const { start, quantize } = this.region;
+    let at = start + note.start;
+    const slack = 2 * quantize.grid + 1;
+    eachHeard(this.region, at - slack, at + slack, (heard) => {
+      if (heard.note.id === note.id && heard.repeat === 0) at = heard.start;
+    });
+    return at;
+  }
+  /** Scroll just far enough to see a note. */
+  #reveal(note: Note | undefined): void {
+    if (!note) return;
+    const now = performance.now();
+    const x = xOf(this.time.axis, this.#heardAt(note));
+    if (x < 0 || x > this.time.width - EDGE_PX) this.time.easeBy(x - this.time.width / 3, now);
+    const y = this.#rowOf(note) * this.rowH;
+    const to = clamp(this.scrollY, y + 2 * this.rowH - this.#notesH, y - this.rowH);
+    if (to === this.scrollY) return;
+    this.#ownRows = true;
+    this.#glideY.easeTo(this.scrollY, to, now);
   }
 
   #setScrollY(y: number): void {
@@ -288,6 +351,7 @@ export class NoteEditor implements Painter, GestureHandlers {
       grid: this.region.quantize.grid || this.grid,
       selected: new Set(this.selected.map((n) => n.id)),
       sounding: this.sounder.keys,
+      named: new Set([...(this.#pointed === null ? [] : [this.#pointed]), ...this.selected.map((n) => this.#rowOf(n))]),
       marquee:
         drag?.kind === 'marquee'
           ? { x0: noteX({ axis: this.time.axis, gutter: this.#gutter }, drag.from.tick), y0: drag.from.y - this.scrollY, x1: this.#finger.x, y1: this.#finger.y }
@@ -361,6 +425,14 @@ export class NoteEditor implements Painter, GestureHandlers {
     return best;
   }
 
+  /** A mouse is over this place, or has left. */
+  hover(at: Point2 | null): void {
+    const row = at && this.#zone(at) === 'notes' ? Math.floor(this.#rowAt(at.y)) : null;
+    if (row === this.#pointed) return;
+    this.#pointed = row;
+    this.#stale = true;
+  }
+
   cursorAt(at: Point2): string {
     if (this.#drag) return this.#drag.kind === 'resize' ? 'ew-resize' : this.#drag.kind === 'loudness' ? 'ns-resize' : 'grabbing';
     const zone = this.#zone(at);
@@ -414,19 +486,18 @@ export class NoteEditor implements Painter, GestureHandlers {
     const at0 = this.#tickAt(at.x);
     const tick = Math.max(region.start, snapDown(at0, grid));
     if (at0 < region.start || tick >= region.start + region.len) return this.#choose([]);
-    const heardKey = this.rows.keyAt(this.#rowAt(at.y));
-    const key = heardKey - region.transpose;
+    const key = this.rows.keyAt(this.#rowAt(at.y)) - region.transpose;
     if (key < 0 || key > 127) return;
-    const len = habits.length || Math.max(grid, PPQ / 8);
-    const known = new Set(region.notes.map((n) => n.id));
-    this.host.dispatch({
-      type: 'addNote',
-      region: region.id,
-      note: { start: tick - region.start, len, key, vel: NEW_VELOCITY, string: 0 },
-    });
+    this.#write(tick - region.start, key);
+  }
+
+  #write(start: number, key: number, len = habits.length || Math.max(this.#step, PPQ / 8), vel = NEW_VELOCITY): void {
+    const known = new Set(this.region.notes.map((n) => n.id));
+    this.host.dispatch({ type: 'addNote', region: this.region.id, note: { start, len, key, vel, string: 0 } });
     this.sync();
-    this.#choose(this.region.notes.filter((n) => !known.has(n.id)).map((n) => n.id));
-    this.sounder.tap([{ key: heardKey, vel: NEW_VELOCITY }]);
+    const added = this.region.notes.filter((n) => !known.has(n.id));
+    this.#choose(added.map((n) => n.id));
+    this.#hear(added);
   }
 
   /** Tidied notes are pulled to that grid, so nothing finer can be aimed at. */
@@ -563,7 +634,7 @@ export class NoteEditor implements Painter, GestureHandlers {
         if (ticks !== drag.ticks || down !== drag.rows) {
           const moved = moveNotes(drag.notes, ticks, down, region, rows);
           this.#update(moved);
-          if (down !== drag.rows) this.sounder.tap(moved.map((n) => ({ key: clamp(n.key + region.transpose, 0, 127), vel: n.vel })));
+          if (down !== drag.rows) this.#hear(moved);
           drag.ticks = ticks;
           drag.rows = down;
         }
@@ -580,16 +651,14 @@ export class NoteEditor implements Painter, GestureHandlers {
         const ticks = Math.max(snapTo(wanted, this.grid, [end], this.grid / 2), drag.anchor.start + Math.min(this.grid || 60, drag.anchor.note.len)) - end;
         if (ticks !== drag.ticks) this.#update(resizeNotes(drag.notes, ticks));
         drag.ticks = ticks;
-        const beats = (drag.anchor.note.len + ticks) / beatTicks(sig);
-        this.#say(`${Math.round(beats * 100) / 100} ${beats === 1 ? 'beat' : 'beats'}`, to);
+        this.#say(beatsLong(drag.anchor.note.len + ticks, sig), to);
         return;
       }
       case 'loudness': {
         const by = Math.round(((drag.fromY - to.y) / (this.#loudnessH - 20)) * 127);
         if (by !== drag.by) this.#update(louder(drag.notes, by));
         drag.by = by;
-        const vel = clamp(drag.anchor.vel + by, 1, 127);
-        this.#say(`Loudness ${Math.round((vel / 127) * 100)} %`, { x: to.x, y: RULER_H + this.#notesH + 50 });
+        this.#say(howLoud(clamp(drag.anchor.vel + by, 1, 127)), { x: to.x, y: RULER_H + this.#notesH + 50 });
         return;
       }
       case 'marquee':
@@ -674,21 +743,91 @@ export class NoteEditor implements Painter, GestureHandlers {
   selectAll(): void {
     this.#choose(this.region.notes.filter((n) => n.start < this.region.contentLen).map((n) => n.id));
   }
+  /** As much of the loop as the region has room for. */
+  get #once(): number {
+    return Math.min(this.region.len, this.region.contentLen);
+  }
+  get #heard(): Note[] {
+    return this.region.notes.filter((n) => n.start < this.#once);
+  }
+  #hear(notes: readonly Note[]): void {
+    this.sounder.tap(notes.map((n) => ({ key: clamp(n.key + this.region.transpose, 0, 127), vel: n.vel })));
+  }
+
+  #letGo(): void {
+    const note = this.selected.at(-1);
+    if (note) this.#last = { note, playhead: this.#playhead };
+    this.#choose([]);
+  }
   delete(): void {
     const notes = this.selected.map((n) => n.id);
-    if (notes.length > 0) this.host.dispatch({ type: 'deleteNotes', region: this.region.id, notes });
-    this.#choose([]);
+    if (notes.length === 0) return;
+    const go = () => {
+      this.#letGo();
+      this.host.dispatch({ type: 'deleteNotes', region: this.region.id, notes });
+    };
+    if (this.host.losing) this.host.losing(notes.length, go);
+    else go();
   }
   transpose(semitones: number): void {
     const moved = transposeNotes(this.selected, semitones);
     if (!moved || moved.length === 0) return;
     this.#update(moved);
-    this.sounder.tap(moved.map((n) => ({ key: clamp(n.key + this.region.transpose, 0, 127), vel: n.vel })));
+    this.#hear(moved);
+    this.#reveal(this.selected[0]);
   }
   nudge(steps: number): void {
     const { selected } = this;
     if (selected.length === 0) return;
     this.#update(moveNotes(selected, steps * (this.#step || PPQ / 16), 0, this.region, this.rows));
+    this.#reveal(this.selected[0]);
+  }
+
+  /** While nothing is chosen: the note at the playhead, or the one beside what was let go of there. */
+  #reach(way: -1 | 1): boolean {
+    const { start, len, contentLen } = this.region;
+    const last = this.#last?.playhead === this.#playhead ? this.#last.note : null;
+    const at = clamp(this.#playhead - start, 0, len - 1) % contentLen;
+    const found = last ? noteBeside(this.#heard, last, way) : noteNear(this.#heard, at);
+    if (!found) return false;
+    this.#choose([found.id]);
+    this.#hear([found]);
+    this.#reveal(found);
+    return true;
+  }
+  /** The first of them ends on the next line of the grid, and the others change by as much. */
+  #stretch(way: -1 | 1): void {
+    const { selected, region } = this;
+    const [first] = selected;
+    // Drums are struck, and have no length.
+    if (!first || this.rows.drums) return;
+    const step = this.grid || PPQ / 16;
+    const start = region.start + first.start;
+    const line = way > 0 ? snapDown(start + first.len, step) + step : -snapDown(-start - first.len, step) - step;
+    const len = Math.max(line - start, Math.min(step, first.len));
+    this.#update(resizeNotes(selected, len - first.len));
+    habits.length = Math.max(60, len);
+    this.#tell(beatsLong(len, this.host.view.project.timeSig));
+  }
+  #louder(by: number): void {
+    this.#update(louder(this.selected, by));
+    this.#hear(this.selected);
+    this.#tell(howLoud(this.selected[0]!.vel));
+  }
+
+  /** What a tap does for a finger: right behind the chosen note one like it, or a first one at the playhead. */
+  write(): void {
+    const { region } = this;
+    const like = this.selected.at(-1);
+    const step = this.#step;
+    const inside = region.start + (clamp(this.#playhead - region.start, 0, region.len - 1) % region.contentLen);
+    const from = region.start + (like?.start ?? 0);
+    const line = like ? Math.max(snap(from + like.len, step), snapDown(from, step) + step) : snapDown(inside, step);
+    const start = Math.max(0, line - region.start);
+    if (start >= this.#once) return this.#tell('The block ends here');
+    const middle = this.rows.keyAt(this.#rowAt(RULER_H + this.#notesH / 2)) - region.transpose;
+    this.#write(start, clamp((like ?? this.#last?.note)?.key ?? middle, 0, 127), like?.len, like?.vel);
+    this.#reveal(this.selected[0]);
   }
 
   /** Returns whether the key meant something here. */
@@ -699,28 +838,38 @@ export class NoteEditor implements Painter, GestureHandlers {
       this.selectAll();
       return true;
     }
-    if (getSelection().notes.length === 0 || this.selected.length === 0) return false;
+    const sideways = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : null;
+    if (this.selected.length === 0) return sideways !== null && !event.shiftKey && this.#reach(sideways);
     switch (event.key) {
       case 'Delete':
       case 'Backspace':
         this.delete();
         return true;
       case 'Escape':
-        this.#choose([]);
+        this.#letGo();
         return true;
       case 'ArrowLeft':
-        this.nudge(-1);
-        return true;
       case 'ArrowRight':
-        this.nudge(1);
+        if (event.shiftKey) this.#stretch(sideways!);
+        else this.nudge(sideways!);
         return true;
       case 'ArrowUp':
       case 'ArrowDown': {
         const up = event.key === 'ArrowUp' ? 1 : -1;
-        if (this.rows.drums) this.#update(moveNotes(this.selected, 0, -up, this.region, this.rows));
-        else this.transpose(event.shiftKey ? up * 12 : up);
+        if (this.rows.drums) {
+          this.#update(moveNotes(this.selected, 0, -up, this.region, this.rows));
+          this.#hear(this.selected);
+          this.#reveal(this.selected[0]);
+        } else this.transpose(event.shiftKey ? up * 12 : up);
         return true;
       }
+      case '+':
+      case '=':
+        this.#louder(LOUDER);
+        return true;
+      case '-':
+        this.#louder(-LOUDER);
+        return true;
     }
     return false;
   }

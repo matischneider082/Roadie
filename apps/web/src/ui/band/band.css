@@ -118,7 +118,7 @@
   overflow-y: hidden;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  touch-action: pan-x;
+  touch-action: var(--fingers-x);
 }
 .band-member {
   --loud: 0;
@@ -135,7 +135,7 @@
   color: var(--quiet);
   font: var(--type-second);
   cursor: pointer;
-  touch-action: pan-x;
+  touch-action: var(--fingers-x);
   transition: background-color var(--fade);
 }
 .band-member:active {

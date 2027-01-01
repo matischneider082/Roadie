@@ -1,65 +1,66 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStudio, useView } from '../../core/react';
 import type { Patch, Track } from '../../core/model';
-import { Button, MenuButton, Popover, Row, useDraft, type IconName } from '../controls';
+import { Button, MenuButton, Row, type IconName, type RowProps } from '../controls';
+import { RoadiePick } from '../ai/Pick';
 import { askPage } from '../ai/state';
 import { askPanel } from '../store';
-import { isChanged } from './shelves';
+import { keepSound } from './chooseSound';
+import { lately } from './lately';
+import { MoveSounds } from './MoveSounds';
+import { Naming } from './Naming';
+import { isChanged, shownSounds } from './shelves';
 import { presetLink } from '../../core/presetShare';
 import { SoundTile } from './SoundTile';
+import { useListKeys } from './useListKeys';
 
-/** The sounds the player kept: play, rename, share, delete, and get more. */
-export function MySounds({ track, onChoose }: { track: Track; onChoose: (id: string) => void }) {
+/** What the player comes back to: the sounds they kept, to play, rename, share and delete, and those they played lately. */
+export function MySounds({ track, onChoose }: { track: Track; onChoose: ((id: string) => void) | null }) {
   const studio = useStudio();
   const mySounds = useView((view) => view.mySounds);
+  const list = useRef<HTMLDivElement>(null);
   /** The sound whose name is being typed. A new one starts like that. */
   const [naming, setNaming] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<{ sound: Patch; place: number } | null>(null);
+  const [restored, setRestored] = useState<string | null>(null);
+  const [isMoving, setMoving] = useState(false);
+  /** As they were when the shelf was opened. A sound that is tapped does not jump to the front. */
+  const [before] = useState(lately.get);
 
   const { patch } = track;
   const own = mySounds.find(({ id }) => id === patch.id);
   const isNew = !own;
   const hasNews = isNew || isChanged(patch, own);
+  const isEmpty = mySounds.length === 0 && !deleted;
+  const played = before.flatMap((id) => studio.catalog.patches.find((sound) => sound.id === id) ?? []);
+  const others = played.some(({ id }) => id !== patch.id) ? played : [];
+  const ids = [...mySounds, ...others].map(({ id }) => id);
+  const { stop, keys } = useListKeys(ids, patch.id);
+  const shown = ids.join('\n');
+  useEffect(() => shownSounds.set({ shelf: 'mine', sounds: shown.split('\n') }), [shown]);
+  useEffect(() => {
+    if (restored) list.current!.querySelector<HTMLElement>(`[data-id="${restored}"]`)?.focus();
+  }, [restored]);
+
   /** What gets a new place in the list gets a name of its own next. */
-  const save = (sound: Patch) => {
-    const before = new Set(mySounds.map(({ id }) => id));
-    studio.dispatch({ type: 'saveSound', patch: sound });
-    const added = studio.view.mySounds.find(({ id }) => !before.has(id));
-    if (added) setNaming(added.id);
-  };
+  const save = (sound: Patch) => setNaming(keepSound(studio, sound));
   const remove = (sound: Patch, place: number) => {
     studio.dispatch({ type: 'deleteSound', id: sound.id });
+    setRestored(null);
     setDeleted({ sound, place });
   };
   const putBack = (sound: Patch) => {
-    studio.dispatch({ type: 'saveSound', patch: sound });
+    setRestored(keepSound(studio, sound));
     setDeleted(null);
   };
 
-  if (mySounds.length === 0 && !deleted) {
-    return (
-      <div className="shelf-empty">
-        <p>
-          <b>No sounds of your own yet.</b> Move the sliders until a sound is yours, then keep it here.
-        </p>
-        <div>
-          <Button icon="keep" onClick={() => save(patch)}>
-            Keep this sound
-          </Button>
-          <Button icon="speech" onClick={() => { askPage.set('ask'); askPanel.set(true); }}>
-            Sound design
-          </Button>
-          <ImportButton />
-        </div>
-      </div>
-    );
-  }
   const tiles = mySounds.map((sound, place) => (
     <OwnTile
       key={sound.id}
       sound={sound}
       isCurrent={sound.id === patch.id}
       isNaming={sound.id === naming}
+      isStop={sound.id === stop}
       onChoose={onChoose}
       onName={(open) => setNaming(open ? sound.id : null)}
       onCopy={() => save({ ...(sound.id === patch.id ? patch : sound), id: '' })}
@@ -70,23 +71,50 @@ export function MySounds({ track, onChoose }: { track: Track; onChoose: (id: str
     tiles.splice(
       deleted.place,
       0,
-      <ActionTile key="deleted" icon="undo" onClick={() => putBack(deleted.sound)}>
+      // It stands where the focus was a moment ago.
+      <ActionTile key="deleted" icon="undo" autoFocus onClick={() => putBack(deleted.sound)}>
         Put back {deleted.sound.name}
       </ActionTile>,
     );
   }
   return (
-    <div className="sound-tiles own">
-      <ActionTile icon="keep" disabled={!hasNews} onClick={() => save(patch)}>
-        {isNew ? 'Keep this sound' : 'Save changes'}
-      </ActionTile>
-      {tiles}
-      <ImportButton asTile />
-      {mySounds.length > 0 && (
-        <ActionTile icon="share" onClick={() => studio.shareSounds()}>
-          Share all as a file
-        </ActionTile>
+    <div ref={list} className="mine" {...keys}>
+      {isEmpty ? (
+        <div className="shelf-empty">
+          <p>
+            <b>No sounds of your own yet.</b> Move the sliders until a sound is yours, then keep it here.
+          </p>
+          <div>
+            <Button icon="keep" edge="start" onClick={() => save(patch)}>
+              Keep this sound
+            </Button>
+            <Button picture={<RoadiePick size={34} />} onClick={() => { askPage.set('ask'); askPanel.set(true); }}>
+              Sound design
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="sound-tiles own" role="group" aria-label="My sounds">
+          <ActionTile icon="keep" disabled={!hasNews} onClick={() => save(patch)}>
+            {isNew ? 'Keep this sound' : 'Save changes'}
+          </ActionTile>
+          {tiles}
+        </div>
       )}
+      {others.length > 0 && (
+        <section aria-label="Played lately">
+          <h2>Played lately</h2>
+          <div className="sound-tiles">
+            {others.map((sound) => (
+              <SoundTile key={sound.id} sound={sound} isCurrent={sound.id === patch.id} tabIndex={sound.id === stop ? 0 : -1} onChoose={onChoose} />
+            ))}
+          </div>
+        </section>
+      )}
+      <Button className="move-sounds" icon="folder" edge="start" onClick={() => setMoving(true)}>
+        Back up or move sounds
+      </Button>
+      {isMoving && <MoveSounds onClose={() => setMoving(false)} />}
     </div>
   );
 }
@@ -95,14 +123,16 @@ interface OwnTileProps {
   sound: Patch;
   isCurrent: boolean;
   isNaming: boolean;
-  onChoose: (id: string) => void;
+  /** Whether the Tab key stops here; see `useListKeys`. */
+  isStop: boolean;
+  onChoose: ((id: string) => void) | null;
   onName: (open: boolean) => void;
   onCopy: () => void;
   onDelete: () => void;
 }
 
 /** Keep sharing limited to sounds on the player’s own device. */
-function OwnTile({ sound, isCurrent, isNaming, onChoose, onName, onCopy, onDelete }: OwnTileProps) {
+function OwnTile({ sound, isCurrent, isNaming, isStop, onChoose, onName, onCopy, onDelete }: OwnTileProps) {
   const studio = useStudio();
   const tile = useRef<HTMLDivElement>(null);
   const [shareNotice, setShareNotice] = useState('');
@@ -121,10 +151,11 @@ function OwnTile({ sound, isCurrent, isNaming, onChoose, onName, onCopy, onDelet
   }, [isNaming]);
   return (
     <div ref={tile} className="own-tile" data-current={isCurrent || undefined}>
-      <SoundTile sound={sound} isCurrent={isCurrent} onChoose={onChoose} />
+      <SoundTile sound={sound} isCurrent={isCurrent} tabIndex={isStop ? 0 : -1} onChoose={onChoose} />
       <MenuButton
         icon="more"
         label={`More for ${sound.name}`}
+        tabIndex={isStop ? 0 : -1}
         items={[
           { label: 'Rename', icon: 'pencil', onSelect: () => onName(true) },
           { label: 'Make a copy', icon: 'duplicate', onSelect: onCopy },
@@ -139,84 +170,7 @@ function OwnTile({ sound, isCurrent, isNaming, onChoose, onName, onCopy, onDelet
   );
 }
 
-function Naming({ sound, anchor, onClose }: { sound: Patch; anchor: RefObject<HTMLElement | null>; onClose: () => void }) {
-  const studio = useStudio();
-  const field = useRef<HTMLInputElement>(null);
-  const draft = useDraft(sound.name, (text) => {
-    const name = text.trim();
-    if (name && name !== sound.name) studio.dispatch({ type: 'renameSound', id: sound.id, name });
-  });
-  useEffect(() => {
-    // The popover takes the focus when it opens; this comes after.
-    const timer = setTimeout(() => field.current?.focus());
-    return () => clearTimeout(timer);
-  }, []);
-  return (
-    <Popover anchor={anchor} label="Name of the sound" className="naming" onClose={onClose}>
-      <label>
-        Name
-        <input
-          {...draft}
-          ref={field}
-          className="text-field"
-          maxLength={40}
-          spellCheck={false}
-          onKeyDown={(event) => {
-            draft.onKeyDown(event);
-            if (event.key === 'Enter') onClose();
-          }}
-        />
-      </label>
-      <Button variant="answer" onClick={onClose}>
-        Done
-      </Button>
-    </Popover>
-  );
-}
-
-interface ActionTileProps {
-  icon: IconName;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}
-
 /** Something to do rather than a sound to play, so it has a glyph. */
-function ActionTile({ icon, disabled, onClick, children }: ActionTileProps) {
-  return (
-    <Row icon={icon} disabled={disabled} onClick={onClick}>
-      {children}
-    </Row>
-  );
-}
-
-function ImportButton({ asTile }: { asTile?: boolean }) {
-  const studio = useStudio();
-  const picker = useRef<HTMLInputElement>(null);
-  const pick = () => picker.current?.click();
-  return (
-    <>
-      {asTile ? (
-        <ActionTile icon="folder" onClick={pick}>
-          Import sounds
-        </ActionTile>
-      ) : (
-        <Button icon="folder" onClick={pick}>
-          Import sounds
-        </Button>
-      )}
-      <input
-        ref={picker}
-        type="file"
-        hidden
-        accept=".json,application/json"
-        aria-label="Sound file"
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          if (file) void studio.importSounds(file);
-          event.currentTarget.value = '';
-        }}
-      />
-    </>
-  );
+function ActionTile({ children, ...rest }: RowProps & { icon: IconName; children: ReactNode }) {
+  return <Row {...rest}>{children}</Row>;
 }

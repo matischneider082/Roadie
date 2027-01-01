@@ -287,7 +287,7 @@ describe('a sound that several cards give', () => {
   it('is named on each of them, with the others', () => {
     const { catalog } = stage();
     const words = (id: string) => sharedSound(guitar(id), catalog.patches);
-    expect(words('splitCoilBass')).toBe('In Roadie this is the sound Molasses Bass. Harbor Offset Bass and Subway Active Five give the same one.');
+    expect(words('splitCoilBass')).toBe('In Roadie this is the sound Molasses Bass. Harbour Offset Bass and Subway Active Five give the same one.');
     expect(words('duskViola')).toBe('In Roadie this is the sound Silver Screen Strings. Amber Parlour Violin gives the same one.');
     expect(words('hearthCello')).toBe('In Roadie this is the sound Amber Cello.');
     // A guitar from the wall is a sound of its own.

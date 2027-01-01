@@ -13,10 +13,13 @@ export interface Lesson {
   title: string;
   tip: string;
   tones: { pitch: number; name: string; degree: string }[];
-  links: { label: string; why: string; target: Study }[];
+  /** `why` has room on the chord itself, and `about` says the same in a sentence. */
+  links: { label: string; why: string; about: string; target: Study }[];
   inversions: string[];
   shapes: { bass: number; frets: (number | null)[]; fingers: number[] }[];
   open: number[];
   preview: number[];
+  /** The same as one hand plays it on the keys. */
+  hand: number[];
   frets: number[];
 }

@@ -99,6 +99,23 @@ Every factory preset is pinned in [`crates/rh-dsp/presets/lock.json`](../../crat
 
 Whenever you add or edit a factory preset, re-run `cargo test -p rh-ai write_preset_lock -- --ignored` and commit the updated `lock.json` alongside your preset change.
 
+## What is measured on a sound
+
+In the showroom of the browser app, **For developers** stands at the foot of the card of an instrument or a profile. It shows these numbers and the `configHash`, and **Copy as JSON** copies the whole entry.
+
+| On the card | On a factory sound | On a note you recorded |
+|---|---|---|
+| **Note** | | `fundamentalHz`, `nearestNote` and `centsOff`: the pitch, and how far it is from the next note |
+| **Loudness** | `loudness`, in LUFS | `rmsDbfs` and `peakDbfs`: the average and the highest level, in dBFS |
+| **Brightness** | `brightnessHz`: the spectral centroid, in Hz | `centroidHz`: the same |
+| **Attack** | `attackMs`, in milliseconds | `attackMs`: from a tenth to nine tenths of the peak |
+| **Decay** | `decaySecs`, in seconds | `decayT60Secs`: how long it takes to fall by 60 dB |
+| **Low, middle, high** | | `lowDb`, `midDb` and `highDb`: the energy from 40 to 280 Hz, up to 1.6 kHz and up to 8 kHz |
+
+The numbers of a factory sound come from `lock.json`. Those of a recorded note come from `measureAudio` in [`apps/web/src/core/measureProfile.ts`](../../apps/web/src/core/measureProfile.ts). From them the page works out the five scores from 0 to 100, and suggests an amp, effects and a pickup. The recording is neither kept nor sent.
+
+A profile is saved as a `.rhprofile.json` file of up to 512 KB, with the schema `roadie-derivation/v1`. It holds the `Patch`, the measurements and a hash of each. Opening one checks the hashes and works the scores and the rig out again.
+
 ## Hear it without the app
 
 ```

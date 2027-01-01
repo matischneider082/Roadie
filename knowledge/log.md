@@ -1,5 +1,15 @@
 # Roadie Knowledge Bundle Log
 
+## 2027-01-01
+
+- Said in [Interface Rules and Workspace Layout](domains/interface-and-layout.md) that a take that has yet to begin keeps its track too, and how the page tells which sounds the arrows go round.
+- Added to [Interface Rules and Workspace Layout](domains/interface-and-layout.md) that whatever follows a finger lets go on `pointercancel`, what a slider that lies across leaves to the page, how somebody else's pedalboard is switched off, and where the order of the shelves stands.
+- Described the lists of keys in groups, the names of the gear, when a notice goes, what high contrast asks of a new layer, what a guest may look at, and when a microphone listens, in [Interface Rules and Workspace Layout](domains/interface-and-layout.md). The website build now also follows every link from the apps into the guide, see [Verification and CI Playbook](workflows/verification-and-ci.md).
+- Described where the browser says what is out of the ordinary with a sound, where a lesson and its words come from, the pedalboard in low windows and the search for sounds in [Interface Rules and Workspace Layout](domains/interface-and-layout.md). Both apps now ask for the place of Echo and Space once, for both units.
+- Divided long pages of the guide and arranged the pages for developers anew. Described what the website build now holds against the code, and that it marks what the published download lacks, in [Verification and CI Playbook](workflows/verification-and-ci.md) and [Privacy, Licensing, and Release Policy](workflows/privacy-and-release.md).
+- Added to [Interface Rules and Workspace Layout](domains/interface-and-layout.md) that names and colours on the pages of rules are compared with both apps, that a guest without Undo is asked before something is gone, who has the instrument while notes or a sound are open, and the sliders of the ruler.
+- Corrected what the published download holds in [Presets, Encyclopedia, and Derivations](domains/presets-and-derivations.md), the last step of adding a tool in [AI Sound Design and MCP Integration](architecture/ai-and-mcp.md), and the titles of two pages.
+
 ## 2026-12-31
 
 - Aligned the developer guide with the [MCP tools and card resources](architecture/ai-and-mcp.md) and clarified which [viewport checks](domains/interface-and-layout.md) the browser uses.

@@ -331,9 +331,10 @@
   }
 }
 
-/* Phones: the page chooser wraps, and so do rows. */
+/* Phones: what is chosen from wraps, and so do rows. */
 @media (max-width: 799px), (max-height: 559px) {
-  .chooser.guitar-pages {
+  .guitar-pages,
+  .guitar-page .chooser {
     flex-wrap: wrap;
   }
   .chooser.guitar-pages,

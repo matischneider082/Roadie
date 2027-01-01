@@ -7,6 +7,7 @@
 //! | [`gesture`] | fingers become taps, drags and pinches |
 //! | [`paint`] | regions, notes, ruler |
 //! | [`timeline`], [`heads`] | the two surfaces: what fingers do there, and how it looks |
+//! | [`handles`] | the playhead and the ends of the cycle for somebody without a pointer |
 //! | [`actions`], [`sheets`] | the bar for what is selected; adding and changing tracks |
 //! | [`sections`] | verse and chorus: the row of names above the timeline, and naming them |
 //! | [`editor`] | the notes of one region |
@@ -16,6 +17,7 @@
 mod actions;
 pub mod editor;
 pub mod gesture;
+mod handles;
 mod heads;
 pub mod heard;
 pub mod paint;
@@ -30,18 +32,23 @@ pub mod words;
 pub use heads::sound_of;
 
 use super::{
-    keys,
+    frame, keys,
     mix::level::Meters,
     state::{Selection, UiState},
+    widgets::focus_ring,
 };
 use crate::{studio::Studio, theme};
 use editor::Editor;
-use eframe::egui::{vec2, Context, Event, Id, Key, Modifiers, Rect, Sense, Ui};
+use eframe::egui::{
+    accesskit::Role, vec2, Context, Event, Id, Key, Modifiers, Rect, Sense, Ui, WidgetInfo,
+};
 use gesture::{Gestures, Glide};
 use pick::Way;
-use rh_model::{Action, Category, Chosen, Project, RegionId, SectionId, Tick, TransportState};
+use rh_model::{
+    Action, Category, Chosen, Project, RegionId, SectionId, Tick, TrackId, TransportState,
+};
 use scene::Scene;
-use sheets::Open;
+use sheets::{Drummer, Open, Sounds};
 use std::sync::{Arc, Mutex};
 use time::Axis;
 use timeline::{Hold, Slot};
@@ -62,8 +69,9 @@ pub fn show(ui: &mut Ui, studio: &mut Studio, state: &mut UiState) {
 /// at it from close by; `far` looks away from the playhead. `select` turns `Select` on, and `several` also selects the
 /// first regions of three tracks. The others are about sections, for a song that has some: `section` selects the second
 /// one, `copied` has also copied the first, `naming` and `renaming` open the panels.
-pub const PRETENDED: [&str; 17] = [
+pub const PRETENDED: [&str; 18] = [
     "track",
+    "added",
     "drummer",
     "menu",
     "rename",
@@ -124,6 +132,15 @@ struct Arrange {
     pasted: Option<f64>,
     /// Arrow keys are moving something; one undo step until they are released.
     nudging: bool,
+    steps: handles::Steps,
+    /// The track whose volume a key that is down is changing.
+    turned: Option<TrackId>,
+    /// The track that the guitar played in the last frame.
+    armed: Option<TrackId>,
+    /// The track that lent the guitar to the one whose notes are open or whose sound is being chosen, and that one.
+    lent: Option<Loan>,
+    /// The notes were closed with a key: the first deed of the row that comes back gets the focus.
+    back_to_row: bool,
     /// The region that Escape let go of, and where the playhead was. From there the arrow keys go on.
     left_off: Option<(RegionId, Tick)>,
     meters: Meters,
@@ -138,6 +155,7 @@ struct Arrange {
 /// What to bring into view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Sight {
+    Track(TrackId),
     Region(RegionId),
     Section(SectionId),
 }
@@ -174,6 +192,11 @@ impl Default for Arrange {
             typing: false,
             pasted: None,
             nudging: false,
+            steps: handles::Steps::default(),
+            turned: None,
+            armed: None,
+            lent: None,
+            back_to_row: false,
             left_off: None,
             meters: Meters::default(),
             editor: Editor::default(),
@@ -181,6 +204,22 @@ impl Default for Arrange {
             fitted: None,
             pretend: None,
         }
+    }
+}
+
+/// The guitar on its way from one track to another.
+#[derive(Clone, Copy)]
+struct Loan {
+    /// In another song the same numbers belong to other tracks.
+    song: u32,
+    from: TrackId,
+    to: TrackId,
+}
+
+impl Loan {
+    /// Not when somebody has chosen another track meanwhile.
+    fn goes_on(&self, studio: &Studio) -> bool {
+        self.song == studio.songs_opened() && studio.view().armed == Some(self.to)
     }
 }
 
@@ -195,6 +234,13 @@ pub(super) fn rolling(studio: &Studio) -> bool {
 pub(super) fn act(studio: &mut Studio, action: Action) {
     studio.dispatch(action);
     studio.dispatch(Action::EndGesture);
+}
+
+/// Words that are painted here. Screen readers find them, and say them whenever they change.
+pub(super) fn status(ui: &Ui, rect: Rect, tag: &str, words: &str) {
+    let response = ui.interact(rect, ui.unique_id().with(tag), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(Role::Status, true, words));
+    frame::aloud(ui, &response, false);
 }
 
 /// The region that appeared between `before` and now, for example a copy.
@@ -232,6 +278,12 @@ impl Arrange {
             let one = state.selected.only().map(Sight::Region);
             self.reveal = self.reveal.or(one);
         }
+        let armed = studio.view().armed;
+        let fingers = self.time.is_down() || self.heads.is_down();
+        if std::mem::replace(&mut self.armed, armed) != armed && !fingers {
+            // A key or a pedal may have led to one that is out of sight.
+            self.reveal = self.reveal.or(armed.map(Sight::Track));
+        }
         self.fit_new_song(studio, &scene);
         self.show_sight(studio, &scene);
         if let Some(row) = names {
@@ -243,7 +295,11 @@ impl Arrange {
             self.touch_heads(ui, studio, &scene);
             self.move_view(ui, studio, &scene);
             self.keys(ui, studio, state);
+            let ring = self.ruler_keys(ui, studio, &scene);
             self.paint_time(ui, studio, state, &scene);
+            if let Some(place) = ring {
+                focus_ring(ui, place);
+            }
             self.paint_heads(ui, studio, state, &scene, editing);
             if !editing {
                 self.action_bar(ui, studio, state, &scene);
@@ -260,12 +316,19 @@ impl Arrange {
                 let end = self.editor.show(ui, rect, studio, state, region);
                 if end {
                     self.close_editor(studio, state);
+                    self.back_to_row = ui.ctx().memory(|m| m.focused().is_some());
                 }
                 if let Some(anchor) = self.editor.wants_tidy.take() {
                     self.open_tidy(region, anchor);
                 }
             }
-            _ => self.editor.rest(studio),
+            _ => {
+                self.editor.rest(studio);
+                // Undo may have taken the block whose notes were open.
+                if state.open_region.is_none() && !matches!(self.open, Some(Open::Sounds(_))) {
+                    self.give_back(studio);
+                }
+            }
         }
         if let Some(what) = self.pretend.take() {
             self.pretended(studio, state, &scene, what);
@@ -288,8 +351,17 @@ impl Arrange {
         let several: Vec<_> = firsts.take(3).map(|r| r.id).collect();
         let sections: Vec<_> = sections::named(studio.view()).map(|s| s.id).collect();
         match what {
-            "track" => self.open = Some(Open::AddTrack(Category::Pads)),
-            "drummer" => self.open = Some(Open::AddDrummer { bars: 8 }),
+            "track" => self.open = Some(Open::Sounds(Sounds::for_new_track(studio))),
+            "added" => {
+                let mut sounds = Sounds::for_new_track(studio);
+                // Of the kind that the list opens with in the songs of the pictures.
+                let mut patches = studio.catalog().patches.iter();
+                let guitar = patches.find(|p| p.category == Category::Guitar);
+                let preset = guitar.unwrap_or(&track.patch).id.clone();
+                sounds.add(studio, preset);
+                self.open = Some(Open::Sounds(sounds));
+            }
+            "drummer" => self.open = Some(Open::Drummer(Drummer::new(studio))),
             "menu" => self.open = Some(Open::Menu { track: id, anchor }),
             "rename" => {
                 self.open = Some(Open::Rename {
@@ -360,9 +432,44 @@ impl Arrange {
         self.editor.rest(studio);
         state.open_region = None;
         state.selected_notes.clear();
+        self.give_back(studio);
     }
 
-    /// Show a region's notes. Its track gets the guitar, so that notes sound as they will.
+    /// Give the guitar to a track for as long as its notes are open or its sound is being chosen. Not while something is
+    /// recorded, or about to be: that goes wherever the guitar goes.
+    fn lend(&mut self, studio: &mut Studio, track: TrackId) {
+        if studio.is_recording() {
+            return;
+        }
+        // From one block to the next it is still on loan from the first track.
+        let armed = studio.view().armed;
+        let lent = self.lent.filter(|loan| loan.goes_on(studio));
+        let from = lent.map(|loan| loan.from).or(armed);
+        let from = from.filter(|from| *from != track);
+        let song = studio.songs_opened();
+        self.lent = from.map(|from| Loan {
+            song,
+            from,
+            to: track,
+        });
+        studio.dispatch(Action::ArmTrack { track });
+    }
+
+    fn give_back(&mut self, studio: &mut Studio) {
+        let lent = self.lent.take().filter(|loan| loan.goes_on(studio));
+        if let Some(track) = lent.map(|loan| loan.from) {
+            if studio.is_recording() {
+                return;
+            }
+            if scene::track_index(&studio.view().project, track).is_some() {
+                studio.dispatch(Action::ArmTrack { track });
+                // It need not come into sight for that.
+                self.armed = studio.view().armed;
+            }
+        }
+    }
+
+    /// Show a region's notes. Its track is played meanwhile, so that they sound as they will.
     fn open_editor(&mut self, studio: &mut Studio, state: &mut UiState, region: RegionId) {
         let project = &studio.view().project;
         let Some((track, _)) = scene::find(project, region) else {
@@ -378,29 +485,30 @@ impl Arrange {
         self.panel = None;
         self.editor.open(region);
         self.reveal = Some(Sight::Region(region));
-        studio.dispatch(Action::ArmTrack { track });
+        self.lend(studio, track);
     }
 
-    /// Scroll as little as possible so that a region or the bars of a section can be seen.
+    /// Scroll as little as possible so that a track, a region or the bars of a section can be seen.
     fn show_sight(&mut self, studio: &Studio, scene: &Scene) {
         let view = studio.view();
-        let (start, end) = match self.reveal.take() {
+        let (row, bars) = match self.reveal.take() {
             None => return,
-            Some(Sight::Section(id)) => match sections::find(view, id) {
-                Some(span) => (span.start, span.end),
+            Some(Sight::Track(id)) => (scene::track_index(&view.project, id), None),
+            Some(Sight::Section(id)) => {
+                let span = sections::find(view, id);
+                (None, span.map(|span| (span.start, span.end)))
+            }
+            Some(Sight::Region(id)) => match scene::find(&view.project, id) {
+                Some((row, r)) => (Some(row), Some((r.start, r.start + r.len))),
                 None => return,
             },
-            Some(Sight::Region(id)) => {
-                let Some((row, region)) = scene::find(&view.project, id) else {
-                    return;
-                };
-                let top = row as f32 * scene.row;
-                let seen = scene.heads.height();
-                let least = (top + scene.row - seen).clamp(0.0, top);
-                self.scroll = self.scroll.clamp(least, top);
-                (region.start, region.start + region.len)
-            }
         };
+        if let Some(row) = row {
+            let top = row as f32 * scene.row;
+            let least = (top + scene.row - scene.heads.height()).clamp(0.0, top);
+            self.scroll = self.scroll.clamp(least, top);
+        }
+        let Some((start, end)) = bars else { return };
         let width = scene.lanes.width();
         let (left, right) = (self.axis.x(start as f64), self.axis.x(end as f64));
         if right < 40.0 || left > width - 40.0 {
@@ -430,13 +538,7 @@ impl Arrange {
 
     fn fit(&mut self, project: &Project, scene: &Scene) {
         let bar = project.time_sig.bar_ticks();
-        let end = project
-            .tracks
-            .iter()
-            .flat_map(|t| &t.regions)
-            .map(|r| r.start + r.len)
-            .max()
-            .unwrap_or(0);
+        let end = scene::last_end(project);
         // Some air behind the song, and never so close that eight bars fill the screen.
         let shown = (end + end / 12).max(12 * bar);
         self.axis = Axis::fit(0, shown, scene.lanes.width());
@@ -558,11 +660,23 @@ impl Arrange {
                 return self.open_editor(studio, state, id);
             }
         }
-        let count = |k| pressed(Modifiers::NONE, k) as i64;
-        let across = count(Key::ArrowRight) - count(Key::ArrowLeft);
-        let down = count(Key::ArrowDown) - count(Key::ArrowUp);
+        let count = |m, k| pressed(m, k) as i64;
+        let way = |m, back, on| count(m, on) - count(m, back);
+        // With Alt first, as egui ignores an extra one.
+        let down = way(Modifiers::ALT, Key::ArrowUp, Key::ArrowDown);
+        let across = way(Modifiers::NONE, Key::ArrowLeft, Key::ArrowRight);
         if across != 0 || down != 0 {
             self.nudge(studio, state, across, down);
+        }
+        // Alone they lead to the next track, as everywhere. Left and Right then choose a block over there, and move
+        // none that nobody is looking at.
+        let offset = way(Modifiers::NONE, Key::ArrowUp, Key::ArrowDown) as i32;
+        if offset != 0 {
+            studio.dispatch(Action::ArmNeighbour { offset });
+            if studio.view().project.tracks.len() > 1 {
+                self.nudging = false;
+                return state.selected.clear();
+            }
         }
         let arrows = [
             Key::ArrowLeft,
@@ -630,7 +744,7 @@ impl Arrange {
                 }
             }
         }
-        if pressed(Modifiers::NONE, Key::M) {
+        if keys::single_keys(ui.ctx()) && pressed(Modifiers::NONE, Key::M) {
             self.name_section(studio, state, self.section_button);
         }
     }
@@ -669,16 +783,10 @@ impl Arrange {
             true => (group.row as i64 + down).clamp(0, last) as usize,
             false => group.row,
         };
-        // From between the lines to the next line, then line by line.
-        let start = group.start;
-        let line = time::floor(start as f64, step);
-        let start = match across {
-            0 => start,
-            n if n > 0 || line == start => line + n * step,
-            n => line + (n + 1) * step,
-        };
+        let start = time::beside(group.start, step, across);
         let to_track = project.tracks[row].id;
-        let action = pick::moved(ids.to_vec(), group.first, to_track, start.max(0));
+        let action = pick::moved(ids.to_vec(), group.first, to_track, start);
+        self.reveal = Some(Sight::Region(group.first));
         studio.dispatch(action);
         self.nudging = true;
     }

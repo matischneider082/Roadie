@@ -274,8 +274,6 @@ impl Shell {
 
     /// Why nobody would see the sliders move to the other side of Play now, if that is so.
     fn sliders_stay(&self, room: f32, studio: &Studio, state: &UiState) -> Option<&'static str> {
-        /// Beside a panel Play has less room than in any window, and the sounds are away. See its own `Layout`.
-        const NARROWEST: f32 = 1130.0;
         let elsewhere = state.view != View::Play || studio.tuner_is_open();
         if elsewhere || self.play_is_covered(studio, state) {
             None
@@ -283,7 +281,7 @@ impl Shell {
             Some("The sliders are away while the sounds are collapsed.")
         } else if self.board.get() && play::has_room_for_the_board(room) {
             Some("The sliders are away while the pedalboard is open.")
-        } else if room < NARROWEST {
+        } else if !play::has_room_for_the_sounds(room) {
             Some("Beside a panel the sliders take the whole width.")
         } else {
             None

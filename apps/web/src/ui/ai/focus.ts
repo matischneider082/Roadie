@@ -1,13 +1,16 @@
 /** Where the keys go while the panel is open. Without a place in it they fall to the studio, where R records. */
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { isKeyboardUser } from '../controls';
-import { askFocus } from '../frame/state';
+import { askFocus, isField } from '../frame/state';
 import { askPanel } from '../store';
 
 type Panel = RefObject<HTMLElement | null>;
 
 /** A phone or a tablet: a finger does it all, and there is no program beside the browser. */
 export const isTouchDevice = (): boolean => globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
+
+/** The panel is fetched, so it can come when somebody types elsewhere already. They go on there. */
+export const isTypingElsewhere = (): boolean => isField(document.activeElement) && !document.activeElement!.closest('.ask-panel');
 
 /** The field gets them, unless that would push the keyboard of a touchscreen over the page. */
 export function startTyping(): void {
@@ -19,10 +22,10 @@ export function arrowsScroll(event: KeyboardEvent): void {
   if (isKeyboardUser() && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) event.stopPropagation();
 }
 
-/** A page begins at its title, unless a field on it already has them. */
+/** A page begins at its title, unless a field already has them. */
 export function useFocusOnTitle(panel: Panel, page: string | null): void {
   useEffect(() => {
-    if (!page || document.activeElement?.matches('.ask-panel .text-field')) return;
+    if (!page || isField(document.activeElement)) return;
     const title = panel.current!.querySelector('h2')!;
     title.tabIndex = -1;
     title.focus({ preventScroll: true });

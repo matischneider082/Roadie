@@ -1,10 +1,26 @@
 /** Which sounds lie on which shelf of the Play view. Draws nothing. */
 import type { Catalog, Category, GrooveInfo, Patch } from '../../core/model';
+import { soundBeside } from '../../core/shelves';
 import type { InstrumentState } from '../../core/studio';
 import type { StationRole } from '../../core/types/StationRole';
+import { createStore } from '../store';
 
 /** The factory's kinds of sound, the player's own, and GTA VI's stations. */
 export type Shelf = Category | 'mine' | 'along';
+
+export { KINDS } from '../../core/shelves';
+
+export const SHELF_NAMES: Readonly<Record<Shelf, string>> = {
+  mine: 'My sounds',
+  keys: 'Keys',
+  organ: 'Organ',
+  guitar: 'Guitar',
+  bass: 'Bass',
+  pads: 'Pads',
+  leads: 'Leads',
+  drums: 'Drums',
+  along: 'Roadie Radio',
+};
 
 /** Everything there is to choose from. */
 export interface Stock {
@@ -19,12 +35,34 @@ export function shelfOf(sound: Patch, { mySounds }: Stock): Shelf {
 
 /**
  * The shelf to show once another sound plays. The arrows, a pedal or another track may have brought it.
- * The open shelf stays open if the sound is on it, so that trying out a station does not lead away from it.
+ * The open shelf stays open if the sound is on it, so that trying out a station, or what was played `lately`,
+ * does not lead away from it.
  */
-export function shelfAfter(open: Shelf, sound: Patch, stock: Stock): Shelf {
+export function shelfAfter(open: Shelf, sound: Patch, stock: Stock, lately: readonly string[] = []): Shelf {
   const isAlong = open === 'along' && stationRows(stock.catalog).some((row) => row.sounds.some(({ patch }) => patch.id === sound.id));
-  return isAlong ? open : shelfOf(sound, stock);
+  const isMine = open === 'mine' && lately.includes(sound.id);
+  return isAlong || isMine ? open : shelfOf(sound, stock);
 }
+
+/** Ids of the sounds on the open shelf, in the order shown. */
+export interface Shown {
+  shelf: Shelf;
+  sounds: readonly string[];
+}
+
+/** What the arrows beside the name go round while My sounds or a station is open. Null for the kinds, whose order is known. */
+export const shownSounds = createStore<Shown | null>(null);
+
+export const roundOf = (open: Shown | null): readonly string[] | null =>
+  open?.shelf === 'mine' || open?.shelf === 'along' ? open.sounds : null;
+
+/** Where the arrows beside the name lead: along the shelves, or round what the player kept or a station while that is open. */
+export const soundAfter = (
+  sound: Pick<Patch, 'id' | 'category'>,
+  step: 1 | -1,
+  open: Shown | null,
+  { catalog }: Pick<Stock, 'catalog'>,
+): string => soundBeside(sound, step, roundOf(open), catalog.patches);
 
 export interface StationRow {
   id: string;
@@ -58,6 +96,13 @@ export function partOf(stations: readonly StationRow[], station: string, sound: 
   const parts = (row: StationRow) => row.sounds.filter(({ patch }) => patch.id === sound);
   const chosen = stations.filter(({ id }) => id === station).flatMap(parts)[0] ?? stations.flatMap(parts)[0];
   return chosen ? `${chosen.role}: ${chosen.hint}` : null;
+}
+
+/** What a sound says about itself. One of the player's own still has the words of the sound it was made from, which fit only that. */
+export function aboutSound(sound: Patch, { catalog, mySounds }: Stock): string {
+  const isOwn = mySounds.some(({ id }) => id === sound.id);
+  const origin = isOwn ? catalog.patches.find(({ blurb }) => blurb === sound.blurb) : undefined;
+  return origin ? `Made from ${origin.name}.` : sound.blurb;
 }
 
 /** A difference no one could have made by hand. The core also keeps fewer digits than JavaScript. */
@@ -99,4 +144,23 @@ export function loadingShare(sound: Patch, states: ReadonlyMap<string, Instrumen
   if (!all.some((one) => one?.state === 'loading' || (isNext && !one))) return null;
   const shares = all.map((one) => (one === undefined ? 0 : one.state === 'loading' ? one.share : 1));
   return shares.reduce((sum, share) => sum + share, 0) / shares.length;
+}
+
+/** A recording that is not here: Roadie has none of it, the browser no room for it, or it broke off on the way. */
+export interface Absent {
+  id: string;
+  why: 'none' | 'noRoom' | 'brokeOff';
+}
+
+/**
+ * The recording that a sound has to do without, and first of all one that can be asked for again. Null while it is on its
+ * way, and as long as nobody has asked for it.
+ */
+export function absentIn(sound: Patch, states: ReadonlyMap<string, InstrumentState>): Absent | null {
+  const absent = recordingsIn(sound).flatMap((id): Absent[] => {
+    const one = states.get(id);
+    if (one?.state === 'missing') return [{ id, why: 'none' }];
+    return one?.state === 'failed' ? [{ id, why: 'isFinal' in one ? 'noRoom' : 'brokeOff' }] : [];
+  });
+  return absent.find(({ why }) => why === 'brokeOff') ?? absent[0] ?? null;
 }

@@ -5,16 +5,18 @@ import { isSilent } from '../../core/jam';
 import { useJam, useStudio, useView } from '../../core/react';
 import { CATEGORY_NAMES } from '../arrange/CategoryIcon';
 import { DrummerSheet, SoundSheet } from '../arrange/sheets';
-import { volumeText } from '../arrange/TrackHeaders';
 import { BandPlace } from '../band/BandPlace';
 import { Button, Fader, Icon, isKeyboardUser, Knob, Lamp, Meter, useReducedMotion } from '../controls';
 import { dbPosition, SCALE } from '../controls/level';
+import { ABOUT_TOO_LOUD, TOO_LOUD } from '../frame/meter';
 import { NeckStrip } from '../frame/NeckStrip';
+import { useTooLoud } from '../frame/useStatus';
 import { PlayerDot, usePlayerOn } from '../jam/PlayerDot';
+import { isLarger } from '../larger';
 import { meaning } from '../mobile/swipe';
 import { useIsPhone } from '../mobile/viewport';
 import { useUsual } from '../play/useUsual';
-import { onSolo, panText, settle, whySilent } from './values';
+import { onSolo, panNumber, panText, settle, volumeText, whySilent } from './values';
 import './mix.css';
 
 const SPACE = 3;
@@ -41,7 +43,7 @@ export function MixView() {
   useEffect(() => {
     const element = strips.current!;
     const wheel = (event: WheelEvent) => {
-      if (event.deltaX !== 0 || event.ctrlKey) return;
+      if (event.deltaX !== 0 || event.ctrlKey || isLarger()) return;
       element.scrollLeft += event.deltaY;
       event.preventDefault();
     };
@@ -254,6 +256,7 @@ function TrackStrip({ track, armed, silence }: TrackStripProps) {
             value={mix.pan}
             disabled={isFixed}
             format={panText}
+            short={panNumber}
             onChange={(pan) => setMix({ pan: settle(Math.round(pan * 100) / 100, { at: 0, within: 0.05, from: mix.pan, byKey: isKeyboardUser() }) })}
             onEnd={end}
           />
@@ -335,6 +338,7 @@ function MainStrip() {
   const volume = useView((view) => view.project.masterVolume);
   const tracks = useView((view) => view.project.tracks);
   const alone = onSolo(tracks);
+  const isTooLoud = useTooLoud();
   const hearAll = () => {
     for (const { id, mix } of tracks) if (mix.solo) studio.dispatch({ type: 'setMix', track: id, mix: { ...mix, solo: false } });
   };
@@ -343,7 +347,11 @@ function MainStrip() {
       <h3 className="strip-name">
         <span>
           <b>Main</b>
-          {alone === null && <small>{jam ? 'Only for you' : 'All tracks'}</small>}
+          {alone === null && (
+            <small data-loud={isTooLoud || undefined} title={isTooLoud ? ABOUT_TOO_LOUD : undefined}>
+              {isTooLoud ? TOO_LOUD : jam ? 'Only for you' : 'All tracks'}
+            </small>
+          )}
         </span>
       </h3>
       {/* The track on solo may be out of sight. Main never is. */}

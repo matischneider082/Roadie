@@ -1,20 +1,28 @@
-//! My sounds: what the player kept, with a button for more on each of them, and below them what can be done: keep the
-//! current sound, import some, share all.
+//! My sounds: the current sound to keep, what the player kept with a button for more on each of them, what was played
+//! lately, and last how sounds come in and go out.
 
 use super::{
-    tiles::{self, Grid, MARGIN},
+    tiles::{self, Grid, Met, MARGIN},
     Play,
 };
 use crate::{
     studio::Studio,
     theme::{self, size},
-    ui::widgets::{
-        icon_button, line, menu, popover, scrolling, square, text_field, Button, Choice, Icon,
-        Item, NAME_AIR, POPOVER_MARGIN,
+    ui::{
+        ai::parts::aloud,
+        widgets::{
+            balanced, icon_button, line, menu, popover, scrolling, square, text_field, Button,
+            Choice, Icon, Item, NAME_AIR, POPOVER_MARGIN,
+        },
     },
 };
-use eframe::egui::{pos2, vec2, Align2, Id, Key, Rect, Ui};
+use eframe::egui::{
+    accesskit::Role, pos2, vec2, Align, Align2, Id, Key, Rect, Response, Ui, UiBuilder,
+};
 use rh_model::{Action, Patch, Track};
+
+/// Above the sounds that were played lately.
+const HEADING: f32 = 34.0;
 
 /// What lies on top of the tiles. It belongs to the tile of the sound with this id.
 #[derive(Clone, Debug, PartialEq)]
@@ -38,116 +46,137 @@ enum Tile<'a> {
     PutBack(&'a Patch),
 }
 
-/// Something to do, in the row below the sounds.
+/// Something to do with sounds.
 struct Deed {
     icon: Icon,
     label: &'static str,
-    detail: String,
+    detail: &'static str,
     enabled: bool,
     wish: Wish,
 }
 
 /// What was tapped.
+#[derive(Clone)]
 enum Wish {
     Keep,
-    Choose(String),
     More(String),
-    PutBack,
+    PutBack(String),
     Import,
     ShareAll,
 }
 
 impl Play {
     pub(super) fn mine(&mut self, ui: &mut Ui, rect: Rect, studio: &mut Studio, track: &Track) {
-        // It may be here again, for example from a file.
-        let gone = self.deleted.take();
         let mine = &studio.view().my_sounds;
-        let gone = gone.filter(|(patch, _)| !mine.iter().any(|p| p.id == patch.id));
+        let is_own = |patch: &Patch| mine.iter().any(|p| p.id == patch.id);
+        // One of them may be here again, for example from a file.
+        self.deleted.retain(|(patch, _)| !is_own(patch));
         let mut all: Vec<Tile> = mine.iter().map(Tile::Sound).collect();
-        if let Some((patch, place)) = &gone {
+        // Each place is as the sound left it, so the one that went last comes back first.
+        for (patch, place) in self.deleted.iter().rev() {
             all.insert((*place).min(all.len()), Tile::PutBack(patch));
         }
-        let (save, about, news) = saving(mine, &track.patch);
-        let mut deeds = vec![
-            Deed {
-                icon: Icon::Save,
-                label: save,
-                detail: about,
-                enabled: news,
-                wish: Wish::Keep,
-            },
-            Deed {
-                icon: Icon::Folder,
-                label: "Import sounds",
-                detail: "From a file that somebody gave you".into(),
-                enabled: true,
-                wish: Wish::Import,
-            },
-        ];
+        let mut lately = self.played(studio);
+        lately.retain(|patch| !is_own(patch));
+        let (label, detail, news) = saving(mine, &track.patch);
+        let keep = Deed {
+            icon: Icon::Save,
+            label,
+            detail,
+            enabled: news,
+            wish: Wish::Keep,
+        };
+        let mut deeds = vec![Deed {
+            icon: Icon::Folder,
+            label: "Import sounds",
+            detail: "From a file you were given",
+            enabled: true,
+            wish: Wish::Import,
+        }];
         if mine.len() > 1 {
             deeds.push(Deed {
                 icon: Icon::Export,
-                label: "Share all",
-                detail: "To give away, or to keep safe".into(),
+                label: "Share all as a file",
+                detail: "To give away or keep safe",
                 enabled: true,
                 wish: Wish::ShareAll,
             });
         }
-        let (sounds, wish) = deed_row(ui, rect, deeds);
-        let (chosen, anchor) = self.own_tiles(ui, sounds, studio, track, &all);
-        if all.is_empty() {
-            let look = theme::measures(ui.ctx());
-            line(
-                ui.painter(),
-                pos2(sounds.left() + MARGIN, sounds.top() + size::TOUCH / 2.0),
-                Align2::LEFT_CENTER,
-                "Move the knobs until a sound is yours, then keep it here.",
-                &theme::text(look.about),
-                theme::QUIET,
-                sounds.width() - MARGIN,
-            );
+
+        let heading = if lately.is_empty() { 0.0 } else { HEADING };
+        let counts = [1 + all.len(), lately.len(), deeds.len()];
+        let grid = Grid::below_each_other(rect, &counts, heading + size::GAP);
+        let [own, played, last] = counts.map(|count| grid.of(count));
+        let to_played = own.height() + heading;
+        let to_last = to_played + played.height() + size::GAP;
+        let (mut met, mut wish, mut anchor) = (Met::default(), None, None);
+        scrolling(
+            ui,
+            rect,
+            "my sounds",
+            to_last + last.height(),
+            |ui, area| {
+                let from = |down: f32| area.with_min_y(area.top() + down);
+                let first = own.tile(area, 0);
+                wish = deed(ui, first, &keep);
+                if all.is_empty() {
+                    let beside = Rect::from_min_max(first.right_top(), area.right_bottom());
+                    nothing_yet(ui, beside.with_max_y(first.bottom()));
+                }
+                for (i, tile) in (1..).zip(&all) {
+                    let rect = own.tile(area, i);
+                    match tile {
+                        Tile::Sound(patch) => {
+                            let more = self.own_tile(ui, rect, studio, track, patch, &mut met);
+                            if more.clicked() {
+                                wish = Some(Wish::More(patch.id.clone()));
+                            }
+                            if self.open.as_ref().is_some_and(|o| o.id() == patch.id) {
+                                anchor = Some(more.rect);
+                            }
+                        }
+                        Tile::PutBack(patch) => {
+                            let salt = UiBuilder::new().id_salt(&patch.id).max_rect(rect);
+                            let place = ui.new_child(salt);
+                            let (icon, label) = (Icon::Undo, "Put it back");
+                            let tile =
+                                tiles::action_tile(&place, rect, icon, label, &patch.name, true);
+                            tiles::about(ui, &tile, &format!("{} was deleted", patch.name));
+                            if tile.clicked() {
+                                wish = Some(Wish::PutBack(patch.id.clone()));
+                            }
+                        }
+                    }
+                }
+                if !lately.is_empty() {
+                    let at = pos2(area.left() + MARGIN, area.top() + to_played - 14.0);
+                    let (words, font) = ("Played lately", theme::label(size::DENSE));
+                    let middle = Align2::LEFT_CENTER;
+                    let at = line(ui.painter(), at, middle, words, &font, theme::QUIET, 300.0);
+                    aloud(ui, at, "played lately", Role::Heading, words);
+                }
+                for (i, patch) in lately.iter().enumerate() {
+                    let (tile, on) = (played.tile(from(to_played), i), patch.id == track.patch.id);
+                    let loading = super::sounds::is_loading(studio, patch);
+                    met.with(patch, &tiles::sound_tile(ui, tile, patch, on, loading), on);
+                }
+                for (i, last_deed) in deeds.iter().enumerate() {
+                    let tapped = deed(ui, last.tile(from(to_last), i), last_deed);
+                    wish = tapped.or(wish.take());
+                }
+            },
+        );
+        self.looks = met.looks;
+        if let Some(id) = met.picked {
+            self.choose(studio, track, id);
         }
-        self.deleted = gone;
-        if let Some(wish) = wish.or(chosen) {
+        if let Some(wish) = wish {
             self.grant(studio, track, wish);
         }
         self.over_tiles(ui, studio, anchor);
     }
 
-    /// Draw the sounds. Returns what was tapped, and where the button is that something lies on.
-    fn own_tiles(
-        &self,
-        ui: &mut Ui,
-        area: Rect,
-        studio: &Studio,
-        track: &Track,
-        all: &[Tile],
-    ) -> (Option<Wish>, Option<Rect>) {
-        let grid = Grid::new(area, all.len());
-        let (mut wish, mut anchor) = (None, None);
-        scrolling(ui, area, "my sounds", grid.height(), |ui, area| {
-            for (i, tile) in all.iter().enumerate() {
-                let rect = grid.tile(area, i);
-                match tile {
-                    Tile::Sound(patch) => {
-                        let more = self.own_tile(ui, rect, studio, track, patch, &mut wish);
-                        if self.open.as_ref().is_some_and(|o| o.id() == patch.id) {
-                            anchor = Some(more);
-                        }
-                    }
-                    Tile::PutBack(patch) => {
-                        let about = format!("{} was deleted", patch.name);
-                        if tiles::action_tile(ui, rect, Icon::Undo, "Put it back", &about, true) {
-                            wish = Some(Wish::PutBack);
-                        }
-                    }
-                }
-            }
-        });
-        (wish, anchor)
-    }
-
-    /// One of the player's sounds with its button for more. Returns where that button is.
+    /// One of the player's sounds, and beside it its button for more, which is returned.
     fn own_tile(
         &self,
         ui: &Ui,
@@ -155,35 +184,34 @@ impl Play {
         studio: &Studio,
         track: &Track,
         patch: &Patch,
-        wish: &mut Option<Wish>,
-    ) -> Rect {
+        met: &mut Met,
+    ) -> Response {
         let on = patch.id == track.patch.id;
         if on && self.reveal {
             ui.scroll_to_rect(tile, None);
         }
         let loading = super::sounds::is_loading(studio, patch);
-        let response = tiles::sound_tile(ui, tile, patch, on, loading, 40.0);
-        if response.clicked() && !on {
-            *wish = Some(Wish::Choose(patch.id.clone()));
-        }
-        let middle = pos2(tile.right() - size::TOUCH / 2.0, tile.center().y);
-        let corner = square(middle, size::TOUCH);
+        let (name, more) = tile.split_left_right_at_x(tile.right() - size::TOUCH);
+        met.with(patch, &tiles::sound_tile(ui, name, patch, on, loading), on);
         let says = format!("More for {}", patch.name);
         let button = icon_button(Icon::More, &says).ink(theme::QUIET);
-        if button.at(ui, corner).clicked() {
-            *wish = Some(Wish::More(patch.id.clone()));
-        }
-        corner
+        button.at(ui, square(more.center(), size::TOUCH))
     }
 
     fn grant(&mut self, studio: &mut Studio, track: &Track, wish: Wish) {
         match wish {
             Wish::Keep => self.keep(studio, track.patch.clone()),
-            Wish::Choose(id) => self.choose(studio, track, id),
             Wish::More(id) => self.open = Some(Open::More { id }),
-            Wish::PutBack => {
-                if let Some((patch, _)) = self.deleted.take() {
-                    studio.dispatch(Action::SaveSound { patch });
+            Wish::PutBack(id) => {
+                let Some(at) = self.deleted.iter().position(|(patch, _)| patch.id == id) else {
+                    return;
+                };
+                let before = studio.view().my_sounds.len();
+                let patch = self.deleted[at].0.clone();
+                studio.dispatch(Action::SaveSound { patch });
+                // Where there is no room for it, it waits here until there is.
+                if studio.view().my_sounds.len() > before {
+                    self.deleted.remove(at);
                 }
             }
             Wish::Import => studio.import_sounds(),
@@ -192,7 +220,7 @@ impl Play {
     }
 
     /// Save a sound. One that is new here gets a name of its own next.
-    fn keep(&mut self, studio: &mut Studio, patch: Patch) {
+    pub(super) fn keep(&mut self, studio: &mut Studio, patch: Patch) {
         let ids = |studio: &Studio| -> Vec<String> {
             let mine = studio.view().my_sounds.iter();
             mine.map(|p| p.id.clone()).collect()
@@ -206,6 +234,17 @@ impl Play {
             text: patch.name.clone(),
         });
         self.reveal |= self.open.is_some();
+    }
+
+    /// The field for the name of a sound that was kept while its shelf is not in sight.
+    pub(super) fn name_the_kept(&mut self, ui: &Ui, studio: &mut Studio, anchor: Rect) {
+        let is_name = |open: &mut Open| matches!(open, Open::Name { .. });
+        let Some(Open::Name { id, text }) = self.open.take_if(is_name) else {
+            return;
+        };
+        if studio.view().my_sounds.iter().any(|p| p.id == id) {
+            self.open = name(ui, studio, id, anchor, text);
+        }
     }
 
     /// The menu of a sound, and the field for its name.
@@ -258,62 +297,50 @@ impl Play {
             Choice::Picked(2) => studio.share_sounds(&[id]),
             Choice::Picked(_) => {
                 studio.dispatch(Action::DeleteSound { id });
-                self.deleted = Some((patch, place));
+                self.deleted.push((patch, place));
             }
         }
         None
     }
 }
 
-/// What can be done here, beside each other at the foot of `rect`. Returns the part above that is left for the sounds,
-/// and what was tapped. Where all the explanations do not fit, there are none: half a sentence helps nobody.
-fn deed_row(ui: &Ui, rect: Rect, deeds: Vec<Deed>) -> (Rect, Option<Wish>) {
-    // The glyphs begin at the text edge, as the names above them do.
-    let left = rect.left() + MARGIN - NAME_AIR;
-    let room = rect.right() - left;
-    let wide = |about: bool| -> Vec<f32> {
-        let of = |d: &Deed| tiles::action_width(ui, d.label, if about { &d.detail } else { "" });
-        deeds.iter().map(of).collect()
+/// Something to do in the place of a sound. Half a sentence about it helps nobody, so without room there is none.
+fn deed(ui: &Ui, tile: Rect, deed: &Deed) -> Option<Wish> {
+    let fits = tiles::action_width(ui, deed.label, deed.detail) <= tile.width();
+    let seen = if fits { deed.detail } else { "" };
+    let response = tiles::action_tile(ui, tile, deed.icon, deed.label, seen, deed.enabled);
+    tiles::about(ui, &response, deed.detail);
+    response.clicked().then(|| deed.wish.clone())
+}
+
+/// What this is for, beside the deed that begins it.
+fn nothing_yet(ui: &Ui, rect: Rect) {
+    const WORDS: &str =
+        "No sounds of your own yet. Move the sliders until a sound is yours, then keep it here.";
+    let look = theme::measures(ui.ctx());
+    let left = rect.left() + NAME_AIR;
+    let room = rect.right() - left - 12.0;
+    let lay = |size: f32| {
+        let font = theme::text(size);
+        balanced(ui.painter(), WORDS, &font, theme::QUIET, room, Align::LEFT)
     };
-    let explained = wide(true);
-    let about = explained.iter().sum::<f32>() <= room;
-    let mut wide = if about { explained } else { wide(false) };
-    // What is left over keeps them apart.
-    let spare = room - wide.iter().sum::<f32>();
-    let gaps = (wide.len() - 1).max(1) as f32;
-    let apart = (spare / gaps).clamp(0.0, 40.0);
-    let high = if about { 54.0 } else { size::TOUCH };
-    let (above, row) = rect.split_top_bottom_at_y(rect.bottom() - high);
-    let mut x = left;
-    let mut wish = None;
-    for (deed, wide) in deeds.into_iter().zip(wide.drain(..)) {
-        let place = Rect::from_min_size(pos2(x, row.top()), vec2(wide, high));
-        x += wide + apart;
-        let detail = if about { deed.detail.as_str() } else { "" };
-        if tiles::action_tile(ui, place, deed.icon, deed.label, detail, deed.enabled) {
-            wish = Some(deed.wish);
-        }
-    }
-    (above, wish)
+    let sizes = [look.about, 17.0, size::BODY].map(lay);
+    let mut sizes = sizes.into_iter();
+    let text = sizes.find(|text| text.size().y <= rect.height());
+    let text = text.unwrap_or_else(|| lay(size::SMALL));
+    let at = pos2(left, rect.center().y - text.size().y / 2.0);
+    let place = Rect::from_min_size(at, text.size());
+    ui.painter().galley(at, text, theme::QUIET);
+    aloud(ui, place, "no sounds yet", Role::Label, WORDS);
 }
 
 /// What the first deed offers for the current sound: its label, an explanation, and whether there is
 /// anything to do.
-fn saving(mine: &[Patch], current: &Patch) -> (&'static str, String, bool) {
+fn saving(mine: &[Patch], current: &Patch) -> (&'static str, &'static str, bool) {
     match mine.iter().find(|p| p.id == current.id) {
-        None => (
-            "Keep this sound",
-            format!("{}, with the knobs as they are", current.name),
-            true,
-        ),
-        Some(saved) if saved == current => {
-            ("Saved", "Move a knob to change this sound".into(), false)
-        }
-        Some(_) => (
-            "Save changes",
-            format!("{} keeps the knobs as they are", current.name),
-            true,
-        ),
+        None => ("Keep this sound", "With the sliders as they are", true),
+        Some(saved) if saved == current => ("Saved", "Move a slider to change it", false),
+        Some(_) => ("Save changes", "With the sliders as they are", true),
     }
 }
 

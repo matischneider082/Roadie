@@ -359,8 +359,10 @@ describe.skipIf(!browserPath)('the menu of a phone', { timeout: 60_000 }, () => 
     expect(await here()).toBe('Sliders');
   });
 
-  it.each(['Untitled', 'Slow soul', 'Rehearsal'])('breaks no word of the name of the song on the smallest phone that lies on its side: %s', async (name) => {
-    await start([568, 320]);
+  // The smallest phone that lies on its side, and as narrow as a page gets at 400 per cent.
+  const SMALL: [number, number][] = [[568, 320], [320, 256]];
+  it.each(SMALL.flatMap((size) => ['Untitled', 'Slow soul', 'Rehearsal'].map((name): [string, ...typeof size] => [name, ...size])))('breaks no word of the name of the song: %s at %i × %i', async (name, ...size) => {
+    await start(size);
     await page.evaluate(`studio.dispatch({ type: 'setTempo', bpm: 128.3 })`);
     await page.evaluate(`studio.dispatch({ type: 'renameProject', name: ${JSON.stringify(name)} })`);
     await page.until(`document.querySelector('.mobile-song b').innerText === ${JSON.stringify(name)}`);

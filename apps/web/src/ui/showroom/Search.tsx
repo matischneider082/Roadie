@@ -1,12 +1,18 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Button, Field, IconButton } from '../controls';
-import { kindName, searchCatalog, type CatalogHit } from './catalog';
+import { boardName, kindName, searchCatalog, type CatalogHit } from './catalog';
 import { keyOf } from './models';
 
 interface SearchProps {
   /** The player's own profiles, which are searched too. */
   profiles: readonly CatalogHit[];
   onPick: (hit: CatalogHit) => void;
+}
+
+/** The kind, and the name that may be the one that was typed. */
+function whatItIs(hit: CatalogHit): string {
+  const onBoard = boardName(hit);
+  return kindName(hit) + (onBoard ? `. On the pedalboard: ${onBoard}` : '');
 }
 
 /** Everything in the room by name, kind or any word on its card. The cursor stays in the field, as in "Which song?". */
@@ -112,7 +118,7 @@ export function Search({ profiles, onPick }: SearchProps) {
           {isShown &&
             hits.map((hit, i) => (
               <div key={keyOf(hit)} id={`${id}-${i}`} role="option" aria-selected={i === marked} onClick={() => pick(hit)}>
-                <b>{hit.name}</b> <small>{kindName(hit)}</small>
+                <b>{hit.name}</b> <small>{whatItIs(hit)}</small>
               </div>
             ))}
         </div>

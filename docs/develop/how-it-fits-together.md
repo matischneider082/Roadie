@@ -60,6 +60,8 @@ The board has no state of its own. It shows the [`Patch`](../../crates/rh-model/
 | Echo | `shape.echo_kind` (`Tape`, `Analog`, `Digital`, `Reverse`), macro Echo (`macros[4]`) as Amount, and `shape.pre_echo` (`Pre` / `Post` routing before or after the amp head) |
 | Space | `shape.space_kind` (`Studio`, `Spring`, `Plate`, `Hall`, `Shimmer`), macro Space (`macros[3]`) as Reverb, and `shape.room` as Room |
 
+An amp is two stages. [`amp.rs`](../../crates/rh-dsp/src/fx/amp.rs) is the head. [`cab.rs`](../../crates/rh-dsp/src/fx/cab.rs) is the load of the loudspeaker on that head, the way its cone moves when it is driven, the reflections from the edges of the cabinet, and the microphone. `Direct` leaves the whole second stage out.
+
 Switching a unit off sets its flag in `bypass` (`leveler`, `dirt`, `amp`, `motion`, `echo`, `space`) and keeps its settings intact. A finger, a key, a learned MIDI pedal, a companion controller and a fret remote all dispatch the same `RemoteCommand`, from `Stomp1` to `Stomp6`.
 
 ## The tuner
@@ -80,7 +82,7 @@ Switching a unit off sets its flag in `bypass` (`leveler`, `dirt`, `amp`, `motio
 
 1. **Interfaces hold no musical logic.** They send `Action`s and draw `SessionView` and `EngineStatus`. If both apps need the same `if`, put it in `rh-session`.
 2. **The audio thread never waits.** `Engine::apply`, `midi` and `process` do not allocate, free, lock or panic.
-3. **`rh-model` is the contract.** After changing it, regenerate the TypeScript bindings: set `TS_RS_EXPORT_DIR` to `apps/web/src/core/types` and run `cargo test -p rh-model --features ts`.
+3. **`rh-model` is the contract.** After changing it, regenerate the TypeScript bindings with `cargo test -p rh-model --features ts`. `TS_RS_EXPORT_DIR` has to hold the full path of `apps/web/src/core/types`, as in the two commands of [Add an instrument](add-an-instrument.md).
 4. **A new sound is text.** It needs no Rust code, only its preset JSON and an updated derivation lockfile. A new instrument voice is one Rust file.
 
 ## Files people have
@@ -91,6 +93,8 @@ Switching a unit off sets its flag in `bypass` (`leveler`, `dirt`, `amp`, `motio
 | `.rhsound.json` | One or more sounds to share |
 | `.rhprofile.json` | A content-addressed `roadie-derivation/v1` sound profile with hashes and measured acoustic stats |
 | `.rhpack` | One recorded instrument |
+
+The browser app can also put one sound into a link, **Copy sound link**. The same text as in a `.rhsound.json` stands behind `#preset=` in the address, and browsers do not send that part to a server. Whoever opens the link is asked before the sound is imported. A link has at most 8192 characters, so a larger sound has to go as a file.
 
 Whatever is read from a file, a network connection or a language model is validated and clamped into range first. Songs and sound banks over 50 MB (and imported sound profiles over 512 KB) are rejected before parsing. User sounds that an older version cannot read are preserved rather than overwritten.
 

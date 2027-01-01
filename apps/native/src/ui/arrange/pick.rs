@@ -1,7 +1,7 @@
 //! Several regions at once, and which one an arrow key means. Plain calculations.
 
-use rh_model::{Action, Project, Region, RegionId, Tick, TrackId};
-use std::collections::HashSet;
+use rh_model::{Action, Category, Project, Region, RegionId, Tick, TrackId, PPQ};
+use std::{collections::HashSet, ops::Range};
 
 /// These regions and the rows they are in, from the top and as they stand on their tracks.
 pub fn found<'a>(project: &'a Project, ids: &[RegionId]) -> Vec<(usize, &'a Region)> {
@@ -56,6 +56,48 @@ pub fn moved(mut regions: Vec<RegionId>, lead: RegionId, to_track: TrackId, star
         to_track,
         start,
     }
+}
+
+/// An early first beat may come so long before its bar line, and what makes way for it is not lost.
+const EARLY: Tick = PPQ / 8;
+
+/// What the song would lose to regions that land here, each on a track and for some time. It goes on from the place
+/// and is said before it happens: `replaces Pad`, `replaces part of Pad`, `replaces parts of 3 blocks`.
+pub fn what_goes(
+    project: &Project,
+    landings: &[(usize, Range<Tick>)],
+    moving: &[RegionId],
+) -> Option<String> {
+    let mut hit = vec![];
+    for (row, track) in project.tracks.iter().enumerate() {
+        for region in track.regions.iter().filter(|r| !moving.contains(&r.id)) {
+            let here = landings.iter().filter(|(on, _)| *on == row);
+            let covered: Tick = here
+                .map(|(_, at)| at.end.min(region.start + region.len) - at.start.max(region.start))
+                .map(|shared| shared.max(0))
+                .sum();
+            if covered > EARLY {
+                hit.push((region, covered < region.len - EARLY));
+            }
+        }
+    }
+    let some_stays = hit.iter().any(|(_, part)| *part);
+    Some(match (&hit[..], some_stays) {
+        ([], _) => return None,
+        ([(only, _)], false) => format!("replaces {}", only.name),
+        ([(only, _)], true) => format!("replaces part of {}", only.name),
+        (all, false) => format!("replaces {}", super::words::blocks(all.len())),
+        (all, true) => format!("replaces parts of {}", super::words::blocks(all.len())),
+    })
+}
+
+/// The row of the track that takes a drummer's pattern: the one that is played, if it is for drums, or the first that
+/// is. Without one the song gets a new track.
+pub fn drums(project: &Project, armed: Option<TrackId>) -> Option<usize> {
+    let rows = project.tracks.iter().enumerate();
+    let mut rows = rows.filter(|(_, t)| t.patch.category == Category::Drums);
+    let played = rows.clone().find(|(_, t)| Some(t.id) == armed);
+    played.or_else(|| rows.next()).map(|(row, _)| row)
 }
 
 /// Where an arrow key points.
@@ -185,6 +227,45 @@ mod tests {
                 start: BAR
             }
         );
+    }
+
+    #[test]
+    fn what_would_go_is_named() {
+        let mut song = song();
+        for (track, name) in [(0, "Pad"), (2, "Bass")] {
+            (song.tracks[track].regions.iter_mut()).for_each(|r| r.name = name.into());
+        }
+        let goes = |landings: &[(usize, Range<Tick>)], moving: &[RegionId]| {
+            what_goes(&song, landings, moving).unwrap_or_default()
+        };
+        let bars = |from: Tick, to: Tick| from * BAR..to * BAR;
+        assert_eq!(goes(&[(0, bars(4, 8))], &[]), "", "between two of them");
+        assert_eq!(goes(&[(1, bars(0, 20))], &[]), "", "an empty track");
+        assert_eq!(goes(&[(0, bars(0, 4))], &[]), "replaces Pad");
+        assert_eq!(goes(&[(0, bars(3, 5))], &[]), "replaces part of Pad");
+        assert_eq!(goes(&[(0, bars(0, 12))], &[]), "replaces 2 blocks");
+        let both = [(0, bars(0, 4)), (2, bars(0, 3))];
+        assert_eq!(goes(&both, &[]), "replaces parts of 2 blocks");
+        assert_eq!(
+            goes(&both, &[1]),
+            "replaces part of Bass",
+            "itself is no loss"
+        );
+        let early = 4 * BAR - PPQ / 8..8 * BAR;
+        assert_eq!(goes(&[(0, early)], &[]), "", "the hair of an early beat");
+    }
+
+    #[test]
+    fn a_drummer_goes_to_the_drums_that_are_played() {
+        let mut song = song();
+        let armed = song.tracks.last().map(|t| t.id);
+        assert_eq!(drums(&song, armed), None, "a new track");
+        for row in [1, 2] {
+            song.tracks[row].patch.category = Category::Drums;
+        }
+        assert_eq!(drums(&song, armed), Some(2));
+        assert_eq!(drums(&song, Some(song.tracks[0].id)), Some(1), "the first");
+        assert_eq!(drums(&song, None), Some(1));
     }
 
     #[test]

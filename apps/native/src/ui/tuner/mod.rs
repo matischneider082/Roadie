@@ -12,12 +12,18 @@
 //! The strings lie where they lie in Play, and are the only scale there is. After a strum the marks of all six move at
 //! once, so that the whole guitar is seen at a glance, and the note is that of the string that needs it most.
 
+mod cable;
 mod dial;
+#[cfg(test)]
+mod page_tests;
 mod settings;
 mod strings;
 mod words;
 
+pub use cable::at_rest;
+
 use super::{
+    ai::parts,
     widgets::{balanced, line, line_width, Button, Icon},
     UiState,
 };
@@ -25,11 +31,8 @@ use crate::{
     studio::{GuitarLink, Studio},
     theme::{self, size, Measures},
 };
-use eframe::egui::{
-    accesskit::Role, pos2, vec2, Align, Align2, Context, Id, Pos2, Rect, Response, Sense, Ui,
-    WidgetInfo,
-};
-use rh_model::{TransportState, STRINGS};
+use eframe::egui::{accesskit::Role, pos2, vec2, Align, Align2, Context, Id, Pos2, Rect, Ui};
+use rh_model::{EngineStatus, GuitarMode, InputConfig, ModeSetting, TransportState, STRINGS};
 use rh_tuner::{Choice, Hint, Reading, Source, State};
 use words::{Offer, Words};
 
@@ -37,6 +40,10 @@ use words::{Offer, Words};
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ears {
     Guitar,
+    /// Something is connected over MIDI that may have strings or not. Its name.
+    Unsure(String),
+    /// It sends all of its notes on one channel, as keyboards do. Its name.
+    Stringless(String),
     NoGuitar,
     /// Another program holds the guitar.
     Busy(String),
@@ -65,11 +72,36 @@ impl Ears {
                 (None, None) => Self::Opening,
             };
         }
-        match studio.link() {
-            GuitarLink::Connected { .. } => Self::Guitar,
-            GuitarLink::Busy { message, .. } => Self::Busy(message.clone()),
-            GuitarLink::None => Self::NoGuitar,
+        Self::over_midi(studio.link(), &studio.view().input, studio.status())
+    }
+
+    /// What is connected, as far as its name or its notes tell.
+    fn over_midi(link: &GuitarLink, input: &InputConfig, status: &EngineStatus) -> Self {
+        let (name, is_jamstik) = match link {
+            GuitarLink::Connected { name, is_jamstik } => (name, *is_jamstik),
+            GuitarLink::Busy { message, .. } => return Self::Busy(message.clone()),
+            GuitarLink::None => return Self::NoGuitar,
+        };
+        // What the player has set counts at once. What Roadie finds out by itself takes a few notes.
+        let heard = match input.mode {
+            ModeSetting::Auto => status.mode_known.then_some(status.mode),
+            ModeSetting::Single => Some(GuitarMode::Single),
+            ModeSetting::Multi => Some(GuitarMode::Multi),
+            ModeSetting::Mpe => Some(GuitarMode::Mpe),
+        };
+        let named = is_jamstik || name.to_lowercase().contains("guitar") || input.fret_remote;
+        match heard {
+            _ if named => Self::Guitar,
+            Some(GuitarMode::Multi) => Self::Guitar,
+            Some(GuitarMode::Single) => Self::Stringless(name.clone()),
+            // Nothing tells an MPE keyboard from an MPE guitar.
+            Some(GuitarMode::Mpe) | None => Self::Unsure(name.clone()),
         }
+    }
+
+    /// Whether a string that is plucked now can be heard.
+    fn listens(&self) -> bool {
+        matches!(self, Self::Guitar | Self::Unsure(_) | Self::Microphone(_))
     }
 }
 
@@ -90,7 +122,7 @@ pub fn pretend(ctx: &Context, what: Pretend) {
 struct Memory {
     /// The frame it was used in.
     frame: u64,
-    settings: bool,
+    settings: Option<settings::Panel>,
     marks: [strings::Mark; STRINGS],
     figures: dial::Figures,
     said: Said,
@@ -185,6 +217,10 @@ pub fn show(ui: &mut Ui, studio: &mut Studio, _state: &mut UiState) {
     let pretend: Pretend = ctx
         .data(|d| d.get_temp(Id::unique("tuner pretends")))
         .unwrap_or_default();
+    if pretend.ears.is_none() {
+        cable::follow(&ctx, studio);
+    }
+    let by_cable = cable::is_heard(studio);
     let ears = pretend.ears.unwrap_or_else(|| Ears::of(studio));
     // Opened during this very frame: the first reading comes with the next one.
     let Some(reading) = pretend.reading.or_else(|| studio.tuner_reading().copied()) else {
@@ -208,7 +244,7 @@ pub fn show(ui: &mut Ui, studio: &mut Studio, _state: &mut UiState) {
     } else {
         memory.opening = None;
     }
-    let song = studio.status().state != TransportState::Stopped;
+    let song = studio.status().state != TransportState::Stopped && !by_cable;
     if song && matches!(ears, Ears::Microphone(_)) && words.detail.is_empty() {
         words.detail = words::QUIET_PLEASE.into();
     }
@@ -226,7 +262,11 @@ pub fn show(ui: &mut Ui, studio: &mut Studio, _state: &mut UiState) {
         accept(studio, offer);
     }
     let marks = &mut memory.marks;
-    let state = (awake, words.done);
+    let state = strings::Now {
+        listens: ears.listens(),
+        awake,
+        done: words.done,
+    };
     if let Some(string) = strings::show(ui, &scale, &reading, choice, state, marks) {
         let held = choice == Choice::String(string);
         studio.set_tuner_choice(if held {
@@ -235,14 +275,24 @@ pub fn show(ui: &mut Ui, studio: &mut Studio, _state: &mut UiState) {
             Choice::String(string)
         });
     }
-    caption(ui, layout.caption, layout.top.width(), choice);
+    if ears.listens() {
+        let silent = by_cable || !matches!(ears, Ears::Microphone(_));
+        let taken = if silent {
+            sound_is_off(ui, pos2(layout.top.right(), layout.caption.y)) + 24.0
+        } else {
+            0.0
+        };
+        caption(ui, layout.caption, layout.top.width() - taken, choice);
+    }
 
     let source = settings::button(ui, layout.top, studio, &ears, choice, reading.level);
     if source.clicked() {
-        memory.settings = true;
+        memory.settings = Some(settings::Panel::default());
     }
-    if memory.settings {
-        memory.settings = !settings::show(&ctx, source.rect, studio);
+    if let Some(panel) = &mut memory.settings {
+        if panel.show(&ctx, source.rect, studio) {
+            memory.settings = None;
+        }
     }
     if close(
         ui,
@@ -269,20 +319,20 @@ fn close(ui: &Ui, row: Rect, done: bool) -> bool {
     button.at(ui, place).clicked()
 }
 
-/// For screen readers: the note and what to do, without the numbers that never rest.
+/// For screen readers: the note and what to do, without the numbers that never rest, and what there is to know about it.
 fn tell(ui: &Ui, rect: Rect, reading: &Reading, words: &Words) {
-    let response: Response = ui.interact(rect, ui.unique_id().with("says"), Sense::hover());
-    response.widget_info(|| {
-        let says = if words.note {
-            format!("{}: {}", reading.note, words.line)
-        } else {
-            words.line.clone()
-        };
-        WidgetInfo::labeled(Role::Status, true, says)
-    });
+    let says = if words.note {
+        format!("{}: {}", reading.note, words.line)
+    } else {
+        words.line.clone()
+    };
+    let (line, detail) = rect.split_top_bottom_at_fraction(0.5);
+    parts::aloud(ui, line, "line", Role::Status, &says);
+    parts::aloud(ui, detail, "detail", Role::Status, &words.detail);
 }
 
-/// A line that stands alone, with an explanation and the buttons that help. Returns the one tapped.
+/// A line that stands alone, with an explanation and the buttons that help, the one that helps most at the right.
+/// Returns the one tapped.
 fn page(ui: &Ui, rect: Rect, words: &Words) -> Option<Offer> {
     let painter = ui.painter();
     let look = theme::measures(ui.ctx());
@@ -341,10 +391,9 @@ fn page(ui: &Ui, rect: Rect, words: &Words) -> Option<Offer> {
     let buttons: Vec<Button> = words
         .offers
         .iter()
-        .enumerate()
-        .map(|(i, offer)| {
+        .map(|offer| {
             let button = Button::new(offer.label());
-            if i == 0 {
+            if words.offers.last() == Some(offer) {
                 button.answer()
             } else {
                 button.second()
@@ -368,11 +417,21 @@ fn page(ui: &Ui, rect: Rect, words: &Words) -> Option<Offer> {
 
 fn accept(studio: &mut Studio, offer: Offer) {
     match offer {
-        Offer::UseMicrophone => studio.set_tuner_source(Source::Microphone),
+        Offer::UseInput => studio.set_tuner_source(Source::Microphone),
         Offer::UseGuitar => studio.set_tuner_source(Source::Guitar),
         Offer::Permission => studio.open_microphone_settings(),
         Offer::TryAgain => studio.retry_microphone(),
     }
+}
+
+/// For whoever plays through Roadie. A pedal opens the tuner too, and who then hears nothing looks for the fault in the
+/// cable. Returns how wide it is.
+fn sound_is_off(ui: &Ui, at: Pos2) -> f32 {
+    const WORDS: &str = "Your sound is off while you tune";
+    let (from, font) = (Align2::RIGHT_CENTER, theme::text(size::SMALL));
+    let place = line(ui.painter(), at, from, WORDS, &font, theme::QUIET, 400.0);
+    parts::aloud(ui, place, "sound is off", Role::Label, WORDS);
+    place.width()
 }
 
 fn caption(ui: &Ui, at: Pos2, room: f32, choice: Choice) {

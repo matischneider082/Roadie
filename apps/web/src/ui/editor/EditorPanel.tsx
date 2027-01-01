@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react';
 import { useStudio } from '../../core/react';
 import { Action, barsOf, TidyPanel } from '../arrange/ActionBar';
+import { useKeptFocus } from '../arrange/ArrangeBar';
 import { useCanvas } from '../arrange/canvas';
 import type { Place } from '../arrange/commands';
 import { LINE_H, TOP_H } from '../arrange/drawTimeline';
 import type { Gestures } from '../arrange/gestures';
 import { usePointers, wheelZoom, type SurfaceHandlers } from '../arrange/pointers';
+import { askToDeleteNotes } from '../arrange/question';
 import type { Side } from '../arrange/timeScroll';
-import { Button, Chooser, MenuButton } from '../controls';
+import { useInstrument } from '../arrange/useInstrument';
+import { Button, Chooser, IconButton, isKeyboardUser, MenuButton } from '../controls';
+import { singleKeys, typing } from '../frame/state';
+import { useIsPhone } from '../mobile/viewport';
 import { setSelection, useSelection } from '../selection';
 import './editor.css';
 import { NoteEditor, type Tool } from './noteEditor';
@@ -30,26 +35,30 @@ const TOOLS = [
 
 /** Share of the view the editor takes once somebody has chosen it; kept while the app runs. */
 let lastShare: number | null = null;
-/** With room for keys, loudness and the deeds at the foot. */
-const MIN_PX = 324;
+/** With room for keys, for all that stands left of them, and for the deeds at the foot. */
+const MIN_PX = 340;
+const ZOOM = 1.5;
 /** Two tracks. */
 const MIN_TIMELINE_PX = TOP_H + 2 * LINE_H;
 /** By itself it leaves the tracks their lines, as long as this much remains for the notes. */
 const USUAL_PX = 404;
-/** The most tracks that are in sight beside notes. */
-const SEEN_TRACKS = 4;
+/** The most tracks that are in sight beside notes, and on a phone. */
+const SEEN_TRACKS = [4, 2] as const;
 
 interface Props {
   place: Place;
   /** How many the song has. */
   tracks: number;
+  /** The tracks are out of sight behind it. */
+  coversTracks: boolean;
   /** Receives what this editor does with a key press. */
   keys: RefObject<((event: KeyboardEvent) => boolean) | null>;
 }
 
 /** The notes of one region. Give it a `key` per region. */
-export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
+export function EditorPanel({ place: { track, region }, tracks, coversTracks, keys }: Props) {
   const studio = useStudio();
+  const isPhone = useIsPhone();
   const [, redraw] = useState(0);
   const [share, setShare] = useState(lastShare);
   const [full, setFull] = useState(false);
@@ -64,7 +73,11 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
   const surface = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const line = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLDivElement>(null);
   const gestures = useRef<Gestures>(null);
+  useKeptFocus(foot);
+  // The button that opened it is gone, and here the keys go on.
+  useEffect(() => surface.current!.focus({ preventScroll: true }), []);
 
   const { editor, sounder } = useMemo(() => {
     const sounder = new Sounder(studio, () => editor.invalidate());
@@ -75,6 +88,7 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
         },
         dispatch: (action) => studio.dispatch(action),
         seek: (tick) => studio.dispatch({ type: 'seek', tick }),
+        losing: (count, go) => askToDeleteNotes(studio, count, go),
       },
       sounder,
       region,
@@ -95,11 +109,10 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
   }, [studio]);
   editor.sync();
 
+  // Before the instrument goes back to its own track.
+  useEffect(() => () => sounder.silence(), [sounder]);
   // What is tapped here should sound like the track it belongs to.
-  useEffect(() => {
-    if (!studio.view.recording) studio.dispatch({ type: 'armTrack', track: track.id });
-    return () => sounder.silence();
-  }, [studio, sounder, track.id]);
+  useInstrument(track.id);
 
   const handlers = useMemo<SurfaceHandlers>(
     () => ({
@@ -114,7 +127,10 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
       pinchEnd: () => editor.pinchEnd(),
       panStart: (at) => editor.panStart(at),
       wheel: (at, dx, dy, zoom) => (zoom ? editor.zoomBy(wheelZoom(dy), at.x) : editor.scrollBy(dx, dy)),
-      hover: (at) => surface.current && (surface.current.style.cursor = at ? editor.cursorAt(at) : ''),
+      hover: (at) => {
+        editor.hover(at);
+        if (surface.current) surface.current.style.cursor = at ? editor.cursorAt(at) : '';
+      },
     }),
     [editor],
   );
@@ -125,6 +141,14 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
     keys.current = (event) => {
       if (event.key === 'Escape' && gestures.current?.dragging) {
         gestures.current.reset();
+        return true;
+      }
+      const isHere = document.activeElement === surface.current;
+      const isPlain = !event.ctrlKey && !event.metaKey;
+      // A sign alone counts only where the keys are, for whoever has switched such keys off or plays notes with them.
+      if (isPlain && event.key.length === 1 && !isHere && (singleKeys.get() === 'off' || typing.get())) return false;
+      if (event.key === 'Enter' && isPlain && isHere && isKeyboardUser()) {
+        if (!event.repeat) editor.write();
         return true;
       }
       return editor.key(event);
@@ -154,6 +178,7 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
       grab.current = { y: event.clientY, height: panel.current!.clientHeight };
     },
     onPointerMove: (event: PointerEvent) => grab.current && resize(event),
+    onPointerCancel: () => (grab.current = null),
     onLostPointerCapture: () => (grab.current = null),
   };
 
@@ -162,13 +187,18 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
     studio.dispatch({ type: 'endGesture' });
   };
   const none = count === 0;
+  const words = editor.words;
+  const zoom = (factor: number) => editor.zoomBy(factor, editor.width / 2);
   const grid = GRIDS.find(([ticks]) => ticks === editor.grid)?.[1];
-  const timelineH = TOP_H + Math.min(SEEN_TRACKS, tracks) * LINE_H + 6;
+  const timelineH = TOP_H + Math.min(SEEN_TRACKS[isPhone ? 1 : 0], tracks) * LINE_H + 6;
+  // All of the view, as soon as there would be less left than the ruler of the tracks.
+  const orAll = `100% - max(0px, (100% - ${USUAL_PX + TOP_H}px) * 999)`;
+  // Never more than there is, or its foot would lie below the window of a low phone.
   const height = full
     ? '100%'
     : share === null
-      ? `clamp(${MIN_PX}px, calc(100% - ${timelineH}px), 100%)`
-      : `clamp(${MIN_PX}px, ${share * 100}%, calc(100% - ${MIN_TIMELINE_PX}px))`;
+      ? `min(100%, max(${MIN_PX}px, 100% - ${timelineH}px, ${orAll}))`
+      : `min(100%, max(${MIN_PX}px, min(${share * 100}%, 100% - ${MIN_TIMELINE_PX}px)))`;
   return (
     <section
       ref={panel}
@@ -178,10 +208,10 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
     >
       <div className="editor-main">
         <div className="editor-side">
-          <p className="editor-title" {...handle}>
-            <b>{region.name}</b>
-            <small>{none ? barsOf([region], studio.view.project.timeSig) : `${count} note${count === 1 ? '' : 's'} selected`}</small>
-          </p>
+          <div className="editor-title" {...handle}>
+            <h2>{region.name}</h2>
+            <small>{words || barsOf([region], studio.view.project.timeSig)}</small>
+          </div>
           <Chooser<Tool> label="Tool" options={TOOLS} value={editor.tool} onChange={(tool) => (editor.tool = tool)} />
           <MenuButton
             label="Grid"
@@ -195,6 +225,13 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
           >
             Grid {grid}
           </MenuButton>
+          {/* On a phone two fingers do this, as in the timeline. */}
+          {!isPhone && (
+            <div className="editor-zoom">
+              <IconButton icon="minus" label="Zoom out" onClick={() => zoom(1 / ZOOM)} />
+              <IconButton icon="plus" label="Zoom in" onClick={() => zoom(ZOOM)} />
+            </div>
+          )}
           <Button
             className="editor-loudness"
             variant="switch"
@@ -204,33 +241,45 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
             Loudness
           </Button>
         </div>
-      <div className="editor-notes" ref={surface} role="application" aria-label="Notes">
-        <canvas ref={canvas} />
-        <div className="playhead" ref={line} />
-        {region.notes.length === 0 && <p className="editor-empty">Tap here to add a note.</p>}
-        {lost && (
-          <Button
-            className={`find-playhead ${lost}`}
-            icon={lost === 'left' ? 'left' : 'right'}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => editor.catchPlayhead()}
-          >
-            Go to playhead
-          </Button>
-        )}
+        <div
+          className="editor-notes"
+          ref={surface}
+          role="application"
+          aria-label="Notes"
+          aria-description={`Left and Right choose a note, and then the arrows move it. ${drums ? '' : 'With Shift, Left and Right change its length. '}Plus and minus change its loudness. Enter writes a note.`}
+          tabIndex={0}
+        >
+          <canvas ref={canvas} />
+          <div className="playhead" ref={line} />
+          {region.notes.length === 0 && <p className="editor-empty">Tap here to add a note.</p>}
+          {lost && (
+            <Button
+              className={`find-playhead ${lost}`}
+              icon={lost === 'left' ? 'left' : 'right'}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={() => editor.catchPlayhead()}
+            >
+              Go to playhead
+            </Button>
+          )}
         </div>
         <span className="editor-handle" {...handle} aria-hidden="true" />
       </div>
-      <div className="arrange-bar">
+      <p className="arrange-said" role="status">
+        {words || 'No note selected'}
+      </p>
+      <div className="arrange-bar" ref={foot}>
         <div className="editor-shown">
           {!tidying && (
             <Button variant="answer" aria-label="Done, close the notes" onClick={() => setSelection({ editor: null, notes: [] })}>
               Done
             </Button>
           )}
-          <Button icon={full ? 'down' : 'up'} edge={tidying ? 'start' : undefined} onClick={() => setFull(!full)}>
-            {full ? 'Show tracks' : 'Full height'}
-          </Button>
+          {(full || !coversTracks) && (
+            <Button icon={full ? 'down' : 'up'} edge={tidying ? 'start' : undefined} onClick={() => setFull(!full)}>
+              {full ? 'Show tracks' : 'Full height'}
+            </Button>
+          )}
         </div>
         {tidying ? (
           <TidyPanel key={region.id} trackId={track.id} region={region} onDone={() => setTidying(false)} />
@@ -249,10 +298,10 @@ export function EditorPanel({ place: { track, region }, tracks, keys }: Props) {
                 </Action>
               </>
             )}
-            <Action icon="clock" opens on={region.quantize.grid > 0} onClick={() => setTidying(true)}>
+            <Action cell="more" icon="clock" opens on={region.quantize.grid > 0} onClick={() => setTidying(true)}>
               Tidy timing
             </Action>
-            <Action icon="trash" className="danger" dim={none} onClick={() => editor.delete()}>
+            <Action cell="delete" icon="trash" className="danger" dim={none} onClick={() => editor.delete()}>
               Delete
             </Action>
           </div>

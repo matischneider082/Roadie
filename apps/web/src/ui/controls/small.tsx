@@ -62,14 +62,20 @@ export function Stepper({ label, value, onChange, min, max, step = 1, format = S
 const REPEAT_AFTER_MS = 400;
 const REPEAT_EVERY_MS = 90;
 
-/** Props for a button that acts when pressed and, while held, again and again. */
+/**
+ * Props for a button that acts when pressed and, while held, again and again. A finger may have come to move the page:
+ * nothing happens until it is lifted or has stayed for a moment.
+ */
 export function useRepeat(action: () => void) {
   const latest = useRef(action);
   latest.current = action;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The press has acted already, so the click at its end adds nothing. */
+  const acted = useRef(false);
   const stop = () => clearTimeout(timer.current);
   useEffect(() => stop, []);
   const run = (wait: number) => {
+    acted.current = true;
     latest.current();
     timer.current = setTimeout(() => run(REPEAT_EVERY_MS), wait);
   };
@@ -77,14 +83,17 @@ export function useRepeat(action: () => void) {
     onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
       if (event.button !== 0) return;
       stop();
-      run(REPEAT_AFTER_MS);
+      acted.current = false;
+      if (event.pointerType === 'touch') timer.current = setTimeout(() => run(REPEAT_EVERY_MS), REPEAT_AFTER_MS);
+      else run(REPEAT_AFTER_MS);
     },
     onPointerUp: stop,
     onPointerLeave: stop,
     onPointerCancel: stop,
-    // Keyboard and screen readers click without a pointer.
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
-      if (event.detail === 0) latest.current();
+      // Keyboard and screen readers click without a pointer.
+      if (!acted.current || event.detail === 0) latest.current();
+      acted.current = false;
     },
   };
 }

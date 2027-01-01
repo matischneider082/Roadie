@@ -4,7 +4,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { PretendHost } from '../jam-host';
-import { browserPath, Look, type Page } from './browser';
+import { browserPath, Look, quoted, type Page } from './browser';
 
 describe.skipIf(!browserPath)('the keys of somebody who works without a pointer', { timeout: 60_000 }, () => {
   let look: Look;
@@ -53,6 +53,8 @@ describe.skipIf(!browserPath)('the keys of somebody who works without a pointer'
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
     await page.rest();
   };
+  /** The names above the parts of the help. */
+  const places = () => page.evaluate<string[]>('[...document.querySelectorAll(".sheet h3")].map((e) => e.innerText)');
   /** The help, as it reads: which of its two pages is open, and what stands at the left. */
   const help = () => page.evaluate<{ page: string; words: string[] } | null>(`(() => {
     const sheet = document.querySelector('.sheet');
@@ -212,15 +214,28 @@ describe.skipIf(!browserPath)('the keys of somebody who works without a pointer'
     }
   });
 
+  it('begins with the keys of the page that is open', async () => {
+    await start();
+    await showView('arrange');
+    await page.key('?');
+    await page.press('Keyboard shortcuts');
+    expect(await places()).toEqual(['Arrange', 'Notes of a block', 'On every page', 'Create', 'Mix']);
+    expect((await help())?.words[0]).toBe('Left, Right');
+  });
+
   it('leaves letters and digits alone once they are switched off, also after a reload', async () => {
     await start();
     const before = [await cycle(), await click()];
     await page.key('?');
     await page.tap('.sheet [role=switch]');
     expect((await help())?.words).toEqual([
-      'Space', 'Enter', 'Ctrl + Z', 'Ctrl + Shift + Z', 'Up, Down', 'Ctrl + S', 'Left, Right', 'Shift + arrows', 'Ctrl + A',
-      'Ctrl + C, Ctrl + X', 'Ctrl + V', 'Ctrl + D', 'Delete', 'Enter', 'Escape',
+      'Space', 'Enter', 'Ctrl + Z', 'Ctrl + Shift + Z', 'Up, Down', 'Ctrl + S',
+      // Create, Arrange and the notes. Nothing is left of Mix.
+      'Ctrl + Enter',
+      'Left, Right', 'Alt + Up, Down', 'Shift + arrows', 'Ctrl + A', 'Ctrl + C, Ctrl + X', 'Ctrl + V', 'Ctrl + D', 'Delete', 'Enter', 'Escape', 'Tab',
+      'Left, Right', 'Up, Down', 'Shift + Up, Down', 'Shift + Left, Right', 'Enter', 'Ctrl + A', 'Delete', 'Escape',
     ]);
+    expect(await places()).toEqual(['On every page', 'Create', 'Arrange', 'Notes of a block']);
     await page.key('Escape');
     expect(await page.evaluate('document.querySelector(".roadie-button").title')).toBe('Ask how something works, or say what to do');
     const tryAll = async () => {
@@ -232,6 +247,7 @@ describe.skipIf(!browserPath)('the keys of somebody who works without a pointer'
       expect(await page.has('.sheet, .side-panel')).toBe(false);
       // In Arrange the letter M names a new section.
       await showView('arrange');
+      await page.until('document.querySelector(".lanes")');
       await page.key('m');
       expect(await page.has('.section-panel')).toBe(false);
       expect(await page.evaluate('document.querySelector(".lanes").ariaDescription')).toBe('Left and Right select a block. Enter opens its notes.');
@@ -273,6 +289,34 @@ describe.skipIf(!browserPath)('the keys of somebody who works without a pointer'
     await letters('on');
     await page.key('1');
     expect(await pedals()).not.toBe(after);
+  });
+
+  it('leaves the footswitches alone while letters play notes, and shows no digit beside them', async () => {
+    await start();
+    await page.evaluate(`import('/src/ui/board/pedals.ts').then(({ playShows }) => playShows.set('board'))`);
+    await page.until('document.querySelector(".board")');
+    const pedals = () => page.evaluate<string>('JSON.stringify(studio.view.project.tracks.map(({ patch }) => patch))');
+    const digits = () => page.evaluate<string[]>(`[...document.querySelectorAll('.board .footswitch')].map((one) => one.innerText.trim())`);
+    const names = () => page.evaluate<string[]>(`[...document.querySelectorAll('.board .footswitch')].map((one) => one.ariaLabel)`);
+    const set = async (store: 'typing' | 'singleKeys', value: boolean | 'on' | 'off') => {
+      await page.evaluate(`import('/src/ui/frame/state.ts').then((it) => it.${store}.set(${quoted(value)}))`);
+      await page.rest();
+    };
+    const [before, all] = [await pedals(), await digits()];
+    expect(all.length).toBeGreaterThan(3);
+    expect(all.every((one) => /^[1-6]$/.test(one))).toBe(true);
+    await set('typing', true);
+    for (const key of ['1', '3', '4']) await page.key(key);
+    expect(await pedals()).toBe(before);
+    expect([new Set(await digits()), (await names()).filter((name) => /key/.test(name))]).toEqual([new Set(['']), []]);
+    await set('typing', false);
+    expect(await digits()).toEqual(all);
+    // Nor for whoever has switched such keys off.
+    await set('singleKeys', 'off');
+    expect(new Set(await digits())).toEqual(new Set(['']));
+    await set('singleKeys', 'on');
+    await page.key('1');
+    expect(await pedals()).not.toBe(before);
   });
 
   it('starts nothing with a key beside those that play notes', async () => {

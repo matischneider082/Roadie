@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { faderGain, gainDb } from '../src/core/music';
 import type { Note, Region } from '../src/core/model';
 import { bendLine, hitNote, louder, moveNotes, resizeNotes, transposeNotes } from '../src/ui/editor/noteEdits';
+import { namesBeside } from '../src/ui/editor/drawEditor';
 import { drumRows, pianoRows } from '../src/ui/editor/rows';
 import { dbPosition, FLOOR_DB, MeterLevel, SCALE } from '../src/ui/controls/level';
 import { transposeText } from '../src/ui/arrange/ActionBar';
@@ -33,6 +34,23 @@ describe('note edits', () => {
   it('refuses an octave that would change the chord', () => {
     expect(transposeNotes([note(1, 0, 60), note(2, 0, 120)], 12)).toBeNull();
     expect(transposeNotes([note(1, 0, 60)], 12)![0]!.key).toBe(72);
+  });
+});
+
+describe('the names beside the keys', () => {
+  const names = (rowH: number, named: number[]) =>
+    [...namesBeside({ rows: pianoRows, rowH, named: new Set(named.map(pianoRows.rowOf)) }, pianoRows.rowOf(60), pianoRows.rowOf(48))]
+      .sort((a, b) => a - b)
+      .map(pianoRows.name);
+  it('are those of all white keys, or of C, E and A where the rows are too low', () => {
+    expect(names(22, [])).toEqual(['C4', 'B3', 'A3', 'G3', 'F3', 'E3', 'D3', 'C3']);
+    expect(names(8, [])).toEqual(['C4', 'A3', 'E3', 'C3']);
+  });
+  it('include what is chosen at any height, and never touch each other', () => {
+    // F is too close to E at 8 px, and a black key has a name as soon as somebody needs it.
+    expect(names(8, [53])).toEqual(['C4', 'A3', 'F3', 'C3']);
+    expect(names(22, [54])).toContain('F#3');
+    expect(names(8, [53, 54, 55])).toEqual(['C4', 'A3', 'G3', 'F3', 'C3']);
   });
 });
 

@@ -357,6 +357,9 @@ pub struct Settings {
     pub fast_response: bool,
     /// The record button waits for the first note instead of counting in.
     pub record_on_first_note: bool,
+    /// Letters, digits and signs do nothing alone, for whoever dictates or presses them by accident.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub single_keys_off: bool,
     /// The audio input a guitar is plugged into, by the name the system gives it inside; `None` for the usual
     /// one. Whether it is switched on is not kept: nothing should start listening by itself.
     pub guitar_input: Option<String>,

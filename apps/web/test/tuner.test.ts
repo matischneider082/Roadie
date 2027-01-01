@@ -202,6 +202,17 @@ describe('by microphone', () => {
     expect(tuner.state).toMatchObject({ open: false, mic: 'off' });
   });
 
+  test('shown where nobody asked for the microphone it opens that only when somebody does', async () => {
+    await tuner.open('microphone', false);
+    expect(tuner.state).toMatchObject({ open: true, source: 'microphone', mic: 'off' });
+    expect(getUserMedia).not.toHaveBeenCalled();
+    await tuner.open('microphone');
+    expect(tuner.state).toMatchObject({ mic: 'listening' });
+    // Once it listens, it goes on.
+    await tuner.open('microphone');
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+  });
+
   test('closing while the browser still asks lets go of the microphone later', async () => {
     let allow = (_: FakeStream) => {};
     getUserMedia.mockImplementation(() => new Promise((resolve) => (allow = resolve)));
@@ -323,7 +334,7 @@ describe('by the guitar', () => {
   test('hints arrive as whole sentences', async () => {
     await tuner.open('guitar');
     play(1.5, () => status(4, 45, 0));
-    expect(tuner.reading.hint).toMatch(/Pitch Bend Send/);
+    expect(tuner.reading.hint).toMatch(/^The guitar does not send exact notes\. Turn on pitch bends in its settings/);
     play(0.5, () => status(4, 45, 0.02));
     expect(tuner.reading.hint).toBe('');
   });

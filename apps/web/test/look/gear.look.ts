@@ -61,6 +61,38 @@ const HELP = `
     return lines;
   };
   window.lies = (p, q) => p.left < q.right - 0.5 && q.left < p.right - 0.5 && p.top < q.bottom - 0.5 && q.top < p.bottom - 0.5;
+  window.gap = (p, q) => Math.max(p.left - q.right, q.left - p.right, p.top - q.bottom, q.top - p.bottom);
+  /** The letters themselves of a word on one line, without the empty room above and below them. */
+  window.inkOf = (e) => {
+    const [text] = [...e.childNodes].filter(({ nodeType, data }) => nodeType === Node.TEXT_NODE && data.trim());
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const { left, right, top } = range.getBoundingClientRect();
+    const canvas = new OffscreenCanvas(1, 1).getContext('2d');
+    // All of it in one is empty where the figures are of one width.
+    const { fontWeight, fontSize, fontFamily } = getComputedStyle(e);
+    canvas.font = [fontWeight, fontSize, fontFamily].join(' ');
+    const { fontBoundingBoxAscent, actualBoundingBoxAscent, actualBoundingBoxDescent } = canvas.measureText(text.data.trim());
+    const line = top + fontBoundingBoxAscent;
+    return { left, right, top: line - actualBoundingBoxAscent, bottom: line + actualBoundingBoxDescent };
+  };
+  /** What is wrong with the number of a knob: that there is none, that it stands aside, or what is drawn too close to it. */
+  window.onNumbers = (area) => [...document.querySelectorAll(area + ' .knob')].filter(isThere).flatMap((knob) => {
+    const name = knob.querySelector('[role=slider]').ariaLabel;
+    const number = knob.querySelector('.knob-number');
+    if (!number || !/^(Off|[+−]?\\d+|\\d+ [LR])$/.test(number.innerText.trim())) return [name + ' has no number'];
+    const at = inkOf(number);
+    const dial = boxOf(knob.querySelector('.knob-dial'));
+    const aside = Math.hypot(at.left + at.right - dial.left - dial.right, at.top + at.bottom - dial.top - dial.bottom) / 2;
+    return [...knob.querySelectorAll('.knob-dial > svg *')].flatMap((line) => {
+      const [matrix, length, half] = [line.getScreenCTM(), line.getTotalLength(), parseFloat(getComputedStyle(line).strokeWidth) / 2];
+      const clear = Math.min(...Array.from({ length: 61 }, (_, step) => {
+        const { x, y } = line.getPointAtLength((length * step) / 60).matrixTransform(matrix);
+        return gap(at, { left: x - half, right: x + half, top: y - half, bottom: y + half });
+      }));
+      return clear < 1 ? [name + ': ' + number.innerText.trim() + ' and ' + line.getAttribute('class') + ', ' + clear.toFixed(1) + ' px'] : [];
+    }).concat(aside < 1 ? [] : [name + ': ' + aside.toFixed(1) + ' px from the middle']);
+  });
 `;
 
 describe.skipIf(!browserPath)('the gear', () => {
@@ -188,6 +220,50 @@ describe.skipIf(!browserPath)('the gear', () => {
         ]);
       })()`);
       expect(switches).toEqual([]);
+    });
+
+    /** Everything that can be turned, somewhere between the two ends of its way. */
+    const turnAll = (share: number) =>
+      page.evaluate(`{
+        const { id, patch } = trackNow();
+        const [half, full] = [${share}, ${share * 2 - 1}];
+        studio.dispatch({ type: 'setSound', track: id, patch: {
+          ...patch, macros: patch.macros.map(() => half), dirt: { ...patch.dirt, kind: 'fuzz', amount: half, tone: half },
+          shape: { ...patch.shape, gate: half, squash: half, room: half, low: full, mid: full, high: full },
+        } });
+      }`).then(page.rest);
+
+    it.each([...COMPUTERS, ...PHONES])('has the number of every knob in the middle of its dial, clear of what is drawn around it, on %s', async (_, size) => {
+      await board(size);
+      expect(await page.evaluate(`onNumbers('.board')`), 'as the sound has it').toEqual([]);
+      // At a sixth of its way the pointer stands beside the number.
+      for (const share of [0, 1 / 6, 1]) {
+        await turnAll(share);
+        expect(await page.evaluate(`onNumbers('.board')`), `turned to ${share.toFixed(2)}`).toEqual([]);
+      }
+    });
+
+    it('writes on every knob what it is turned to, more brightly and with an arrow back once somebody has turned it', async () => {
+      await board(LAPTOP);
+      const on = (label: string) => page.evaluate<[string, string, string, boolean]>(`(() => {
+        const dial = document.querySelector('.board [role=slider][aria-label="${label}"]');
+        const number = dial.querySelector('.knob-number');
+        return [number.innerText.trim(), getComputedStyle(number).color, dial.getAttribute('aria-valuetext'), dial.querySelector('.knob-back') !== null];
+      })()`);
+      await turnAll(0.65);
+      const numbers = await page.evaluate<string[][]>(`[...document.querySelectorAll('.board .knob')].map((e) => [e.querySelector('[role=slider]').ariaLabel, e.querySelector('.knob-number').innerText.trim()])`);
+      expect(numbers).toEqual([
+        ['Tone', '65'], ['Sustain', '65'], ['Input gate', '−41'], ['Leveller amount', '65'], ['Dirt amount', '65'], ['Dirt tone', '65'],
+        ['Gain', '65'], ['Bass', '+4'], ['Middle', '+4'], ['Treble', '+4'], ['Motion amount', '65'], ['Echo amount', '65'], ['Reverb', '65'], ['Room', '65'],
+      ]);
+      const [, bright, said, hasArrow] = await on('Bass');
+      expect([said, hasArrow]).toEqual(['+4 dB', true]);
+      // As the sound has it, it is there and holds back.
+      await page.evaluate(`studio.dispatch({ type: 'setPreset', track: trackNow().id, preset: trackNow().patch.id })`);
+      await page.rest();
+      const [number, quiet, , stillHasArrow] = await on('Bass');
+      expect(number).toMatch(/^[+−]?\d+$/);
+      expect([quiet === bright, stillHasArrow]).toEqual([false, false]);
     });
 
     it('has all seven beside Roadie on a laptop', async () => {
@@ -365,7 +441,7 @@ describe.skipIf(!browserPath)('the gear', () => {
         const chain = document.querySelector('[aria-label="Signal chain"]');
         // On a phone it stands at the end of what a thumb scrolls.
         chain.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        const floor = Math.min(...[...document.querySelectorAll('.surface, .mobile-nav')].map((e) => boxOf(e).top).filter((top) => top > boxOf('.board').top));
+        const floor = Math.min(...[...document.querySelectorAll('.surface, .mobile-nav')].map((e) => boxOf(e).top).filter((top) => top > Math.max(boxOf('.board').top, innerHeight / 3)));
         const others = [...document.querySelectorAll('.board [data-unit], .board-hear-it, .sound-title h1, .sound-title button, .pinned, .second-row')].filter(isThere);
         return linesOf(chain).flatMap((line) => [
           ...(line.left < 8 || line.right > innerWidth - 8 || line.bottom > floor + 0.5 ? ['leaves its place'] : []),
@@ -444,8 +520,13 @@ describe.skipIf(!browserPath)('the gear', () => {
       expect([...seen]).toEqual(['instrument', 'leveler', 'dirt', 'amp', 'motion', 'echo', 'space']);
     });
 
-    it.each(PHONES)('can be heard while its last knob is turned on %s', async (_, size) => {
+    it.each(PHONES)('can be heard while any of its knobs is turned on %s', async (_, size) => {
       await board(size);
+      for (const unit of ['instrument', 'amp', 'echo']) {
+        await page.evaluate(`document.querySelector('[data-unit=${unit}]').scrollIntoView({ block: 'center' })`);
+        await page.rest();
+        expect([unit, await page.evaluate(`isFree(document.querySelector('.board-hear-it'))`)]).toEqual([unit, true]);
+      }
       await page.evaluate(`document.querySelector('[data-unit=space]').scrollIntoView({ block: 'end' })`);
       await page.rest();
       expect(await page.evaluate(`[...document.querySelectorAll('[data-unit=space] [role=slider], .board-hear-it')].map((e) => [nameOf(e), isFree(e)])`))
@@ -480,7 +561,8 @@ describe.skipIf(!browserPath)('the gear', () => {
 
     it('answers a key for which nothing stands there, and tells those who cannot see a lamp what a key has done', async () => {
       await board(LAPTOP);
-      const said = () => page.evaluate<string[]>(`[...document.querySelectorAll('[role=status]')].map((e) => e.textContent).filter((text) => text && !text.includes('→'))`);
+      // Apart from the order of the units, and from the line of the sound, which says once that it is not as it was.
+      const said = () => page.evaluate<string[]>(`[...document.querySelectorAll('[role=status]:not(.board-path, .sound-state)')].map((e) => e.textContent).filter(Boolean)`);
       const revision = await page.evaluate('studio.view.revision');
       await page.key('2');
       expect(await page.text('.pedal-notice')).toBe('No dirt in this sound');
@@ -527,6 +609,15 @@ describe.skipIf(!browserPath)('the gear', () => {
         const headings = await page.evaluate<string[]>(`[...document.querySelectorAll('.rig-popover :is(h2, h3)')].map((e) => e.innerText)`);
         expect(headings).toHaveLength(3);
         for (const heading of headings) expect(names).toContain(heading);
+        // The room that the button leads to has another name for most of them.
+        const shelf = await page.evaluate<(string | null)[]>(`import('/src/ui/showroom/catalog.ts').then(({ ampHistoryOf, cabHistoryOf, micHistoryOf }) => {
+          const { amp, cab, mic } = trackNow().patch.shape;
+          return [ampHistoryOf(amp), cabHistoryOf(cab), micHistoryOf(mic)].map(({ name }, i) => (name === ${JSON.stringify(headings)}[i] ? null : name));
+        })`);
+        expect(shelf.filter(Boolean)).toHaveLength(2);
+        const lines = await page.evaluate<string[]>(`[...document.querySelectorAll('.rig-popover small')].map((e) => e.innerText)`);
+        shelf.forEach((name, i) => (name ? expect(lines[i]).toContain(`In the Showroom: ${name}`) : expect(lines[i]).not.toContain('Showroom')));
+        expect(await page.evaluate<string[]>(`[...document.querySelectorAll('.rig-popover button')].map((e) => e.innerText.trim())`)).toEqual(['Open in Showroom']);
         const faults = await page.evaluate<string[]>(`(() => {
           const panel = document.querySelector('.popover');
           const found = [...panel.querySelectorAll('a')].filter((a) => boxOf(a).height < 24).map((a) => nameOf(a) + ' is ' + boxOf(a).height + ' high');
@@ -578,6 +669,15 @@ describe.skipIf(!browserPath)('the gear', () => {
       expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
     });
 
+    it('has one knob called Gain, also for a guitar that is plugged in', async () => {
+      await board(LAPTOP);
+      await page.evaluate(`studio.dispatch({ type: 'setSound', track: trackNow().id, patch: { ...trackNow().patch, layers: [{ ...trackNow().patch.layers[0], voice: { type: 'live', gainDb: 0, gate: 0.3 } }] } })`);
+      await page.rest();
+      const knobs = await page.evaluate<string[][]>(`[...document.querySelectorAll('.board .knob')].map((one) => [one.closest('[data-unit]').dataset.unit, one.querySelector('[role=slider]').ariaLabel, one.innerText.replace(/[^a-z ]/gi, '').trim()])`);
+      expect(knobs.slice(0, 2)).toEqual([['instrument', 'Input gain', 'Input'], ['instrument', 'Gate', 'Gate']]);
+      expect(knobs.filter(([, , word]) => word === 'Gain')).toEqual([['amp', 'Gain', 'Gain']]);
+    });
+
     it.each(['a guest', 'somebody who has to go to the desktop app for it'])('tells %s how the instrument is heard, clear of its name and its knobs in every window', async (who) => {
       const isGuest = who === 'a guest';
       if (isGuest) {
@@ -621,7 +721,7 @@ describe.skipIf(!browserPath)('the gear', () => {
         await board(size);
         await page.evaluate(`document.querySelector('[data-unit=amp]').scrollIntoView({ block: 'center', inline: 'center' })`);
         await page.rest();
-        const words = ['.board-amp-header small', '.board-amp-rig small', '.board-amp-rig > :last-child small', '.board-amp-info', '.knob-name'];
+        const words = ['.board-amp-header small', '.board-amp-rig small', '.board-amp-rig > :last-child small', '.board-amp-info', '.knob-name', '.knob-number'];
         for (const what of isPhone(size) ? words : [...words, '.footswitch kbd']) expect(await contrast(`[data-unit=amp] ${what}`), what).toBeGreaterThanOrEqual(4.5);
       },
     );
@@ -704,7 +804,6 @@ describe.skipIf(!browserPath)('the gear', () => {
           drawn: [...boxes('.lamp', 'a lamp'), ...boxes('.fader-handle', 'the handle'), ...boxes('.strip-level > i', 'a line of the scale')],
         };
       };
-      window.gap = (p, q) => Math.max(p.left - q.right, q.left - p.right, p.top - q.bottom, q.top - p.bottom);
     `;
     /** What lies on a line, on something else or outside its strip. */
     const strayed = () => page.evaluate<string[]>(`[...document.querySelectorAll('.strip')].flatMap((strip) => {
@@ -775,6 +874,8 @@ describe.skipIf(!browserPath)('the gear', () => {
         await page.rest();
         expect(await page.text('.strip.main .level-text')).toBe('−22.5 dB');
         await at(`${count} tracks`);
+        expect(await page.evaluate(`[...document.querySelectorAll('.strip:first-child .knob-number')].map((e) => e.innerText.trim())`)).toEqual(['40 L', '77']);
+        expect(await page.evaluate(`onNumbers('.strips')`), `${count} tracks`).toEqual([]);
       }
     });
 
@@ -847,6 +948,15 @@ describe.skipIf(!browserPath)('the gear', () => {
         if (count === 4) await dispatch({ type: 'newProject', template: 'slowSoul' });
         if (count > 4) await add(count);
         expect([await strayed(), await near()], `${count} tracks`).toEqual([[], []]);
+      }
+      // As far as it goes, and where the pointer stands beside the longest number.
+      for (const pan of [1, 0.67]) {
+        await page.evaluate(`studio.view.project.tracks.forEach(({ id, mix }, i) => {
+          studio.dispatch({ type: 'setMix', track: id, mix: { ...mix, pan: i % 2 ? ${pan} : -${pan} } });
+          studio.dispatch({ type: 'setMacro', track: id, index: 3, value: i % 2 });
+        })`);
+        await page.rest();
+        expect([await strayed(), await page.evaluate(`onNumbers('.strips')`)], `turned to ${pan}`).toEqual([[], []]);
       }
     });
 
@@ -940,6 +1050,28 @@ describe.skipIf(!browserPath)('the gear', () => {
       },
     );
 
+    it.each<[string, Size]>([['a laptop', LAPTOP], ['the smallest computer', SMALL], ['an upright tablet', TABLET], ['a phone', PHONE], ['a narrow phone', NARROW], ['a phone on its side', ON_ITS_SIDE]])(
+      'says under the name of Main that the song is too loud, on %s',
+      async (_, size) => {
+        await mixer(size);
+        await page.evaluate(SHOWS);
+        const level = (peak: number) => page.evaluate(`Object.defineProperty(studio.status, 'masterPeak', { get: () => [${peak}, ${peak}], configurable: true })`);
+        const said = () => page.evaluate<[string, string, boolean]>(`(() => {
+          const line = document.querySelector('.strip.main small');
+          const [whole] = linesOf(line);
+          const [seen] = shown(line);
+          return [line.innerText.trim(), line.title, Boolean(seen) && Math.abs(seen.right - seen.left - whole.right + whole.left) < 1 && line.scrollWidth <= line.clientWidth];
+        })()`);
+        expect(await said()).toEqual(['All tracks', '', true]);
+        await level(0.966);
+        await page.until('document.querySelector(".strip.main small").innerText === "Too loud"');
+        expect(await said()).toEqual(['Too loud', 'The loudest moments are held back. Turn Main down, or some of the tracks.', true]);
+        expect(await page.evaluate(`getComputedStyle(document.querySelector('.strip.main small')).color === getComputedStyle(document.querySelector('.strip.main b')).color`)).toBe(true);
+        await level(0.3);
+        await page.until('document.querySelector(".strip.main small").innerText === "All tracks"', 8000);
+      },
+    );
+
     it.each<[string, number, Size]>([['a laptop', 4, LAPTOP], ['a laptop', 16, LAPTOP], ['the smallest computer', 9, SMALL], ['an upright tablet', 4, TABLET], ['a phone', 16, PHONE], ['a phone on its side', 4, ON_ITS_SIDE]])(
       'says in every silent strip that it is, and why, on %s with %i tracks',
       async (_, count, size) => {
@@ -987,6 +1119,9 @@ describe.skipIf(!browserPath)('the gear', () => {
         await page.press('Add a track');
         await page.until('document.querySelector(".sheet .sound-list")');
         await page.press(await page.evaluate<string>(`document.querySelector('.sheet .sound-list button').innerText.trim()`));
+        // One sound after the other can be tried, so the sheet stays until somebody is done.
+        expect([await count(), await page.has('.sheet')]).toEqual([1, true]);
+        await page.press('Done');
         expect([await count(), await page.has('.sheet'), await page.has('.mix')]).toEqual([1, false, true]);
         expect(await page.text('.mix-next')).toMatch(/^Each track gets a fader here\. .*Track Drummer$/);
         expect(await inside()).toEqual([]);
@@ -1150,6 +1285,106 @@ describe.skipIf(!browserPath)('the gear', () => {
       await setMix(1, { solo: true });
       for (const what of ['.strip[data-armed] small', '.strip[data-armed] b', '.strip[data-armed] .level-text']) expect(await contrast(what), `${what}, silent`).toBeGreaterThanOrEqual(4.5);
     });
+  });
+
+  describe('what is turned or slid', { timeout: 60_000 }, () => {
+    /** Each of them goes its own way into the song. */
+    const ALL: [string, 'board' | 'sound' | 'mix', string][] = [
+      ['a knob', 'board', 'Gain'], ['a knob that has no slider', 'board', 'Bass'], ['a slider', 'sound', 'Space'],
+      ['a dial of the mixer', 'mix', 'Velvet Room pan'], ['a fader', 'mix', 'Velvet Room volume'],
+    ];
+    const SLIDER = (label: string) => `[role=slider][aria-label="${label}"]`;
+    /** Reached as with the Tab key, after which the arrows belong to it. */
+    const reach = async (what: string) => {
+      await tab();
+      await page.evaluate(`document.querySelector('${what}').focus()`);
+      await page.rest();
+    };
+    const open = async (where: 'board' | 'sound' | 'mix', label: string) => {
+      await (where === 'board' ? board(LAPTOP) : home(LAPTOP));
+      if (where === 'mix') {
+        await dispatch({ type: 'newProject', template: 'slowSoul' });
+        await page.tap('.second-row [data-value=mix]');
+        await page.until('document.querySelector(".mix-scale")');
+      }
+      await reach(SLIDER(label));
+    };
+    const standsAt = (label: string) => page.evaluate<number>(`Number(document.querySelector('${SLIDER(label)}').ariaValueNow)`);
+    /** As quickly as a hand does it, also while the computer has other things to do. */
+    const press = (key: string, times: number) =>
+      page.evaluate(`(async () => {
+        for (let i = 0; i < ${times}; i++) {
+          for (const type of ['keydown', 'keyup']) document.activeElement.dispatchEvent(new KeyboardEvent(type, { key: '${key}', bubbles: true, cancelable: true }));
+          await new Promise(requestAnimationFrame);
+        }
+      })()`).then(page.rest);
+    const pause = () => page.evaluate('new Promise((done) => setTimeout(done, 1200))').then(page.rest);
+
+    it.each(ALL)('takes presses of a key that follow each other as one step to undo, and others as others, on %s', async (_, where, label) => {
+      await open(where, label);
+      const before = await standsAt(label);
+      await press('ArrowDown', 6);
+      const after = await standsAt(label);
+      expect(after).toBeLessThan(before);
+      // Straight away, before it is clear that the hand has come to rest.
+      await page.key('z', 'ctrl');
+      expect(await standsAt(label)).toBeCloseTo(before, 5);
+
+      await press('ArrowDown', 2);
+      const between = await standsAt(label);
+      await pause();
+      await press('ArrowDown', 2);
+      expect(await standsAt(label)).toBeLessThan(between);
+      await page.key('z', 'ctrl');
+      expect(await standsAt(label)).toBeCloseTo(between, 5);
+      await page.key('z', 'ctrl');
+      expect(await standsAt(label)).toBeCloseTo(before, 5);
+    });
+
+    it('begins another step with the next knob, however quickly that follows', async () => {
+      await open('board', 'Gain');
+      const [gain, bass] = [await standsAt('Gain'), await standsAt('Bass')];
+      await press('ArrowDown', 3);
+      const turned = await standsAt('Gain');
+      await reach(SLIDER('Bass'));
+      await press('ArrowDown', 3);
+      expect(await standsAt('Bass')).toBeLessThan(bass);
+      await page.key('z', 'ctrl');
+      expect([await standsAt('Gain'), await standsAt('Bass')]).toEqual([turned, bass]);
+      await page.key('z', 'ctrl');
+      expect(await standsAt('Gain')).toBeCloseTo(gain, 5);
+    });
+
+    it.each<[string, 'board' | 'mix', string, RegExp]>([
+      ['a knob', 'board', 'Bass', /^[+−]?\d+ dB$/], ['a dial of the mixer', 'mix', 'Velvet Room pan', /^\d+ left$/], ['the main volume', 'board', 'Main volume', /^[+−]?[\d.]+ dB$/],
+    ])('says in large type what keys do to %s, until they rest', async (_, where, label, text) => {
+      await open(where, label);
+      const bubble = () => page.text('.value-bubble');
+      expect(await bubble()).toBeNull();
+      await press('ArrowDown', 3);
+      expect(await bubble()).toMatch(text);
+      await pause();
+      expect(await bubble()).toBeNull();
+    });
+
+    it.each<[string, 'board' | 'sound', string]>([['a knob', 'board', 'Gain'], ['a slider', 'sound', 'Space']])(
+      'offers to put %s back only where it has been moved, and the keyboard goes on from there',
+      async (_, where, label) => {
+        await open(where, label);
+        const buttons = () => page.evaluate<string[]>(`[...document.querySelectorAll('${where === 'board' ? '.board .knob' : '.macros'} button')].map((e) => e.ariaLabel)`);
+        expect(await buttons()).toEqual([]);
+        const before = await standsAt(label);
+        const shown = (value: number) => `${Math.round(value * 100)} %`;
+        await press('ArrowDown', 5);
+        const name = `${label} ${shown(await standsAt(label))}, put back to ${shown(before)}`;
+        expect(await buttons()).toEqual([name]);
+        await reach(`button[aria-label="${name}"]`);
+        await page.key('Enter');
+        expect(await standsAt(label)).toBeCloseTo(before, 5);
+        expect(await buttons()).toEqual([]);
+        expect(await page.evaluate('document.activeElement.ariaLabel')).toBe(label);
+      },
+    );
   });
 
   describe('the tuner', { timeout: 90_000 }, () => {
@@ -1460,6 +1695,25 @@ describe.skipIf(!browserPath)('the gear', () => {
       expect(await page.text('.tuner-source')).toBe('Listening to your guitar');
     });
 
+    it.each<[string, Size]>([['a laptop', LAPTOP], ['the smallest computer', SMALL], ['a phone', PHONE], ['the smallest phone', [320, 568]], ['a phone on its side', ON_ITS_SIDE]])(
+      'says why one does not hear oneself while one tunes, on %s',
+      async (_, size) => {
+        await open(size);
+        await strings();
+        const below = () => page.evaluate<string>(`(({ innerText, scrollWidth, clientWidth } = { innerText: '' }) => innerText + (scrollWidth > clientWidth ? ' (cut)' : ''))(document.querySelector('.tuner-unusual') ?? undefined)`);
+        // A phone has room for a few words only.
+        const silence = isPhone(size) ? 'Sound off' : 'Your sound is off while you tune';
+        expect(await below()).toBe(silence);
+        await page.evaluate(`studio.dispatch({ type: 'setInput', config: { ...studio.view.input, tuning: [64, 59, 55, 50, 45, 38] } })`);
+        await page.rest();
+        expect(await below()).toBe(`Drop D. ${silence}`);
+        expect(await clash()).toEqual([]);
+        // A guitar in front of a microphone sounds by itself.
+        await microphone();
+        expect(await below()).toBe('Drop D, A is 441 Hz');
+      },
+    );
+
     it('closes what lies on top first', async () => {
       await open(LAPTOP);
       await page.press('Settings');
@@ -1650,10 +1904,10 @@ describe.skipIf(!browserPath)('the gear', () => {
       expect(more).toBeLessThan(size[1] > 320 ? tall : 1.2 * tall);
     });
 
-    it.each<[string, Size]>([['a phone on its side', ON_ITS_SIDE], ['a phone', PHONE], ['a laptop at 200 %', TWICE]])('has room for a long reason and its button on %s', async (_, size) => {
+    it.each<[string, Size]>([...HANDS, ...LOW_WINDOWS, ['a laptop', LAPTOP]])('has room for a long reason and its button on %s', async (_, size) => {
       await open(size);
       await strings();
-      const hint = 'The guitar does not send exact notes. Turn on Pitch Bend Send in the Jamstik app, or use the microphone.';
+      const hint = 'The guitar does not send exact notes. Turn on pitch bends in its settings (Pitch Bend Send on a Jamstik), or use the microphone.';
       await page.evaluate(`(() => {
         const real = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(studio.tuner), 'reading').get;
         Object.defineProperty(studio.tuner, 'reading', { configurable: true, get() { return { ...real.call(this), state: 'waiting', turn: '', hint: ${JSON.stringify(hint)} }; } });

@@ -29,6 +29,7 @@ pub use guitar::{armed_peak, Surface, STRIP};
 pub use heard::{note_name, note_names, Heard};
 pub use meter::{loudness, Meter};
 pub use notices::Notices;
+pub(in crate::ui) use pick::pick;
 pub use popups::{
     add_track, caption, first_track, limits, no_track, option, repeats, Popup, CAPTION,
 };

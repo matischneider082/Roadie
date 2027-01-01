@@ -349,6 +349,48 @@ describe.skipIf(!browserPath)('a message', { timeout: 60_000 }, () => {
     });
   });
 
+  describe('about what came before', () => {
+    const isThere = () => page.evaluate<boolean>('Boolean(message())');
+    it.each([...PHONES, ...SIDEWAYS, ...TABLETS, ...DESKS])('goes when something else is opened, %s %j', async (_, size) => {
+      await start(size);
+      const isPhone = size[0] < 800 || size[1] < 560;
+      for (const opener of isPhone ? ['.mobile-more-button'] : ['.track-menu', '.song-button']) {
+        await say();
+        await page.tap(opener);
+        await page.until('document.querySelector(".popover, .sheet")');
+        await page.rest();
+        expect(await isThere(), opener).toBe(false);
+        await page.key('Escape');
+        await page.until('!document.querySelector(".popover, .sheet")');
+      }
+    });
+    it('stays when it was said with the tap that opens something, and when that is closed again', async () => {
+      await start([1180, 720]);
+      await page.evaluate(`import('/src/ui/frame/state.ts').then(({ sheet }) => {
+        studio.dispatch({ type: 'saveSound', patch: { ...trackNow().patch, id: '', name: 'Said with it' } });
+        sheet.set('songs');
+      })`);
+      await page.until('document.querySelector(".sheet")');
+      await page.rest();
+      expect(await isThere()).toBe(true);
+      await page.tap('.sheet [aria-label=Close]');
+      expect([await page.has('.sheet'), await isThere()]).toEqual([false, true]);
+    });
+    it('goes for a guest when the line that was lost is back', async () => {
+      const host = new PretendHost();
+      page = await look.guest({ host, size: [1180, 720] });
+      await page.evaluate(HELP);
+      host.reachable = false;
+      host.line?.cut();
+      await page.until('studio.jam.state === "reconnecting"');
+      await page.evaluate(`studio.dispatch({ type: 'setTempo', bpm: 99 })`);
+      await page.until('message()?.innerText.startsWith("Not connected")');
+      host.reachable = true;
+      await page.until('studio.jam.state === "joined"', 10_000);
+      await page.until('!message()', 800);
+    });
+  });
+
   it('waits for whoever points at it, or has reached it with the keyboard', async () => {
     await start([1180, 720]);
     await say();

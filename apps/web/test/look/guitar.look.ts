@@ -95,6 +95,15 @@ describe.skipIf(!browserPath)('the MIDI controller sheet', () => {
     expect(await page.evaluate(`[...document.querySelectorAll('.guitar-pages button')].map((one) => isInSight(one))`)).toEqual([true, true, true, true]);
   }, 60_000);
 
+  it.each(SIZES)('holds every choice, so that no page of it goes sideways, on %s', async (_, size) => {
+    await openSheet('jamstik', size);
+    for (const about of ['guitar', 'feel', 'remote', 'others'] as const) {
+      await showPage(about);
+      const beyond = await page.evaluate(`(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)(document.querySelector('.sheet .sheet-body'))`);
+      expect([about, beyond]).toEqual([about, 0]);
+    }
+  }, 60_000);
+
   describe('while nothing arrives', () => {
     it.each([['denied', 'Still blocked.'], ['busy', 'Still in use.']] as const)('says that it tries again when it is %s, and what came of it', async (state, outcome) => {
       await openSheet(state);
@@ -167,13 +176,13 @@ describe.skipIf(!browserPath)('the MIDI controller sheet', () => {
   it('chooses how the notes come in with the arrow keys, in words', async () => {
     await openSheet('jamstik');
     const button = `document.querySelector('.guitar-page [aria-haspopup=menu]')`;
-    expect(await page.evaluate(`${button}.closest('.setting-row').innerText.replace(/\\s+/g, ' ')`)).toMatch(/MIDI mode.*[Oo]ne channel per note.*Auto/);
+    expect(await page.evaluate(`${button}.closest('.setting-row').innerText.replace(/\\s+/g, ' ')`)).toMatch(/MIDI mode.*[Oo]ne channel per note.*Automatic/);
     await useKeyboard();
     await page.evaluate(`${button}.focus()`);
     await page.key('Enter');
     await page.until('document.querySelector("[role=menu]")');
     const rows = await page.evaluate<string[]>(`[...document.querySelectorAll('[role=menuitemradio] b')].map((one) => one.innerText)`);
-    expect(rows).toEqual(['Auto', 'All on one channel', 'One channel per string', 'One channel per note (MPE)']);
+    expect(rows).toEqual(['Automatic', 'All on one channel', 'One channel per string', 'One channel per note (MPE)']);
     for (let i = 0; i < 2; i++) await page.key('ArrowDown');
     await page.key('Enter');
     expect(await input('mode')).toBe('multi');
@@ -307,10 +316,10 @@ describe.skipIf(!browserPath)('the MIDI controller sheet', () => {
         await pedal(number);
       }
       await useKeyboard();
-      await page.evaluate(`withWords('Forget control 64, channel 1').focus()`);
+      await page.evaluate(`withWords('Forget sustain pedal, channel 1').focus()`);
       await page.key('Enter');
       expect(await page.evaluate('studio.view.mappings.map(({ command }) => command)')).toEqual(['undo']);
-      expect(await page.text('.guitar-page [role=status]')).toContain('Control 64, channel 1 no longer runs Record.');
+      expect(await page.text('.guitar-page [role=status]')).toContain('Sustain pedal, channel 1 no longer runs Record.');
       expect(await page.evaluate('focused()')).toBe('Teach it again');
       await page.key('Enter');
       expect(await page.evaluate('studio.view.learning')).toBe('record');

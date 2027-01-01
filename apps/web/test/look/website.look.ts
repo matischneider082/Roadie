@@ -108,8 +108,10 @@ describe.skipIf(!browserPath)('the website', { timeout: 60_000 }, () => {
     forced?: boolean;
     script?: boolean;
     touch?: boolean;
+    /** The address that this one leads on to by itself. */
+    to?: string;
   }
-  const visit = async (path: string, size: Size = COMPUTER, { theme = 'light', forced = false, script = true, touch = false }: How = {}) => {
+  const visit = async (path: string, size: Size = COMPUTER, { theme = 'light', forced = false, script = true, touch = false, to = path }: How = {}) => {
     const features = [
       { name: 'prefers-color-scheme', value: theme },
       { name: 'forced-colors', value: forced ? 'active' : 'none' },
@@ -123,7 +125,7 @@ describe.skipIf(!browserPath)('the website', { timeout: 60_000 }, () => {
     await page.send('Page.navigate', { url: 'about:blank' });
     await page.send('Page.navigate', { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/${path}` });
     // The page may call itself complete before it has asked for its fonts, and would then move once they are there.
-    await page.until(`document.readyState === 'complete' && location.pathname === ${JSON.stringify(`/${path.replace(/#.*/, '')}`)} && document.body.offsetHeight && document.fonts.status === 'loaded'`);
+    await page.until(`document.readyState === 'complete' && location.pathname === ${JSON.stringify(`/${to.replace(/#.*/, '')}`)} && document.body.offsetHeight && document.fonts.status === 'loaded'`);
     // Without the script nothing in the page can wait for anything.
     if (script) await page.rest();
   };
@@ -288,7 +290,7 @@ describe.skipIf(!browserPath)('the website', { timeout: 60_000 }, () => {
   // ---------------------------------------------------------------- the way through the books
 
   it('has the list of pages before the article, and no heading in the way of the Tab key', async () => {
-    await visit('guide/song-tones/');
+    await visit('guide/arrange-and-mix/');
     const stops = await walk();
     const first = (within: string) => stops.findIndex((stop) => stop.within === within);
     expect(first('search')).toBeLessThan(first('contents'));
@@ -299,26 +301,26 @@ describe.skipIf(!browserPath)('the website', { timeout: 60_000 }, () => {
   });
 
   it('lists the parts of a long page beside it, and keeps the list in the window', async () => {
-    await visit('guide/song-tones/');
+    await visit('guide/arrange-and-mix/');
     const wanted = await page.evaluate<string[]>(`[...document.querySelectorAll('main :is(h2, h3)')].map((one) => '#' + one.id)`);
     expect(await page.evaluate(`[...document.querySelectorAll('#contents a')].map((link) => link.getAttribute('href')).filter((to) => to.startsWith('#'))`)).toEqual(wanted);
     await page.evaluate('scrollTo(0, 4000)').then(page.rest);
-    await page.tap('#contents a[href="#the-six-footswitches"]');
-    const top = await page.evaluate<number>(`document.getElementById('the-six-footswitches').getBoundingClientRect().top`);
+    await page.tap('#contents a[href="#edit-notes"]');
+    const top = await page.evaluate<number>(`document.getElementById('edit-notes').getBoundingClientRect().top`);
     expect(top).toBeGreaterThanOrEqual(0);
     expect(top).toBeLessThan(60);
     // A page that is read at a glance needs none.
     await visit('guide/tune/');
     expect(await page.evaluate(`document.querySelectorAll('#contents a[href^="#"]').length`)).toBe(0);
     // The open page is in sight in the list, however far down it stands.
-    for (const path of ['guide/tune/', 'guide/credits/', 'develop/release-checklist/']) {
+    for (const path of ['guide/tune/', 'guide/credits/', 'develop/interface/', 'develop/release-checklist/']) {
       await visit(path);
       expect(await inSight('#contents [aria-current]'), path).toBe(true);
     }
   });
 
   it.each([['with', true], ['without', false]])('opens the list of pages over the page on a phone, %s the script', async (_, script) => {
-    await visit('guide/song-tones/', PHONE, { script });
+    await visit('guide/arrange-and-mix/', PHONE, { script });
     await page.evaluate('scrollTo(0, 3000)');
     await page.until(`scrollY === 3000 && ${IN_SIGHT}(document.querySelector('.to-contents'))`);
     expect(await inSight('#contents')).toBe(false);
@@ -331,12 +333,12 @@ describe.skipIf(!browserPath)('the website', { timeout: 60_000 }, () => {
   });
 
   it('shows a phone the open page and its parts in that list, and leads to one', async () => {
-    await visit('guide/song-tones/', PHONE, { touch: true });
+    await visit('guide/arrange-and-mix/', PHONE, { touch: true });
     await page.tap('.to-contents');
     expect(await inSight('#contents [aria-current]')).toBe(true);
-    await page.tap('#contents a[href="#the-pedalboard"]');
+    await page.tap('#contents a[href="#move-things-around"]');
     await page.until(`!document.querySelector('#contents a').getClientRects().length`);
-    const top = await page.evaluate<number>(`document.getElementById('the-pedalboard').getBoundingClientRect().top`);
+    const top = await page.evaluate<number>(`document.getElementById('move-things-around').getBoundingClientRect().top`);
     // Under the line that stays at the top.
     expect(top).toBeGreaterThanOrEqual(48);
     expect(top).toBeLessThan(110);
@@ -346,6 +348,50 @@ describe.skipIf(!browserPath)('the website', { timeout: 60_000 }, () => {
     await visit('guide/', PHONE);
     const names = await page.evaluate<string[]>(`[...document.querySelectorAll('a')].filter((link) => link.pathname === '/guide/tune/' && link.getClientRects().length).map((link) => link.innerText)`);
     expect(names).toEqual(['Tune']);
+  });
+
+  const dataOf = <T>(name: string) => JSON.parse(readFileSync(join(root, `site/${name}.json`), 'utf8')) as T;
+
+  it.each([['with', true], ['without', false]])('leads from every address that was moved to where the text stands now, %s the script', async (_, script) => {
+    const moved = Object.entries(dataOf<Record<string, string>>('moved'));
+    expect(moved.length).toBeGreaterThan(20);
+    for (const [old, now] of moved) {
+      const [before, was] = old.split('#');
+      const [after, part] = now.split('#');
+      const isHere = script || before === after;
+      await visit(old, PHONE, { script, to: isHere ? now : old });
+      if (isHere) {
+        expect(await inSight(part ? `[id="${part}"]` : 'h1'), old).toBe(true);
+        continue;
+      }
+      // Whoever has no script finds the way in the place of the text.
+      const way = `[id="${was}"] a`;
+      expect(await page.evaluate(`document.querySelector(${JSON.stringify(way)}).href.slice(location.origin.length)`), old).toBe(`/${now}`);
+      expect(await inSight(way), old).toBe(true);
+    }
+  }, 120_000);
+
+  it('says under each heading what the download does not have yet, and nowhere else', async () => {
+    const { version, lacks } = dataOf<{ version: string; lacks: Record<string, object> }>('download');
+    const marks: [string, string][] = [];
+    for (const path of pagesOf('guide', 'develop')) {
+      await visit(path, PHONE);
+      marks.push(...await page.evaluate<[string, string][]>(`[...document.querySelectorAll('.not-yet')].map((one) => {
+        const heading = one.previousElementSibling;
+        return [${JSON.stringify(path)} + (heading.matches('h1') ? '' : '#' + heading.id), one.innerText];
+      })`));
+    }
+    expect(marks.map(([address]) => address).sort()).toEqual(Object.keys(lacks).sort());
+    expect(marks.filter(([, words]) => !words.includes(`The ${version}`) && !words.includes(`the ${version}`) && !words.includes(`version ${version}`))).toEqual([]);
+  }, 120_000);
+
+  it('offers the download for each system, with its size, and all files of it', async () => {
+    const { version } = dataOf<{ version: string }>('download');
+    await visit('guide/get-roadie/', PHONE);
+    const files = await page.evaluate<[string, string][]>(`[...document.querySelectorAll('main td a[href*="/releases/download/"]')].map((link) => [link.href.split('/').pop(), link.closest('td').innerText])`);
+    expect(files.map(([name]) => name)).toEqual(['windows-x64.zip', 'macos-universal.zip', 'linux-x64.tar.gz'].map((end) => `Roadie-${version}-${end}`));
+    for (const [name, words] of files) expect(words, name).toMatch(/, \d+ MB$/);
+    expect(await page.evaluate(`[...document.querySelectorAll('main a[href$="/releases/latest"]')].some((link) => link.innerText === 'All files')`)).toBe(true);
   });
 
   it('counts the design page to the pages for developers, and leads there', async () => {
@@ -388,10 +434,11 @@ describe.skipIf(!browserPath)('the website', { timeout: 60_000 }, () => {
         below: i === 0 || cell.getBoundingClientRect().top >= cells[i - 1].getBoundingClientRect().bottom - 1,
       }));
     })()`);
-    expect(row.map((cell) => cell.role)).toEqual(['cell', 'cell', 'cell']);
+    expect(row.map((cell) => cell.role)).toEqual(['cell', 'cell', 'cell', 'cell']);
     expect(row.every((cell) => cell.below)).toBe(true);
-    expect(row[1]!.name).toContain('Desktop app');
-    expect(row[2]!.name).toContain('Browser app');
+    expect(row[1]!.name).toContain('Browser app');
+    expect(row[2]!.name).toContain('Desktop app');
+    expect(row[3]!.name).toContain('0.1.0 download');
   });
 
   it('keeps the lines of a drawing that is made of characters', async () => {

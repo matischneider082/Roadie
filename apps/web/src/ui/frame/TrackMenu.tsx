@@ -18,7 +18,7 @@ export function TrackMenu({ edge }: { edge?: 'start' | 'end' }) {
   }));
   items.push({
     label: 'Add a track',
-    checked: false,
+    icon: 'plus',
     disabled: tracks.length >= 16,
     onSelect: () => studio.dispatch({ type: 'addTrack', preset: studio.catalog.patches[0]!.id }),
   });

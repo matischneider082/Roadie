@@ -159,7 +159,7 @@ describe('studio guitar collection', () => {
   it('uses only declared tokens and keeps recording colours out of the showroom', () => {
     // Read the shipped styles together with the shared design tokens.
     const folder = join(import.meta.dirname, '../src/ui/showroom');
-    const tokens = readFileSync(join(folder, '../tokens.css'), 'utf8');
+    const tokens = ['../tokens.css', '../App.css'].map((name) => readFileSync(join(folder, name), 'utf8')).join('\n');
     for (const file of readdirSync(folder).filter((name) => /\.(css|tsx?)$/.test(name))) {
       // Scan every new source file, including the shader strings.
       const source = readFileSync(join(folder, file), 'utf8');

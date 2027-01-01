@@ -14,7 +14,7 @@ Can a player lose music, or get wrong music, with these tools? And will the desi
 - This is a review. Do not fix anything. You may write throwaway tests outside the repository.
 - Read `AGENTS.md` first. It says not to commit or push unless asked. I am asking you to commit one new file, `.10x/reviews/challenge.md`, and push that branch. Do not open a pull request, merge anything or comment on GitHub. If you cannot push, give me the whole file as text directly instead.
 - Change nothing else in the repository, `knowledge/` included. List what is wrong there in your review.
-- The repository is public. Before you commit, check that git uses a GitHub no-reply address (`docs/develop/release-checklist.md`, step 1). If it does not, stop and tell me.
+- The repository is public. Before you commit, check that git uses a GitHub no-reply address (`CONTRIBUTING.md`, Keep private things private). If it does not, stop and tell me.
 - Leave out personal names, email addresses, keys and home-folder paths. Run `node .github/scripts/nothing-private.mjs` before you commit. It searches every file for the name set in git, so a name such as "Codex" also matches old files. Only your own file has to be clean.
 
 ## Read first

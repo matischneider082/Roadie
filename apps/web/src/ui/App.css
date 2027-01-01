@@ -4,14 +4,37 @@
 *::after {
   box-sizing: border-box;
 }
+/*
+ * What the browser may do with fingers. Two make the page larger, except on what they play, slide or move: those places
+ * say so with --fingers-play, and a slider that lies across with --fingers-slide, where up and down move the page it is on.
+ * Nothing else is the browser's unless an area asks for it.
+ */
+:root {
+  --fingers: pinch-zoom;
+  --fingers-x: pan-x pinch-zoom;
+  --fingers-y: pan-y pinch-zoom;
+  --fingers-play: none;
+  --fingers-slide: pan-y;
+}
+/* While the page is larger one finger moves it, and two lead back from everywhere. */
+:root[data-larger] {
+  --fingers: manipulation;
+  --fingers-x: manipulation;
+  --fingers-y: manipulation;
+  --fingers-play: pinch-zoom;
+  --fingers-slide: pan-y pinch-zoom;
+}
+/* A list hands on what it cannot scroll itself, or a finger on it would move nothing. */
+:root[data-larger] * {
+  overscroll-behavior: auto !important;
+}
 html {
   height: 100%;
   height: 100dvh;
   max-width: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  /* Fingers play and drag here; the browser does nothing with them unless an area asks. */
-  touch-action: none;
+  touch-action: var(--fingers);
   -webkit-text-size-adjust: none;
   text-size-adjust: none;
 }
@@ -79,7 +102,7 @@ button {
 .scrolls {
   overflow: auto;
   overscroll-behavior: contain;
-  touch-action: pan-y;
+  touch-action: var(--fingers-y);
   mask-image: linear-gradient(transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
 }
 /* A mouse needs the bar, when it is there: a plain thin line, without the arrows that the standard one has on Windows. */
@@ -216,5 +239,49 @@ button {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+/*
+ * Some people read with a few colours of their system instead of ours (high contrast). The browser paints words, grounds
+ * and borders with those by itself. This is what it cannot know: which lines and grounds say something, and that one that
+ * is transparent is not meant to be seen. Drawings keep our colours, and with them our ground.
+ */
+@media (forced-colors: active) {
+  .lamp,
+  .fader,
+  .knob,
+  .footswitch,
+  .board-empty-place {
+    --ivory: CanvasText;
+    --quiet: CanvasText;
+    --engraved: GrayText;
+    --lamp: CanvasText;
+    --ground: Canvas;
+  }
+  .lamp[data-lit],
+  .fader-handle,
+  .playhead,
+  canvas {
+    forced-color-adjust: none;
+  }
+  .lamp[data-lit]::before,
+  .chooser button:not([aria-checked='true'], [aria-pressed='true'])::after {
+    content: none;
+  }
+  canvas:not(.lanes-glass) {
+    background: var(--ground);
+  }
+  /* These lie over something, and their grounds are gradients, which the browser leaves out. */
+  .sheet,
+  .side-panel,
+  .record-overlay,
+  .start-screen,
+  .door,
+  .controller,
+  .stage-player,
+  .arrange-empty,
+  .sound-kinds,
+  .band-preview {
+    background-color: Canvas !important;
   }
 }

@@ -10,12 +10,7 @@
   height: 100%;
   overflow: hidden auto;
   background: var(--enamel);
-  touch-action: pan-y pinch-zoom;
-}
-/* Two fingers make this page larger. The app behind it stays as it is, unless somebody comes in while it is large. */
-:root:has(main.door),
-:root[data-enlarged] {
-  touch-action: pinch-zoom;
+  touch-action: var(--fingers-y);
 }
 .door-page {
   display: grid;

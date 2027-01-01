@@ -18,6 +18,7 @@ import type { DesignerState } from '../../core/ai';
 import { useStudio } from '../../core/react';
 import { reload } from '../../core/reload';
 import { BackCloses, Button, SidePanel } from '../controls';
+import { isLarger } from '../larger';
 import { useIsPhone } from '../mobile/viewport';
 import { askPanel } from '../store';
 import { AppsPage } from './AppsPage';
@@ -197,7 +198,9 @@ function useAboveTouchKeyboard(panel: { readonly current: HTMLElement | null }):
     const { visualViewport } = window;
     if (!visualViewport) return;
     const place = () => {
-      const covered = innerHeight - visualViewport.height - visualViewport.offsetTop;
+      const { height, offsetTop, scale } = visualViewport;
+      // Two fingers make less of the page visible as well, and nothing is covered by that.
+      const covered = isLarger() ? innerHeight - height * scale : innerHeight - height - offsetTop;
       panel.current?.style.setProperty('--covered', `${Math.max(0, Math.round(covered))}px`);
     };
     visualViewport.addEventListener('resize', place);

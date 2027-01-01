@@ -1,7 +1,7 @@
 /** Recorded instruments, from the server to the ear. The pack holds two made-up notes. */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { Instruments, type InstrumentWorker } from '../src/core/instruments';
+import { askAgain, Instruments, type InstrumentWorker } from '../src/core/instruments';
 import type { InstrumentReport, InstrumentRequest } from '../src/core/instruments.worker';
 import type { Patch } from '../src/core/model';
 import { deliverPack, installPack, MissingPack, receivePack } from '../src/core/packs';
@@ -58,16 +58,19 @@ interface Site {
   gets: number;
   /** Hang up after this many bytes. */
   breakAt: number;
+  /** The server is there, and cannot answer. */
+  inTrouble: boolean;
 }
 
 function openSite(): Site {
   const site: Site = {
-    body: TINY, type: 'application/octet-stream', modified: 'Mon', online: true, gets: 0, breakAt: Infinity,
+    body: TINY, type: 'application/octet-stream', modified: 'Mon', online: true, gets: 0, breakAt: Infinity, inTrouble: false,
   };
   const kept = new Map<string, Response>();
   vi.stubGlobal('fetch', async (_url: string, { method = 'GET' }: RequestInit = {}) => {
     if (!site.online) throw new TypeError('offline');
     if (method === 'GET') site.gets++;
+    if (site.inTrouble) return new Response(null, { status: 503 });
     if (!site.body) return new Response('no', { status: 404 });
     const headers = {
       'content-type': site.type, 'content-length': String(site.body.length), 'last-modified': site.modified,
@@ -129,6 +132,9 @@ describe('fetching a pack', () => {
     site.online = false;
     await expect(get()).rejects.toThrow(/connection/);
     site.online = true;
+    site.inTrouble = true;
+    await expect(get()).rejects.toThrow(/did not answer/);
+    site.inTrouble = false;
     site.breakAt = 5000;
     await expect(get()).rejects.toThrow(/broke off/);
     await expect(receivePack(new Core(coreModule), '../secret', undefined, { from: FROM })).rejects.toThrow(MissingPack);
@@ -367,5 +373,102 @@ describe('the list of instruments', () => {
     expect(FakeWorker.all.length).toBe(2);
     expect(last().asked).toEqual(['b']);
     list.dispose();
+  });
+
+  describe('a recording that did not come', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.stubGlobal('window', new EventTarget());
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+    const brokeOff = (id: string) => last().say({ id, type: 'failed', reason: 'The connection broke off.' });
+    const backOnline = () => window.dispatchEvent(new Event('online'));
+
+    test('is asked for again when the player says so', () => {
+      const { list, ready, connect } = start();
+      list.need(['a', 'b', 'c']);
+      connect();
+      last().say({ id: 'a', type: 'missing' });
+      brokeOff('b');
+      last().ready('c');
+      askAgain(['a', 'b', 'c']);
+      expect(last().asked).toEqual(['a', 'b', 'c', 'a']);
+      expect([state(list, 'a'), state(list, 'b'), state(list, 'c')]).toEqual(['loading', undefined, 'ready']);
+      last().ready('a');
+      last().ready('b');
+      expect(ready).toEqual(['c', 'a', 'b']);
+      list.dispose();
+    });
+
+    test('is asked for again once the connection is back, unless there is none of it', () => {
+      const { list, connect } = start();
+      list.need(['gone', 'a', 'b']);
+      connect();
+      last().say({ id: 'gone', type: 'missing' });
+      brokeOff('a');
+      last().ready('b');
+      backOnline();
+      expect(last().asked).toEqual(['gone', 'a', 'b', 'a']);
+      last().ready('a');
+      backOnline();
+      expect(last().asked).toEqual(['gone', 'a', 'b', 'a']);
+      expect(state(list, 'gone')).toBe('missing');
+      list.dispose();
+    });
+
+    test('is asked for again when another sound is chosen, but not at every step', () => {
+      const { list, connect } = start();
+      connect();
+      // The first is on, and `a` belongs to the one after it.
+      list.need(['first', 'a']);
+      last().ready('first');
+      brokeOff('a');
+      list.need(['a', 'first', 'third']);
+      last().ready('third');
+      list.need(['first', 'a']);
+      expect(last().asked.filter((id) => id === 'a')).toEqual(['a']);
+      vi.advanceTimersByTime(20_000);
+      // A sound that stays on does not start over by itself.
+      list.need(['first', 'a']);
+      expect(state(list, 'a')).toBe('failed');
+      list.need(['a', 'first', 'third']);
+      expect(state(list, 'a')).toBe('loading');
+      list.dispose();
+    });
+
+    test('is let be when the browser has no room for it', () => {
+      const { list, connect } = start();
+      list.need(['huge']);
+      connect();
+      last().say({ id: 'huge', type: 'progress', stage: 'handingOver', share: 0.9 });
+      list.engineCrashed();
+      list.engineGone();
+      connect();
+      vi.advanceTimersByTime(60_000);
+      askAgain(['huge']);
+      backOnline();
+      list.need([]);
+      list.need(['huge']);
+      expect(state(list, 'huge')).toBe('failed');
+      expect(FakeWorker.all.flatMap(({ asked }) => asked)).toEqual(['huge']);
+      list.dispose();
+    });
+
+    test('is no matter for a list that is done with', () => {
+      const { list, connect } = start();
+      list.need(['a']);
+      connect();
+      brokeOff('a');
+      list.dispose();
+      askAgain(['a']);
+      backOnline();
+      expect(FakeWorker.all.flatMap(({ asked }) => asked)).toEqual(['a']);
+      expect(state(list, 'a')).toBe('failed');
+    });
   });
 });

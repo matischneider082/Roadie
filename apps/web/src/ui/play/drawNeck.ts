@@ -1,11 +1,15 @@
 import { keyName } from '../../core/music';
 import { AT_REST, GAUGES, HAND, palette, stringColor } from '../controls';
+import { drawOctaveLetters, drawTip } from './drawLetters';
 import type { NeckNote } from './neckNotes';
-import { fretX, stringY, type NeckShape } from './neckShape';
+import { fretX, isInSight, stringY, type NeckShape } from './neckShape';
+import type { TypedLetters } from './typedKeys';
 
 /** A flat tone a little darker than the enamel: this is what is played. */
 const BOARD = 'rgb(8 11 10 / 0.26)';
 const INLAYS = [3, 5, 7, 9, 15, 17];
+/** Behind a letter, so that the string does not run through it. */
+const BEHIND = 10;
 /** The most a string swings to either side, and the size of a finger, in distances of two strings. */
 const WIDEST = 0.35;
 const FINGER = 0.38;
@@ -18,6 +22,30 @@ export interface NeckPicture {
   swing: readonly number[];
   /** x where the letters of the open strings begin. Without it there are no letters nor numbers: the neck is a strip. */
   letters?: number;
+  typed?: TypedPlaces | null;
+  /** The place that Enter would pluck. */
+  marked?: { string: number; fret: number } | null;
+  /** Said over the neck while nobody touches it. */
+  tip?: string;
+  /** The number of every fret, and not only of those with an inlay. */
+  hasAllNumbers?: boolean;
+  /** What a song asks for next. */
+  due?: readonly Due[];
+}
+
+/** A note that is still to be played: a ring that fills until its time has come. */
+export interface Due {
+  key: number;
+  /** Where the song shows it on the neck. No string has it when this is 0. */
+  string: number;
+  fret: number;
+  /** From 0, when it comes into sight, to 1, when it is due. */
+  near: number;
+}
+
+/** The letters of the computer's keyboard, while they play, and where on the neck lies what each of them plays. */
+export interface TypedPlaces extends TypedLetters {
+  places: readonly { string: number; fret: number; letter: string }[];
 }
 
 const pitchName = (key: number) => keyName(key).replace(/-?\d+$/, '');
@@ -32,14 +60,18 @@ export function drawNeck(g: CanvasRenderingContext2D, picture: NeckPicture): voi
 
   g.fillStyle = palette.hair;
   for (const wire of wires.slice(1)) g.fillRect(crisp(wire), top, 1, height);
-  g.fillStyle = palette.quiet;
-  g.fillRect(nut - 1.5, top, 3, height);
+  // Further up the neck there is one more wire, not the nut.
+  const isNut = shape.first === 1;
+  g.fillStyle = isNut ? palette.quiet : palette.hair;
+  g.fillRect(isNut ? nut - 1.5 : crisp(nut), top, isNut ? 3 : 1, height);
   drawInlays(g, picture);
 
   for (let string = 1; string <= 6; string++) {
     const note = notes.find((one) => one.string === string);
     drawString(g, shape, string, note, swing[string] ?? 0);
   }
+  if (picture.typed) for (const place of picture.typed.places) drawTypedLetter(g, shape, place);
+  for (const one of picture.due ?? []) drawDue(g, shape, one);
   for (const note of notes) drawFinger(g, shape, note, letters !== undefined);
   if (letters === undefined) return;
 
@@ -47,15 +79,30 @@ export function drawNeck(g: CanvasRenderingContext2D, picture: NeckPicture): voi
   g.textAlign = 'left';
   g.font = `500 17px ${HAND}`;
   for (let string = 1; string <= 6; string++) {
+    const name = pitchName(tuning[string - 1] ?? 0);
+    // Where the disc of the open string reaches it, only the edge of the letter would look out.
+    const isOpen = notes.some((note) => note.on === string && note.fret <= 0);
+    if (isOpen && letters + g.measureText(name).width > nut - spacing * FINGER) continue;
     g.fillStyle = stringColor(string);
-    g.fillText(pitchName(tuning[string - 1] ?? 0), letters, stringY(shape, string) + 6);
+    g.fillText(name, letters, stringY(shape, string) + 6);
   }
   g.textAlign = 'center';
   g.fillStyle = palette.quiet;
   g.font = `500 15px ${HAND}`;
-  for (const fret of [...INLAYS, 12]) {
-    if (fret <= shape.frets) g.fillText(String(fret), fretX(shape, fret), top + height + Math.min(24, spacing * 0.56));
+  const numbered = picture.hasAllNumbers ? wires.slice(1).map((_, i) => shape.first + i) : [...INLAYS, 12];
+  for (const fret of numbered) {
+    if (isInSight(shape, fret)) g.fillText(String(fret), fretX(shape, fret), top + height + Math.min(24, spacing * 0.56));
   }
+  if (picture.typed) drawOctaveLetters(g, picture.typed, letters, width - 12, top - 7);
+  if (picture.tip && !notes.some((note) => note.touched)) drawTip(g, picture.tip, width / 2, top - 7);
+  if (picture.marked) {
+    g.strokeStyle = palette.ivory;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(fretX(shape, picture.marked.fret), stringY(shape, picture.marked.string), spacing * FINGER + 4, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.textAlign = 'center';
   drawTouchedNames(g, shape, notes);
 }
 
@@ -74,7 +121,7 @@ function drawInlays(g: CanvasRenderingContext2D, { shape, notes, letters }: Neck
   g.fillStyle = palette.engraved;
   g.globalAlpha = 0.75;
   const mark = (fret: number, above: number) => {
-    if (fret > shape.frets || isCovered(fret, above)) return;
+    if (!isInSight(shape, fret) || isCovered(fret, above)) return;
     circle(g, fretX(shape, fret), stringY(shape, above) + shape.spacing / 2, letters === undefined ? 2 : 3.5);
   };
   for (const fret of INLAYS) mark(fret, 3);
@@ -132,6 +179,34 @@ function drawString(g: CanvasRenderingContext2D, shape: NeckShape, string: numbe
   line(x, aside, bridge, y, color, thick + 0.6);
 }
 
+function drawTypedLetter(g: CanvasRenderingContext2D, shape: NeckShape, { string, fret, letter }: TypedPlaces['places'][number]): void {
+  if (!isInSight(shape, fret)) return;
+  const x = fretX(shape, fret);
+  const y = stringY(shape, string);
+  g.fillStyle = palette.low;
+  circle(g, x, y, BEHIND);
+  g.fillStyle = palette.ivory;
+  g.font = `600 15px ${HAND}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  g.fillText(letter, x, y + 5);
+}
+
+function drawDue(g: CanvasRenderingContext2D, shape: NeckShape, { string, fret, near }: Due): void {
+  if (!string || !isInSight(shape, fret)) return;
+  const x = fretX(shape, fret);
+  const y = stringY(shape, string);
+  const radius = shape.spacing * FINGER;
+  g.fillStyle = palette.ground;
+  circle(g, x, y, radius);
+  g.fillStyle = g.strokeStyle = stringColor(string);
+  circle(g, x, y, radius * near);
+  g.lineWidth = 2;
+  g.beginPath();
+  g.arc(x, y, radius, 0, Math.PI * 2);
+  g.stroke();
+}
+
 function drawFinger(g: CanvasRenderingContext2D, shape: NeckShape, note: NeckNote, withLetter: boolean): void {
   const x = note.fret > 0 ? fretX(shape, note.fret) : shape.wires[0]!;
   const y = stringY(shape, note.on) + push(shape, note);
@@ -144,7 +219,7 @@ function drawFinger(g: CanvasRenderingContext2D, shape: NeckShape, note: NeckNot
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
   // Beyond the drawn frets the number says where.
-  g.fillText(note.fret > shape.frets ? String(note.fret) : pitchName(note.key), x, y + 6);
+  g.fillText(isInSight(shape, note.fret) ? pitchName(note.key) : String(note.fret), x, y + 6);
 }
 
 /** Names above the fingers, which hide the discs. Moved apart where they would overlap. */

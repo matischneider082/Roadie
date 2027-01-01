@@ -3,7 +3,7 @@ type: Architecture
 title: "AI Sound Design and MCP Integration"
 description: "Stateless sound-designer prompts, provider bridges, input validation, and MCP tool boundaries."
 tags: [architecture, ai, mcp, ag-ui, security]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T21:33:40Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T13:39:03Z" }
 sources:
   - { id: "ai-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/lib.rs", title: "rh-ai Overview" }
   - { id: "arrange", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/arrange.rs", title: "Live Arrangement Planner" }
@@ -26,7 +26,7 @@ sources:
   - { id: "web-answer", resource: "../../apps/web/src/ui/ai/answer.ts", title: "Lines of an Answer in the Browser" }
   - { id: "native-answer", resource: "../../apps/native/src/ui/ai/answer.rs", title: "Lines of an Answer on the Desktop" }
   - { id: "designer-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/sound-designer.md", title: "The Sound Designer and AI Apps" }
-  - { id: "bridge-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/subscription-bridge.md", title: "Subscription Bridge, AG-UI and MCP Apps Cards" }
+  - { id: "bridge-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/subscription-bridge.md", title: "Sign In with a Subscription" }
 ---
 
 # AI Sound Design and MCP Integration
@@ -104,7 +104,7 @@ The desktop app, or `roadie --signin-bridge`, listens on `127.0.0.1:47621` so th
 1. Add the schema, a `ToolCall` variant and a `parse` branch in `tools.rs` or `tools/notes.rs`.
 2. Handle it in `apps/native/src/studio/agents.rs`, and decide whether it must wait while recording.
 3. Update the count, the example call and the read-only list in `tools/tests.rs`.
-4. Update the tool list and counts in `docs/develop/sound-designer.md` and run the [Verification and CI Playbook](../workflows/verification-and-ci.md).
+4. Add its row to the table of tools in `docs/develop/sound-designer.md`. The website build compares that table, and the one of resources, with the code. Then run the [Verification and CI Playbook](../workflows/verification-and-ci.md).
 
 [^ai-lib]: rh-ai Overview
 [^arrange]: Live Arrangement Planner
@@ -127,4 +127,4 @@ The desktop app, or `roadie --signin-bridge`, listens on `127.0.0.1:47621` so th
 [^web-answer]: Lines of an Answer in the Browser
 [^native-answer]: Lines of an Answer on the Desktop
 [^designer-doc]: The Sound Designer and AI Apps
-[^bridge-doc]: Subscription Bridge, AG-UI and MCP Apps Cards
+[^bridge-doc]: Sign In with a Subscription

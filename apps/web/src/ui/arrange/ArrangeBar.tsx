@@ -4,7 +4,6 @@
  * and M is the way to one while something is selected.
  */
 import { useEffect, useRef, type RefObject } from 'react';
-import { MAX_TRACKS } from '../../core/music';
 import type { SectionSpan } from '../../core/model';
 import { useJam, useStudio, useView } from '../../core/react';
 import { Button } from '../controls';
@@ -70,8 +69,9 @@ export function ArrangeBar({ onEdit, onRenameSection, ...rest }: Props) {
 }
 
 const PLACES: readonly Cell[] = ['edit', 'copy', 'paste', 'duplicate', 'select', 'more', 'delete'];
+/** A panel was opened from More, so that is where the focus goes when it closes. */
 const placeOf = (element: Element): number =>
-  PLACES.indexOf(element.closest<HTMLElement>('.action')?.style.gridRowStart as Cell);
+  PLACES.indexOf(element.closest('.panel-bar') ? 'more' : (element.closest<HTMLElement>('.action')?.style.gridRowStart as Cell));
 
 /** Where the focus goes from a button that is gone: to the same place, or the nearest one before it. */
 function nextTo(gone: Element, line: HTMLElement): HTMLElement | null | undefined {
@@ -86,7 +86,7 @@ function nextTo(gone: Element, line: HTMLElement): HTMLElement | null | undefine
  * Delete, Paste and "+ Section" change what stands in the line, and are gone themselves. Without this the focus would be
  * nowhere then, and the next Tab would begin at the top of the page.
  */
-function useKeptFocus(line: RefObject<HTMLElement | null>): void {
+export function useKeptFocus(line: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const element = line.current!;
     let last: HTMLElement | null = null;
@@ -119,25 +119,20 @@ const useMaySong = (): boolean => useJam()?.granted.song ?? true;
 interface Addition {
   label: string;
   onSelect: (button?: HTMLElement) => void;
-  disabled?: boolean;
-  why?: string;
 }
-function useAdd({ onAddTrack, onAddDrummer }: Pick<Props, 'onAddTrack' | 'onAddDrummer'>): Addition[] {
-  const isFull = useView((view) => view.project.tracks.length >= MAX_TRACKS);
-  return [
-    { label: 'Track', onSelect: () => onAddTrack(), disabled: isFull, why: isFull ? 'A song can hold 16 tracks' : undefined },
-    { label: 'Drummer', onSelect: () => onAddDrummer() },
-  ];
-}
+/** A full song has no room for another track, and the sheet says so: a grey word would leave a finger to guess. */
+const toSongFrom = ({ onAddTrack, onAddDrummer }: Pick<Props, 'onAddTrack' | 'onAddDrummer'>): Addition[] => [
+  { label: 'Track', onSelect: () => onAddTrack() },
+  { label: 'Drummer', onSelect: () => onAddDrummer() },
+];
 
 /** Beside the bar in a wide window, where they are always there. */
 function AddButtons(adding: Pick<Props, 'onAddTrack' | 'onAddDrummer'>) {
-  const items = useAdd(adding);
   if (!useMaySong()) return null;
   return (
     <div className="add-buttons">
-      {items.map(({ label, onSelect, disabled, why }) => (
-        <Button key={label} icon="plus" disabled={disabled} title={why} onClick={() => onSelect()}>
+      {toSongFrom(adding).map(({ label, onSelect }) => (
+        <Button key={label} icon="plus" onClick={() => onSelect()}>
           {label}
         </Button>
       ))}
@@ -148,13 +143,12 @@ function AddButtons(adding: Pick<Props, 'onAddTrack' | 'onAddDrummer'>) {
 type NothingProps = Omit<Props, 'onEdit' | 'onRenameSection'> & { isCompact: boolean };
 
 function NothingSelected({ isCompact, onZoom, onAddSection, onMade, ...adding }: NothingProps) {
-  const toSong = useAdd(adding);
   const isNarrow = useIsNarrow();
   const isPhone = useIsPhone();
   const maySong = useMaySong();
   const isGuest = useJam() !== null;
   const items: Addition[] = [
-    ...(isCompact && maySong ? toSong : []),
+    ...(isCompact && maySong ? toSongFrom(adding) : []),
     // Guests arrange blocks, and leave the sections to the host.
     ...(isGuest ? [] : [{ label: 'Section', onSelect: onAddSection }]),
   ];
@@ -162,8 +156,8 @@ function NothingSelected({ isCompact, onZoom, onAddSection, onMade, ...adding }:
     <div className="action-bar" role="toolbar" aria-label="Timeline" {...useCells()} data-nothing>
       <div className="action-what">
         {!isNarrow &&
-          items.map(({ label, onSelect, disabled, why }) => (
-            <Action key={label} icon="plus" disabled={disabled} title={why} onClick={onSelect}>
+          items.map(({ label, onSelect }) => (
+            <Action key={label} icon="plus" onClick={onSelect}>
               {label}
             </Action>
           ))}
@@ -174,7 +168,7 @@ function NothingSelected({ isCompact, onZoom, onAddSection, onMade, ...adding }:
           cell="edit"
           icon="plus"
           label="Add"
-          items={() => items.map(({ label, onSelect, disabled, why }) => ({ label, onSelect: () => onSelect(), disabled, icon: 'plus', detail: why }))}
+          items={() => items.map(({ label, onSelect }) => ({ label, onSelect: () => onSelect(), icon: 'plus' }))}
         >
           Add
         </MenuAction>

@@ -9,7 +9,7 @@ tags:
   - rust
   - wasm
   - web
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T20:30:32Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:07:14Z" }
 sources:
   - id: web-restore
     resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/test/studio.test.ts"
@@ -58,7 +58,7 @@ Use the checks for the files you changed. The pinned toolchain provides `clippy`
 - **Browser app:** `cd apps/web && npm run build && npm test`. `npm run build` chains `npm run wasm` (`scripts/build-wasm.mjs`), `npm run typecheck` (`apps/web/build/typecheck.mjs`), and `vite build`; `npm test` runs `vitest run --project core`[^web-pkg][^tests-doc].
 - **Switching songs.** Wait for the current song to save before opening another, including the first save of a generated song. A failed write must leave its bytes available for retry. Check for a new edit, a different session, pending audio start, a count-in or an armed first note after each wait. Only close the file, score or template picker on success. In `apps/web`, run `npm test -- test/library.test.ts test/studio.test.ts` for failed writes, concurrent saves and recording interlocks[^web-restore].
 - **Player upgrades and rollbacks:** restore a readable song in place. A failed restore must keep its original bytes and metadata even after the next change. A fresh song gets its own id until the same session accepts the load and advances its revision. Check this after a second crash during recovery too. In two tabs, verify that a stale edit after another save or deletion gets its own copy. Compare the stored project with the last accepted bytes in the same write transaction. Close older players first because they can still overwrite a newer save. Check with disposable storage before changing the player or its redirect[^web-restore].
-- **Website:** after `npm ci --ignore-scripts` in `site/`, run `node site/build.mjs --play apps/web/dist` and `node site/build.mjs --cloud`. The second command checks the standalone cloud site and writes its redirect include outside the public directory[^test-yml][^site-build]. After a change in `site/`, also run `cd apps/web && npm run test:look -- website`, which builds the website into a folder of its own and visits it on a phone, a tablet and a computer. It is not part of GitHub Actions. `npm test` covers the website's search in `test/website-search.test.ts`[^tests-doc].
+- **Website:** after `npm ci --ignore-scripts` in `site/`, run `node site/build.mjs --play apps/web/dist` and `node site/build.mjs --cloud`. The second command checks the standalone cloud site and writes its redirect include outside the public directory[^test-yml][^site-build]. While writing, `node site/build.mjs --lenient --out target/site-try` checks the pages in a few seconds and without the browser app. After a change in `site/`, also run `cd apps/web && npm run test:look -- website`, which builds the website into a folder of its own and visits it on a phone, a tablet and a computer. It opens every address in `site/moved.json` with and without scripts, and looks for every line that `site/download.json` asks for. It is not part of GitHub Actions. `npm test` covers the website's search in `test/website-search.test.ts`[^tests-doc].
 - **Privacy, licences, and OKF:** run `node .github/scripts/nothing-private.mjs`, `node scripts/licences.mjs --check`, and `node scripts/okf.mjs check --strict` (see [Privacy, Licensing, and Release Policy](./privacy-and-release.md))[^contributing][^test-yml].
 
 ## Regeneration and parity workflows
@@ -84,7 +84,15 @@ Use the checks for the files you changed. The pinned toolchain provides `clippy`
 - **Security and dependency workflows:** `Audit` runs `cargo deny --locked check` and `npm audit` (`--omit=dev`, `--audit-level=high`, and `npm audit signatures`) in `apps/web` and `site`[^audit-yml]; `Dependency review` (**New packages**, failing on moderate+ severity and unapproved licences across Rust, npm, and `services/tones/uv.lock`)[^dep-review-yml] and `CodeQL` (`actions`, `javascript-typescript`, `rust`, with repository Default setup kept off)[^codeql-yml] gate public pull requests.
 - **Common failure modes:**
   - `build-wasm.mjs` fails if `roadie.wasm` has any WebAssembly imports or contains local build paths or `Instant`/`SystemTime` panic strings; re-run `npm run wasm` whenever browser tests report a stale WASM core[^build-wasm][^tests-doc].
-  - `site/build.mjs` fails if any `docs/guide/` or `docs/develop/` page omits a leading `# Title` (including YAML frontmatter), is unlisted in its `README.md`, breaks a link/anchor/image, violates the strict CSP, or drifts from `crates/rh-session/data/stations.json`[^site-build].
+  - `site/build.mjs` fails if any `docs/guide/` or `docs/develop/` page omits a leading `# Title` (including YAML frontmatter), is unlisted in its `README.md`, breaks a link/anchor/image, violates the strict CSP, or drifts from `crates/rh-session/data/stations.json`[^site-build]. It also fails when
+    - the list in a `README.md` calls a page by another name than its title,
+    - an old address in `site/moved.json` still has its heading, its new place has none, or a link still uses the old one,
+    - an entry in `site/download.json` names no heading, or the download links are about another version,
+    - a name in bold in `docs/develop/interface.md` or `look.md` is not in the source of the app it is about, or a colour in `look.md` is not the one in `tokens.css` and `theme.rs`,
+    - the tables of tools and resources in `docs/develop/sound-designer.md`, or the numbers of songs, sounds and amps that the pages tell, differ from the code,
+    - a key that `shortcuts.ts` or `keys.rs` lists is missing in the table for its place under `Shortcuts` in `docs/guide/play-and-change-sounds.md`,
+    - an app leads to a page or a heading of the guide that is not there. An old address in `site/moved.json` counts. Prefer it in an app for as long as the published website does not have the new page,
+    - a page has one of the American spellings that it knows, or `->` for the way through menus.
   - Windows commits can drop executable bits on `*.sh`/`*.command`; restore with `git update-index --chmod=+x`[^test-yml].
 
 [^verify-instruments]: Instrument Distribution Checks

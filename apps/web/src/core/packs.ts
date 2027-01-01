@@ -84,6 +84,7 @@ async function find(url: string, id: string): Promise<Found> {
   const now = await fetch(url, { method: 'HEAD', cache: 'no-store' }).catch(() => null);
   if (kept && (!now || now.status >= 500 || sameFile(kept, now))) return { response: kept };
   if (!now) throw new Error('There is no connection.');
+  if (now.status >= 500) throw new Error('The server did not answer.');
   if (!isPack(now)) {
     await cache?.delete(key);
     throw new MissingPack(id);

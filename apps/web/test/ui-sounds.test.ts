@@ -7,8 +7,12 @@ import { emptyStatus } from '../src/core/status';
 import type { InstrumentState } from '../src/core/studio';
 import type { Station } from '../src/core/types/Station';
 import { addDrummer } from '../src/ui/play/addDrummer';
+import { indexSounds, isSpelled, searchSounds } from '../src/ui/play/findSounds';
+import { readPlayed, withPlayed } from '../src/ui/play/lately';
+import { questionFor } from '../src/ui/play/MoveSounds';
 import { keysOf, notesOnNeck, type NeckSetup } from '../src/ui/play/neckNotes';
-import { isChanged, loadingShare, partOf, shelfAfter, shelfOf, stationRows, usualSound, type Stock } from '../src/ui/play/shelves';
+import { aboutSound, absentIn, isChanged, KINDS, loadingShare, partOf, shelfAfter, shelfOf, soundAfter, stationRows, usualSound, type Stock } from '../src/ui/play/shelves';
+import { unheard } from '../src/ui/play/SoundLine';
 import { coreModule } from './support/core';
 
 const session = () => new SessionCore(coreModule);
@@ -47,6 +51,57 @@ describe('shelves', () => {
     const along = stock([station('flash', [keys.id])]);
     expect(shelfAfter('along', keys, along)).toBe('along');
     expect(shelfAfter('along', bass, along)).toBe('bass');
+  });
+
+  it('stay with My sounds for what was played lately, which stands there too', () => {
+    expect(shelfAfter('mine', bass, stock([], [own]), [bass.id])).toBe('mine');
+    expect(shelfAfter('keys', bass, stock([], [own]), [bass.id])).toBe('bass');
+  });
+});
+
+describe('the sound after this one', () => {
+  const of = (kind: string) => patches.filter(({ category }) => category === kind).map(({ id }) => id);
+  const after = (id: string, step: 1 | -1, open: Parameters<typeof soundAfter>[2] = null) =>
+    soundAfter(patches.find((patch) => patch.id === id)!, step, open, stock());
+
+  it('is the next one in the list, and at the end of a kind the first of the next kind', () => {
+    const [first, second] = of('keys');
+    expect(after(first!, 1)).toBe(second);
+    expect(after(second!, -1)).toBe(first);
+    expect(after(of('keys').at(-1)!, 1)).toBe(of('organ')[0]);
+    expect(after(of('organ')[0]!, -1)).toBe(of('keys').at(-1));
+    expect(after(of('leads').at(-1)!, 1)).toBe(first);
+  });
+  it('passes every sound of every kind once, in the order of the shelves', () => {
+    const order = KINDS.filter((kind) => kind !== 'drums').flatMap(of);
+    const met = order.reduce<string[]>((had) => [...had, after(had.at(-1)!, 1)], [order[0]!]);
+    expect(met).toEqual([...order, order[0]]);
+  });
+  it('stays with the drums for a drummer', () => {
+    expect(after(of('drums').at(-1)!, 1)).toBe(of('drums')[0]);
+    expect(after(of('drums')[0]!, -1)).toBe(of('drums').at(-1));
+  });
+  it('goes round what the player kept, and round a station, for as long as that is open', () => {
+    const open = { shelf: 'mine', sounds: ['my-own', bass.id, keys.id] } as const;
+    expect(after(bass.id, 1, open)).toBe(keys.id);
+    expect(after(keys.id, 1, open)).toBe('my-own');
+    expect(after(of('organ')[0]!, 1, open)).toBe(of('organ')[1]);
+    expect(after(bass.id, 1, { shelf: 'bass', sounds: [bass.id] })).toBe(of('bass')[1]);
+  });
+  it('is the first of its kind after a sound that stands nowhere', () => {
+    const idea = { ...bass, id: 'an-idea' };
+    expect(soundAfter(idea, 1, null, stock())).toBe(of('bass')[0]);
+    expect(soundAfter(idea, -1, null, stock())).toBe(of('bass').at(-1));
+  });
+});
+
+describe('what a sound says about itself', () => {
+  it('is for an own one what it was made from, as long as it has no words of its own', () => {
+    const own: Patch = { ...keys, id: 'mine-1', name: 'Rehearsal lead' };
+    expect(aboutSound(keys, stock([], [own]))).toBe(keys.blurb);
+    expect(aboutSound(own, stock([], [own]))).toBe(`Made from ${keys.name}.`);
+    expect(aboutSound({ ...own, blurb: 'For the second verse' }, stock([], [own]))).toBe('For the second verse');
+    expect(aboutSound(own, stock())).toBe(keys.blurb);
   });
 });
 
@@ -198,6 +253,83 @@ describe('the drawn neck', () => {
   });
 });
 
+describe('finding a sound', () => {
+  const { instruments } = session().catalog();
+  const own: Patch = { ...keys, id: 'my-dusty-tape-1', name: 'Dusty tape', blurb: '' };
+  const index = indexSounds(stock([], [own]), instruments);
+  const find = (typed: string) => searchSounds(index, typed);
+
+  it('shows all of them in the order of the shelves until something is typed', () => {
+    const { found, isSure } = find('  ');
+    expect(found.map(({ sound }) => sound.id)).toEqual([own.id, ...KINDS.flatMap((kind) => patches.filter(({ category }) => category === kind).map(({ id }) => id))]);
+    expect(isSure).toBe(false);
+  });
+  it('finds each by its name, before all others', () => {
+    for (const { name } of [own, ...patches]) expect([name, find(name).found[0]?.sound.name]).toEqual([name, name]);
+  });
+  it('finds them by what they are, which is seldom in their names', () => {
+    for (const { id, name } of instruments) {
+      const having = patches.filter(({ layers }) => layers.some(({ voice }) => voice.type === 'sampled' && voice.instrument === id));
+      const found = find(name).found.map(({ sound }) => sound.id);
+      expect([name, having.filter((sound) => !found.includes(sound.id))]).toEqual([name, []]);
+    }
+    expect(find('guitar').found.filter(({ sound }) => sound.category === 'guitar')).toHaveLength(patches.filter(({ category }) => category === 'guitar').length);
+  });
+  it('wants every word, in any order, and forgives a slip without being sure of it', () => {
+    const [first, last] = keys.name.toLowerCase().split(' ') as [string, string];
+    expect(find(`${last} ${first}`).found[0]!.sound.id).toBe(keys.id);
+    expect(find(`${first} qqqq`).found).toEqual([]);
+    expect(find('guitar').isSure).toBe(true);
+    expect(find('guitra')).toMatchObject({ isSure: false });
+    expect(find('guitra').found.length).toBeGreaterThan(0);
+  });
+  it('knows a word that is only like another one from one that is spelled out', () => {
+    expect(isSpelled('blue mo', 'Blue Morning')).toBe(true);
+    expect(isSpelled('blew mo', 'Blue Morning')).toBe(false);
+  });
+});
+
+describe('what was played lately', () => {
+  it('has the newest first, each once, and no more than one can take in', () => {
+    expect(withPlayed(['a', 'b', 'c'], 'c')).toEqual(['c', 'a', 'b']);
+    expect(withPlayed(['1', '2', '3', '4', '5', '6', '7', '8'], '9')).toEqual(['9', '1', '2', '3', '4', '5', '6', '7']);
+  });
+  it('begins anew when what was remembered cannot be read', () => {
+    expect(readPlayed('["a","b"]')).toEqual(['a', 'b']);
+    for (const text of [null, '', '{', '{"a":1}', 'null', '7']) expect(readPlayed(text)).toEqual([]);
+    expect(readPlayed('["a",7,null,"b"]')).toEqual(['a', 'b']);
+  });
+});
+
+describe('a track that cannot be heard', () => {
+  const tracks = () => {
+    const at = session();
+    for (const preset of [keys.id, bass.id, bass.id]) at.dispatch({ type: 'addTrack', preset });
+    return at.view.project.tracks;
+  };
+  const mixed = (changes: { mute?: boolean; solo?: boolean }[]) => tracks().map((track, i) => ({ ...track, mix: { ...track.mix, ...changes[i] } }));
+
+  it('says why, and how to hear it again', () => {
+    const [first, ...others] = mixed([{ mute: true }]);
+    expect(unheard([first!, ...others], first!)).toMatchObject({ why: 'This track is muted.', way: 'Unmute', deeds: [{ track: first!.id, mix: { mute: false } }] });
+    expect(unheard([first!, ...others], others[0]!)).toBeNull();
+  });
+  it('ends every solo at once, and is not said to be silent while it is on solo itself', () => {
+    const all = mixed([{}, { solo: true }, { solo: true }]);
+    expect(unheard(all, all[0]!)!.deeds.map((deed) => 'track' in deed && deed.track)).toEqual([all[1]!.id, all[2]!.id]);
+    expect(unheard(all, all[0]!)!.why).toBe(`${all[1]!.name} is on solo, so this track is silent.`);
+    expect(unheard(all, all[1]!)).toBeNull();
+  });
+});
+
+describe('opening a file with sounds', () => {
+  it('says how many come in, and what happens to the settings', () => {
+    expect(questionFor(1)).toBe('Add 1 sound? Your MIDI settings are replaced.');
+    expect(questionFor(12)).toBe('Add 12 sounds? Your MIDI settings are replaced.');
+    expect(questionFor(0)).toBe('There are no sounds in this file. Replace your MIDI settings with those in it?');
+  });
+});
+
 describe('recordings on their way', () => {
   const recorded = (...instruments: string[]): Patch => ({
     ...keys,
@@ -212,6 +344,14 @@ describe('recordings on their way', () => {
     const half = states({ grand: { state: 'loading', share: 0.5 }, strings: { state: 'ready' } });
     expect(loadingShare(recorded('grand'), half)).toBe(0.5);
     expect(loadingShare(recorded('grand', 'strings'), half)).toBe(0.75);
+  });
+  it('are said to be absent once it is known, and why, first of all one that can be asked for again', () => {
+    const both = recorded('grand', 'strings');
+    expect(absentIn(both, new Map())).toBeNull();
+    expect(absentIn(both, states({ grand: { state: 'loading', share: 0.5 }, strings: { state: 'ready' } }))).toBeNull();
+    expect(absentIn(both, states({ grand: { state: 'ready' }, strings: { state: 'missing' } }))).toEqual({ id: 'strings', why: 'none' });
+    expect(absentIn(both, states({ grand: { state: 'failed', reason: 'x', isFinal: true } }))).toEqual({ id: 'grand', why: 'noRoom' });
+    expect(absentIn(both, states({ grand: { state: 'missing' }, strings: { state: 'failed', reason: 'x' } }))).toEqual({ id: 'strings', why: 'brokeOff' });
   });
   it('are no news when they are there, missing, or not wanted', () => {
     expect(loadingShare(keys, new Map())).toBeNull();

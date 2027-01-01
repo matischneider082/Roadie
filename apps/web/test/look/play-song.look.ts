@@ -30,7 +30,7 @@ const TUNE = (() => {
 
 /**
  * In the page: `run` knows the chart and the clock of the run, `notes()` what the pause lists, `placeOf(key)` where it is
- * played on what is drawn, and `perform(notes)` touches each of them in time. `recording(name)` is a file to guess notes
+ * played on what is drawn, `keyAt(x, y)` what lies there, and `perform(notes)` touches each of them in time. `recording(name)` is a file to guess notes
  * from. After `plugIn()` there is a microphone, and `pluckAt(times, late)` plays into it, so many seconds after those times
  * of what comes out of the speakers. `clicks()` are the times at which clicks sound.
  */
@@ -52,12 +52,12 @@ const HELP = `
     const { width, height } = canvas.getBoundingClientRect();
     if (surface.get() === 'keys') {
       const keys = pianoKeys(width, height, 26, (keysOctave.get() + 1) * 12);
-      return { on: 'keys', placeOf: (key) => { const one = keys.find((each) => each.key === key); return one && [one.x + one.width / 2, one.y + one.height * 0.9]; } };
+      return { on: 'keys', keyAt: (x) => keys.find((one) => Math.abs(one.x + one.width / 2 - x) < 1)?.key, placeOf: (key) => { const one = keys.find((each) => each.key === key); return one && [one.x + one.width / 2, one.y + one.height * 0.9]; } };
     }
     const length = (name) => parseFloat(getComputedStyle(canvas).getPropertyValue(name));
     const shape = neck.neckShape(width, height, { nut: length('--nut'), band: 26, below: length('--numbers') });
     const { tuning, transpose } = studio.view.input;
-    return { on: 'neck', placeOf: (key) => {
+    return { on: 'neck', keyAt: (x, y) => tuning[neck.stringAt(shape, y) - 1] + neck.fretAt(shape, x) + transpose, placeOf: (key) => {
       const string = tuning.findIndex((open) => key - open - transpose >= 0 && key - open - transpose <= shape.frets);
       return string < 0 ? undefined : [neck.fretX(shape, key - tuning[string] - transpose), neck.stringY(shape, string + 1)];
     } };
@@ -267,6 +267,68 @@ describe.skipIf(!browserPath)('playing a song', () => {
     // Nothing went wrong, so there is nothing to practise.
     expect(await page.text('.stage-turn-options')).toBe('Play at 105%');
   }, 90_000);
+
+  it.each([
+    ['the keys of a computer', LARGE, 'keys'], ['the neck of a computer', LARGE, 'neck'],
+    ['the keys of a phone', PHONE, 'keys'], ['the neck of a phone', PHONE, 'neck'], ['a neck on its side', LANDSCAPE, 'neck'],
+  ] as const)('shows on %s what comes next a beat ahead, where it is played', async (_, size, on) => {
+    await enter([...size], { before: () => page.evaluate(`import('/src/ui/frame/state.ts').then(({ surface }) => surface.set('${on}'))`) });
+    await example();
+    await choose('Full part');
+    // The rings on the neck and the framed keys, as they were drawn last.
+    await page.evaluate(`void (() => {
+      window.framed = [];
+      let ring;
+      const { clearRect, beginPath, arc, stroke, strokeRect } = CanvasRenderingContext2D.prototype;
+      const isIt = (g) => g.canvas.matches('.stage-run canvas.neck');
+      Object.assign(CanvasRenderingContext2D.prototype, {
+        clearRect(...box) { if (isIt(this)) framed.length = 0; clearRect.apply(this, box); },
+        beginPath() { ring = undefined; beginPath.call(this); },
+        arc(x, y, ...rest) { ring = [x, y]; arc.call(this, x, y, ...rest); },
+        stroke(...path) { if (isIt(this) && ring) framed.push(ring); stroke.apply(this, path); },
+        strokeRect(x, y, width, height) { if (isIt(this)) framed.push([x + width / 2, y + height / 2]); strokeRect.call(this, x, y, width, height); },
+      });
+    })()`);
+    await start();
+    await page.press('Pause');
+    await page.evaluate('window.score = notes()');
+    /** From now on `asked()` knows which keys are marked. The instrument is not as high in a pause as in a run. */
+    const look = () => page.evaluate('drawn().then(({ keyAt }) => { window.asked = () => [...new Set(framed.map(([x, y]) => keyAt(x, y)))]; })');
+    await look();
+    // While it counts in there is time to find the first one.
+    expect(await page.evaluate('asked()')).toEqual(expect.arrayContaining(await page.evaluate<number[]>('score[0]')));
+    await page.press('Resume');
+    await look();
+    type Seen = { now: number; before: number; keys: number[] };
+    const { frames, cues, beat } = await page.evaluate<{ frames: Seen[]; cues: [number, number[]][]; beat: number }>(`(async () => {
+      void perform(score);
+      const times = [now(), now()];
+      const frames = [];
+      while (now() < run.chart.countIn + 2 * run.chart.bar) {
+        await new Promise(requestAnimationFrame);
+        // On a busy computer a frame takes its time, and what is seen was drawn in the one before. The clock of the sound may
+        // step back, and the page draws by it.
+        times.push(now());
+        frames.push({ now: Math.max(...times), before: Math.min(...times.slice(-3)), keys: asked() });
+      }
+      return { frames, cues: run.chart.cues.map(({ time }, i) => [time, score[i]]), beat: run.chart.bar / 4 };
+    })()`);
+    const end = frames.at(-1)!.now;
+    const passed = cues.filter(([time]) => time < end);
+    expect(passed.length).toBeGreaterThan(3);
+    for (const [time, keys] of passed) {
+      const ahead = frames.filter(({ now, before }) => before > time - beat && now < time);
+      expect(ahead.length).toBeGreaterThan(0);
+      expect(ahead.filter((seen) => !keys.every((key) => seen.keys.includes(key)))).toEqual([]);
+    }
+    // And nothing that is over, or further off. A note that was not hit can be for a third of a second.
+    const wrong = frames.filter(({ now, before, keys: marked }) => {
+      const near = cues.filter(([time]) => time > before - 0.4 && time < now + beat);
+      const next = cues.find(([time]) => time > before);
+      return marked.some((key) => ![...near, ...(next ? [next] : [])].some(([, keys]) => keys.includes(key)));
+    });
+    expect(wrong).toEqual([]);
+  }, 60_000);
 
   it('leaves a guitarist the neck, and says how the part was moved to fit it', async () => {
     await enter(LARGE, { query: '?guitar=jamstik' });
@@ -572,7 +634,7 @@ describe.skipIf(!browserPath)('playing a song', () => {
     expect((await beats())[0]).toBe(2.5);
     await fix('.stage-edit-row input', '9');
     expect((await beats())[0]).toBe(4.99);
-    expect(await page.text('.stage-setup details:last-of-type summary')).toBe('Correct the estimated chart · 1 correction');
+    expect(await page.text('.stage-setup details:last-of-type summary')).toBe('Put right what was misheard · 1 correction');
   }, 60_000);
 
   it('brings dropped corrections back, also another day', async () => {

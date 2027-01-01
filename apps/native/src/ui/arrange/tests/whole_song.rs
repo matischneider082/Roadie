@@ -180,7 +180,9 @@ fn a_section_that_is_deleted_or_cut_closes_the_gap() {
     b.tap_section("Chorus", 0);
     b.press("More");
     assert!(b.says("Moves the rest of the song earlier"));
-    assert!(!b.says("Mute") && !b.says("Split at playhead"));
+    assert!(!b.says("Split at playhead"));
+    let mutes = b.texts.iter().filter(|(text, _)| text == "Mute").count();
+    assert_eq!(mutes, b.project().tracks.len(), "only beside the tracks");
     b.press("Cut");
     assert_eq!(sections(&b), closed);
     assert_eq!(b.undo_is(), "Cut section");

@@ -14,6 +14,7 @@
 //! order of the list. When that finds nothing, it looks once more and forgives a slip for every three letters. What
 //! is shorter than five letters begins like too many other words, so it has to be like the whole of one.
 
+/// How many of those that fit are shown.
 pub const MOST_RESULTS: usize = 40;
 /// Letters somebody has to type for every slip that is forgiven, at the first and at the second look.
 const STRICT: usize = 5;
@@ -68,7 +69,6 @@ impl Index {
             found = look(FORGIVING);
         }
         found.sort_by_key(|(score, i)| (std::cmp::Reverse(*score), *i));
-        found.truncate(MOST_RESULTS);
         found.into_iter().map(|(_, i)| i).collect()
     }
 }
@@ -340,7 +340,7 @@ mod tests {
     }
 
     #[test]
-    fn nothing_typed_finds_nothing_and_much_is_cut() {
+    fn nothing_typed_finds_nothing_and_many_stay_in_order() {
         assert!(find("").is_empty() && find("  !? ").is_empty());
         let begun = find("the");
         assert_eq!(
@@ -353,7 +353,7 @@ mod tests {
             .collect();
         let index = Index::new(many.iter().map(|(t, a)| (t.as_str(), a.as_str())));
         let found = index.find("song");
-        assert_eq!(found, (0..MOST_RESULTS).collect::<Vec<_>>(), "in order");
+        assert_eq!(found, (0..90).collect::<Vec<_>>(), "all of them, in order");
     }
 
     #[test]

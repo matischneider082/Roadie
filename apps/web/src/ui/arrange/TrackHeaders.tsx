@@ -1,22 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { faderGain, gainDb } from '../../core/music';
 import type { Mix, Track } from '../../core/model';
 import { useFrame, useJam, useStudio, useView } from '../../core/react';
-import { Fader, Icon, IconButton, MenuButton, type MenuItem } from '../controls';
+import { Button, Fader, Icon, MenuButton, Popover, type MenuItem } from '../controls';
 import { dbPosition, FLOOR_DB, MeterLevel } from '../controls/level';
 import { PlayerDot, usePlayerOn } from '../jam/PlayerDot';
+import { isLarger } from '../larger';
+import { volumeText } from '../mix/values';
+import { useMediaQuery } from '../mobile/viewport';
 import { CATEGORY_NAMES, CategoryIcon } from './CategoryIcon';
 import { carriedBy, type Carried } from './drawTimeline';
 import { Gestures, type GestureHandlers, type PointerKind } from './gestures';
 import type { Timeline } from './timeline';
 
-/** "+1.5 dB", "0 dB", "−7.5 dB" with a real minus, which is as wide as the plus, or "Silent". */
-export const volumeText = (position: number): string => {
-  const db = Math.round(gainDb(faderGain(position)) * 10) / 10;
-  if (db < -60) return 'Silent';
-  if (db === 0) return '0 dB';
-  return `${db > 0 ? '+' : '−'}${Math.abs(db).toFixed(1)} dB`;
-};
+/** Where a header has no room for the line of its volume, which is in its menu then. The same as in arrange.css. */
+const withoutLine = globalThis.matchMedia?.('(max-width: 1179px), (max-height: 559px)') ?? null;
 
 interface Lift extends Carried {
   track: number;
@@ -28,12 +25,13 @@ interface Props {
   /** Each track is one line: its name, mute and solo. */
   inLines: boolean;
   onChangeSound: (track: number) => void;
+  onWriteNotes: (track: number) => void;
   onRename: (track: number) => void;
   renaming: number | null;
 }
 
 /** The column of track headers. It scrolls with the lanes, and a header can be picked up and moved. */
-export function TrackHeaders({ timeline, list, inLines, onChangeSound, onRename, renaming }: Props) {
+export function TrackHeaders({ timeline, list, inLines, renaming, ...onWish }: Props) {
   const studio = useStudio();
   const tracks = useView((view) => view.project.tracks);
   const armed = useView((view) => view.armed);
@@ -122,6 +120,7 @@ export function TrackHeaders({ timeline, list, inLines, onChangeSound, onRename,
       e.preventDefault();
     };
     const wheel = (e: WheelEvent) => {
+      if (isLarger()) return;
       e.preventDefault();
       timeline.scrollBy(0, e.deltaY);
     };
@@ -147,6 +146,8 @@ export function TrackHeaders({ timeline, list, inLines, onChangeSound, onRename,
     return { translate: `0 ${carriedBy(index, lift, timeline.rowH)}px`, zIndex: id === lift.track ? 1 : undefined };
   };
 
+  useFocusOnNext(column, tracks.length);
+
   return (
     <div className="track-column" ref={column} data-lines={inLines || undefined} onContextMenu={(event) => event.preventDefault()}>
       <div className="track-list" ref={list} data-lifting={lift ? true : undefined}>
@@ -161,13 +162,34 @@ export function TrackHeaders({ timeline, list, inLines, onChangeSound, onRename,
             lifted={track.id === lift?.track}
             style={shift(index, track.id)}
             renaming={renaming === track.id}
-            onRename={onRename}
-            onChangeSound={onChangeSound}
+            {...onWish}
           />
         ))}
       </div>
     </div>
   );
+}
+
+/** A track that is deleted takes the button along that had the focus. The one in its place goes on from there. */
+function useFocusOnNext(column: RefObject<HTMLElement | null>, count: number): void {
+  const last = useRef(-1);
+  useEffect(() => {
+    const look = ({ target }: FocusEvent) => {
+      const at = target as Element;
+      // Another view may have taken its place by now.
+      const track = column.current?.contains(at) ? at.closest('.track') : null;
+      // What a header opens gives the focus back to it.
+      if (track) last.current = [...track.parentElement!.children].indexOf(track);
+      else if (!at.closest('.popover')) last.current = -1;
+    };
+    document.addEventListener('focusin', look);
+    return () => document.removeEventListener('focusin', look);
+  }, [column]);
+  useEffect(() => {
+    if (last.current < 0 || document.activeElement !== document.body) return;
+    const names = column.current!.querySelectorAll<HTMLElement>('.track-arm');
+    names[Math.min(last.current, names.length - 1)]?.focus({ preventScroll: true });
+  }, [column, count]);
 }
 
 interface HeaderProps {
@@ -181,9 +203,10 @@ interface HeaderProps {
   renaming: boolean;
   onRename: (track: number) => void;
   onChangeSound: (track: number) => void;
+  onWriteNotes: (track: number) => void;
 }
 
-function TrackHeader({ track, index, count, inLine, armed, lifted, style, renaming, onRename, onChangeSound }: HeaderProps) {
+function TrackHeader({ track, index, count, inLine, armed, lifted, style, renaming, onRename, onChangeSound, onWriteNotes }: HeaderProps) {
   const studio = useStudio();
   const { id, name, patch, mix } = track;
   const setMix = (change: Partial<Mix>) => studio.dispatch({ type: 'setMix', track: id, mix: { ...mix, ...change } });
@@ -194,14 +217,39 @@ function TrackHeader({ track, index, count, inLine, armed, lifted, style, renami
   const player = usePlayerOn(id);
   const mayEdit = jam?.granted.track(id) ?? true;
   const maySong = jam?.granted.song ?? true;
+  const isRecording = useView((view) => view.recording !== null);
+  const hasLine = !useMediaQuery(withoutLine);
+  const [showsVolume, setShowsVolume] = useState(false);
+  const arm = useRef<HTMLButtonElement>(null);
+  const wasRenaming = useRef(false);
+  useEffect(() => {
+    // The field is gone, and its focus with it.
+    if (wasRenaming.current && !renaming && document.activeElement === document.body) arm.current?.focus({ preventScroll: true });
+    wasRenaming.current = renaming;
+  }, [renaming]);
   const own: MenuItem[] = [
     { label: 'Rename', icon: 'pencil', onSelect: () => onRename(id) },
     { label: 'Change sound', icon: 'wave', onSelect: () => onChangeSound(id) },
+    ...(hasLine ? [] : [{ label: 'Volume', icon: 'sliders', detail: volumeText(mix.volume), onSelect: () => setShowsVolume(true) } satisfies MenuItem]),
+    { label: 'Write notes at the playhead', icon: 'plus', disabled: isRecording, onSelect: () => onWriteNotes(id) },
   ];
+  const volume = (
+    <Fader
+      label={`${name} volume`}
+      orientation="horizontal"
+      value={mix.volume}
+      disabled={!mayEdit}
+      defaultValue={0.8}
+      format={volumeText}
+      bubble={hasLine}
+      onChange={(value) => setMix({ volume: value })}
+      onEnd={() => studio.dispatch({ type: 'endGesture' })}
+    />
+  );
   const whole: MenuItem[] = [
-    { label: 'Duplicate', icon: 'duplicate', onSelect: () => studio.dispatch({ type: 'duplicateTrack', track: id }) },
     { label: 'Move up', icon: 'up', disabled: index === 0, onSelect: () => move(-1) },
     { label: 'Move down', icon: 'down', disabled: index === count - 1, onSelect: () => move(1) },
+    { label: 'Duplicate', icon: 'duplicate', onSelect: () => studio.dispatch({ type: 'duplicateTrack', track: id }) },
     {
       label: 'Delete track',
       icon: 'trash',
@@ -233,12 +281,13 @@ function TrackHeader({ track, index, count, inLine, armed, lifted, style, renami
         ) : (
           <button
             type="button"
+            ref={arm}
             className="track-arm"
             aria-pressed={armed}
-            title={jam ? 'Look at this track' : 'Play this track with your guitar'}
+            title={jam ? 'Look at this track' : 'Play this track'}
             onClick={() => studio.dispatch({ type: 'armTrack', track: id })}
           >
-            {player ? <PlayerDot player={player} size={26} /> : inLine && <CategoryIcon category={patch.category} size={22} />}
+            {player ? <PlayerDot player={player} size={26} /> : <CategoryIcon category={patch.category} size={22} />}
             <span className="track-names">
               <b>{name}</b>
               {!inLine && <small>{player && player.name !== name ? `${player.name}, ${sound}` : sound}</small>}
@@ -253,38 +302,44 @@ function TrackHeader({ track, index, count, inLine, armed, lifted, style, renami
             {maySong && <Icon name="grip" />}
           </span>
         )}
-        <IconButton
+        <Button
           className="track-toggle mute"
-          icon="mute"
-          label={`Mute ${name}`}
           variant="switch"
           on={mix.mute}
           disabled={!mayEdit}
+          aria-label={`Mute ${name}`}
           onClick={() => setMix({ mute: !mix.mute })}
-        />
-        <IconButton
+        >
+          Mute
+        </Button>
+        {/* A guest who may not have it is told why, as in Mix. */}
+        <Button
           className="track-toggle"
-          icon="solo"
-          label={`Solo ${name}`}
           variant="switch"
           on={mix.solo}
-          disabled={!maySong}
+          disabled={!mayEdit}
+          aria-label={`Solo ${name}`}
           onClick={() => setMix({ solo: !mix.solo })}
-        />
-        {!inLine && <div className="track-volume">
-          <TrackLevel track={id} />
-          <Fader
-            label={`${name} volume`}
-            orientation="horizontal"
-            value={mix.volume}
-            disabled={!mayEdit}
-            defaultValue={0.8}
-            format={volumeText}
-            onChange={(volume) => setMix({ volume })}
-            onEnd={() => studio.dispatch({ type: 'endGesture' })}
-          />
-        </div>}
+        >
+          Solo
+        </Button>
+        {!inLine && hasLine && (
+          <div className="track-volume">
+            <TrackLevel track={id} />
+            {volume}
+          </div>
+        )}
       </div>
+      {showsVolume && !hasLine && (
+        <Popover anchor={arm} label={`Volume of ${name}`} className="volume-panel" onClose={() => setShowsVolume(false)}>
+          <div className="panel-slider">
+            <span>
+              Volume <b>{volumeText(mix.volume)}</b>
+            </span>
+            {volume}
+          </div>
+        </Popover>
+      )}
     </section>
   );
 }

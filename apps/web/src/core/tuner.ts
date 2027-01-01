@@ -160,15 +160,17 @@ export class TunerHost {
     this.#reading.hint = new TextDecoder().decode(this.#core.output());
   }
 
-  /** Start tuning. For the microphone, call it from a tap or key press; look at `state` after. */
-  open(source: TunerSource): Promise<void> {
-    if (this.state.open && source === this.state.source && this.state.mic !== 'failed') {
-      return Promise.resolve();
-    }
+  /**
+   * Start tuning. For the microphone, call it from a tap or key press; look at `state` after. Where nobody asked for that,
+   * `listen` is false: it stays off until the next call.
+   */
+  open(source: TunerSource, listen = true): Promise<void> {
+    const { open, source: before, mic } = this.state;
+    if (open && source === before && (source === 'guitar' || mic === 'asking' || mic === 'listening')) return Promise.resolve();
     this.#release();
     this.#set({ open: true, source, mic: 'off', message: undefined });
     this.#remember();
-    return source === 'microphone' ? this.#listen() : Promise.resolve();
+    return source === 'microphone' && listen ? this.#listen() : Promise.resolve();
   }
 
   /** Stop tuning and let go of the microphone. What is known about the strings is kept. */

@@ -7,6 +7,7 @@
 //! | file | |
 //! |---|---|
 //! | `unit.rs` | how a unit looks: its head, its footswitch, an empty place |
+//! | `names.rs` | the names of what stands there, all in one size |
 //! | `kinds.rs` | what can stand in a place, in words |
 //! | `voices.rs` | the instruments |
 //! | `input.rs` | the audio input, for the player's real guitar |
@@ -17,23 +18,31 @@
 
 pub mod input;
 mod kinds;
+mod names;
+#[cfg(test)]
+mod page_tests;
 mod unit;
 mod valves;
 mod voices;
 
 use crate::{
     studio::Studio,
-    theme::{self, Measures},
+    theme::{self, size, Measures},
     ui::{
+        ai::parts::aloud,
+        keys::claim_letters,
         play::original,
-        widgets::{choices, signal, Choice, Item, Knob, Stop},
+        widgets::{choices, line, signal, Choice, Item, Knob, Places as Ways, Stop},
     },
 };
-use eframe::egui::{pos2, vec2, Rect, Ui};
-use kinds::{Kind, AMPS, AMP_MODS, CABS, COMPS, DIRTS, ECHOES, MICS, MOTIONS, SPACES};
+use eframe::egui::{
+    accesskit::Role, pos2, vec2, Align2, Context, Event, FocusDirection, Key, Rect, Ui,
+};
+use kinds::{about_of, Kind, AMPS, AMP_MODS, CABS, COMPS, DIRTS, ECHOES, MICS, MOTIONS, SPACES};
+use names::{circuit_at, room, room_of_amp, Name, Pair, Words, APART, AROUND, BESIDE_SWITCH, SIGN};
 use rh_model::*;
 use std::rc::Rc;
-use unit::{Foot, Look};
+use unit::{Foot, Look, Part, Style};
 
 /// Positions of the macros in a sound.
 const TONE: u8 = 0;
@@ -63,13 +72,18 @@ pub fn is_empty_place(sound: &Patch, pedal: usize) -> bool {
     }
 }
 
+/// What there is to say when somebody presses it all the same.
+pub fn nothing_there(pedal: usize) -> String {
+    let name = PEDALS.get(pedal).map_or("", |(name, ..)| name);
+    format!("No {} in this sound", name.to_lowercase())
+}
+
 /// How many columns a unit takes: one for each of its knobs. The amplifier has its valves beside them, and the names of
-/// the motions are longer than their knob is wide.
-const COLUMNS: [f32; 7] = [2.0, 2.0, 2.0, 4.0 + VALVES, 1.25, 1.5, 2.0];
+/// the motions and of the echoes are longer than their knob is wide.
+const COLUMNS: [f32; 7] = [2.0, 2.0, 2.0, 4.0 + VALVES, 1.375, 1.375, 2.0];
 /// Columns that the valves take.
 const VALVES: f32 = 1.0;
-/// Of the part with the name and of the part with the footswitch.
-const HEAD: f32 = 48.0;
+/// Of the part with the footswitch.
 const FOOT: f32 = 64.0;
 /// Higher ones would only spread their parts.
 const HIGHEST: f32 = 246.0;
@@ -77,6 +91,13 @@ const HIGHEST: f32 = 246.0;
 const NEWS: f64 = 0.7;
 /// Somebody who puts an effect there wants to hear it, so it does not start at nothing.
 const HEARD: f32 = 0.4;
+
+/// Of the part with the name, in a unit that is so high. Two lines need 55 pixels. In a low unit the knobs come first,
+/// because the value of one stands below its ring only where there are 73 pixels for it.
+fn head(look: &Measures, unit: f32) -> f32 {
+    let most = if look.wide { 66.0 } else { 58.0 };
+    (unit - FOOT - 73.0).clamp(55.0, most)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Menu {
@@ -92,10 +113,69 @@ enum Menu {
     Motion,
 }
 
+impl Menu {
+    /// Whether nothing stands in its place.
+    fn is_empty(self, sound: &Patch) -> bool {
+        match self {
+            Self::Dirt => sound.dirt.kind == DirtKind::None,
+            Self::Amp => sound.shape.amp == AmpKind::None,
+            Self::Motion => sound.motion == MotionKind::None,
+            _ => false,
+        }
+    }
+}
+
+/// A menu while it is open.
+struct Open {
+    menu: Menu,
+    /// Nothing stood there when it opened, so there is nothing to take away. That stays so while somebody tries what
+    /// could stand there, or the rows would move under their hands.
+    empty: bool,
+    /// Of the name of an instrument.
+    typed: String,
+    /// How many of them are left.
+    found: usize,
+}
+
+impl Open {
+    fn new(menu: Menu, empty: bool) -> Self {
+        let typed = String::new();
+        Self {
+            menu,
+            empty,
+            typed,
+            found: 0,
+        }
+    }
+
+    /// How somebody gets on without a mouse.
+    fn hint(&self, ctx: &Context) -> Option<String> {
+        let to_find = match (self.menu, self.typed.is_empty(), self.found) {
+            (Menu::Voice, false, 0) => return Some(NOT_FOUND.into()),
+            (Menu::Voice, false, 1) => return Some("1 instrument".into()),
+            (Menu::Voice, false, found) => return Some(format!("{found} instruments")),
+            (Menu::Voice, true, _) => "Type a name to find an instrument. ",
+            _ => "",
+        };
+        let focused = ctx.memory(|m| m.focused().is_some());
+        let to_try = if focused {
+            "Space tries one, Enter takes it."
+        } else {
+            ""
+        };
+        let hint = format!("{to_find}{to_try}");
+        (!hint.is_empty()).then(|| hint.trim_end().into())
+    }
+}
+
+const NOT_FOUND: &str = "No instrument is called that";
+
 /// What the board remembers between frames.
 #[derive(Default)]
 pub struct Board {
-    menu: Option<Menu>,
+    menu: Option<Open>,
+    /// How to get on in the menu, for the line under the name of the sound.
+    hint: Option<String>,
     /// The instruments to choose from: whether they are drums, and which.
     voices: Option<(bool, Rc<Vec<voices::Voice>>)>,
     /// The switches as they were in the last frame, and of which track and sound.
@@ -109,7 +189,13 @@ pub struct Board {
 impl Board {
     /// Open the menu of the instrument or of the amplifier, for pictures.
     pub fn pretend_menu(&mut self, voices: bool) {
-        self.menu = Some(if voices { Menu::Voice } else { Menu::Amp });
+        let menu = if voices { Menu::Voice } else { Menu::Amp };
+        self.menu = Some(Open::new(menu, false));
+    }
+
+    /// How to get on in the menu that was open in the last frame.
+    pub fn hint(&self) -> Option<&str> {
+        self.hint.as_deref()
     }
 
     /// Open the panel about the audio input, for pictures.
@@ -132,7 +218,7 @@ impl Board {
             if switch(&was.2) != switch(&is.2) {
                 let way = if switch(&is.2) { "off" } else { "on" };
                 words.push(if is_empty_place(&track.patch, i) {
-                    format!("No {} in this sound", name.to_lowercase())
+                    nothing_there(i)
                 } else {
                     format!("{name} {way}")
                 });
@@ -145,6 +231,7 @@ impl Board {
     /// All seven units side by side.
     pub fn show(&mut self, ui: &mut Ui, rect: Rect, studio: &mut Studio, track: &Track) {
         let places = Places::new(rect, theme::measures(ui.ctx()));
+        let (look, step) = (places.look, places.step);
         let now = ui.input(|i| i.time);
         let pressed = self
             .pressed
@@ -165,25 +252,26 @@ impl Board {
                 (unit::ring(places.units[i]).x, stop)
             })
             .collect();
-        let y = unit::ring(places.units[0]).y;
+        let words = Words::of(&track.patch, studio.catalog());
+        let style = Style {
+            head: head(look, places.units[0].height()),
+            size: words.size(ui.painter(), &places),
+        };
         let mut hand = Hand {
             ui,
+            style,
             track: track.id,
             usual: original(studio, &track.patch).cloned(),
             sound: track.patch.clone(),
             pressed: pressed.map(|(i, _)| i),
             studio,
         };
-        let (look, step) = (places.look, places.step);
         let [voice, leveler, dirt, amp, motion, echo, space] = places.units;
-        let (mut menu, starts) = self.instrument(&mut hand, voice, step);
-        // It runs out of the window.
-        let end = hand.ui.clip_rect().right();
-        signal(hand.ui.painter(), y, &line, starts, end);
+        let (mut menu, starts) = self.instrument(&mut hand, &words, voice, step);
 
         // Input gating precedes the leveler, so its control stays live during bypass.
-        let comp = kinds::name_of(&COMPS, &hand.sound.shape.comp);
-        let tapped = hand.unit(leveler, 0, Look::Kind("Leveller", comp));
+        let about = about_of(&COMPS, &hand.sound.shape.comp);
+        let tapped = hand.unit(leveler, 0, Some((words.comp, about)));
         menu = menu.or(tapped.head.then_some(Menu::Comp));
         let [gate, amount] = knobs(look, leveler, step);
         hand.knob(gate, Knob::new("Gate").says("Input gate"), true, |p| {
@@ -196,11 +284,12 @@ impl Board {
             |p| Some(&mut p.shape.squash),
         );
 
-        if hand.sound.dirt.kind == DirtKind::None {
-            menu = menu.or(unit::empty(hand.ui, dirt, "Dirt", "Add dirt").then_some(Menu::Dirt));
+        if Menu::Dirt.is_empty(&hand.sound) {
+            let tapped = unit::empty(hand.ui, dirt, style, "Dirt", words.dirt);
+            menu = menu.or(tapped.then_some(Menu::Dirt));
         } else {
-            let name = kinds::name_of(&DIRTS, &hand.sound.dirt.kind);
-            let tapped = hand.unit(dirt, 1, Look::Kind("Dirt", name));
+            let about = about_of(&DIRTS, &hand.sound.dirt.kind);
+            let tapped = hand.unit(dirt, 1, Some((words.dirt, about)));
             menu = menu.or(tapped.head.then_some(Menu::Dirt));
             let [amount, tone] = knobs(look, dirt, step);
             let knob = Knob::new("Amount").says("Dirt amount");
@@ -209,94 +298,109 @@ impl Board {
             hand.knob(tone, knob, tapped.on, |p| Some(&mut p.dirt.tone));
         }
 
-        let (amp_menu, amp_anchors) = amplifier(&mut hand, look, amp, step);
-        menu = menu.or(amp_menu);
+        let amplifier = amplifier(&mut hand, &words, amp, step);
+        menu = menu.or(amplifier.menu);
 
-        if hand.sound.motion == MotionKind::None {
-            menu = menu
-                .or(unit::empty(hand.ui, motion, "Motion", "Add motion").then_some(Menu::Motion));
+        if Menu::Motion.is_empty(&hand.sound) {
+            let tapped = unit::empty(hand.ui, motion, style, "Motion", words.motion);
+            menu = menu.or(tapped.then_some(Menu::Motion));
         } else {
-            let name = kinds::name_of(&MOTIONS, &hand.sound.motion);
-            let tapped = hand.unit(motion, 3, Look::Kind("Motion", name));
+            let about = about_of(&MOTIONS, &hand.sound.motion);
+            let tapped = hand.unit(motion, 3, Some((words.motion, about)));
             menu = menu.or(tapped.head.then_some(Menu::Motion));
             let knob = Knob::new("Amount").says("Motion amount");
             hand.macro_knob(knobs::<1>(look, motion, step)[0], knob, tapped.on, MOTION);
         }
 
-        // Put the shared route switch beside the echo knob, clear of the footswitch.
-        let name = kinds::name_of(&ECHOES, &hand.sound.shape.echo_kind);
-        let tapped = hand.unit(echo, 4, Look::Kind("Echo", name));
+        let about = about_of(&ECHOES, &hand.sound.shape.echo_kind);
+        let tapped = hand.unit(echo, 4, Some((words.echo, about)));
         menu = menu.or(tapped.head.then_some(Menu::Echo));
-        let on = tapped.on;
-        let route = Rect::from_min_size(
-            pos2(echo.left() + step, echo.center().y - FOOT * 0.5),
-            vec2(theme::size::TOUCH, HEAD),
-        );
-        let order = if hand.sound.shape.pre_echo {
-            "Pre"
-        } else {
-            "Post"
-        };
-        if unit::sub_kind(hand.ui, route, "FX", order, true) {
-            hand.step(|p| p.shape.pre_echo = !p.shape.pre_echo);
-        }
         let knob = Knob::new("Amount").says("Echo amount");
-        hand.macro_knob(knobs::<1>(look, echo, step)[0], knob, on, ECHO);
+        hand.macro_knob(knobs::<1>(look, echo, step)[0], knob, tapped.on, ECHO);
 
         // The early room and the selected tank share one footswitch.
-        let name = kinds::name_of(&SPACES, &hand.sound.shape.space_kind);
-        let tapped = hand.unit(space, 5, Look::Kind("Space", name));
+        let about = about_of(&SPACES, &hand.sound.shape.space_kind);
+        let tapped = hand.unit(space, 5, Some((words.space, about)));
         menu = menu.or(tapped.head.then_some(Menu::Space));
         let on = tapped.on;
         let [reverb, room] = knobs(look, space, step);
         hand.macro_knob(reverb, Knob::new("Reverb"), on, SPACE);
         hand.knob(room, Knob::new("Room"), on, |p| Some(&mut p.shape.room));
 
-        if menu.is_some() {
-            self.menu = menu;
+        // The signal leaves the amplifier through its cabinet and the microphone, whose names stand in its way.
+        let (painter, y) = (hand.ui.painter(), unit::ring(amp).y);
+        let (before, after) = line.split_at(4);
+        let cabinet = amp.left() + BESIDE_SWITCH - 10.0;
+        signal(painter, y, before, starts, cabinet);
+        let mut after = after.to_vec();
+        after.insert(0, (0.0, Stop::Source));
+        // It runs out of the window.
+        let end = hand.ui.clip_rect().right();
+        signal(painter, y, &after, amplifier.ends, end);
+
+        if let Some(menu) = menu {
+            self.menu = Some(Open::new(menu, menu.is_empty(&hand.sound)));
         }
-        if let Some(open) = self.menu {
-            let anchor = match open {
-                Menu::Voice => voice,
-                Menu::Comp => leveler,
-                Menu::Circuit => amp_anchors[3],
-                Menu::Echo => echo,
-                Menu::Space => space,
-                Menu::Dirt => dirt,
-                Menu::Amp => amp_anchors[0],
-                Menu::Cab => amp_anchors[1],
-                Menu::Mic => amp_anchors[2],
-                Menu::Motion => motion,
+        if let Some(open) = self.menu.take() {
+            // The menu begins where the valves do. What stands at the foot of the amplifier has its own below that, and
+            // higher up where there are so many kinds that only then all of them can be seen.
+            let head = |unit: Rect| unit.with_max_y(unit.top() + style.head - 6.0);
+            let [amp, circuit, cab, mic] = amplifier.parts;
+            let screen = hand.ui.ctx().content_rect().bottom();
+            let foot = |part: Rect, kinds: usize| {
+                let all = screen - 60.0 * kinds.div_ceil(2) as f32 - 28.0;
+                part.with_max_y(all.clamp(head(amp).bottom(), part.bottom()))
             };
-            // The menu begins where the valves do.
-            let anchor = anchor.with_max_y(anchor.top() + HEAD - 6.0);
+            let anchor = match open.menu {
+                Menu::Voice => head(voice),
+                Menu::Comp => head(leveler),
+                Menu::Dirt => head(dirt),
+                Menu::Amp => head(amp),
+                Menu::Circuit => head(circuit),
+                Menu::Cab => foot(cab, CABS.len()),
+                Menu::Mic => foot(mic, MICS.len()),
+                Menu::Motion => head(motion),
+                Menu::Echo => head(echo),
+                Menu::Space => head(space),
+            };
             self.choose(&mut hand, open, anchor);
+        }
+        let ctx = hand.ui.ctx();
+        let hint = self.menu.as_ref().and_then(|open| open.hint(ctx));
+        if self.hint != hint {
+            self.hint = hint;
+            ctx.request_repaint();
         }
     }
 
     /// What makes the sound. There is nothing to switch off, so the place of the footswitch lets it be heard. Also
     /// returns where the signal begins, after the words there.
-    fn instrument(&mut self, hand: &mut Hand, rect: Rect, step: f32) -> (Option<Menu>, f32) {
-        let catalog = hand.studio.catalog();
-        let layers = &hand.sound.layers;
-        let name = layers.first().map(|l| voices::name_of(&l.voice, catalog));
-        let name = name.unwrap_or_default();
-        let second = layers.get(1).map(|l| voices::name_of(&l.voice, catalog));
-        // Twice the same instrument is still one to the player.
-        let look = match second.as_ref().filter(|second| **second != name) {
-            Some(second) => Look::Both("Instrument", &name, second),
-            None => Look::Kind("Instrument", &name),
+    fn instrument(
+        &mut self,
+        hand: &mut Hand,
+        words: &Words,
+        rect: Rect,
+        step: f32,
+    ) -> (Option<Menu>, f32) {
+        let voice = hand.sound.layers.first().map(|layer| &layer.voice);
+        let about = voice.map(|voice| voices::about_of(voice, hand.studio.catalog()));
+        let look = Look::Kind {
+            name: "Instrument",
+            with: words.with.as_deref(),
+            kind: &words.voice,
+            about: about.as_deref().unwrap_or_default(),
         };
-        let live = matches!(layers.first(), Some(l) if matches!(l.voice, VoiceParams::Live(_)));
+        let live = matches!(voice, Some(VoiceParams::Live(_)));
         let foot = if live {
             Foot::Input(hand.studio.guitar_input())
         } else {
             Foot::Hear(hand.studio.demo_is_playing())
         };
-        let tapped = unit::show(hand.ui, rect, look, foot);
+        let tapped = unit::show(hand.ui, rect, hand.style, look, foot);
         let [first, second] = knobs(theme::measures(hand.ui.ctx()), rect, step);
         if live {
-            let knob = Knob::new("Gain").says("Input gain").range(-24.0..=36.0);
+            // The amplifier has a knob that is called Gain.
+            let knob = Knob::new("Input").says("Input gain").range(-24.0..=36.0);
             hand.knob(first, knob.origin(0.0).words(decibels), true, |p| {
                 live_of(p).map(|live| &mut live.gain_db)
             });
@@ -311,7 +415,9 @@ impl Board {
             self.input = Some(input::Panel::open(hand.studio));
         }
         if let Some(panel) = &mut self.input {
-            if !live || panel.show(hand.ui.ctx(), rect, hand.studio) {
+            // Right below the name, which needs one line: in a low window every pixel counts.
+            let head = rect.with_max_y(rect.top() + 40.0);
+            if !live || panel.show(hand.ui.ctx(), head, hand.studio) {
                 self.input = None;
             }
         }
@@ -325,14 +431,14 @@ impl Board {
         (tapped.head.then_some(Menu::Voice), tapped.starts)
     }
 
-    /// A menu with everything that can stand in this place, each with a line about it.
-    fn choose(&mut self, hand: &mut Hand, menu: Menu, anchor: Rect) {
-        let choice = match menu {
+    /// A menu with everything that can stand in this place, each with a line about it. It closes with the answer, unless
+    /// that came from the space bar: so the keys try one after the other, and Enter takes the one that is right.
+    fn choose(&mut self, hand: &mut Hand, mut open: Open, anchor: Rect) {
+        let choice = match open.menu {
             Menu::Comp => hand.pick(
-                menu,
+                &open,
                 anchor,
                 &COMPS,
-                false,
                 |p| &mut p.shape.comp,
                 |p| {
                     p.bypass.leveler = false;
@@ -342,18 +448,16 @@ impl Board {
                 },
             ),
             Menu::Circuit => hand.pick(
-                menu,
+                &open,
                 anchor,
                 &AMP_MODS,
-                false,
                 |p| &mut p.shape.amp_mod,
                 |p| p.bypass.amp = false,
             ),
             Menu::Echo => hand.pick(
-                menu,
+                &open,
                 anchor,
                 &ECHOES,
-                false,
                 |p| &mut p.shape.echo_kind,
                 |p| {
                     p.bypass.echo = false;
@@ -363,10 +467,9 @@ impl Board {
                 },
             ),
             Menu::Space => hand.pick(
-                menu,
+                &open,
                 anchor,
                 &SPACES,
-                false,
                 |p| &mut p.shape.space_kind,
                 |p| {
                     p.bypass.space = false;
@@ -376,50 +479,37 @@ impl Board {
                 },
             ),
             Menu::Dirt => hand.pick(
-                menu,
+                &open,
                 anchor,
                 &DIRTS,
-                true,
                 |p| &mut p.dirt.kind,
-                |p| {
-                    p.bypass.dirt = false;
-                },
+                |p| p.bypass.dirt = false,
             ),
             Menu::Amp => hand.pick(
-                menu,
+                &open,
                 anchor,
                 &AMPS,
-                true,
                 |p| &mut p.shape.amp,
-                |p| {
-                    p.bypass.amp = false;
-                },
+                |p| p.bypass.amp = false,
             ),
             Menu::Cab => hand.pick(
-                menu,
+                &open,
                 anchor,
                 &CABS,
-                false,
                 |p| &mut p.shape.cab,
-                |p| {
-                    p.bypass.amp = false;
-                },
+                |p| p.bypass.amp = false,
             ),
             Menu::Mic => hand.pick(
-                menu,
+                &open,
                 anchor,
                 &MICS,
-                false,
                 |p| &mut p.shape.mic,
-                |p| {
-                    p.bypass.amp = false;
-                },
+                |p| p.bypass.amp = false,
             ),
             Menu::Motion => hand.pick(
-                menu,
+                &open,
                 anchor,
                 &MOTIONS,
-                true,
                 |p| &mut p.motion,
                 |p| {
                     p.bypass.motion = false;
@@ -429,112 +519,255 @@ impl Board {
                     }
                 },
             ),
-            Menu::Voice => {
-                let drums = hand.sound.category == Category::Drums;
-                let there = self.voices.take().filter(|(is, _)| *is == drums);
-                let make = || Rc::new(voices::choices(hand.studio.catalog(), drums));
-                let all = there.map_or_else(make, |(_, all)| all);
-                self.voices = Some((drums, all.clone()));
-                let catalog = hand.studio.catalog();
-                let item = |v: &voices::Voice| v.plays(&hand.sound, catalog);
-                let on = all.iter().position(item);
-                let items: Vec<Item> = all
-                    .iter()
-                    .enumerate()
-                    .map(|(i, v)| {
-                        let item = Item::new(&v.name).detail(&v.about);
-                        item.checked(on == Some(i)).group(v.family.heading())
-                    })
-                    .collect();
-                let choice = choices(hand.ui.ctx(), menu, anchor, &items);
-                if let Choice::Picked(i) = choice {
-                    if on != Some(i) {
-                        hand.step(|sound| all[i].put_into(sound));
-                    }
-                }
-                choice
-            }
+            Menu::Voice => self.pick_instrument(hand, &mut open, anchor),
         };
-        if choice != Choice::Open {
-            self.menu = None;
+        let tried = || hand.ui.input(|i| i.key_pressed(Key::Space));
+        if choice == Choice::Open || matches!(choice, Choice::Picked(_)) && tried() {
+            self.menu = Some(open);
         }
+    }
+
+    /// The menu of the instruments, which are more than somebody reads through. Typing leaves those whose name has the
+    /// letters in it.
+    fn pick_instrument(&mut self, hand: &mut Hand, open: &mut Open, anchor: Rect) -> Choice {
+        let drums = hand.sound.category == Category::Drums;
+        let there = self.voices.take().filter(|(is, _)| *is == drums);
+        let make = || Rc::new(voices::choices(hand.studio.catalog(), drums));
+        let all = there.map_or_else(make, |(_, all)| all);
+        self.voices = Some((drums, all.clone()));
+
+        let ctx = hand.ui.ctx();
+        claim_letters(ctx);
+        if type_a_name(ctx, &mut open.typed) {
+            // The first one that is left is the one that Enter takes.
+            ctx.memory_mut(|m| {
+                if let Some(id) = m.focused() {
+                    m.surrender_focus(id);
+                }
+                m.move_focus(FocusDirection::Next);
+            });
+        }
+        let typed = open.typed.trim().to_lowercase();
+        let fits = |v: &&voices::Voice| v.name.to_lowercase().contains(&typed);
+        let left: Vec<&voices::Voice> = all.iter().filter(fits).collect();
+        open.found = left.len();
+        let catalog = hand.studio.catalog();
+        let on = left.iter().position(|v| v.plays(&hand.sound, catalog));
+        let heading = format!("Names with “{}”", open.typed.trim());
+        let mut items: Vec<Item> = vec![];
+        for (i, v) in left.iter().enumerate() {
+            let group = if typed.is_empty() {
+                v.family.heading()
+            } else {
+                &heading
+            };
+            let item = Item::new(&v.name).detail(&v.about);
+            items.push(item.checked(on == Some(i)).group(group));
+        }
+        if items.is_empty() {
+            items.push(Item::new(NOT_FOUND).enabled(false).group(&heading));
+        }
+        let choice = choices(ctx, open.menu, anchor, &items);
+        if let Choice::Picked(i) = choice {
+            if on != Some(i) {
+                hand.step(|sound| left[i].put_into(sound));
+            }
+        }
+        choice
     }
 }
 
-/// The unit in the middle, whose valves stand under its head, cab, and mic pickers before the knobs.
-/// Returns the tapped header menu (if any) and the four picker anchors.
-fn amplifier(hand: &mut Hand, look: &Measures, rect: Rect, step: f32) -> (Option<Menu>, [Rect; 4]) {
-    let kind = hand.sound.shape.amp;
-    let cab = hand.sound.shape.cab;
-    let mic = hand.sound.shape.mic;
-    let none = kind == AmpKind::None;
-    let name = if none {
-        "Add an amp"
+/// What is typed while the instruments are listed belongs to the name of one. True when that has changed.
+fn type_a_name(ctx: &Context, typed: &mut String) -> bool {
+    let before = typed.clone();
+    ctx.input_mut(|i| {
+        i.events.retain(|event| match event {
+            Event::Text(letters) if !(typed.is_empty() && letters.trim().is_empty()) => {
+                typed.push_str(letters);
+                false
+            }
+            Event::Key {
+                key: Key::Backspace,
+                pressed: true,
+                ..
+            } => {
+                typed.pop();
+                false
+            }
+            // Between two words it is a letter like any other.
+            Event::Key {
+                key: Key::Space, ..
+            } => typed.is_empty(),
+            _ => true,
+        });
+    });
+    *typed != before
+}
+
+/// Echo and space stand after the amplifier or before it, in the line above the board: that is about both of them.
+pub fn route(ui: &Ui, rect: Rect, studio: &mut Studio, track: &Track) {
+    const NAME: &str = "Echo and space";
+    let (at, from) = (rect.left_center(), Align2::LEFT_CENTER);
+    let font = theme::text(size::SMALL);
+    let name = line(ui.painter(), at, from, NAME, &font, theme::QUIET, 200.0);
+    aloud(ui, name, "route", Role::Label, NAME);
+    let start = pos2(name.right() + 24.0, at.y);
+    let first = track.patch.shape.pre_echo;
+    let ways = Ways::new(
+        "route",
+        &["After the amp", "Before the amp"],
+        usize::from(first),
+    );
+    let ways = ways.fitted(ui, rect.right() - start.x);
+    if let Some(way) = ways.at(ui, start) {
+        step(studio, track.id, |sound| sound.shape.pre_echo = way == 1);
+    }
+}
+
+/// What the unit in the middle has to tell.
+struct Amplifier {
+    menu: Option<Menu>,
+    /// Where its menus open: the amplifier, its circuit, the cabinet and the microphone.
+    parts: [Rect; 4],
+    /// Where the signal goes on, behind the microphone.
+    ends: f32,
+}
+
+/// The unit in the middle. At its head stand the amplifier and its circuit, the valves beside the knobs, and at its foot
+/// the cabinet and the microphone, in the order that the signal takes.
+fn amplifier(hand: &mut Hand, words: &Words, rect: Rect, step: f32) -> Amplifier {
+    let look = theme::measures(hand.ui.ctx());
+    let tapped = hand.unit(rect, 2, None);
+    let (head, size) = (hand.style.head, hand.style.size);
+    let shape = hand.sound.shape;
+    let painter = hand.ui.painter().clone();
+    let ink = if tapped.on {
+        theme::IVORY
     } else {
-        kinds::name_of(&AMPS, &kind)
+        theme::QUIET
     };
-    let cab_name = kinds::name_of(&CABS, &cab);
-    let mic_name = kinds::name_of(&MICS, &mic);
+    let across = |left: f32, right: f32, of: Rect| of.with_min_x(left).with_max_x(right);
+    let (left, right) = (rect.left() - AROUND, rect.right() + AROUND);
+    let mut menu = None;
+
+    let top = unit::below_the_top(rect);
+    let middle = rect.left() + circuit_at(step);
+    let high = rect.with_max_y(rect.top() + head);
+    let (ends, space) = match words.circuit {
+        Some(_) => (middle - 2.0 * APART, room_of_amp(step)),
+        None => (right, room(rect.width())),
+    };
+    let amp = Part {
+        around: across(left, ends, high),
+        at: top,
+        name: "Amp",
+        quiet: "Amp",
+        says: "Amp",
+        kind: words.amp,
+        written: &Name::new(&painter, words.amp, size, space, 1),
+        ink,
+        about: if shape.amp == AmpKind::None {
+            ""
+        } else {
+            about_of(&AMPS, &shape.amp)
+        },
+    };
+    if amp.show(hand.ui) {
+        menu = Some(Menu::Amp);
+    }
+    if let Some(circuit) = words.circuit {
+        let part = Part {
+            around: across(middle - APART, right, high),
+            at: pos2(middle, top.y),
+            name: "Mod",
+            quiet: "Mod",
+            says: "Mod",
+            kind: circuit,
+            written: &Name::new(&painter, circuit, size, room(rect.right() - middle), 1),
+            about: about_of(&AMP_MODS, &shape.amp_mod),
+            ..amp
+        };
+        if part.show(hand.ui) {
+            menu = Some(Menu::Circuit);
+        }
+    }
+
     let beside = VALVES * step;
-    let tapped = hand.unit(rect, 2, Look::Custom);
-
-    // Give each picker its own target so dialing the circuit never changes the cabinet.
-    let head = rect.with_max_y(rect.top() + HEAD);
-    let gap = 4.0;
-    let usable = head.width() - 3.0 * gap;
-    let w_amp = usable * 0.29;
-    let w_cab = usable * 0.26;
-    let w_mic = usable * 0.23;
-    let amp_rect = Rect::from_min_size(head.min, vec2(w_amp, HEAD));
-    let cab_rect = Rect::from_min_size(pos2(amp_rect.right() + gap, head.top()), vec2(w_cab, HEAD));
-    let mic_rect = Rect::from_min_size(pos2(cab_rect.right() + gap, head.top()), vec2(w_mic, HEAD));
-
-    let circuit_rect = head.with_min_x(mic_rect.right() + gap);
-    let circuit = kinds::name_of(&AMP_MODS, &hand.sound.shape.amp_mod);
-    // Direct cabs and clean adapters retain their selected settings without processing them.
-    let mic_active = tapped.on && rh_dsp::fx::cab::resolve_cab(kind, cab) != CabKind::Direct;
-    let mut open = None;
-    if !matches!(kind, AmpKind::None | AmpKind::Tape)
-        && unit::sub_kind(hand.ui, circuit_rect, "Mod", circuit, tapped.on)
-    {
-        open = Some(Menu::Circuit);
-    }
-    if unit::sub_kind(hand.ui, amp_rect, "Amp", name, tapped.on) {
-        open = Some(Menu::Amp);
-    }
-    if unit::sub_kind(hand.ui, cab_rect, "Cab", cab_name, tapped.on) {
-        open = Some(Menu::Cab);
-    }
-    if unit::sub_kind(hand.ui, mic_rect, "Mic", mic_name, mic_active) {
-        open = Some(Menu::Mic);
-    }
-
     let window = Rect::from_min_max(
-        pos2(rect.left(), rect.top() + HEAD + 4.0),
+        pos2(rect.left(), rect.top() + head + 4.0),
         pos2(rect.left() + beside, rect.bottom() - FOOT - 3.0),
     );
-    if none {
-        valves::paint_empty(hand.ui.painter(), window);
+    if shape.amp == AmpKind::None {
+        valves::paint_empty(&painter, window);
     } else {
         let gain = hand.sound.macros[DRIVE as usize];
-        valves::paint(hand.ui.painter(), window, valves::heat(gain, tapped.on));
+        valves::paint(&painter, window, valves::heat(gain, tapped.on));
     }
-    let [gain, bass, middle, treble] = knobs(look, rect.with_min_x(rect.left() + beside), step);
+    let [gain, bass, mid, treble] = knobs(look, rect.with_min_x(rect.left() + beside), step);
     hand.macro_knob(gain, Knob::new("Gain"), tapped.on, DRIVE);
     let band = |name| Knob::new(name).range(-1.0..=1.0).origin(0.0).words(boost);
     hand.knob(bass, band("Bass"), tapped.on, |p| Some(&mut p.shape.low));
-    hand.knob(middle, band("Middle"), tapped.on, |p| {
-        Some(&mut p.shape.mid)
-    });
+    hand.knob(mid, band("Middle"), tapped.on, |p| Some(&mut p.shape.mid));
     hand.knob(treble, band("Treble"), tapped.on, |p| {
         Some(&mut p.shape.high)
     });
-    (open, [amp_rect, cab_rect, mic_rect, circuit_rect])
+
+    let pair = Pair::new(&painter, words, size, rect.x_range());
+    let low = rect.with_min_y(rect.bottom() - FOOT);
+    let (cab, mic) = (
+        rect.left() + BESIDE_SWITCH,
+        pair.mic_at(rect.x_range(), middle),
+    );
+    // Both lines of names begin at the same height, and the taller one stands in the middle beside the ring.
+    let y = unit::ring(rect).y - pair.cab.deep().max(pair.mic.deep()) / 2.0 - 0.5;
+    let cabinet = Part {
+        around: across(cab - APART, mic - 2.0 * APART, low),
+        at: pos2(cab, y),
+        name: "Cab",
+        quiet: "Cab",
+        says: "Cab",
+        kind: words.cab,
+        written: &pair.cab,
+        about: about_of(&CABS, &shape.cab),
+        ..amp
+    };
+    if cabinet.show(hand.ui) {
+        menu = Some(Menu::Cab);
+    }
+    let microphone = Part {
+        around: across(mic - APART, right, low),
+        at: pos2(mic, y),
+        name: "Mic",
+        quiet: "Mic",
+        says: "Mic",
+        kind: words.mic,
+        written: &pair.mic,
+        ink: if words.idle.is_some() {
+            theme::QUIET
+        } else {
+            ink
+        },
+        about: words.idle.unwrap_or(about_of(&MICS, &shape.mic)),
+    };
+    if microphone.show(hand.ui) {
+        menu = Some(Menu::Mic);
+    }
+    Amplifier {
+        menu,
+        parts: [
+            amp.around.with_min_x(rect.left()),
+            high.with_min_x(middle),
+            cabinet.around.with_min_x(cab),
+            microphone.around.with_min_x(mic),
+        ],
+        ends: mic + pair.mic.wide + SIGN + 20.0,
+    }
 }
 
 /// Cells for the knobs of a unit, between its head and its footswitch. The first ring begins where the name does.
 fn knobs<const N: usize>(look: &Measures, unit: Rect, step: f32) -> [Rect; N] {
-    let (top, bottom) = (unit.top() + HEAD, unit.bottom() - FOOT);
+    let top = unit.top() + head(look, unit.height());
+    let bottom = unit.bottom() - FOOT;
     let left = unit.left() + look.knob + 1.0 - step / 2.0;
     std::array::from_fn(|i| {
         let corner = pos2(left + step * i as f32, top);
@@ -577,7 +810,9 @@ struct Places {
 impl Places {
     fn new(rect: Rect, look: &'static Measures) -> Self {
         let gap = if rect.width() < 1250.0 { 26.0 } else { 40.0 };
-        let high = rect.height().min(HIGHEST);
+        // Two lines of a name and the knobs come first, then a little air.
+        let high = rect.height();
+        let high = (high - 6.0).max(high.min(202.0)).min(HIGHEST);
         // What is left over goes above, where the name is.
         let top = rect.bottom() - high - (rect.height() - high) * 0.4;
         let step = (rect.width() - gap * 6.0) / COLUMNS.iter().sum::<f32>();
@@ -593,10 +828,28 @@ impl Places {
 
 // ---------------------------------------------------------------- changing the sound
 
+/// Change the sound as it is now: another finger may have changed something else in this frame.
+fn change(studio: &mut Studio, track: TrackId, edit: impl FnOnce(&mut Patch)) {
+    let mut tracks = studio.view().project.tracks.iter();
+    let Some(mut patch) = tracks.find(|t| t.id == track).map(|t| t.patch.clone()) else {
+        return;
+    };
+    edit(&mut patch);
+    studio.dispatch(Action::SetSound { track, patch });
+}
+
+/// Exchange something: a step of its own to undo.
+fn step(studio: &mut Studio, track: TrackId, edit: impl FnOnce(&mut Patch)) {
+    studio.dispatch(Action::EndGesture);
+    change(studio, track, edit);
+    studio.dispatch(Action::EndGesture);
+}
+
 /// What the units draw with and change.
 struct Hand<'a> {
     ui: &'a mut Ui,
     studio: &'a mut Studio,
+    style: Style,
     track: TrackId,
     /// As it was at the beginning of the frame.
     sound: Patch,
@@ -611,9 +864,16 @@ struct Tapped {
 }
 
 impl Hand<'_> {
-    /// A unit with a footswitch, which is one of [`PEDALS`].
-    fn unit(&mut self, rect: Rect, pedal: usize, look: Look) -> Tapped {
+    /// A unit with a footswitch, which is one of [`PEDALS`], with what stands there and what that does. The caller draws
+    /// the head of one without.
+    fn unit(&mut self, rect: Rect, pedal: usize, kind: Option<(&str, &str)>) -> Tapped {
         let (name, command, switch) = PEDALS[pedal];
+        let look = kind.map_or(Look::Custom, |(kind, about)| Look::Kind {
+            name,
+            with: None,
+            kind,
+            about,
+        });
         let on = !switch(&self.sound.bypass);
         let foot = Foot::Switch {
             name,
@@ -621,7 +881,7 @@ impl Hand<'_> {
             key: pedal + 1,
             fresh: self.pressed == Some(pedal),
         };
-        let tapped = unit::show(self.ui, rect, look, foot);
+        let tapped = unit::show(self.ui, rect, self.style, look, foot);
         if tapped.foot {
             self.studio.dispatch(Action::RunRemote { command });
         }
@@ -658,7 +918,7 @@ impl Hand<'_> {
         let usual = self.usual.as_mut().and_then(part).copied();
         let drag = knob.usual(usual).dim(!on).at(self.ui, rect, &mut value);
         if drag.changed {
-            self.change(|sound| {
+            change(self.studio, self.track, |sound| {
                 if let Some(it) = part(sound) {
                     *it = value;
                 }
@@ -669,43 +929,31 @@ impl Hand<'_> {
         }
     }
 
-    /// Change the sound as it is now: another finger may have changed something else in this frame.
-    fn change(&mut self, edit: impl FnOnce(&mut Patch)) {
-        let mut tracks = self.studio.view().project.tracks.iter();
-        let Some(track) = tracks.find(|t| t.id == self.track) else {
-            return;
-        };
-        let (track, mut patch) = (track.id, track.patch.clone());
-        edit(&mut patch);
-        self.studio.dispatch(Action::SetSound { track, patch });
-    }
-
     /// Exchange something: a step of its own to undo.
     fn step(&mut self, edit: impl FnOnce(&mut Patch)) {
-        self.studio.dispatch(Action::EndGesture);
-        self.change(edit);
-        self.studio.dispatch(Action::EndGesture);
+        step(self.studio, self.track, edit);
     }
 
     /// The menu of a place. Whoever picks a fuzz wants to hear it, so `then` also switches it on.
     fn pick<T: Copy + PartialEq>(
         &mut self,
-        menu: Menu,
+        open: &Open,
         anchor: Rect,
         kinds: &[Kind<T>],
-        hide_first_when_empty: bool,
         part: fn(&mut Patch) -> &mut T,
         then: fn(&mut Patch),
     ) -> Choice {
         let now = *part(&mut self.sound);
-        // An empty place has nothing to take away; non-empty pickers (Cab, Mic) keep every option.
-        let empty = hide_first_when_empty && now == kinds[0].value;
-        let kinds = &kinds[usize::from(empty)..];
+        // The first one is the empty place.
+        let kinds = &kinds[usize::from(open.empty)..];
         let items: Vec<Item> = kinds
             .iter()
-            .map(|k| Item::new(k.name).detail(k.about).checked(k.value == now))
+            .map(|k| {
+                let item = Item::new(k.name).detail(k.about).group(k.group);
+                item.checked(k.value == now)
+            })
             .collect();
-        let choice = choices(self.ui.ctx(), menu, anchor, &items);
+        let choice = choices(self.ui.ctx(), open.menu, anchor, &items);
         if let Choice::Picked(i) = choice {
             let value = kinds[i].value;
             if value != now {
@@ -722,7 +970,6 @@ impl Hand<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::size;
 
     #[test]
     fn everything_fits_on_the_smallest_screen() {

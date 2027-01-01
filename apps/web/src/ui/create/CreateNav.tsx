@@ -6,6 +6,7 @@ import { goAsk, openShowroom, sheet, showView, toggleTuner } from '../frame/stat
 import { useViewNames } from '../frame/viewNames';
 import { SessionButton } from '../jam/SessionButton';
 import { askPanel } from '../store';
+import './nav.css';
 
 /** The ways to go, down the left side of Create. Everything here is a place that the rest of the app has too. */
 export function CreateNav() {
@@ -22,10 +23,10 @@ export function CreateNav() {
         </Way>
       </Group>
       <Group label="Studio">
-        <Way icon="guitar" onClick={() => showView(studio, 'play')}>
+        <Way icon="note" onClick={() => showView(studio, 'play')}>
           Play
         </Way>
-        <Way icon="layers" onClick={() => showView(studio, 'arrange')}>
+        <Way icon="selectAll" onClick={() => showView(studio, 'arrange')}>
           Arrange
         </Way>
         <Way icon="sliders" onClick={() => showView(studio, 'mix')}>
@@ -74,7 +75,7 @@ interface WayProps {
   children: string;
 }
 
-/** On a narrow window only the glyph is left, so the word is a tooltip as well. */
+/** On a narrow window the word stands under its glyph. */
 function Way({ icon, picture, isHere, opens, isOpen, onClick, children }: WayProps) {
   return (
     <button

@@ -5,6 +5,7 @@ import { askPage, wishDraft } from '../ai/state';
 import { STARTERS } from '../ai/words';
 import { askFocus } from '../frame/state';
 import { askPanel, createStore } from '../store';
+import { chooseSound } from './chooseSound';
 import { roleName } from './shelves';
 import { plain } from './findSongs';
 
@@ -64,6 +65,15 @@ export const pinnedSong = createStore<Pinned | null>(null);
 /** The search is open and takes the place of everything above the neck. */
 export const isSearching = createStore(false);
 
+export type Sought = 'songs' | 'sounds';
+/** It finds both. This is what it shows as long as nothing speaks for the other. */
+export const sought = createStore<Sought>('songs');
+
+export function openSearch(what: Sought): void {
+  sought.set(what);
+  isSearching.set(true);
+}
+
 /** The part that is on the track, or null when another sound has been put there since. */
 export function currentPart(pinned: Pinned | null, sound: Pick<Patch, 'id'>): number | null {
   if (!pinned) return null;
@@ -98,9 +108,7 @@ export function playPart(studio: Stage, song: Song, part: number): void {
   const isNew = pinnedSong.get()?.song !== song;
   pinnedSong.set({ song, part });
   if (isNew) studio.dispatch({ type: 'setSoundRow', presets: rowOf(song) });
-  if (isDrummer(track.patch)) return;
-  studio.dispatch({ type: 'endGesture' });
-  studio.dispatch({ type: 'setPreset', track: track.id, preset: chosen.patch.id });
+  if (!isDrummer(track.patch)) chooseSound(studio, track, chosen.patch.id);
 }
 
 // Audio may still be starting on the first tap. A later choice or Stop cancels that request.

@@ -119,6 +119,35 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
     return host;
   };
   const wishes = (host: PretendHost) => host.of('wish').map(({ action }) => action.type);
+  /** That the screen may go dark is said whole, on nothing that is pressed, and moves nothing. Then it is read. */
+  const warning = async () => {
+    await page.until('darkScreen()', 4000);
+    const places = () => page.evaluate<unknown[]>(`[...document.querySelectorAll('.pocket :is(button, canvas, h1, p, [role=slider])')]
+      .filter((e) => e.getClientRects().length && !e.closest('.dark-screen'))
+      .map((e) => ({ what: e.ariaLabel ?? (e.innerText || e.tagName), ...boxOf(e) }))`);
+    const at = await places();
+    const { words, outside, under } = await page.evaluate<{ words: string; outside: string[]; under: string[] }>(`(() => {
+      const strip = darkScreen();
+      const { left, top, right, bottom } = boxOf(strip);
+      return {
+        words: strip.querySelector('[role=status]').innerText,
+        outside: [...cutShort('.dark-screen[data-open] :is([role=status], button)'), ...(isInside(strip) ? [] : ['the strip'])],
+        // On its side it stands where the people are, whose list can wait. Nobody comes to it by the keyboard either.
+        under: [...document.querySelectorAll('.pocket :is(button, canvas, h1, [role=slider])')].filter((e) => {
+          if (!e.checkVisibility({ visibilityProperty: true }) || strip.contains(e)) return false;
+          const box = boxOf(e);
+          return Math.min(right, box.right) - Math.max(left, box.left) > 0.5 && Math.min(bottom, box.bottom) - Math.max(top, box.top) > 0.5;
+        }).map((e) => e.ariaLabel ?? (e.innerText || e.tagName)),
+      };
+    })()`);
+    expect(words).toContain('This screen may go dark during a song.');
+    expect(outside).toEqual([]);
+    expect(under).toEqual([]);
+    await page.press('Got it');
+    expect(await page.evaluate('Boolean(darkScreen())')).toBe(false);
+    expect(await places()).toEqual(at);
+    expect(await page.evaluate('isFree(document.querySelector(".people"))')).toBe(true);
+  };
 
   describe.each(PHONES)('on %s', (_, size) => {
     it('says whether the song stands, counts in, plays or records, so that it is read aloud when it changes', async () => {
@@ -290,32 +319,7 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       'says to somebody %s that the screen may go dark, on nothing that they press, and moves nothing',
       async (_, me) => {
         await onPhone(size, me, {}, true);
-        await page.until('darkScreen()', 4000);
-        const places = () => page.evaluate<unknown[]>(`[...document.querySelectorAll('.pocket :is(button, canvas, h1, p, [role=slider])')]
-          .filter((e) => e.getClientRects().length && !e.closest('.dark-screen'))
-          .map((e) => ({ what: e.ariaLabel ?? (e.innerText || e.tagName), ...boxOf(e) }))`);
-        const at = await places();
-        const { words, isWithin, under } = await page.evaluate<{ words: string; isWithin: boolean; under: string[] }>(`(() => {
-          const strip = darkScreen();
-          const { left, top, right, bottom } = boxOf(strip);
-          return {
-            words: strip.querySelector('[role=status]').innerText,
-            isWithin: isInside(strip) && isWhole(strip.querySelector('[role=status]')) && isWhole(strip.querySelector('button')),
-            // On its side it stands where the people are, whose list can wait. Nobody comes to it by the keyboard either.
-            under: [...document.querySelectorAll('.pocket :is(button, canvas, h1, [role=slider])')].filter((e) => {
-              if (!e.checkVisibility({ visibilityProperty: true }) || strip.contains(e)) return false;
-              const box = boxOf(e);
-              return Math.min(right, box.right) - Math.max(left, box.left) > 0.5 && Math.min(bottom, box.bottom) - Math.max(top, box.top) > 0.5;
-            }).map((e) => e.ariaLabel ?? (e.innerText || e.tagName)),
-          };
-        })()`);
-        expect(words).toContain('This screen may go dark during a song.');
-        expect(isWithin).toBe(true);
-        expect(under).toEqual([]);
-        await page.press('Got it');
-        expect(await page.evaluate('Boolean(darkScreen())')).toBe(false);
-        expect(await places()).toEqual(at);
-        expect(await page.evaluate('isFree(document.querySelector(".people"))')).toBe(true);
+        await warning();
       },
       60_000,
     );
@@ -427,7 +431,11 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
         };
       })()`);
       expect({ panels, inside, focused }).toEqual({ panels: 1, inside: true, focused: true });
-      expect(keys).toEqual(['K', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'N', '?', 'Left, Right', 'Ctrl + D', 'Delete', 'Enter', 'Escape']);
+      expect(keys).toEqual([
+        'K', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'N', '?',
+        'Left, Right', 'Ctrl + D', 'Delete', 'Enter', 'Escape',
+        'Left, Right', 'Up, Down', 'Shift + Up, Down', 'Shift + Left, Right', '+, -', 'Enter', 'Ctrl + A', 'Delete', 'Escape',
+      ]);
       expect(does[keys.indexOf('N')]).toBe('Letters play notes, on or off');
       // In a low window the last of them are scrolled to.
       const lost = `[...document.querySelectorAll('.sheet :is(dt, dd)')].filter((e) => (e.scrollIntoView({ block: 'nearest' }), !isWhole(e))).map((e) => e.innerText)`;
@@ -711,23 +719,29 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
     it('does not take a second tap on what was there before for "Never mind"', async () => {
       const host = await knock({ size: PHONE });
       const state = () => page.evaluate<string>('studio.jam.state');
-      // Where lines break, and so what comes up where, is a matter of the host's name. This is as quick as a second tap.
+      /**
+       * Where lines break, and so what comes up where, is a matter of the host's name. Both taps come from within the page,
+       * where a busy computer cannot come between them.
+       */
+      const twice = (words: string) => page.evaluate(`(async () => {
+        button('${words}').focus();
+        button('${words}').click();
+        while (!button('Never mind')) await new Promise(requestAnimationFrame);
+        button('Never mind').click();
+      })()`);
       close(host, 'notNow');
       await page.until('button("Ask again")');
-      await page.press('Ask again');
-      await page.press('Never mind');
+      await twice('Ask again');
       expect(await state()).toBe('waiting');
 
       host.reachable = false;
       host.line?.cut();
       await page.until('button("Try now")');
       host.reachable = true;
-      await page.evaluate('button("Try now").focus()');
-      await page.key('Enter');
-      expect(await heading()).toBe('Waiting for Mira to let you in');
-      expect(await focused()).toBe('H1 Waiting for Mira to let you in');
-      await page.press('Never mind');
+      await twice('Try now');
       expect(await state()).toBe('waiting');
+      await page.until('document.querySelector(".door h1").innerText === "Waiting for Mira to let you in"', 5000);
+      expect(await focused()).toBe('H1 Waiting for Mira to let you in');
 
       // A moment later it means what it says.
       await new Promise((resolve) => setTimeout(resolve, 700));
@@ -868,8 +882,8 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       };
       const scale = () => page.evaluate<number>('visualViewport.scale');
       /** Two fingers that move from one distance to another. */
-      const pinch = async (from: number, to: number) => {
-        const both = (apart: number) => [-1, 1].map((side, id) => ({ id, x: width / 2, y: 200 + (side * apart) / 2 }));
+      const pinch = async (from: number, to: number, y = 200) => {
+        const both = (apart: number) => [-1, 1].map((side, id) => ({ id, x: width / 2, y: y + (side * apart) / 2 }));
         await fingers('touchStart', ...both(from));
         for (let step = 1; step <= 12; step++) await fingers('touchMove', ...both(from + ((to - from) * step) / 12));
         await fingers('touchEnd');
@@ -890,7 +904,7 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       await expect.poll(() => host.of('hello')).toHaveLength(1);
       expect(host.of('hello')[0]).toMatchObject({ name: 'Ana', makesSound: true });
 
-      // Whoever is let in while it is large can make it smaller again, and then it stays as it is.
+      // Whoever is let in while it is large can make it smaller again, and then two fingers on the strings only play.
       await pinch(80, 240);
       expect(await scale()).toBeGreaterThan(1.5);
       host.letIn();
@@ -898,7 +912,8 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       await page.rest();
       await pinch(300, 40);
       expect(await scale()).toBeCloseTo(1, 1);
-      await pinch(80, 240);
+      const strings = await page.evaluate<number>(`(({ top, bottom }) => (top + bottom) / 2)(document.querySelector('.neck').getBoundingClientRect())`);
+      await pinch(20, 120, strings);
       expect(await scale()).toBeCloseTo(1, 1);
     }, 60_000);
   });
@@ -933,8 +948,12 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
     expect(await page.evaluate('Boolean(darkScreen())')).toBe(false);
   }, 60_000);
 
-  // What is left of 1280 x 1024 and of 1536 x 864 at 400 per cent.
-  describe.each<[string, Size]>([['320 x 256', [320, 256]], ['384 x 216', [384, 216]]])('at %s', (_, size) => {
+  // What is left of 1280 x 1024, of 1536 x 864 and of 1920 x 1080 at 400 per cent, and small phones with the bars of their
+  // browser. The last figure is how high the neck has to be at the least: the letters of the strings need room, too.
+  describe.each<[string, Size, number]>([
+    ['320 x 256', [320, 256], 120], ['384 x 216', [384, 216], 120], ['480 x 270', [480, 270], 150], ['568 x 320', [568, 320], 180],
+    ['320 x 454', [320, 454], 180], ['320 x 480', [320, 480], 180], ['375 x 553', [375, 553], 200],
+  ])('at %s', (_, size, least) => {
     it.each<[string, Partial<JamPlayer>]>([['who plays', {}], ['who listens', { rights: 'listen', track: null }]])(
       'has nothing on top of anything else for somebody %s, and everything within reach',
       async (_, me) => {
@@ -956,10 +975,16 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
         })()`);
         expect(over).toEqual([]);
         expect(hidden).toEqual([]);
-        // The letters of the strings need room of their own, too.
-        if (!me.rights) expect(await page.evaluate(`document.querySelector('.surface canvas').clientHeight`)).toBeGreaterThanOrEqual(120);
+        if (!me.rights) expect(await page.evaluate(`document.querySelector('.surface canvas').clientHeight`)).toBeGreaterThanOrEqual(least);
       },
       60_000,
     );
+
+    it('says whole that the screen may go dark', async () => {
+      await onPhone(size, {}, {}, true);
+      // Where the sound comes from is said first, for a few seconds. There is no other place for it in so low a window.
+      await page.until('!document.querySelector(".notice")', 15_000);
+      await warning();
+    }, 60_000);
   });
 });

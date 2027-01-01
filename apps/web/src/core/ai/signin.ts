@@ -230,6 +230,9 @@ export function resolveBridgeUrl(shelf: Shelf | null = tokenShelf()): string {
 
 // ---------------------------------------------------------------- bridge HTTP/SSE client
 
+/** Nobody answered at the address. Every browser has words of its own for that, none of which help. */
+export class BridgeAway extends Error {}
+
 /** Client wrapper managing pairing token lifecycle and typed `roadie-signin/v1` calls. */
 export class SignInBridge {
   readonly baseUrl: string;
@@ -487,6 +490,13 @@ export class SignInBridge {
       referrerPolicy: 'no-referrer',
       cache: 'no-store',
       redirect: 'manual',
+    }).catch((reason: unknown) => {
+      if (init.signal?.aborted) throw reason;
+      throw new BridgeAway(
+        this.isLoopback
+          ? 'The Roadie desktop app does not answer. Is it still open?'
+          : `${this.baseUrl} does not answer.`,
+      );
     });
     if (resp.type === 'opaqueredirect' || (resp.status >= 300 && resp.status < 400)) {
       throw new Error('Bridge redirected the request; refusing to follow redirects.');

@@ -32,7 +32,10 @@ pub struct Tone {
 #[derive(Debug, Serialize)]
 pub struct Link {
     pub label: String,
+    /// What this chord does, in a few plain words.
     pub why: String,
+    /// The same as a sentence, with the terms that musicians have for it.
+    pub about: String,
     pub target: Selection,
 }
 
@@ -48,6 +51,8 @@ pub struct Lesson {
     pub shapes: Vec<Shape>,
     pub open: [u8; 6],
     pub preview: Vec<u8>,
+    /// What one hand plays on the keys, as it sounds, from the lowest note up.
+    pub hand: Vec<u8>,
     pub frets: [u8; 13],
 }
 
@@ -83,7 +88,7 @@ const CHORDS: &[Pattern] = &[
         "Minor",
         "m",
         "1 b3 5",
-        "Lower the major third a half step for a darker sound.",
+        "Lower the major third by a semitone for a darker sound.",
     ),
     pattern(
         "Dominant 7",
@@ -95,7 +100,7 @@ const CHORDS: &[Pattern] = &[
         "Major 7",
         "maj7",
         "1 3 5 7",
-        "Hear how the seventh sits a half step below the octave.",
+        "Hear how the seventh sits a semitone below the octave.",
     ),
     pattern(
         "Minor 7",
@@ -125,7 +130,7 @@ const CHORDS: &[Pattern] = &[
         "Diminished",
         "dim",
         "1 b3 b5",
-        "Try sliding the root up a half step into a major chord.",
+        "Try sliding the root up a semitone into a major chord.",
     ),
     pattern(
         "Augmented",
@@ -162,7 +167,7 @@ const CHORDS: &[Pattern] = &[
         "Minor add 9",
         "madd9",
         "1 b3 5 9",
-        "Listen for the half step between the ninth and minor third across octaves.",
+        "Listen for the semitone between the ninth and the minor third across octaves.",
     ),
     pattern(
         "Dominant 9",
@@ -180,13 +185,13 @@ const CHORDS: &[Pattern] = &[
         "Minor 9",
         "m9",
         "1 b3 5 b7 9",
-        "A minor seventh with an extra whole step above the octave.",
+        "A minor seventh with one more note, a tone above the octave.",
     ),
     pattern(
         "Dominant 7 sus4",
         "7sus4",
         "1 4 5 b7",
-        "Move the fourth down a half step to hear the dominant seventh.",
+        "Move the fourth down a semitone to hear the dominant seventh.",
     ),
     pattern(
         "Minor major 7",
@@ -329,7 +334,7 @@ fn tones(root: u8, pattern: &Pattern) -> Vec<Tone> {
         .collect()
 }
 
-fn chord_link(root: u8, chord: &Pattern, why: String, name: &str) -> Link {
+fn chord_link(root: u8, chord: &Pattern, (why, about): (String, String), name: &str) -> Link {
     let index = CHORDS
         .iter()
         .position(|p| p.symbol == chord.symbol)
@@ -337,6 +342,7 @@ fn chord_link(root: u8, chord: &Pattern, why: String, name: &str) -> Link {
     Link {
         label: format!("{name}{}", chord.symbol),
         why,
+        about,
         target: Selection {
             root,
             index,
@@ -345,76 +351,154 @@ fn chord_link(root: u8, chord: &Pattern, why: String, name: &str) -> Link {
     }
 }
 
+/// What a chord to try does: in a few words that need no lessons in harmony, and then in a sentence with the terms.
+type Reason = (&'static str, &'static str);
+
+const RELATIVE_MINOR: Reason = (
+    "Close, but sadder",
+    "The relative minor shares two of the three notes and sounds darker.",
+);
+const RELATIVE_MAJOR: Reason = (
+    "Close, but brighter",
+    "The relative major shares two of the three notes and sounds brighter.",
+);
+const LEADING_TONE: Reason = (
+    "Add a dreamy note",
+    "A leading tone sits a semitone below the root and pulls towards it.",
+);
+const FOURTH_FOR_THIRD: Reason = (
+    "Leaves it hanging",
+    "The third gives way to the fourth, so the chord is neither major nor minor and wants to move on.",
+);
+const MINOR_SEVENTH: Reason = (
+    "Add a soft note",
+    "A minor seventh on top makes the plain minor chord softer.",
+);
+const NINTH: Reason = (
+    "Add an airy note",
+    "The ninth is the second note of the scale, an octave higher. It adds air without changing the mood.",
+);
+const TRITONE: Reason = (
+    "Pulls the same way",
+    "Its root lies six frets away, and the notes that pull towards the next chord are the same.",
+);
+const WITH_THE_NINTH: Reason = ("One note fuller", "With the ninth the chord sounds fuller.");
+const WITHOUT_THE_NINTH: Reason = ("One note leaner", "Without the ninth the chord is leaner.");
+const OTHER_BASS: Reason = (
+    "New lowest note",
+    "The notes stay the same, only another one lies lowest.",
+);
+const WITHOUT_THE_SEVENTH: Reason = (
+    "One note plainer",
+    "Without the seventh the chord is plainer and pulls less.",
+);
+const DOMINANT_BELOW: Reason = (
+    "New bass, pulls on",
+    "Put the note a major third below under it, and the same notes become a dominant seventh chord.",
+);
+const DOMINANT_BESIDE: Reason = (
+    "One note falls",
+    "When one of its notes falls by a semitone, a diminished seventh becomes a dominant seventh chord.",
+);
+const THREE_FRETS_UP: Reason = (
+    "Three frets higher",
+    "Three frets up, a diminished chord keeps most of its notes.",
+);
+const FIFTH_FALLS: Reason = (
+    "Comes to rest",
+    "The raised fifth falls by a semitone, and the tension is gone.",
+);
+const MAJOR_THIRD: Reason = (
+    "Settles, and bright",
+    "A major third settles the open sound into a bright chord.",
+);
+const MINOR_THIRD: Reason = (
+    "Settles, and dark",
+    "A minor third settles the open sound into a dark chord.",
+);
+const FOURTH_FALLS: Reason = (
+    "One note falls",
+    "The fourth falls a semitone to the third, and the chord pulls on towards the next one.",
+);
+const PLAIN: Reason = (
+    "Plain and simple",
+    "Only root, third and fifth are left, which leaves more room for the melody.",
+);
+const BRIGHT_SIDE: Reason = (
+    "Its brighter side",
+    "The relative major with its sixth: nearly the same notes, seen from the bright side.",
+);
+const DARK_SIDE: Reason = (
+    "Its darker side",
+    "The relative minor with its seventh: nearly the same notes, seen from the dark side.",
+);
+const OTHER_TOP: Reason = (
+    "Another colour",
+    "The notes on top change the colour of the chord, not where it leads.",
+);
+
 fn substitutes(root: u8, chord: &Pattern) -> Vec<Link> {
     // These are options to audition in context, including a change of bass and a change of colour.
-    let ideas: &[(u8, &str, &str)] = match chord.symbol {
+    let ideas: &[(u8, &str, Reason)] = match chord.symbol {
         "" => &[
-            (9, "m", "Relative minor"),
-            (0, "maj7", "Add a leading tone"),
-            (0, "sus4", "Suspend the third"),
+            (9, "m", RELATIVE_MINOR),
+            (0, "maj7", LEADING_TONE),
+            (0, "sus4", FOURTH_FOR_THIRD),
         ],
         "m" => &[
-            (3, "", "Relative major"),
-            (0, "m7", "Soften the triad"),
-            (0, "madd9", "Add a ninth"),
+            (3, "", RELATIVE_MAJOR),
+            (0, "m7", MINOR_SEVENTH),
+            (0, "madd9", NINTH),
         ],
-        "7" | "9" => &[
-            (6, "7", "Tritone substitute"),
-            (0, "7sus4", "Delay the third"),
-            (
-                0,
-                if chord.symbol == "7" { "9" } else { "7" },
-                "Vary the ninth",
-            ),
+        "7" => &[
+            (6, "7", TRITONE),
+            (0, "7sus4", FOURTH_FOR_THIRD),
+            (0, "9", WITH_THE_NINTH),
         ],
-        "m7b5" => &[
-            (3, "m6", "Same notes, new bass"),
-            (0, "dim", "Drop the seventh"),
+        "9" => &[
+            (6, "7", TRITONE),
+            (0, "7sus4", FOURTH_FOR_THIRD),
+            (0, "7", WITHOUT_THE_NINTH),
         ],
-        "dim" | "dim7" => &[
-            (8, "7", "Dominant below"),
-            (3, "dim", "Shift a minor third"),
-        ],
-        "aug" => &[
-            (4, "aug", "Same notes, new bass"),
-            (0, "", "Lower the fifth"),
-        ],
-        "5" | "sus2" | "sus4" => &[(0, "", "Use a major third"), (0, "m", "Use a minor third")],
-        "7sus4" => &[
-            (0, "7", "Resolve the fourth"),
-            (0, "sus4", "Drop the seventh"),
-        ],
-        "m7" | "m9" | "m6" | "madd9" | "mMaj7" => &[
-            (0, "m", "Simpler triad"),
-            (3, "6", "Relative major colour"),
-            (
-                0,
-                if chord.symbol == "m7" { "m9" } else { "m7" },
-                "Change the extension",
-            ),
-        ],
-        _ => &[
-            (0, "", "Simpler triad"),
-            (9, "m7", "Relative minor colour"),
-            (
-                0,
-                if chord.symbol == "maj7" {
-                    "maj9"
-                } else {
-                    "maj7"
-                },
-                "Change the extension",
-            ),
-        ],
+        "m7b5" => &[(3, "m6", OTHER_BASS), (0, "dim", WITHOUT_THE_SEVENTH)],
+        "dim" => &[(8, "7", DOMINANT_BELOW), (3, "dim", THREE_FRETS_UP)],
+        "dim7" => &[(8, "7", DOMINANT_BESIDE), (3, "dim", THREE_FRETS_UP)],
+        "aug" => &[(4, "aug", OTHER_BASS), (0, "", FIFTH_FALLS)],
+        "5" | "sus2" | "sus4" => &[(0, "", MAJOR_THIRD), (0, "m", MINOR_THIRD)],
+        "7sus4" => &[(0, "7", FOURTH_FALLS), (0, "sus4", WITHOUT_THE_SEVENTH)],
+        "m7" => &[(0, "m", PLAIN), (3, "6", BRIGHT_SIDE), (0, "m9", OTHER_TOP)],
+        "m9" | "m6" | "madd9" | "mMaj7" => {
+            &[(0, "m", PLAIN), (3, "6", BRIGHT_SIDE), (0, "m7", OTHER_TOP)]
+        }
+        "maj7" => &[(0, "", PLAIN), (9, "m7", DARK_SIDE), (0, "maj9", OTHER_TOP)],
+        _ => &[(0, "", PLAIN), (9, "m7", DARK_SIDE), (0, "maj7", OTHER_TOP)],
     };
     ideas
         .iter()
-        .filter_map(|&(offset, symbol, why)| {
+        .filter_map(|&(offset, symbol, (why, about))| {
             let bass = (root + offset) % 12;
             let next = CHORDS.iter().find(|p| p.symbol == symbol)?;
-            Some(chord_link(bass, next, why.into(), ROOTS[bass as usize]))
+            let reason = (why.into(), about.into());
+            Some(chord_link(bass, next, reason, ROOTS[bass as usize]))
         })
         .collect()
+}
+
+/// A degree as one says it: "b3" is the flat 3rd.
+fn degree_aloud(degree: &str) -> String {
+    let number = degree.trim_start_matches(['b', '#']);
+    let sign = match &degree[..degree.len() - number.len()] {
+        "b" => "flat ",
+        "bb" => "double flat ",
+        "#" => "sharp ",
+        _ => "",
+    };
+    match number {
+        "1" => format!("{sign}root"),
+        "2" => format!("{sign}2nd"),
+        "3" => format!("{sign}3rd"),
+        _ => format!("{sign}{number}th"),
+    }
 }
 
 // Build triads from scale tones. With fewer than seven degrees there need not be one on every note.
@@ -430,12 +514,12 @@ fn chords_in(notes: &[Tone]) -> Vec<Link> {
                         .iter()
                         .all(|n| notes.iter().any(|t| t.pitch == n.pitch))
                 })?;
-            Some(chord_link(
-                tone.pitch,
-                chord,
-                format!("Degree {}", tone.degree),
-                &tone.name,
-            ))
+            let why = format!("Degree {}", tone.degree);
+            let about = format!(
+                "This chord stands on the {} of the scale and uses only its notes.",
+                degree_aloud(tone.degree)
+            );
+            Some(chord_link(tone.pitch, chord, (why, about), &tone.name))
         })
         .collect()
 }
@@ -510,11 +594,16 @@ pub fn lesson(selection: Selection, tuning: [u8; 6], transpose: i8) -> Lesson {
     let pattern = patterns.get(index).unwrap_or(&patterns[0]);
     let notes = tones(root, pattern);
     let open = tuning.map(|key| key.saturating_add_signed(transpose).min(127));
-    let mut title = format!("{} {}", notes[0].name, pattern.name);
+    // The names of scales are words. Those of the modes are names.
+    let called = match kind {
+        Kind::Scale => pattern.name.to_lowercase(),
+        _ => pattern.name.into(),
+    };
+    let mut title = format!("{} {called}", notes[0].name);
     let mut tip = pattern.tip.to_string();
     let mut inversions = vec![];
     let mut choices = vec![];
-    let (preview, links) = if kind == Kind::Chord {
+    let (preview, hand, links) = if kind == Kind::Chord {
         title = format!("{}{}", notes[0].name, pattern.symbol);
         let intervals: Vec<_> = notes
             .iter()
@@ -531,20 +620,22 @@ pub fn lesson(selection: Selection, tuning: [u8; 6], transpose: i8) -> Lesson {
             .into_iter()
             .filter(|s| s.bass == bass.pitch)
             .collect();
-        let mut keys = match choices.get(shape).or_else(|| choices.first()) {
-            Some(s) => s
-                .frets
-                .iter()
-                .zip(open)
-                .filter_map(|(f, key)| f.map(|f| key + f))
-                .collect(),
-            None => notes
-                .iter()
-                .map(|n| 48 + bass.pitch + (n.pitch + 12 - bass.pitch) % 12)
-                .collect::<Vec<_>>(),
+        let mut hand: Vec<u8> = notes
+            .iter()
+            .map(|n| 48 + bass.pitch + (n.pitch + 12 - bass.pitch) % 12)
+            .collect();
+        hand.sort_unstable();
+        // Strings that have no shape for it are heard as the hand plays it.
+        let keys = match choices.get(shape).or_else(|| choices.first()) {
+            Some(s) => {
+                let frets = s.frets.iter().zip(open);
+                let mut keys: Vec<u8> = frets.filter_map(|(f, key)| f.map(|f| key + f)).collect();
+                keys.sort_unstable();
+                keys
+            }
+            None => hand.clone(),
         };
-        keys.sort_unstable();
-        (keys, substitutes(root, pattern))
+        (keys, hand, substitutes(root, pattern))
     } else {
         if kind == Kind::Mode {
             // The tonic of the parent major scale lies this many scale steps behind the mode.
@@ -554,12 +645,12 @@ pub fn lesson(selection: Selection, tuning: [u8; 6], transpose: i8) -> Lesson {
                 parent.name, notes[0].name
             );
         }
-        let octave = notes
+        let octave: Vec<u8> = notes
             .iter()
             .map(|n| 48 + root + (n.pitch + 12 - root) % 12)
             .chain([60 + root])
             .collect();
-        (octave, chords_in(&notes))
+        (octave.clone(), octave, chords_in(&notes))
     };
     let end = choices
         .get(shape)
@@ -580,6 +671,7 @@ pub fn lesson(selection: Selection, tuning: [u8; 6], transpose: i8) -> Lesson {
         shapes: choices,
         open,
         preview,
+        hand,
         frets,
     }
 }

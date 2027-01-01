@@ -85,6 +85,49 @@ fn a_pedal_that_has_learned_a_command_no_longer_sustains() {
 }
 
 #[test]
+fn a_control_that_is_taught_something_else_says_what_it_no_longer_does() {
+    let mut p = learned(RemoteCommand::Capture, KNOB);
+    assert_eq!(p.notice(), "Learned: control 21 on channel 1 runs Capture.");
+    learn(&mut p, RemoteCommand::Record, KNOB);
+    assert_eq!(
+        p.notice(),
+        "Learned: control 21 on channel 1 runs Record. It no longer runs Capture."
+    );
+    learn(&mut p, RemoteCommand::Record, KNOB);
+    assert_eq!(
+        p.notice(),
+        "Learned: control 21 on channel 1 runs Record.",
+        "the same again"
+    );
+}
+
+#[test]
+fn a_sustain_pedal_goes_by_its_name_and_says_that_it_no_longer_holds_notes() {
+    let mut p = learned(RemoteCommand::Capture, PEDAL);
+    assert_eq!(
+        p.notice(),
+        "Learned: sustain pedal on channel 1 runs Capture. It no longer holds notes."
+    );
+    learn(&mut p, RemoteCommand::Record, PEDAL);
+    assert_eq!(
+        p.notice(),
+        "Learned: sustain pedal on channel 1 runs Record. It no longer runs Capture."
+    );
+    // Whoever had switched its usual work off has lost nothing.
+    let mut p = Player::new(Template::JustPlay);
+    let off = InputConfig {
+        sustain_pedal: false,
+        ..InputConfig::default()
+    };
+    p.act(Action::SetInput { config: off });
+    learn(&mut p, RemoteCommand::Record, PEDAL);
+    assert_eq!(
+        p.notice(),
+        "Learned: sustain pedal on channel 1 runs Record."
+    );
+}
+
+#[test]
 fn footswitches_press_the_pedals_of_the_armed_track() {
     use RemoteCommand::*;
     let mut p = learned(Stomp2, KNOB);

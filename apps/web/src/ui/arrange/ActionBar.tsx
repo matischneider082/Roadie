@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import type { Chosen, ClipInfo, Quantize, Region, SectionSpan, TimeSig } from '../../core/model';
 import { useFrame, useJam, useStudio, useView } from '../../core/react';
-import { Button, Caret, Chooser, Fader, Icon, IconButton, Menu, type IconName, type MenuItem } from '../controls';
+import { Button, Caret, Chooser, Fader, Icon, Menu, type IconName, type MenuItem } from '../controls';
 import { setSelection, useSelection } from '../selection';
 import {
   allOf,
@@ -21,6 +21,7 @@ import {
   splitAt,
   type Place,
 } from './commands';
+import { askToDelete, askToDuplicate } from './question';
 import { useIsCompact, useIsTiny } from './room';
 import {
   buildMidiRhythmApply,
@@ -48,10 +49,10 @@ export function ActionBar({ place, onEdit, onMade }: { place: Place; onEdit: () 
   useEffect(() => setPanel(null), [region.id]);
 
   if (panel === 'tidy') return <TidyPanel key={region.id} trackId={track.id} region={region} onDone={() => setPanel(null)} />;
-  if (panel === 'transpose') return <TransposePanel region={region} onDone={() => setPanel(null)} />;
+  if (panel === 'transpose') return <TransposePanel key={region.id} region={region} onDone={() => setPanel(null)} />;
 
   const what = allOf([place]);
-  const duplicate = duplicateItem(() => duplicateRegions(studio, [place]), onMade);
+  const duplicate = duplicateItem(() => askToDuplicate(studio, [place], onMade));
   const { grid } = region.quantize;
   const more = (): MenuItem[] => [
     ...(isTiny ? [duplicate] : []),
@@ -101,7 +102,7 @@ export function ActionBar({ place, onEdit, onMade }: { place: Place; onEdit: () 
       <MenuAction cell="more" icon="more" label={`More for ${region.name}`} on={grid > 0 || region.transpose !== 0 || region.muted} items={more}>
         More
       </MenuAction>
-      <Action cell="delete" icon="trash" className="danger" onClick={() => deleteRegions(studio, [place])}>
+      <Action cell="delete" icon="trash" className="danger" onClick={() => askToDelete(studio, [place])}>
         Delete
       </Action>
     </Actions>
@@ -272,6 +273,7 @@ interface ActionProps {
   on?: boolean;
   /** It is a switch. */
   isSwitch?: boolean;
+  /** It has nothing to do as long as nothing is chosen, and keeps its place. */
   dim?: boolean;
   disabled?: boolean;
   title?: string;
@@ -294,8 +296,8 @@ export function Action({ icon, onClick, cell, opens, isOpen, on, isSwitch, dim, 
       aria-haspopup={isOpen === undefined ? rest['aria-haspopup'] : 'menu'}
       aria-expanded={isOpen}
       aria-pressed={isSwitch ? Boolean(on) : undefined}
+      aria-disabled={dim || undefined}
       data-on={on || undefined}
-      data-dim={dim || undefined}
       onClick={(event) => onClick(event.currentTarget)}
     >
       <Icon name={icon} size={22} />
@@ -411,6 +413,21 @@ function useOneStep(): void {
   }, [studio]);
 }
 
+/** Escape leaves a panel as its Cancel does, and nothing else with it. What is open above the panel comes first. */
+function useEscape(cancel: () => void): void {
+  const leave = useEffectEvent(cancel);
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== 'Escape' || document.querySelector('.sheet, .popover')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      leave();
+    };
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
+  }, []);
+}
+
 /** "Tidy timing" for the selected region: live non-destructive preview plus one-step Apply or Cancel. */
 export function TidyPanel({
   trackId,
@@ -485,22 +502,7 @@ export function TidyPanel({
     }
     onDone();
   };
-  const cancelRef = useRef(cancel);
-  cancelRef.current = cancel;
-
-  // Capture Escape at window level before bubbling/app shortcuts while yielding to open sheets and popovers.
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const onWindowKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== 'Escape') return;
-      if (typeof document !== 'undefined' && document.querySelector('.sheet, .popover')) return;
-      event.preventDefault();
-      event.stopPropagation();
-      cancelRef.current();
-    };
-    window.addEventListener('keydown', onWindowKeyDown, { capture: true });
-    return () => window.removeEventListener('keydown', onWindowKeyDown, { capture: true });
-  }, []);
+  useEscape(cancel);
 
   // Commit the previewed MIDI timing into the selected region as one undoable edit.
   const apply = () => {
@@ -561,7 +563,6 @@ export function MidiRhythmBar({ quantize, state, onPreview, onFind, onCancel, on
 
   return (
     <div className="action-bar panel-bar tidy-bar" role="group" aria-label="Tidy timing" onKeyDown={onKeyDown}>
-      <IconButton icon="left" label="Cancel tidy timing" edge="start" onClick={onCancel} />
       {onFind && (
         <Button className="tidy-fix" title="Find the rhythm this was played in" disabled={!state.canEdit} onClick={onFind}>
           Fix it
@@ -614,18 +615,22 @@ export function transposeText(semitones: number): string {
   return `${amount} ${semitones > 0 ? 'up' : 'down'}`;
 }
 
-function TransposePanel({ region, onDone }: { region: Region; onDone: () => void }) {
+/** Give it a `key` per region. */
+export function TransposePanel({ region, onDone }: { region: Region; onDone: () => void }) {
   const studio = useStudio();
   useOneStep();
+  const [before] = useState(region.transpose);
   const latest = useRef(region);
   latest.current = region;
-  const by = (n: number) => {
-    const semitones = Math.max(-48, Math.min(48, latest.current.transpose + n));
-    studio.dispatch({ type: 'transposeRegion', region: region.id, semitones });
+  const to = (semitones: number) => studio.dispatch({ type: 'transposeRegion', region: region.id, semitones });
+  const by = (n: number) => to(Math.max(-48, Math.min(48, latest.current.transpose + n)));
+  const cancel = () => {
+    if (latest.current.transpose !== before) to(before);
+    onDone();
   };
+  useEscape(cancel);
   return (
     <div className="action-bar panel-bar transpose-bar" role="group" aria-label="Transpose">
-      <IconButton icon="left" label="Back" edge="start" onClick={onDone} />
       <Action icon="down" onClick={() => by(-12)}>
         Octave down
       </Action>
@@ -641,9 +646,12 @@ function TransposePanel({ region, onDone }: { region: Region; onDone: () => void
       <Action icon="up" onClick={() => by(12)}>
         Octave up
       </Action>
-      <Button className="panel-done" variant="answer" onClick={onDone}>
-        Done
-      </Button>
+      <div className="panel-actions">
+        <Button onClick={cancel}>Cancel</Button>
+        <Button variant="answer" onClick={onDone}>
+          Done
+        </Button>
+      </div>
     </div>
   );
 }

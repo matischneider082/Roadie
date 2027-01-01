@@ -1,5 +1,6 @@
 /** What the mixer makes of its values, and how it says them. Draws nothing. */
 import type { Track } from '../../core/model';
+import { faderGain, gainDb } from '../../core/music';
 
 interface Settling {
   /** The value that matters. */
@@ -25,9 +26,23 @@ export function settle(next: number, { at, within, from, byKey }: Settling): num
   return jumps || Math.abs(next - at) < SAME ? at : next;
 }
 
+/** "+1.5 dB", "0 dB", "−7.5 dB" with a real minus, which is as wide as the plus, or "Silent". */
+export const volumeText = (position: number): string => {
+  const db = Math.round(gainDb(faderGain(position)) * 10) / 10;
+  if (db < -60) return 'Silent';
+  if (db === 0) return '0 dB';
+  return `${db > 0 ? '+' : '−'}${Math.abs(db).toFixed(1)} dB`;
+};
+
 export const panText = (pan: number): string => {
   const amount = Math.round(Math.abs(pan) * 100);
   return amount === 0 ? 'Centre' : `${amount} ${pan < 0 ? 'left' : 'right'}`;
+};
+
+/** The same for the dial. */
+export const panNumber = (pan: number): string => {
+  const amount = Math.round(Math.abs(pan) * 100);
+  return amount === 0 ? '0' : `${amount} ${pan < 0 ? 'L' : 'R'}`;
 };
 
 type Heard = Pick<Track, 'name' | 'mix'>;

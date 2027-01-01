@@ -14,14 +14,6 @@ import { LeaveButton } from './LeaveButton';
 import { PLAY_HERE } from './links';
 import { hostName } from './peopleWords';
 
-/**
- * A page with something to read can be made larger with two fingers, and the app behind it cannot. Whoever comes in while
- * it is large has to be able to make it smaller again, so this goes on for as long as the page lives.
- */
-globalThis.visualViewport?.addEventListener('resize', () => {
-  document.documentElement.toggleAttribute('data-enlarged', visualViewport!.scale > 1.01);
-});
-
 /** What somebody sees who opened an invitation, until they are in, and once it is over. */
 export function Door() {
   const jam = useJam();

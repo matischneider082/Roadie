@@ -28,6 +28,16 @@ git push origin v0.2.0
 
 If something is wrong with a published release, make a new one. Do not replace files, because people have checked their sums.
 
+## After it is published
+
+The website names the files of the release, and marks what the download does not have. Both stay true for the version before until you change them.
+
+1. In the table of [`docs/guide/get-roadie.md`](../guide/get-roadie.md#the-desktop-app), link the three new files and give their sizes in MB.
+2. In [`site/download.json`](../../site/download.json), set the new `version`. Take out every mark for something that the new version has, and answer the rows of the table in "What Roadie is" for it. Judge by the code of the tag, such as `git grep "Play a song" v0.2.0 -- apps/native crates`.
+3. Run `node site/build.mjs --cloud`. It stops when the links and `site/download.json` are about different versions, when a mark belongs to a heading that is not there, and when a row has no answer.
+
+[`site/README.md`](../../site/README.md) describes the marks. Whatever the guide describes before the next release gets one.
+
 ## Recorded instruments
 
 They are too large for the repository, so they are files of a release of their own, for example `instruments-1`.
@@ -42,4 +52,6 @@ Desktop release builds require the complete set on every platform. While Pages u
 
 ## The website
 
-It is built and published from `main` by the workflow called Pages, together with the browser app. There is nothing else to do. After new instrument packs, start it once by hand.
+The workflow called Pages builds it from `main` and publishes it, together with the browser app. After new instrument packs, start it once by hand.
+
+getroadie.cloud and getroadie.studio have deployments of their own. The [release checklist](release-checklist.md#the-website) says what to check there.

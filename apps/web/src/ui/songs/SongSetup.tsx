@@ -120,7 +120,7 @@ export function SongSetup({
             </div>
           </details>
           {song.estimated && <details>
-            <summary>Correct the estimated chart{count > 0 && ` · ${corrections(count)}`}</summary>
+            <summary>Put right what was misheard{count > 0 && ` · ${corrections(count)}`}</summary>
             <ChartEditor {...{ practice, song, settings, edits, dropped, busy, onEdits, onDrop }} />
           </details>}
         </div>
@@ -287,7 +287,7 @@ function ChartEditor({ practice, song, settings, edits, dropped, busy, onEdits, 
   );
   return (
     <div className="stage-fields">
-      <p className="stage-subtle">Listen to a bar, and put right what was misheard. Changes are kept on this device for the next time you open this file.</p>
+      <p className="stage-subtle">Listen to a bar first. Your changes are kept on this device for the next time you open this file.</p>
       <div className="stage-settings-row">
         <label>
           <span>Tempo in BPM</span>

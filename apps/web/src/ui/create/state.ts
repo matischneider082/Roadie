@@ -1,43 +1,49 @@
 /** What the Create view remembers while another view is shown, and the small decisions it makes. */
-import type { Brief, StyleInfo } from '../../core/compose';
+import type { Brief } from '../../core/compose';
 import type { Project, SessionView, Track } from '../../core/model';
 import { createSavedStore, createStore } from '../store';
 
 export const createMode = createSavedStore('roadie.create-mode', ['simple', 'advanced'], 'simple');
 /** The words in the simple form. */
 export const description = createStore('');
-/** The fields of the advanced form. Null until it is opened, when it takes over what the words mean by then. */
-export const fields = createStore<Brief | null>(null);
-/** Other words mean other fields, so what was chosen for the last ones goes. */
-export function describe(words: string): void {
-  description.set(words);
-  fields.set(null);
-}
 
-/** What the open song was written from, for another take. `song` is its id, because it may be another one by now. */
-export const lastMade = createStore<{ song: string; brief: Brief } | null>(null);
+/**
+ * What the open song was written from, for another take, and the wish behind it. `song` is its id, because it may be
+ * another one by now. It is null while a take follows, which is open a moment before its id is known here.
+ */
+export const lastMade = createStore<{ song: string | null; brief: Brief; asked: Brief } | null>(null);
 
-/** Wishes to start from. All of them have to be understood; a test says so. */
-export const IDEAS = [
-  'Lo-fi for a rainy night with electric piano and trumpet',
+/** What an empty field shows, and makes. */
+export const EXAMPLE = 'Lo-fi for a rainy night with electric piano and trumpet';
+/** Wishes to start from, a few at a time, so each few are of different kinds. All are understood; a test says so. */
+export const IDEAS: readonly string[] = [
   'Happy country at 104 bpm with harmonica',
-  'Neon synthwave in F minor, driving and dark',
   'Slow jazz ballad with saxophone, no drums',
+  'Neon synthwave in F minor, driving and dark',
   'Deep house for the dancefloor at 124 bpm',
   'Bossa nova on the beach with nylon guitar and flute',
   'Epic cinematic score in D minor with cello',
   'Sunny reggae loop with organ',
-] as const;
-
-/** Another kind of music starts from what is usual in it. The name and the key are the player's own. */
-export function withStyle(brief: Brief, { id, tempo: [slow, fast], minor, parts }: StyleInfo): Brief {
-  return { ...brief, style: id, minor, tempo: Math.round((slow + fast) / 2), parts: [...parts], sounds: {} };
-}
+  'Something sad and slow with piano and strings',
+  'Angry metal at 160 bpm',
+];
+export const IDEAS_SHOWN = 3;
+/** The first idea in sight. */
+export const ideasFrom = createStore(0);
 
 /** The same wishes, other notes. */
 export function nextTake(brief: Brief): Brief {
   const [, name = brief.name, take = '1'] = /^(.*), take (\d+)$/.exec(brief.name) ?? [];
   return { ...brief, seed: brief.seed + 1, name: `${name}, take ${Number(take) + 1}` };
+}
+
+/**
+ * What Create writes from a wish. Whoever sends the same one once more wants to hear something else, as it would be
+ * the same song, note for note. Another tempo or sound leaves the notes as they are.
+ */
+export function takeOf(wish: Brief): Brief {
+  const made = lastMade.get();
+  return made && JSON.stringify(made.asked) === JSON.stringify(wish) ? nextTake(made.brief) : wish;
 }
 
 /** Opening another song forgets the undo steps of this one. That is worth a question only if there are any. */

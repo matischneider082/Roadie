@@ -28,8 +28,13 @@ export const COMMANDS: readonly { command: RemoteCommand; name: string; group: G
 export const commandName = (command: RemoteCommand): string =>
   COMMANDS.find((entry) => entry.command === command)?.name ?? command;
 
-export const triggerName = (trigger: Trigger): string =>
-  `${trigger.type === 'cc' ? 'Control' : 'Program'} ${trigger.number}, channel ${trigger.channel}`;
+/** The controls that every maker gives the same number. As in `Trigger::name` of crates/rh-model/src/engine_api.rs. */
+const KNOWN: Readonly<Record<number, string>> = { 1: 'Modulation wheel', 11: 'Expression pedal', 64: 'Sustain pedal' };
+
+export function triggerName({ type, number, channel }: Trigger): string {
+  const name = type === 'cc' ? (KNOWN[number] ?? `Control ${number}`) : `Program ${number}`;
+  return `${name}, channel ${channel}`;
+}
 
 /**
  * What two quick plucks of a fret do: on the low E, and next to it on the A string. The same as in

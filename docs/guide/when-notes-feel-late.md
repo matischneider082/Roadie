@@ -1,30 +1,34 @@
 # When notes feel late
 
-The delay between pressing a key or picking a string and hearing the note is called latency. Around 10 ms or below feels immediate, like an amp cable; above 25 ms you begin fighting the timing.
+A little time passes between playing a note and hearing it. This delay is also called latency. Up to about 10 milliseconds (ms) a note feels immediate, like an amp on a cable. Above 25 ms you begin to fight the timing.
 
-In the desktop app, open the controller panel (**Guitar and sound**) and choose **Sound output** to inspect Roadie's output buffer latency. **Play a note** there tells whether the sound comes from the right device. MIDI keyboards and pad controllers send Note On messages immediately on key strike, whereas pitch-to-MIDI guitars need a few extra milliseconds of string vibration first — longest on the low E and A strings — to detect pitch accurately.
+The desktop app shows how long it is on your computer: open the [controller panel](connect-a-guitar.md#the-controller-panel) and choose **Sound output**. **Play a note** there tells you whether the sound comes from the right device.
+
+A MIDI keyboard sends each note at once. Most MIDI guitars have to hear a string for a few milliseconds before they know its note, and longest on the low E and A strings.
 
 ## Try this first
 
-1. **Use wired headphones or speakers.** Bluetooth audio always adds tens of milliseconds of buffering.
-2. **Use the desktop app** rather than the browser app for critical tracking.
-3. **Close heavy background apps** and plug in laptop power so CPU clock speeds stay high.
+1. **Use headphones or speakers with a cable.** Bluetooth always adds a delay that you notice.
+2. **Use the desktop app** rather than the browser app when the timing matters.
+3. **Close other large programs**, and plug in your laptop. On its battery it works more slowly.
 
 ## Fast response
 
-In the desktop app, switch on **Fast response** under **Sound output** in the controller panel.
+Switch on **Fast response** under **Sound output** in the desktop app, and your notes come sooner.
 
-On macOS and Linux, Roadie requests smaller audio callbacks — targeting 32 frames at 48 kHz instead of 128 frames, subject to what your audio hardware supports.
+- **On Windows, other programs are silent meanwhile**, such as your browser, a game or a film. They get the sound back when you minimise Roadie, or when it has been in the background and silent for 15 seconds.
+- **On macOS and Linux**, how much it helps depends on your sound card.
+- Switching it on or off stops the sound for half a second.
+- If your sound card cannot do it, Roadie tells you and goes on as before.
 
-On Windows, normal playback shares the system mixer. **Fast response** switches to WASAPI exclusive mode, starting at a 4 ms buffer (or the smallest buffer your driver accepts) and stepping up automatically only if buffer underruns occur. Check **Sound output** for your device's live estimate.
+When you play [your real guitar](real-guitar.md), the way in and the way out add up. The panel below **Your guitar** shows an estimate of both together.
 
-- While exclusive mode holds the output device on Windows, other apps (browsers, games, video players) cannot play audio. Roadie releases the device automatically when minimised or after 15 seconds of silence in the background.
-- Switching **Fast response** on or off causes a brief half-second audio pause while the stream reopens.
-
-If an output device does not support exclusive or small-buffer mode, Roadie reports it and continues cleanly with shared output.
-
-When playing [your real guitar](real-guitar.md) through an audio interface, input and output buffers add together; the **Your guitar** input panel displays the combined round-trip estimate.
+For those who know sound cards: on macOS and Linux, Roadie asks for 32 frames at a time instead of 128, at 48 kHz. On Windows it uses the sound card alone, which is called WASAPI exclusive mode. It begins at 4 ms, or at the least your driver accepts, and takes more only if there are gaps.
 
 ## Clicks and gaps
 
-Crackles or dropouts mean the CPU missed an audio buffer deadline. In the desktop app, **Dropouts since the start** on **Sound output** increments whenever this happens, and the line below it says what helps. Close background tasks, or put lighter patches (such as modelled **Velvet Lounge** without a full cabinet/reverb stack) on background tracks — sixteen simultaneous tracks each running a full amp, cabinet, echo and reverb chain can saturate a mid-range laptop CPU. If crackles appear only with **Fast response** enabled, turn **Fast response** off.
+When the sound crackles or has gaps, your computer did not finish a piece of it in time. In the desktop app, **Dropouts since the start** under **Sound output** counts them, and the line below says what helps.
+
+- Close other programs.
+- Use lighter sounds on the tracks in the background, such as **Velvet Lounge**, or switch off their amp and their reverb. Sixteen tracks with an amp, a cabinet, an echo and a reverb each can be too much for an ordinary laptop.
+- If it crackles only with **Fast response** on, switch that off.

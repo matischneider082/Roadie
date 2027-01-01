@@ -792,6 +792,8 @@ describe.skipIf(!browserPath)('the controller, in a real browser', () => {
       await state('waiting');
       await page.evaluate(`studio.dispatch({ type: 'playStop' })`);
       await state('stopped');
+      // The pad says "Waiting" until it is drawn again.
+      await page.until(`button('Start when I play')`);
       await page.press('Start when I play');
       await state('waiting');
       await page.rest();
@@ -974,6 +976,32 @@ describe.skipIf(!browserPath)('the controller, in a real browser', () => {
       const keys = await page.evaluate<string>(`document.getElementById(document.querySelector('.ctrl-xy-pad').getAttribute('aria-describedby') ?? '')?.textContent ?? ''`);
       expect(keys).toMatch(/arrow keys/i);
       expect(keys).toMatch(/Home/);
+    }, 60_000);
+
+    it('makes one step of arrow keys that follow each other, and another after a rest', async () => {
+      await open(DESK, 'xy');
+      const at = async () => (await sound<number[]>('macros')).slice(0, 2);
+      await tab();
+      await page.evaluate(`document.querySelector('.ctrl-xy-pad').focus()`);
+      /** As quickly as a hand does it, also while the computer has other things to do. */
+      const walk = (...keys: string[]) =>
+        page.evaluate(`(async () => {
+          for (const key of ${JSON.stringify(keys)}) {
+            for (const type of ['keydown', 'keyup']) document.activeElement.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
+            await new Promise(requestAnimationFrame);
+          }
+        })()`).then(() => wait(100));
+      const before = await at();
+      await walk('ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown');
+      const between = await at();
+      expect(between).not.toEqual(before);
+      await wait(1200);
+      await walk('ArrowDown', 'ArrowDown');
+      expect(await at()).not.toEqual(between);
+      await undo();
+      expect(await at()).toEqual(between);
+      await undo();
+      expect(await at()).toEqual(before);
     }, 60_000);
 
     it('leaves the focus with an axis, whatever its button has just done', async () => {

@@ -3,7 +3,7 @@
 //! Controls are found by what a screen reader would say, so these tests also hold the interface to
 //! having a name for everything.
 
-use super::*;
+use super::{frame::by_eye::picks, *};
 use crate::{
     files::Places,
     host::bridge::{AudioEnd, EngineId, Rig},
@@ -1842,7 +1842,9 @@ fn a_song_can_be_asked_for_below_those_that_were_found() {
     assert!(s.has("Another song? Ask for it"), "{:?}", s.controls);
     s.ui.play.search.typed = "smoke on the water".into();
     s.rest(2);
-    assert!(s.has("Not in the list. Ask for it"));
+    // Roadie is who answers.
+    let place = s.find(Role::Button, "Not in the list. Ask for it");
+    assert_eq!(picks(&s.drawn(true, vec![]), place), 1);
 }
 
 /// "Next sound" on a pedal is the arrow beside the name.
@@ -2315,7 +2317,7 @@ fn exploring_chords_and_modes_keeps_the_song_intact() {
     s.pick("1st (E)");
     assert!(s.has("1st (E)"));
     s.tap(Role::Button, "Fingering, more");
-    s.tap(Role::Button, "Am, Relative minor");
+    s.tap(Role::Button, "Am, Close, but sadder");
     assert!(s.has("Minor"));
     s.tap(Role::Button, "Back");
     assert!(s.has("1st (E)"));
@@ -2393,7 +2395,7 @@ fn the_song_has_large_touch_areas_as_well() {
         check_touch_areas(&s, "several blocks");
         s.ui.state.open_region = Some(region);
         s.rest(3);
-        assert!(s.has("An octave higher"));
+        assert!(s.has("Octave up"));
         check_touch_areas(&s, "notes");
         s.ui.state.open_region = None;
         s.tap(Role::Button, "Session");
@@ -2763,7 +2765,7 @@ fn workspace_moves_the_live_controls_and_resets_without_editing_the_project() {
         "Move Echo",
         "Transport Bottom",
         "Views Bottom",
-        "MIDI learn",
+        "Order of the commands",
         "Move MIDI Record",
         "Move MIDI Undo",
         "Done",

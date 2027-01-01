@@ -1,5 +1,7 @@
-//! Piano keys. Lower on a key is louder, and a finger that slides plays every key it passes.
+//! Piano keys. Lower on a key is louder, and a finger that slides plays every key it passes. The letters of the computer's
+//! keyboard play them as well, once that is switched on.
 
+use super::typed::{self, Stroke};
 use crate::{
     studio::Studio,
     theme::{self, size},
@@ -10,15 +12,20 @@ use crate::{
     },
 };
 use eframe::egui::{
-    epaint::CornerRadius, lerp, pos2, vec2, Align2, Color32, Painter, Pos2, Rect, StrokeKind, Ui,
+    epaint::CornerRadius, lerp, pos2, vec2, Align2, Color32, Context, Painter, Pos2, Rect,
+    StrokeKind, Ui,
 };
 
 #[derive(Default)]
 pub struct Keyboard {
     fingers: Fingers,
     held: Vec<(u32, u8)>,
+    /// The letters that are down, in half steps above the lowest C.
+    letters: Vec<u8>,
     /// The octave number of the lowest C, once it was chosen.
     octave: Option<i32>,
+    /// As wide as they were drawn last.
+    width: f32,
 }
 
 const WHITE: [u8; 7] = [0, 2, 4, 5, 7, 9, 11];
@@ -26,6 +33,8 @@ const LOWEST: i32 = 1;
 const HIGHEST: i32 = 5;
 /// From this width on there are three octaves.
 const WIDE: f32 = 1300.0;
+/// So much of the height a black key takes.
+const BLACK: f32 = 0.6;
 
 /// Where the keys are.
 #[derive(Clone, Copy)]
@@ -74,7 +83,7 @@ impl Layout {
         let has = matches!(i % 7, 0 | 1 | 3 | 4 | 5) && i + 1 < self.whites;
         let width = self.step() * 0.62;
         let corner = pos2(self.white(i).right() - width / 2.0, self.rect.top());
-        let size = vec2(width, self.rect.height() * 0.6);
+        let size = vec2(width, self.rect.height() * BLACK);
         has.then(|| (self.white_key(i) + 1, Rect::from_min_size(corner, size)))
     }
 
@@ -100,9 +109,38 @@ impl Layout {
 }
 
 impl Keyboard {
-    pub fn show(&mut self, ui: &Ui, rect: Rect, studio: &mut Studio) {
+    /// The lowest and the highest key that are in sight in this width.
+    pub fn range(&self, width: f32) -> (u8, u8) {
+        let layout = self.layout(Rect::from_min_size(Pos2::ZERO, vec2(width, 1.0)));
+        (layout.first, layout.white_key(layout.whites - 1))
+    }
+
+    /// The keys in this rectangle from the lowest to the highest, a white one without the part between the black ones.
+    pub fn in_sight(&self, rect: Rect) -> Vec<(u8, Rect)> {
+        let layout = self.layout(rect);
+        let keys = (0..layout.whites).flat_map(|i| {
+            let whole = layout.white(i);
+            let low = whole.with_min_y(whole.top() + whole.height() * BLACK);
+            std::iter::once((layout.white_key(i), low)).chain(layout.black(i))
+        });
+        keys.collect()
+    }
+
+    fn layout(&self, rect: Rect) -> Layout {
         let octave = self.octave.unwrap_or(Layout::natural(rect.width()));
-        let layout = Layout::new(rect, octave);
+        Layout::new(rect, octave)
+    }
+
+    /// `free` is whether the letters may play: nobody writes with them. What sounds is shown so many half steps lower, for
+    /// an example that is transposed.
+    pub fn show(&mut self, ui: &Ui, rect: Rect, studio: &mut Studio, free: bool, shift: i8) {
+        self.width = rect.width();
+        if free && typed::is_on(ui.ctx()) {
+            self.play_letters(ui.ctx(), studio);
+        } else {
+            self.lift_letters(studio);
+        }
+        let layout = self.layout(rect);
         for finger in self.fingers.track(ui, rect) {
             match finger {
                 Finger::Down { id, pos } => {
@@ -126,11 +164,57 @@ impl Keyboard {
             }
         }
         if ui.is_rect_visible(rect) {
-            draw(ui, &layout, studio);
+            draw(ui, &layout, studio, shift);
         }
     }
 
+    /// The lowest C in sight is under the A.
+    fn play_letters(&mut self, ctx: &Context, studio: &mut Studio) {
+        for stroke in typed::strokes(ctx) {
+            let octave = self.octave.unwrap_or(Layout::natural(self.width));
+            match stroke {
+                Stroke::Down(step) if !self.letters.contains(&step) => {
+                    self.letters.push(step);
+                    let key = ((octave + 1) * 12) as u8 + step;
+                    let id = typed::FIRST_ID + u32::from(step);
+                    studio.touch_on(id, key, typed::LOUDNESS, 0);
+                }
+                Stroke::Up(step) if self.letters.contains(&step) => {
+                    self.letters.retain(|s| *s != step);
+                    studio.touch_off(typed::FIRST_ID + u32::from(step));
+                }
+                Stroke::Octave(by) => self.octave = Some((octave + by).clamp(LOWEST, HIGHEST)),
+                Stroke::Down(_) | Stroke::Up(_) => {}
+            }
+        }
+        // Another window gets to know when they come up.
+        if !ctx.input(|i| i.focused) {
+            self.lift_letters(studio);
+        }
+    }
+
+    fn lift_letters(&mut self, studio: &mut Studio) {
+        for step in self.letters.drain(..) {
+            studio.touch_off(typed::FIRST_ID + u32::from(step));
+        }
+    }
+
+    /// Out of sight for a moment. The letters go on if they have played until now, and no finger does.
+    pub fn cover(&mut self, ctx: &Context, studio: &mut Studio) {
+        if typed::plays(ctx) {
+            self.play_letters(ctx, studio);
+        } else {
+            self.lift_letters(studio);
+        }
+        self.lift_fingers(studio);
+    }
+
     pub fn release(&mut self, studio: &mut Studio) {
+        self.lift_letters(studio);
+        self.lift_fingers(studio);
+    }
+
+    fn lift_fingers(&mut self, studio: &mut Studio) {
         self.fingers.release_all();
         for (id, _) in self.held.drain(..) {
             studio.touch_off(id);
@@ -177,10 +261,11 @@ impl Keyboard {
 /// the black ones a shade darker, so that what is played is the brightest thing here too.
 const WHITE_KEY: f32 = 0.13;
 
-fn draw(ui: &Ui, layout: &Layout, studio: &Studio) {
+fn draw(ui: &Ui, layout: &Layout, studio: &Studio, shift: i8) {
     let painter = ui.painter();
     let status = studio.status();
     let lit = |key: u8| {
+        let key = key.checked_add_signed(shift).filter(|key| *key < 128)?;
         let on = status.keys[key as usize / 32] >> (key % 32) & 1 == 1;
         let string = status.strings.iter().position(|s| s.on && s.key == key);
         // A note without a string is quiet, and ivory while it sounds.

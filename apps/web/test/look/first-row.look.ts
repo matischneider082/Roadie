@@ -147,6 +147,62 @@ describe.skipIf(!browserPath)('the first line', { timeout: 60_000 }, () => {
     });
   });
 
+  describe('leaves Play and Record, which are hit without looking, a place of their own', () => {
+    it.each<[string, Size]>([
+      ['the smallest upright one', [800, 1180]], ['an upright one', [820, 1180]], ['the widest without the volume', [899, 1200]],
+      ['the narrowest with it', [900, 1200]], ['a low window', [800, 600]], ['the lowest', [959, 560]], ['a wider one', [960, 600]],
+      ['one on its side', [1024, 768]], ['the widest', [1179, 800]], ['a large one on its side', [1180, 820]], ['the largest', [1376, 1032]], ['a desk', DESK],
+    ])('on a tablet: %s', async (_, size) => {
+      await home(size);
+      const at = await read<{ back: DOMRect; play: DOMRect; record: DOMRect; word: number; line: number; number: number; bar: number; over: number }>(`(() => {
+        const box = (place) => document.querySelector(place).getBoundingClientRect().toJSON();
+        const number = document.querySelector('.position');
+        const bar = document.querySelector('.top-bar');
+        return {
+          back: box('.transport-button'), play: box('.play-button'), record: box('.record-button'), number: wordsOf(number).left,
+          word: wordsOf(document.querySelector('.capture-button')).right,
+          line: number.getBoundingClientRect().left + parseFloat(getComputedStyle(number, '::before').left),
+          bar: bar.clientHeight, over: bar.scrollWidth - bar.clientWidth,
+        };
+      })()`);
+      for (const [name, { width, height }] of [['Play', at.play], ['Record', at.record]] as const) {
+        expect(width, name).toBe(64);
+        // As high as the line, where that is lower.
+        expect(height, name).toBe(Math.min(64, at.bar));
+      }
+      if (size[1] >= 900) expect(at.play.height).toBe(64);
+      expect(at.play.left - at.back.right).toBeGreaterThanOrEqual(8);
+      expect(at.record.left - at.play.right).toBeGreaterThanOrEqual(8);
+      // Nor do "Capture", the line after it and the number of the bar run into each other.
+      expect(at.line - at.word).toBeGreaterThanOrEqual(11.5);
+      expect(at.number - at.line).toBeGreaterThanOrEqual(size[0] < 1180 ? 11.5 : 5.5);
+      expect(at.over).toBeLessThanOrEqual(0);
+    });
+    it.each(WINDOWS)('and the number of a bar late in a long song its distance from the tempo, in the window of %s', async (_, size) => {
+      await home(size);
+      await page.evaluate(`studio.dispatch({ type: 'setTempo', bpm: 128 }); studio.dispatch({ type: 'seek', tick: ${(127 * 4 + 3) * 960} })`);
+      await page.until(`document.querySelector('.position').innerText.trim() === '128.4'`, 5000);
+      expect(await read(`wordsOf(document.querySelector('.tempo-button')).left - wordsOf(document.querySelector('.position')).right`)).toBeGreaterThanOrEqual(8);
+    });
+
+    it('for which the volume makes way on an upright tablet. It is in Mix as well', async () => {
+      await home([899, 1200]);
+      const volume = () => read<string[]>(`[...document.querySelectorAll('[role=slider]')].filter(isSeen).map((e) => e.ariaLabel).filter((name) => /^Main/.test(name))`);
+      expect(await volume()).toEqual([]);
+      await page.press('Mix');
+      await page.until('document.querySelector(".mixer, .mix")', 8000);
+      expect(await volume()).toHaveLength(1);
+      await page.size(900, 1200);
+      await page.tap('.second-row [data-value=play]');
+      await page.until('document.querySelector(".play")', 8000);
+      expect(await volume()).toEqual(['Main volume']);
+    });
+    it('and guests, who have neither Capture nor the choice beside Record, keep the volume at every width', async () => {
+      await guest([800, 1180]);
+      expect(await read(`isSeen(document.querySelector('.master [role=slider]'))`)).toBe(true);
+    });
+  });
+
   it('writes the name of the song and the words below it whole, down to the foot of a g', async () => {
     await home();
     const feet = () => read<number[]>(`[...document.querySelectorAll('.song :is(b, small)')].map((e) => Math.round(roomBelow(e) * 10) / 10)`);
@@ -251,6 +307,62 @@ describe.skipIf(!browserPath)('the first line', { timeout: 60_000 }, () => {
       expect(gap).toBeGreaterThanOrEqual(4);
       // Still long enough to be set with a finger.
       expect(width).toBeGreaterThanOrEqual(112);
+    });
+  });
+
+  describe('says that the song is too loud', () => {
+    const WHY = 'The loudest moments are held back. Turn Main down, or some of the tracks.';
+    /** As if the engine had measured it. Nothing louder than 0.966 ever leaves it. */
+    const level = (peak: number) => page.evaluate(`Object.defineProperty(studio.status, 'masterPeak', { get: () => [${peak}, ${peak}], configurable: true })`);
+    const drawn = () => read<{ fader: DOMRect; lines: boolean[]; why: string }>(`(() => {
+      const main = document.querySelector('.top-bar .master');
+      const fader = main.querySelector('.fader').getBoundingClientRect().toJSON();
+      return { fader, lines: [...main.querySelectorAll('.master-meter')].map(isSeen), why: main.title };
+    })()`);
+    // On an upright tablet only guests have it here. Everybody else finds it in Mix.
+    const places = WINDOWS.map(([name, size]): [string, Size, boolean] => [size[0] < 900 ? `${name}, for a guest` : name, size, size[0] < 900]);
+
+    it.each(places)('in the place of the two lines that show how loud it is, in the window of %s', async (_, size, isGuest) => {
+      await (isGuest ? guest(size) : home(size));
+      const before = await drawn();
+      expect(before.lines).toEqual([true, true]);
+      await level(0.95);
+      await page.rest();
+      expect(await page.has('.master-loud')).toBe(false);
+      await level(0.966);
+      await page.until('isSeen(document.querySelector(".top-bar .master-loud"))');
+      expect(await drawn()).toEqual({ fader: before.fader, lines: [false, false], why: WHY });
+      const words = await read<{ said: string; ink: string; ivory: string; size: number; out: string[] }>(`(() => {
+        const said = document.querySelector('.top-bar .master-loud');
+        const [at, main, handle] = [wordsOf(said), ...['', ' .fader-handle'].map((part) => document.querySelector('.top-bar .master' + part).getBoundingClientRect())];
+        const out = [];
+        if (at.left < main.left || at.right > main.right || at.top < main.top) out.push('beyond the volume');
+        if (at.bottom > handle.top) out.push('on the handle');
+        return { said: said.innerText, ink: getComputedStyle(said).color, ivory: inkOf('ivory'), size: parseFloat(getComputedStyle(said).fontSize), out };
+      })()`);
+      expect(words).toMatchObject({ said: 'Too loud', ink: words.ivory, out: [] });
+      expect(words.size).toBeGreaterThanOrEqual(15);
+    });
+
+    it('for three seconds after the last of it, and once for the ear', async () => {
+      await home();
+      await page.evaluate(`{
+        window.heardOf = [];
+        const all = () => [...document.querySelectorAll('[aria-live]')].map((e) => e.textContent).join(' ').trim();
+        let last = all();
+        new MutationObserver(() => { const now = all(); if (now !== last && now) heardOf.push(now); last = now; }).observe(document.body, { childList: true, characterData: true, subtree: true });
+      }`);
+      const before = await drawn();
+      for (const _ of ['at first', 'and again']) {
+        await level(0.966);
+        await page.until('document.querySelector(".master-loud")');
+        await level(0.4);
+        const since = Date.now();
+        await page.until('!document.querySelector(".master-loud")', 8000);
+        expect(Date.now() - since).toBeGreaterThan(2500);
+        expect(await drawn()).toEqual(before);
+      }
+      expect(await read('heardOf')).toEqual([`Too loud. ${WHY}`]);
     });
   });
 

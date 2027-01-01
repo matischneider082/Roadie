@@ -1,5 +1,6 @@
 /** Playing the drawn neck and keys with fingers. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { drawNeck } from '../src/ui/play/drawNeck';
 import { keyAt, KeysTouch, pianoKeys } from '../src/ui/play/keyShape';
 import { fretAt, fretX, neckShape, stringAt, stringY } from '../src/ui/play/neckShape';
 import { NeckTouch } from '../src/ui/play/neckTouch';
@@ -70,6 +71,69 @@ describe('neck shape', () => {
       expect(frets, `${width}`).toBeGreaterThanOrEqual(5);
       expect(wires.at(-1)! - wires.at(-2)!, `${width}`).toBeGreaterThan(width < 400 ? 35 : 45);
     }
+  });
+});
+
+describe('a neck too short for its frets', () => {
+  const phone = { nut: 46, band: 26, below: 32 };
+  const at = (from?: number) => neckShape(374, 470, { ...phone, from });
+
+  it('can begin further up, with the open strings still at its left', () => {
+    const [low, high] = [at(), at(5)];
+    expect([low.first, low.frets]).toEqual([1, 5]);
+    expect([high.first, high.frets]).toEqual([5, 9]);
+    // As on a real neck every fret is as much narrower than the one before it, wherever one looks.
+    expect(high.wires).toEqual(low.wires);
+    for (const fret of [0, 5, 6, 7, 8, 9]) expect(fretAt(high, fretX(high, fret)), `${fret}`).toBe(fret);
+  });
+  it('shows what lies outside of it at its ends', () => {
+    const high = at(5);
+    expect(fretX(high, 2)).toBe(fretX(high, 5));
+    expect(fretX(high, 14)).toBe(fretX(high, 9));
+  });
+  it('slides on it as on any other', () => {
+    const { log, touch } = neck();
+    const high = at(5);
+    const y = stringY(high, 2);
+    touch.down(1, fretX(high, 5), y, 0, high);
+    touch.move(1, high.wires[1]! + 2, y, 10, high);
+    touch.move(1, fretX(high, 6), y, 20, high);
+    expect(log).toEqual(['+64/2', '64/2~1.0']);
+  });
+  it('stays at the nut where it shows enough of them', () => {
+    expect(neckShape(1536, 317, { ...PLACE, from: 5 })).toEqual(shape);
+  });
+});
+
+describe('the names of the strings', () => {
+  /** What is written at the left of the nut, and how far the discs reach. */
+  const drawn = (width: number, height: number, place: { nut: number; band: number; below: number }, letters: number, frets: number[]) => {
+    const at = neckShape(width, height, place);
+    const names: string[] = [];
+    const discs: number[] = [];
+    const g = new Proxy({ canvas: { height } }, {
+      get: (own, name) => name === 'canvas' ? own.canvas : (...args: unknown[]) => {
+        if (name === 'fillText' && args[1] === letters) names.push(String(args[0]));
+        if (name === 'arc' && (args[2] as number) > 10) discs.push((args[0] as number) - (args[2] as number));
+        return { width: 10 };
+      },
+      set: () => true,
+    });
+    vi.stubGlobal('devicePixelRatio', 1);
+    const notes = frets.flatMap((fret, i) => fret < 0 ? [] : [{ string: i + 1, on: i + 1, fret, bend: 0, key: TUNING[i]! + fret, level: 1, touched: false }]);
+    drawNeck(g as unknown as CanvasRenderingContext2D, { shape: at, tuning: TUNING, notes, swing: [], letters });
+    vi.unstubAllGlobals();
+    return { names, discs };
+  };
+  it('stand beside their strings, also while those ring', () => {
+    const { names, discs } = drawn(1536, 317, PLACE, 50, [2, 0, 0, 0, 2, 0]);
+    expect(names).toEqual(['E', 'B', 'G', 'D', 'A', 'E']);
+    expect(Math.min(...discs)).toBeGreaterThan(60);
+  });
+  it('make way for the disc of an open string that says the same, where a phone has no room for both', () => {
+    const phone = { nut: 46, band: 14, below: 38 };
+    expect(drawn(374, 447, phone, 18, [2, 0, 0, 0, 2, 0]).names).toEqual(['E', 'A']);
+    expect(drawn(374, 447, phone, 18, [-1, -1, -1, -1, -1, -1]).names).toEqual(['E', 'B', 'G', 'D', 'A', 'E']);
   });
 });
 

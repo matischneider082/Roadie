@@ -53,6 +53,10 @@ export function gridAt(zoom: number, sig: TimeSig): number {
 export const snap = (tick: number, grid: number): number => (grid > 0 ? Math.round(tick / grid) * grid : tick);
 export const snapDown = (tick: number, grid: number): number => (grid > 0 ? Math.floor(tick / grid) * grid : tick);
 
+/** The next line to one side, from anywhere. */
+export const lineBeside = (tick: number, grid: number, way: number): number =>
+  Math.max(0, (way < 0 ? Math.ceil(tick / grid) - 1 : Math.floor(tick / grid) + 1) * grid);
+
 /** The nearest of `magnets` if it is closer than the grid line, and within `reach` ticks. */
 export function snapTo(tick: number, grid: number, magnets: readonly number[] = [], reach = 0): number {
   let best = snap(tick, grid);
@@ -133,7 +137,7 @@ function fraction(part: number): string {
     [2 / 3, '⅔'],
     [0.75, '¾'],
   ];
-  return names.find(([value]) => Math.abs(value - part) < 0.01)?.[1] ?? part.toFixed(2).slice(1);
+  return names.find(([value]) => Math.abs(value - part) < 0.01)?.[1] ?? Math.min(part, 0.99).toFixed(2).slice(1);
 }
 
 /** "2 bars", "1 bar", "3 beats", "2 bars, 1 beat". */

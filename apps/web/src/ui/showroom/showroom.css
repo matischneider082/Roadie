@@ -126,7 +126,7 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  touch-action: none;
+  touch-action: var(--fingers-play);
   cursor: grab;
 }
 .showroom-canvas:active {
@@ -642,7 +642,7 @@
     flex-direction: row;
     mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
     animation-timeline: scroll(self inline);
-    touch-action: pan-x;
+    touch-action: var(--fingers-x);
     scrollbar-width: none;
   }
   .showroom-items::-webkit-scrollbar {

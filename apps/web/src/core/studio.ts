@@ -24,6 +24,7 @@
  *   styles(), understand(text), create(brief)      writing a new song on this device, see `compose.ts`
  *   ai                                             asking a language model for sounds, see `ideas.ts`
  *   instruments                                    how far each recorded instrument is, by id
+ *   goRound(ids | null)                            where the arrows beside a sound lead, to fetch ahead
  *   shareSounds(ids?), importSounds(file)          My sounds as a file
  *   saveFile, openFile, exportMidi, exportWav      browser downloads and uploads
  *   exportTracks(), cancelExport()                 a WAV file for each track, in one ZIP
@@ -51,6 +52,7 @@ import { Playhead } from './playhead';
 import { Opening } from './opening';
 import { packMidi } from './protocol';
 import { CoreCrash, PREVIEW_TOUCH, SessionCore, type RoadieEvent } from './session';
+import { soundBeside } from './shelves';
 import type { Study } from './harmony';
 import type { Brief, StyleInfo, Understood } from './compose';
 import { emptyStatus, readStatus, STATUS_LEN } from './status';
@@ -155,6 +157,8 @@ export class Studio {
   #disposed = false;
   // The first Record press can still be waiting for browser audio permission.
   #startingTakes = 0;
+  /** See `goRound`. */
+  #round: readonly string[] | null = null;
   #playhead = new Playhead();
   #touches = new Map<number, Touch>();
   /** Timers of the notes of `playDemo` that have not started or ended yet. */
@@ -257,6 +261,12 @@ export class Studio {
   /** Recorded instruments that were asked for so far, by id. Until one is ready a modelled voice plays. */
   get instruments(): ReadonlyMap<string, InstrumentState> {
     return this.#audio.instruments.states;
+  }
+
+  /** The sounds that the arrows beside a sound go round at the moment, or null for the shelves. Their recordings are fetched ahead. */
+  goRound(sounds: readonly string[] | null): void {
+    this.#round = sounds;
+    this.#askForInstruments();
   }
 
   /** Where to draw the playhead right now: `status.tick`, gliding between snapshots. */
@@ -409,11 +419,11 @@ export class Studio {
 
   /**
    * Show the tuner. Playing is not heard until it is closed. For the microphone, call it from a tap;
-   * without a source it listens to the same one as last time.
+   * without a source it listens to the same one as last time. Without `listen` a microphone waits for the next call.
    */
-  openTuner(source: TunerSource = this.tuner.state.source): void {
+  openTuner(source: TunerSource = this.tuner.state.source, listen = true): void {
     if (source === 'guitar' && this.audio.state === 'off') void this.start();
-    void this.tuner.open(source);
+    void this.tuner.open(source, listen);
     if (!this.view.tuner) this.#dispatch({ type: 'setTuner', open: true });
   }
   closeTuner(): void {
@@ -718,8 +728,8 @@ export class Studio {
     if (view.input !== before.input) this.tuner.configure({ tuning: view.input.tuning });
     if (view.tuner !== before.tuner) {
       // A pedal or the frets can open and close it too.
-      if (view.tuner) void this.tuner.open(this.tuner.state.source);
-      else this.tuner.close();
+      if (!view.tuner) this.tuner.close();
+      else if (!this.tuner.state.open) void this.tuner.open(this.tuner.state.source);
     }
     if (view.input !== before.input || view.mappings !== before.mappings || view.mySounds !== before.mySounds) {
       this.#settings = this.#try((session) => session.settingsJson()) ?? this.#settings;
@@ -728,14 +738,14 @@ export class Studio {
     this.#changed();
   }
 
-  /** Recordings the song needs, then those of the sounds before and after the current one. */
+  /** Recordings the song needs, then those of the sounds that the arrows beside the current one lead to. */
   #askForInstruments(): void {
     const needed = this.#try((session) => session.instrumentsNeeded()) ?? [];
     const { project, armed, mySounds } = this.view;
-    const sounds = [...this.catalog.patches, ...mySounds];
-    const at = sounds.findIndex(({ id }) => id === project.tracks.find((track) => track.id === armed)?.patch.id);
-    const near = at < 0 ? [] : [sounds[(at + 1) % sounds.length]!, sounds.at(at - 1)!];
-    for (const { voice } of near.flatMap((sound) => sound.layers)) {
+    const sound = project.tracks.find((track) => track.id === armed)?.patch;
+    const near = sound ? ([1, -1] as const).map((step) => soundBeside(sound, step, this.#round, this.catalog.patches)) : [];
+    const known = [...mySounds, ...this.catalog.patches];
+    for (const { voice } of near.flatMap((id) => known.find((one) => one.id === id)?.layers ?? [])) {
       if (voice.type === 'sampled') needed.push(voice.instrument);
     }
     this.#audio.instruments.need([...new Set(needed)]);

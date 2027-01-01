@@ -96,6 +96,30 @@ fn both_ways_say_what_can_be_played_and_heard() {
     }
 }
 
+/// It matters for whoever asks a band to come tonight, so it is not left to the guide.
+#[test]
+fn whoever_invites_a_band_reads_that_none_has_tried_it_yet() {
+    for screen in SCREENS {
+        let mut s = stage("new", screen);
+        let (all, _) = read(&mut s);
+        let said = line(&all, "New, and not yet tried by a whole band.");
+        assert!(
+            said.words.ends_with("Test it with one friend first.") && !said.cut,
+            "{screen:?}: {said:#?}"
+        );
+        // In the smallest window the way to the page is a little further down.
+        let middle = page(&s).center();
+        s.roll(middle, -200.0);
+        s.tap(Role::Link, "What has not been tried, in the guide");
+        let page = "https://getroadie.cloud/guide/live-sessions/#what-has-not-been-tried";
+        assert_eq!(
+            desk::pages().last().map(String::as_str),
+            Some(page),
+            "{screen:?}"
+        );
+    }
+}
+
 #[test]
 fn the_question_about_cloudflare_is_a_few_short_lines() {
     // On Windows Roadie fetches the program itself.

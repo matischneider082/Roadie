@@ -22,7 +22,7 @@
 //! | `template` | `justPlay`, `slowSoul`, `empty`, `busy` (16 tracks, long names, long song), `sections` (a whole song as Create makes it), `design` (the song in the pictures of the design) |
 //! | `tracks` | how many of them `design` has, if not its four |
 //! | `region` | which one is meant by `region` and `editor`, counted from 0 |
-//! | `open` | what lies on top of Arrange: `track`, `drummer`, `menu`, `rename`, `tidy`, `transpose`, `more`, `grid`, `slot`; `select` and `several` turn `Select` on. For a song with sections: `section`, `copied`, `naming`, `renaming` |
+//! | `open` | what lies on top of Arrange, where most of it is drawn only with `window=visible`: `track`, `added`, `drummer`, `menu`, `rename`, `tidy`, `transpose`, `more`, `grid`, `slot`; `select` and `several` turn `Select` on, `loop` and `far` show a region that goes on and a place without the playhead. For a song with sections: `section`, `copied`, `naming`, `renaming` |
 //! | `show` | any of [`Moment`], separated by commas |
 //! | `window` | `hidden` (default) or `visible`: next to the desktop or on it |
 //! | `hold` | seconds to keep the window after the picture, to look into it with other tools |

@@ -24,6 +24,8 @@ const APP = '*/src/main.tsx*';
 const ENGINE = '*/roadie.wasm*';
 
 const HELP = `
+  // A browser remembers 250 files, and while developing each file of the app is one.
+  performance.setResourceTimingBufferSize(5000);
   window.isAgain = performance.getEntriesByType('navigation')[0]?.type === 'reload';
   window.wordsOf = (selector) => document.querySelector(selector)?.innerText.replace(/\\s+/g, ' ').trim() ?? '';
   /** Where the words begin and how they look. */
@@ -213,6 +215,6 @@ describe.skipIf(!browserPath)('the page before the app', { timeout: 60_000 }, ()
     await page.evaluate(`void document.querySelector('script[type=module]').dispatchEvent(new Event('error'))`);
     await new Promise((done) => setTimeout(done, 1500));
     expect(await page.evaluate('isAgain')).toBe(false);
-    expect(await page.text('.start-button strong')).toBe('Tap to start');
+    expect(await page.text('.start-button strong')).toBe('Start');
   });
 });

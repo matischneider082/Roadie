@@ -284,6 +284,11 @@ describe('what is in the way', () => {
       expect(problem.text).toBeTruthy();
     }
   });
+  it('is a microphone that nobody has asked for yet', () => {
+    const problem = trouble(tuner({ source: 'microphone', mic: 'off' }), link('none'), running)!;
+    expect(problem).toMatchObject({ title: 'Tune with a microphone', remedies: ['useMicrophone', 'useGuitar'] });
+    expect(problem.text).toMatch(/only listens while the tuner is open/);
+  });
   it('asks for the microphone, and explains a refusal in the words of the core', () => {
     expect(trouble(tuner({ source: 'microphone', mic: 'asking' }), link('none'), running)).toMatchObject({
       title: 'Allow the microphone',

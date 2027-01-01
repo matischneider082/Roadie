@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  fitRange, gridAt, gridLines, lengthName, MAX_ZOOM, MIN_ZOOM, placeName, snapTo, tickAt, xOf, zoomAround,
+  fitRange, gridAt, gridLines, lengthName, lineBeside, MAX_ZOOM, MIN_ZOOM, placeName, snapTo, tickAt, xOf, zoomAround,
 } from '../src/ui/arrange/axis';
 
 const FOUR = { num: 4, den: 4 };
@@ -46,6 +46,11 @@ describe('snapping', () => {
     expect(snapTo(1000, 960, [1010], 50)).toBe(1010);
     expect(snapTo(1000, 960, [1100], 50)).toBe(960);
     expect(snapTo(1000, 0)).toBe(1000);
+  });
+  it('goes from line to line with the arrows, and from between two to the one on that side', () => {
+    expect([lineBeside(BAR, BAR, 1), lineBeside(BAR, BAR, -1)]).toEqual([2 * BAR, 0]);
+    expect([lineBeside(BAR + 100, BAR, 1), lineBeside(BAR + 100, BAR, -1)]).toEqual([2 * BAR, BAR]);
+    expect(lineBeside(0, BAR, -1), 'nothing comes before the first bar').toBe(0);
   });
 });
 

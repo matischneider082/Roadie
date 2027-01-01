@@ -45,6 +45,8 @@ pub struct Scene {
     pub row: f32,
     /// Where the text of the window begins, and where that of the headers ends.
     pub text: Rangef,
+    /// There is room for larger letters.
+    pub wide: bool,
 }
 
 impl Scene {
@@ -75,6 +77,7 @@ impl Scene {
                 area.left() + look.left,
                 x - if look.wide { 22.0 } else { 16.0 },
             ),
+            wide: look.wide,
         }
     }
 
@@ -207,6 +210,12 @@ pub fn find(project: &Project, id: RegionId) -> Option<(usize, &Region)> {
         let region = t.regions.iter().find(|r| r.id == id)?;
         Some((i, region))
     })
+}
+
+/// Where the last region of the song ends.
+pub fn last_end(project: &Project) -> Tick {
+    let regions = project.tracks.iter().flat_map(|t| &t.regions);
+    regions.map(|r| r.start + r.len).max().unwrap_or(0)
 }
 
 pub fn track_index(project: &Project, id: TrackId) -> Option<usize> {

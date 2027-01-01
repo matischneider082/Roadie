@@ -396,9 +396,19 @@
   transform-origin: left;
   content: '';
 }
-.master-meter[data-hot]::before {
-  background: var(--lamp);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--halo) 55%, transparent);
+/* The words stand in the place of both, over the handle at every height of the bar. */
+.master[data-loud] .master-meter {
+  visibility: hidden;
+}
+.master-loud {
+  position: absolute;
+  top: calc(50% - 24px);
+  left: 2.5px;
+  color: var(--ivory);
+  font: var(--type-second);
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .master .fader.horizontal .value-bubble {
   top: calc(100% + 4px);
@@ -689,6 +699,8 @@
   color: var(--ivory);
   font: var(--type-view);
   cursor: pointer;
+  /* Two fingers may take turns. */
+  touch-action: var(--fingers-play);
   transition: background-color 0.2s, box-shadow 0.2s;
 }
 .tap-pad:active {
@@ -1058,7 +1070,7 @@
 }
 @media (max-width: 1399px) {
   .top-bar {
-    grid-template-columns: 116px 338px 122px calc(var(--column) - 625px) 1fr 170px;
+    grid-template-columns: 116px 352px 108px calc(var(--column) - 625px) 1fr 170px;
     padding-top: 6px;
   }
   .app:not([data-create]):not([data-phone]) .top-bar > :is(.position, .toggles:not(:empty), .master)::before {
@@ -1071,6 +1083,10 @@
   }
   .transport {
     gap: 1px;
+  }
+  /* These windows are also those of large tablets on their side. */
+  .play-button {
+    margin-inline: 7px;
   }
   .toggles .switch + .switch {
     margin-left: 0;
@@ -1132,7 +1148,7 @@
     overscroll-behavior-x: contain;
     scroll-padding-inline: var(--edge) var(--margin);
     scrollbar-width: none;
-    touch-action: pan-x;
+    touch-action: var(--fingers-x);
   }
   .top-bar:not(.mobile-top-bar) > * {
     flex: none;
@@ -1141,13 +1157,17 @@
     left: -3px;
     height: 22px;
   }
+  /* "Capture", the line and the number of the bar keep their distance. */
+  .app:not([data-create]):not([data-phone]) .top-bar > .position:not(:empty)::before {
+    left: -12px;
+  }
   /* As wide for every name, or naming the song would move Play and Record. In a song of one's own it has what the line has
      left, late in a long song too. */
   .top-bar:not(.mobile-top-bar) > .song {
     flex: 0 0 122px;
   }
   .top-bar:not(.mobile-top-bar) > .song:not(.hosts-song) {
-    flex-basis: clamp(122px, 100vw - 827px, 240px);
+    flex-basis: clamp(122px, 100vw - 866px, 240px);
   }
   .hosts-transport {
     padding: 0 10px;
@@ -1159,9 +1179,17 @@
   .transport {
     gap: 0;
   }
+  /* As high as the line, where that is lower than 64 px. */
   .transport-button {
     width: var(--tap);
-    height: var(--tap);
+    height: min(var(--tap-large), var(--top-bar));
+  }
+  /* A finger that aims for one of these and lands beside it must not end a take or begin one. */
+  .transport-button:is(.play-button, .record-button) {
+    width: var(--tap-large);
+  }
+  .play-button {
+    margin-inline: 8px;
   }
   .record-place .record-start,
   .capture-button {
@@ -1172,6 +1200,7 @@
   }
   .position {
     min-width: 64px;
+    margin-left: 10px;
     font-size: 30px;
   }
   .tempo-button {
@@ -1193,9 +1222,7 @@
     padding-inline: 8px;
   }
   .master {
-    flex: 0 1 112px;
-    width: 100px;
-    min-width: 76px;
+    width: clamp(76px, 100vw - 924px, 100px);
     height: var(--tap);
   }
   /* Keep stereo LED rails clear of the master handle in the 48 px compact bar. */
@@ -1215,7 +1242,7 @@
     overscroll-behavior-x: contain;
     scroll-padding-inline: var(--edge) var(--margin);
     scrollbar-width: none;
-    touch-action: pan-x;
+    touch-action: var(--fingers-x);
   }
   .second-row > .chooser.large,
   .second-row > .chooser.large button {
@@ -1306,7 +1333,7 @@
     gap: 3px;
   }
   .top-bar:not(.mobile-top-bar) > .song:not(.hosts-song) {
-    flex-basis: clamp(122px, 100vw - 696px, 240px);
+    flex-basis: clamp(122px, 100vw - 756px, 240px);
   }
   .song-button {
     padding: 0 4px 0 var(--pad);
@@ -1325,6 +1352,7 @@
   }
   .position {
     min-width: 48px;
+    margin-left: 16px;
     font-size: 26px;
   }
   .tempo-button {
@@ -1341,9 +1369,7 @@
     margin-left: 3px;
   }
   .master {
-    flex: 0 1 82px;
     width: 74px;
-    min-width: 64px;
   }
   .second-row {
     gap: 4px;
@@ -1384,6 +1410,15 @@
   .line-end .roadie-button .pick {
     width: 30px;
     height: 30px;
+  }
+}
+/* Here the volume makes way for Play and Record. It is in Mix as well. Guests have no Capture, and so the room. */
+@media (min-width: 800px) and (min-height: 560px) and (max-width: 899px) {
+  .top-bar:has(.capture-button) > .master {
+    display: none;
+  }
+  .top-bar:not(.mobile-top-bar) > .song:not(.hosts-song) {
+    flex-basis: clamp(122px, 100vw - 679px, 240px);
   }
 }
 @media (max-width: 799px), (max-height: 559px) {

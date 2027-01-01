@@ -1,43 +1,64 @@
-/* The same two text edges as Play, with the lesson above a playable octave. */
+/* A lesson: its words where the sounds are otherwise, and its marks on the neck or the keys themselves. */
 @layer lesson {
   .lesson {
+    display: grid;
     flex: 1;
+    grid-template: repeat(4, auto) 1fr / auto minmax(0, 1fr) 36%;
+    column-gap: 24px;
+    align-content: start;
     min-height: 0;
-    padding: 0 var(--margin) 8px var(--edge);
+    padding-bottom: 12px;
   }
   .lesson-ways,
+  .lesson-choices,
   .lesson-name,
   .lesson-links,
   .lesson-tones,
-  .lesson-guide {
+  .lesson-shape {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
   }
   .lesson-ways {
-    column-gap: 12px;
+    grid-column: 1 / -1;
+    align-items: end;
+    gap: 0 36px;
   }
-  .lesson-ways .chooser {
-    margin-right: 16px;
-  }
-  .lesson-columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    gap: 4cqw;
-    align-items: center;
-    margin-block: clamp(4px, 1.5vh, 28px);
-  }
-  .lesson-name,
-  .lesson-guide {
+  .lesson-choices {
     gap: 0 28px;
   }
+  /* Like the units of the pedalboard: a small word says what the one below it chooses. */
+  .lesson-choice {
+    display: grid;
+  }
+  .lesson-choice small {
+    margin-bottom: -12px;
+    pointer-events: none;
+  }
+  .lesson-name,
+  .lesson-key {
+    grid-column: 1 / span 2;
+  }
+  .lesson-name {
+    gap: 0 16px;
+  }
+  .lesson-shape {
+    gap: 0 20px;
+  }
+  .lesson-more {
+    grid-area: 2 / 3 / -1;
+  }
   .lesson h1 {
+    min-width: 1ch;
     margin: 0;
-    font: 500 clamp(2rem, 4.8cqw, 5rem)/1.1 var(--read);
-    letter-spacing: -0.025em;
+    font: 500 44px/1.15 var(--read);
+    letter-spacing: -0.02em;
+  }
+  .lesson h1:not(:focus-visible) {
+    outline: none;
   }
   .lesson h2 {
-    margin: 0 0 8px;
+    margin: 12px 0 4px;
     font: var(--type-heading);
   }
   .lesson p {
@@ -46,14 +67,15 @@
     font: var(--type-text);
     color: var(--choice);
   }
-  .lesson-guide b {
+  .lesson-shape b {
     font: var(--type-value);
     white-space: pre;
     font-variant-numeric: tabular-nums;
   }
-  .lesson-guide p {
+  .lesson .lesson-key {
     max-width: none;
     font: var(--type-dense);
+    line-height: 1.3;
     color: var(--quiet);
   }
   .lesson-links,
@@ -80,137 +102,177 @@
   }
   .lesson small {
     display: block;
-    margin-block-start: 4px;
     color: var(--quiet);
     font: var(--type-second);
   }
-  .practice-scroll {
-    flex: 1;
-    overflow: auto;
-    touch-action: pan-x;
-    padding-inline: var(--edge) var(--margin);
-    padding-top: 8px;
+  .lesson button small {
+    margin-block-start: 4px;
   }
+
   .practice {
-    min-width: 660px;
-    height: 100%;
-    display: grid;
-    grid-template-rows: repeat(6, minmax(26px, 1fr)) var(--numbers);
-  }
-  .practice-string,
-  .practice-numbers {
-    --wire: var(--quiet);
-    display: grid;
-    grid-template-columns: 32px 48px repeat(12, 1fr);
-    font: var(--type-dense);
-    color: var(--quiet);
-  }
-  .practice-string {
+    --mark: 30px;
     position: relative;
-    color: var(--wire);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    /* As the bare instrument lies. */
+    margin-top: -10px;
   }
-  .practice-string::before {
+  .practice button,
+  .muted {
+    --wire: var(--choice);
     position: absolute;
-    content: '';
-    inset: 50% 0 auto 80px;
-    height: 2px;
-    background: color-mix(in oklch, var(--wire) 52%, transparent);
-  }
-  .practice-string > *,
-  .practice-numbers > span {
     display: grid;
     place-items: center;
-    position: relative;
-  }
-  .practice-string > :first-child {
-    justify-items: start;
-  }
-  .practice-string > :nth-child(n + 3) {
-    border-inline-end: 1px solid var(--hair);
-  }
-  .practice-string > :nth-child(2) {
-    border-inline-end: 3px solid var(--quiet);
-  }
-  .practice-string button {
-    width: 100%;
-    height: 100%;
-    background: transparent;
-    border: 0;
+    width: var(--mark);
+    height: var(--mark);
     padding: 0;
-    font: inherit;
+    border: 0;
+    border-radius: 50%;
+    translate: -50% -50%;
+    font: 600 17px/1 var(--hand);
+    touch-action: var(--fingers-play);
+  }
+  .practice button {
+    background: var(--wire);
+    color: var(--low);
     cursor: pointer;
   }
-  .practice-string b {
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    inline-size: clamp(24px, 3.6vh, 34px);
-    aspect-ratio: 1;
-    color: var(--low);
-    background: var(--wire);
-    font-weight: 600;
+  .practice button[data-root] {
+    box-shadow:
+      0 0 0 2px var(--low),
+      0 0 0 4px var(--ivory);
   }
-  .practice-string button[data-root] b {
+  .practice button:focus-visible {
     outline: 2px solid var(--ivory);
-    outline-offset: 2px;
+    outline-offset: 6px;
   }
-  .practice-string button:is(:hover, [data-sounding]) b {
-    background: var(--ivory);
+  .practice button[data-sounding] {
     border-radius: var(--radius);
+    background: var(--ivory);
   }
+  .muted {
+    background: color-mix(in srgb, var(--low) 70%, transparent);
+    color: var(--wire);
+    pointer-events: none;
+  }
+
   @container view (max-width: 960px) {
-    .lesson-columns {
-      grid-template-columns: 1fr;
-      gap: 12px;
+    .lesson {
+      grid-template: none / minmax(0, 1fr);
+    }
+    .lesson > :is(div, p) {
+      grid-area: auto / 1;
+    }
+    /* What a chord below it does takes its place, in up to two lines. */
+    .lesson .lesson-tip {
+      min-height: 2lh;
+    }
+  }
+  @media (max-width: 1399px) {
+    .lesson h1 {
+      font-size: 38px;
+    }
+  }
+  @media (max-width: 799px), (max-height: 559px) {
+    .lesson-and-chart {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
     }
     .lesson {
-      padding-inline: 20px;
+      padding: 0 var(--margin) 8px var(--edge);
+    }
+    .lesson-ways,
+    .lesson-choices {
+      column-gap: 20px;
+    }
+    .lesson h1 {
+      font-size: 28px;
+    }
+    .practice {
+      /* The strings are close together here, and so are the numbers below them. */
+      --numbers: 20px;
+      flex: none;
+      /* 24px from string to string, so that no two marks lie over each other. */
+      height: max(187px, 46%);
+      margin-top: 0;
+    }
+    .practice button {
+      font-size: 15px;
+    }
+    .lesson-shape > .stepper:first-child:not(:only-child) {
+      margin-inline-start: -14px;
+    }
+  }
+  @media (max-height: 559px) and (orientation: landscape) {
+    .lesson-and-chart {
+      flex-direction: row;
+    }
+    /* The fingers of a chord right under its name. */
+    .lesson-shape:has(> :nth-child(2)) {
+      flex-basis: 100%;
+    }
+    .lesson {
+      flex: 2;
+      padding-right: 8px;
+    }
+    .practice {
+      flex: 3;
+      height: auto;
+      margin-top: -10px;
     }
   }
 }
-.learning .surface {
-  height: min(var(--surface), 45%);
+.practice .neck {
+  margin-top: 0;
 }
+/* Upright on a phone, where the words have only what the neck leaves them, what is wanted most stands beside the kinds. */
+@media (max-width: 799px) and (min-height: 560px), (max-height: 559px) and (orientation: portrait) {
+  .lesson {
+    position: relative;
+  }
+  .lesson-choices {
+    flex-basis: 100%;
+  }
+  .lesson-name > h1 + .button {
+    position: absolute;
+    top: 0;
+    right: calc(var(--margin) - var(--pad));
+  }
+  @container view (max-width: 359px) {
+    .lesson-ways .chooser,
+    .lesson-ways .chooser button {
+      --pad: 7px;
+    }
+  }
+  /* The rest of what stops an example would lie over the kinds. */
+  @container view (max-width: 343px) {
+    .lesson-name .button-label > span {
+      display: none;
+    }
+  }
+}
+/* The name of the sound and its arrows are enough over a lesson, unless it cannot be heard. On a phone the tabs would move up. */
+@media (min-width: 800px) and (min-height: 560px) {
+  .learning .sound-title {
+    grid-template-rows: var(--name-line) auto;
+  }
+  .learning .sound-title :is(.sound-state[data-says='about'], .track-menu) {
+    display: none;
+  }
+}
+/* The lesson has the name of a chord already, so this one is there only while one sounds. */
 .learning .chord:not([data-held]) {
   visibility: hidden;
 }
-@container view (max-width: 740px) {
+.learning .surface-bar:has(.clip-button):has(.chord:not([data-held])) .instrument-state {
+  opacity: 1;
+}
+@container surface (max-width: 359px) {
   .learning .surface-bar {
-    padding-inline: 20px;
-    grid-template-columns: auto 1fr;
-    gap: 12px;
-  }
-  .learning .surface-bar :is(.guitar-state, .typing-hint, .surface-options) {
-    display: none;
-  }
-  .learning .practice-scroll {
-    padding-inline: 20px;
-  }
-}
-@media (min-width: 800px) and (min-height: 560px) and (max-width: 1099px) {
-  .app:has(.learning) :is(.top-bar, .second-row) {
-    display: flex;
-    gap: 18px;
-    padding-inline: 20px;
-    overflow-x: auto;
-    touch-action: pan-x;
-    scrollbar-width: none;
-  }
-  .app:has(.learning) .top-bar > * {
-    flex: none;
-  }
-  .app:has(.learning) .top-bar .song {
-    max-width: 120px;
-  }
-  .app:has(.learning) .top-bar .master {
-    width: 170px;
-  }
-}
-@media (max-width: 799px), (max-height: 559px) {
-  .learning .lesson {
-    padding: 4px var(--margin) 8px var(--edge);
-  }
-  .learning .practice-scroll {
-    padding-inline: var(--edge) var(--margin);
+    column-gap: 2px;
   }
 }

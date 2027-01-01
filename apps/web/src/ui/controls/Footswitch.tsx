@@ -9,6 +9,7 @@ export interface FootswitchProps {
   figure?: number | string;
   /** It has just been pressed, by whatever, so that the eye finds it. */
   isNews?: boolean;
+  disabled?: boolean;
   className?: string;
 }
 
@@ -16,7 +17,7 @@ export interface FootswitchProps {
  * A ring on the signal line with its lamp inside, 64 px high and as wide as its place. The middle of the ring stands 24 px from
  * the left, and the line is drawn here too: up to it and on to the end. Off, the line passes over in a half circle.
  */
-export function Footswitch({ label, on, onPress, figure, isNews, className }: FootswitchProps) {
+export function Footswitch({ label, on, onPress, figure, isNews, disabled, className }: FootswitchProps) {
   return (
     <button
       type="button"
@@ -25,6 +26,7 @@ export function Footswitch({ label, on, onPress, figure, isNews, className }: Fo
       aria-checked={on}
       aria-label={label}
       data-news={isNews || undefined}
+      disabled={disabled}
       onClick={onPress}
     >
       <svg className="footswitch-ring" viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">

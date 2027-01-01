@@ -1,6 +1,6 @@
 /*
  * The page in index.html, which is there until the app is. It looks like the start screen that follows it: the words are
- * where "Tap to start" will be, over the strings at rest. When something went wrong it looks like a question of that screen.
+ * where "Start" will be, over the strings at rest. When something went wrong it looks like a question of that screen.
  */
 #opening [data-waiting] {
   padding-top: calc(var(--top-bar) + var(--second-row));

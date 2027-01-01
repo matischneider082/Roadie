@@ -111,6 +111,28 @@
   left: calc(100% + 4px);
 }
 
+/* While recording waits for the first note, which is played on the pedal with the strings: the cover ends above them. */
+.app[data-phone] .record-overlay[data-over-neck] {
+  display: grid;
+  bottom: auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  column-gap: 16px;
+  min-height: 122px;
+  padding-block: 10px;
+}
+.app[data-phone] .record-overlay[data-over-neck] .waiting {
+  margin-bottom: 4px;
+  font: var(--type-title);
+  letter-spacing: normal;
+  text-wrap: balance;
+}
+.app[data-phone] .record-overlay[data-over-neck] .button {
+  grid-area: 1 / 2 / 3;
+  align-self: center;
+  margin: 0;
+}
+
 /* ---------------------------------------------------------------- their names, which move with the finger */
 /* Bottom destination strip with optional edge step chevrons so off-screen views stay discoverable. */
 .mobile-nav-bar {
@@ -166,6 +188,7 @@
   flex: none;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
+  touch-action: var(--fingers-play);
   height: calc(var(--mobile-foot) + var(--safe-bottom));
   padding: 0 max(12px, var(--safe-right)) calc(8px + var(--safe-bottom)) max(12px, var(--safe-left));
 }
@@ -361,15 +384,6 @@
   .menu.wide :is(b, small) {
     white-space: normal;
   }
-
-  /* Note editor adapts cleanly inside Arrange on phones. */
-  .arrange .editor {
-    --gutter: 48px;
-    --left: 96px;
-  }
-  .arrange .editor-side {
-    padding-left: var(--edge);
-  }
 }
 
 /* Low and wide: the names stand in the first line, and the switches at the right, under the other thumb. */
@@ -422,6 +436,9 @@
     grid-area: pedal;
     padding-right: 8px;
     padding-bottom: calc(8px + var(--safe-bottom));
+  }
+  .app[data-phone] .record-overlay[data-over-neck] {
+    min-height: 96px;
   }
   .pedal-foot {
     grid-area: foot;
@@ -516,7 +533,7 @@
     scroll-padding: calc(var(--top-bar) + 4px) 0 4px;
     scrollbar-color: var(--hair) transparent;
     scrollbar-width: thin;
-    touch-action: pan-y;
+    touch-action: var(--fingers-y);
   }
   .app[data-phone]:has(> [data-own-line]) {
     grid-template:
@@ -530,6 +547,25 @@
     z-index: var(--layer-overlay);
     top: 0;
     background: var(--board);
+  }
+  /* The name of the song needs the room of the unit beside the tempo, or an ordinary word would break in two. */
+  @media (max-width: 359px) {
+    .top-bar.mobile-top-bar,
+    .mobile-top-bar .mobile-song {
+      padding-right: 0;
+    }
+    .mobile-top-bar .mobile-place {
+      min-width: var(--tap);
+    }
+    .mobile-top-bar .position {
+      inset-inline: 4px;
+    }
+    .mobile-top-bar .tempo-button {
+      padding-inline: 4px;
+    }
+    .mobile-top-bar .tempo-button small {
+      display: none;
+    }
   }
   .mobile-nav-bar {
     margin-top: 0;

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { MidiLink } from '../src/core/midi';
 import type { InputConfig } from '../src/core/model';
 import { SessionCore } from '../src/core/session';
-import { COMMANDS, GROUPS } from '../src/ui/guitar/commands';
+import { COMMANDS, GROUPS, triggerName } from '../src/ui/guitar/commands';
 import { addStep, isIn, kindOf, readSettings, USUAL, type Step } from '../src/ui/guitar/settings';
 import { coreModule } from './support/core';
 
@@ -67,5 +67,21 @@ describe('what a pedal can be taught', () => {
       expect(core.view.learning).toBe(command);
     }
     expect(new Set(COMMANDS.map(({ command }) => command)).size).toBe(25);
+  });
+});
+
+describe('a control that was taught', () => {
+  it.each([
+    [1, 'Modulation wheel'],
+    [11, 'Expression pedal'],
+    [21, 'Control 21'],
+    [64, 'Sustain pedal'],
+  ])('has the name that players know, and the core says the same: controller %i', (number, name) => {
+    const trigger = { type: 'cc', channel: 2, number } as const;
+    expect(triggerName(trigger)).toBe(`${name}, channel 2`);
+    const core = new SessionCore(coreModule);
+    core.dispatch({ type: 'learn', command: 'record' });
+    core.events(new TextEncoder().encode(JSON.stringify([{ type: 'control', trigger, value: 1 }])));
+    expect(core.view.notice).toContain(`Learned: ${name.charAt(0).toLowerCase()}${name.slice(1)} on channel 2 runs Record.`);
   });
 });

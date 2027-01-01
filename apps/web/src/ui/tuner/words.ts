@@ -230,11 +230,20 @@ export function trouble(tuner: TunerState, link: MidiLink, audio: AudioState, ar
   return tuner.source === 'microphone' ? microphoneTrouble(tuner, around) : guitarTrouble(link, audio, around);
 }
 
+const MICROPHONE = 'Tune with a microphone';
+
 function microphoneTrouble({ mic, message, inputs = [] }: TunerState, { isPlaying, mayStop }: Around): Trouble | null {
+  if (mic === 'off') {
+    return {
+      title: MICROPHONE,
+      text: 'It only listens while the tuner is open. The sound stays on this device and is not kept.',
+      remedies: ['useMicrophone', 'useGuitar'],
+    };
+  }
   if (mic === 'asking') {
     return {
       title: 'Allow the microphone',
-      text: 'The browser is asking at the top of the window. The sound stays on this computer and is not kept.',
+      text: 'The browser is asking at the top of the window. The sound stays on this device and is not kept.',
       remedies: ['useGuitar'],
       late: true,
     };
@@ -255,8 +264,6 @@ function microphoneTrouble({ mic, message, inputs = [] }: TunerState, { isPlayin
   }
   return null;
 }
-
-const MICROPHONE = 'Tune with a microphone';
 
 function guitarTrouble(link: MidiLink, audio: AudioState, { isStringless }: Around): Trouble | null {
   if (audio.state === 'failed') return { title: 'There is no sound', text: audio.message ?? '', remedies: ['start'] };

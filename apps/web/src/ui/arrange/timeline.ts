@@ -7,7 +7,7 @@ import type { Cycle, EngineStatus, Project, Region, SessionView } from '../../co
 import { getSelection, setSelection, type Selection } from '../selection';
 import { clamp, fitRange, gridAt, lengthName, placeName, snap, snapTo, tickAt, xOf, zoomAround, type TimeAxis } from './axis';
 import type { Painter } from './canvas';
-import { chosenIn, endOf, findRegion, findRegions, findSection, moveTo, onOneTrack, roomAt, songEnd, type Host, type Place } from './commands';
+import { chosenIn, endOf, findRegion, findRegions, findSection, moveTo, onOneTrack, roomAt, songEnd, whatGoes, type Host, type Landing, type Place } from './commands';
 import { CYCLE_H, drawSounding, drawTimeline, laneTop, LINE_H, ROW_H, rowHeight, TOP_H, type Carried, type Lifted, type Patch, type Scene } from './drawTimeline';
 import type { GestureHandlers, Point2, PointerKind, Press } from './gestures';
 import { Glide } from './glide';
@@ -23,6 +23,8 @@ const MAGNET_PX = 12;
 /** Bars are not blown up beyond this just because a song is short. */
 const MAX_FIT_BAR_PX = 170;
 const DOUBLE_TAP_MS = 380;
+/** As far down as the signs at the ends of the cycle go. */
+const CYCLE_TAP_H = CYCLE_H / 2 + 12;
 /** From this width of the window on everything is a little larger, as in tokens.css. */
 const WIDE_PX = 1400;
 
@@ -191,15 +193,28 @@ export class Timeline implements Painter, GestureHandlers {
   reveal(id: number): void {
     const place = findRegion(this.project, id);
     if (!place) return;
+    this.revealTrack(place.track.id);
     const now = performance.now();
-    const top = this.project.tracks.indexOf(place.track) * this.rowH;
-    const room = Math.max(this.rowH, this.height - TOP_H);
-    const to = clamp(this.scrollY, top + this.rowH - room, top);
-    if (to !== this.scrollY) this.#glideY.easeTo(this.scrollY, to, now);
     const left = xOf(this.axis, place.region.start);
     const right = xOf(this.axis, endOf(place.region));
     if (right < EDGE_PX) this.time.easeBy(left - EDGE_PX, now);
     else if (left > this.width - EDGE_PX) this.time.easeBy(left - this.width / 3, now);
+  }
+
+  /** Up or down, until the track is in sight. */
+  revealTrack(id: number | null): void {
+    const row = this.project.tracks.findIndex((track) => track.id === id);
+    if (row < 0) return;
+    const top = row * this.rowH;
+    const room = Math.max(this.rowH, this.height - TOP_H);
+    const to = clamp(this.scrollY, top + this.rowH - room, top);
+    if (to !== this.scrollY) this.#glideY.easeTo(this.scrollY, to, performance.now());
+  }
+
+  /** To the side, until a place in the song is in sight. */
+  revealTick(tick: number): void {
+    const x = xOf(this.axis, tick);
+    if (x < 0 || x > this.width - EDGE_PX) this.time.easeBy(x - this.width / 3, performance.now());
   }
 
   /** The same for whatever is selected. Of a section the beginning matters more than the end. */
@@ -335,6 +350,7 @@ export class Timeline implements Painter, GestureHandlers {
     const drag = this.#drag;
     const alone = this.#alone();
     const cycling = drag?.kind === 'cycle' || drag?.kind === 'sweep' ? drag.next : null;
+    const others = project.tracks.filter(({ id }) => !this.#allows(id));
     const { unfinished, names } = drawTimeline(ctx, {
       axis: this.axis,
       scrollY: this.scrollY,
@@ -344,6 +360,9 @@ export class Timeline implements Painter, GestureHandlers {
       tracks: project.tracks,
       sig: project.timeSig,
       cycle: cycling ?? project.cycle,
+      cycleHasEnds: this.#allows('song'),
+      // For somebody who only listens there is nothing to tell apart.
+      others: new Set(others.length < project.tracks.length ? others.map(({ id }) => id) : []),
       armed: view.armed,
       selected: new Set(regions),
       section: findSection(view, section),
@@ -360,17 +379,27 @@ export class Timeline implements Painter, GestureHandlers {
     this.#names = names;
   }
   /** Regions of one track go with the finger, those of several stay on their own. */
-  #lifted({ group, grabTick, grabY, to }: Extract<Drag, { kind: 'move' }>): Lifted[] {
-    const { tracks } = this.project;
-    return group.places.map(({ track, region }) => {
-      const own = tracks.findIndex(({ id }) => id === track.id);
+  #lifted(drag: Extract<Drag, { kind: 'move' }>): Lifted[] {
+    const { group, grabTick, grabY } = drag;
+    const landings = this.#landings(drag);
+    return group.places.map(({ region }, i) => {
+      const lands = landings[i]!;
       return {
         region,
-        drums: tracks[group.isOneTrack ? to : own]?.patch.category === 'drums',
+        lands,
+        drums: this.project.tracks[lands.row]?.patch.category === 'drums',
         x: this.#finger.x - (grabTick - region.start) * this.axis.zoom,
-        y: group.isOneTrack ? this.#finger.y - grabY : laneTop(own, this.scrollY, this.rowH),
+        y: group.isOneTrack ? this.#finger.y - grabY : laneTop(lands.row, this.scrollY, this.rowH),
       };
     });
+  }
+  /** Where each of them comes down if the finger is lifted now. */
+  #landings({ group, region: held, start, to }: Extract<Drag, { kind: 'move' }>): Landing[] {
+    return group.places.map(({ track, region }) => ({
+      row: group.isOneTrack ? to : this.project.tracks.findIndex(({ id }) => id === track.id),
+      start: region.start + start - held.start,
+      len: region.len,
+    }));
   }
 
   // ------------------------------------------------------------------ gestures
@@ -389,6 +418,10 @@ export class Timeline implements Painter, GestureHandlers {
     if (at.y < CYCLE_H) return edge;
     const isTaken = edge !== 'body' && cycle.on && Math.abs(xOf(this.axis, this.#playhead) - at.x) > HANDLE_PX / 2;
     return isTaken ? edge : null;
+  }
+  /** On its line or its signs. What is beside them, or just below, counts as the ruler. */
+  #isOnCycle({ x, y }: Point2, kind: PointerKind): boolean {
+    return y < CYCLE_TAP_H && cycleAt(this.project.cycle, this.axis, x, kind) !== null;
   }
   /** `plain`: only where it is, for a tap that adds it or takes it away. Handles that stick out would cover its neighbours. */
   #regionAt(at: Point2, kind: PointerKind, plain = false) {
@@ -429,7 +462,7 @@ export class Timeline implements Painter, GestureHandlers {
     if (at.y < TOP_H) {
       const edge = this.#cycleAt(at, 'mouse');
       if (edge) return edge === 'body' ? 'grab' : 'ew-resize';
-      return at.y >= CYCLE_H && this.#allows('transport') ? 'pointer' : 'default';
+      return this.#allows('transport') && !this.#isOnCycle(at, 'mouse') ? 'pointer' : 'default';
     }
     const hit = this.#regionAt(at, 'mouse', this.#isSelecting);
     if (this.#isSelecting) return !hit ? 'crosshair' : regions.includes(hit.region.id) ? 'grab' : 'pointer';
@@ -443,13 +476,11 @@ export class Timeline implements Painter, GestureHandlers {
   }
 
   tap(at: Press): void {
-    if (at.y < CYCLE_H) {
-      const { cycle } = this.project;
-      if (this.#allows('song')) this.host.dispatch({ type: 'setCycle', cycle: { ...cycle, on: !cycle.on } });
-      return;
-    }
     if (at.y < TOP_H) {
-      if (this.#allows('transport')) this.host.seek(Math.max(0, snap(tickAt(this.axis, at.x), this.grid)));
+      // A guest who may not is told so in return.
+      const { cycle } = this.project;
+      if (this.#isOnCycle(at, at.kind)) this.host.dispatch({ type: 'setCycle', cycle: { ...cycle, on: !cycle.on } });
+      else this.host.seek(Math.max(0, snap(tickAt(this.axis, at.x), this.grid)));
       return;
     }
     if (this.#isAdding(at)) return this.#tapToAdd(at);
@@ -493,6 +524,20 @@ export class Timeline implements Painter, GestureHandlers {
     const isFree = track && this.#allows(track.id) && tick >= 0 && !hadSome && !this.host.view.recording;
     const room = isFree ? roomAt(track, tick, this.project) : null;
     this.#setOffer(room && !offer ? { track: track!.id, ...room } : null);
+  }
+
+  /** Open what a track has at the playhead, or an empty region if there is room for one. */
+  writeNotes(id: number): void {
+    const track = this.project.tracks.find((one) => one.id === id);
+    if (!track) return;
+    const tick = this.#playhead;
+    const here = track.regions.find((region) => tick >= region.start && tick < endOf(region));
+    if (here) {
+      this.#select(here.id);
+      return this.host.openEditor(here.id);
+    }
+    const room = roomAt(track, tick, this.project);
+    if (room) this.addRegion(id, room.start, room.len);
   }
 
   /** Put an empty region somewhere and open it, for writing notes by hand. */
@@ -612,15 +657,13 @@ export class Timeline implements Painter, GestureHandlers {
         const over = clamp(this.#trackAt(to.y), 0, tracks.length - 1);
         // From one track to another is a change of the song.
         const row = isOneTrack && this.#allows('song') ? over : drag.track;
-        const track = tracks[row]!;
-        const magnets = [drag.region.start, ...neighbourStarts(track, drag.region, new Set(places.map((one) => one.region.id)))];
-        const start = Math.max(ahead, snapTo(drag.region.start + tick - drag.grabTick, grid, magnets, reach));
-        if (start !== drag.start || row !== drag.to) {
-          this.host.dispatch(moveTo(places, drag.region, track.id, start));
-          drag.start = start;
-          drag.to = row;
-        }
-        this.#say(placeName(start, sig), to);
+        const moving = new Set(places.map((one) => one.region.id));
+        const magnets = [drag.region.start, ...neighbourStarts(tracks[row]!, drag.region, moving)];
+        drag.start = Math.max(ahead, snapTo(drag.region.start + tick - drag.grabTick, grid, magnets, reach));
+        drag.to = row;
+        // The song stays as it is until the drop, and until then the bubble says what would go.
+        const goes = whatGoes(tracks, this.#landings(drag), moving);
+        this.#say(placeName(drag.start, sig) + (goes && `, ${goes}`), to);
         return;
       }
       case 'resize': {
@@ -700,6 +743,14 @@ export class Timeline implements Painter, GestureHandlers {
       if (cancelled) setSelection({ regions: drag.before });
       return;
     }
+    if (drag.kind === 'move') {
+      // Last comes the move itself: the end of a gesture would take back what the song has to say about it.
+      this.host.dispatch({ type: 'endGesture' });
+      const track = this.project.tracks[drag.to];
+      const isElsewhere = drag.start !== drag.region.start || drag.to !== drag.track;
+      if (!cancelled && track && isElsewhere) this.host.dispatch(moveTo(drag.group.places, drag.region, track.id, drag.start));
+      return;
+    }
     if (cancelled) this.#putBack(drag);
     else if ((drag.kind === 'cycle' || drag.kind === 'sweep') && !this.project.cycle.on) {
       this.host.dispatch({ type: 'setCycle', cycle: drag.next });
@@ -709,13 +760,8 @@ export class Timeline implements Painter, GestureHandlers {
 
   /** The system took the finger away, or Escape was pressed: as if nothing had happened. */
   #putBack(drag: Drag): void {
-    const { tracks, cycle } = this.project;
-    if (drag.kind === 'move') {
-      const track = tracks[drag.track];
-      if (track && (drag.start !== drag.region.start || drag.to !== drag.track)) {
-        this.host.dispatch(moveTo(drag.group.places, drag.region, track.id, drag.region.start));
-      }
-    } else if (drag.kind === 'resize' && drag.len !== drag.region.len) {
+    const { cycle } = this.project;
+    if (drag.kind === 'resize' && drag.len !== drag.region.len) {
       this.host.dispatch({ type: 'resizeRegion', region: drag.region.id, len: drag.region.len });
     } else if (drag.kind === 'trim' && drag.start !== drag.region.start) {
       this.host.dispatch({ type: 'trimRegionStart', region: drag.region.id, start: drag.region.start });

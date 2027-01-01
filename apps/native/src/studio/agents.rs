@@ -514,12 +514,6 @@ impl Studio {
         }
     }
 
-    fn is_recording(&self) -> bool {
-        let state = self.status.state;
-        self.session.is_recording()
-            || !matches!(state, TransportState::Stopped | TransportState::Playing)
-    }
-
     /// A track, or the armed one.
     fn track_for(&self, wanted: Option<TrackId>) -> Result<&Track, String> {
         let view = self.session.view();
@@ -1609,6 +1603,49 @@ pub fn install_and_list_setups(
     Ok(set_ups(&places.link.join(LINK_PROGRAM)))
 }
 
+/// Connect the app that is called so, or with `all` every one whose settings folder is there. Says what became of each.
+pub fn connect_by_name(set_ups: Vec<SetUp>, name: &str) -> Result<Vec<Value>, String> {
+    let name = name.trim();
+    // Nobody has to know where a space or a hyphen belongs.
+    let plain = |words: &str| -> String {
+        let letters = words.chars().filter(char::is_ascii_alphanumeric);
+        letters.map(|c| c.to_ascii_lowercase()).collect()
+    };
+    let wanted = plain(name);
+    let (mut results, mut known) = (Vec::new(), vec!["all".to_owned()]);
+    for set_up in set_ups {
+        let app = set_up.app;
+        let is_wanted = plain(app) == wanted;
+        let Some(file) = set_up.file else {
+            if is_wanted {
+                return Err(format!("{app} is connected with a command of its own, which Roadie shows under Connect an AI app."));
+            }
+            continue;
+        };
+        known.push(app.to_ascii_lowercase().replace(' ', "-"));
+        if wanted != "all" && !is_wanted {
+            continue;
+        }
+        if wanted == "all" && !file.parent().is_some_and(Path::is_dir) {
+            results
+                .push(json!({ "app": app, "skipped": true, "reason": "config folder not found" }));
+            continue;
+        }
+        results.push(match connect_mcp_json(&file, &set_up.copy) {
+            Ok(message) => json!({ "app": app, "connected": true, "message": message }),
+            Err(error) => json!({ "app": app, "connected": false, "error": error }),
+        });
+    }
+    if results.is_empty() {
+        let last = known.pop().unwrap_or_default();
+        let all = known.join(", ");
+        return Err(format!(
+            "Roadie knows no app called {name}. Choose {all} or {last}."
+        ));
+    }
+    Ok(results)
+}
+
 /// Atomically merge only the `mcpServers.roadie` entry into a client's JSON config, backing up the original.
 pub fn connect_mcp_json(file: &Path, entry_json: &str) -> Result<String, String> {
     let incoming: Value =
@@ -1736,6 +1773,43 @@ mod tests {
         let saved_backup: Value =
             serde_json::from_str(&fs::read_to_string(backup).unwrap()).unwrap();
         assert!(saved_backup["mcpServers"].get("roadie").is_none());
+    }
+
+    #[test]
+    fn an_app_is_connected_by_the_name_that_somebody_types() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let here = |app: &str| dir.path().join(app);
+        let all = || {
+            let mut all = set_ups(Path::new("/opt/roadie-mcp"));
+            for one in &mut all {
+                one.file = one.file.take().map(|_| here(one.app).join("mcp.json"));
+            }
+            all
+        };
+        for name in ["vscode", "vs-code", " VS Code "] {
+            let done = connect_by_name(all(), name).unwrap();
+            assert_eq!(done.len(), 1, "{name}: {done:?}");
+            assert_eq!(
+                (&done[0]["app"], &done[0]["connected"]),
+                (&json!("VS Code"), &json!(true))
+            );
+        }
+        assert!(here("VS Code").join("mcp.json").is_file());
+        // Of all only those that are on this computer.
+        let done = connect_by_name(all(), "all").unwrap();
+        let connected = done.iter().filter(|one| one["connected"] == true);
+        assert_eq!((done.len(), connected.count()), (4, 1), "{done:?}");
+
+        let refused = connect_by_name(all(), "emacs").unwrap_err();
+        assert_eq!(
+            refused,
+            "Roadie knows no app called emacs. Choose all, claude-desktop, antigravity, cursor or vs-code."
+        );
+        let refused = connect_by_name(all(), "claude-code").unwrap_err();
+        assert_eq!(
+            refused,
+            "Claude Code is connected with a command of its own, which Roadie shows under Connect an AI app."
+        );
     }
 
     #[test]

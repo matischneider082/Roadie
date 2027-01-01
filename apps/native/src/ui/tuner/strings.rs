@@ -16,8 +16,9 @@ use crate::{
     },
 };
 use eframe::egui::{
-    accesskit::Role, pos2, vec2, Align2, Color32, FontId, Mesh, Painter, Pos2, Rangef, Rect, Sense,
-    Shape, Stroke, Ui, WidgetInfo,
+    accesskit::{self, Role},
+    pos2, vec2, Align2, Color32, FontId, Mesh, Painter, Pos2, Rangef, Rect, Sense, Shape, Stroke,
+    Ui, WidgetInfo,
 };
 use rh_model::STRINGS;
 use rh_tuner::{Choice, NoteName, Reading, State, StringState};
@@ -125,20 +126,30 @@ impl Scale {
     }
 }
 
-/// Draw the strings and let a finger choose one, which is returned, 1..=6. `awake` while there is something to read, and
-/// `done` once all six are right and silent.
+/// How things are while the strings are drawn.
+#[derive(Clone, Copy, Debug)]
+pub struct Now {
+    /// A string that is plucked can be heard. Otherwise nothing is said about those that were not heard.
+    pub listens: bool,
+    /// There is something to read.
+    pub awake: bool,
+    /// All six are right and silent.
+    pub done: bool,
+}
+
+/// Draw the strings and let a finger choose one, which is returned, 1..=6.
 pub fn show(
     ui: &Ui,
     scale: &Scale,
     reading: &Reading,
     choice: Choice,
-    (awake, done): (bool, bool),
+    now: Now,
     marks: &mut [Mark; STRINGS],
 ) -> Option<u8> {
     let secs = ui.input(|i| i.stable_dt).min(0.1);
     let painter = ui.painter();
     let look = theme::measures(ui.ctx());
-    let live = if awake { presence(reading) } else { 0.0 };
+    let live = if now.awake { presence(reading) } else { 0.0 };
     // Listening for any note, it does not matter how far the strings are from theirs.
     let any_note = choice == Choice::Chromatic;
     let notes = reading.strings.map(|s| s.note);
@@ -166,6 +177,11 @@ pub fn show(
             let name = words::string_words(string, &notes);
             WidgetInfo::selected(Role::Button, true, held, name)
         });
+        if !any_note && (state.known || now.listens) {
+            let stands = words::mark(state.known, state.in_tune, state.cents);
+            let about = |node: &mut accesskit::Node| node.set_description(stands);
+            ui.ctx().accesskit_node_builder(id, about);
+        }
         let inside = row.shrink2(vec2(8.0, 0.0));
         touched(ui, inside, &response);
         if response.has_focus() {
@@ -196,7 +212,7 @@ pub fn show(
     }
 
     // What has been reached: the band lights up as a whole. Until then it fills while the string settles.
-    let lit = (tuned(ui, reading) * live).max(f32::from(done));
+    let lit = (tuned(ui, reading) * live).max(f32::from(now.done));
     band(painter, scale, lit, reading.hold * live);
     heads(painter, scale, lit);
 
@@ -207,7 +223,7 @@ pub fn show(
             let cents = marks[usize::from(string) - 1].cents;
             mark(painter, scale, scale.y(string), cents, MARK, own);
         }
-        if !any_note {
+        if !any_note && (state.known || tuning || now.listens) {
             end(painter, scale, string, state, tuning.then_some(reading));
         }
     }

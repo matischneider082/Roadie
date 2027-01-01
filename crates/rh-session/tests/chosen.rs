@@ -1009,7 +1009,7 @@ fn only_what_is_landed_on_goes() {
             let old: HashSet<_> = heard(r).into_iter().collect();
             all.extend(&old);
             for (at, _) in old.difference(&after) {
-                assert!(lifted || told.contains(REPLACED), "{what}, silent at {at}");
+                assert!(told.contains(REPLACED), "{what}, silent at {at}");
                 // Something lies there now, and not only the hair that it begins before the bar line.
                 let covers = |new: &Region| {
                     let (start, end) = (new.start + by, new.start + new.len + by);
