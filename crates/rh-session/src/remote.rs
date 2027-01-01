@@ -71,13 +71,6 @@ fn describe(command: RemoteCommand) -> &'static str {
     }
 }
 
-fn describe_trigger(trigger: Trigger) -> String {
-    match trigger {
-        Trigger::Cc { channel, number } => format!("controller {number} on channel {channel}"),
-        Trigger::Program { channel, number } => format!("program {number} on channel {channel}"),
-    }
-}
-
 /// The sounds of the pinned song, see [`Action::SetSoundRow`].
 #[derive(Default)]
 pub(crate) struct SoundRow {
@@ -113,16 +106,7 @@ impl Session {
         }
         let pressed = self.knobs.pressed(trigger, value);
         if let Some(command) = self.view.learning.take() {
-            let text = format!(
-                "Learned: {} runs {}.",
-                describe_trigger(trigger),
-                describe(command)
-            );
-            self.view.notice = Some(text);
-            return self.change_input(|view| {
-                view.mappings.retain(|m| m.trigger != trigger);
-                view.mappings.push(Mapping { trigger, command });
-            });
+            return self.learn(trigger, command);
         }
         let Some(mapping) = self.view.mappings.iter().find(|m| m.trigger == trigger) else {
             return vec![];
@@ -135,6 +119,30 @@ impl Session {
         } else {
             vec![]
         }
+    }
+
+    /// From now on `trigger` runs `command`, and nothing else: what it did until now is said along with it.
+    fn learn(&mut self, trigger: Trigger, command: RemoteCommand) -> Vec<EngineCmd> {
+        let ran = self.view.mappings.iter().find(|m| m.trigger == trigger);
+        let ran = ran.map(|m| m.command).filter(|ran| *ran != command);
+        let held_notes = self.engine_input().sustain_pedal;
+        let cmds = self.change_input(|view| {
+            view.mappings.retain(|m| m.trigger != trigger);
+            view.mappings.push(Mapping { trigger, command });
+        });
+        let (name, channel) = (trigger.name(), trigger.channel());
+        let mut text = format!(
+            "Learned: {} on channel {channel} runs {}.",
+            crate::lower_first(&name),
+            describe(command)
+        );
+        if let Some(ran) = ran {
+            text += &format!(" It no longer runs {}.", describe(ran));
+        } else if held_notes && !self.engine_input().sustain_pedal {
+            text += " It no longer holds notes.";
+        }
+        self.view.notice = Some(text);
+        cmds
     }
 
     fn turn(&mut self, command: RemoteCommand, value: f32) -> Vec<EngineCmd> {

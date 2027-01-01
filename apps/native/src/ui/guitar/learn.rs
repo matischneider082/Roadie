@@ -246,7 +246,7 @@ fn teach(ui: &Ui, rect: Rect, studio: &mut Studio, command: RemoteCommand) {
     let below = match mapped.as_slice() {
         [] => String::new(),
         [one] => trigger_words(*one),
-        [.., last] => format!("{} and {} more", in_short(*last), mapped.len() - 1),
+        [.., last] => format!("{} and {} more", last.name(), mapped.len() - 1),
     };
     ui.ctx().accesskit_node_builder(button.id, |node| {
         if !below.is_empty() {
@@ -288,18 +288,8 @@ fn teach(ui: &Ui, rect: Rect, studio: &mut Studio, command: RemoteCommand) {
     }
 }
 
-fn in_short(trigger: Trigger) -> String {
-    match trigger {
-        Trigger::Cc { number, .. } => format!("Control {number}"),
-        Trigger::Program { number, .. } => format!("Program {number}"),
-    }
-}
-
 fn trigger_words(trigger: Trigger) -> String {
-    match trigger {
-        Trigger::Cc { channel, number } => format!("Control {number}, channel {channel}"),
-        Trigger::Program { channel, number } => format!("Program {number}, channel {channel}"),
-    }
+    format!("{}, channel {}", trigger.name(), trigger.channel())
 }
 
 #[cfg(test)]

@@ -425,6 +425,26 @@ pub enum Trigger {
     Program { channel: u8, number: u8 },
 }
 
+impl Trigger {
+    /// What a player calls it: by its name if every maker uses that number for the same thing. The browser app has the
+    /// same words in `apps/web/src/ui/guitar/commands.ts`.
+    pub fn name(self) -> String {
+        match self {
+            Self::Cc { number: 1, .. } => "Modulation wheel".into(),
+            Self::Cc { number: 11, .. } => "Expression pedal".into(),
+            Self::Cc { number: 64, .. } => "Sustain pedal".into(),
+            Self::Cc { number, .. } => format!("Control {number}"),
+            Self::Program { number, .. } => format!("Program {number}"),
+        }
+    }
+
+    pub fn channel(self) -> u8 {
+        match self {
+            Self::Cc { channel, .. } | Self::Program { channel, .. } => channel,
+        }
+    }
+}
+
 /// Snapshot for drawing, taken about 60 times a second.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]

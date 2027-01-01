@@ -307,10 +307,10 @@ describe.skipIf(!browserPath)('the MIDI controller sheet', () => {
         await pedal(number);
       }
       await useKeyboard();
-      await page.evaluate(`withWords('Forget control 64, channel 1').focus()`);
+      await page.evaluate(`withWords('Forget sustain pedal, channel 1').focus()`);
       await page.key('Enter');
       expect(await page.evaluate('studio.view.mappings.map(({ command }) => command)')).toEqual(['undo']);
-      expect(await page.text('.guitar-page [role=status]')).toContain('Control 64, channel 1 no longer runs Record.');
+      expect(await page.text('.guitar-page [role=status]')).toContain('Sustain pedal, channel 1 no longer runs Record.');
       expect(await page.evaluate('focused()')).toBe('Teach it again');
       await page.key('Enter');
       expect(await page.evaluate('studio.view.learning')).toBe('record');
