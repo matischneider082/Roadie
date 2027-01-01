@@ -19,13 +19,13 @@ export function useSilence(): Silence | null {
   const isFull = useView((view) => view.project.tracks.length >= MAX_TRACKS);
   if (isThere) return null;
   if (!jam) return { why: 'Add a track to hear it.' };
-  // Whoever is let play gets a track, but is not thought of again once there is room for another.
-  const again = `choose ${jam.me?.rights === 'change' ? 'Play and change the song' : 'Play'} for you again.`;
+  // Whoever is let play gets a track, and in a full song as soon as there is room for one.
+  const choice = jam.me?.rights === 'change' ? 'Play and change the song' : 'Play';
   return {
     why: 'There is no track for you yet.',
     help: isFull
-      ? `This song has all the ${MAX_TRACKS} tracks it can have. Ask ${hostName(jam)} to delete one, and then to ${again}`
-      : `Ask ${hostName(jam)} to ${again}`,
+      ? `This song has all the ${MAX_TRACKS} tracks it can have. Ask ${hostName(jam)} to delete one.`
+      : `Ask ${hostName(jam)} to choose ${choice} for you again.`,
   };
 }
 

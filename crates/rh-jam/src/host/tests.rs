@@ -1,6 +1,6 @@
 use super::*;
 use crate::fixtures;
-use rh_model::{Cycle, Hearing, NoteId, PerfEvent, RemoteCommand, TransportState};
+use rh_model::{Cycle, Hearing, NoteId, PerfEvent, RemoteCommand, TransportState, MAX_TRACKS};
 use std::net::Ipv4Addr;
 
 const SECRET: [u8; 16] = [7; 16];
@@ -1198,6 +1198,40 @@ fn a_player_without_a_track_gets_one_when_they_may_play() {
     stage.follow();
     assert!(stage.events().contains(&needs), "somebody deleted it");
     assert_eq!(stage.host.players()[1].track, None);
+}
+
+#[test]
+fn a_player_for_whom_the_song_had_no_room_gets_a_track_as_soon_as_it_has() {
+    let mut stage = Stage::new();
+    let conn = stage.knock("Ana");
+    while stage.view.project.tracks.len() < MAX_TRACKS {
+        let id = 100 + stage.view.project.tracks.len() as TrackId;
+        stage.view.project.tracks.push(fixtures::track(id, vec![]));
+    }
+    let id = stage.let_in(conn, None).unwrap();
+    let needs = Event::NeedsTrack {
+        player: id,
+        sound: Some("velvet-room".into()),
+    };
+    assert!(stage.events().contains(&needs));
+    // There was none to give. Nobody is asked again and again about it.
+    stage.follow();
+    stage.follow();
+    assert!(!stage.events().contains(&needs));
+    stage.view.project.tracks.pop();
+    stage.follow();
+    let asked = stage.events().iter().filter(|e| **e == needs).count();
+    assert_eq!(asked, 1);
+    stage.follow();
+    assert!(!stage.events().contains(&needs));
+    // Whoever has one is left alone.
+    let last = stage.view.project.tracks[3].id;
+    stage.host.set_track(id, Some(last));
+    stage.view.project.tracks.push(fixtures::track(200, vec![]));
+    stage.follow();
+    stage.view.project.tracks.pop();
+    stage.follow();
+    assert!(!stage.events().contains(&needs));
 }
 
 #[test]

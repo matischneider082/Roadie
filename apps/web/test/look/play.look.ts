@@ -1263,7 +1263,7 @@ describe.skipIf(!browserPath)('Play', () => {
       page = await look.guest({ host, size });
       await page.evaluate("import('/src/ui/selection.ts').then((it) => it.setSelection({ view: 'play' }))");
       await page.rest();
-      expect(await page.text('.no-track')).toBe('No track for you yet This song has all the 16 tracks it can have. Ask Mira to delete one, and then to choose Play for you again.');
+      expect(await page.text('.no-track')).toBe('No track for you yet This song has all the 16 tracks it can have. Ask Mira to delete one.');
       expect(await page.has('.no-track button')).toBe(false);
       expect([await page.text('.surface .no-sound'), await isWhole('.surface .no-sound')]).toEqual(['There is no track for you yet.', true]);
       host.me = { ...host.me, track: host.project.tracks[3]!.id };
@@ -1272,7 +1272,7 @@ describe.skipIf(!browserPath)('Play', () => {
     }, 60_000);
 
     it('tells them over a lesson and on their phone as well', async () => {
-      const words = 'There is no track for you yet. This song has all the 16 tracks it can have. Ask Mira to delete one, and then to choose Play for you again.';
+      const words = 'There is no track for you yet. This song has all the 16 tracks it can have. Ask Mira to delete one.';
       page = await look.guest({ host: fullSong(), size: LARGE });
       await page.evaluate("import('/src/ui/selection.ts').then((it) => it.setSelection({ view: 'play' }))");
       await put('frame/state', 'surface', 'learn');
