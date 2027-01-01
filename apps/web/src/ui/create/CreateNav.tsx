@@ -22,10 +22,10 @@ export function CreateNav() {
         </Way>
       </Group>
       <Group label="Studio">
-        <Way icon="guitar" onClick={() => showView(studio, 'play')}>
+        <Way icon="note" onClick={() => showView(studio, 'play')}>
           Play
         </Way>
-        <Way icon="layers" onClick={() => showView(studio, 'arrange')}>
+        <Way icon="selectAll" onClick={() => showView(studio, 'arrange')}>
           Arrange
         </Way>
         <Way icon="sliders" onClick={() => showView(studio, 'mix')}>
@@ -74,7 +74,7 @@ interface WayProps {
   children: string;
 }
 
-/** On a narrow window only the glyph is left, so the word is a tooltip as well. */
+/** On a narrow window the word stands under its glyph. */
 function Way({ icon, picture, isHere, opens, isOpen, onClick, children }: WayProps) {
   return (
     <button

@@ -12,7 +12,7 @@
 //! | `lines`    | rhythms for the tune, two bars each                                                 |
 //! | `quiet`    | parts that only play when they are asked for                                        |
 
-use crate::brief::{Brief, Length, Part, ALL_PARTS};
+use crate::brief::{plain_name, Brief, Length, Part, ALL_PARTS};
 use crate::{edit::push_track, grooves, regions, repair, sounds, templates};
 use rh_dsp::find_patch;
 use rh_model::*;
@@ -106,7 +106,7 @@ pub fn compose(brief: &Brief) -> Project {
         .collect();
 
     let mut song = templates::build(Template::Empty);
-    song.name = repair::name(&brief.name, "New song");
+    song.name = repair::name(&brief.name, &plain_name(brief));
     song.tempo = if (40.0..=240.0).contains(&brief.tempo) {
         brief.tempo
     } else {

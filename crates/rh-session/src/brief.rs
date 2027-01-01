@@ -4,7 +4,7 @@
 //! as important to say what was understood ([`Understood::heard`]) and what Roadie cannot do
 //! ([`Understood::missing`]), instead of quietly making something else.
 
-use crate::compose::{style, STYLES};
+use crate::compose::{style, Style, STYLES};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -80,6 +80,8 @@ pub struct Understood {
     pub heard: Vec<String>,
     /// What was asked for and does not exist, in whole sentences.
     pub missing: Vec<String>,
+    /// What the same words mean in every style, by its id, for whoever chooses one by hand.
+    pub styles: BTreeMap<String, Brief>,
 }
 
 /// Instruments people name, what they do in a song, and the sound that comes closest. Longer names first, so that
@@ -154,10 +156,10 @@ const SINGING: &[&str] = &[
     "vocals", "vocal", "vocalist", "lyrics", "lyric", "singer", "singing", "sung", "sings", "sing",
     "voice", "rapper", "rapping", "rap", "acapella", "choir",
 ];
+/// Moods that turn a song minor, a word each.
 const DARK: &[&str] = &[
     "sad",
     "dark",
-    "minor",
     "melancholy",
     "melancholic",
     "moody",
@@ -165,17 +167,44 @@ const DARK: &[&str] = &[
     "gloomy",
     "tense",
     "angry",
+    "heartbroken",
+    "sombre",
+    "somber",
+    "mournful",
+    "tragic",
+    "haunting",
+    "spooky",
+    "scary",
+    "eerie",
+    "mysterious",
+    "wistful",
+    "depressing",
 ];
+/// And major.
 const LIGHT: &[&str] = &[
     "happy",
     "bright",
-    "major",
     "cheerful",
+    "cheery",
     "joyful",
+    "joyous",
     "sunny",
     "uplifting",
     "hopeful",
+    "playful",
+    "carefree",
+    "triumphant",
+    "heroic",
+    "festive",
+    "funny",
+    "sweet",
 ];
+/// Something follows these, so a name that had to be cut does not end with them.
+const LEADS_ON: &[&str] = &[
+    "a", "an", "the", "and", "or", "but", "with", "without", "no", "for", "in", "on", "at", "of",
+    "to", "from", "by", "my", "your",
+];
+const PAUSES: [char; 5] = ['.', ',', ';', ':', '!'];
 const SLOW: &[&str] = &["slow", "slower", "ballad", "laid back", "relaxed"];
 const FAST: &[&str] = &["fast", "faster", "uptempo", "quick", "energetic"];
 
@@ -186,13 +215,17 @@ const MAJOR_NAMES: [&str; 12] = [
     "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B",
 ];
 
-pub fn key_name(root: u8, minor: bool) -> String {
-    let (names, mode) = if minor {
-        (MINOR_NAMES, "minor")
+fn mode(minor: bool) -> &'static str {
+    if minor {
+        "minor"
     } else {
-        (MAJOR_NAMES, "major")
-    };
-    format!("{} {mode}", names[usize::from(root % 12)])
+        "major"
+    }
+}
+
+pub fn key_name(root: u8, minor: bool) -> String {
+    let names = if minor { MINOR_NAMES } else { MAJOR_NAMES };
+    format!("{} {}", names[usize::from(root % 12)], mode(minor))
 }
 
 /// Read a description. Never fails: with no word it knows it is a guess, and `heard` is empty.
@@ -203,41 +236,76 @@ pub fn understand(text: &str) -> Understood {
     let says_any = |list: &[&str]| list.iter().any(|w| says(w));
     let (mut brief, mut heard) = (Brief::default(), vec![]);
 
+    let key = key(&words);
+    let said = key.and_then(|(_, minor)| minor).or_else(|| {
+        let outright = |w: &String| [true, false].into_iter().find(|minor| w == mode(*minor));
+        words.iter().find_map(outright)
+    });
+    // What was said outright counts more than a mood.
+    let feels = |list: &[&str]| words.iter().find(|w| list.contains(&w.as_str()));
+    let mood = match said {
+        Some(_) => None,
+        None => feels(DARK)
+            .map(|word| (word, true))
+            .or_else(|| feels(LIGHT).map(|word| (word, false))),
+    };
+
     let best = STYLES
         .iter()
         .map(|s| {
             let count = |list: &[String]| list.iter().filter(|w| says(&words_of(w))).count();
             // Somebody who names a style means it, whatever mood comes with it.
-            (count(&s.words) * 4 + count(&s.moods), s)
+            (count(&s.words), count(&s.moods), s)
         })
         .rev()
-        .max_by_key(|(score, _)| *score)
-        .filter(|(score, _)| *score > 0);
-    if let Some((_, style)) = best {
-        brief.style.clone_from(&style.id);
-        heard.push(style.name.clone());
+        .max_by_key(|(named, felt, _)| named * 4 + felt)
+        .filter(|(named, felt, _)| named + felt > 0);
+    match best {
+        Some((0, _, style)) => {
+            // Only moods led here, so they are what was understood: nobody asked for a style by its name.
+            let others = moods_said(style, &line)
+                .into_iter()
+                .filter(|m| mood.is_none_or(|(word, _)| word != m));
+            heard.extend(others.map(|m| capital(&m)));
+        }
+        Some((_, _, style)) => heard.push(style.name.clone()),
+        None => {}
     }
-    let style = style(&brief.style);
+    let guess = best.map_or_else(|| style(&brief.style), |(.., style)| style);
 
-    let [low, high] = style.tempo;
     let named = tempo(&words);
-    (brief.tempo, _) = match named {
-        Some(bpm) => (bpm, heard.push(format!("{bpm} bpm"))),
-        None if says_any(SLOW) => (low, heard.push("Slow".into())),
-        None if says_any(FAST) => (high, heard.push("Fast".into())),
-        None => (((low + high) / 2.0).round(), ()),
+    let (slow, fast) = (says_any(SLOW), says_any(FAST));
+    match named {
+        Some(bpm) => heard.push(format!("{bpm} bpm")),
+        None if slow => heard.push("Slow".into()),
+        None if fast => heard.push("Fast".into()),
+        None => {}
+    }
+    let tempo_in = |style: &Style| {
+        let [low, high] = style.tempo;
+        match named {
+            Some(bpm) => bpm,
+            None if slow => low,
+            None if fast => high,
+            None => ((low + high) / 2.0).round(),
+        }
     };
 
-    let key = key(&words);
-    brief.minor = match key {
-        Some((_, Some(minor))) => minor,
-        _ if says_any(DARK) => true,
-        _ if says_any(LIGHT) => false,
-        _ => style.minor,
-    };
+    // A key that was named without its mode takes the one of the style, and what was said to be understood holds.
+    let minor = said
+        .or(mood.map(|(_, minor)| minor))
+        .or(key.map(|_| guess.minor));
     if let Some((root, _)) = key {
         brief.root = root;
-        heard.push(key_name(root, brief.minor));
+    }
+    if let Some(minor) = minor {
+        let name = key.map(|(root, _)| key_name(root, minor));
+        heard.push(match (mood, name) {
+            (Some((word, _)), Some(name)) => format!("{}, so in {name}", capital(word)),
+            (Some((word, _)), None) => format!("{}, so in a {} key", capital(word), mode(minor)),
+            (None, Some(name)) => name,
+            (None, None) => format!("{} key", capital(mode(minor))),
+        });
     }
 
     let without = left_out(&words);
@@ -275,9 +343,6 @@ pub fn understand(text: &str) -> Understood {
             heard.push(label.into());
         }
     }
-    brief
-        .parts
-        .retain(|p| !style.quiet.contains(p) || says_any(&["drums", "beat"]));
 
     if says("loop") {
         brief.length = Length::Loop;
@@ -290,12 +355,49 @@ pub fn understand(text: &str) -> Understood {
     let missing = says_any(SINGING).then(|| {
         "Roadie cannot sing or write lyrics yet. An instrument plays the tune.".to_string()
     });
-    brief.name = name(text, &brief);
+    let has_beat = says_any(&["drums", "beat"]);
+    let in_style = |style: &Style| {
+        let mut brief = Brief {
+            style: style.id.clone(),
+            minor: minor.unwrap_or(style.minor),
+            tempo: tempo_in(style),
+            ..brief.clone()
+        };
+        brief.parts.retain(|p| has_beat || !style.quiet.contains(p));
+        brief.name = name(text, &brief);
+        brief
+    };
     Understood {
-        brief,
+        brief: in_style(guess),
         heard,
         missing: missing.into_iter().collect(),
+        styles: STYLES
+            .iter()
+            .map(|style| (style.id.clone(), in_style(style)))
+            .collect(),
     }
+}
+
+/// The moods of this style that stand in the words, in their order. "Late night" is not "night" as well.
+fn moods_said(style: &Style, line: &str) -> Vec<String> {
+    let apart = |mood: &str| format!(" {mood} ");
+    let mut said: Vec<(usize, String)> = style
+        .moods
+        .iter()
+        .map(|mood| words_of(mood))
+        .filter_map(|mood| Some((line.find(&apart(&mood))?, mood)))
+        .collect();
+    said.sort();
+    let whole = |mood: &String| {
+        !said
+            .iter()
+            .any(|(_, other)| other != mood && apart(other).contains(&apart(mood)))
+    };
+    said.iter()
+        .map(|(_, mood)| mood)
+        .filter(|mood| whole(mood))
+        .cloned()
+        .collect()
 }
 
 /// Small letters and digits, and the sharp sign, which belongs to a key.
@@ -360,6 +462,10 @@ fn key(words: &[String]) -> Option<(u8, Option<bool>)> {
             Some("major" | "maj") => Some(false),
             _ => None,
         };
+        // "In a minor key" is in any of them.
+        if word == "a" && next == i + 1 && words.get(i + 2).is_some_and(|w| w == "key") {
+            return None;
+        }
         let is_named = i > 0 && words[i - 1] == "in" && word != "a";
         (minor.is_some() || is_named).then_some(((natural + shift) % 12, minor))
     })
@@ -383,16 +489,21 @@ fn left_out(words: &[String]) -> Vec<(Part, &'static str)> {
     out
 }
 
+/// What a song is called that nobody named: "Pop in C major".
+pub(crate) fn plain_name(brief: &Brief) -> String {
+    format!(
+        "{} in {}",
+        style(&brief.style).name,
+        key_name(brief.root, brief.minor)
+    )
+}
+
 /// The beginning of the description, cut between two words. Without one, the style and the key.
 fn name(text: &str, brief: &Brief) -> String {
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let text = text.trim_end_matches(['.', ',', ';', ':', '!']);
+    let text = text.trim_end_matches(PAUSES);
     if text.is_empty() {
-        return format!(
-            "{} in {}",
-            style(&brief.style).name,
-            key_name(brief.root, brief.minor)
-        );
+        return plain_name(brief);
     }
     let mut short = String::new();
     for word in text.split(' ') {
@@ -407,7 +518,20 @@ fn name(text: &str, brief: &Brief) -> String {
     if short.is_empty() {
         short = text.chars().take(NAME_CHARS).collect();
     }
-    let mut letters = short.chars();
+    if short.len() < text.len() {
+        // "… electric piano and" would promise more.
+        while let Some((said, last)) = short.rsplit_once(' ') {
+            if !LEADS_ON.contains(&last.to_lowercase().as_str()) {
+                break;
+            }
+            short.truncate(said.len());
+        }
+    }
+    capital(short.trim_end_matches(PAUSES))
+}
+
+fn capital(text: &str) -> String {
+    let mut letters = text.chars();
     letters.next().map_or_else(String::new, |first| {
         first.to_uppercase().chain(letters).collect()
     })

@@ -60,6 +60,82 @@ fn moods_steer_what_was_not_said() {
     assert!(!brief("happy synthwave").minor);
     assert!(brief("fast country").tempo > brief("slow country").tempo);
     assert_eq!(brief("a techno loop").length, Length::Loop);
+    // What was said outright counts more than a mood.
+    assert!(!brief("sad in C major").minor && !brief("a sad song in a major key").minor);
+}
+
+#[test]
+fn a_mood_is_understood_and_it_says_what_it_did() {
+    for (words, heard) in [
+        ("sad", &["Sad, so in a minor key"][..]),
+        ("a gloomy tune", &["Gloomy, so in a minor key"]),
+        ("happy", &["Happy, so in a major key"]),
+        ("a heartbroken song", &["Heartbroken, so in a minor key"]),
+        ("sad pop", &["Pop", "Sad, so in a minor key"]),
+        (
+            "happy synthwave",
+            &["80s synth", "Happy, so in a major key"],
+        ),
+        ("sad blues in E", &["Blues", "Sad, so in E minor"]),
+        ("a slow song in a minor key", &["Slow", "Minor key"]),
+        ("a sad song in a major key", &["Major key"]),
+    ] {
+        assert_eq!(understand(words).heard, heard, "{words}");
+    }
+}
+
+#[test]
+fn a_style_that_nobody_asked_for_is_not_named() {
+    // These words choose a style, but none of them is one.
+    for (words, style, heard) in [
+        ("a rainy night", "lofi", &["Rainy", "Night"][..]),
+        ("for a late night", "lofi", &["Late night"]),
+        ("a romantic song", "soul", &["Romantic"]),
+        ("dark", "trap", &["Dark, so in a minor key"]),
+        ("sunny days", "reggae", &["Sunny, so in a major key"]),
+    ] {
+        let told = understand(words);
+        assert_eq!(told.brief.style, style, "{words}");
+        assert_eq!(told.heard, heard, "{words}");
+    }
+    // Whoever names one hears its name, and the mood changes nothing about that.
+    assert_eq!(understand("Deep house for the dancefloor").heard, ["House"]);
+}
+
+#[test]
+fn an_article_before_a_mode_is_not_a_key() {
+    assert_eq!(brief("in a minor key").root, 0);
+    assert_eq!(brief("in A minor").root, 9);
+    assert_eq!(brief("a minor blues").root, 9);
+}
+
+#[test]
+fn the_same_words_mean_something_in_every_style() {
+    let told = understand("Slow happy country with harmonica, no pad");
+    assert_eq!(told.styles.len(), styles().len());
+    assert_eq!(told.styles["country"], told.brief);
+    for style in styles() {
+        let brief = &told.styles[&style.id];
+        assert_eq!(brief.style, style.id);
+        // What was said stays: slow, happy, the harmonica and nobody for the pad.
+        assert_eq!((brief.tempo, brief.minor), (style.tempo[0], false));
+        assert_eq!(brief.sounds[&Part::Lead], "reed-harp");
+        assert!(!brief.parts.contains(&Part::Pad));
+    }
+    // The rest is what is usual there.
+    let told = understand("pop at 104 bpm in E");
+    let house = &told.styles["house"];
+    assert_eq!((house.tempo, house.root), (104.0, 4));
+    // It said "E major", so that is what it stays.
+    assert!(told.heard.contains(&"E major".to_string()) && !house.minor);
+    let told = understand("pop");
+    assert!(told.styles["reggae"].minor);
+    assert!(!told.styles["ambient"].parts.contains(&Part::Drums));
+    assert!(understand("pop with drums").styles["ambient"]
+        .parts
+        .contains(&Part::Drums));
+    // Without words it is named after what it is.
+    assert_eq!(understand("").styles["reggae"].name, "Reggae in C minor");
 }
 
 #[test]
@@ -283,7 +359,35 @@ fn songs_are_named_after_what_was_asked_for() {
     assert!(
         long.chars().count() <= 48 && !long.ends_with(' ') && long.starts_with("A very long wish")
     );
+    // Cut where something has been said: "… electric piano and" would promise more.
+    for (words, name) in [
+        (
+            "Lo-fi for a rainy night with electric piano and trumpet",
+            "Lo-fi for a rainy night with electric piano",
+        ),
+        (
+            "Something warm and quiet for the first day of the holidays",
+            "Something warm and quiet for the first day",
+        ),
+        (
+            "Neon synthwave with a slow, dark, heavy, endless, steady beat",
+            "Neon synthwave with a slow, dark, heavy",
+        ),
+        // Whoever ends like that has said so.
+        ("The one I long for", "The one I long for"),
+    ] {
+        assert_eq!(brief(words).name, name);
+    }
     assert_eq!(brief("").name, "Pop in C major");
+    // Without a name it is called what it is, whatever became of the first guess.
+    let nameless = compose(&Brief {
+        name: "  ".into(),
+        style: "reggae".into(),
+        root: 3,
+        minor: true,
+        ..Brief::default()
+    });
+    assert_eq!(nameless.name, "Reggae in Eb minor");
 }
 
 #[test]

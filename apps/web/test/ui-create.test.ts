@@ -2,7 +2,10 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Brief } from '../src/core/compose';
 import { Studio } from '../src/core/studio';
-import { COVERS, coverOf, describe as say, description, fields, IDEAS, losesWork, nextTake, trackToPlay, withStyle } from '../src/ui/create/state';
+import {
+  bringBack, bringChoicesBack, chosen, choose, choosePlayer, chooseSound, dropChoices, earlier, inWords, takeIdea, tell, wishOf,
+} from '../src/ui/create/choices';
+import { COVERS, coverOf, description, EXAMPLE, IDEAS, losesWork, nextTake, trackToPlay } from '../src/ui/create/state';
 import { FakeContext, fakeBrowser, FakeMidi, settle } from './support/browser';
 
 let studio: Studio | undefined;
@@ -16,6 +19,9 @@ afterEach(async () => {
   await studio?.dispose();
   studio = undefined;
   vi.unstubAllGlobals();
+  description.set('');
+  dropChoices();
+  earlier.set(null);
 });
 const wish = (words: string): Brief => studio!.understand(words)!.brief;
 
@@ -76,28 +82,135 @@ describe('a song that was asked for', () => {
 });
 
 describe('the form', () => {
-  test('forgets the fields when the words change, or they would say two different things', async () => {
+  /** What Create would make of these words now. */
+  const wanted = (words: string): Brief => wishOf(tell(studio!, words)!, chosen.get());
+
+  test('keeps what was chosen by hand when the words change, and takes the rest from them', async () => {
     const studio = await open();
-    say('house');
-    fields.set(wish('house'));
-    say('jazz');
-    expect([description.get(), fields.get()]).toEqual(['jazz', null]);
+    const told = tell(studio, 'Slow blues in E')!;
+    expect(wanted('Slow blues in E')).toEqual(wish('Slow blues in E'));
+    choose(told, 'style', 'reggae');
+    choose(told, 'tempo', 112);
+    choosePlayer(told, 'lead', false);
+    expect(wanted('Slow blues in E, soft')).toMatchObject({ name: 'Slow blues in E, soft', style: 'reggae', tempo: 112, root: 4, minor: false });
+    const next = wanted('Sad country in D with a flute');
+    expect(next).toMatchObject({ name: 'Sad country in D with a flute', style: 'reggae', tempo: 112, root: 2, minor: true });
+    expect(next.parts).not.toContain('lead');
+    dropChoices();
+    expect(wanted('Sad country in D with a flute')).toEqual(wish('Sad country in D with a flute'));
+  });
+
+  test('another style brings its own tempo, mode and players, but only where nobody chose any', async () => {
+    const studio = await open();
+    const told = tell(studio, 'Heavy metal')!;
+    choose(told, 'style', 'ambient');
+    const { tempo: [slow, fast], minor, parts } = studio.styles().find(({ id }) => id === 'ambient')!;
+    expect(wanted('Heavy metal')).toMatchObject({ style: 'ambient', tempo: Math.round((slow + fast) / 2), minor });
+    expect(wanted('Heavy metal').parts.toSorted()).toEqual(parts.toSorted());
+
+    choose(told, 'root', 4);
+    choose(told, 'minor', !minor);
+    choose(told, 'tempo', 99);
+    choosePlayer(told, 'drums', true);
+    chooseSound(told, 'bass', 'grinder-bass');
+    for (const style of ['house', 'reggae', 'ambient']) {
+      choose(told, 'style', style);
+      const brief = wanted('Heavy metal');
+      expect(brief).toMatchObject({ style, root: 4, minor: !minor, tempo: 99, sounds: { bass: 'grinder-bass' } });
+      expect(brief.parts).toContain('drums');
+    }
+  });
+
+  test('does not take for a choice what the words say anyway', async () => {
+    const studio = await open();
+    const told = tell(studio, 'Slow blues in E')!;
+    const { tempo, parts } = told.brief;
+    for (const bpm of [tempo + 20, tempo]) choose(told, 'tempo', bpm);
+    for (const style of ['reggae', 'blues']) choose(told, 'style', style);
+    for (const plays of [!parts.includes('pad'), parts.includes('pad')]) choosePlayer(told, 'pad', plays);
+    for (const sound of ['grinder-bass', '']) chooseSound(told, 'bass', sound);
+    expect(wanted('Fast house')).toEqual(wish('Fast house'));
+    expect(inWords(chosen.get(), wanted('Fast house'), studio.styles(), studio.catalog.patches)).toEqual([]);
+  });
+
+  test('says in words what was chosen', async () => {
+    const studio = await open();
+    const told = tell(studio, 'pop')!;
+    choose(told, 'name', 'Sunday');
+    choose(told, 'style', 'reggae');
+    choose(told, 'root', 3);
+    choose(told, 'tempo', 77);
+    choose(told, 'length', 'loop');
+    choosePlayer(told, 'pad', false);
+    choosePlayer(told, 'lead', true);
+    chooseSound(told, 'lead', 'reed-harp');
+    const { name } = studio.catalog.patches.find(({ id }) => id === 'reed-harp')!;
+    const said = inWords(chosen.get(), wanted('pop'), studio.styles(), studio.catalog.patches);
+    expect(said).toEqual(expect.arrayContaining(['Called Sunday', 'Reggae', 'D# / Eb minor', '77 bpm', 'Loop, 8 bars', 'No pad', `Lead: ${name}`]));
+  });
+
+  test('names a song after its style and key when there are no words, whatever was chosen', async () => {
+    const studio = await open();
+    const told = tell(studio, ' ')!;
+    choose(told, 'style', 'reggae');
+    choose(told, 'root', 3);
+    expect(await studio.create(wanted(' '))).toBe(true);
+    expect(studio.view.project.name).toBe('Reggae in Eb minor');
+  });
+
+  test('gives back the words and choices that an idea took the place of', async () => {
+    const studio = await open();
+    description.set('A song for my sister');
+    choose(tell(studio, description.get())!, 'tempo', 112);
+    const mine = chosen.get();
+    takeIdea(IDEAS[1]!);
+    expect(wanted(description.get())).toEqual(wish(IDEAS[1]!));
+    // The second idea takes the place of the first, which is still in the list.
+    takeIdea(IDEAS[2]!);
+    bringBack();
+    expect([description.get(), chosen.get(), earlier.get()]).toEqual(['A song for my sister', mine, null]);
+
+    // Choices alone come back to the words of that moment.
+    dropChoices();
+    description.set('A song for my brother');
+    bringBack();
+    expect([description.get(), chosen.get()]).toEqual(['A song for my brother', mine]);
+  });
+
+  test('still has the words when choices are dropped after an idea', async () => {
+    const studio = await open();
+    description.set('A song for my sister');
+    takeIdea(IDEAS[1]!);
+    choose(tell(studio, description.get())!, 'tempo', 112);
+    const mine = chosen.get();
+    dropChoices();
+    // The form with the fields gives back what is chosen there, and leaves the words alone.
+    bringChoicesBack();
+    expect([description.get(), chosen.get()]).toEqual([IDEAS[1], mine]);
+    dropChoices();
+    bringBack();
+    expect([description.get(), chosen.get()]).toEqual(['A song for my sister', mine]);
+  });
+
+  test('has nothing to give back when nothing was there', async () => {
+    await open();
+    takeIdea(IDEAS[0]!);
+    expect(earlier.get()).toBeNull();
+    description.set('');
+    dropChoices();
+    expect(earlier.get()).toBeNull();
+  });
+
+  test('gives the chords or the tune to play along on', async () => {
+    const studio = await open();
     await studio.create(wish('house'));
     const { project } = studio.view;
     expect(['drums', 'bass']).not.toContain(project.tracks.find(({ id }) => id === trackToPlay(project))!.patch.category);
   });
 
-  test('a style brings its own tempo, mode and players, and drops sounds chosen for another', async () => {
-    const studio = await open();
-    const ambient = studio.styles().find(({ id }) => id === 'ambient')!;
-    const brief = withStyle({ ...wish('fast metal'), name: 'Mine', root: 4, sounds: { bass: 'grinder-bass' } }, ambient);
-    expect(brief).toMatchObject({ name: 'Mine', root: 4, style: 'ambient', minor: false, tempo: 65, sounds: {} });
-    expect(brief.parts).not.toContain('drums');
-  });
-
   test('every idea it suggests is understood', async () => {
     const studio = await open();
-    for (const idea of IDEAS) {
+    for (const idea of [EXAMPLE, ...IDEAS]) {
       const { heard, missing } = studio.understand(idea)!;
       expect(heard.length, idea).toBeGreaterThan(1);
       expect(missing, idea).toEqual([]);
