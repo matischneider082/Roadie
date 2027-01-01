@@ -1118,6 +1118,9 @@ describe.skipIf(!browserPath)('the gear', () => {
         await page.press('Add a track');
         await page.until('document.querySelector(".sheet .sound-list")');
         await page.press(await page.evaluate<string>(`document.querySelector('.sheet .sound-list button').innerText.trim()`));
+        // One sound after the other can be tried, so the sheet stays until somebody is done.
+        expect([await count(), await page.has('.sheet')]).toEqual([1, true]);
+        await page.press('Done');
         expect([await count(), await page.has('.sheet'), await page.has('.mix')]).toEqual([1, false, true]);
         expect(await page.text('.mix-next')).toMatch(/^Each track gets a fader here\. .*Track Drummer$/);
         expect(await inside()).toEqual([]);
