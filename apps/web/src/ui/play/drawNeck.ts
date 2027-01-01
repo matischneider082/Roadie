@@ -79,8 +79,12 @@ export function drawNeck(g: CanvasRenderingContext2D, picture: NeckPicture): voi
   g.textAlign = 'left';
   g.font = `500 17px ${HAND}`;
   for (let string = 1; string <= 6; string++) {
+    const name = pitchName(tuning[string - 1] ?? 0);
+    // Where the disc of the open string reaches it, only the edge of the letter would look out.
+    const isOpen = notes.some((note) => note.on === string && note.fret <= 0);
+    if (isOpen && letters + g.measureText(name).width > nut - spacing * FINGER) continue;
     g.fillStyle = stringColor(string);
-    g.fillText(pitchName(tuning[string - 1] ?? 0), letters, stringY(shape, string) + 6);
+    g.fillText(name, letters, stringY(shape, string) + 6);
   }
   g.textAlign = 'center';
   g.fillStyle = palette.quiet;
