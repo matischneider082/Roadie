@@ -89,7 +89,8 @@ export function XYPadDeck({ track }: XYPadDeckProps) {
     active.isStill = false;
     send(xyValuesFromPoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect()));
   };
-  const onLostPointerCapture = (event: PointerEvent<HTMLDivElement>) => {
+  /** Also when the browser took the finger to move the page with it: of one that rests nothing more is heard. */
+  const letGoOf = (event: PointerEvent<HTMLDivElement>) => {
     const active = drag.current;
     if (active?.pointer !== event.pointerId) return;
     drag.current = null;
@@ -158,7 +159,8 @@ export function XYPadDeck({ track }: XYPadDeckProps) {
         data-dragging={isDragging || undefined}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onLostPointerCapture={onLostPointerCapture}
+        onPointerCancel={letGoOf}
+        onLostPointerCapture={letGoOf}
         onKeyDown={onKeyDown}
         onKeyUp={release}
         onBlur={finish}

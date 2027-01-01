@@ -223,7 +223,7 @@
 .fader.horizontal {
   --across: 22px;
   /* A finger that goes up or down moves the page it stands on. */
-  touch-action: var(--fingers-y);
+  touch-action: var(--fingers-slide);
 }
 .fader.level {
   --end: 3.5px;

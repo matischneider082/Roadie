@@ -153,6 +153,8 @@ export function Neck({ from = 1, onPlaced, hasTips = false, isSilent = false, du
         }}
         onPointerMove={(event) => touch.move(event.pointerId, ...at(event))}
         onLostPointerCapture={(event) => touch.up(event.pointerId)}
+        // The browser took the finger to move the page with it. Of one that rests nothing more is heard.
+        onPointerCancel={(event) => touch.up(event.pointerId)}
       />
       {!isLesson && (
         <p className="place-news" role="status">

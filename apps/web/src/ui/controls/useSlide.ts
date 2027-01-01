@@ -65,10 +65,14 @@ export function useSlide(options: SlideOptions) {
     }
     change(active.motion.move(event.clientX, event.clientY));
   };
-  /** The browser took the finger to move the page with it, so it never meant this. */
+  /** The browser took the finger to move the page with it, so it never meant this. Of one that rests nothing more is heard. */
   const onPointerCancel = (event: PointerEvent<HTMLElement>) => {
     const active = drag.current;
-    if (active?.pointer === event.pointerId) change(active.from);
+    if (active?.pointer !== event.pointerId) return;
+    drag.current = null;
+    setDragging(false);
+    change(active.from);
+    onEnd?.();
   };
   const onLostPointerCapture = (event: PointerEvent<HTMLElement>) => {
     const active = drag.current;

@@ -178,6 +178,7 @@ export function EditorPanel({ place: { track, region }, tracks, coversTracks, ke
       grab.current = { y: event.clientY, height: panel.current!.clientHeight };
     },
     onPointerMove: (event: PointerEvent) => grab.current && resize(event),
+    onPointerCancel: () => (grab.current = null),
     onLostPointerCapture: () => (grab.current = null),
   };
 

@@ -602,6 +602,6 @@ It has three decks, and each fills the window.
 - Browser app:
   - In a window at 400 per cent every view keeps its name, a way to its neighbours and the height it needs. What does not fit scrolls.
   - Two fingers, a touchpad, or `Ctrl` with the wheel make the page larger, as everywhere on the web.
-  - Where fingers play, slide or move something they do only that: on the neck and the keys, sliders and knobs, the timeline and the note editor, the footswitches of a phone and the stage controller.
+  - Where fingers play, slide or move something they do only that: on the neck and the keys, sliders and knobs, the timeline and the note editor, the footswitches of a phone and the stage controller. Only across a slider that lies on its side does up and down still move the page.
   - While the page is larger, one finger moves it and no swipe brings the next pedal. Two fingers make it smaller again from everywhere, also from the neck.
-  - So no style writes out what `touch-action` allows. It takes `--fingers`, `--fingers-x`, `--fingers-y` or `--fingers-play` from `App.css`.
+  - So no style writes out what `touch-action` allows. It takes `--fingers`, `--fingers-x`, `--fingers-y`, `--fingers-slide` or `--fingers-play` from `App.css`.

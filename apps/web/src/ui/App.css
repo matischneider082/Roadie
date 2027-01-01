@@ -6,13 +6,15 @@
 }
 /*
  * What the browser may do with fingers. Two make the page larger, except on what they play, slide or move: those places
- * say so with --fingers-play. Nothing else is the browser's unless an area asks for it.
+ * say so with --fingers-play, and a slider that lies across with --fingers-slide, where up and down move the page it is on.
+ * Nothing else is the browser's unless an area asks for it.
  */
 :root {
   --fingers: pinch-zoom;
   --fingers-x: pan-x pinch-zoom;
   --fingers-y: pan-y pinch-zoom;
   --fingers-play: none;
+  --fingers-slide: pan-y;
 }
 /* While the page is larger one finger moves it, and two lead back from everywhere. */
 :root[data-larger] {
@@ -20,6 +22,7 @@
   --fingers-x: manipulation;
   --fingers-y: manipulation;
   --fingers-play: pinch-zoom;
+  --fingers-slide: pan-y pinch-zoom;
 }
 /* A list hands on what it cannot scroll itself, or a finger on it would move nothing. */
 :root[data-larger] * {
