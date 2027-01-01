@@ -110,6 +110,112 @@ fn an_article_before_a_mode_is_not_a_key() {
 }
 
 #[test]
+fn a_tempo_is_understood_however_people_write_it() {
+    for words in [
+        "pop at 90 bpm",
+        "pop, 90 beats per minute",
+        "pop with 90 beats a minute",
+        "pop, tempo 90",
+        "pop, tempo: 90",
+        "pop with a tempo of 90",
+        "pop with a tempo of about 90",
+        "pop at 90",
+        "pop at around 90",
+        "pop in a tempo of 90",
+        "pop at the beach at 90",
+    ] {
+        let told = understand(words);
+        assert_eq!(told.heard, ["Pop", "90 bpm"], "{words}");
+        assert_eq!(told.brief.tempo, 90.0, "{words}");
+    }
+    // The clock, a year and a street are none.
+    for words in [
+        "pop at 7 in the morning",
+        "pop at 1999",
+        "pop for 90 people",
+        "pop infbpm",
+        "pop nan bpm",
+    ] {
+        assert_eq!(understand(words).heard, ["Pop"], "{words}");
+    }
+}
+
+#[test]
+fn a_key_is_understood_however_people_write_it() {
+    for (words, key) in [
+        ("pop in the key of E", "E major"),
+        ("pop, key: E", "E major"),
+        ("pop, key of F sharp", "F# major"),
+        ("pop in the key of A", "A major"),
+        ("pop in A", "A major"),
+        ("pop in A please", "A major"),
+        ("pop in the key of A minor", "A minor"),
+    ] {
+        assert_eq!(understand(words).heard, ["Pop", key], "{words}");
+    }
+    assert_eq!(
+        understand("pop in A with piano").heard,
+        ["Pop", "A major", "Piano"]
+    );
+    assert_eq!(
+        understand("pop in A 90 bpm").heard,
+        ["Pop", "90 bpm", "A major"]
+    );
+    for words in ["pop in a 90s club", "pop in a 12 bar form", "pop in a car"] {
+        assert_eq!(understand(words).heard, ["Pop"], "{words}");
+    }
+}
+
+#[test]
+fn every_recorded_instrument_can_be_asked_for() {
+    for (words, heard, part, sound) in [
+        (
+            "accordion",
+            "Accordion",
+            Part::Chords,
+            "cobblestone-accordion",
+        ),
+        (
+            "a church organ",
+            "Pipe organ",
+            Part::Chords,
+            "stone-nave-organ",
+        ),
+        (
+            "harpsichord",
+            "Harpsichord",
+            Part::Chords,
+            "baroque-parlour",
+        ),
+        ("harp", "Harp", Part::Chords, "gilded-harp"),
+        (
+            "an upright piano",
+            "Upright piano",
+            Part::Chords,
+            "parlour-upright",
+        ),
+        ("horns", "Brass", Part::Pad, "golden-horn-section"),
+        ("a choir", "Choir", Part::Pad, "cathedral-choir"),
+        ("violin", "Violin", Part::Lead, "candlelit-violin"),
+        ("clarinet", "Clarinet", Part::Lead, "midnight-clarinet"),
+        ("oboe", "Oboe", Part::Lead, "chamber-oboe"),
+        ("bassoon", "Bassoon", Part::Lead, "oak-bassoon"),
+        ("a french horn", "French horn", Part::Lead, "highland-horn"),
+        ("marimba", "Marimba", Part::Lead, "rosewood-marimba"),
+        ("celesta", "Celesta", Part::Lead, "music-room-celesta"),
+        ("mouth harp", "Harmonica", Part::Lead, "reed-harp"),
+        ("blues harp", "Harmonica", Part::Lead, "reed-harp"),
+    ] {
+        let told = understand(&format!("pop with {words}"));
+        assert_eq!(told.heard, ["Pop", heard], "{words}");
+        assert_eq!(told.brief.sounds, [(part, sound.to_string())].into());
+        assert!(told.missing.is_empty(), "{words}: {:?}", told.missing);
+        let song = compose(&told.brief);
+        assert!(song.tracks.iter().any(|t| t.patch.id == sound), "{words}");
+    }
+}
+
+#[test]
 fn the_same_words_mean_something_in_every_style() {
     let told = understand("Slow happy country with harmonica, no pad");
     assert_eq!(told.styles.len(), styles().len());
@@ -146,6 +252,36 @@ fn it_says_plainly_what_it_cannot_do() {
     // Nothing is claimed that was not understood.
     let nothing = understand("qwerty zxcv");
     assert!(nothing.heard.is_empty() && nothing.missing.is_empty());
+}
+
+#[test]
+fn it_names_the_instruments_it_does_not_have() {
+    let missing = |words| understand(words).missing;
+    assert_eq!(
+        missing("pop with banjo"),
+        ["Roadie has no banjo yet, so another instrument plays."]
+    );
+    assert_eq!(
+        missing("folk with a mandolin, a ukulele and a banjo"),
+        ["Roadie has no banjo, mandolin or ukulele yet, so other instruments play."]
+    );
+    assert!(missing("bluegrass without banjo").is_empty());
+}
+
+#[test]
+fn it_says_that_every_song_has_four_beats_to_the_bar() {
+    let only = "Roadie writes songs in 4/4 only so far: four beats to the bar.";
+    for words in [
+        "a slow waltz",
+        "reggae in 6/8",
+        "pop (3/4)",
+        "jazz in 5/4, fast",
+    ] {
+        assert_eq!(understand(words).missing, [only], "{words}");
+    }
+    for words in ["pop in 4/4", "open 24/7", "a song for 9/11"] {
+        assert!(understand(words).missing.is_empty(), "{words}");
+    }
 }
 
 #[test]

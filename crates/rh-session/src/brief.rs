@@ -124,19 +124,81 @@ const INSTRUMENTS: &[(&str, Part, &str, &str)] = &[
     ("synth bass", Part::Bass, "night-drive-bass", "Synth bass"),
     ("synth lead", Part::Lead, "mellow-lead", "Synth lead"),
     ("steel guitar", Part::Lead, "lonely-steel", "Steel guitar"),
+    (
+        "upright piano",
+        Part::Chords,
+        "parlour-upright",
+        "Upright piano",
+    ),
+    (
+        "church organ",
+        Part::Chords,
+        "stone-nave-organ",
+        "Pipe organ",
+    ),
+    ("pipe organ", Part::Chords, "stone-nave-organ", "Pipe organ"),
+    ("horn section", Part::Pad, "golden-horn-section", "Brass"),
+    ("brass section", Part::Pad, "golden-horn-section", "Brass"),
+    ("french horn", Part::Lead, "highland-horn", "French horn"),
+    ("mouth harp", Part::Lead, "reed-harp", "Harmonica"),
+    ("blues harp", Part::Lead, "reed-harp", "Harmonica"),
+    (
+        "alto saxophone",
+        Part::Lead,
+        "velvet-alto-sax",
+        "Alto saxophone",
+    ),
+    ("alto sax", Part::Lead, "velvet-alto-sax", "Alto saxophone"),
     ("piano", Part::Chords, "candlelight-grand", "Piano"),
     ("guitar", Part::Chords, "riverbank-steel", "Guitar"),
     ("organ", Part::Chords, "slow-burn-organ", "Organ"),
+    (
+        "accordion",
+        Part::Chords,
+        "cobblestone-accordion",
+        "Accordion",
+    ),
+    (
+        "harpsichord",
+        Part::Chords,
+        "baroque-parlour",
+        "Harpsichord",
+    ),
+    ("harp", Part::Chords, "gilded-harp", "Harp"),
     ("strings", Part::Pad, "silver-screen-strings", "Strings"),
     ("violins", Part::Pad, "concert-strings", "Violins"),
+    ("brass", Part::Pad, "golden-horn-section", "Brass"),
+    ("horns", Part::Pad, "golden-horn-section", "Brass"),
+    ("choir", Part::Pad, "cathedral-choir", "Choir"),
     ("synth", Part::Pad, "warm-analog-pad", "Synth"),
     ("trumpet", Part::Lead, "streetlight-trumpet", "Trumpet"),
     ("sax", Part::Lead, "corner-booth-sax", "Saxophone"),
     ("saxophone", Part::Lead, "corner-booth-sax", "Saxophone"),
     ("flute", Part::Lead, "morning-mist-flute", "Flute"),
     ("cello", Part::Lead, "amber-cello", "Cello"),
+    ("violin", Part::Lead, "candlelit-violin", "Violin"),
+    ("clarinet", Part::Lead, "midnight-clarinet", "Clarinet"),
+    ("oboe", Part::Lead, "chamber-oboe", "Oboe"),
+    ("bassoon", Part::Lead, "oak-bassoon", "Bassoon"),
+    ("marimba", Part::Lead, "rosewood-marimba", "Marimba"),
+    ("celesta", Part::Lead, "music-room-celesta", "Celesta"),
     ("harmonica", Part::Lead, "reed-harp", "Harmonica"),
     ("vibraphone", Part::Lead, "after-hours-vibes", "Vibraphone"),
+];
+
+/// Instruments people name that no sound comes close to.
+const ABSENT: &[&str] = &[
+    "bagpipes",
+    "banjo",
+    "kalimba",
+    "mandolin",
+    "sitar",
+    "steel drums",
+    "theremin",
+    "trombone",
+    "tuba",
+    "ukulele",
+    "xylophone",
 ];
 
 const PARTS: &[(&str, Part, &str)] = &[
@@ -154,7 +216,7 @@ const PARTS: &[(&str, Part, &str)] = &[
 
 const SINGING: &[&str] = &[
     "vocals", "vocal", "vocalist", "lyrics", "lyric", "singer", "singing", "sung", "sings", "sing",
-    "voice", "rapper", "rapping", "rap", "acapella", "choir",
+    "voice", "rapper", "rapping", "rap", "acapella",
 ];
 /// Moods that turn a song minor, a word each.
 const DARK: &[&str] = &[
@@ -312,10 +374,7 @@ pub fn understand(text: &str) -> Understood {
     let mut rest = line.clone();
     for &(name, part, sound, label) in INSTRUMENTS {
         let name = format!(" {name} ");
-        if !rest.contains(&name)
-            || rest.contains(&format!(" no{name}"))
-            || rest.contains(&format!(" without{name}"))
-        {
+        if !asks_for(&rest, &name) {
             continue;
         }
         let alone = ["solo", "only", "just"]
@@ -352,9 +411,21 @@ pub fn understand(text: &str) -> Understood {
         heard.push("Full length".into());
     }
 
-    let missing = says_any(SINGING).then(|| {
-        "Roadie cannot sing or write lyrics yet. An instrument plays the tune.".to_string()
-    });
+    let mut missing = vec![];
+    if says_any(SINGING) {
+        missing.push(
+            "Roadie cannot sing or write lyrics yet. An instrument plays the tune.".to_string(),
+        );
+    }
+    if says("waltz") || text.split_whitespace().any(is_other_metre) {
+        missing.push("Roadie writes songs in 4/4 only so far: four beats to the bar.".into());
+    }
+    let absent = ABSENT.iter().copied();
+    missing.extend(without_these(
+        &absent
+            .filter(|name| asks_for(&line, &format!(" {name} ")))
+            .collect::<Vec<_>>(),
+    ));
     let has_beat = says_any(&["drums", "beat"]);
     let in_style = |style: &Style| {
         let mut brief = Brief {
@@ -370,11 +441,41 @@ pub fn understand(text: &str) -> Understood {
     Understood {
         brief: in_style(guess),
         heard,
-        missing: missing.into_iter().collect(),
+        missing,
         styles: STYLES
             .iter()
             .map(|style| (style.id.clone(), in_style(style)))
             .collect(),
+    }
+}
+
+/// Both with a space at either end. "No banjo" asks for none.
+fn asks_for(line: &str, name: &str) -> bool {
+    line.contains(name)
+        && !line.contains(&format!(" no{name}"))
+        && !line.contains(&format!(" without{name}"))
+}
+
+/// The sentence about instruments that are not there.
+fn without_these(names: &[&str]) -> Option<String> {
+    let (last, others) = names.split_last()?;
+    Some(if others.is_empty() {
+        format!("Roadie has no {last} yet, so another instrument plays.")
+    } else {
+        let others = others.join(", ");
+        format!("Roadie has no {others} or {last} yet, so other instruments play.")
+    })
+}
+
+/// "6/8" and the like, but not "24/7".
+fn is_other_metre(word: &str) -> bool {
+    let word = word.trim_matches(|c: char| !c.is_ascii_digit());
+    let Some((beats, note)) = word.split_once('/') else {
+        return false;
+    };
+    match (beats.parse::<u8>(), note.parse::<u8>()) {
+        (Ok(beats @ 2..=15), Ok(note @ (2 | 4 | 8 | 16))) => (beats, note) != (4, 4),
+        _ => false,
     }
 }
 
@@ -416,22 +517,41 @@ fn words_of(phrase: &str) -> String {
     words(phrase).join(" ")
 }
 
-/// "78 bpm" or "78bpm". A number alone could be a year.
+/// Slower and faster than that is no tempo.
+const TEMPOS: std::ops::RangeInclusive<f32> = 40.0..=240.0;
+
+/// "78 bpm", "78 beats per minute", "tempo 78" or "at 78". A number alone could be a year.
 fn tempo(words: &[String]) -> Option<f32> {
-    let found = words
-        .iter()
-        .enumerate()
-        .find_map(|(i, word)| match word.strip_suffix("bpm") {
-            Some("") => words.get(i.checked_sub(1)?)?.parse::<f32>().ok(),
-            Some(number) => number.parse().ok(),
-            None => None,
-        });
-    found
-        .filter(|bpm| bpm.is_finite())
-        .map(|bpm| bpm.clamp(40.0, 240.0))
+    let word = |i: usize| words.get(i).map(String::as_str);
+    // "Infinity" can be read as a number too.
+    let read = |word: &str| word.parse::<f32>().ok().filter(|n| n.is_finite());
+    let number = |i: usize| read(word(i)?);
+    let with_unit = |i: usize| match word(i)? {
+        "bpm" => number(i.checked_sub(1)?),
+        "beats" => {
+            let each = matches!(word(i + 1), Some("per" | "a")) && word(i + 2) == Some("minute");
+            number(i.checked_sub(1)?).filter(|_| each)
+        }
+        word => read(word.strip_suffix("bpm")?),
+    };
+    // "A tempo of about 90". At 7 in the morning or at 1999 is none.
+    let after = |lead: &str| {
+        (0..words.len()).find_map(|i| {
+            let said = word(i)? == lead;
+            let filler = |at: &usize| matches!(word(*at), Some("of" | "about" | "around"));
+            let at = (i + 1..).find(|at| !filler(at)).filter(|_| said)?;
+            number(at).filter(|bpm| TEMPOS.contains(bpm))
+        })
+    };
+    (0..words.len())
+        .find_map(with_unit)
+        .or_else(|| after("tempo"))
+        .or_else(|| after("at"))
+        .map(|bpm| bpm.clamp(*TEMPOS.start(), *TEMPOS.end()))
 }
 
-/// A key and, if it was said, whether it is minor. "In a cafe" is not in A, so A needs its mode.
+/// A key and, if it was said, whether it is minor. "In a cafe" is not in A, so A needs its mode or the end of what
+/// was said.
 fn key(words: &[String]) -> Option<(u8, Option<bool>)> {
     words.iter().enumerate().find_map(|(i, word)| {
         let mut letters = word.chars();
@@ -466,9 +586,27 @@ fn key(words: &[String]) -> Option<(u8, Option<bool>)> {
         if word == "a" && next == i + 1 && words.get(i + 2).is_some_and(|w| w == "key") {
             return None;
         }
-        let is_named = i > 0 && words[i - 1] == "in" && word != "a";
+        let before = |n: usize| i.checked_sub(n).map(|at| words[at].as_str());
+        let is_named = match before(1) {
+            Some("in" | "key") => true,
+            Some("of") => before(2) == Some("key"),
+            _ => false,
+        };
+        let is_named = is_named && (word != "a" || says_no_more(&words[next..]));
         (minor.is_some() || is_named).then_some(((natural + shift) % 12, minor))
     })
+}
+
+/// Whether an A that these words follow can be a key. Before a noun it is an article.
+fn says_no_more(rest: &[String]) -> bool {
+    match rest.first().map(String::as_str) {
+        None => true,
+        Some(
+            "and" | "at" | "but" | "for" | "no" | "on" | "please" | "using" | "with" | "without",
+        ) => true,
+        // "In A, 90 bpm" and not "in a 12 bar form".
+        Some(_) => tempo(&rest[..rest.len().min(2)]).is_some(),
+    }
 }
 
 /// What stands after "no" or "without": "no drums or bass".
