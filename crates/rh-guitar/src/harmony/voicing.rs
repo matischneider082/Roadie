@@ -1071,7 +1071,7 @@ mod tests {
         for (name, tuning, check_all_inversions) in [
             ("Standard", STANDARD, true),
             ("Drop D", DROP_D, true),
-            ("Half step down", HALF_DOWN, true),
+            ("Semitone down", HALF_DOWN, true),
             ("DADGAD", DADGAD, true),
             ("Open G", OPEN_G, false),
             ("Open D", OPEN_D, false),

@@ -17,7 +17,7 @@ use rh_model::{Action, Cleanup, InputConfig, PickFeel, StringOrder, STRINGS};
 const TUNINGS: [([u8; STRINGS], &str, &str); 5] = [
     ([64, 59, 55, 50, 45, 40], "Standard", ""),
     ([64, 59, 55, 50, 45, 38], "Drop D", ""),
-    ([63, 58, 54, 49, 44, 39], "Half step down", ""),
+    ([63, 58, 54, 49, 44, 39], "Semitone down", ""),
     ([62, 57, 55, 50, 45, 38], "DADGAD", ""),
     ([62, 59, 55, 50, 43, 38], "Open G", ""),
 ];
