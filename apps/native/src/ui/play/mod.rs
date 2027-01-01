@@ -36,7 +36,7 @@ use crate::{
     studio::{GuitarLink, Studio},
     theme::{self, size, Measures},
 };
-use eframe::egui::{pos2, vec2, Align2, Pos2, Rangef, Rect, Ui, Vec2};
+use eframe::egui::{pos2, vec2, Align2, Context, Pos2, Rangef, Rect, Ui, Vec2};
 use rh_model::{
     Action, MotionKind, Patch, RemoteCommand, Station, Track, TransportState, MACRO_COUNT,
     MACRO_NAMES,
@@ -363,6 +363,15 @@ impl Layout {
     }
 }
 
+/// Whoever asks for the neck or the keys wants to see them.
+fn unfold(studio: &mut Studio) {
+    let mut workspace = studio.workspace();
+    if workspace.folded == Folded::Instrument {
+        workspace.folded = Folded::None;
+        studio.place_workspace(workspace);
+    }
+}
+
 impl Play {
     pub fn show(&mut self, ui: &mut Ui, studio: &mut Studio, shell: &Shell, link: &GuitarLink) {
         self.follow_armed(studio, ui.input(|i| i.time));
@@ -370,9 +379,10 @@ impl Play {
         let armed = armed_track(studio).cloned();
         let waiting = studio.status().state == TransportState::Waiting;
         let there = armed.is_some() && !waiting;
-        if typed::take_wish(ui.ctx()) && there {
+        if typed::take_wish(ui.ctx()) && armed.is_some() {
             // A lesson goes with them.
             self.show_keys = true;
+            unfold(studio);
         }
         let search = there && self.search.open;
         let learning = self.learning && there && !search;
@@ -462,8 +472,10 @@ impl Play {
             self.neck.release(studio);
             // Like the neck, they run from one edge to the other.
             let keys = instrument;
-            // While somebody looks for a song, the letters are for its name.
-            self.keyboard.show(ui, keys, studio, there && !search, 0);
+            // While somebody looks for a song, the letters are for its name. A recording that waits for the first note
+            // takes it from them as well.
+            let free = armed.is_some() && !search;
+            self.keyboard.show(ui, keys, studio, free, 0);
         } else {
             self.keyboard.release(studio);
             self.neck.show(ui, layout.surface, studio);
@@ -525,6 +537,17 @@ impl Play {
 
     /// End everything held on the screen, because the view is no longer shown.
     pub fn leave(&mut self, studio: &mut Studio) {
+        self.put_away(studio);
+        self.keyboard.release(studio);
+    }
+
+    /// The number of the count stands in front of everything. Whoever plays along with it on the letters goes on.
+    pub fn cover(&mut self, ctx: &Context, studio: &mut Studio) {
+        self.put_away(studio);
+        self.keyboard.cover(ctx, studio);
+    }
+
+    fn put_away(&mut self, studio: &mut Studio) {
         studio.stop_clip();
         self.clip_menu = false;
         if self.radio_preview {
@@ -533,7 +556,6 @@ impl Play {
         }
         self.learn.stop(studio);
         self.neck.release(studio);
-        self.keyboard.release(studio);
         self.shown = Shown::default();
     }
 
@@ -567,11 +589,7 @@ impl Play {
             } else {
                 self.show_keys = i == 1;
                 self.learn.stop(studio);
-                let mut workspace = studio.workspace();
-                if workspace.folded == Folded::Instrument {
-                    workspace.folded = Folded::None;
-                    studio.place_workspace(workspace);
-                }
+                unfold(studio);
             }
         }
         // A message takes the place of the arrows and of what is going on.

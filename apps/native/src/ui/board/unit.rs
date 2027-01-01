@@ -11,6 +11,7 @@ use crate::{
     theme::{self, size},
     ui::{
         keys,
+        play::typed,
         widgets::{
             chevron, empty_ring, focus_ring, footswitch, line, line_width,
             paint::{down, lamp, stroke, touched, Lines},
@@ -205,7 +206,8 @@ fn footer(ui: &Ui, rect: Rect, center: Pos2, foot: Foot) -> (bool, f32) {
             fresh,
         } => {
             let response = footswitch(ui, around, center, name, on, fresh);
-            if keys::single_keys(ui.ctx()) {
+            // The figures rest while letters play notes.
+            if keys::single_keys(ui.ctx()) && !typed::plays(ui.ctx()) {
                 let key = key.to_string();
                 key_cap(painter, center + vec2(36.0, -16.0), &key);
                 let add = |node: &mut Node| node.set_keyboard_shortcut(key);

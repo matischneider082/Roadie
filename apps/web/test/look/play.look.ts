@@ -776,7 +776,13 @@ describe.skipIf(!browserPath)('Play', () => {
       await page.rest();
       const live = () => page.evaluate<string[]>(`[...document.querySelectorAll('.board-units :is(button, [role=slider])')]
         .filter((one) => !one.matches(':disabled') && one.ariaDisabled !== 'true').map((one) => one.ariaLabel || one.innerText)`);
-      expect(await live()).toEqual([]);
+      // Where the gear comes from can be read, which changes nothing. No key presses a footswitch, so none is shown.
+      expect(await live()).toEqual(['Info about the rig']);
+      expect(await page.evaluate(`[...document.querySelectorAll('.board .footswitch')].filter((one) => one.querySelector('kbd') || /key/.test(one.ariaLabel)).length`)).toBe(0);
+      await page.evaluate(`document.querySelector('.board-amp-info').scrollIntoView({ block: 'center', inline: 'center' })`);
+      await page.tap('.board-amp-info');
+      expect(await page.evaluate<number>(`document.querySelectorAll('.rig-popover h3').length`)).toBe(3);
+      await page.key('Escape');
       expect(await page.evaluate(`document.querySelectorAll('.board-units [role=slider][aria-valuenow]').length`)).toBeGreaterThan(10);
       expect(await page.has('.board [inert]')).toBe(false);
       // Nor do the keys of the footswitches ask the host for what is refused.

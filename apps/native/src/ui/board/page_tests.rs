@@ -695,3 +695,17 @@ fn it_is_said_that_guests_do_not_hear_the_real_guitar() {
     let words = written(&mut s);
     assert!(words.contains(WORDS), "{words}");
 }
+
+#[test]
+fn a_switch_shows_no_figure_while_letters_play_notes() {
+    let mut s = stage("board letters", LARGE);
+    full_board(&mut s);
+    assert_eq!(s.node("Dirt").keyboard_shortcut(), Some("2"));
+    // The keys come into sight, and the letters play them.
+    s.key(Modifiers::NONE, Key::N);
+    s.rest(3);
+    let before = sound(&mut s);
+    s.key(Modifiers::NONE, Key::Num2);
+    assert_eq!(sound(&mut s), before);
+    assert_eq!(s.node("Dirt").keyboard_shortcut(), None);
+}

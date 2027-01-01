@@ -291,6 +291,34 @@ describe.skipIf(!browserPath)('the keys of somebody who works without a pointer'
     expect(await pedals()).not.toBe(after);
   });
 
+  it('leaves the footswitches alone while letters play notes, and shows no digit beside them', async () => {
+    await start();
+    await page.evaluate(`import('/src/ui/board/pedals.ts').then(({ playShows }) => playShows.set('board'))`);
+    await page.until('document.querySelector(".board")');
+    const pedals = () => page.evaluate<string>('JSON.stringify(studio.view.project.tracks.map(({ patch }) => patch))');
+    const digits = () => page.evaluate<string[]>(`[...document.querySelectorAll('.board .footswitch')].map((one) => one.innerText.trim())`);
+    const names = () => page.evaluate<string[]>(`[...document.querySelectorAll('.board .footswitch')].map((one) => one.ariaLabel)`);
+    const set = async (store: 'typing' | 'singleKeys', value: boolean | 'on' | 'off') => {
+      await page.evaluate(`import('/src/ui/frame/state.ts').then((it) => it.${store}.set(${JSON.stringify(value)}))`);
+      await page.rest();
+    };
+    const [before, all] = [await pedals(), await digits()];
+    expect(all.length).toBeGreaterThan(3);
+    expect(all.every((one) => /^[1-6]$/.test(one))).toBe(true);
+    await set('typing', true);
+    for (const key of ['1', '3', '4']) await page.key(key);
+    expect(await pedals()).toBe(before);
+    expect([new Set(await digits()), (await names()).filter((name) => /key/.test(name))]).toEqual([new Set(['']), []]);
+    await set('typing', false);
+    expect(await digits()).toEqual(all);
+    // Nor for whoever has switched such keys off.
+    await set('singleKeys', 'off');
+    expect(new Set(await digits())).toEqual(new Set(['']));
+    await set('singleKeys', 'on');
+    await page.key('1');
+    expect(await pedals()).not.toBe(before);
+  });
+
   it('starts nothing with a key beside those that play notes', async () => {
     await start();
     const before = [await cycle(), await click()];

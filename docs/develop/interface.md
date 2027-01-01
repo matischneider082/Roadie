@@ -314,7 +314,7 @@ These hold for all units.
 - Dragging up or down anywhere on the cell of a knob turns it smoothly, cuts off no note and shows the value as it changes, in dB for **Gate** and the tone of the amp.
 - One drag, or one tap on a footswitch, is one step of undo.
 - Browser app: presses of an arrow key that follow each other within 0.8 seconds are one step too, on every knob, slider and fader. The value shows in large type until they rest.
-- The keys `1` to `6` switch **Leveller** to **Space** while the board is in sight, unless a menu or a text field is open.
+- The keys `1` to `6` switch **Leveller** to **Space** while the board is in sight, unless a menu or a text field is open. They rest while letters play notes, or when letters and digits are switched off. The footswitches then show no digits.
 - MIDI pedals that were taught, the stage controller and frets 15 to 20 on the A string switch them from every view. A short notice says what happened, such as “Echo off” or “No dirt in this sound”.
 - Browser app: on the board the lamp is the answer. What a key has done is always read aloud.
 - An empty place has no lamp. In both apps its key switches nothing, and a notice says so.

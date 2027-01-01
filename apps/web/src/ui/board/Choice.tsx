@@ -1,5 +1,9 @@
+import { createContext, use } from 'react';
 import { MenuButton, type MenuItem } from '../controls';
 import { kindOf, type Kind } from './kinds';
+
+/** For a guest at the board of somebody else, who reads what stands there and changes nothing. */
+export const BoardIsFixed = createContext(false);
 
 interface ChoiceProps<T> {
   /** The name of the place, over what stands there. */
@@ -17,8 +21,16 @@ interface ChoiceProps<T> {
 
 /** What stands in a place of the board: a word that opens everything that could. */
 export function Choice<T extends string>({ name, label = `Kind of ${name.toLowerCase()}`, kinds, kind, onChoose, shown, isIdle }: ChoiceProps<T>) {
+  const disabled = use(BoardIsFixed);
   return (
-    <MenuButton className="board-unit-kind" label={label} columns={columnsFor(kinds)} items={asItems(kinds, onChoose, kind)} data-idle={isIdle || undefined}>
+    <MenuButton
+      className="board-unit-kind"
+      label={label}
+      columns={columnsFor(kinds)}
+      items={asItems(kinds, onChoose, kind)}
+      disabled={disabled}
+      data-idle={isIdle || undefined}
+    >
       <small>{name}</small>
       <b>{shown ?? kindOf(kinds, kind).name}</b>
     </MenuButton>

@@ -100,7 +100,10 @@ pub const LIST: [(&str, &[Row]); 5] = [
             ("Shift + Up, Down", "An octave higher or lower"),
             ("Shift + Left, Right", "Shorter or longer"),
             ("+, -", "Louder or quieter"),
-            ("Enter", "Write a note"),
+            (
+                "Enter",
+                "Write a note, once Tab has brought you to the notes",
+            ),
             ("Ctrl + A", "Select all notes"),
             ("Delete", "Delete the selected notes"),
             ("Esc", "Let go of them, and then close the block"),
@@ -433,12 +436,15 @@ pub fn toggle_click(metronome: Metronome) -> Action {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::{
-        state::OpenSheet,
-        tests::{full_board, Stage},
+    use crate::{
+        files::Folded,
+        ui::{
+            state::OpenSheet,
+            tests::{full_board, Stage},
+        },
     };
     use eframe::egui::{accesskit::Role, Event, Rect};
-    use rh_model::Bypass;
+    use rh_model::{Bypass, TransportState};
 
     const FIGURES: [Key; 6] = [
         Key::Num1,
@@ -680,21 +686,77 @@ mod tests {
         }
     }
 
+    fn held(s: &mut Stage, key: Key, pressed: bool) {
+        s.frame(vec![Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }]);
+        s.rest(3);
+    }
+
+    #[test]
+    fn letters_stay_notes_while_a_recording_is_about_to_begin() {
+        let mut s = Stage::new("keys-typing-record");
+        s.ui.play.show_keys = true;
+        s.rest(3);
+        s.tap(Role::Button, "Type to play");
+        // The number covers the keys, and whoever plays along with the count is heard.
+        s.tap(Role::Button, "Record");
+        assert_eq!(s.state(), TransportState::CountIn);
+        held(&mut s, Key::A, true);
+        assert_eq!(s.sounding(), [36]);
+        held(&mut s, Key::A, false);
+        assert!(s.sounding().is_empty());
+        for key in [Key::K, Key::S] {
+            held(&mut s, key, true);
+            held(&mut s, key, false);
+        }
+        assert!(!s.studio().view().project.metronome.on, "K is a note");
+        assert!(s.ui.state.ask.is_none(), "and so is S");
+        assert_eq!(s.state(), TransportState::CountIn);
+        s.studio().dispatch(Action::PlayStop);
+        s.rest(3);
+        assert_eq!(s.state(), TransportState::Stopped);
+        // The first note begins it, wherever it comes from.
+        s.studio().dispatch(Action::RecordOnFirstNote);
+        s.rest(3);
+        assert_eq!(s.state(), TransportState::Waiting);
+        held(&mut s, Key::A, true);
+        s.rest(10);
+        assert_eq!(s.state(), TransportState::Recording);
+    }
+
+    #[test]
+    fn n_brings_the_keys_into_sight_from_wherever_they_are() {
+        // The instrument is folded away.
+        let mut s = Stage::new("keys-typing-folded");
+        let mut workspace = s.studio().workspace();
+        workspace.folded = Folded::Instrument;
+        s.studio().place_workspace(workspace);
+        s.rest(3);
+        held(&mut s, Key::N, true);
+        held(&mut s, Key::N, false);
+        held(&mut s, Key::A, true);
+        assert_eq!(s.sounding().len(), 1);
+
+        // The neck is there, and a recording waits for its first note.
+        let mut s = Stage::new("keys-typing-waiting");
+        s.studio().dispatch(Action::RecordOnFirstNote);
+        s.rest(3);
+        held(&mut s, Key::N, true);
+        held(&mut s, Key::N, false);
+        held(&mut s, Key::A, true);
+        assert_eq!(s.sounding().len(), 1);
+    }
+
     #[test]
     fn letters_play_the_keys_once_that_is_switched_on() {
         let mut s = Stage::new("keys-typing-notes");
         s.ui.play.show_keys = true;
         s.rest(3);
-        let held = |s: &mut Stage, key, pressed| {
-            s.frame(vec![Event::Key {
-                key,
-                physical_key: None,
-                pressed,
-                repeat: false,
-                modifiers: Modifiers::NONE,
-            }]);
-            s.rest(3);
-        };
         held(&mut s, Key::A, true);
         assert!(s.sounding().is_empty(), "nobody asked for it");
         held(&mut s, Key::A, false);

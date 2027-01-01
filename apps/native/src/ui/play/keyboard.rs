@@ -24,6 +24,8 @@ pub struct Keyboard {
     letters: Vec<u8>,
     /// The octave number of the lowest C, once it was chosen.
     octave: Option<i32>,
+    /// As wide as they were drawn last.
+    width: f32,
 }
 
 const WHITE: [u8; 7] = [0, 2, 4, 5, 7, 9, 11];
@@ -132,8 +134,9 @@ impl Keyboard {
     /// `free` is whether the letters may play: nobody writes with them. What sounds is shown so many half steps lower, for
     /// an example that is transposed.
     pub fn show(&mut self, ui: &Ui, rect: Rect, studio: &mut Studio, free: bool, shift: i8) {
+        self.width = rect.width();
         if free && typed::is_on(ui.ctx()) {
-            self.play_letters(ui.ctx(), rect.width(), studio);
+            self.play_letters(ui.ctx(), studio);
         } else {
             self.lift_letters(studio);
         }
@@ -166,9 +169,9 @@ impl Keyboard {
     }
 
     /// The lowest C in sight is under the A.
-    fn play_letters(&mut self, ctx: &Context, width: f32, studio: &mut Studio) {
+    fn play_letters(&mut self, ctx: &Context, studio: &mut Studio) {
         for stroke in typed::strokes(ctx) {
-            let octave = self.octave.unwrap_or(Layout::natural(width));
+            let octave = self.octave.unwrap_or(Layout::natural(self.width));
             match stroke {
                 Stroke::Down(step) if !self.letters.contains(&step) => {
                     self.letters.push(step);
@@ -196,8 +199,22 @@ impl Keyboard {
         }
     }
 
+    /// Out of sight for a moment. The letters go on if they have played until now, and no finger does.
+    pub fn cover(&mut self, ctx: &Context, studio: &mut Studio) {
+        if typed::plays(ctx) {
+            self.play_letters(ctx, studio);
+        } else {
+            self.lift_letters(studio);
+        }
+        self.lift_fingers(studio);
+    }
+
     pub fn release(&mut self, studio: &mut Studio) {
         self.lift_letters(studio);
+        self.lift_fingers(studio);
+    }
+
+    fn lift_fingers(&mut self, studio: &mut Studio) {
         self.fingers.release_all();
         for (id, _) in self.held.drain(..) {
             studio.touch_off(id);

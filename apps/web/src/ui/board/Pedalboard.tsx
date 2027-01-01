@@ -7,17 +7,17 @@
  * other view (Drive, Motion, Echo, Space) are the same values here. How they stand follows from the room there is; see
  * `board.css`.
  */
-import { useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
+import { use, useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { useInstrument, useJam, useStudio } from '../../core/react';
 import type { Patch, Track } from '../../core/model';
 import { Chooser, Footswitch, Icon, isKeyboardUser, Knob, MenuButton, type MenuItem } from '../controls';
-import { isCovered, isField, sheet, singleKeys } from '../frame/state';
+import { isCovered, isField, sheet, singleKeys, typing } from '../frame/state';
 import { useIsPhone } from '../mobile/viewport';
 import { useIsFixed } from '../play/useIsFixed';
 import { useUsual } from '../play/useUsual';
 import { Beyond } from './Beyond';
 import './board.css';
-import { asItems, Choice, columnsFor } from './Choice';
+import { asItems, BoardIsFixed, Choice, columnsFor } from './Choice';
 import { AMPS, AMP_MODS, CABS, COMPS, DIRTS, ECHOES, MICS, MOTIONS, SPACES, type Kind } from './kinds';
 import {
   boardSays, heat, isEmptyPlace, isSilent, MACRO, nothingThere, PEDALS, resolvedCab, signalPath, withAmp, withCab, withDirt, withHeard, withMic,
@@ -72,15 +72,14 @@ export function Pedalboard({ track }: { track: Track }) {
   const band = (key: 'low' | 'mid' | 'high') => ({ ...part('shape', key), min: -1, max: 1, origin: 0, format: asBoost, off: bypass.amp });
   const canBeHeard = !isGuest && sound.layers[0]!.voice.type !== 'live';
   return (
-    <div className="board" role="group" aria-label="Pedalboard">
+    <div className="board" role="group" aria-label="Pedalboard" data-fixed={disabled || undefined}>
       <div
         ref={row}
         className="board-units"
         onWheel={({ currentTarget, deltaY }) => pushSideways(currentTarget, deltaY)}
         onFocus={showWhole}
       >
-        {/* All its buttons at once, for a guest at the board of somebody else. The knobs are not buttons and hear of it one by one. */}
-        <fieldset className="board-all" disabled={disabled}>
+        <BoardIsFixed value={disabled}>
           <Instrument sound={sound} usual={usual} turn={turn} disabled={disabled} tone={macro('tone')} sustain={macro('sustain')}>
             {!canBeHeard ? (
               <p className="board-unit-note">{isGuest ? 'Play a note to hear it.' : 'Your real guitar, in the desktop app only.'}</p>
@@ -180,7 +179,7 @@ export function Pedalboard({ track }: { track: Track }) {
             <Knob name="Room" {...part('shape', 'room')} off={bypass.space} />
           </Unit>
           <Route isBefore={shape.preEcho} onChange={() => turn.step(withRoute)} />
-        </fieldset>
+        </BoardIsFixed>
       </div>
       {isPhone ? canBeHeard && <HearIt /> : <Beyond row={row} />}
     </div>
@@ -214,13 +213,20 @@ const PLACES = [
 /** The way of the signal in words, and the one thing about it that can be changed. */
 function Route({ isBefore, onChange }: { isBefore: boolean; onChange: () => void }) {
   const place = isBefore ? 'before' : 'after';
+  const disabled = use(BoardIsFixed);
   return (
     <div className="board-route">
       <p className="board-path" role="status" aria-label="Signal chain">
         {signalPath(isBefore)}
       </p>
       <span aria-hidden>Echo and space</span>
-      <Chooser size="dense" label="Echo and space" options={PLACES} value={place} onChange={(next) => next !== place && onChange()} />
+      <Chooser
+        size="dense"
+        label="Echo and space"
+        options={PLACES.map((option) => ({ ...option, disabled }))}
+        value={place}
+        onChange={(next) => next !== place && onChange()}
+      />
     </div>
   );
 }
@@ -250,14 +256,22 @@ interface UnitProps {
 
 function Unit({ name, pedal, isOff, isHeard, onPress, head, picture, behind, children }: UnitProps) {
   const isNews = useNews(isOff);
-  const hasKeys = !useIsPhone();
+  const disabled = use(BoardIsFixed);
+  const hasKeys = useHasKeys() && !disabled;
   const figure = PEDALS.findIndex((one) => one.pedal === pedal) + 1;
   return (
     <section className="board-unit" data-unit={pedal} data-name={name} data-off={isOff || undefined} aria-label={name}>
       {picture}
       {head}
       <div className="board-knobs">{children}</div>
-      <Footswitch label={hasKeys ? `${name}, key ${figure}` : name} on={isHeard} figure={hasKeys ? figure : undefined} isNews={isNews} onPress={onPress} />
+      <Footswitch
+        label={hasKeys ? `${name}, key ${figure}` : name}
+        on={isHeard}
+        figure={hasKeys ? figure : undefined}
+        isNews={isNews}
+        disabled={disabled}
+        onPress={onPress}
+      />
       {behind}
     </section>
   );
@@ -272,6 +286,7 @@ interface EmptyPlaceProps<T> {
 
 /** Nothing here: a dotted ring on the line, and what puts something there. */
 function EmptyPlace<T extends string>({ name, pedal, kinds, onChoose }: EmptyPlaceProps<T>) {
+  const disabled = use(BoardIsFixed);
   const real = kinds.filter(({ value }) => value !== 'none');
   const thing = name.toLowerCase();
   return (
@@ -279,7 +294,7 @@ function EmptyPlace<T extends string>({ name, pedal, kinds, onChoose }: EmptyPla
       <svg className="board-empty-ring" width={42} height={42} viewBox="-21 -21 42 42" aria-hidden>
         <circle r={19} pathLength={22} />
       </svg>
-      <MenuButton icon="plus" label={`Add ${thing}`} columns={columnsFor(real)} items={asItems(real, onChoose)}>
+      <MenuButton icon="plus" label={`Add ${thing}`} columns={columnsFor(real)} items={asItems(real, onChoose)} disabled={disabled}>
         <small aria-hidden>{name}</small>
         Add {thing}
       </MenuButton>
@@ -335,7 +350,7 @@ function Instrument({ sound, usual, turn, disabled, tone, sustain, children }: I
   const name = current?.name ?? 'Your guitar';
   return (
     <section className="board-unit" data-unit="instrument" data-name="Instrument" aria-label="Instrument">
-      <MenuButton className="board-unit-kind" label="Choose another instrument" columns={columnsFor(items)} items={items}>
+      <MenuButton className="board-unit-kind" label="Choose another instrument" columns={columnsFor(items)} items={items} disabled={disabled}>
         <small>
           {isStandIn ? 'Stand-in for' : 'Instrument'}
           {below && !isStandIn && <span className="board-unit-more">, with {below.name.toLowerCase()}</span>}
@@ -440,11 +455,21 @@ function useNews(isOff: boolean): boolean {
   return isNews;
 }
 
+/** Whether a digit presses a footswitch. Not beside the letters that play notes, where a finger slips. */
+const haveDigits = (single: 'on' | 'off', letters: boolean): boolean => single === 'on' && !letters;
+
+/** Whether the footswitches show their digits. */
+function useHasKeys(): boolean {
+  const isPhone = useIsPhone();
+  return haveDigits(singleKeys.use(), typing.use()) && !isPhone;
+}
+
 /** 1 to 6 press the footswitches while the board is open. Elsewhere 1 to 3 choose the view; see `shortcuts.ts`. */
 function useSwitchKeys(press: (pedal: Pedal) => void): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || singleKeys.get() === 'off' || isField(event.target) || sheet.get()) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || isField(event.target) || sheet.get()) return;
+      if (!haveDigits(singleKeys.get(), typing.get())) return;
       const pedal = PEDALS[Number(event.key) - 1];
       if (!pedal) return;
       // The frame listens later, on the way back up, and leaves alone what has been dealt with.
