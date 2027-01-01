@@ -8,10 +8,10 @@ export const createMode = createSavedStore('roadie.create-mode', ['simple', 'adv
 export const description = createStore('');
 
 /**
- * What the open song was written from, for another take. `song` is its id, because it may be another one by now. It is
- * null while a take follows, which is open a moment before its id is known here.
+ * What the open song was written from, for another take, and the wish behind it. `song` is its id, because it may be
+ * another one by now. It is null while a take follows, which is open a moment before its id is known here.
  */
-export const lastMade = createStore<{ song: string | null; brief: Brief } | null>(null);
+export const lastMade = createStore<{ song: string | null; brief: Brief; asked: Brief } | null>(null);
 
 /** What an empty field shows, and makes. */
 export const EXAMPLE = 'Lo-fi for a rainy night with electric piano and trumpet';
@@ -35,6 +35,15 @@ export const ideasFrom = createStore(0);
 export function nextTake(brief: Brief): Brief {
   const [, name = brief.name, take = '1'] = /^(.*), take (\d+)$/.exec(brief.name) ?? [];
   return { ...brief, seed: brief.seed + 1, name: `${name}, take ${Number(take) + 1}` };
+}
+
+/**
+ * What Create writes from a wish. Whoever sends the same one once more wants to hear something else, as it would be
+ * the same song, note for note. Another tempo or sound leaves the notes as they are.
+ */
+export function takeOf(wish: Brief): Brief {
+  const made = lastMade.get();
+  return made && JSON.stringify(made.asked) === JSON.stringify(wish) ? nextTake(made.brief) : wish;
 }
 
 /** Opening another song forgets the undo steps of this one. That is worth a question only if there are any. */

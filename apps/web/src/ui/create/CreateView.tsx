@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Brief } from '../../core/compose';
 import { useStudio, useView } from '../../core/react';
 import type { SavedSong } from '../../core/studio';
-import { Chooser, Icon, isKeyboardUser } from '../controls';
+import { Chooser, Icon } from '../controls';
 import { useStatus } from '../frame/useStatus';
 import { AdvancedForm } from './AdvancedForm';
 import { chosen, isAny, tell, wishOf, type Choices } from './choices';
@@ -11,7 +11,7 @@ import './create.css';
 import { CreateNote } from './CreateNote';
 import { Ideas, SimpleForm } from './SimpleForm';
 import { Deeds, SongList } from './SongList';
-import { createMode, description, EXAMPLE, lastMade, losesWork, nextTake, trackToPlay } from './state';
+import { createMode, description, EXAMPLE, lastMade, losesWork, nextTake, takeOf, trackToPlay } from './state';
 
 const MODES = [
   { value: 'simple', label: 'Simple' },
@@ -63,9 +63,8 @@ export function CreateView() {
   const isAsked = question?.at === 'form';
   // What can be done with the song stays while a take follows it, and the keyboard on it.
   const isFollowed = made !== null && made.song === null;
-  const wish = made && (isFollowed || made.song === open) ? made.brief : null;
+  const source = made && (isFollowed || made.song === open) ? made : null;
 
-  const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const finish = useRef<HTMLDivElement>(null);
   const create = useRef<HTMLButtonElement>(null);
@@ -73,10 +72,6 @@ export function CreateView() {
   const tapped = useRef<HTMLElement | null>(null);
   const isBusy = useRef(false);
 
-  // Whoever comes with the keyboard goes on in the form. A finger would only get the keys of the phone in the way.
-  useEffect(() => {
-    if (isKeyboardUser() && document.activeElement === document.body) form.current?.querySelector<HTMLElement>('textarea, input')?.focus();
-  }, []);
   useEffect(() => {
     if (question || !tapped.current) return;
     // The deeds under the button make way for the question.
@@ -118,7 +113,7 @@ export function CreateView() {
     setAsked({ at, yes, open: studio.currentSong, go: () => run(at, go) });
   };
 
-  const make = async (at: Place, brief: Brief) => {
+  const make = async (at: Place, brief: Brief, asked: Brief) => {
     const before = lastMade.get();
     if (before?.song === studio.currentSong) lastMade.set({ ...before, song: null });
     if (!(await studio.create(brief))) {
@@ -127,7 +122,7 @@ export function CreateView() {
     }
     const { project } = studio.view;
     const { name, tempo, tracks } = project;
-    lastMade.set({ song: studio.currentSong, brief: { ...brief, name } });
+    lastMade.set({ song: studio.currentSong, brief: { ...brief, name }, asked });
     say(at, `${name} is ready: ${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'} at ${tempo} bpm.`);
     const track = trackToPlay(project);
     if (track !== undefined) studio.dispatch({ type: 'armTrack', track });
@@ -140,14 +135,15 @@ export function CreateView() {
     const isExample = mode === 'simple' && words.trim() === '' && !isAny(choices);
     const told = tell(studio, isExample ? EXAMPLE : words);
     if (!told) return;
+    const wanted = wishOf(told, choices);
     ask('form', 'Create anyway', from, () => {
       if (isExample) description.set(EXAMPLE);
-      return make('form', wishOf(told, choices));
+      return make('form', takeOf(wanted), wanted);
     });
   };
   /** Other notes from the same wish, if the open song was written here. */
   const another = (at: Place) =>
-    wish ? (from: HTMLElement) => ask(at, 'Create anyway', from, () => make(at, nextTake(wish))) : undefined;
+    source ? (from: HTMLElement) => ask(at, 'Create anyway', from, () => make(at, nextTake(source.brief), source.asked)) : undefined;
   const openSaved = (song: SavedSong, from: HTMLElement) =>
     ask(song.id, 'Open anyway', from, async () => {
       if (!(await studio.openSaved(song.id))) return false;
@@ -171,7 +167,6 @@ export function CreateView() {
     <div className="create" data-form={mode}>
       <section className="create-main scrolls" aria-labelledby="create-title">
         <form
-          ref={form}
           onSubmit={(event) => {
             event.preventDefault();
             submit(create.current);
@@ -205,7 +200,7 @@ export function CreateView() {
               {line}
             </p>
             {mode === 'simple' && !isAsked && !line && <CreateNote />}
-            {wish && !isAsked && (mode === 'simple' || line || isFollowed) && <Deeds isOff={isTaking} onAnother={another('form')} />}
+            {source && !isAsked && (mode === 'simple' || line || isFollowed) && <Deeds isOff={isTaking} onAnother={another('form')} />}
           </div>
           {mode === 'simple' && <Ideas field={field} />}
         </form>

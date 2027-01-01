@@ -50,7 +50,8 @@ describe.skipIf(!browserPath)('Create', () => {
     if (await page.has('.second-row [data-value=create]')) await page.tap('.second-row [data-value=create]');
     else {
       await page.tap('.mobile-more-button');
-      await page.evaluate(`[...document.querySelectorAll('.mobile-more .row')].find((row) => row.querySelector('b')?.textContent.trim() === 'Create').click()`);
+      await page.until('document.querySelector(".mobile-views")');
+      await page.evaluate(`[...document.querySelectorAll('.mobile-views button')].find((one) => one.textContent.trim() === 'Create').click()`);
     }
     await page.until('document.querySelector(".create-words")');
     await page.rest();
@@ -215,9 +216,10 @@ describe.skipIf(!browserPath)('Create', () => {
     await page.key('Enter');
     await readTheQuestion();
     await page.press('Create anyway');
+    await page.until('studio.view.project.name === "House, take 2"');
     await isPlaying();
     expect(await page.evaluate('document.activeElement.className')).toContain('create-go');
-    expect(await page.text('.create-news')).toContain('House is ready');
+    expect(await page.text('.create-news')).toContain('House, take 2 is ready');
     await describeAs('House, soft');
     expect(await page.text('.create-news'), 'with other words').toBe('');
     await describeAs('House');
@@ -267,6 +269,20 @@ describe.skipIf(!browserPath)('Create', () => {
       expect(await isOffered('Create anyway')).toBe(true);
       expect(await page.evaluate('studio.view.project.tempo')).toBe(77);
     }, 60_000);
+
+  it('makes other notes of the same words when Create is tapped once more', async () => {
+    await arrive();
+    const notes = () => page.evaluate<string>('JSON.stringify(studio.view.project.tracks.map(({ regions }) => regions.map(({ notes }) => notes)))');
+    await make('House');
+    await stop();
+    const first = await notes();
+    await page.tap('.create-go');
+    await says('House, take 2 is ready');
+    expect(await notes()).not.toBe(first);
+    await stop();
+    await page.tap('.create-go');
+    await says('House, take 3 is ready');
+  }, 40_000);
 
   it.each([['a computer', DESKTOP], ['a phone', PHONE], ['a narrow phone', NARROW]] as [string, Size][])('gives the words back that an idea took the place of, on %s', async (_, size) => {
     await arrive(size);
@@ -522,6 +538,7 @@ describe.skipIf(!browserPath)('Create', () => {
     await tab();
     await page.evaluate('document.querySelector(".second-row [data-value=play]").focus()');
     await press('ArrowLeft', 'ArrowLeft', 37);
+    await page.key('Enter');
     await page.until('document.querySelector(".create-words")');
     await page.rest();
     expect(await page.evaluate('Boolean(document.activeElement.closest(".create, .create-nav"))')).toBe(true);
@@ -610,6 +627,7 @@ describe.skipIf(!browserPath)('Create', () => {
     await page.until('document.querySelector(".create-others button")');
     await page.press('Manage');
     await page.until('document.querySelector(".saved-songs [aria-label=\'Delete House\']")');
+    await page.evaluate('document.querySelector(".saved-songs [aria-label=\'Delete House\']").scrollIntoView({ block: "center" })');
     await page.tap('.saved-songs [aria-label="Delete House"]');
     await page.tap('.saved-songs .confirm .button.answer');
     await page.until('!document.querySelector(".saved-songs").innerText.includes("House")');

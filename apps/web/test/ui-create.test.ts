@@ -5,7 +5,7 @@ import { Studio } from '../src/core/studio';
 import {
   bringBack, bringChoicesBack, chosen, choose, choosePlayer, chooseSound, dropChoices, earlier, inWords, takeIdea, tell, wishOf,
 } from '../src/ui/create/choices';
-import { COVERS, coverOf, description, EXAMPLE, IDEAS, losesWork, nextTake, trackToPlay } from '../src/ui/create/state';
+import { COVERS, coverOf, description, EXAMPLE, IDEAS, lastMade, losesWork, nextTake, takeOf, trackToPlay } from '../src/ui/create/state';
 import { FakeContext, fakeBrowser, FakeMidi, settle } from './support/browser';
 
 let studio: Studio | undefined;
@@ -22,6 +22,7 @@ afterEach(async () => {
   description.set('');
   dropChoices();
   earlier.set(null);
+  lastMade.set(null);
 });
 const wish = (words: string): Brief => studio!.understand(words)!.brief;
 
@@ -78,6 +79,19 @@ describe('a song that was asked for', () => {
     const notes = JSON.stringify(studio.view.project.tracks.map(({ regions }) => regions.map((r) => r.notes)));
     await studio.create(second);
     expect(JSON.stringify(studio.view.project.tracks.map(({ regions }) => regions.map((r) => r.notes)))).not.toBe(notes);
+  });
+
+  test('is another take as well when the same wish is sent once more, and keeps its notes when the wish has changed', async () => {
+    await open();
+    const house = wish('house');
+    expect(takeOf(house)).toEqual(house);
+    lastMade.set({ song: 'a', asked: house, brief: house });
+    expect(takeOf(wish('house'))).toEqual(nextTake(house));
+    // Whatever song is open by now.
+    lastMade.set({ song: null, asked: house, brief: nextTake(house) });
+    expect(takeOf(wish('house')).name).toBe('House, take 3');
+    for (const words of ['house at 130 bpm', 'house without bass', 'deep house']) expect(takeOf(wish(words)), words).toEqual(wish(words));
+    expect(takeOf({ ...house, tempo: 131 }).seed).toBe(house.seed);
   });
 });
 
