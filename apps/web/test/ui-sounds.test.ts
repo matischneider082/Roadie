@@ -345,12 +345,13 @@ describe('recordings on their way', () => {
     expect(loadingShare(recorded('grand'), half)).toBe(0.5);
     expect(loadingShare(recorded('grand', 'strings'), half)).toBe(0.75);
   });
-  it('are said to be absent once it is known, and whether asking again is of any use', () => {
+  it('are said to be absent once it is known, and why, first of all one that can be asked for again', () => {
     const both = recorded('grand', 'strings');
     expect(absentIn(both, new Map())).toBeNull();
     expect(absentIn(both, states({ grand: { state: 'loading', share: 0.5 }, strings: { state: 'ready' } }))).toBeNull();
-    expect(absentIn(both, states({ grand: { state: 'ready' }, strings: { state: 'missing' } }))).toEqual({ id: 'strings', isFinal: false });
-    expect(absentIn(both, states({ grand: { state: 'failed', reason: 'x', isFinal: true } }))).toEqual({ id: 'grand', isFinal: true });
+    expect(absentIn(both, states({ grand: { state: 'ready' }, strings: { state: 'missing' } }))).toEqual({ id: 'strings', why: 'none' });
+    expect(absentIn(both, states({ grand: { state: 'failed', reason: 'x', isFinal: true } }))).toEqual({ id: 'grand', why: 'noRoom' });
+    expect(absentIn(both, states({ grand: { state: 'missing' }, strings: { state: 'failed', reason: 'x' } }))).toEqual({ id: 'strings', why: 'brokeOff' });
   });
   it('are no news when they are there, missing, or not wanted', () => {
     expect(loadingShare(keys, new Map())).toBeNull();

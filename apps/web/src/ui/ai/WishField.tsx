@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 
 import { Button } from '../controls';
 import { askFocus } from '../frame/state';
 import type { Store } from '../store';
+import { isTypingElsewhere } from './focus';
 
 /** From here on it says how many letters are left. */
 const NEARLY = 40;
@@ -45,6 +46,7 @@ export function WishField({ draft, most, label, placeholder, verb, isTall, isWai
   useEffect(() => {
     if (!wanted) return;
     askFocus.set(false);
+    if (isTypingElsewhere()) return;
     const { current } = field;
     current!.focus();
     current!.setSelectionRange(current!.value.length, current!.value.length);

@@ -5,6 +5,7 @@ import { PREVIEW_TOUCH } from '../../core/session';
 import { lengthOf, useCanvas, useReducedMotion } from '../controls';
 import { typing } from '../frame/state';
 import { createStore } from '../store';
+import type { Due } from './drawNeck';
 import { neckTips } from './gestures';
 import { NeckPainter } from './neckPainter';
 import { fretX, stringY, type NeckPlace, type NeckShape } from './neckShape';
@@ -33,6 +34,8 @@ interface NeckProps {
   hasTips?: boolean;
   /** Whether there is nothing that would sound. Then a finger does not make the strings swing either. */
   isSilent?: boolean;
+  /** What a song asks for next, at every refresh of the screen. */
+  due?: () => readonly Due[];
   /** `aim` says where a finger was meant to come down. */
   lesson?: Marked & { aim: (x: number, y: number) => readonly [x: number, y: number] };
 }
@@ -50,7 +53,7 @@ export function soundOf(studio: ReturnType<typeof useStudio>, isLesson: boolean)
 }
 
 /** A playable fretboard that shows what the guitar and the fingers do. */
-export function Neck({ from = 1, onPlaced, hasTips = false, isSilent = false, lesson }: NeckProps) {
+export function Neck({ from = 1, onPlaced, hasTips = false, isSilent = false, due, lesson }: NeckProps) {
   const studio = useStudio();
   const isCalm = useReducedMotion();
   const input = useView((view) => view.input);
@@ -114,7 +117,7 @@ export function Neck({ from = 1, onPlaced, hasTips = false, isSilent = false, le
   useFrame((status, _, now) => {
     if (!ref.current) return;
     const { tuning, transpose } = setup.current;
-    const more = { typed, marked: mark.isOn ? marked : null, tip: hasTips && !isSilent ? neckTips.now() : undefined, hasAllNumbers: isLesson };
+    const more = { typed, marked: mark.isOn ? marked : null, tip: hasTips && !isSilent ? neckTips.now() : undefined, hasAllNumbers: isLesson, due: due?.() };
     const playing = { tuning, transpose, fingers: touch.voices, placeOf: placeOfSounding };
     painter.frame(ref.current.getContext('2d')!, status, playing, now, isCalm, more);
   });

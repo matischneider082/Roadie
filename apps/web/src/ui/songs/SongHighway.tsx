@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { keyName } from '../../core/music';
 import { useStudio, useView } from '../../core/react';
 import type { PracticeChart, SongPractice } from '../../core/songPractice';
@@ -6,6 +6,7 @@ import type { Studio } from '../../core/studio';
 import { useCanvas, useReducedMotion } from '../controls';
 import { HAND, palette, stringColor } from '../controls/palette';
 import { surface } from '../frame/state';
+import type { Due } from '../play/drawNeck';
 
 interface Place {
   string: number;
@@ -31,24 +32,57 @@ const LOWEST_LANE = 24;
 /** Nothing is written smaller. */
 const LEAST_TEXT = 15;
 const FLASH_MS = 250;
+/** So many steps from the first sight of a note to its time are enough for the eye. */
+const STEPS = 24;
 /** Where on the neck one looks for a note: first where a hand usually is, then from the nut up. */
 const HANDS = [5, 0, 2, 9, 12];
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-export function SongHighway({ chart, practice, beats, frets }: {
+interface Run {
   chart: PracticeChart;
   practice: SongPractice;
   beats: number;
   /** As many as can be reached. */
   frets: number;
-}) {
+}
+
+function useNotes({ chart, frets }: Pick<Run, 'chart' | 'frets'>): Note[] {
   const studio = useStudio();
+  const transpose = useView((view) => view.input.transpose);
+  const isBare = surface.use() === 'keys' || chart.level === 0;
+  return useMemo(() => layOut(chart, isBare ? null : { studio, frets, transpose }), [chart, isBare, studio, frets, transpose]);
+}
+
+/** For the instrument: the notes of the next beat that are still to be played, and always the ones that come next. */
+export function useDue({ chart, practice, beats, frets }: Run): () => Due[] {
+  const notes = useNotes({ chart, frets });
+  const calm = useReducedMotion();
+  return useCallback(() => {
+    const beat = chart.bar / Math.max(1, beats);
+    const elapsed = practice.time();
+    const time = calm ? Math.floor(elapsed / beat) * beat : elapsed;
+    const due: Due[] = [];
+    let last = Infinity;
+    // A second later each of them has been judged.
+    for (let i = firstAt(notes, elapsed - 1); i < notes.length; i++) {
+      const { id, time: at, key, string, label } = notes[i]!;
+      if (at > time + beat && at > last) break;
+      // As in the lanes: while it counts in, only what is still to come.
+      if (key === undefined || practice.struck.has(id) || practice.isOver(at) || (elapsed < practice.setsIn && at < practice.setsIn)) continue;
+      last = at;
+      due.push({ key, string, fret: string ? Number(label) : 0, near: Math.round(clamp(1 - (at - time) / beat, 0, 1) * STEPS) / STEPS });
+    }
+    return due;
+  }, [beats, calm, chart, notes, practice]);
+}
+
+export function SongHighway({ chart, practice, beats, frets }: Run) {
   const { tuning, transpose } = useView((view) => view.input);
   const rhythm = chart.level === 0;
   const useKeys = surface.use() === 'keys';
   const calm = useReducedMotion();
-  const notes = useMemo(() => layOut(chart, rhythm || useKeys ? null : { studio, frets, transpose }), [chart, rhythm, useKeys, studio, frets, transpose]);
+  const notes = useNotes({ chart, frets });
   const range = useMemo(() => pitchRange(notes), [notes]);
   /** When each hit was first drawn. */
   const seen = useRef(new Map<string, number>());

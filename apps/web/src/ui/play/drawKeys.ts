@@ -1,6 +1,7 @@
 import { keyName } from '../../core/music';
 import { fromPalette, HAND, mix, palette } from '../controls';
 import { drawOctaveLetters, drawTip } from './drawLetters';
+import type { Due } from './drawNeck';
 import type { PianoKey } from './keyShape';
 import type { TypedLetters } from './typedKeys';
 
@@ -18,17 +19,20 @@ export interface KeysPicture {
   marked: number | null;
   /** Said over the keys while nobody touches them. */
   tip?: string;
+  /** What a song asks for next. */
+  due?: readonly Due[];
 }
 
 const shade = fromPalette(() => ({ white: mix(palette.ground, palette.ivory, 0.13), black: palette.low }));
 
 /** Cut into the enamel like everything else: the white keys a shade lighter, the black ones a shade darker. */
-export function drawKeys(g: CanvasRenderingContext2D, { keys, width, height, lit, touched, letters, marked, tip }: KeysPicture): void {
+export function drawKeys(g: CanvasRenderingContext2D, { keys, width, height, lit, touched, letters, marked, tip, due }: KeysPicture): void {
   g.clearRect(0, 0, width, height);
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
   for (const k of keys) {
     const light = lit.get(k.key);
+    const next = light ? undefined : due?.find(({ key }) => key === k.key);
     g.fillStyle = light ?? (k.black ? shade.black : shade.white);
     g.beginPath();
     g.roundRect(k.x + (k.black ? 0 : 1), k.y, k.width - (k.black ? 0 : 2), k.height, [0, 0, 3, 3]);
@@ -37,6 +41,14 @@ export function drawKeys(g: CanvasRenderingContext2D, { keys, width, height, lit
       g.strokeStyle = palette.hair;
       g.lineWidth = 1;
       g.stroke();
+    }
+    if (next) {
+      // It fills from the front edge, where a finger comes down.
+      const high = (k.height - 4) * next.near;
+      g.fillStyle = g.strokeStyle = palette.choice;
+      g.fillRect(k.x + 2, k.y + k.height - 2 - high, k.width - 4, high);
+      g.lineWidth = 2;
+      g.strokeRect(k.x + 2, k.y + 1, k.width - 4, k.height - 3);
     }
     if (k.key === marked) {
       g.strokeStyle = palette.ivory;
@@ -51,9 +63,9 @@ export function drawKeys(g: CanvasRenderingContext2D, { keys, width, height, lit
     }
     // Every C says where on the keyboard it is, and what sounds says its name, as on the neck.
     const isC = !k.black && k.key % 12 === 0;
-    if (!isC && !light) continue;
-    g.fillStyle = light ? palette.low : palette.quiet;
-    g.font = `${light ? 600 : 500} 17px ${HAND}`;
+    if (!isC && !light && !next) continue;
+    g.fillStyle = light || (next && next.near > 0.3) ? palette.low : next ? palette.ivory : palette.quiet;
+    g.font = `${light || next ? 600 : 500} 17px ${HAND}`;
     g.fillText(isC ? keyName(k.key) : keyName(k.key).replace(/-?\d+$/, ''), k.x + k.width / 2, k.y + k.height - 14);
   }
   const above = (keys[0]?.y ?? 0) - 7;

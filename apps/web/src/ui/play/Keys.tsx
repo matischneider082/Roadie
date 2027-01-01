@@ -5,6 +5,7 @@ import { heldKeys } from '../../core/status';
 import { palette, stringColor, useCanvas } from '../controls';
 import { keysOctave } from '../frame/state';
 import { drawKeys } from './drawKeys';
+import type { Due } from './drawNeck';
 import { keysTips } from './gestures';
 import { KeysTouch, pianoKeys, type PianoKey } from './keyShape';
 import { BAND, soundOf, type Marked } from './Neck';
@@ -19,11 +20,12 @@ interface KeysProps {
   onPlaced?: (keys: readonly PianoKey[]) => void;
   hasTips?: boolean;
   isSilent?: boolean;
+  due?: () => readonly Due[];
   lesson?: Marked;
 }
 
 /** A piano keyboard. Touching nearer to the front edge plays louder. */
-export function Keys({ onPlaced, hasTips = false, isSilent = false, lesson }: KeysProps) {
+export function Keys({ onPlaced, hasTips = false, isSilent = false, due, lesson }: KeysProps) {
   const studio = useStudio();
   const octave = keysOctave.use();
   const isLesson = !!lesson;
@@ -61,8 +63,8 @@ export function Keys({ onPlaced, hasTips = false, isSilent = false, lesson }: Ke
     status.strings.forEach((live, i) => live.on && lit.set(live.key, stringColor(i + 1)));
     const touched = new Set(touch.held.values());
     for (const key of touched) lit.set(key, palette.ivory);
-    const more = { letters, marked: mark.isOn ? marked : null, tip: hasTips && !isSilent ? keysTips.now() : undefined };
-    const picture = [[...lit].join(), [...touched].join(), letters && [...letters.byKey].join(), more.marked, more.tip].join('/');
+    const more = { letters, marked: mark.isOn ? marked : null, tip: hasTips && !isSilent ? keysTips.now() : undefined, due: due?.() };
+    const picture = [[...lit].join(), [...touched].join(), letters && [...letters.byKey].join(), more.marked, more.tip, JSON.stringify(more.due)].join('/');
     if (picture === drawn.current) return;
     drawn.current = picture;
     drawKeys(ref.current.getContext('2d')!, { keys: keys.current, ...size.current, lit, touched, ...more });

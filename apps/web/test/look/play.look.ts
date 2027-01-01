@@ -42,6 +42,24 @@ describe.skipIf(!browserPath)('Play', () => {
     await page.rest();
   };
   const pedal = (part: 'sounds' | 'play' | 'sliders') => put('mobile/state', 'phonePart', part);
+  /** As if the connection broke off whenever a recording is fetched. This copy of Roadie has none, which is another matter. */
+  const playCutOff = async (size: [number, number]) => {
+    page = await look.home({ size });
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `{
+      const Real = Worker;
+      window.Worker = class extends Real {
+        set onmessage(hear) {
+          super.onmessage = ({ data }) => hear({ data: data.type === 'missing' ? { id: data.id, type: 'failed', reason: 'The connection broke off.' } : data });
+        }
+      };
+    }` });
+    await page.send('Page.reload');
+    await page.until('window.studio && document.querySelector(".start-button")');
+    await page.tap('.start-button');
+    await page.until('!document.querySelector(".start-screen")');
+    await page.evaluate("import('/src/ui/selection.ts').then((it) => it.setSelection({ view: 'play' }))");
+    await pedal('sounds');
+  };
   /** With the Roadie panel open. It is fetched first, and has the focus when it comes, so nothing is pressed before that. */
   const besideRoadie = async (beside: string) => {
     if (!beside) return;
@@ -92,7 +110,7 @@ describe.skipIf(!browserPath)('Play', () => {
       letters.selectNodeContents(bar.querySelector('.chord b'));
       const name = letters.getBoundingClientRect();
       const line = bar.getBoundingClientRect();
-      const things = [...bar.querySelectorAll('button, output'), ...document.querySelectorAll('.pocket-midi, .pocket-sound button')].filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+      const things = [...bar.querySelectorAll('button, output'), ...document.querySelectorAll('.pocket-sound button')].filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
       return [
         ...(name.width > 0 && name.left >= line.left && name.right <= line.right ? [] : ['the edge']),
         ...things.filter((one) => {
@@ -195,7 +213,7 @@ describe.skipIf(!browserPath)('Play', () => {
         await page.evaluate(`[...document.querySelectorAll('.sound-picker button')].find((one) => one.innerText.trim() === '${words}').click()`);
       }
     };
-    await page.until(`document.querySelector('.sound-title .sound-state')?.innerText.includes('stand-in')`, 8000);
+    await page.until(`document.querySelector('.sound-title .sound-blurb b')`, 8000);
     await shared('a sound without its recording');
     // The names of the units reach up out of the board, further with some sounds than with others.
     const show = (what: 'sounds' | 'board') => put('board/pedals', 'playShows', what);
@@ -349,28 +367,94 @@ describe.skipIf(!browserPath)('Play', () => {
       await page.rest();
     };
 
-    it.each(EVERYWHERE)('says at %i × %i%s that a recording is not here, and asks for it again', async (width, height, beside) => {
+    it.each(EVERYWHERE)('says at %i × %i%s that a stand-in is heard for a recording that Roadie does not have, and what the sound is for', async (width, height, beside) => {
       await play([width, height]);
       await besideRoadie(beside);
-      await page.until(`document.querySelector('${LINE}')?.innerText.includes('stand-in')`, 8000);
+      await page.until(`document.querySelector('${LINE} .sound-blurb b')`, 8000);
+      // Nothing can be done about it, so nothing is to be pressed and the sound is described as ever.
+      const words = /^(You hear a stand-in|Stand-in)\. /;
+      expect(await page.text(LINE)).toMatch(words);
+      expect((await page.text(LINE))!.replace(words, '')).toBe(await page.evaluate<string>(`${NOW}.blurb`));
+      expect(await page.has(`${LINE} .button`)).toBe(false);
+      expect(await isWhole(LINE)).toBe(true);
+      // The narrowest phone has the first three lines of it.
+      expect((await crowded('.sound-title')).filter((one) => width > 320 || !one.endsWith(' is cut'))).toEqual([]);
+    }, 60_000);
+
+    it.each(EVERYWHERE)('says at %i × %i%s that a recording did not arrive, and asks for it again', async (width, height, beside) => {
+      await playCutOff([width, height]);
+      await besideRoadie(beside);
+      await page.until(`document.querySelector('${LINE} .button')`, 8000);
       expect(await page.text(LINE)).toContain('You hear a stand-in.');
       expect(await isWhole(`${LINE} .button`)).toBe(true);
       expect(await crowded('.sound-title')).toEqual([]);
       await page.evaluate(`void (window.states = [], studio.subscribe(() => states.push([...studio.instruments.values()].map(({ state }) => state).join())))`);
       await page.tap(`${LINE} .button`);
       await page.until('states.some((one) => one.includes("loading"))', 4000);
-      await page.until(`document.querySelector('${LINE}')?.innerText.includes('stand-in')`, 8000);
+      await page.until(`document.querySelector('${LINE} .button')`, 8000);
     }, 60_000);
 
-    it('names the recording, and marks the sounds without one in the list without making their rows higher', async () => {
-      await play(LARGE);
+    it.each([['does not have', play, 'Roadie does not have the % recording here.'], ['could not fetch', playCutOff, 'The % recording did not arrive. You hear a stand-in.']] as const)(
+      'names the recording that Roadie %s, and marks its sounds in the list without making their rows higher', async (_, begin, words) => {
+      await begin(LARGE);
       await page.until(`document.querySelector('${LINE}')?.innerText.includes('stand-in')`, 8000);
       const name = await page.evaluate<string>(`studio.catalog.instruments.find(({ id }) => id === ${NOW}.layers.map(({ voice }) => voice.instrument).find(Boolean)).name`);
-      expect(await page.text(LINE)).toContain(`The ${name} recording is not here. You hear a stand-in.`);
+      expect(await page.evaluate(`(({ title, innerText }) => title + innerText)(document.querySelector('${LINE}'))`)).toContain(words.replace('%', name));
       expect(await page.text('.sound-tile[aria-pressed="true"] small')).toBe('Stand-in');
       const heights = await page.evaluate<number[]>(`[...new Set([...document.querySelectorAll('.sound-tile')].map((one) => one.offsetHeight))]`);
       // As high as a name in two lines, and no higher.
       expect(Math.max(...heights)).toBeLessThanOrEqual(52);
+    }, 60_000);
+
+    it.each<[number, number]>([[1440, 900], [1440, 789], [1366, 768], [1280, 720], [1180, 820]])('keeps two lines of words at %i × %i clear of the name above them and of the pedalboard', async (...size) => {
+      await play(size);
+      await page.until(`document.querySelector('${LINE} .sound-blurb b')`, 8000);
+      await put('board/pedals', 'playShows', 'board');
+      const [lines, above, below] = await page.evaluate<number[]>(`(() => {
+        const words = document.createRange();
+        words.selectNodeContents(document.querySelector('${LINE} > span'));
+        const { top, bottom } = words.getBoundingClientRect();
+        const [name, board] = ['.patch-display h1', '.board'].map((one) => document.querySelector(one).getBoundingClientRect());
+        return [new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size, top - name.bottom, board.top - bottom];
+      })()`);
+      expect(lines).toBe(2);
+      expect([above, below].map((gap) => gap! >= 4)).toEqual([true, true]);
+    }, 60_000);
+
+    it.each<[number, number]>([[1366, 640], [1280, 593], [1536, 695]])('stands beside the arrows over the pedalboard at %i × %i, which needs the height, and the arrows stay where they are', async (...size) => {
+      await play(size);
+      await page.until(`document.querySelector('${LINE} .sound-blurb b')`, 8000);
+      const place = (selector: string) => page.evaluate<Record<'left' | 'top' | 'right' | 'bottom', number>>(
+        `(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(document.querySelector('${selector}').getBoundingClientRect())`);
+      const arrows = await place('.sound-steps');
+      await put('board/pedals', 'playShows', 'board');
+      expect(await place('.sound-steps')).toEqual(arrows);
+      const [name, board, words, track] = [await place('.patch-display h1'), await place('.board'), await place(LINE), await place('.track-menu')];
+      expect(board.top - name.bottom).toBeLessThanOrEqual(16);
+      expect([words.left > arrows.right, track.left >= words.right]).toEqual([true, true]);
+      expect(await crowded('.sound-title')).toEqual([]);
+      await page.evaluate(`void studio.dispatch({ type: 'renameTrack', track: studio.view.armed, name: 'The second guitar on the left' })`);
+      await plain();
+      await turn();
+      expect([await isWhole(`${LINE} .button:first-of-type`), await isWhole(`${LINE} .button:last-of-type`)]).toEqual([true, true]);
+      expect(await crowded('.sound-title')).toEqual(['The second guitar on the left, 1 of 1 is cut']);
+      const middles = await page.evaluate<number[]>(`[...document.querySelectorAll('.patch-display h1, ${LINE} > span, ${LINE} .button, .track-menu')]
+        .map((one) => (({ top, bottom }) => (top + bottom) / 2)(one.getBoundingClientRect()))`);
+      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(1);
+    }, 60_000);
+
+    it('says in the list of who recorded the instruments too which recordings are not here', async () => {
+      await play(LARGE);
+      const absent = `[...studio.instruments.values()].filter(({ state }) => state === 'missing')`;
+      await page.until(`${absent}.length > 0`, 8000);
+      await page.tap('.song-button');
+      await page.evaluate(`document.querySelector('.about-sounds button').click()`);
+      await page.rest();
+      const all = await page.evaluate<string[]>(`[...document.querySelectorAll('.credits dd')].map((one) => one.innerText)`);
+      const said = all.filter((one) => one.endsWith('This recording is not here now. You hear a stand-in.'));
+      // Only what a sound has asked for is known. The others were not looked for yet.
+      expect(said).toHaveLength(await page.evaluate<number>(`${absent}.length`));
+      expect(said.length).toBeLessThan(all.length);
     }, 60_000);
 
     it.each(EVERYWHERE)('says at %i × %i%s that a sound was changed, and how to keep it or go back', async (width, height, beside) => {
@@ -515,8 +599,11 @@ describe.skipIf(!browserPath)('Play', () => {
       expect(await page.text(LINE)).toBe('Mira’s track. You can look, not change.');
       expect(await crowded('.sound-title')).toEqual([]);
       const live = () => page.evaluate<string[]>(`[...document.querySelectorAll('.pinned button, .sound-steps button, .sound-tile, .macros [role=slider], .macros button')]
-        .filter((one) => !one.disabled && !one.closest('[inert]')).map((one) => one.ariaLabel || one.innerText)`);
+        .filter((one) => !one.disabled && one.ariaDisabled !== 'true').map((one) => one.ariaLabel || one.innerText)`);
       expect(await live()).toEqual([]);
+      // They can be read, by whoever cannot see them as well.
+      expect(await page.evaluate(`document.querySelectorAll('.macros [role=slider][aria-valuenow]').length`)).toBe(6);
+      expect(await page.has('.macros[inert]')).toBe(false);
       await page.evaluate(`void studio.dispatch({ type: 'armTrack', track: ${host.me.track} })`);
       await page.rest();
       expect((await live()).length).toBeGreaterThan(10);
@@ -786,7 +873,7 @@ describe.skipIf(!browserPath)('Play', () => {
 
     it.each([
       ['jamstik', 'Jamstik MIDI OUT is ready', true],
-      ['keyboard', 'Pretend keyboard', true],
+      ['keyboard', 'Pretend keyboard is ready', true],
       ['none', 'No MIDI controller yet. Plug one in, or tap below.', false],
       ['busy', 'MIDI is busy in another program. Close it there.', false],
     ])('has the same words for "%s" over the neck, the keys and a lesson, in one line', async (guitar, words, isThere) => {
@@ -841,11 +928,11 @@ describe.skipIf(!browserPath)('Play', () => {
     it('can be moved up by a guest on a phone, whose lamp and sound stand in the same line, and names their chords', async () => {
       page = await look.guest({ size: LARGE });
       await listen();
-      /** What of the line lies under the lamp or under the arrows of the sound. */
+      /** What in the line, which has the arrows of the sound in it too, lies over something else. */
       const covered = () => page.evaluate<string[]>(`(() => {
-        const boxes = (selector) => [...document.querySelectorAll(selector)].map((one) => [one.ariaLabel || one.innerText, one.getBoundingClientRect()]);
-        return boxes('.pocket .surface-bar button').flatMap(([name, p]) => boxes('.pocket-midi, .pocket-sound button').filter(([, q]) =>
-          p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1).map(([other]) => name + ' under ' + other));
+        const all = [...document.querySelectorAll('.pocket :is(.surface-bar, .pocket-sound) button')].map((one) => [one.ariaLabel || one.innerText, one.getBoundingClientRect()]);
+        return all.flatMap(([name, p], i) => all.slice(i + 1).filter(([, q]) =>
+          p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1).map(([other]) => name + ' over ' + other));
       })()`);
       for (const size of [PHONE, [360, 740], [320, 640], [568, 320]] as [number, number][]) {
         await put('frame/state', 'surface', 'neck');
@@ -952,6 +1039,34 @@ describe.skipIf(!browserPath)('Play', () => {
       })`);
       const [sounding = 53 + capo] = await played();
       expect([64, 59, 55, 50, 45, 40][string! - 1]! + fret! + capo).toBe(sounding);
+    }, 60_000);
+
+    it.each([[0], [3]])('shows what a letter plays on the strip below the other views too, where it sounds, with a capo at %i', async (capo) => {
+      await play(LARGE, '?guitar=keyboard');
+      await listen();
+      await page.evaluate(`void studio.dispatch({ type: 'setInput', config: { ...studio.view.input, transpose: ${capo} } })`);
+      await page.evaluate("import('/src/ui/frame/state.ts').then((it) => it.showView(studio, 'arrange'))");
+      await page.until(`document.querySelector('.neck-strip canvas')`, 15_000);
+      await page.evaluate(`void (() => {
+        window.discs = [];
+        const { arc } = CanvasRenderingContext2D.prototype;
+        CanvasRenderingContext2D.prototype.arc = function (x, y, radius, ...rest) {
+          if (this.canvas.matches('.neck-strip canvas') && radius > 3) discs.push([x, y]);
+          arc.call(this, x, y, radius, ...rest);
+        };
+      })()`);
+      await put('frame/state', 'typing', true);
+      await put('frame/state', 'keysOctave', 3);
+      await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'g', code: 'KeyG', windowsVirtualKeyCode: 71 });
+      await page.until('discs.length && played.length', 4000);
+      const shown = await page.evaluate<number>(`import('/src/ui/play/neckShape.ts').then(({ neckShape, fretAt, stringAt }) => {
+        const { width, height } = document.querySelector('.neck-strip canvas').getBoundingClientRect();
+        // As NeckStrip.tsx draws it.
+        const shape = neckShape(width, height, { nut: 8, band: 6, below: 6 });
+        const [x, y] = discs.at(-1);
+        return [64, 59, 55, 50, 45, 40][stringAt(shape, y) - 1] + fretAt(shape, x);
+      })`);
+      expect([shown + capo]).toEqual(await played());
     }, 60_000);
 
     it('is not offered for typing where there is nothing to type on, until a key is pressed', async () => {
@@ -1194,8 +1309,8 @@ describe.skipIf(!browserPath)('Play', () => {
     }, 60_000);
 
     it.each<[number, number, string[]]>([[1180, 720, ['.lesson-tones', '.lesson-links']], [1366, 640, []], [1280, 585, []]])('has the chord and its fingering over the neck at %i × %i, whatever is to be said about the sound', async (width, height, rest) => {
-      await play([width, height]);
-      await page.until(`document.querySelector('.sound-title .sound-state')?.innerText.includes('stand-in')`, 8000);
+      await playCutOff([width, height]);
+      await page.until(`document.querySelector('.sound-title .sound-state .button')`, 8000);
       await put('frame/state', 'surface', 'learn');
       const parts = ['.sound-title .sound-state', '.lesson h1', '.lesson-name > .button', '.lesson-shape', ...rest];
       const below = () => page.evaluate<string[]>(`${JSON.stringify(parts)}.filter((one) => !(document.querySelector(one)?.getBoundingClientRect().bottom <= document.querySelector('.surface').getBoundingClientRect().top))`);

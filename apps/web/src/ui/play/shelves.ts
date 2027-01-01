@@ -149,14 +149,21 @@ export function loadingShare(sound: Patch, states: ReadonlyMap<string, Instrumen
   return shares.reduce((sum, share) => sum + share, 0) / shares.length;
 }
 
+/** A recording that is not here: Roadie has none of it, the browser no room for it, or it broke off on the way. */
+export interface Absent {
+  id: string;
+  why: 'none' | 'noRoom' | 'brokeOff';
+}
+
 /**
- * The first recording that a sound has to do without: there is none of it here, or it broke off on the way. `isFinal`
- * when asking again would end the same way. Null while it is on its way, and as long as nobody has asked for it.
+ * The recording that a sound has to do without, and first of all one that can be asked for again. Null while it is on its
+ * way, and as long as nobody has asked for it.
  */
-export function absentIn(sound: Patch, states: ReadonlyMap<string, InstrumentState>): { id: string; isFinal: boolean } | null {
-  for (const id of recordingsIn(sound)) {
+export function absentIn(sound: Patch, states: ReadonlyMap<string, InstrumentState>): Absent | null {
+  const absent = recordingsIn(sound).flatMap((id): Absent[] => {
     const one = states.get(id);
-    if (one?.state === 'missing' || one?.state === 'failed') return { id, isFinal: 'isFinal' in one };
-  }
-  return null;
+    if (one?.state === 'missing') return [{ id, why: 'none' }];
+    return one?.state === 'failed' ? [{ id, why: 'isFinal' in one ? 'noRoom' : 'brokeOff' }] : [];
+  });
+  return absent.find(({ why }) => why === 'brokeOff') ?? absent[0] ?? null;
 }

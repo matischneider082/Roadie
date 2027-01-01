@@ -58,16 +58,19 @@ interface Site {
   gets: number;
   /** Hang up after this many bytes. */
   breakAt: number;
+  /** The server is there, and cannot answer. */
+  inTrouble: boolean;
 }
 
 function openSite(): Site {
   const site: Site = {
-    body: TINY, type: 'application/octet-stream', modified: 'Mon', online: true, gets: 0, breakAt: Infinity,
+    body: TINY, type: 'application/octet-stream', modified: 'Mon', online: true, gets: 0, breakAt: Infinity, inTrouble: false,
   };
   const kept = new Map<string, Response>();
   vi.stubGlobal('fetch', async (_url: string, { method = 'GET' }: RequestInit = {}) => {
     if (!site.online) throw new TypeError('offline');
     if (method === 'GET') site.gets++;
+    if (site.inTrouble) return new Response(null, { status: 503 });
     if (!site.body) return new Response('no', { status: 404 });
     const headers = {
       'content-type': site.type, 'content-length': String(site.body.length), 'last-modified': site.modified,
@@ -129,6 +132,9 @@ describe('fetching a pack', () => {
     site.online = false;
     await expect(get()).rejects.toThrow(/connection/);
     site.online = true;
+    site.inTrouble = true;
+    await expect(get()).rejects.toThrow(/did not answer/);
+    site.inTrouble = false;
     site.breakAt = 5000;
     await expect(get()).rejects.toThrow(/broke off/);
     await expect(receivePack(new Core(coreModule), '../secret', undefined, { from: FROM })).rejects.toThrow(MissingPack);

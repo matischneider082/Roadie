@@ -17,7 +17,7 @@ export function Macros({ track }: { track: Track }) {
   const usually = useUsual(track.patch)?.macros;
   const isFixed = useIsFixed(track.id);
   return (
-    <div className="macros" role="group" aria-label="Sound" inert={isFixed}>
+    <div className="macros" role="group" aria-label="Sound" data-fixed={isFixed || undefined}>
       {controls.map((i) => {
         const name = MACRO_NAMES[i]!;
         const off = switchedOff(track.patch, i);
@@ -30,6 +30,7 @@ export function Macros({ track }: { track: Track }) {
             usual={usually?.[i]}
             onChange={(value) => studio.dispatch({ type: 'setMacro', track: track.id, index: i, value })}
             onEnd={() => studio.dispatch({ type: 'endGesture' })}
+            disabled={isFixed}
             onSwitchOn={off ? () => studio.dispatch({ type: 'runRemote', command: off.command }) : undefined}
           />
         );

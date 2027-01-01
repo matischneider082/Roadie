@@ -13,7 +13,7 @@ import { BAND } from '../play/Neck';
 import { neckShape } from '../play/neckShape';
 import { Surface } from '../play/Surface';
 import { savedWhen } from './savedWhen';
-import { SongHighway } from './SongHighway';
+import { SongHighway, useDue } from './SongHighway';
 import { barsOf, barWords, GuideLink, lastBar, LEVELS, loopWords, messageOf, SongSetup, WAYS, type SetupOptions } from './SongSetup';
 import {
   applyCorrections, defaultCorrections, dropCorrections, dropped, loadCorrections, loadInput, loadSettings, readLocal,
@@ -525,6 +525,7 @@ function Performance({ song, artist, run, maxBar, way, practice, paused, busy, e
   const wasPaused = useRef(false);
   const { chart, frets, moved } = useFit(root, run, practice, way, song.parts[settings.part]?.name ?? 'This part');
   const bars = useMemo(() => inBars(chart, song.beats), [chart, song.beats]);
+  const due = useDue({ chart, practice, beats: song.beats, frets });
   // Read the practice clock so the position and count-in stay in step with the notes.
   const [now, setNow] = useState(() => practice.time());
   const [progress, setProgress] = useState(INITIAL);
@@ -611,7 +612,7 @@ function Performance({ song, artist, run, maxBar, way, practice, paused, busy, e
           // Some browsers press a button when Space comes up, whatever became of it going down.
           onKeyUp={(event) => { if (event.key === ' ') event.preventDefault(); }}>Tap a beat</Button>
       </div>}
-      <Surface hasLessons={false} focused />
+      <Surface hasLessons={false} focused due={due} />
       <p className="stage-said" aria-live="polite">{said}</p>
     </section>
   );

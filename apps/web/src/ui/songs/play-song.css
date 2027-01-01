@@ -671,10 +671,6 @@
   padding-inline: 0;
 }
 
-.stage-run .surface-bar[data-options] {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-}
-
 .stage-run .surface-bar .chord {
   justify-content: end;
 }

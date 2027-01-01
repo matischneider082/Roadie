@@ -29,6 +29,18 @@ export interface NeckPicture {
   tip?: string;
   /** The number of every fret, and not only of those with an inlay. */
   hasAllNumbers?: boolean;
+  /** What a song asks for next. */
+  due?: readonly Due[];
+}
+
+/** A note that is still to be played: a ring that fills until its time has come. */
+export interface Due {
+  key: number;
+  /** Where the song shows it on the neck. No string has it when this is 0. */
+  string: number;
+  fret: number;
+  /** From 0, when it comes into sight, to 1, when it is due. */
+  near: number;
 }
 
 /** The letters of the computer's keyboard, while they play, and where on the neck lies what each of them plays. */
@@ -59,6 +71,7 @@ export function drawNeck(g: CanvasRenderingContext2D, picture: NeckPicture): voi
     drawString(g, shape, string, note, swing[string] ?? 0);
   }
   if (picture.typed) for (const place of picture.typed.places) drawTypedLetter(g, shape, place);
+  for (const one of picture.due ?? []) drawDue(g, shape, one);
   for (const note of notes) drawFinger(g, shape, note, letters !== undefined);
   if (letters === undefined) return;
 
@@ -173,6 +186,21 @@ function drawTypedLetter(g: CanvasRenderingContext2D, shape: NeckShape, { string
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
   g.fillText(letter, x, y + 5);
+}
+
+function drawDue(g: CanvasRenderingContext2D, shape: NeckShape, { string, fret, near }: Due): void {
+  if (!string || !isInSight(shape, fret)) return;
+  const x = fretX(shape, fret);
+  const y = stringY(shape, string);
+  const radius = shape.spacing * FINGER;
+  g.fillStyle = palette.ground;
+  circle(g, x, y, radius);
+  g.fillStyle = g.strokeStyle = stringColor(string);
+  circle(g, x, y, radius * near);
+  g.lineWidth = 2;
+  g.beginPath();
+  g.arc(x, y, radius, 0, Math.PI * 2);
+  g.stroke();
 }
 
 function drawFinger(g: CanvasRenderingContext2D, shape: NeckShape, note: NeckNote, withLetter: boolean): void {

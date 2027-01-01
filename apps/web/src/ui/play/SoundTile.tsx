@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Patch } from '../../core/model';
 import { Row } from '../controls';
-import { useLoading, useStandIn } from './useLoading';
+import { useAbsent, useLoading } from './useLoading';
 import { useListKeys } from './useListKeys';
 
 interface SoundTileProps {
@@ -22,7 +22,7 @@ interface SoundTileProps {
  */
 export function SoundTile({ sound, isCurrent, onChoose, detail, end, tabIndex }: SoundTileProps) {
   const share = useLoading(sound);
-  const isStandIn = useStandIn(sound);
+  const isStandIn = useAbsent(sound) !== null;
   return (
     <Row
       className="sound-tile"

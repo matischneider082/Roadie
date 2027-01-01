@@ -436,20 +436,6 @@ p.people-news {
 .pocket .chord b {
   font-size: 26px;
 }
-.pocket-midi {
-  --pad: 8px;
-  z-index: 2;
-  grid-area: surface;
-  align-self: start;
-  justify-self: start;
-  min-height: var(--bar);
-  margin-left: var(--tools);
-  color: var(--choice);
-  font: var(--type-dense);
-}
-.pocket-midi ~ .surface .surface-tools {
-  margin-right: var(--midi);
-}
 
 /* For somebody who listens. */
 .pocket .listening {

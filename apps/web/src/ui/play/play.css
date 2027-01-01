@@ -7,6 +7,8 @@
 }
 .sound {
   --size-name: 78px;
+  /* How wide the sounds and their title are. The sliders begin a little before the right half, so that the first number stands in it. */
+  --shelves: calc(var(--column) - var(--edge) - 60px);
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -17,8 +19,7 @@
   position: relative;
   display: grid;
   flex: 1;
-  /* The sliders begin a little before the right half, so that the first number stands in it. */
-  grid-template-columns: calc(var(--column) - var(--edge) - 60px) minmax(0, 1fr);
+  grid-template-columns: var(--shelves) minmax(0, 1fr);
   gap: 52px;
   min-height: 0;
 }
@@ -31,10 +32,8 @@
   gap: 0 8px;
   align-items: center;
   --name-line: var(--size-name);
-}
-/* As wide as the shelves, also over the board, so that the arrows stay where the finger is. */
-.sound-title {
-  width: calc(var(--column) - var(--edge) - 60px);
+  /* Also over the board, so that the arrows stay where the finger is. */
+  width: var(--shelves);
 }
 .patch-display, .surface-tools {
   display: flex;
@@ -138,8 +137,12 @@
   gap: 4px;
   align-items: center;
 }
-.sound-line .sound-state:not([data-says='about']) {
+.sound-line .sound-state:not([data-says='about']),
+.sound-blurb b {
   color: var(--ivory);
+}
+.sound-blurb b {
+  font-weight: inherit;
 }
 .sound-state > span {
   display: -webkit-box;
@@ -182,6 +185,9 @@
   }
   .sound-line .in-short {
     display: -webkit-box;
+  }
+  .sound-line .sound-blurb .in-short {
+    display: inline;
   }
   .sound-state .button {
     --pad: 8px;
@@ -768,7 +774,7 @@
     inset 0 0 0 1px color-mix(in srgb, var(--bay-border) 72%, transparent);
 }
 /* A guest may look at a track of somebody else. */
-.macros[inert] {
+.macros[data-fixed] {
   opacity: 0.45;
 }
 .macro {
@@ -983,15 +989,14 @@
 /* ---------------------------------------------------------------- less room */
 @media (max-width: 1399px) {
   .sound {
+    --shelves: calc(var(--column) - var(--edge) - 48px);
     padding-top: 0;
   }
   .sound-body {
-    grid-template-columns: calc(var(--column) - var(--edge) - 48px) minmax(0, 1fr);
     gap: 44px;
   }
   .sound-title {
     grid-template-rows: var(--name-line) 42px;
-    width: calc(var(--column) - var(--edge) - 48px);
   }
   .patch-display {
     gap: 4px;
@@ -1066,17 +1071,6 @@
   .sound-picker {
     padding-top: 3px;
   }
-  @media (min-width: 1180px), (min-height: 741px) {
-    @container view (min-width: 640px) {
-      /* On the board it reaches up instead, clear of the names of the units. */
-      .sound[data-shows='board']:not([data-pinned]) .sound-line {
-        align-items: start;
-      }
-      .sound[data-shows='board']:not([data-pinned]) .sound-state .button {
-        align-self: start;
-      }
-    }
-  }
   .sound[data-pinned] .sound-picker {
     padding-top: 9px;
   }
@@ -1096,6 +1090,21 @@
     }
     .sound[data-pinned] .track-menu {
       margin-right: calc(-1 * var(--pad));
+    }
+  }
+}
+/* On the board two lines of words have some of what is free below the name too, and what can be pressed there reaches up, clear of the names of the units. */
+@media (min-width: 1180px) and (min-height: 560px), (min-width: 800px) and (min-height: 741px) {
+  @container view (min-width: 640px) {
+    .sound[data-shows='board']:not([data-pinned]) .sound-line {
+      margin-top: -10px;
+    }
+    .sound[data-shows='board']:not([data-pinned]) .sound-state {
+      align-self: stretch;
+    }
+    .sound[data-shows='board']:not([data-pinned]) .sound-state .button {
+      align-self: start;
+      margin-top: 0;
     }
   }
 }
@@ -1308,6 +1317,24 @@
   main.view:has(.play),
   .start-screen {
     --pitch: var(--pitch-board);
+  }
+  /* The board needs the height more than the words do, and there is room for them beside the arrows, which stay where they are. */
+  @container view (min-width: 1121px) {
+    .sound[data-shows='board']:not([data-pinned]) .sound-title {
+      grid-template: 'name steps about track' var(--name-line) / calc(var(--shelves) - 126px) auto minmax(0, 1fr) auto;
+      width: auto;
+    }
+    .sound[data-shows='board']:not([data-pinned]) .sound-line {
+      margin: 0 0 0 40px;
+    }
+    .sound[data-shows='board']:not([data-pinned]) .sound-state .button {
+      align-self: center;
+      margin-top: -10px;
+    }
+    .sound[data-shows='board']:not([data-pinned]) .track-menu {
+      align-self: center;
+      padding-top: 0;
+    }
   }
 }
 /* Where there is not the height for all of it, as on a small laptop or beside Roadie, it moves rather than end on the neck. */
@@ -1602,7 +1629,7 @@
   /* On its side the sound stands in this line as well, and a word has to do. */
   @media (max-height: 559px) and (orientation: landscape) {
     .surface[data-pocket] .instrument-state {
-      width: 62px;
+      width: var(--midi);
     }
   }
   @media (max-width: 639px) and (max-height: 559px) and (orientation: landscape) {

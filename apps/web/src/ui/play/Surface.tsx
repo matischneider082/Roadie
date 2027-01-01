@@ -6,6 +6,7 @@ import { TYPING_HINT } from '../frame/shortcuts';
 import { folded, keysOctave, surface, typing, useIsNeck } from '../frame/state';
 import { useIsPhone } from '../mobile/viewport';
 import { Clip } from './Clip';
+import type { Due } from './drawNeck';
 import { Fold } from './Fold';
 import { InstrumentState } from './InstrumentState';
 import { Keys } from './Keys';
@@ -30,15 +31,15 @@ interface SurfaceProps {
   hasLessons?: boolean;
   /** For playing a song: without anything that leads away from it. */
   focused?: boolean;
-  /** Whether the line says if the player's own instrument is there. The pocket of a guest has a lamp of its own for that. */
-  hasState?: boolean;
+  /** For playing a song: what it asks for next, shown where it is played. */
+  due?: () => readonly Due[];
 }
 
 /**
  * The instrument along the bottom: neck or keys. Whether the player's own instrument is there stands over it, with the
  * chord, and at the end what else there is to set. On a phone it takes all the height its pedal has.
  */
-export function Surface({ children, hasLessons = true, focused = false, hasState }: SurfaceProps) {
+export function Surface({ children, hasLessons = true, focused = false, due }: SurfaceProps) {
   useIsNeck();
   const chosen = surface.use();
   const shown = chosen === 'learn' && !hasLessons ? 'neck' : chosen;
@@ -71,7 +72,7 @@ export function Surface({ children, hasLessons = true, focused = false, hasState
           }} />
           {!isPhone && isWhole && <Fold panel="instrument" />}
         </div>
-        {(hasState ?? !(isPhone && jam)) && <InstrumentState shown={shown} />}
+        <InstrumentState />
         <div className="surface-end">
           <Chord withNotes={!isPhone} />
           <div className="surface-controls">
@@ -94,12 +95,13 @@ export function Surface({ children, hasLessons = true, focused = false, hasState
         // The pocket of a guest has no other place for it.
         <p className="no-sound-help">{silence.why} {silence.help}</p>
       ) : <p className="no-sound">{silence.why}</p>)}
-      {closed ? null : children ?? (shown === 'keys' ? <Keys hasTips={isWhole} isSilent={isSilent} /> : shown === 'neck' ? (
+      {closed ? null : children ?? (shown === 'keys' ? <Keys hasTips={isWhole} isSilent={isSilent} due={due} /> : shown === 'neck' ? (
         <Neck
           from={isWhole ? from : 1}
           onPlaced={({ wires }) => setShort(wires.length <= ENOUGH_FRETS)}
           hasTips={isWhole}
           isSilent={isSilent}
+          due={due}
         />
       ) : null)}
     </section>

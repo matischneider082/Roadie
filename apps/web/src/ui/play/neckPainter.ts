@@ -24,7 +24,7 @@ export class NeckPainter {
   /** Before every refresh of the screen. `more` is what else is written on the neck. */
   frame(
     g: CanvasRenderingContext2D, status: Pick<EngineStatus, 'strings' | 'keys'>, setup: NeckSetup, now: number, isCalm: boolean,
-    more: Pick<NeckPicture, 'typed' | 'marked' | 'tip' | 'hasAllNumbers'> = {},
+    more: Pick<NeckPicture, 'typed' | 'marked' | 'tip' | 'hasAllNumbers' | 'due'> = {},
   ): void {
     const { shape } = this;
     if (!shape) return;

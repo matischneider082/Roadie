@@ -6,9 +6,9 @@ import { Button, type IconName } from '../controls';
 import { usePlayerOn } from '../jam/PlayerDot';
 import { isLostOn, keepSound, lostChanges } from './chooseSound';
 import { Naming } from './Naming';
-import { absentIn, isChanged, recordingsIn } from './shelves';
+import { isChanged, recordingsIn } from './shelves';
 import { useIsFixed } from './useIsFixed';
-import { useLoading, useStandIn } from './useLoading';
+import { useAbsent, useLoading } from './useLoading';
 import { useUsual } from './useUsual';
 
 interface Deed {
@@ -52,11 +52,16 @@ export function SoundLine({ track, text, hint }: SoundLineProps) {
   }, [lost]);
   // What is on its way comes before what can be said about it.
   const isLoading = share !== null && (!said || said.what === 'changed' || said.what === 'stand-in');
+  const absent = useAbsent(track.patch);
+  const recording = useRecordingName(absent?.id);
   return (
     <div ref={line} className="sound-line">
       {isLoading ? <Loading sound={track.patch} share={share} /> : said ? <Statement {...said} /> : (
-        <p className="sound-state" data-says="about" title={hint ?? text}>
-          <span className="sound-blurb">{text}</span>
+        <p className="sound-state" data-says="about" title={absent ? `${hint ?? text} Roadie does not have the ${recording} here.` : hint ?? text}>
+          <span className="sound-blurb">
+            {absent && <><b className="in-full">You hear a stand-in. </b><b className="in-short">Stand-in. </b></>}
+            {text}
+          </span>
           {hint && <span className="sound-hint">{hint}</span>}
         </p>
       )}
@@ -102,7 +107,8 @@ function useSaid(track: Track, name: (id: string | null) => void): Said | null {
   const isOwn = useView((view) => view.mySounds.some((sound) => sound.id === patch.id));
   const usual = useUsual(patch);
   const lost = lostChanges.use();
-  const absent = useStandIn(patch) ? absentIn(patch, studio.instruments) : null;
+  const absent = useAbsent(patch);
+  const recording = useRecordingName(absent?.id);
   const act = (...deeds: Action[]) => [...deeds, { type: 'endGesture' } as const].forEach((deed) => studio.dispatch(deed));
   const isOther = usual !== null && isChanged(patch, usual);
   // The same sound was chosen again, and undo has brought them back.
@@ -131,19 +137,22 @@ function useSaid(track: Track, name: (id: string | null) => void): Said | null {
     const putBack: Deed = { label: 'Put back', icon: 'reset', act: () => act({ type: 'setPreset', track: id, preset: patch.id }) };
     return { what: 'changed', full: 'Changed.', deeds: jam ? [putBack] : [keep, putBack] };
   }
-  if (absent) {
-    const title = studio.catalog.instruments.find((one) => one.id === absent.id)?.name;
-    const recording = title ? `${title} recording` : 'recording';
-    return {
-      what: 'stand-in',
-      full: absent.isFinal
-        ? `This browser has no room for the ${recording}. You hear a stand-in.`
-        : `The ${recording} is not here. You hear a stand-in.`,
-      short: 'You hear a stand-in.',
-      deeds: absent.isFinal ? [] : [{ label: 'Try again', icon: 'reset', act: () => askAgain(recordingsIn(patch)) }],
-    };
-  }
-  return null;
+  // When Roadie has none of it, nothing has gone wrong and nothing can be done. A few words before the description say so.
+  if (!absent || absent.why === 'none') return null;
+  return {
+    what: 'stand-in',
+    full: absent.why === 'noRoom'
+      ? `This browser has no room for the ${recording}. You hear a stand-in.`
+      : `The ${recording} did not arrive. You hear a stand-in.`,
+    short: 'You hear a stand-in.',
+    deeds: absent.why === 'noRoom' ? [] : [{ label: 'Try again', icon: 'reset', act: () => askAgain(recordingsIn(patch)) }],
+  };
+}
+
+function useRecordingName(id: string | undefined): string {
+  const { instruments } = useStudio().catalog;
+  const name = instruments.find((one) => one.id === id)?.name;
+  return name ? `${name} recording` : 'recording';
 }
 
 /** Why nothing is heard of this track whatever one plays, and the way out. */

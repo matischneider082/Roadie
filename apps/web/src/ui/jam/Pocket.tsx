@@ -1,10 +1,8 @@
 import { useEffect } from 'react';
-import { isSilent, isWithoutInputs, type Jam } from '../../core/jam';
-import { useLink, useStudio, useView } from '../../core/react';
+import { isSilent, type Jam } from '../../core/jam';
+import { useStudio, useView } from '../../core/react';
 import { DarkScreen } from '../controller/DarkScreen';
-import { Button, Lamp } from '../controls';
 import { Boundary } from '../frame/Boundary';
-import { guitarStatus, missing } from '../frame/guitarStatus';
 import { HelpSheet } from '../frame/HelpSheet';
 import { Master } from '../frame/Master';
 import { Notice } from '../frame/Notice';
@@ -55,7 +53,6 @@ export function Pocket({ jam }: { jam: Jam }) {
         ) : (
           <>
             {track && <OwnSound key={track.id} track={track} />}
-            {!isWithoutInputs(jam) && <Midi />}
             <Surface hasLessons={false} />
           </>
         )}
@@ -70,25 +67,5 @@ export function Pocket({ jam }: { jam: Jam }) {
       )}
       {open === 'help' && <HelpSheet onClose={() => sheet.set(null)} />}
     </>
-  );
-}
-
-/** Whether a controller has been found, in the line over the neck. A phone has no room there for a sentence. */
-function Midi() {
-  const link = useLink();
-  const mode = useStatus((status) => (status.modeKnown ? status.mode : 'unknown'));
-  const { text, kind } = guitarStatus(link, mode === 'unknown' ? null : mode);
-  const words = missing(link)?.join('') ?? `${text}.`;
-  return (
-    <Button
-      className="pocket-midi"
-      picture={<Lamp on={kind === 'ok'} />}
-      aria-label={`${words} MIDI settings.`}
-      aria-haspopup="dialog"
-      title={words}
-      onClick={() => sheet.set('guitar')}
-    >
-      MIDI
-    </Button>
   );
 }
