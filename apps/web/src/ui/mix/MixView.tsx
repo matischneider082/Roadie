@@ -5,7 +5,6 @@ import { isSilent } from '../../core/jam';
 import { useJam, useStudio, useView } from '../../core/react';
 import { CATEGORY_NAMES } from '../arrange/CategoryIcon';
 import { DrummerSheet, SoundSheet } from '../arrange/sheets';
-import { volumeText } from '../arrange/TrackHeaders';
 import { BandPlace } from '../band/BandPlace';
 import { Button, Fader, Icon, isKeyboardUser, Knob, Lamp, Meter, useReducedMotion } from '../controls';
 import { dbPosition, SCALE } from '../controls/level';
@@ -15,7 +14,7 @@ import { isLarger } from '../larger';
 import { meaning } from '../mobile/swipe';
 import { useIsPhone } from '../mobile/viewport';
 import { useUsual } from '../play/useUsual';
-import { onSolo, panText, settle, whySilent } from './values';
+import { onSolo, panNumber, panText, settle, volumeText, whySilent } from './values';
 import './mix.css';
 
 const SPACE = 3;
@@ -255,6 +254,7 @@ function TrackStrip({ track, armed, silence }: TrackStripProps) {
             value={mix.pan}
             disabled={isFixed}
             format={panText}
+            short={panNumber}
             onChange={(pan) => setMix({ pan: settle(Math.round(pan * 100) / 100, { at: 0, within: 0.05, from: mix.pan, byKey: isKeyboardUser() }) })}
             onEnd={end}
           />

@@ -1,14 +1,9 @@
 import { useRef } from 'react';
-import { faderGain, gainDb } from '../../core/music';
 import { useFrame, useStudio, useView } from '../../core/react';
 import { Fader } from '../controls';
+import { volumeText } from '../mix/values';
 import { Needle } from './meter';
 import { BARS } from './words';
-
-export const formatVolume = (position: number): string => {
-  const db = gainDb(faderGain(position));
-  return Number.isFinite(db) ? `${db > 0.05 ? '+' : ''}${db.toFixed(1)} dB` : 'Silent';
-};
 
 /** `Main`, as in the mixer: the output volume, below two lines that say how loud it is. A page with a word of its own beside it names it so. */
 export function Master({ label = 'Main volume' }: { label?: string }) {
@@ -35,7 +30,7 @@ export function Master({ label = 'Main volume' }: { label?: string }) {
         orientation="horizontal"
         value={volume}
         defaultValue={0.8}
-        format={formatVolume}
+        format={volumeText}
         onChange={(next) => studio.dispatch({ type: 'setMaster', volume: next })}
         onEnd={() => studio.dispatch({ type: 'endGesture' })}
       >

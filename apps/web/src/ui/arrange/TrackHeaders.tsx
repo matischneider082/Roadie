@@ -1,23 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { faderGain, gainDb } from '../../core/music';
 import type { Mix, Track } from '../../core/model';
 import { useFrame, useJam, useStudio, useView } from '../../core/react';
 import { Fader, Icon, IconButton, MenuButton, type MenuItem } from '../controls';
 import { dbPosition, FLOOR_DB, MeterLevel } from '../controls/level';
 import { PlayerDot, usePlayerOn } from '../jam/PlayerDot';
 import { isLarger } from '../larger';
+import { volumeText } from '../mix/values';
 import { CATEGORY_NAMES, CategoryIcon } from './CategoryIcon';
 import { carriedBy, type Carried } from './drawTimeline';
 import { Gestures, type GestureHandlers, type PointerKind } from './gestures';
 import type { Timeline } from './timeline';
-
-/** "+1.5 dB", "0 dB", "−7.5 dB" with a real minus, which is as wide as the plus, or "Silent". */
-export const volumeText = (position: number): string => {
-  const db = Math.round(gainDb(faderGain(position)) * 10) / 10;
-  if (db < -60) return 'Silent';
-  if (db === 0) return '0 dB';
-  return `${db > 0 ? '+' : '−'}${Math.abs(db).toFixed(1)} dB`;
-};
 
 interface Lift extends Carried {
   track: number;

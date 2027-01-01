@@ -7,6 +7,7 @@ import type { Patch, Track } from '../../core/model';
 import { MACRO_NAMES } from '../../core/music';
 import { useJam, useStudio } from '../../core/react';
 import { Button, Chooser, Lamp, type ButtonProps } from '../controls';
+import { usePresses } from '../controls/usePresses';
 import { useUsual } from '../play/useUsual';
 import { AddKind } from './AddKind';
 import {
@@ -55,7 +56,6 @@ export function XYPadDeck({ track }: XYPadDeckProps) {
   const [isDragging, setDragging] = useState(false);
   /** `at` in the window, `before` on the pad. */
   const drag = useRef<{ pointer: number; at: Point; isStill: boolean; before: Point } | null>(null);
-  const keyed = useRef(false);
   const keys = useId();
 
   const now: Point = { x: clamp01(sound.macros[knobs.x] ?? 0.5), y: clamp01(sound.macros[knobs.y] ?? 0.5) };
@@ -66,11 +66,13 @@ export function XYPadDeck({ track }: XYPadDeckProps) {
     studio.dispatch({ type: 'setMacro', track: track.id, index: knobs.y, value: y });
   };
   const endGesture = () => studio.dispatch({ type: 'endGesture' });
+  const { press, release, finish } = usePresses(endGesture);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const pad = event.currentTarget;
     if (event.button !== 0 || (drag.current && pad.hasPointerCapture(drag.current.pointer))) return;
     event.preventDefault();
+    finish();
     haptic(8);
     pad.setPointerCapture(event.pointerId);
     const at = { x: event.clientX, y: event.clientY };
@@ -101,19 +103,13 @@ export function XYPadDeck({ track }: XYPadDeckProps) {
     const [dx, dy] =
       { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[event.key] ?? [0, 0];
     const isHome = event.key === 'Home' && own;
-    if (!dx && !dy && !isHome) return;
+    if (!dx && !dy && !isHome) return finish();
     // The arrows also change the track and must not do both.
     event.preventDefault();
     event.stopPropagation();
-    keyed.current = true;
+    press();
     send(isHome ? own : { x: clamp01(now.x + dx!), y: clamp01(now.y + dy!) });
   };
-  /** However long a key was held, it was one step. */
-  const onKeyUp = () => {
-    if (keyed.current) endGesture();
-    keyed.current = false;
-  };
-
   const letGo =
     mode === 'latch'
       ? 'The pad stays where you leave it.'
@@ -164,8 +160,8 @@ export function XYPadDeck({ track }: XYPadDeckProps) {
         onPointerMove={onPointerMove}
         onLostPointerCapture={onLostPointerCapture}
         onKeyDown={onKeyDown}
-        onKeyUp={onKeyUp}
-        onBlur={onKeyUp}
+        onKeyUp={release}
+        onBlur={finish}
       >
         {[25, 50, 75].map((at) => (
           <span key={`v${at}`} className={`ctrl-xy-grid-v ${at === 50 ? 'ctrl-xy-grid-mid' : ''}`} style={{ left: `${at}%` }} />

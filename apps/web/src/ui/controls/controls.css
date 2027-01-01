@@ -439,7 +439,7 @@
   position: relative;
   border-radius: 50%;
 }
-.knob-dial svg {
+.knob-dial > svg {
   display: block;
   width: var(--knob);
   height: var(--knob);
@@ -448,7 +448,7 @@
   stroke: var(--ink);
   stroke-width: 2.5px;
 }
-.knob-dial svg * {
+.knob-dial > svg * {
   vector-effect: non-scaling-stroke;
 }
 .knob-dial .knob-way {
@@ -467,6 +467,23 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5px;
+}
+/* What it is turned to, as large as the dial allows. It holds back until somebody has turned it. */
+.knob-number {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--quiet);
+  font: 500 clamp(15px, calc(var(--knob) / 3.75), 17px) / 1 var(--hand);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  word-spacing: -1px;
+  pointer-events: none;
+  transition: color var(--fade);
+}
+.knob:not([data-off]) .knob-number[data-changed] {
+  color: var(--ivory);
 }
 /* Fingers reach it through the knob, which has to know first whether they came to turn it. */
 .knob-name {

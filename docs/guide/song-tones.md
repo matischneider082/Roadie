@@ -83,7 +83,7 @@ In the Play view, switch from **Sounds** to **Pedalboard** in the line with the 
 | 5 | **Echo** | 4 delay engines: **Tape**, **Analogue**, **Digital**, **Reverse** | Amount |
 | 6 | **Space** | 5 reverb tanks: **Studio**, **Spring**, **Plate**, **Hall**, **Shimmer** | Reverb, Room |
 
-- **Turn a knob** by dragging up or down. Changed knobs show a reset arrow; tap the label underneath to restore the sound's default value.
+- **Turn a knob** by dragging up or down. Every knob shows its number. Once you have changed it, it shows a reset arrow as well: tap the name underneath to go back to the sound's own value.
 - **Swap any model** by tapping the unit header menu. Every option includes a one-line description.
 - **A dark footswitch** means that nothing is heard of that unit. Press it to bring the unit in. In the browser app, this also turns up an effect that was turned down to nothing.
 - **Echo and space** can stand **Before the amp**, so repeats and room reflections drive the valves, or **After the amp**, behind the cabinet and microphone. In the desktop app, this switch is called **FX** and stands on **Echo**: **Pre** is before the amp, **Post** after it.

@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { DoubleTap, FaderDrag, snap } from './drag';
 import { isKeyboardUser } from './keyboard';
+import { usePresses } from './usePresses';
 
 export interface SlideOptions {
   value: number;
@@ -28,8 +29,8 @@ export function useSlide(options: SlideOptions) {
   const { value, min, max, step, defaultValue, orientation, travel, disabled, onChange, onEnd, onTap } = options;
   const drag = useRef<{ pointer: number; motion: FaderDrag; x: number; y: number; from: number; moved: boolean } | null>(null);
   const taps = useRef(new DoubleTap());
-  const keyed = useRef(false);
   const [dragging, setDragging] = useState(false);
+  const { isMoving, press, release, finish } = usePresses(onEnd);
 
   const change = (next: number) => {
     const snapped = snap(next, step, min, max);
@@ -38,6 +39,7 @@ export function useSlide(options: SlideOptions) {
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     if (disabled || drag.current || event.button !== 0) return;
+    finish();
     event.currentTarget.setPointerCapture(event.pointerId);
     const box = event.currentTarget.getBoundingClientRect();
     const length = travel ?? (orientation === 'vertical' ? box.height : box.width);
@@ -80,9 +82,9 @@ export function useSlide(options: SlideOptions) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (disabled || event.altKey || event.ctrlKey || event.metaKey) return;
     // After a tap or click Up and Down go on to mean the tracks, and Delete what is selected. The others mean nothing else.
-    if (!isKeyboardUser() && !/^(ArrowLeft|ArrowRight|PageUp|PageDown|Home|End)$/.test(event.key)) return;
+    const isOurs = isKeyboardUser() || /^(ArrowLeft|ArrowRight|PageUp|PageDown|Home|End)$/.test(event.key);
+    if (disabled || event.altKey || event.ctrlKey || event.metaKey || !isOurs) return finish();
     const small = step ?? (max - min) / 100;
     const large = Math.max(small, (max - min) / 10);
     const next = {
@@ -97,21 +99,19 @@ export function useSlide(options: SlideOptions) {
       Backspace: defaultValue,
       Delete: defaultValue,
     }[event.key];
-    if (next === undefined) return;
+    if (next === undefined) return finish();
     // The arrows also change the track and must not do both.
     event.preventDefault();
     event.stopPropagation();
-    keyed.current = true;
+    press();
     change(next);
-  };
-  const onKeyUp = () => {
-    if (keyed.current) onEnd?.();
-    keyed.current = false;
   };
 
   return {
     dragging,
+    /** By a finger or with the keys, and for a moment after them. */
+    turning: dragging || isMoving,
     pointer: { onPointerDown, onPointerMove, onPointerCancel, onLostPointerCapture },
-    keys: { onKeyDown, onKeyUp, onBlur: onKeyUp },
+    keys: { onKeyDown, onKeyUp: release, onBlur: finish },
   };
 }

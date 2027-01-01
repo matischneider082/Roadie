@@ -142,8 +142,8 @@ export function DesignPage() {
         <Chapter id="controls" title="Knobs, valves and a footswitch" lead="What Astryx has nothing like comes from the app itself.">
           <div className="invitation">
             <p>
-              Drag a knob up or down, or use the arrow keys. A small ring marks where the sound had it, and a tap on the name goes back. It
-              makes no sound here.
+              Drag a knob up or down, or use the arrow keys. Its number stands in the middle, brighter once it has been changed. A small ring
+              marks where the sound had it, and a tap on the name goes back. It makes no sound here.
             </p>
             <p>The knobs need JavaScript, and it has not loaded.</p>
           </div>

@@ -23,7 +23,7 @@ export interface FaderProps {
   look?: 'slider' | 'level';
   /** Shown in the bubble and read aloud. Normally a percentage. */
   format?: (value: number) => string;
-  /** The value stands next to the handle while dragging. On unless you show the value yourself. */
+  /** The value stands next to the handle while it moves. On unless you show the value yourself. */
   bubble?: boolean;
   /** It can be moved, but what it belongs to is switched off. */
   off?: boolean;
@@ -42,7 +42,7 @@ export function Fader(props: FaderProps) {
   const { look = 'slider', bubble = true, off, disabled, className, children } = props;
   const share = (v: number) => (v - min) / (max - min);
   const format = props.format ?? ((v: number) => `${Math.round(share(v) * 100)} %`);
-  const { dragging, pointer, keys } = useSlide({ value, min, max, step, defaultValue, orientation, disabled, onChange, onEnd, onTap });
+  const { dragging, turning, pointer, keys } = useSlide({ value, min, max, step, defaultValue, orientation, disabled, onChange, onEnd, onTap });
   const style = { '--at': share(value), ...(own !== undefined && { '--own': share(own) }) } as CSSProperties;
   return (
     <div
@@ -67,7 +67,7 @@ export function Fader(props: FaderProps) {
       {own !== undefined && <i className="fader-own" />}
       <i className="fader-handle" />
       {children}
-      {bubble && dragging && <output className="value-bubble">{format(value)}</output>}
+      {bubble && turning && <output className="value-bubble">{format(value)}</output>}
     </div>
   );
 }
