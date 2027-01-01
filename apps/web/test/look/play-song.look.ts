@@ -306,9 +306,10 @@ describe.skipIf(!browserPath)('playing a song', () => {
       const frames = [];
       while (now() < run.chart.countIn + 2 * run.chart.bar) {
         await new Promise(requestAnimationFrame);
-        // On a busy computer a frame takes its time, and what is seen was drawn in the one before. The clock of the sound may step back.
-        times.push(Math.max(times.at(-1), now()));
-        frames.push({ now: times.at(-1), before: times.at(-3), keys: asked() });
+        // On a busy computer a frame takes its time, and what is seen was drawn in the one before. The clock of the sound may
+        // step back, and the page draws by it.
+        times.push(now());
+        frames.push({ now: Math.max(...times), before: Math.min(...times.slice(-3)), keys: asked() });
       }
       return { frames, cues: run.chart.cues.map(({ time }, i) => [time, score[i]]), beat: run.chart.bar / 4 };
     })()`);

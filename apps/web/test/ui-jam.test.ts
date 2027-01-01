@@ -56,6 +56,16 @@ describe('the door', () => {
     expect(words.text).toMatch(/\.$/);
     expect(words.heading + words.text).not.toMatch(/!|undefined|null/);
   });
+  it('puts a heading over every reason not to be let in yet that fits it', () => {
+    for (const message of [
+      'The session is full. Eight people can play together.',
+      'Too many people are at the door. Try again in a minute.',
+      // Nothing to do with how many there are.
+      'Another page or device here is already asking. The host has to answer that one first.',
+    ]) {
+      expect(doorWords({ ...known, state: 'refused', why: 'full', message })).toMatchObject({ heading: 'You cannot come in yet', text: message });
+    }
+  });
   it('does not offer to ask again when this page no longer has the link', () => {
     for (const why of ['notNow', 'unreachable', 'lost', 'removed'] as const) {
       expect(doorWords({ ...known, state: 'ended', why, canAsk: false }).action).toBeNull();

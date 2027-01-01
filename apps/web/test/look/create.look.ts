@@ -325,6 +325,17 @@ describe.skipIf(!browserPath)('Create', () => {
     expect(await page.text('.create-heard')).toContain('None of these words tell Roadie anything yet');
   }, 40_000);
 
+  it('says only one thing about words that name what Roadie does not have', async () => {
+    await arrive();
+    for (const [words, answer] of [
+      ['banjo', 'Roadie has no banjo yet, so another instrument plays.'],
+      ['a waltz', 'Roadie writes songs in 4/4 only so far: four beats to the bar.'],
+    ] as const) {
+      await describeAs(words);
+      expect(await page.text('.create-heard'), words).toBe(answer);
+    }
+  }, 40_000);
+
   it('makes the example that an empty field shows', async () => {
     await arrive();
     const example = await page.evaluate<string>('document.querySelector(".create-words").placeholder');

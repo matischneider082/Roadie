@@ -52,7 +52,7 @@ export function SimpleForm({ field }: FieldProps) {
       />
       <div id="create-heard" className="create-heard" aria-live="polite">
         {told && told.heard.length > 0 && <Said title="Understood" words={told.heard} />}
-        {told && told.heard.length === 0 && (
+        {told && told.heard.length + told.missing.length === 0 && (
           <p>
             {isEmpty
               ? 'Name a style, a mood, an instrument, a key or a tempo.'
