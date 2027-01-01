@@ -43,7 +43,7 @@ const BESIDE: f32 = 3.0;
 const SAME: f32 = 0.004;
 
 /// Whether a control stands somewhere else than where the sound has it.
-pub(super) fn is_changed(value: f32, usual: f32, range: &RangeInclusive<f32>) -> bool {
+pub fn is_changed(value: f32, usual: f32, range: &RangeInclusive<f32>) -> bool {
     (value - usual).abs() > SAME * (range.end() - range.start())
 }
 

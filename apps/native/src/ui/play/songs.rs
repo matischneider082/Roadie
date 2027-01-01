@@ -641,18 +641,19 @@ impl Play {
             };
             list.songs.iter().filter(on).cloned().collect()
         } else {
-            let places = search.found.1[0].iter();
+            let places = search.found.1[0].iter().take(MOST_RESULTS);
             places.filter_map(|i| list.songs.get(*i)).cloned().collect()
         };
         let (count, all) = (found.len(), list.songs.len());
+        let fit = search.found.1[0].len();
         let words = match station.map(|s| &s.name) {
-            _ if !empty => count_words(count, "song"),
+            _ if !empty => count_words(fit, "song"),
             Some(station) => format!(
                 "Type a title or an artist. {all} songs are in the list. These are on {station}:"
             ),
             None => format!("Type a title or an artist. {all} songs are in the list."),
         };
-        search.halves(ui, halves, &words, empty || count == 0);
+        search.halves(ui, halves, &words, empty || says_more(fit));
         let row = |ui: &Ui, rect, i: usize, marked| result(ui, rect, &found[i], marked);
         Some(match search.results(ui, below, count, row)? {
             Hit::Result(i) => Wish::Choose(found[i].clone()),
@@ -681,17 +682,18 @@ impl Play {
             let others = others.filter(|p| !played.iter().any(|other| other.id == p.id));
             played.iter().copied().chain(others).collect()
         } else {
-            let places = self.search.found.1[1].iter();
+            let places = self.search.found.1[1].iter().take(MOST_RESULTS);
             places.filter_map(|i| all.get(*i)).copied().collect()
         };
         let search = &mut self.search;
         let (empty, count) = (search.is_empty(), found.len());
+        let fit = search.found.1[1].len();
         let words = if empty {
             "Type a name, or a word for how it sounds. Those you played last come first.".into()
         } else {
-            count_words(count, "sound")
+            count_words(fit, "sound")
         };
-        search.halves(ui, halves, &words, empty || count == 0);
+        search.halves(ui, halves, &words, empty || says_more(fit));
         let row = |ui: &Ui, rect, i: usize, marked| {
             let patch = found[i];
             let on = patch.id == track.patch.id;
@@ -1030,9 +1032,16 @@ fn count_words(found: usize, thing: &str) -> String {
     match found {
         0 => format!("No {thing} like that in the list"),
         1 => format!("1 {thing}"),
-        MOST_RESULTS => format!("The first {MOST_RESULTS} {thing}s"),
+        n if n > MOST_RESULTS => {
+            format!("{MOST_RESULTS} of {n} {thing}s. Type more to narrow it down.")
+        }
         n => format!("{n} {thing}s"),
     }
+}
+
+/// Whether those words say more than the number, which stands beside them already.
+fn says_more(found: usize) -> bool {
+    found == 0 || found > MOST_RESULTS
 }
 
 /// Quiet words beginning at `left`, as large as fits, or over two lines rather than cut off. Returns whether all of them

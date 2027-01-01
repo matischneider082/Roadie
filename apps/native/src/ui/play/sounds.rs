@@ -11,8 +11,8 @@ use crate::{
         board::input::{trouble_in, why_silent},
         frame::Shell,
         widgets::{
-            focus_ring, headline, icon_button, line, line_width, paint, square, touched, Button,
-            Icon, Places,
+            focus_ring, headline, icon_button, in_words, is_changed, line, line_width, menu, paint,
+            square, touched, Button, Choice, Icon, Item, Places,
         },
     },
 };
@@ -20,6 +20,7 @@ use eframe::egui::{
     accesskit::Role, pos2, vec2, Align2, Rangef, Rect, Sense, StrokeKind, Ui, WidgetInfo,
 };
 use rh_model::{Action, Catalog, Category, Mix, Patch, Project, SongTone, Station, Track};
+use rh_session::sounds::same_voice;
 use std::rc::Rc;
 
 pub const CATEGORIES: [(Category, &str); 7] = [
@@ -225,8 +226,28 @@ impl Play {
         let touch = screen.with_max_y(place.base - if beside { 4.0 } else { 0.0 });
         let folded = studio.workspace().folded == Folded::Sounds;
         let gone = folded || layout.shelves.is_none() && layout.board.is_none();
+        let made = original(studio, &track.patch).filter(|made| differs(&track.patch, made));
+        let made = made.cloned();
+        let word = Button::new("Changed").font(theme::label(size::DENSE));
+        let word = word.opens().open(self.changed_menu);
+        let taken = made.as_ref().map_or(0.0, |_| word.size(ui).x);
+        let touch = touch.with_max_x(screen.right() - taken);
         if self.display(ui, layout, screen, touch, &track.patch.name, gone) {
             self.search.open_sounds();
+        }
+        match made {
+            Some(made) => {
+                let after = screen.with_min_x(touch.right());
+                let response = word.at(ui, after);
+                in_words(&response, "Keep this sound, or put it back");
+                self.changed_menu ^= response.clicked();
+                self.changed(ui, studio, track, made, after);
+            }
+            None => self.changed_menu = false,
+        }
+        if gone || layout.board.is_some() {
+            // The shelf with the sounds of one's own is not in sight.
+            self.name_the_kept(ui, studio, screen);
         }
         let menu = if place.track_beside {
             pos2(right - 8.0, place.arrows)
@@ -288,7 +309,40 @@ impl Play {
         }
     }
 
-    /// The patch screen. It leads to all sounds, and says so in words where those are not in sight.
+    /// What becomes of the sound that somebody has made of another one.
+    fn changed(&mut self, ui: &Ui, studio: &mut Studio, track: &Track, made: Patch, anchor: Rect) {
+        if !self.changed_menu {
+            return;
+        }
+        let mut mine = studio.view().my_sounds.iter();
+        let keep = if mine.any(|p| p.id == track.patch.id) {
+            Item::new("Save changes").detail("In My sounds, as you hear it now")
+        } else {
+            Item::new("Keep this sound").detail("In My sounds, as you hear it now")
+        };
+        let items = [
+            keep.icon(Icon::Save),
+            Item::new("Put back")
+                .icon(Icon::Reset)
+                .detail("As it was before. Undo brings your changes back"),
+        ];
+        let picked = menu(ui.ctx(), "changed sound", anchor, &items);
+        self.changed_menu = picked == Choice::Open;
+        match picked {
+            Choice::Picked(0) => self.keep(studio, track.patch.clone()),
+            Choice::Picked(_) => {
+                let (track, patch) = (track.id, made);
+                // Not one step with what the hand has done last.
+                studio.dispatch(Action::EndGesture);
+                studio.dispatch(Action::SetSound { track, patch });
+                studio.dispatch(Action::EndGesture);
+            }
+            Choice::Open | Choice::Closed => {}
+        }
+    }
+
+    /// The patch screen. It leads to all sounds, and says so in words where those are not in sight. What stands in it beyond
+    /// `touch` is something else.
     fn display(
         &self,
         ui: &Ui,
@@ -305,8 +359,9 @@ impl Play {
         response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &says));
         let painter = ui.painter();
         painter.rect_filled(screen, 6, theme::LOW);
-        touched(ui, screen, &response);
         painter.rect_stroke(screen, 6, (1.0, theme::HAIR), StrokeKind::Inside);
+        let screen = screen.with_max_x(touch.right());
+        touched(ui, screen, &response);
         if response.has_focus() {
             focus_ring(ui, screen);
         }
@@ -389,6 +444,13 @@ pub(super) fn unheard(project: &Project, track: &Track) -> Option<Unheard> {
             .map(|t| with(t, |mix| mix.solo = false))
             .collect(),
     })
+}
+
+/// Whether somebody has turned a knob, pressed a footswitch or exchanged something. Whoever goes one step up and one down
+/// again is back where the sound was.
+fn differs(now: &Patch, made: &Patch) -> bool {
+    let mut knobs = now.macros.iter().zip(&made.macros);
+    knobs.any(|(now, made)| is_changed(*now, *made, &(0.0..=1.0))) || !same_voice(now, made)
 }
 
 /// The sound as its maker left it: the factory, the player, or a language model. `None` when nobody knows it.

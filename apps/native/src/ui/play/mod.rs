@@ -90,6 +90,8 @@ pub struct Play {
     shown: Shown,
     /// The player knows that Fast response silences the game.
     knows_silence: bool,
+    /// What can be done with a sound that was changed.
+    changed_menu: bool,
     /// A menu or a question about one of the player's own sounds.
     open: Option<mine::Open>,
     /// The sounds that were deleted and their places, to put them back.

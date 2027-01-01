@@ -2,7 +2,7 @@
 
 use super::{songs, Shelf};
 use crate::{
-    theme,
+    theme::{self, size},
     ui::{frame::by_eye, tests::Stage},
 };
 use eframe::egui::{accesskit::Role, pos2, vec2, Event, Key, Modifiers, Pos2, Rect, Vec2};
@@ -399,6 +399,30 @@ fn the_arrows_reach_every_result() {
 }
 
 #[test]
+fn a_search_that_shows_only_the_first_says_how_many_there_are() {
+    for screen in SIZES {
+        let mut s = stage("many songs", screen);
+        s.ui.play.search.open();
+        s.rest(4);
+        write(&mut s, "lo");
+        let number =
+            |c: &&(Role, String, Rect)| c.0 == Role::RadioButton && c.1.ends_with(" songs");
+        let songs = s.controls.iter().find(number).expect("how many").1.clone();
+        let mut shown = of_role(&s, Role::Button);
+        shown.retain(|(name, _)| name.contains(" by "));
+        assert_eq!(shown.len(), 40, "{screen:?}");
+        let words = format!("40 of {songs}. Type more to narrow it down.");
+        s.find(Role::Status, &words);
+        let read = written(&mut s);
+        assert!(read.contains(&words), "{screen:?}: {read}");
+        // With fewer there is nothing to add to the number.
+        write(&mut s, "ve me do");
+        let read = written(&mut s);
+        assert!(!read.contains("Type more"), "{screen:?}: {read}");
+    }
+}
+
+#[test]
 fn learn_ends_the_search_and_neck_and_keys_stay_below_it() {
     for (way, keys, learning) in [
         ("Neck", false, false),
@@ -603,6 +627,79 @@ fn the_line_under_the_name_is_spoken_whatever_it_says() {
     s.studio().dispatch(Action::SetMix { track, mix });
     s.rest(3);
     s.find(Role::Status, "This track is muted.");
+}
+
+/// Somebody turns a knob and lets go of it.
+fn turn(s: &mut Stage, index: u8, value: f32) {
+    let track = s.studio().view().armed.unwrap();
+    let turned = Action::SetMacro {
+        track,
+        index,
+        value,
+    };
+    s.studio().dispatch(turned);
+    s.studio().dispatch(Action::EndGesture);
+    s.rest(3);
+}
+
+#[test]
+fn a_changed_sound_says_so_beside_its_name_and_can_be_put_back() {
+    for screen in SIZES {
+        for page in ["Sounds", "Pedalboard"] {
+            let mut s = stage("changed sound", screen);
+            s.tap(Role::RadioButton, page);
+            let made = current(&mut s);
+            assert!(!s.has("Changed"), "{screen:?} {page}");
+            let sliders = |s: &Stage| of_role(s, Role::Slider);
+            let before = sliders(&s);
+            turn(&mut s, 0, 0.95);
+            assert_eq!(sliders(&s), before, "nothing moves under the hand");
+            let (changed, way) = (s.find(Role::Button, "Changed"), display(&s));
+            assert!(changed.height() >= size::TOUCH, "{changed:?}");
+            let search = s.find(Role::Button, &way);
+            assert!(search.right() <= changed.left(), "{search:?} {changed:?}");
+            let all = s.read();
+            let name = all.iter().find(|t| t.words == made.name).unwrap();
+            assert!(!name.cut && !name.covered, "{screen:?} {page}: {name:?}");
+            s.tap(Role::Button, "Changed");
+            s.tap(Role::MenuItem, "Put back");
+            assert_eq!(current(&mut s), made);
+            assert!(!s.has("Changed"), "{screen:?} {page}");
+            s.studio().dispatch(Action::Undo);
+            s.rest(3);
+            assert_eq!(current(&mut s).macros[0], 0.95, "one step brings it back");
+            s.find(Role::Button, "Changed");
+        }
+    }
+}
+
+#[test]
+fn a_changed_sound_is_kept_and_named_where_it_was_changed() {
+    for page in ["Sounds", "Pedalboard"] {
+        let mut s = stage("kept sound", SMALLEST);
+        s.tap(Role::RadioButton, page);
+        turn(&mut s, 0, 0.95);
+        s.tap(Role::Button, "Changed");
+        s.tap(Role::MenuItem, "Keep this sound");
+        // The old name is selected, so that the new one takes its place.
+        write(&mut s, "Kitchen table");
+        s.tap(Role::Button, "Done");
+        let kept = s.studio().view().my_sounds.clone();
+        assert_eq!(kept.len(), 1, "{page}");
+        assert_eq!(kept[0].name, "Kitchen table", "{page}");
+        assert_eq!(
+            (current(&mut s), kept[0].macros[0]),
+            (kept[0].clone(), 0.95)
+        );
+        assert!(!s.has("Changed"), "{page}");
+        // What is changed about it now stays with it.
+        turn(&mut s, 1, 0.05);
+        s.tap(Role::Button, "Changed");
+        s.tap(Role::MenuItem, "Save changes");
+        let kept = s.studio().view().my_sounds.clone();
+        assert_eq!((kept.len(), kept[0].macros[1]), (1, 0.05), "{page}");
+        assert!(!s.has("Changed") && !s.has("Done"), "{page}");
+    }
 }
 
 #[test]

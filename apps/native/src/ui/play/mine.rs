@@ -220,7 +220,7 @@ impl Play {
     }
 
     /// Save a sound. One that is new here gets a name of its own next.
-    fn keep(&mut self, studio: &mut Studio, patch: Patch) {
+    pub(super) fn keep(&mut self, studio: &mut Studio, patch: Patch) {
         let ids = |studio: &Studio| -> Vec<String> {
             let mine = studio.view().my_sounds.iter();
             mine.map(|p| p.id.clone()).collect()
@@ -234,6 +234,17 @@ impl Play {
             text: patch.name.clone(),
         });
         self.reveal |= self.open.is_some();
+    }
+
+    /// The field for the name of a sound that was kept while its shelf is not in sight.
+    pub(super) fn name_the_kept(&mut self, ui: &Ui, studio: &mut Studio, anchor: Rect) {
+        let is_name = |open: &mut Open| matches!(open, Open::Name { .. });
+        let Some(Open::Name { id, text }) = self.open.take_if(is_name) else {
+            return;
+        };
+        if studio.view().my_sounds.iter().any(|p| p.id == id) {
+            self.open = name(ui, studio, id, anchor, text);
+        }
     }
 
     /// The menu of a sound, and the field for its name.

@@ -53,7 +53,7 @@ pub(in crate::ui) use focus::among;
 pub use footswitch::{empty_ring, footswitch, plain_ring, signal, Stop, RING};
 pub use icons::{square, station_mark, Icon};
 pub(in crate::ui) use knob::{below, bubble, place};
-pub use knob::{dial, Knob};
+pub use knob::{dial, is_changed, Knob};
 pub use paint::{focus_ring, touched};
 pub use places::{places, Places};
 pub use rows::{paint_name, scrolling, Entry, NAME_AIR};
