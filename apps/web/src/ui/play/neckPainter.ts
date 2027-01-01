@@ -1,6 +1,6 @@
 /** What every drawn neck has in common, the large one and the strip: it follows the guitar and draws only what changed. */
 import type { EngineStatus } from '../../core/model';
-import { drawNeck } from './drawNeck';
+import { drawNeck, type NeckPicture } from './drawNeck';
 import { notesOnNeck, type NeckSetup } from './neckNotes';
 import { neckShape, type NeckPlace, type NeckShape } from './neckShape';
 import { Swing } from './swing';
@@ -21,8 +21,11 @@ export class NeckPainter {
     this.#drawn = '';
   }
 
-  /** Before every refresh of the screen. */
-  frame(g: CanvasRenderingContext2D, status: Pick<EngineStatus, 'strings' | 'keys'>, setup: NeckSetup, now: number, isCalm: boolean): void {
+  /** Before every refresh of the screen. `more` is what else is written on the neck. */
+  frame(
+    g: CanvasRenderingContext2D, status: Pick<EngineStatus, 'strings' | 'keys'>, setup: NeckSetup, now: number, isCalm: boolean,
+    more: Pick<NeckPicture, 'typed' | 'marked' | 'tip' | 'hasAllNumbers'> = {},
+  ): void {
     const { shape } = this;
     if (!shape) return;
     const notes = notesOnNeck(status, setup);
@@ -30,9 +33,9 @@ export class NeckPainter {
     // In quarters of a pixel: nobody sees less.
     const steps = shape.spacing * 1.4;
     const swing = this.#swing.width.map((width) => (isCalm ? (width > 0 ? STILL : 0) : Math.round(width * steps) / steps));
-    const picture = JSON.stringify([notes, setup.tuning, swing]);
+    const picture = JSON.stringify([notes, setup.tuning, swing, more]);
     if (picture === this.#drawn) return;
     this.#drawn = picture;
-    drawNeck(g, { shape, tuning: setup.tuning, notes, swing, letters: this.#letters });
+    drawNeck(g, { shape, tuning: setup.tuning, notes, swing, letters: this.#letters, ...more });
   }
 }

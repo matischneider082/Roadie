@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type Ref } from 'react';
-import type { Lesson, Study } from '../../core/harmony';
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import type { Lesson as Content, Study } from '../../core/harmony';
 import { useFrame, useStudio, useView } from '../../core/react';
 import { PREVIEW_TOUCH } from '../../core/session';
 import { heldKeys } from '../../core/status';
 import { Button, Chooser, MenuButton, Stepper } from '../controls';
-import { createStore } from '../store';
-import { Surface } from './Surface';
+import { keysOctave, typing } from '../frame/state';
+import { createSavedStore, createStore } from '../store';
 import './learn.css';
+import { neckFrom } from './Neck';
 
 const first: Study = { root: 0, kind: 'chord', index: 0, inversion: 0, shape: 0 };
 const studying = createStore(first);
@@ -15,9 +16,18 @@ const kinds = [
   { value: 'scale', label: 'Scales' },
   { value: 'mode', label: 'Modes' },
 ] as const;
+const KINDS = { chord: 'Chord', scale: 'Scale', mode: 'Mode' };
+const LABELS = [
+  { value: 'notes', label: 'Notes' },
+  { value: 'degrees', label: 'Degrees' },
+] as const;
+/** The core names the usual chords first. */
+const USUAL = 8;
+/** What a lesson is about on the instrument: the one that was there before it. */
+export const lessonOn = createSavedStore<'neck' | 'keys'>('roadie.lesson-on', ['neck', 'keys'], 'neck');
 
 /** Short, local examples with the armed sound. Never write them to a take. */
-function useExample(lesson: Lesson | null) {
+function useExample(lesson: Content | null) {
   const studio = useStudio();
   const [playing, setPlaying] = useState(false);
   const example = useMemo(() => {
@@ -77,167 +87,174 @@ function audition(hear: () => void) {
   };
 }
 
-export function Learn() {
+export type Learning = NonNullable<ReturnType<typeof useLesson>>;
+
+/** The lesson, for as long as its tab is open: its words are above the instrument, and its marks on it. */
+export function useLesson(isOpen: boolean) {
   const studio = useStudio();
   const study = studying.use();
   const input = useView((view) => [view.input.transpose, ...view.input.tuning]);
-  const lesson = useMemo(() => studio.lesson(study), [studio, study, input]);
-  const { playing, play, stop, sounding } = useExample(lesson);
+  const lesson = useMemo(() => (isOpen ? studio.lesson(study) : null), [studio, study, input, isOpen]);
+  const example = useExample(lesson);
   const [history, remember] = useState<Study[]>([]);
-  const [degrees, showDegrees] = useState(false);
+  const [withDegrees, showDegrees] = useState(false);
+  const [isShort, setShort] = useState(false);
   const tip = useRef<HTMLParagraphElement>(null);
-  const board = useRef<HTMLDivElement>(null);
+  const chart = useRef<HTMLDivElement>(null);
+  /** On the chart. */
+  const fingers = useRef(new Set<number>());
+  /** What is touched or typed is reported as it sounds, and what a controller plays as if there were no capo. */
+  const isAsHeard = () => example.sounding.size > 0 || fingers.current.size > 0 || typing.get();
   const last = useRef([-1, 0, 0, 0, 0]);
-  const markers = useRef<{ button: HTMLElement; key: number }[]>([]);
-  useEffect(() => {
-    last.current[0] = -1;
-    markers.current = Array.from(board.current?.querySelectorAll<HTMLElement>('[data-key]') ?? [],
-      (button) => ({ button, key: Number(button.dataset.key) }));
-  }, [lesson]);
+  useEffect(() => void (last.current[0] = -1), [lesson, withDegrees]);
   useFrame((status) => {
-    if (!lesson || !tip.current) return;
+    if (!lesson) return;
     const before = last.current;
     const now = status.keys;
-    const preview = sounding.size > 0;
-    if (before[0] === now[0] && before[1] === now[1] && before[2] === now[2] &&
-        before[3] === now[3] && before[4] === Number(preview)) return;
+    const isExample = example.sounding.size > 0;
+    const how = Number(isExample) + 2 * Number(isAsHeard());
+    if (before[0] === now[0] && before[1] === now[1] && before[2] === now[2] && before[3] === now[3] && before[4] === how) return;
     for (let i = 0; i < 4; i++) before[i] = now[i]!;
-    before[4] = Number(preview);
-    const transpose = preview ? 0 : input[0]!;
-    for (const { button, key } of markers.current) {
-      const source = key - transpose;
-      button.toggleAttribute('data-sounding', source >= 0 && source <= 127 && !!(now[source >> 5]! & (1 << (source & 31))));
-    }
-    const keys = heldKeys(status);
-    tip.current.textContent = preview || !keys.length ? lesson.tip : studio.feedback(study, keys);
+    before[4] = how;
+    const transpose = input[0]!;
+    const keys = heldKeys(status).map((key) => (isAsHeard() ? key - transpose : key));
+    const heard = new Set(keys.map((key) => key + transpose));
+    chart.current?.querySelectorAll<HTMLElement>('[data-key]').forEach((mark) => {
+      mark.toggleAttribute('data-sounding', heard.has(Number(mark.dataset.key)));
+    });
+    if (tip.current) tip.current.textContent = isExample || !keys.length ? lesson.tip : studio.feedback(study, keys);
   });
-  if (!lesson) return <div className="play"><p>The lesson could not be loaded.</p><Surface /></div>;
-
-  const { root, kind, index, inversion } = study;
-  const chord = kind === 'chord';
-  const shape = lesson.shapes[study.shape] ? study.shape : 0;
-  const selected = lesson.shapes[shape];
-  const choose = (change: Partial<Study>) => studying.set({ ...study, inversion: 0, shape: 0, ...change });
-  const menu = (label: string, options: string[], current: number, set: (value: number) => void) => (
-    <MenuButton
-      label={label}
-      title={label}
-      columns={options.length > 8 ? 2 : 1}
-      items={options.map((name, i) => ({ label: name, checked: current === i, onSelect: () => set(i) }))}
-    >
-      {options[current]}
-    </MenuButton>
-  );
-  return (
-    <div className="play learning">
-      <section className="lesson scrolls" aria-label="Chord and scale assistant">
-        <div className="lesson-ways">
-          <Chooser label="Learn" options={kinds} value={kind} onChange={(kind) => choose({ kind, index: 0 })} />
-          {menu('Root', lesson.roots, root, (root) => choose({ root }))}
-          {menu('Pattern', lesson.options, index, (index) => choose({ index }))}
-          {chord && menu('Inversion', lesson.inversions, inversion, (inversion) => choose({ inversion }))}
-          {lesson.shapes.length > 1 && (
-            <Stepper label="Fingering" min={0} max={lesson.shapes.length - 1} value={shape}
-              format={(i) => `Shape ${i + 1} of ${lesson.shapes.length}`} onChange={(shape) => choose({ inversion, shape })} />
-          )}
-          {history.length > 0 && (
-            <Button icon="left" onClick={() => {
-              studying.set(history[history.length - 1]!);
-              remember(history.slice(0, -1));
-            }}>Back</Button>
-          )}
-        </div>
-        <div className="lesson-columns">
-          <div>
-            <div className="lesson-name">
-              <h1>{lesson.title}</h1>
-              <Button icon={playing ? 'stop' : 'play'} onClick={() => playing ? stop() : play(lesson.preview, chord)}>
-                {playing ? 'Stop example' : 'Listen'}
-              </Button>
-            </div>
-            <div className="lesson-tones" aria-label="Notes and degrees">
-              {lesson.tones.map(({ pitch, name, degree }) => (
-                <button type="button" key={pitch} aria-label={`Hear ${name}, degree ${degree}`}
-                  {...audition(() => play([lesson.preview.find((key) => key % 12 === pitch) ?? 48 + pitch], false))}>
-                  {name}<small>{degree}</small>
-                </button>
-              ))}
-            </div>
-            <p ref={tip} aria-live="polite">{lesson.tip}</p>
-          </div>
-          <div>
-            <h2>{chord ? 'Try a substitute' : 'Chords in this scale'}</h2>
-            <div className="lesson-links">
-              {lesson.links.map(({ label, why, target }) => (
-                <button type="button" key={`${target.root}-${target.index}`} onClick={() => {
-                  remember([...history.slice(-15), study]);
-                  studying.set(target);
-                }}>
-                  {label}<small>{why}</small>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="lesson-guide">
-          {chord ? selected ? (
-            <>
-              <b aria-label="Frets from low to high">{selected.frets.slice().reverse().map((f) => f ?? '×').join('  ')}</b>
-              <p>Low to high · × mute · 0 open · fingers 1 to 4 from index to little</p>
-            </>
-          ) : <p>No complete shape in this tuning. Try another bass note.</p> : (
-            <>
-              <Chooser label="Fret labels" options={[{ value: 'notes', label: 'Notes' }, { value: 'degrees', label: 'Degrees' }]}
-                value={degrees ? 'degrees' : 'notes'} onChange={(label) => showDegrees(label === 'degrees')} />
-              <p>Start and finish on a ringed root. Tap any marked note to hear it.</p>
-            </>
-          )}
-        </div>
-      </section>
-      <Surface>
-        <Practice board={board} chord={chord} lesson={lesson} shape={selected} degrees={!chord && degrees} hear={(key) => play([key], false)} />
-      </Surface>
-    </div>
-  );
+  if (!isOpen) return null;
+  const isChord = study.kind === 'chord';
+  const shape = lesson?.shapes[study.shape] ? study.shape : 0;
+  return {
+    study, lesson, isChord, shape, fingering: lesson?.shapes[shape] ?? null, example, withDegrees, showDegrees, isShort, setShort,
+    tip, chart, fingers, isAsHeard,
+    choose: (change: Partial<Study>) => studying.set({ ...study, inversion: 0, shape: 0, ...change }),
+    follow: (target: Study) => {
+      remember([...history.slice(-15), study]);
+      studying.set(target);
+    },
+    goBack: history.length ? () => {
+      studying.set(history[history.length - 1]!);
+      remember(history.slice(0, -1));
+    } : null,
+    startAgain: () => studying.set(first),
+  };
 }
 
-function Practice({ lesson, shape, degrees, hear, board, chord }: {
-  lesson: Lesson;
-  shape: Lesson['shapes'][number] | undefined;
-  degrees: boolean;
-  board: Ref<HTMLDivElement>;
-  chord: boolean;
-  hear: (key: number) => void;
-}) {
+/** The words of the lesson. */
+export function Lesson({ learning }: { learning: Learning }) {
+  const { study, lesson, isChord, shape, fingering, example, withDegrees, isShort, tip, choose, follow, goBack } = learning;
+  const title = useRef<HTMLHeadingElement>(null);
+  const from = neckFrom.use();
+  const octave = keysOctave.use();
+  const isOnKeys = lessonOn.use() === 'keys';
+  const id = useId();
+  /** The focus was on something that is gone now, and this is what the lesson is about. */
+  const afterwards = (go: () => void) => () => {
+    go();
+    requestAnimationFrame(() => title.current?.focus());
+  };
+  if (!lesson) {
+    return (
+      <section className="lesson" aria-label="Chord and scale assistant">
+        <div className="lesson-name">
+          <p>This lesson could not be loaded.</p>
+          <Button edge="start" icon="left" onClick={afterwards(learning.startAgain)}>Back to C major</Button>
+        </div>
+      </section>
+    );
+  }
+  const { root, kind, index, inversion } = study;
+  const choice = (label: string, options: string[], current: number, set: (value: number) => void, groups?: readonly [string, string]) => {
+    // A space would part the id in two.
+    const own = id + label.replace(' ', '-');
+    return (
+      <div className="lesson-choice">
+        <small id={own}>{label}</small>
+        <MenuButton
+          id={`${own}-menu`}
+          aria-labelledby={`${own} ${own}-menu`}
+          label={label}
+          edge="start"
+          columns={options.length > 8 ? 2 : 1}
+          items={options.map((name, i) => ({
+            label: name, checked: current === i, onSelect: () => set(i), group: groups?.[i < USUAL ? 0 : 1],
+          }))}
+        >
+          {options[current]}
+        </MenuButton>
+      </div>
+    );
+  };
+  const { playing, play, stop } = example;
   return (
-    <div className="practice-scroll">
-      <div className="practice" ref={board} role="group" aria-label="Practice fretboard">
-        {lesson.open.map((open, i) => (
-          <div className="practice-string" key={i} style={{ '--wire': `var(--string-${i + 1})` } as CSSProperties}>
-            <span>{lesson.roots[open % 12]}</span>
-            {lesson.frets.map((fret) => {
-              const key = open + fret;
-              const tone = lesson.tones.find((note) => note.pitch === key % 12);
-              const finger = shape?.fingers[i];
-              if (!tone || key > 127 || (chord && shape?.frets[i] !== fret)) {
-                return <span key={fret}>{fret === 0 && shape?.frets[i] === null ? '×' : ''}</span>;
-              }
-              const label = finger ? String(finger) : shape ? '0' : degrees ? tone.degree : tone.name;
-              return (
-                <button type="button" key={fret} data-key={key} data-root={tone.degree === '1' || undefined}
-                  aria-label={`String ${i + 1}, fret ${fret}, ${tone.name}${finger ? ', finger ' + finger : ''}`}
-                  {...audition(() => hear(key))}>
-                  <b>{label}</b>
-                </button>
-              );
-            })}
-          </div>
-        ))}
-        <div className="practice-numbers" aria-hidden="true">
-          <span />
-          {lesson.frets.map((fret) => <span key={fret}>{fret}</span>)}
+    <section className="lesson scrolls" aria-label="Chord and scale assistant">
+      <div className="lesson-ways">
+        <Chooser label="Learn" options={kinds} value={kind} onChange={(kind) => choose({ kind, index: 0 })} />
+        <div className="lesson-choices">
+          {choice('Root', lesson.roots, root, (root) => choose({ root }))}
+          {choice(KINDS[kind], lesson.options, index, (index) => choose({ index }), isChord ? ['Most used', 'More chords'] : undefined)}
+          {isChord && choice('Lowest note', lesson.inversions, inversion, (inversion) => choose({ inversion }))}
         </div>
       </div>
-    </div>
+      <div className="lesson-name">
+        <h1 ref={title} tabIndex={-1}>{lesson.title}</h1>
+        <Button
+          icon={playing ? 'stop' : 'play'}
+          aria-label={playing ? 'Stop example' : undefined}
+          onClick={() => playing ? stop() : play(lesson.preview, isChord)}
+        >
+          {playing ? <>Stop<span> example</span></> : 'Listen'}
+        </Button>
+        {goBack && <Button icon="left" onClick={afterwards(goBack)}>Back</Button>}
+        <div className="lesson-shape">
+          {isChord && !isOnKeys && fingering && (
+            <>
+              {lesson.shapes.length > 1 && (
+                <Stepper label="Fingering" min={0} max={lesson.shapes.length - 1} value={shape}
+                  format={(i) => `Shape ${i + 1} of ${lesson.shapes.length}`} onChange={(shape) => choose({ inversion, shape })} />
+              )}
+              <b aria-label="Frets from low to high">{fingering.frets.slice().reverse().map((f) => f ?? '×').join('  ')}</b>
+            </>
+          )}
+          {!isChord && (
+            <>
+              <Chooser label="Labels" options={LABELS} value={withDegrees ? 'degrees' : 'notes'} onChange={(label) => learning.showDegrees(label === 'degrees')} />
+              {isShort && !isOnKeys && (
+                <Stepper label="Position" value={from} min={1} max={13} step={4} format={(n) => `Fret ${n}`} onChange={neckFrom.set} />
+              )}
+            </>
+          )}
+          {isOnKeys && <Stepper label="Octave" value={octave} min={1} max={6} format={(n) => `C${n}`} onChange={keysOctave.set} />}
+        </div>
+      </div>
+      <p className="lesson-key">
+        {!isChord ? 'Start and finish on a ringed root. Tap any marked note to hear it.'
+          : isOnKeys ? `Every marked key belongs to this chord. ${inversion > 0 ? `Put ${lesson.tones[inversion]?.name} lowest. ` : ''}The ring is the root.`
+          : fingering ? 'Low to high · × mute · 0 open · fingers 1 to 4 from index to little · ring: the root'
+          : 'No complete shape in this tuning. Try another lowest note.'}
+      </p>
+      <div className="lesson-tones" aria-label="Notes and degrees">
+        {lesson.tones.map(({ pitch, name, degree }) => (
+          <button type="button" key={pitch} aria-label={`Hear ${name}, degree ${degree}`}
+            {...audition(() => play([lesson.preview.find((key) => key % 12 === pitch) ?? 48 + pitch], false))}>
+            {name}<small>{degree}</small>
+          </button>
+        ))}
+      </div>
+      <p ref={tip} className="lesson-tip" aria-live="polite">{lesson.tip}</p>
+      <div className="lesson-more">
+        <h2>{isChord ? 'Try a substitute' : 'Chords in this scale'}</h2>
+        <div className="lesson-links">
+          {lesson.links.map(({ label, why, target }) => (
+            <button type="button" key={`${target.root}-${target.index}`} onClick={afterwards(() => follow(target))}>
+              {label}<small>{why}</small>
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }

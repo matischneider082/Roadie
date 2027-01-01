@@ -414,9 +414,12 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     // The first bass part should load its tuned sound, even though it shares a factory preset.
     expect(await page.evaluate('trackNow().patch.id')).toBe('song-001-1');
     expect(await page.text('.pinned-song b')).toBe('Electric Feel');
-    expect(await page.evaluate('document.querySelector(".pinned a").href')).toBe('https://music.youtube.com/search?q=MGMT%20Electric%20Feel');
     await page.press('Stop preview');
     await page.until('!studio.status.previewingGroove && !studio.demoIsPlaying');
+    await page.evaluate('void (window.open = (address) => { window.opened = address; })');
+    await page.press('More for this song');
+    await page.tap('.menu .row');
+    expect(await page.evaluate('opened')).toBe('https://music.youtube.com/search?q=MGMT%20Electric%20Feel');
     await page.size(...LARGE);
     await page.rest();
     await page.tap('.pinned-song');
@@ -703,14 +706,17 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await page.press('Roadie Radio');
       const cut = await page.evaluate<string[]>(`(async () => {
         const cut = [];
-        for (const station of document.querySelectorAll('.stations button')) {
-          station.click();
+        for (let i = 0; i < document.querySelectorAll('.stations button').length; i++) {
+          document.querySelectorAll('.stations button')[i].click();
           await drawn();
           const rows = [...document.querySelectorAll('.along-sounds .row')];
+          if (!rows.length) cut.push('station ' + i + ' shows no sound');
           for (const row of rows) {
             const [box, text] = [row, row.querySelector('small')].map((e) => e.getBoundingClientRect());
             if (!isWhole(row.querySelector('small')) || text.bottom > box.bottom) cut.push(row.innerText);
           }
+          document.querySelector('.all-stations').click();
+          await drawn();
         }
         return cut;
       })()`);

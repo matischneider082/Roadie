@@ -4,7 +4,7 @@ import type { Patch, SessionView } from '../src/core/model';
 import { SessionCore } from '../src/core/session';
 import { indexSongs, MOST_RESULTS, nextRow, plain, searchSongs, slipsToBeginning, type Named } from '../src/ui/play/findSongs';
 import { asName, currentPart, freeName, hasSteps, letGo, partAfter, pinnedSong, playableSongs, playPart, songOf } from '../src/ui/play/songs';
-import { countLine } from '../src/ui/play/SongSearch';
+import { aboutSongs, countOf } from '../src/ui/play/SongSearch';
 import { coreModule } from './support/core';
 
 /** All songs, letter by letter, on a computer that is busy with something else. */
@@ -98,13 +98,14 @@ describe('the search', () => {
     const lost = words.filter((one) => !searchSongs(all, one.title.slice(0, 2) + one.title.slice(3)).includes(one));
     expect(lost.length / words.length).toBeLessThan(0.05);
   }, SLOW_MS);
-  it('says how much it found in the words of the desktop app', () => {
-    expect(countLine(true, 0, 298, 'Flash FM')).toBe('Type a title or an artist. 298 songs are in the list. These are on Flash FM:');
-    expect(countLine(true, 0, 298)).toBe('Type a title or an artist. 298 songs are in the list.');
-    expect(countLine(false, 0, 298)).toBe('No song like that in the list');
-    expect(countLine(false, 1, 298)).toBe('1 song');
-    expect(countLine(false, 12, 298)).toBe('12 songs');
-    expect(countLine(false, MOST_RESULTS, 298)).toBe('The first 40 songs');
+  it('says how much it found, and what a song leads to before it is tapped', () => {
+    expect([0, 1, 12, 298].map((count) => countOf('songs', count))).toEqual(['No songs', '1 song', '12 songs', '298 songs']);
+    expect([0, 1, 6].map((count) => countOf('sounds', count))).toEqual(['No sounds', '1 sound', '6 sounds']);
+    expect(aboutSongs(298, true, 'Flash FM')).toBe('These are on Flash FM. Unofficial tones. A tap plays a short example.');
+    expect(aboutSongs(12, true)).toBe('Unofficial tones. A tap plays a short example.');
+    // Not over a song that plays, and not for a guest.
+    expect(aboutSongs(12, false)).toBe('Unofficial tones.');
+    expect(aboutSongs(0, true)).toBe('Nothing like that in the list.');
   });
   it('lets the arrows stay in their column', () => {
     // Seven results in two columns: 0 1, 2 3, 4 5, 6. The desktop app has the same test.

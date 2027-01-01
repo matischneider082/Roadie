@@ -1,11 +1,10 @@
 import { useStudio, useView } from '../../core/react';
 import type { Patch } from '../../core/model';
-import { usualSound } from './shelves';
+import { usualOf } from './chooseSound';
 
-/** The sound as its maker left it: the factory, the player, or a language model. Null if no one knows it. */
+/** The sound as its maker left it; see `usualOf`. */
 export function useUsual(sound: Patch): Patch | null {
   const studio = useStudio();
-  const mySounds = useView((view) => view.mySounds);
-  const ideas = studio.ai.state.designer?.turns.flatMap((turn) => turn.reply.sounds) ?? [];
-  return usualSound(sound, [studio.catalog.patches, mySounds, ideas]);
+  useView((view) => view.mySounds);
+  return usualOf(studio, sound);
 }

@@ -15,14 +15,26 @@ export function videoType(): string | undefined {
     .find((type) => MediaRecorder.isTypeSupported(type));
 }
 
+/** A flat neck gets a margin above and below rather than be a mere stripe. */
+const LEAST = 96;
+
+/** The largest clip in the proportions of an instrument, which on a phone held upright is upright too. */
+export function clipSize(width: number, height: number, most: number): [width: number, height: number] {
+  const scale = most / Math.max(width, height);
+  // Some videos cannot have an odd number of lines or columns.
+  const even = (side: number) => Math.max(LEAST, 2 * Math.round(side * scale / 2));
+  return [even(width), even(height)];
+}
+
 /** Only copy the instrument canvas, never the surrounding page, panels or desktop. */
 export function recordClip(studio: Studio, source: () => HTMLCanvasElement | null, format: ClipFormat): Take {
   const instrument = source();
   if (!instrument?.width) throw new Error('Show the neck or keys to record a clip.');
   const canvas = document.createElement('canvas');
   const video = format === 'video';
-  const w = canvas.width = video ? 800 : 480;
-  const h = canvas.height = Math.max(96, Math.min(w / 2, 2 * Math.round(instrument.height * w / instrument.width / 2)));
+  const [w, h] = clipSize(instrument.width, instrument.height, video ? 800 : 480);
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: !video });
   if (!ctx) throw new Error('This browser cannot draw a clip.');
   const tracks = studio.view.project.tracks;
@@ -33,7 +45,9 @@ export function recordClip(studio: Studio, source: () => HTMLCanvasElement | nul
     if (!frame?.width) return stop();
     ctx.fillStyle = 'rgb(27 32 31)';
     ctx.fillRect(0, 0, w, h);
-    ctx.drawImage(frame, 0, 0, w, h);
+    // It may have been turned or changed since.
+    const scale = Math.min(w / frame.width, h / frame.height);
+    ctx.drawImage(frame, (w - frame.width * scale) / 2, (h - frame.height * scale) / 2, frame.width * scale, frame.height * scale);
     encoder.frame();
   };
   const interval = setInterval(draw, video ? 50 : 100);

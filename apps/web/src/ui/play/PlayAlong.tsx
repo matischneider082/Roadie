@@ -1,57 +1,43 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef } from 'react';
 import marks from '../../../../../assets/station-marks.json';
-import { useStudio } from '../../core/react';
-import { Icon, isKeyboardUser } from '../controls';
+import { Button, Icon } from '../controls';
 import { createStore } from '../store';
 import { DrummerButton } from './DrummerButton';
-import type { StationRow } from './shelves';
-import { isSearching } from './songs';
+import { shownSounds, type StationRow } from './shelves';
 import { SoundTile } from './SoundTile';
+import { useListKeys } from './useListKeys';
 
 interface PlayAlongProps {
   /** At least one. */
   stations: readonly StationRow[];
   /** Id of the sound that plays now. */
   current: string;
-  onChoose: (id: string) => void;
+  /** Null if it can only be looked at. */
+  onChoose: ((id: string) => void) | null;
 }
 
-/** The station that is open. A visit to the tuner or the mixer leads back to it. */
+/** The station that is open, or nothing while all of them are shown. A visit to the tuner or the mixer leads back to it. */
 export const lastStation = createStore('');
 
-/**
- * Roadie Radio. First "Which song?", below it the stations, and beside them the
- * sounds of the chosen one, each with what to do with it, and a drummer.
- */
+/** Roadie Radio: first all stations, then the sounds of the chosen one, each with what to do with it, and a drummer. */
 export function PlayAlong({ stations, current, onChoose }: PlayAlongProps) {
-  const { catalog } = useStudio();
   const last = lastStation.use();
-  const shown = stations.find(({ id }) => id === last) ?? stations[0]!;
-  const choose = (sound: string) => {
-    lastStation.set(shown.id);
-    onChoose(sound);
-  };
+  const place = useRef<HTMLDivElement>(null);
+  const before = useRef(last);
+  const shown = stations.find(({ id }) => id === last);
+  useEffect(() => {
+    if (before.current === last) return;
+    const from = before.current;
+    before.current = last;
+    place.current!.closest('.sound-shelf')?.scrollTo(0, 0);
+    // What was pressed is gone, so the focus goes to the way back, or to the station one comes from.
+    if (document.activeElement !== document.body) return;
+    place.current!.querySelector<HTMLElement>(last ? '.all-stations' : `[data-id="${from}"]`)?.focus();
+  }, [last]);
   return (
-    <>
-      <div className="along-list">
-        {catalog.songs.length > 0 && (
-          <button type="button" className="which-song" onClick={() => isSearching.set(true)}>
-            <Icon name="search" />
-            Which song?
-          </button>
-        )}
-        {import.meta.env.VITE_SESSION_ROOM === '1' && (
-          <a href="/room/" target="_blank" rel="noopener noreferrer">Reference player and calls ↗</a>
-        )}
-        <Stations stations={stations} shown={shown.id} />
-      </div>
-      <div key={shown.id} className="along-sounds scrolls" role="group" aria-label={shown.name}>
-        {shown.sounds.map(({ patch, role, hint }) => (
-          <SoundTile key={`${role} ${patch.id}`} sound={patch} isCurrent={patch.id === current} detail={hint} end={role} onChoose={choose} />
-        ))}
-        {shown.groove && <DrummerButton groove={shown.groove} asTile />}
-      </div>
-    </>
+    <div ref={place} className="along">
+      {shown ? <Station station={shown} current={current} onChoose={onChoose} /> : <Stations stations={stations} />}
+    </div>
   );
 }
 
@@ -65,38 +51,57 @@ function StationMark({ id }: { id: string }) {
   );
 }
 
-function Stations({ stations, shown }: { stations: readonly StationRow[]; shown: string }) {
-  const list = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    void list.current!.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest' });
-  }, [shown]);
-  const onKeyDown = (event: KeyboardEvent) => {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (!step || !isKeyboardUser()) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const at = stations.findIndex(({ id }) => id === shown);
-    const next = stations[(at + step + stations.length) % stations.length]!;
-    lastStation.set(next.id);
-    list.current!.querySelector<HTMLElement>(`[data-station="${next.id}"]`)?.focus();
-  };
+function Stations({ stations }: { stations: readonly StationRow[] }) {
+  const { stop, keys } = useListKeys(stations.map(({ id }) => id), '');
+  useEffect(() => shownSounds.set(null), []);
   return (
-    <div ref={list} className="stations scrolls" role="radiogroup" aria-label="Roadie Radio" onKeyDown={onKeyDown}>
-      {stations.map(({ id, name, music }) => (
-        <button
-          key={id}
-          type="button"
-          role="radio"
-          data-station={id}
-          aria-checked={id === shown}
-          tabIndex={id === shown ? 0 : -1}
-          onClick={() => lastStation.set(id)}
-        >
-          <StationMark id={id} />
+    <>
+      {import.meta.env.VITE_SESSION_ROOM === '1' && (
+        <a href="/room/" target="_blank" rel="noopener noreferrer">Reference player and calls ↗</a>
+      )}
+      <div className="stations" role="group" aria-label="Roadie Radio" {...keys}>
+        {stations.map(({ id, name, music }) => (
+          <button key={id} type="button" data-id={id} title={`${name}: ${music}`} tabIndex={id === stop ? 0 : -1} onClick={() => lastStation.set(id)}>
+            <StationMark id={id} />
+            <b>{name}</b>
+            <span>{music}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Station({ station, current, onChoose }: { station: StationRow } & Pick<PlayAlongProps, 'current' | 'onChoose'>) {
+  const { id, name, music, sounds, groove } = station;
+  const { stop, keys } = useListKeys(sounds.map(({ patch }) => patch.id), current);
+  useEffect(() => shownSounds.set({ shelf: 'along', sounds: sounds.map(({ patch }) => patch.id) }), [sounds]);
+  return (
+    <>
+      <header className="station">
+        <Button className="all-stations" icon="left" edge="start" onClick={() => lastStation.set('')}>
+          All stations
+        </Button>
+        <StationMark id={id} />
+        <p>
           <b>{name}</b>
           <span>{music}</span>
-        </button>
-      ))}
-    </div>
+        </p>
+      </header>
+      <div className="along-sounds" role="group" aria-label={name} {...keys}>
+        {sounds.map(({ patch, role, hint }) => (
+          <SoundTile
+            key={`${role} ${patch.id}`}
+            sound={patch}
+            isCurrent={patch.id === current}
+            detail={hint}
+            end={role}
+            tabIndex={patch.id === stop ? 0 : -1}
+            onChoose={onChoose}
+          />
+        ))}
+        {groove && <DrummerButton groove={groove} asTile />}
+      </div>
+    </>
   );
 }

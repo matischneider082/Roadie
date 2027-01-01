@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useJam, useStudio } from '../../core/react';
 import type { Track } from '../../core/model';
 import { Pedalboard } from '../board/Pedalboard';
@@ -7,11 +7,12 @@ import { RoadiePick } from '../ai/Pick';
 import { BackCloses, Button } from '../controls';
 import { goAsk, surface } from '../frame/state';
 import { phonePart } from '../mobile/state';
-import { Learn } from './Learn';
+import { Lesson, useLesson } from './Learn';
 import { Macros } from './Macros';
 import { PinnedSong } from './PinnedSong';
+import { Practice } from './Practice';
 import { isSearching, pinnedSong, stopPreview } from './songs';
-import { SongSearch } from './SongSearch';
+import { SongSearch, WhichSong } from './SongSearch';
 import { SoundPicker } from './SoundPicker';
 import { SoundTitle } from './SoundTitle';
 import { Surface } from './Surface';
@@ -23,12 +24,19 @@ export function PhonePlay({ track }: { track: Track }) {
   const pane = playShows.use() === 'board' ? 'board' : part;
   const pinned = pinnedSong.use();
   const searching = isSearching.use();
-  const shown = surface.use();
-  const isLearning = pane === 'play' && shown === 'learn';
+  const learning = useLesson(surface.use() === 'learn' && pane === 'play');
+  const isLearning = !!learning;
   useEffect(() => () => {
     if (pinnedSong.get()) stopPreview(studio);
   }, [studio, isLearning]);
-  if (pane === 'sounds' && searching) {
+  const play = useRef<HTMLDivElement>(null);
+  // In a very low window the pedal scrolls, and the next one begins at its top.
+  useLayoutEffect(() => {
+    play.current?.scrollTo(0, 0);
+  }, [pane]);
+  // Whoever leaves the pedal has left the search. It would wait there with the old words in it, instead of the sounds.
+  useLayoutEffect(() => () => isSearching.set(false), [pane]);
+  if (searching && (pane === 'sounds' || pane === 'play')) {
     return (
       <>
         <BackCloses onClose={() => isSearching.set(false)} />
@@ -36,10 +44,9 @@ export function PhonePlay({ track }: { track: Track }) {
       </>
     );
   }
-  if (isLearning) return <Learn />;
-  const hasSong = pinned && (pane === 'sounds' || pane === 'play');
+  const hasSong = pinned && !isLearning && (pane === 'sounds' || pane === 'play');
   return (
-    <div className="play" data-pane={pane}>
+    <div ref={play} className={isLearning ? 'play learning' : 'play'} data-pane={pane}>
       <div className="sound" data-shows={pane === 'board' ? 'board' : 'sounds'} data-pinned={hasSong ? '' : undefined}>
         {hasSong && <PinnedSong pinned={pinned} sound={track.patch} />}
         <SoundTitle track={track} />
@@ -52,7 +59,16 @@ export function PhonePlay({ track }: { track: Track }) {
         {pane === 'sliders' && <Macros track={track} />}
         {pane === 'board' && <Pedalboard track={track} />}
       </div>
-      {pane === 'play' && <Surface />}
+      {pane === 'play' && (
+        <Surface>
+          {learning && (
+            <div className="lesson-and-chart">
+              <Lesson learning={learning} />
+              <Practice learning={learning} />
+            </div>
+          )}
+        </Surface>
+      )}
     </div>
   );
 }
@@ -63,11 +79,7 @@ function Ways() {
   const jam = useJam();
   return (
     <div className="sound-ways">
-      {studio.catalog.songs.length > 0 && (
-        <Button icon="search" edge="start" onClick={() => isSearching.set(true)}>
-          Which song?
-        </Button>
-      )}
+      <WhichSong edge="start" />
       {!jam && (
         <Button picture={<RoadiePick size={34} />} onClick={() => goAsk(studio)}>
           Roadie

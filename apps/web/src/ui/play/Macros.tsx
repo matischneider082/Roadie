@@ -4,6 +4,7 @@ import type { Track } from '../../core/model';
 import { switchedOff } from '../board/pedals';
 import { Slider } from '../controls';
 import { workspace } from '../frame/workspace';
+import { useIsFixed } from './useIsFixed';
 import { useUsual } from './useUsual';
 
 /**
@@ -14,8 +15,9 @@ export function Macros({ track }: { track: Track }) {
   const studio = useStudio();
   const { controls } = workspace.use();
   const usually = useUsual(track.patch)?.macros;
+  const isFixed = useIsFixed(track.id);
   return (
-    <div className="macros" role="group" aria-label="Sound">
+    <div className="macros" role="group" aria-label="Sound" inert={isFixed}>
       {controls.map((i) => {
         const name = MACRO_NAMES[i]!;
         const off = switchedOff(track.patch, i);

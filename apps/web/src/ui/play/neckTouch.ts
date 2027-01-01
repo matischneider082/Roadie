@@ -10,7 +10,7 @@
  * A string plays one note at a time. A second finger on it hammers on, and lifting it pulls off
  * back to the first.
  */
-import { fretAt, stringAt, stringY, type NeckShape } from './neckShape';
+import { fretAt, stringAt, stringY, wireOf, type NeckShape } from './neckShape';
 
 export interface TouchSound {
   on(id: number, key: number, vel: number, string: number): void;
@@ -127,7 +127,7 @@ export class NeckTouch {
     const bend = Math.min(1, Math.max(0, across) / (shape.spacing - BEND_AFTER)) * MOST_BEND;
 
     const fret = fretAt(shape, x);
-    const wire = shape.wires[Math.min(fret, voice.fret)] ?? 0;
+    const wire = wireOf(shape, Math.min(fret, voice.fret));
     const slid = fret !== voice.fret && (Math.abs(fret - voice.fret) > 1 || Math.abs(x - wire) > WIRE_MARGIN);
     this.#shape(voice, slid ? fret : voice.fret, bend);
     this.#rested.set(finger, voice.fret);
