@@ -6,7 +6,7 @@ import { AMP_MODS } from '../board/kinds';
 import { resolvedCab } from '../board/pedals';
 import { Button, Chooser } from '../controls';
 import { GET_APP } from '../jam/links';
-import { cabHistoryOf, ampHistoryOf, kindName, micHistoryOf, type CatalogHit } from './catalog';
+import { boardName, cabHistoryOf, ampHistoryOf, kindName, micHistoryOf, type CatalogHit } from './catalog';
 import type { DevRecord } from './models';
 import { cameFrom } from './profiles';
 import { guitarOf, isWired, sharedSound, takesAnAmp, type Wish } from './putOn';
@@ -36,6 +36,7 @@ const THEIRS = 'track';
 export function Card({ hit, profile, id, now, sounds, wish, onWish, finish, onFinish, record, children }: CardProps) {
   const guitar = guitarOf(hit);
   const shared = sharedSound(hit, sounds);
+  const onBoard = boardName(hit);
   const isInstrument = hit.kind === 'instrument';
   /** Whatever cabinet belongs to the amp, so it has no bars of its own. */
   const isPairing = hit.kind === 'cab' && hit.id === 'matched';
@@ -69,6 +70,7 @@ export function Card({ hit, profile, id, now, sounds, wish, onWish, finish, onFi
         </section>
       )}
       {shared && <p>{shared}</p>}
+      {onBoard && <p>On the pedalboard it is called {onBoard}.</p>}
       {isPairing && now && <p>{pairing(now)}</p>}
       {hit.history && (
         <section className="showroom-part">

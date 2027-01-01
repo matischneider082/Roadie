@@ -1,9 +1,10 @@
 import { proportional, Table } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
 import type { ReactNode } from 'react';
 import lockFile from '../../../../../crates/rh-dsp/presets/lock.json';
 import type { Patch } from '../../core/model';
 import { AMPS, CABS } from '../../ui/board/kinds';
-import { AMPS_HISTORY, ampHistoryOf, CABS_HISTORY, INSTRUMENTS, instrumentHistoryOf, type CabEntry, type InstrumentEntry } from '../../ui/showroom/catalog';
+import { AMPS_HISTORY, ampHistoryOf, boardName, CABS_HISTORY, INSTRUMENTS, instrumentHistoryOf, type CabEntry, type InstrumentEntry } from '../../ui/showroom/catalog';
 import { GUITARS } from '../../ui/showroom/guitars';
 import { sharedSound } from '../../ui/showroom/putOn';
 import { AmpCard, AmpDrawing, Away, GuitarCard, GuitarPicture, InstrumentCard, InstrumentPicture, Room } from '../gear';
@@ -14,6 +15,20 @@ const heads = AMPS_HISTORY.filter(({ id }) => id !== 'none');
 const aboutAmp = (id: string) => AMPS.find(({ value }) => value === id)?.about;
 // The pedalboard says "this amp" of its own, and here there is none.
 const aboutCab = ({ id }: CabEntry) => (id === 'matched' ? 'Follows the amplifier you choose.' : CABS.find(({ value }) => value === id)?.about);
+/** Under its name the one to look for in the app. */
+function nameOfCab(cab: CabEntry): ReactNode {
+  const onBoard = boardName({ ...cab, kind: 'cab' });
+  return (
+    <>
+      <strong>{cab.name}</strong>
+      {onBoard && (
+        <Text type="supporting" color="secondary" display="block">
+          On the pedalboard: {onBoard}
+        </Text>
+      )}
+    </>
+  );
+}
 const speakersOf = ({ id, specs }: CabEntry) => (id === 'matched' ? 'Depends on the amplifier' : (specs.Drivers ?? specs.Driver));
 
 const factory = (lockFile.derivations as unknown as readonly { config: Patch }[]).map(({ config }) => config);
@@ -158,7 +173,7 @@ export function GearPage() {
               verticalAlign="top"
               aria-label="Cabinets"
               columns={[
-                { key: 'name', header: 'Cabinet', width: proportional(1.2, { minWidth: 130 }), renderCell: ({ name }) => <strong>{name}</strong> },
+                { key: 'name', header: 'Cabinet', width: proportional(1.2, { minWidth: 130 }), renderCell: nameOfCab },
                 { key: 'about', header: 'What it does', width: proportional(1.9, { minWidth: 205 }), renderCell: aboutCab },
                 { key: 'speakers', header: 'Speakers', width: proportional(1, { minWidth: 108 }), renderCell: (cab) => <Said what="Speakers">{speakersOf(cab)}</Said> },
                 { key: 'era', header: 'From', width: proportional(1, { minWidth: 108 }), renderCell: ({ era }) => <Said what="From">{era}</Said> },

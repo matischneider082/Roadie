@@ -49,6 +49,7 @@ export function RigStory({ shape }: Pick<Patch, 'shape'>) {
                       <h3>{name}</h3>
                       <small>
                         {part}, {story.era}
+                        {story.name !== name && `. In the Showroom: ${story.name}`}
                       </small>
                       <p>{story.history}</p>
                       {more && (

@@ -1,5 +1,6 @@
 import catalog from '../../../../../crates/rh-dsp/presets/encyclopedia.json';
 import type { Patch } from '../../core/model';
+import { CABS, COMPS, DIRTS, ECHOES, MICS, MOTIONS, SPACES, type Kind } from '../board/kinds';
 import { plain } from '../play/findSongs';
 import type { Archetype, RGB } from './guitars';
 import { inBothUnits } from './lengths';
@@ -127,6 +128,14 @@ function kindWords(hit: CatalogHit): readonly [name: string, others: string] {
 }
 export const kindName = (hit: CatalogHit): string => kindWords(hit)[0];
 
+const MENUS: Record<'cab' | 'mic' | FxGroup, readonly Kind<string>[]> = { cab: CABS, mic: MICS, dirt: DIRTS, comp: COMPS, echo: ECHOES, space: SPACES, motion: MOTIONS };
+/** What the pedalboard calls it, where that is another name. Whoever goes from here to there looks for one of the two. */
+export function boardName(hit: CatalogHit): string | undefined {
+  if (hit.kind !== 'cab' && hit.kind !== 'mic' && hit.kind !== 'fx') return undefined;
+  const name = MENUS[hit.kind === 'fx' ? hit.group : hit.kind].find(({ value }) => value === hit.id)?.name;
+  return name === hit.name ? undefined : name;
+}
+
 // Accept the keyboard spelling of a cabinet size as well as the printed multiplication sign.
 const normalize = (text: string) => plain(text.replaceAll('×', 'x'));
 
@@ -137,9 +146,11 @@ const begins = (text: string, word: string): boolean => ` ${text}`.includes(` ${
 function indexHit(hit: CatalogHit) {
   // Include spec labels so a search can name a feature and its value in either order.
   const specs = Object.entries(hit.specs ?? {}).flat().join(' ');
+  const names = [hit.name, boardName(hit) ?? ''].map(normalize);
   return {
     hit,
-    name: normalize(hit.name),
+    names,
+    name: names.join(' '),
     is: normalize(kindWords(hit).join(' ')),
     tags: normalize(hit.tags.join(' ')),
     text: normalize([hit.era, hit.maker, hit.history, specs].join(' ')),
@@ -163,14 +174,14 @@ export function searchCatalog(query: SearchQuery, customProfiles: ReadonlyArray<
   const words = phrase.split(' ');
   const tag = query.tag?.trim().toLowerCase();
   const results: { hit: CatalogHit; rank: number; sum: number }[] = [];
-  for (const { hit, name, is, tags, text } of builtIn.concat(customProfiles.map(indexHit))) {
+  for (const { hit, names, name, is, tags, text } of builtIn.concat(customProfiles.map(indexHit))) {
     if (query.kind && hit.kind !== query.kind) continue;
     if (query.family && (!('family' in hit) || hit.family !== query.family)) continue;
     if (query.id && hit.id !== query.id) continue;
     if (tag && !hit.tags.some((value) => value.toLowerCase() === tag)) continue;
 
     // Prefer a complete ID or a leading phrase to a match scattered across multiple fields.
-    let rank = hit.id.toLowerCase() === typed ? 5 : name.startsWith(phrase) ? 4 : 3;
+    let rank = hit.id.toLowerCase() === typed ? 5 : names.some((one) => one.startsWith(phrase)) ? 4 : 3;
     let sum = 0;
     if (rank === 3) {
       for (const word of words) {

@@ -88,6 +88,12 @@ describe('the page about gear', () => {
     }
   });
 
+  it('says what each cabinet is called in the menu of the pedalboard', () => {
+    const rows = new Map(parts.get('cabinets')!.split('<tr').slice(2).map((row) => [wordsOf(/<strong>(.*?)<\/strong>/s.exec(row)![1]!), wordsOf(`<tr${row}`)]));
+    expect(rows.size).toBe(CABS.length);
+    for (const { value, name } of CABS) expect(rows.get(cabHistoryOf(value)!.name)).toContain(`On the pedalboard: ${name} `);
+  });
+
   it('explains the bars before the first of them, and ends with a way into the app', () => {
     expect(page.indexOf('not measurements')).toBeGreaterThan(0);
     expect(page.indexOf('not measurements')).toBeLessThan(page.indexOf('<h3'));

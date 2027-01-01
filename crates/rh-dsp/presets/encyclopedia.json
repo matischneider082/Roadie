@@ -51,7 +51,7 @@
       "id": "semiHollow",
       "name": "'64 Thinline Semi-Hollow",
       "era": "1964",
-      "maker": "American center-block thinline lineage",
+      "maker": "American centre-block thinline lineage",
       "priceLabel": "$2,850 (est.)",
       "color": [0.69, 0.31, 0.14],
       "tags": ["soul", "blues", "jazz", "warm", "chords"],
@@ -174,7 +174,7 @@
     },
     {
       "id": "offsetDualBass",
-      "name": "Harbor Offset Bass",
+      "name": "Harbour Offset Bass",
       "era": "1960",
       "maker": "American offset dual-pickup lineage",
       "priceLabel": "$1,100 – $2,200 (est.)",
@@ -182,7 +182,7 @@
       "tags": ["funk", "jazz", "fusion", "articulate", "bass"],
       "stats": { "output": 78, "sustain": 83, "brightness": 74, "attack": 86, "warmth": 62 },
       "specs": { "Scale": "34 in", "Pickups": "Two single coils", "Neck": "Narrow nut", "Blend": "Bridge forward" },
-      "history": "The Jazz Bass arrived in 1960 with a narrow neck and two pickups spaced along the string. Favoring the bridge pickup gave players the nasal definition heard in melodic fusion bass parts.",
+      "history": "The Jazz Bass arrived in 1960 with a narrow neck and two pickups spaced along the string. Favouring the bridge pickup gave players the nasal definition heard in melodic fusion bass parts.",
       "source": { "label": "Wikipedia · Fender Jazz Bass", "url": "https://en.wikipedia.org/wiki/Fender_Jazz_Bass" },
       "family": "bass",
       "model": "studioBass",
@@ -214,7 +214,7 @@
       "tags": ["modern", "pop", "gospel", "fusion", "active"],
       "stats": { "output": 95, "sustain": 94, "brightness": 78, "attack": 92, "warmth": 71 },
       "specs": { "Tuning": "B–E–A–D–G", "Electronics": "Active EQ", "Pickup": "Dual humbucker", "Scale": "35 in" },
-      "history": "Five-string electrics with a low B gained ground as studio bassists shared the bottom octave with synthesizers. Onboard equalization let a player shape the low notes and the click of the attack before the signal reached the desk.",
+      "history": "Five-string electrics with a low B gained ground as studio bassists shared the bottom octave with synthesisers. Onboard equalisation let a player shape the low notes and the click of the attack before the signal reached the desk.",
       "source": { "label": "Wikipedia · Bass guitar", "url": "https://en.wikipedia.org/wiki/Bass_guitar" },
       "family": "bass",
       "model": "bass",
@@ -454,7 +454,7 @@
       "tags": ["jazz", "muted", "smoky", "ballad", "brass"],
       "stats": { "output": 53, "sustain": 72, "brightness": 71, "attack": 59, "warmth": 69 },
       "specs": { "Key": "B♭", "Mute": "Harmon, stem out", "Bell": "Brass", "Capture": "Close mic" },
-      "history": "Miles Davis made the stemless Harmon mute a signature color on his 1950s recordings. Placing the bell close to a microphone brought out the quiet buzz and breath between phrases.",
+      "history": "Miles Davis made the stemless Harmon mute a signature colour on his 1950s recordings. Placing the bell close to a microphone brought out the quiet buzz and breath between phrases.",
       "source": { "label": "Wikipedia · Mute (music)", "url": "https://en.wikipedia.org/wiki/Mute_(music)" },
       "family": "trumpet",
       "model": "mutedTrumpet",
@@ -502,7 +502,7 @@
       "tags": ["bebop", "alto", "bright", "jazz", "lead"],
       "stats": { "output": 76, "sustain": 74, "brightness": 91, "attack": 85, "warmth": 58 },
       "specs": { "Key": "E♭", "Bore": "Conical", "Reed": "Single cane", "Register": "Alto" },
-      "history": "Charlie Parker’s small-group recordings put the alto saxophone at the center of bebop. Its agile upper register made long lines of quick subdivisions audible over cymbals and piano chords.",
+      "history": "Charlie Parker’s small-group recordings put the alto saxophone at the centre of bebop. Its agile upper register made long lines of quick subdivisions audible over cymbals and piano chords.",
       "source": { "label": "Wikipedia · Alto saxophone", "url": "https://en.wikipedia.org/wiki/Alto_saxophone" },
       "family": "saxophone",
       "model": "saxophone",
@@ -636,7 +636,7 @@
       "source": { "label": "Wikipedia · Peavey 5150", "url": "https://en.wikipedia.org/wiki/Peavey_5150" },
       "matchedCab": "cab4x12Scooped",
       "powerClass": "Push-pull AB",
-      "mods": { "stock": "Keep the low end tight under high gain.", "preampBoost": "Emphasize the pick before the gain stages.", "hotRod": "Saturate the lead voice for a longer tail." }
+      "mods": { "stock": "Keep the low end tight under high gain.", "preampBoost": "Emphasise the pick before the gain stages.", "hotRod": "Saturate the lead voice for a longer tail." }
     },
     {
       "id": "bass",
@@ -744,11 +744,11 @@
       "tags": ["jazz", "clean", "stereo", "chorus", "funk"],
       "stats": { "headroom": 99, "gain": 13, "punch": 85, "sag": 4, "warmth": 43 },
       "specs": { "Power": "Stereo solid state", "Speakers": "Two 12 in", "Voice": "Fast and clear", "Use": "Pedal platform" },
-      "history": "Roland introduced the JC-120 in 1975 with two amplifiers and an onboard chorus. Its clean stereo spread gave electric guitars a distinct place among synthesizers on new wave records.",
+      "history": "Roland introduced the JC-120 in 1975 with two amplifiers and an onboard chorus. Its clean stereo spread gave electric guitars a distinct place among synthesisers on new wave records.",
       "source": { "label": "Wikipedia · Roland Jazz Chorus", "url": "https://en.wikipedia.org/wiki/Roland_Jazz_Chorus" },
       "matchedCab": "combo2x12Open",
       "powerClass": "Solid state",
-      "mods": { "stock": "Keep transients clear across the stereo field.", "preampBoost": "Lift low-output pickups toward the input ceiling.", "hotRod": "Add a harder edge while keeping the bass firm." }
+      "mods": { "stock": "Keep transients clear across the stereo field.", "preampBoost": "Lift low-output pickups towards the input ceiling.", "hotRod": "Add a harder edge while keeping the bass firm." }
     },
     {
       "id": "california",
@@ -946,7 +946,7 @@
       "tags": ["greenback", "british", "rock", "woody", "warm"],
       "stats": { "lowEnd": 78, "midPush": 94, "sparkle": 52, "dispersion": 47, "weight": 84 },
       "specs": { "Drivers": "Four 12 in", "Magnets": "Ceramic", "Back": "Closed", "Voice": "Woody mids" },
-      "history": "Celestion’s 1965 ceramic G12M earned its Greenback nickname from the color of its magnet cover. Four of these drivers in a stack gave rock guitarists a strong vocal midrange and a gentle top end.",
+      "history": "Celestion’s 1965 ceramic G12M earned its Greenback nickname from the colour of its magnet cover. Four of these drivers in a stack gave rock guitarists a strong vocal midrange and a gentle top end.",
       "source": { "label": "Celestion · The Creamback story", "url": "https://celestion.com/blog/the-creamback-story/" }
     },
     {
@@ -972,7 +972,7 @@
       "tags": ["metal", "scooped", "heavy", "modern"],
       "stats": { "lowEnd": 96, "midPush": 34, "sparkle": 82, "dispersion": 39, "weight": 93 },
       "specs": { "Drivers": "Four 12 in", "Back": "Closed", "Contour": "Recessed mids", "Pairing": "Modern" },
-      "history": "Guitar loudspeakers have long shaped the recorded tone by coloring the midrange and rolling off high harmonics. On heavy rhythm tracks a scooped cabinet trades some of the vocal middle register for a deep thump and a distinct pick edge.",
+      "history": "Guitar loudspeakers have long shaped the recorded tone by colouring the midrange and rolling off high harmonics. On heavy rhythm tracks a scooped cabinet trades some of the vocal middle register for a deep thump and a distinct pick edge.",
       "source": { "label": "Wikipedia · Guitar speaker", "url": "https://en.wikipedia.org/wiki/Guitar_speaker" }
     },
     {
@@ -985,7 +985,7 @@
       "tags": ["bass", "warm", "soul", "vintage"],
       "stats": { "lowEnd": 94, "midPush": 57, "sparkle": 26, "dispersion": 57, "weight": 65 },
       "specs": { "Driver": "One 15 in", "Range": "Bass", "Treble": "Soft", "Use": "Round fingerstyle" },
-      "history": "Ampeg’s B-15 paired a flip-top amplifier with a single fifteen-inch speaker. Its rounded sound became a studio favorite for bass lines that needed to sit close to a kick drum.",
+      "history": "Ampeg’s B-15 paired a flip-top amplifier with a single fifteen-inch speaker. Its rounded sound became a studio favourite for bass lines that needed to sit close to a kick drum.",
       "source": { "label": "Ampeg · Company history", "url": "https://ampeg.com/history/" }
     },
     {
@@ -1065,7 +1065,7 @@
       "tags": ["dynamic", "smooth", "angled", "warm", "close"],
       "stats": { "focus": 80, "warmth": 71, "air": 36, "punch": 82, "depth": 38 },
       "specs": { "Element": "Moving coil", "Pattern": "Cardioid", "Position": "Close, off axis", "Voice": "Softened highs" },
-      "history": "Engineers learned to change the tone of an electric guitar recording by turning the mic or moving it toward the rim of the cone. This small adjustment could tame a brittle top end before the signal ever reached an equalizer.",
+      "history": "Engineers learned to change the tone of an electric guitar recording by turning the mic or moving it towards the rim of the cone. This small adjustment could tame a brittle top end before the signal ever reached an equaliser.",
       "source": { "label": "Sound On Sound · Guitar Amp Recording", "url": "https://www.soundonsound.com/techniques/guitar-amp-recording" }
     },
     {
@@ -1077,7 +1077,7 @@
       "color": [0.55, 0.54, 0.5],
       "tags": ["ribbon", "warm", "smooth", "dark", "guitar"],
       "stats": { "focus": 74, "warmth": 96, "air": 63, "punch": 68, "depth": 78 },
-      "specs": { "Element": "Aluminum ribbon", "Pattern": "Figure eight", "Position": "Near grille", "Voice": "Rounded highs" },
+      "specs": { "Element": "Aluminium ribbon", "Pattern": "Figure eight", "Position": "Near grille", "Voice": "Rounded highs" },
       "history": "The R-121 helped bring ribbon microphones back into studios in 1998 as digital recording spread. Its smooth treble suited loud guitar cabinets, where a bright close mic could make distortion sound abrasive.",
       "source": { "label": "Royer Labs · Company history", "url": "https://www.royerlabs.com/about" }
     },
@@ -1384,7 +1384,7 @@
       "tags": ["shimmer", "ambient", "octave", "ethereal", "pads"],
       "stats": { "character": 99, "warmth": 60, "clarity": 79, "dynamics": 61, "versatility": 59 },
       "specs": { "Pitch": "Octave above", "Routing": "Feedback loop", "Tail": "Long and layered", "Use": "Ambient pads" },
-      "history": "Brian Eno and Daniel Lanois popularized the sound of pitch shifters combined with reverb on U2 records. Feeding the rising harmonies back into the tail turned guitar chords into a sustained, choir-like layer.",
+      "history": "Brian Eno and Daniel Lanois popularised the sound of pitch shifters combined with reverb on U2 records. Feeding the rising harmonies back into the tail turned guitar chords into a sustained, choir-like layer.",
       "source": { "label": "Eventide · ShimmerVerb", "url": "https://www.eventideaudio.com/plug-ins/shimmerverb/" },
       "group": "space"
     },
@@ -1504,13 +1504,13 @@
       "id": "microPitch",
       "name": "Split Cents Micro Pitch",
       "era": "1970s–1980s",
-      "maker": "Digital studio harmonizer lineage",
+      "maker": "Digital studio harmoniser lineage",
       "priceLabel": "$200 – $1,200 (est.)",
       "color": [0.47, 0.38, 0.61],
       "tags": ["stereo", "detune", "wide", "vocal", "doubling"],
       "stats": { "character": 72, "warmth": 64, "clarity": 92, "dynamics": 87, "versatility": 93 },
       "specs": { "Pitch": "Small opposing offsets", "Timing": "Short delays", "Channels": "Stereo", "Use": "Vocal doubles" },
-      "history": "Eventide’s early harmonizers let engineers shift the pitch of a recorded voice by just a few cents. Panning slightly raised and lowered copies apart gave a vocal or guitar width without requiring a second take.",
+      "history": "Eventide’s early harmonisers let engineers shift the pitch of a recorded voice by just a few cents. Panning slightly raised and lowered copies apart gave a vocal or guitar width without requiring a second take.",
       "source": { "label": "Eventide · MicroPitch", "url": "https://www.eventideaudio.com/plug-ins/micropitch/" },
       "group": "motion"
     }

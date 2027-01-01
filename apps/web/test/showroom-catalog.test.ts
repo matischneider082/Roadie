@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import lockFile from '../../../crates/rh-dsp/presets/lock.json';
 import samples from '../../../crates/rh-dsp/presets/instruments.json';
+import { AMPS, CABS, COMPS, DIRTS, ECHOES, MICS, MOTIONS, SPACES } from '../src/ui/board/kinds';
 import {
   AMPS_HISTORY, CABS_HISTORY, ENCYCLOPEDIA, FX_HISTORY, INSTRUMENTS, MICS_HISTORY,
-  ampHistoryOf, cabHistoryOf, fxHistoryOf, instrumentHistoryOf, kindName, micHistoryOf, searchCatalog,
+  ampHistoryOf, boardName, cabHistoryOf, fxHistoryOf, instrumentHistoryOf, kindName, micHistoryOf, searchCatalog,
   type CatalogHit,
 } from '../src/ui/showroom/catalog';
 import { GUITARS } from '../src/ui/showroom/guitars';
@@ -139,6 +140,13 @@ describe('gear encyclopedia', () => {
     }
   });
 
+  // What is read on the cards, as in the rest of Roadie.
+  it('is written in British English', () => {
+    const american = /\b(?:(?:color|center|favor|flavor|harbor|behavior|fiber|gray|aluminum|analyz)\w*|(?!(?:re|over)?siz|priz|seiz)\w+iz(?:e[ds]?|ers?|ing|ations?)|toward)\b/gi;
+    const texts = (it: unknown): string[] => (typeof it === 'string' ? [it] : it && typeof it === 'object' ? Object.values(it).flatMap(texts) : []);
+    expect(texts(ENCYCLOPEDIA).flatMap((text) => text.match(american) ?? [])).toEqual([]);
+  });
+
   // Cover the data outside the UI directory as well as its TypeScript consumer.
   it('keeps hex colors out of catalog files', () => {
     for (const file of ['../../../crates/rh-dsp/presets/encyclopedia.json', '../src/ui/showroom/catalog.ts']) {
@@ -202,6 +210,23 @@ describe('smart search', () => {
     expect(kinds('amp').slice(0, 19)).toEqual(Array(19).fill('Amp'));
     // The bass on the wall of guitars is still a bass.
     expect(kindName(searchCatalog({ id: 'studioBass' })[0]!)).toBe('Bass');
+  });
+
+  // Most gear has a name of its own here. Whoever comes from the pedalboard, or goes there, looks for the other one.
+  it('knows each piece of gear by the name that the pedalboard has for it as well', () => {
+    const menus = { cab: CABS, mic: MICS, dirt: DIRTS, comp: COMPS, echo: ECHOES, space: SPACES, motion: MOTIONS };
+    for (const [place, kinds] of Object.entries(menus)) {
+      const shelf = searchCatalog({ kind: place === 'cab' || place === 'mic' ? place : 'fx' }).filter((hit) => hit.kind !== 'fx' || hit.group === place);
+      const there = kinds.filter(({ value }) => value !== 'none');
+      expect(shelf.map((hit) => [hit.id, boardName(hit)]), place).toEqual(there.map(({ value, name }) => [value, name]));
+      for (const { value, name } of there) {
+        const found = searchCatalog({ query: name }).find((hit) => hit.kind === place || (hit.kind === 'fx' && hit.group === place));
+        expect(found?.id, name).toBe(value);
+      }
+    }
+    // The heads have one name in both places, and an instrument has no place on the pedalboard.
+    for (const { value, name } of AMPS) expect([ampHistoryOf(value)!.name, boardName({ ...ampHistoryOf(value)!, kind: 'amp' })]).toEqual([name, undefined]);
+    expect(boardName({ ...instrumentHistoryOf('doubleCut')!, kind: 'instrument' })).toBeUndefined();
   });
 
   it('has a plain word for every kind of thing', () => {
