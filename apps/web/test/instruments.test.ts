@@ -1,5 +1,8 @@
 /** Recorded instruments, from the server to the ear. The pack holds two made-up notes. */
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { askAgain, Instruments, type InstrumentWorker } from '../src/core/instruments';
 import type { InstrumentReport, InstrumentRequest } from '../src/core/instruments.worker';
@@ -12,6 +15,7 @@ import { coreModule } from './support/core';
 
 const TINY = new Uint8Array(readFileSync(new URL('../../../crates/rh-dsp/tests/data/tiny.rhpack', import.meta.url)));
 const FROM = 'http://localhost/instruments/';
+const realFetch = globalThis.fetch;
 
 /** A sound that is nothing but this instrument. */
 const soundWith = (instrument: string): Patch => {
@@ -145,6 +149,38 @@ describe('fetching a pack', () => {
     await expect(get()).rejects.toThrow(/cut short/);
     site.body = new Uint8Array(3000);
     await expect(get()).rejects.toThrow(/not an instrument pack/);
+  });
+
+  // A real server and a real fetch, because the two lengths are the browser's doing.
+  test.each([
+    ['less', 9],
+    ['more', 0],
+  ] as const)('takes a file that was compressed on the way, where %s travels than arrives', async (_, level) => {
+    const sent = gzipSync(TINY, { level });
+    let gets = 0;
+    const server = createServer(({ method }, response) => {
+      if (method === 'GET') gets++;
+      const headers = { 'content-type': site.type, 'content-encoding': 'gzip', 'content-length': sent.length };
+      response.writeHead(200, headers).end(method === 'HEAD' ? undefined : sent);
+    });
+    await new Promise<void>((isOpen) => server.listen(0, '127.0.0.1', isOpen));
+    vi.stubGlobal('fetch', realFetch);
+    const from = `http://127.0.0.1:${(server.address() as AddressInfo).port}/instruments/`;
+    const shares: number[] = [];
+    const nameOf = async () => {
+      const header = await receivePack(new Core(coreModule), 'tiny', (share) => shares.push(share), { from });
+      return JSON.parse(new TextDecoder().decode(header)).info.name;
+    };
+    try {
+      expect(await nameOf()).toBe('Tiny');
+      expect(await nameOf(), 'the kept one, which was compressed too').toBe('Tiny');
+      expect(gets).toBe(1);
+      expect(Math.max(...shares)).toBeLessThanOrEqual(1);
+      expect(shares.at(-1)).toBe(1);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
   });
 
   test('is all an export needs', async () => {

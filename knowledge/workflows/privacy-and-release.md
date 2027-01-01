@@ -8,7 +8,7 @@ tags:
   - release
   - security
   - governance
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T13:39:03Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T22:15:33Z" }
 sources:
   - id: verify-instruments
     resource: "https://github.com/matischneider082/Roadie/blob/main/scripts/verify-instruments.mjs"
@@ -92,7 +92,7 @@ Roadie is public and open source under the MIT License; every commit, dependency
 - **Verification and immutability:** never upload locally built binaries (`scripts/package.mjs` is for local rehearsal only)[^release-checklist][^package-mjs]. Verify draft archives with `gh attestation verify <file> --repo matischneider082/Roadie` before publishing; never delete or replace published release assets — ship a newer release (and a security advisory if unsafe)[^release-checklist][^security-md]. The settings of the repository that have to stay as they are stand at the end of the checklist.
 - **The website after a release:** the guide describes the code on `main`, and its pages are also the offline help in both apps. So no page says what an older version lacks. `site/download.json` lists what the published download does not have, and the website writes a line under each of those headings. With every release, link the three new files with their sizes in `docs/guide/get-roadie.md`, then set `version`, `lacks` and `table` in `site/download.json` by the code of the tag. Whatever the guide describes before the next release gets an entry as well. The build stops when the two name different versions, when an entry names a heading that is not there, or when a row of the table has no answer[^make-a-release][^site-build].
 - **Independent releases.** The cloud documentation and its exact source and player redirects must come from the same successful `--cloud` build. They also hold the one address that `git clone` asks for, because that site names itself as the place of the source. Only the docs directory is public. Source links disclose their GitHub destinations when followed. All public player links and the two legacy cloud play routes must use the studio root at `https://getroadie.studio/`. Hold publication until that origin passes HTTPS, playback, saved-song and rollback checks. Keep older sites available for export only. Never use a Pages run to publish an authenticated studio[^release-checklist][^pages-yml].
-- **Website and browser app hosting:** `.github/workflows/pages.yml` builds and publishes the site and browser app on pushes to `main` (and via manual `workflow_dispatch` after new instrument packs) without caches using only GitHub-owned actions; enforce HTTPS and isolate origin storage from untrusted projects[^pages-yml][^release-checklist].
+- **Website and browser app hosting:** `.github/workflows/pages.yml` builds and publishes the site and browser app on pushes to `main` (and via manual `workflow_dispatch` after new instrument packs) without caches using only GitHub-owned actions; enforce HTTPS and isolate origin storage from untrusted projects[^pages-yml][^release-checklist]. GitHub Pages compresses every file it sends, recordings too, so `content-length` is less than what arrives. `apps/web/src/core/packs.ts` holds a pack to that length only when there is no `content-encoding`.
 
 [^nothing-private]: Repository Privacy Scanner
 [^deny-toml]: Cargo Deny Policy

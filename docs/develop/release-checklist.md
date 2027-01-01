@@ -57,6 +57,7 @@ Every change on `main` starts the workflow **Pages**, which publishes the websit
 - [ ] Before publishing or rolling back a player, test with disposable browser data at the same origin. Reopen an ordinary song, change its sound and check that it saves in place. Repeat with a newer song format and with a damaged file as the last song: press **Next sound**, wait for autosave and reopen the player. Each original record and its contents have to be unchanged, and the edit has to have an entry of its own.
 - [ ] Keep the last compatible player available. Never clear a user's site data.
 - [ ] Try the browser app at its public address: a guitar, a sound, a recording, and opening it without internet.
+- [ ] Choose a sound there whose recording is published, such as **Skyline Grand**, and wait until it has loaded. The line under its name must not speak of a stand-in.
 
 ## Names
 
