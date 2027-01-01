@@ -436,9 +436,9 @@ impl Arrange {
     }
 
     /// Give the guitar to a track for as long as its notes are open or its sound is being chosen. Not while something is
-    /// recorded: that goes on wherever the guitar goes.
+    /// recorded, or about to be: that goes wherever the guitar goes.
     fn lend(&mut self, studio: &mut Studio, track: TrackId) {
-        if studio.view().recording.is_some() {
+        if studio.is_recording() {
             return;
         }
         // From one block to the next it is still on loan from the first track.
@@ -458,7 +458,7 @@ impl Arrange {
     fn give_back(&mut self, studio: &mut Studio) {
         let lent = self.lent.take().filter(|loan| loan.goes_on(studio));
         if let Some(track) = lent.map(|loan| loan.from) {
-            if studio.view().recording.is_some() {
+            if studio.is_recording() {
                 return;
             }
             if scene::track_index(&studio.view().project, track).is_some() {

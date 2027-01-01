@@ -514,12 +514,6 @@ impl Studio {
         }
     }
 
-    fn is_recording(&self) -> bool {
-        let state = self.status.state;
-        self.session.is_recording()
-            || !matches!(state, TransportState::Stopped | TransportState::Playing)
-    }
-
     /// A track, or the armed one.
     fn track_for(&self, wanted: Option<TrackId>) -> Result<&Track, String> {
         let view = self.session.view();

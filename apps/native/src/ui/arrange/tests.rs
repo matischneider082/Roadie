@@ -1993,6 +1993,57 @@ fn a_recording_stays_on_its_track_when_notes_are_opened_or_closed() {
 }
 
 #[test]
+fn a_recording_that_has_yet_to_begin_stays_on_its_track_too() {
+    let (count_in, wait) = (Action::ToggleRecord, Action::RecordOnFirstNote);
+    for (begin, state) in [
+        (count_in, TransportState::CountIn),
+        (wait, TransportState::Waiting),
+    ] {
+        let ready = |name: &str| {
+            let mut b = Bench::new(name, Template::SlowSoul);
+            let track = b.project().tracks[0].id;
+            b.studio.dispatch(Action::ArmTrack { track });
+            b
+        };
+        let record = |b: &mut Bench| {
+            b.studio.dispatch(begin.clone());
+            b.rest(3);
+            assert_eq!(b.studio.status().state, state);
+            assert_eq!(b.studio.view().recording, None, "{state:?}: not yet");
+        };
+        // The track that the take is on once it has begun.
+        let taken_on = |b: &mut Bench| {
+            if state == TransportState::Waiting {
+                b.studio.touch_on(1, 60, 100, 0);
+            }
+            for _ in 0..900 {
+                if let Some(take) = &b.studio.view().recording {
+                    return take.track;
+                }
+                b.rest(1);
+            }
+            panic!("{state:?}: it never began");
+        };
+
+        // The notes of the bass are open, it is to be recorded, and they are closed before the first bar.
+        let mut b = ready("lent before a wait");
+        let bass = b.project().tracks[1].id;
+        b.edit(1);
+        record(&mut b);
+        b.press("Done");
+        b.rest(2);
+        assert_eq!(taken_on(&mut b), bass, "{state:?}: as it was asked for");
+
+        // The first track is to be recorded, and somebody looks at the notes of the bass.
+        let mut b = ready("lent during a wait");
+        let first = b.project().tracks[0].id;
+        record(&mut b);
+        b.edit(1);
+        assert_eq!(taken_on(&mut b), first, "{state:?}: as it was asked for");
+    }
+}
+
+#[test]
 fn the_guitar_goes_back_however_the_notes_are_closed() {
     let mut b = Bench::new("lent undo", Template::SlowSoul);
     let tracks: Vec<TrackId> = b.project().tracks.iter().map(|t| t.id).collect();

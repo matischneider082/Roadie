@@ -301,6 +301,53 @@ describe.skipIf(!browserPath)('Arrange', { timeout: 120_000 }, () => {
     await page.until('document.querySelector(".notice")?.innerText.startsWith("Mira can")', 5000);
   });
 
+  describe('keeps a recording on the track that it was asked for', () => {
+    const notesOf = async (track: number) => {
+      const region = await regionOf(track);
+      await page.evaluate(`selection.setSelection({ region: ${region}, editor: ${region} })`);
+      await page.until('document.querySelector(".editor")', 15_000);
+      await page.rest();
+    };
+    const isOn = (what: string) => page.evaluate<number>(`tracks().findIndex(({ id }) => id === studio.view.${what})`);
+    // All three ways: it runs at once, after two slow bars, or from the first note on.
+    it.each(['recording', 'countIn', 'waiting'])('while it is %s', async (state) => {
+      await start(DESKTOP);
+      const [KEYS, mode] = [0, state === 'waiting' ? 'firstNote' : 'countIn'];
+      const metronome = { ...(await page.evaluate<object>('studio.view.project.metronome')), countInBars: state === 'countIn' ? 2 : 0 };
+      await dispatch({ type: 'setMetronome', metronome });
+      await dispatch({ type: 'setTempo', bpm: 40 });
+      const record = async () => {
+        await page.evaluate(`import('/src/ui/frame/state.ts').then(({ recordMode, pressRecord }) => { recordMode.set('${mode}'); pressRecord(studio); })`);
+        await page.until(`studio.status.state === '${state}'`, 15_000);
+      };
+      const hasBegun = () => page.evaluate<boolean>('studio.view.recording !== null');
+      const takenOn = async () => {
+        // What was opened or closed was so before the take began.
+        expect(await hasBegun()).toBe(state === 'recording');
+        if (state === 'waiting') await page.evaluate('studio.touchOn(1, 60, 90)');
+        await page.until('studio.view.recording', 60_000);
+        return isOn('recording.track');
+      };
+
+      // The notes of the bass are open, it is asked for, and they are closed.
+      await dispatch({ type: 'armTrack', track: await page.evaluate(`tracks()[${KEYS}].id`) });
+      await notesOf(BASS);
+      expect(await armed()).toBe(BASS);
+      await record();
+      await page.press('Done');
+      expect(await takenOn()).toBe(BASS);
+      await page.evaluate('studio.touchOff(1)');
+      await dispatch({ type: 'playStop' });
+      await page.until('studio.status.state === "stopped" && !studio.view.recording', 15_000);
+
+      // The keys are asked for, and somebody looks at the notes of the pad.
+      await dispatch({ type: 'armTrack', track: await page.evaluate(`tracks()[${KEYS}].id`) });
+      await record();
+      await notesOf(PAD);
+      expect(await takenOn()).toBe(KEYS);
+    });
+  });
+
   describe('without a pointer', () => {
     it('leads to the playhead and the ends of the cycle, and each time a key is held is one step', async () => {
       await start(DESKTOP);

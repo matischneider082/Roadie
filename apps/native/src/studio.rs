@@ -416,6 +416,13 @@ impl Studio {
         &self.status
     }
 
+    /// Recording, counting in, or waiting for the first note. The view has a take only once it has begun.
+    pub fn is_recording(&self) -> bool {
+        let state = self.status.state;
+        self.session.is_recording()
+            || !matches!(state, TransportState::Stopped | TransportState::Playing)
+    }
+
     pub fn catalog(&self) -> &Catalog {
         &self.catalog
     }
