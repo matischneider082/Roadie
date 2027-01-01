@@ -4,7 +4,7 @@ Find what matches what you see and work from the top step down.
 
 ## No sound
 
-1. Check the **Main** volume at the top right (or under **Menu → Volume** on a phone) and your system output volume.
+1. Check the **Main** volume at the top right (in **Mix** on a small tablet held upright, under **Menu → Volume** on a phone) and your system output volume.
 2. Is the **Tuner** open? Live playing is muted while tuning.
 3. Is the armed track set to **Your guitar**? That voice listens to [an audio interface input](real-guitar.md) in the desktop app and makes no sound from MIDI notes — pick another preset or instrument.
 4. If the line under the sound's name in Play says that the track is muted, or that another one is on solo, tap **Unmute** or **End solo** there.

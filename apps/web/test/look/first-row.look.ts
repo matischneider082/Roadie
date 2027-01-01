@@ -147,6 +147,62 @@ describe.skipIf(!browserPath)('the first line', { timeout: 60_000 }, () => {
     });
   });
 
+  describe('leaves Play and Record, which are hit without looking, a place of their own', () => {
+    it.each<[string, Size]>([
+      ['the smallest upright one', [800, 1180]], ['an upright one', [820, 1180]], ['the widest without the volume', [899, 1200]],
+      ['the narrowest with it', [900, 1200]], ['a low window', [800, 600]], ['the lowest', [959, 560]], ['a wider one', [960, 600]],
+      ['one on its side', [1024, 768]], ['the widest', [1179, 800]], ['a large one on its side', [1180, 820]], ['the largest', [1376, 1032]], ['a desk', DESK],
+    ])('on a tablet: %s', async (_, size) => {
+      await home(size);
+      const at = await read<{ back: DOMRect; play: DOMRect; record: DOMRect; word: number; line: number; number: number; bar: number; over: number }>(`(() => {
+        const box = (place) => document.querySelector(place).getBoundingClientRect().toJSON();
+        const number = document.querySelector('.position');
+        const bar = document.querySelector('.top-bar');
+        return {
+          back: box('.transport-button'), play: box('.play-button'), record: box('.record-button'), number: wordsOf(number).left,
+          word: wordsOf(document.querySelector('.capture-button')).right,
+          line: number.getBoundingClientRect().left + parseFloat(getComputedStyle(number, '::before').left),
+          bar: bar.clientHeight, over: bar.scrollWidth - bar.clientWidth,
+        };
+      })()`);
+      for (const [name, { width, height }] of [['Play', at.play], ['Record', at.record]] as const) {
+        expect(width, name).toBe(64);
+        // As high as the line, where that is lower.
+        expect(height, name).toBe(Math.min(64, at.bar));
+      }
+      if (size[1] >= 900) expect(at.play.height).toBe(64);
+      expect(at.play.left - at.back.right).toBeGreaterThanOrEqual(8);
+      expect(at.record.left - at.play.right).toBeGreaterThanOrEqual(8);
+      // Nor do "Capture", the line after it and the number of the bar run into each other.
+      expect(at.line - at.word).toBeGreaterThanOrEqual(11.5);
+      expect(at.number - at.line).toBeGreaterThanOrEqual(size[0] < 1180 ? 11.5 : 5.5);
+      expect(at.over).toBeLessThanOrEqual(0);
+    });
+    it.each(WINDOWS)('and the number of a bar late in a long song its distance from the tempo, in the window of %s', async (_, size) => {
+      await home(size);
+      await page.evaluate(`studio.dispatch({ type: 'setTempo', bpm: 128 }); studio.dispatch({ type: 'seek', tick: ${(127 * 4 + 3) * 960} })`);
+      await page.until(`document.querySelector('.position').innerText.trim() === '128.4'`, 5000);
+      expect(await read(`wordsOf(document.querySelector('.tempo-button')).left - wordsOf(document.querySelector('.position')).right`)).toBeGreaterThanOrEqual(8);
+    });
+
+    it('for which the volume makes way on an upright tablet. It is in Mix as well', async () => {
+      await home([899, 1200]);
+      const volume = () => read<string[]>(`[...document.querySelectorAll('[role=slider]')].filter(isSeen).map((e) => e.ariaLabel).filter((name) => /^Main/.test(name))`);
+      expect(await volume()).toEqual([]);
+      await page.press('Mix');
+      await page.until('document.querySelector(".mixer, .mix")', 8000);
+      expect(await volume()).toHaveLength(1);
+      await page.size(900, 1200);
+      await page.tap('.second-row [data-value=play]');
+      await page.until('document.querySelector(".play")', 8000);
+      expect(await volume()).toEqual(['Main volume']);
+    });
+    it('and guests, who have neither Capture nor the choice beside Record, keep the volume at every width', async () => {
+      await guest([800, 1180]);
+      expect(await read(`isSeen(document.querySelector('.master [role=slider]'))`)).toBe(true);
+    });
+  });
+
   it('writes the name of the song and the words below it whole, down to the foot of a g', async () => {
     await home();
     const feet = () => read<number[]>(`[...document.querySelectorAll('.song :is(b, small)')].map((e) => Math.round(roomBelow(e) * 10) / 10)`);

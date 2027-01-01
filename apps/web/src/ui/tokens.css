@@ -335,6 +335,12 @@
     --second-row: 48px;
   }
 }
+/* A tablet held upright has the height for Play and Record as large as elsewhere. */
+@media (min-width: 800px) and (max-width: 1179px) and (min-height: 900px) {
+  :root {
+    --top-bar: 72px;
+  }
+}
 /* Short tablets (800..1179px wide and <= 740px tall): compress neck pitch so Play controls and sliders never collide. */
 @media (min-width: 800px) and (max-width: 1179px) and (max-height: 740px) {
   :root {

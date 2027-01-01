@@ -59,7 +59,7 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 | Class | Condition | Shell |
 |---|---|---|
 | Phone | width up to 799 px, or height up to 559 px | One pedal at a time, changed by a swipe, by its name or with step buttons when the names overflow: `Create`, `Sounds`, `Play`, `Sliders`, `Pedalboard`, `Arrange`, `Mix`, `Tuner`; `Menu` in the first line leads to everything else; `Capture`, Play and Record stay at the foot |
-| Tablet | not a phone, and width up to 1179 px | The two desktop rows, tighter |
+| Tablet | not a phone, and width up to 1179 px | The two desktop rows, tighter; Play and Record keep 64 px and 8 px around them, so below 900 px a host finds `Main` in `Mix` only |
 | Desktop | from 1180 px | Two rows; the desktop app is designed from 1180 × 720 upwards |
 
 `viewport.ts` defines the phone media query and the width and height checks for phone and tablet layouts[^viewport]. Keep the breakpoints in sync with the CSS `@media` rules. A wide but short window counts as a phone.
