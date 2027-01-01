@@ -407,6 +407,18 @@ describe.skipIf(!browserPath)('Roadie beside the views', () => {
       expect(await sound()).toBe(first);
     }, 60_000);
 
+    it('leaves a sound that can be changed and put back, like every other', async () => {
+      await ask();
+      await wish('Worn piano');
+      const usual = await macros();
+      await page.evaluate(`void ['setMacro', 'endGesture'].forEach((type) => studio.dispatch({ type, track: studio.view.armed, index: 0, value: 0.9 }))`);
+      await page.rest();
+      expect(await macros()).not.toEqual(usual);
+      await page.press('Put back');
+      expect([await sound(), await macros()]).toEqual(['Cellar Keys', usual]);
+      expect(await page.text('.sound-title')).not.toContain('Put back');
+    }, 60_000);
+
     it('goes on with a wish while the panel is closed, and changes nothing until a sound is tried', async () => {
       await ask();
       const first = await sound();

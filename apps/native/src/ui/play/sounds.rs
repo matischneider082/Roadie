@@ -320,11 +320,14 @@ impl Play {
         } else {
             Item::new("Keep this sound").detail("In My sounds, as you hear it now")
         };
+        // While something is recorded, Undo is there for that.
+        let back = match studio.view().recording {
+            Some(_) => "As it was before",
+            None => "As it was before. Undo brings your changes back",
+        };
         let items = [
             keep.icon(Icon::Save),
-            Item::new("Put back")
-                .icon(Icon::Reset)
-                .detail("As it was before. Undo brings your changes back"),
+            Item::new("Put back").icon(Icon::Reset).detail(back),
         ];
         let picked = menu(ui.ctx(), "changed sound", anchor, &items);
         self.changed_menu = picked == Choice::Open;
@@ -453,7 +456,7 @@ fn differs(now: &Patch, made: &Patch) -> bool {
     knobs.any(|(now, made)| is_changed(*now, *made, &(0.0..=1.0))) || !same_voice(now, made)
 }
 
-/// The sound as its maker left it: the factory, the player, or a language model. `None` when nobody knows it.
+/// The sound as its maker left it: the factory, a song, the player, or a language model. `None` when nobody knows it.
 pub fn original<'a>(studio: &'a Studio, patch: &Patch) -> Option<&'a Patch> {
     let ideas = studio.ai().turns().iter().flat_map(|t| &t.reply.sounds);
     let all = studio
@@ -463,6 +466,7 @@ pub fn original<'a>(studio: &'a Studio, patch: &Patch) -> Option<&'a Patch> {
         .chain(&studio.view().my_sounds);
     let mut all = all.chain(ideas);
     all.find(|p| p.id == patch.id)
+        .or_else(|| rh_session::songs::tone(&patch.id))
 }
 
 pub(super) fn on_air(stations: &[Station], catalog: &Catalog) -> Vec<Station> {

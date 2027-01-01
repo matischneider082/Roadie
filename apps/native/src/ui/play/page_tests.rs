@@ -7,7 +7,8 @@ use crate::{
 };
 use eframe::egui::{accesskit::Role, pos2, vec2, Event, Key, Modifiers, Pos2, Rect, Vec2};
 use rh_model::{
-    Action, Category, Mix, Patch, SongTone, Station, StationRole, StationSound, TransportState,
+    Action, Category, Metronome, Mix, Patch, SongTone, Station, StationRole, StationSound,
+    TransportState,
 };
 
 const SMALLEST: Vec2 = vec2(1140.0, 660.0);
@@ -671,6 +672,52 @@ fn a_changed_sound_says_so_beside_its_name_and_can_be_put_back() {
             s.find(Role::Button, "Changed");
         }
     }
+}
+
+#[test]
+fn a_changed_sound_of_a_song_says_so_as_well() {
+    let mut s = stage("changed tone of a song", SMALLEST);
+    let songs = s.studio().catalog().songs.iter();
+    let with_a_tone = |song: &&SongTone| song.parts.first().is_some_and(|p| p.tone.is_some());
+    let title = songs.clone().find(with_a_tone).unwrap().title.clone();
+    let studio = s.studio.as_mut().unwrap();
+    s.ui.play.pin(studio, &title);
+    s.rest(4);
+    let made = current(&mut s);
+    assert!(made.id.starts_with("song-"), "{}", made.id);
+    assert!(!s.has("Changed"));
+    let other = if made.macros[0] > 0.5 { 0.05 } else { 0.95 };
+    turn(&mut s, 0, other);
+    s.tap(Role::Button, "Changed");
+    s.tap(Role::MenuItem, "Put back");
+    assert_eq!(current(&mut s), made);
+}
+
+#[test]
+fn undo_is_not_promised_while_it_belongs_to_a_recording() {
+    let mut s = stage("changed while recording", SMALLEST);
+    turn(&mut s, 0, 0.95);
+    let promised = |s: &mut Stage| {
+        s.tap(Role::Button, "Changed");
+        s.rest(3);
+        let all = s.read();
+        assert!(all.iter().any(|t| t.words == "Put back"));
+        let promised = all.iter().any(|t| t.words.contains("Undo brings"));
+        s.key(Modifiers::NONE, Key::Escape);
+        s.rest(3);
+        promised
+    };
+    assert!(promised(&mut s));
+    s.studio().dispatch(Action::SetMetronome {
+        metronome: Metronome {
+            count_in_bars: 0,
+            ..Metronome::default()
+        },
+    });
+    s.studio().dispatch(Action::ToggleRecord);
+    s.rest(10);
+    assert_eq!(s.state(), TransportState::Recording);
+    assert!(!promised(&mut s));
 }
 
 #[test]

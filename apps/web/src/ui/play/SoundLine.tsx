@@ -134,7 +134,7 @@ function useSaid(track: Track, name: (id: string | null) => void): Said | null {
   }
   if (isOther) {
     const keep: Deed = { label: isOwn ? 'Save changes' : 'Keep this sound', short: isOwn ? 'Save' : 'Keep', icon: 'keep', act: () => name(keepSound(studio, patch)) };
-    const putBack: Deed = { label: 'Put back', icon: 'reset', act: () => act({ type: 'setPreset', track: id, preset: patch.id }) };
+    const putBack: Deed = { label: 'Put back', icon: 'reset', act: () => act({ type: 'endGesture' }, { type: 'setSound', track: id, patch: usual }) };
     return { what: 'changed', full: 'Changed.', deeds: jam ? [putBack] : [keep, putBack] };
   }
   // When Roadie has none of it, nothing has gone wrong and nothing can be done. A few words before the description say so.

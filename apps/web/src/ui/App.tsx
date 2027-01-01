@@ -52,6 +52,7 @@ import { PhoneShell } from './mobile/PhoneShell';
 import { mobileMoreOpen, phonePart } from './mobile/state';
 import { useIsPhone } from './mobile/viewport';
 import { arrange, askRoadie, controller, create, guitarShowroom, mix, playSong, tuner } from './parts';
+import { lostChanges } from './play/chooseSound';
 import { PlayView } from './play/PlayView';
 import { clearSelection, setSelection, useSelection } from './selection';
 import { SongsSheet } from './songs/SongsSheet';
@@ -238,7 +239,7 @@ function useNoBrowserGestures(): void {
   }, []);
 }
 
-/** Selected ids mean nothing in another song. */
+/** What is selected means nothing in another song, nor does a sound whose changes were lost. */
 function useFreshSelection(): void {
   const studio = useStudio();
   // `currentSong` is replaced after the view, so this looks one step later.
@@ -248,5 +249,6 @@ function useFreshSelection(): void {
     if (studio.currentSong === song) return;
     setSong(studio.currentSong);
     clearSelection();
+    lostChanges.set(null);
   }, [project, song, studio]);
 }

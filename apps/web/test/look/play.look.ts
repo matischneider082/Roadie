@@ -698,6 +698,9 @@ describe.skipIf(!browserPath)('Play', () => {
       await page.press('Put them back');
       expect([await page.text('.sound-title h1'), await tone()]).toEqual(['Velvet Room', 21]);
       await next();
+      // Back at the sound that every new song begins with.
+      await page.tap('.sound-steps button:first-child');
+      expect(await page.has(`${LINE}[data-says="lost"]`)).toBe(true);
       const track = await page.evaluate('studio.view.armed');
       await page.evaluate("studio.replaceSong({ type: 'newProject', template: 'justPlay' })");
       await page.rest();
