@@ -24,6 +24,8 @@ const APP = '*/src/main.tsx*';
 const ENGINE = '*/roadie.wasm*';
 
 const HELP = `
+  // A browser remembers 250 files, and while developing each file of the app is one.
+  performance.setResourceTimingBufferSize(5000);
   window.isAgain = performance.getEntriesByType('navigation')[0]?.type === 'reload';
   window.wordsOf = (selector) => document.querySelector(selector)?.innerText.replace(/\\s+/g, ' ').trim() ?? '';
   /** Where the words begin and how they look. */

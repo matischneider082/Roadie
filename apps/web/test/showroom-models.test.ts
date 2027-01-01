@@ -110,10 +110,12 @@ describe('Lengths', () => {
 });
 
 describe('The way to the guide', () => {
-  // The website checks the links between its own pages only.
+  // The app is renewed before the website, so it may keep an address that the website leads on from.
   it('leads to a heading that is there', () => {
     const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-    const [, page, heading] = /'\.\.\/([\w-]+)\/#([\w-]+)'/.exec(read('../src/ui/showroom/Card.tsx'))!;
+    const moved = JSON.parse(read('../../../site/moved.json')) as Record<string, string>;
+    const [, old] = /'\.\.\/([\w-]+\/#[\w-]+)'/.exec(read('../src/ui/showroom/Card.tsx'))!;
+    const [, page, heading] = /^guide\/([\w-]+)\/#([\w-]+)$/.exec(moved[`guide/${old}`] ?? `guide/${old}`)!;
     const headings = [...read(`../../../docs/guide/${page}.md`).matchAll(/^##+ (.+)$/gm)].map(([, text]) =>
       text!.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s/g, '-'),
     );
