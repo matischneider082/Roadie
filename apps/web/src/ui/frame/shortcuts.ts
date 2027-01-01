@@ -53,7 +53,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   ['Shift + Up, Down', 'An octave higher or lower', NOTES],
   ['Shift + Left, Right', 'Shorter or longer', NOTES],
   ['+, -', 'Louder or quieter', NOTES],
-  ['Enter', 'Write a note', NOTES],
+  ['Enter', 'Write a note, once Tab has brought you to the notes', NOTES],
   ['Ctrl + A', 'Select all notes', NOTES],
   ['Delete', 'Delete the selected notes', NOTES],
   ['Escape', 'Let go of them, and then close the block', NOTES],

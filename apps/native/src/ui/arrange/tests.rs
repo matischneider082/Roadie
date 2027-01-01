@@ -1584,6 +1584,21 @@ fn a_drummer_fills_the_song_from_the_playhead_on() {
         b.key(Key::Escape, Modifiers::NONE);
         b.rest(20);
     }
+    // A song that is longer than any of the lengths gets the longest.
+    let region = b.region(3).id;
+    let to_track = b.project().tracks[3].id;
+    let start = 40 * BAR;
+    b.studio.dispatch(Action::MoveRegion {
+        region,
+        to_track,
+        start,
+    });
+    b.studio.dispatch(Action::Seek { tick: 0 });
+    b.rest(2);
+    b.press("Drummer");
+    let says = "Plays bars 1 to 32, where the playhead is.";
+    let all: Vec<_> = b.texts.iter().map(|(t, _)| t.as_str()).collect();
+    assert!(all.iter().any(|t| t.starts_with(says)), "{all:?}");
 }
 
 // ---------------------------------------------------------------- editor
@@ -1927,6 +1942,91 @@ fn the_guitar_is_only_lent_to_the_track_whose_notes_are_open() {
     assert_eq!(armed(&b), Some(tracks[1]));
     b.press("Done");
     assert_eq!(armed(&b), Some(tracks[3]));
+}
+
+#[test]
+fn a_recording_stays_on_its_track_when_notes_are_opened_or_closed() {
+    let ready = |name: &str| {
+        let mut b = Bench::new(name, Template::SlowSoul);
+        let track = b.project().tracks[0].id;
+        b.studio.dispatch(Action::ArmTrack { track });
+        let metronome = Metronome {
+            count_in_bars: 0,
+            ..Metronome::default()
+        };
+        b.studio.dispatch(Action::SetMetronome { metronome });
+        b
+    };
+    let record = |b: &mut Bench| {
+        b.studio.dispatch(Action::ToggleRecord);
+        b.rest(10);
+        assert_eq!(b.studio.status().state, TransportState::Recording);
+    };
+    let takes_on = |b: &Bench| b.studio.view().recording.as_ref().map(|take| take.track);
+
+    // The notes of the bass are open, it is recorded, and they are closed.
+    let mut b = ready("lent before a take");
+    b.edit(1);
+    let bass = b.project().tracks[1].id;
+    record(&mut b);
+    assert_eq!(takes_on(&b), Some(bass));
+    b.press("Done");
+    b.rest(2);
+    assert_eq!(takes_on(&b), Some(bass), "it goes on where it was begun");
+
+    // The first track is recorded, and somebody looks at the notes and at the sounds of the bass.
+    let mut b = ready("lent during a take");
+    let first = b.project().tracks[0].id;
+    record(&mut b);
+    b.edit(1);
+    assert_eq!(takes_on(&b), Some(first));
+    b.press("Done");
+    b.rest(2);
+    let menu = b.head(1).more.center();
+    b.tap(menu);
+    b.press("Change sound");
+    b.rest(2);
+    assert_eq!(takes_on(&b), Some(first));
+    b.press("Done");
+    b.rest(2);
+    assert_eq!(takes_on(&b), Some(first));
+}
+
+#[test]
+fn the_guitar_goes_back_however_the_notes_are_closed() {
+    let mut b = Bench::new("lent undo", Template::SlowSoul);
+    let tracks: Vec<TrackId> = b.project().tracks.iter().map(|t| t.id).collect();
+    let armed = |b: &Bench| b.studio.view().armed;
+    let track = tracks[1];
+    b.studio.dispatch(Action::ArmTrack { track });
+    b.studio.dispatch(Action::Seek { tick: 2 * BAR });
+    b.rest(2);
+    let menu = b.head(0).more.center();
+    b.tap(menu);
+    b.press("Write notes at the playhead");
+    assert!(b.state.open_region.is_some());
+    assert_eq!(armed(&b), Some(tracks[0]));
+    // The block is gone, and its notes with it.
+    b.studio.dispatch(Action::Undo);
+    b.rest(3);
+    assert_eq!(b.state.open_region, None);
+    assert_eq!(armed(&b), Some(tracks[1]));
+
+    // In another song the same numbers belong to other tracks.
+    let menu = b.head(0).more.center();
+    b.tap(menu);
+    b.press("Write notes at the playhead");
+    assert_eq!(armed(&b), Some(tracks[0]));
+    b.studio.new_song(Template::SlowSoul);
+    let chosen = armed(&b);
+    assert_eq!(chosen, Some(tracks[0]));
+    b.rest(3);
+    assert_eq!(armed(&b), chosen, "nothing was lent here");
+    b.press("Track");
+    b.rest(2);
+    b.key(Key::Escape, Modifiers::NONE);
+    b.rest(2);
+    assert_eq!(armed(&b), chosen, "nothing was lent here");
 }
 
 #[test]

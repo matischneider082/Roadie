@@ -176,7 +176,8 @@ function useFocusOnNext(column: RefObject<HTMLElement | null>, count: number): v
   useEffect(() => {
     const look = ({ target }: FocusEvent) => {
       const at = target as Element;
-      const track = column.current!.contains(at) ? at.closest('.track') : null;
+      // Another view may have taken its place by now.
+      const track = column.current?.contains(at) ? at.closest('.track') : null;
       // What a header opens gives the focus back to it.
       if (track) last.current = [...track.parentElement!.children].indexOf(track);
       else if (!at.closest('.popover')) last.current = -1;

@@ -177,6 +177,14 @@ describe.skipIf(!browserPath)('Arrange', { timeout: 120_000 }, () => {
       expect(await blocks()).toEqual(SONG);
     });
 
+    it('about a drummer for a song that is longer than any pattern can be', async () => {
+      await start(DESKTOP);
+      await dispatch({ type: 'setCycle', cycle: { on: false, start: 0, end: 4 * BAR } });
+      await dispatch({ type: 'moveRegion', region: await regionOf(DRUMS), toTrack: await page.evaluate(`tracks()[${DRUMS}].id`), start: 40 * BAR });
+      await add('Drummer');
+      expect(await page.text('.sheet-answer [role=status]')).toMatch(/^Plays bars 1 to 32\b/);
+    });
+
     it('after a track is deleted, and the keys go on beside it', async () => {
       await start(DESKTOP);
       await page.key('Tab');
@@ -354,8 +362,11 @@ describe.skipIf(!browserPath)('Arrange', { timeout: 120_000 }, () => {
       expect([higher, longer > len, louder]).toEqual([key + 13, true, vel + 6]);
       for (let i = 0; i < 4; i++) await undo();
       expect(await notes()).toEqual(before);
-      // One is written behind the one that is chosen, and goes again.
-      await page.key('Enter');
+      // One is written behind the one that is chosen, and goes again. A key that is held writes no row of them.
+      const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+      for (let i = 0; i < 5; i++) await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', autoRepeat: i > 0, ...enter });
+      await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+      await page.rest();
       expect((await notes()).length).toBe(before.length + 1);
       await page.key('Delete');
       expect(await notes()).toEqual(before);
@@ -404,6 +415,14 @@ describe.skipIf(!browserPath)('Arrange', { timeout: 120_000 }, () => {
       expect(await focus()).not.toBe(first);
       await page.key('Escape');
       expect([await page.has('.sheet'), await focus()]).toEqual([false, 'Drummer']);
+    });
+
+    it('makes way for the stage controller without a fault', async () => {
+      await start(DESKTOP);
+      await page.evaluate(`import('/src/ui/frame/state.ts').then(({ openController }) => openController(studio))`);
+      await page.until('document.querySelector(".controller")', 15_000);
+      await page.rest();
+      expect(page.errors).toEqual([]);
     });
 
     it('leads to nothing that is hidden behind the notes', async () => {

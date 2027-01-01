@@ -427,8 +427,8 @@ Desktop app: **Your guitar** (`VoiceParams::Live`) sends the input of an audio i
 - The note editor takes the lower half of **Arrange**. The tracks above it become narrow lanes, and the line at the foot has the tools for notes: **Select all**, **Octave down**, **Octave up**, **Tidy timing**, **Delete** and **Done**.
 - Stalks below the notes show how loud each of them is, and curves over the notes show their bends.
 - Browser app: **Draw** and **Select** choose what a finger does, and **Loudness** shows or hides the stalks. Desktop app: **Select** is a switch, and the stalks are always there.
-- The left and right arrows choose a note, and then the arrows move it. `Shift` with left and right changes its length, `+` and `-` its loudness, and `Enter` writes one.
-- While notes or a sound are open, the instrument is lent to their track. It goes back when they close.
+- The left and right arrows choose a note, and then the arrows move it. `Shift` with left and right changes its length, `+` and `-` its loudness. Once `Tab` has brought you to the notes, `Enter` writes one, and only one while it is held.
+- While notes or a sound are open, the instrument is lent to their track. It goes back when they close. Nothing is lent while Roadie records or waits to, because a recording stays on its track.
 
 ### Mix
 

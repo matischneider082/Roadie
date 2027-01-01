@@ -188,7 +188,7 @@ export function DrummerSheet({ onClose, onAdded }: { onClose: () => void; onAdde
     return { start, rest: Math.round((end - start) / bar), isCycle: cycle.on };
   });
   // Enough to go with what is there already.
-  const [bars, setBars] = useState<number>(() => (rest > 0 && LENGTHS.find((n) => n >= rest)) || 8);
+  const [bars, setBars] = useState<number>(() => (rest > 0 ? (LENGTHS.find((n) => n >= rest) ?? LENGTHS.at(-1)!) : 8));
   const [close, others] = useState(() => {
     const away = (groove: GrooveInfo) => Math.abs(groove.tempo - tempo);
     const { grooves } = studio.catalog;

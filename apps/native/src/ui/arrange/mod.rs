@@ -138,7 +138,7 @@ struct Arrange {
     /// The track that the guitar played in the last frame.
     armed: Option<TrackId>,
     /// The track that lent the guitar to the one whose notes are open or whose sound is being chosen, and that one.
-    lent: Option<(TrackId, TrackId)>,
+    lent: Option<Loan>,
     /// The notes were closed with a key: the first deed of the row that comes back gets the focus.
     back_to_row: bool,
     /// The region that Escape let go of, and where the playhead was. From there the arrow keys go on.
@@ -204,6 +204,22 @@ impl Default for Arrange {
             fitted: None,
             pretend: None,
         }
+    }
+}
+
+/// The guitar on its way from one track to another.
+#[derive(Clone, Copy)]
+struct Loan {
+    /// In another song the same numbers belong to other tracks.
+    song: u32,
+    from: TrackId,
+    to: TrackId,
+}
+
+impl Loan {
+    /// Not when somebody has chosen another track meanwhile.
+    fn goes_on(&self, studio: &Studio) -> bool {
+        self.song == studio.songs_opened() && studio.view().armed == Some(self.to)
     }
 }
 
@@ -306,7 +322,13 @@ impl Arrange {
                     self.open_tidy(region, anchor);
                 }
             }
-            _ => self.editor.rest(studio),
+            _ => {
+                self.editor.rest(studio);
+                // Undo may have taken the block whose notes were open.
+                if state.open_region.is_none() && !matches!(self.open, Some(Open::Sounds(_))) {
+                    self.give_back(studio);
+                }
+            }
         }
         if let Some(what) = self.pretend.take() {
             self.pretended(studio, state, &scene, what);
@@ -413,20 +435,32 @@ impl Arrange {
         self.give_back(studio);
     }
 
-    /// Give the guitar to a track for as long as its notes are open or its sound is being chosen.
+    /// Give the guitar to a track for as long as its notes are open or its sound is being chosen. Not while something is
+    /// recorded: that goes on wherever the guitar goes.
     fn lend(&mut self, studio: &mut Studio, track: TrackId) {
+        if studio.view().recording.is_some() {
+            return;
+        }
         // From one block to the next it is still on loan from the first track.
         let armed = studio.view().armed;
-        let lent = self.lent.filter(|(_, to)| armed == Some(*to));
-        let from = lent.map(|(from, _)| from).or(armed);
-        self.lent = from.filter(|from| *from != track).map(|from| (from, track));
+        let lent = self.lent.filter(|loan| loan.goes_on(studio));
+        let from = lent.map(|loan| loan.from).or(armed);
+        let from = from.filter(|from| *from != track);
+        let song = studio.songs_opened();
+        self.lent = from.map(|from| Loan {
+            song,
+            from,
+            to: track,
+        });
         studio.dispatch(Action::ArmTrack { track });
     }
 
     fn give_back(&mut self, studio: &mut Studio) {
-        // Somebody may have chosen another one meanwhile.
-        let armed = studio.view().armed;
-        if let Some((track, _)) = self.lent.take().filter(|(_, to)| armed == Some(*to)) {
+        let lent = self.lent.take().filter(|loan| loan.goes_on(studio));
+        if let Some(track) = lent.map(|loan| loan.from) {
+            if studio.view().recording.is_some() {
+                return;
+            }
             if scene::track_index(&studio.view().project, track).is_some() {
                 studio.dispatch(Action::ArmTrack { track });
                 // It need not come into sight for that.
@@ -442,9 +476,6 @@ impl Arrange {
             return;
         };
         let track = project.tracks[track].id;
-        if state.open_region.is_none() {
-            self.lent = None;
-        }
         if state.open_region != Some(region) {
             state.selected_notes.clear();
         }

@@ -146,6 +146,7 @@ impl Drummer {
         // Enough to go with what is there already.
         let rest = time::nearest((end - start) as f64, bar) / bar;
         let enough = LENGTHS.into_iter().find(|n| Tick::from(*n) >= rest);
+        let enough = enough.or(LENGTHS.last().copied());
         let [close, others] = by_tempo(studio);
         let first = close.first().or(others.first());
         Self {
@@ -440,7 +441,6 @@ impl Arrange {
             }
             Choice::Picked(1) => {
                 let sounds = Sounds::of(studio, found);
-                self.lent = None;
                 self.lend(studio, track);
                 return Some(Open::Sounds(sounds));
             }

@@ -148,7 +148,7 @@ export function EditorPanel({ place: { track, region }, tracks, coversTracks, ke
       // A sign alone counts only where the keys are, for whoever has switched such keys off or plays notes with them.
       if (isPlain && event.key.length === 1 && !isHere && (singleKeys.get() === 'off' || typing.get())) return false;
       if (event.key === 'Enter' && isPlain && isHere && isKeyboardUser()) {
-        editor.write();
+        if (!event.repeat) editor.write();
         return true;
       }
       return editor.key(event);
