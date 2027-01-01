@@ -29,12 +29,13 @@ The build of the website looks for every bold word in the source of the apps and
 ## One wording
 
 - Both apps use one set of words. Take a word that is there before you look for a new one.
+- The choice that leaves a setting to Roadie is called **Automatic**.
 - These are the same in both: **Keep this sound**, **Save changes**, **Import sounds**, **Show all**, **Which song?**, the choice between **Sounds** and **Pedalboard**, and the choice between **Neck**, **Keys** and **Learn**.
 - **Main** is the volume of all that is heard.
 - **Hands-free** is what frets, pedals and knobs control.
 - **Session** is the live session: the button in the second line and the heading of its panel. Browser app: what opens there begins with **Invite people into your song**.
 - A clip on the timeline is a block wherever a player can read it, and a `region` in the code.
-- A section is a verse, a chorus or another part of the song, and nothing else. So in the desktop app the way back from **MIDI learn** in **Layout** is called **Controls**.
+- A section is a verse, a chorus or another part of the song, and nothing else. So in the desktop app the way back from **Order of the commands** in **Layout** is called **Controls**.
 - On macOS the hints for shortcuts use the signs of a Mac keyboard.
 - Where a question has a yes and a no, the yes stands on the right.
 
@@ -43,17 +44,11 @@ These things still have a name in each app. A new control gets one name for both
 | What it is | Browser app | Desktop app |
 |---|---|---|
 | The sheet of the controller | **MIDI controller** | **Guitar and sound** |
-| Its second page | **Tuning & feel** | **Tuning and feel** |
-| The choice that leaves a setting to Roadie | **Auto** and **Automatic** | **Automatic** |
-| Frets as buttons | **Use the two lowest guitar strings as a remote** | **Use the two lowest strings as a remote** |
-| The pitch that the tuner goes by | **Reference pitch** | **Pitch of A** |
 | Tuning by sound, in the tuner and its settings | **Use a microphone**, **Microphone** | **Use a microphone or cable**, **Microphone or cable** |
-| Teaching a pedal from **Layout** | **Teach a pedal or knob** | **MIDI learn** |
+| The order of the commands for pedals | **Change the order**, in **Hands-free** | **Order of the commands**, in **Layout** |
 | The sheet with the songs | **Song** | **Songs** |
 | A song as sound and as notes | **Export WAV**, **Export MIDI** | **Audio (WAV)**, **Notes (MIDI)** |
 | Each track as a file of its own | **Export separate tracks** | **Separate tracks** |
-| Corrections before a song is played | **Correct the estimated chart** | **Put right what was misheard** |
-| All sounds of one's own in a file | **Share all as a file** | **Share all** |
 
 ## The frame
 
@@ -150,10 +145,10 @@ The sheet of the controller has four pages in each app.
 
 - Browser app, **MIDI controller**:
   - **Connection** has the state and what helps, keys or strings that light up, **MIDI mode** and **Input** as one line each with a menu in words, **Open the tuner**, **Open the stage controller** and a link to the guide.
-  - **Tuning & feel** has **Transpose**, **Bend range**, **Feel**, **Clean-up**, **Notes follow the string** and the tuning of the strings. The tuning comes first for a guitar and last otherwise.
-  - **Hands-free** has pedals and knobs under **Song**, **Sounds and tracks**, **Pedalboard** and **Sliders**, and then the frets, which are left out for a keyboard.
+  - **Tuning and feel** has **Transpose**, **Bend range**, **Feel**, **Clean-up**, **Notes follow the string** and the tuning of the strings. The tuning comes first for a guitar and last otherwise.
+  - **Hands-free** has pedals and knobs under **Song**, **Sounds and tracks**, **Pedalboard** and **Sliders**, and then **Use the two lowest strings as a remote**, which is left out for a keyboard.
   - **Strings** has **String order** and **First channel**.
-  - **Tuning & feel** and **Strings** end with an **Undo** of their own and **Back to the usual settings**.
+  - **Tuning and feel** and **Strings** end with an **Undo** of their own and **Back to the usual settings**.
   - Guests have no **Hands-free**. Only those with **Control rig** have the stage controller. Guests on a phone have neither that nor the tuner.
 - Desktop app, **Guitar and sound**:
   - **Connection** also has a line for an ordinary electric guitar, with **Set it up**.
@@ -473,6 +468,7 @@ Desktop app: **Your guitar** (`VoiceParams::Live`) sends the input of an audio i
 - As long as nobody knows how the switch of a multi-channel guitar stands, the tuner asks for a few notes and does not guess a string.
 - What is in the way stands in the place of the note: a short headline, a reason, and buttons for what helps. Examples in the browser app are **This microphone is silent**, **Stop the song first** and **This controller has no strings to tune**.
 - **Any note** stays on until it is switched off. In the desktop app a tap on a string ends it too.
+- The settings hold where it listens, the tuning, **Pitch of A** and **Sweetened**.
 - Browser app:
   - A microphone that was used last listens again after a tap on **Tuner**, the key `T`, the menu or a pedal. A swipe on a phone that arrives at the tuner leaves it off until **Use a microphone** is tapped.
   - A tuning of one's own stays in the settings as **Own tuning**.

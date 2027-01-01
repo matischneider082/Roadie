@@ -96,7 +96,7 @@ impl Play {
         if mine.len() > 1 {
             deeds.push(Deed {
                 icon: Icon::Export,
-                label: "Share all",
+                label: "Share all as a file",
                 detail: "To give away or keep safe",
                 enabled: true,
                 wish: Wish::ShareAll,

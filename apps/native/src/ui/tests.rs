@@ -2765,7 +2765,7 @@ fn workspace_moves_the_live_controls_and_resets_without_editing_the_project() {
         "Move Echo",
         "Transport Bottom",
         "Views Bottom",
-        "MIDI learn",
+        "Order of the commands",
         "Move MIDI Record",
         "Move MIDI Undo",
         "Done",

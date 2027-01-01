@@ -608,6 +608,18 @@ describe.skipIf(!browserPath)('Roadie beside the views', () => {
       expect(words).not.toMatch(/fetch/i);
     }, 60_000);
 
+    it('says in plain words what becomes of a key and of a pasted answer', async () => {
+      await at('signin');
+      const words = await page.evaluate<string>(`(() => {
+        const page = document.querySelector('.ask-page');
+        const named = [...page.querySelectorAll('[aria-label], [placeholder]')].flatMap((one) => [one.ariaLabel, one.placeholder]);
+        return [page.innerText, ...named].join(' ').replace(/\\s+/g, ' ');
+      })()`);
+      expect(words).toContain('encrypted with a passphrase that only you know');
+      expect(words).toContain('paste the whole answer here');
+      expect(words).not.toMatch(/JSON|PBKDF2|SHA-|AES|GCM|[Ss]tandalone/);
+    }, 60_000);
+
     it.each(['desktop', 'phone'] as const)('says where it can be seen that a pasted reply is no sound, on %s', async (size) => {
       await at('signin', { size });
       await page.evaluate(`document.querySelector('.signin-paste').focus()`);

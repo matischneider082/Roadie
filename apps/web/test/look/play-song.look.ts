@@ -633,7 +633,7 @@ describe.skipIf(!browserPath)('playing a song', () => {
     expect((await beats())[0]).toBe(2.5);
     await fix('.stage-edit-row input', '9');
     expect((await beats())[0]).toBe(4.99);
-    expect(await page.text('.stage-setup details:last-of-type summary')).toBe('Correct the estimated chart · 1 correction');
+    expect(await page.text('.stage-setup details:last-of-type summary')).toBe('Put right what was misheard · 1 correction');
   }, 60_000);
 
   it('brings dropped corrections back, also another day', async () => {

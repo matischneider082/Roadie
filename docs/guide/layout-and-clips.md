@@ -23,7 +23,7 @@ Roadie remembers the layout on this device. In the desktop app, **Layout** says 
 ### Put sliders and commands in your order
 
 - **Sliders**: under **Order of the sliders**, drag a name onto another, or tap the two names in turn. They trade places. A knob that you taught to move one of them still does.
-- **Commands** for [pedals and knobs](record-and-loop.md#pedals-and-knobs): in the browser app, tap **Teach a pedal or knob** in **Layout**, then **Change the order**. In the desktop app, choose **MIDI learn** in **Layout**. Drag a command onto another, or tap the two names. To go back, choose **Done**, or **Controls** in the desktop app.
+- **Commands** for [pedals and knobs](record-and-loop.md#pedals-and-knobs): in the browser app, tap **Teach a pedal or knob** in **Layout**, then **Change the order**. In the desktop app, choose **Order of the commands** in **Layout**. Drag a command onto another, or tap the two names. To go back, choose **Done**, or **Controls** in the desktop app.
 
 This only changes where you find a command. Until you move one, they stand under four headings. After that they follow your order.
 

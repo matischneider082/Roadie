@@ -129,7 +129,7 @@ function Meters({ isGuitar, isKnown }: { isGuitar: boolean; isKnown: boolean }) 
 }
 
 const MODES: readonly { value: ModeSetting; label: string; detail: string }[] = [
-  { value: 'auto', label: 'Auto', detail: 'Finds out as you play.' },
+  { value: 'auto', label: 'Automatic', detail: 'Finds out as you play.' },
   { value: 'single', label: 'All on one channel', detail: 'Usual for keyboards, and for a guitar switched to I. A bend moves every note.' },
   { value: 'multi', label: 'One channel per string', detail: 'For a guitar switched to II. Each string bends on its own.' },
   {

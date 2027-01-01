@@ -151,7 +151,7 @@ export const PICTURES = {
     async show(app) {
       await app.tap('Jamstik');
       await app.tap('Hands-free');
-      await app.tap('Use the two lowest guitar strings as a remote');
+      await app.tap('Use the two lowest strings as a remote');
       // The frets and what they do stand below the commands.
       await app.page.run(() => document.querySelector('.fret-remote').scrollIntoView({ block: 'end' }));
     },

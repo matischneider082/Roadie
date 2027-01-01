@@ -49,7 +49,7 @@ Stop recording and leave any live session first. In the browser app, a song that
 - **MIDI files** (`.mid` or `.midi`) bring notes, parts and timing. They play with Roadie's own sounds. If the tempo changes within the song, the notes follow it, and the bars keep the tempo and the metre of the beginning. If Roadie cannot read a file, export it again as a standard MIDI file.
 - **Recordings** (WAV or MP3) stay on your device. Roadie estimates the beat and the notes that stand out. A dense mix, drums, chords and free timing can confuse it, so you can correct what it heard. If the notes are unclear, try **Rhythm**.
 
-To correct what Roadie heard, open **Correct the estimated chart** in the browser app. In the desktop app it reads **Put right what was misheard** and stands beside the other settings. Compare a bar with the recording: **Hear the beat**, **Hear the notes**. Then change the tempo, the first beat, or the time and the pitch of a note, or remove a note. **Drop** takes back all your corrections, and **Bring back** returns them.
+To correct what Roadie heard, open **Put right what was misheard**. In the desktop app it stands beside the other settings. Compare a bar with the recording: **Hear the beat**, **Hear the notes**. Then change the tempo, the first beat, or the time and the pitch of a note, or remove a note. **Drop** takes back all your corrections, and **Bring back** returns them.
 
 **Bring your own copy** names songs from Roadie's list of songs. Choose a file you have permission to use. The browser app sets the matching sound, and asks whether it is the right file if its name is another one. Roadie brings no recording, score or words of these songs. Use **Open a file** for any other.
 

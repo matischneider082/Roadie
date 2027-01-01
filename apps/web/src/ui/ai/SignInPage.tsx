@@ -657,7 +657,7 @@ export function SignInPage() {
                 ? 'Unlocked'
                 : vaultSaved
                   ? 'Encrypted'
-                  : 'Standalone'}
+                  : 'Nothing saved'}
           </span>
         </div>
 
@@ -676,7 +676,7 @@ export function SignInPage() {
                 </p>
                 <Switch
                   label={`Allow sending API keys to ${bridgeUrl}`}
-                  detail="Off by default. Leave off unless you control this remote bridge; otherwise use your local desktop bridge or the standalone encrypted browser vault."
+                  detail="Off by default. Leave off unless you control this remote bridge; otherwise use the desktop bridge on this computer, or the encrypted vault in this browser."
                   on={allowRemoteKeyUpload}
                   onChange={setAllowRemoteKeyUpload}
                 />
@@ -743,15 +743,15 @@ export function SignInPage() {
         ) : (
           <>
             <p className="hint">
-              Without the desktop bridge, store keys encrypted in this browser using PBKDF2-SHA256 and AES-256-GCM.
-              Keys are never saved in plain text and load into memory only while this tab stays open.
+              Without the desktop bridge, Roadie can keep your keys in this browser, encrypted with a passphrase that only
+              you know. Once unlocked, they can be used until you close this tab.
             </p>
             <input
               className="text-field"
               type="password"
               autoComplete={vaultSaved ? 'current-password' : 'new-password'}
               aria-label="Vault passphrase"
-              placeholder={`Vault passphrase (min ${MIN_PASSPHRASE_LENGTH} chars)`}
+              placeholder={`Passphrase, at least ${MIN_PASSPHRASE_LENGTH} characters`}
               value={vaultPassphrase}
               onChange={(e) => setVaultPassphrase(e.target.value)}
             />
@@ -810,7 +810,7 @@ export function SignInPage() {
       <section className="signin-section" aria-label="Use with your chat app">
         <h3>On a phone or without Desktop?</h3>
         <p className="hint">
-          Copy a ready-made prompt into Antigravity, Claude, or ChatGPT, then paste the JSON reply back here. You get up to
+          Copy a ready-made prompt into Antigravity, Claude or ChatGPT, then paste the whole answer here. You get up to
           three sounds to choose from.
         </p>
         <div className="ask-row">
@@ -821,8 +821,8 @@ export function SignInPage() {
         <textarea
           className="text-field signin-paste"
           rows={4}
-          aria-label="Paste JSON reply from your chat app"
-          placeholder="Paste the JSON reply from Claude, ChatGPT, or Antigravity…"
+          aria-label="The answer of your chat app"
+          placeholder="Paste the answer of Antigravity, Claude or ChatGPT…"
           value={pasted}
           onChange={(e) => setPasted(e.target.value)}
         />
