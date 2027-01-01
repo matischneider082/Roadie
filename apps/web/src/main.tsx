@@ -5,7 +5,7 @@ import { putLinkBack } from './core/jam/address';
 import { bringOver, NOT_HERE_YET } from './core/moving';
 import { takeProjectLink } from './core/projectLink';
 import { StudioProvider } from './core/react';
-import { KEEPS_NOTHING, standInForSiteData } from './core/siteData';
+import { standInForSiteData } from './core/siteData';
 import { Studio } from './core/studio';
 import './fonts.css';
 import './opening.css';
@@ -43,7 +43,7 @@ try {
   }
   const forgets = standInForSiteData();
   const projectLink = takeProjectLink();
-  studio = await Studio.create(isMissing ? NOT_HERE_YET : forgets ? KEEPS_NOTHING : null);
+  studio = await Studio.create(isMissing ? NOT_HERE_YET : null, forgets);
   // For looking around from the browser's console.
   if (import.meta.env.DEV) Object.assign(window, { studio });
   // Only for those who come through an invitation. Until it is here too, the page in index.html stays.

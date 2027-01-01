@@ -53,6 +53,7 @@ import type { Action, Catalog, EngineCmd, EngineEvent, EngineStatus, SessionView
 import { Playhead } from './playhead';
 import { Opening } from './opening';
 import { packMidi } from './protocol';
+import { KEEPS_NOTHING } from './siteData';
 import { CoreCrash, PREVIEW_TOUCH, SessionCore, type RoadieEvent } from './session';
 import type { Study } from './harmony';
 import type { Brief, StyleInfo, Understood } from './compose';
@@ -196,6 +197,8 @@ export class Studio {
   #midi: MidiInputs;
   #library: Library;
   #opening = new Opening();
+  /** This browser was told to keep nothing for the page. Then that is all there is to say about the settings. */
+  #keepsNothing = false;
   /** An old page must not open anything once another one has taken over. */
   #disposed = false;
   /** How many presses of Record still wait for the sound, which a browser may ask permission for. */
@@ -218,9 +221,9 @@ export class Studio {
 
   /**
    * Loads the core, the last open song and this device's settings; or somebody else's song, for a guest.
-   * `notice` is something to tell the player that happened before.
+   * `notice` is something to tell the player that happened before. `keepsNothing`: see `standInForSiteData`.
    */
-  static async create(notice: string | null = null): Promise<Studio> {
+  static async create(notice: string | null = null, keepsNothing = false): Promise<Studio> {
     await current?.dispose();
     // Start downloading the shared core while the server identifies itself, even on a slow network.
     const entry = takeEntry();
@@ -229,6 +232,7 @@ export class Studio {
     if (host) return asGuest({ secret: null }, module);
     const studio = new Studio(module);
     current = studio;
+    studio.#keepsNothing = keepsNothing;
     await studio.#restore();
     // The core may have something to say about the last song.
     if (notice) studio.#notify([notice, studio.view.notice].filter(Boolean).join(' '));
@@ -254,7 +258,7 @@ export class Studio {
       settingsJson: () => this.#settings,
       failed: (song) => {
         if (song !== null) return this.#notify(notSaved(song), true);
-        this.#notify(this.#library.settingsUnread ? SETTINGS_WAIT : SETTINGS_NOT_SAVED);
+        this.#notify(this.#keepsNothing ? KEEPS_NOTHING : this.#library.settingsUnread ? SETTINGS_WAIT : SETTINGS_NOT_SAVED);
       },
       copied: (name, elsewhere, from, to) => {
         this.#opening.moved(from, to);
@@ -959,7 +963,7 @@ export class Studio {
     // Beside what the core has to say about the song.
     const { notice } = this.view;
     const words = [
-      this.#library.settingsUnread && SETTINGS_UNREAD,
+      this.#keepsNothing ? KEEPS_NOTHING : this.#library.settingsUnread && SETTINGS_UNREAD,
       songUnread !== undefined && unreadable(songUnread, 'your last song'),
       notice,
     ];

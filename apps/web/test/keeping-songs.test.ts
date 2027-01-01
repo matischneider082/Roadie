@@ -956,6 +956,24 @@ describe('a song that this browser cannot read', () => {
     expect((await studio.listSaved()).map(({ name }) => name)).toEqual(['Rainy day']);
   });
 
+  test('is no matter in a browser that keeps nothing at all, where a reload does not help', async () => {
+    await studio.dispose();
+    vi.resetModules();
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      throw new DOMException('Access is denied', 'SecurityError');
+    });
+    const page = (await (await import('../src/core/studio')).Studio.create(null, true)) as unknown as Studio;
+    closing.push(() => page.dispose());
+    const KEEPS_NOTHING = 'This browser keeps nothing for Roadie. Save your song as a file before you close this page.';
+    expect(page.said?.text).toBe(KEEPS_NOTHING);
+    page.dispatch({ type: 'setInput', config: { ...page.view.input, transpose: 5 } });
+    await page.listSaved().catch(() => {});
+    expect(page.said?.text).toBe(KEEPS_NOTHING);
+    page.dispatch({ type: 'renameProject', name: 'Mine' });
+    expect(await page.replaceSong({ type: 'newProject', template: 'empty' })).toBe(false);
+    expect(page.said?.text).toMatch(/^"Mine" could not be saved in this browser, so it stays open/);
+  });
+
   test('settings that could not be read are not replaced by those that stand in for them', async () => {
     let reading: { mockRestore(): void } | undefined;
     const cannotRead = (storage: Storage) => (reading = vi.spyOn(storage, 'getValue').mockRejectedValue(damaged));
