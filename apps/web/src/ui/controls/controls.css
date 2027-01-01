@@ -755,10 +755,10 @@ textarea.text-field {
 .menu .row > .lamp {
   left: 10px;
 }
-.menu .row:not(:first-child)[data-danger] {
+.menu .row:not(:first-child)[data-apart] {
   margin-top: 13px;
 }
-.menu .row:not(:first-child)[data-danger]::before {
+.menu .row:not(:first-child)[data-apart]::before {
   position: absolute;
   inset: -7px 8px auto;
   height: 1px;

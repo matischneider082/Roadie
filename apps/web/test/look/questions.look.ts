@@ -236,7 +236,7 @@ describe.skipIf(!browserPath)('the questions before the start', () => {
       expect(await inFocus()).toBe('Go on without it');
       await page.key('Escape');
       await page.until(START, 8000);
-      expect(await inFocus()).toContain('Tap to start');
+      expect(await inFocus()).toMatch(/^Start\n/);
       // Here Escape has nothing to say no to.
       await page.key('Escape');
       expect(await page.has('.start-button')).toBe(true);

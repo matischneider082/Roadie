@@ -270,7 +270,7 @@ export function StartScreen({ onDone, projectLink = null }: { onDone: () => void
       ) : (
         <button type="button" className="start-button" autoFocus aria-busy={plucked} onClick={plucked ? undefined : () => void start()}>
           <span className="start-text">
-            <strong>{plucked ? 'Starting' : jam ? 'Tap to play on' : 'Tap to start'}</strong>
+            <strong>{plucked ? 'Starting' : jam ? 'Play on' : 'Start'}</strong>
             <span>{isSlow ? SLOW : whose}</span>
             {isNew && <span>Play, record and mix in the browser. No instrument or account needed.</span>}
           </span>

@@ -213,6 +213,6 @@ describe.skipIf(!browserPath)('the page before the app', { timeout: 60_000 }, ()
     await page.evaluate(`void document.querySelector('script[type=module]').dispatchEvent(new Event('error'))`);
     await new Promise((done) => setTimeout(done, 1500));
     expect(await page.evaluate('isAgain')).toBe(false);
-    expect(await page.text('.start-button strong')).toBe('Tap to start');
+    expect(await page.text('.start-button strong')).toBe('Start');
   });
 });
