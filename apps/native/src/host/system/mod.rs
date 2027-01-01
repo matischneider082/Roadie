@@ -146,7 +146,12 @@ mod tests {
         };
         assert!(OnlyOne::claim().is_none());
         drop(first);
-        assert!(OnlyOne::claim().is_some());
+        // A program that another test starts in this moment has a copy of the lock until it runs.
+        let again = (0..100).find_map(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            OnlyOne::claim()
+        });
+        assert!(again.is_some());
     }
 
     #[test]

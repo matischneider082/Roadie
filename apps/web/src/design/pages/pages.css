@@ -18,6 +18,12 @@
 .gear-row > :last-child {
   grid-column: 1 / -1;
 }
+/* Under the words, and small enough to leave the list its place in the window of a tablet. */
+@media (max-width: 62rem) {
+  .gear-row {
+    max-width: 34rem;
+  }
+}
 .opening > .gear-amp {
   align-self: end;
   max-width: 26rem;
@@ -47,10 +53,273 @@
   color: var(--color-text-secondary);
   font: 500 1.1rem/1.3 var(--roadie-hand);
 }
+/* 48 px for a finger, and no line moves for it. */
+.gear-shelf + .more a {
+  padding-block: calc((3rem - 1.2em) / 2);
+}
 .gear-pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   gap: 2.4rem clamp(2rem, 6vw, 6rem);
+}
+
+/* ---------------------------------------------------------------- the way through gear/ */
+/*
+ * A narrow window has room for one line that stays: back to the list, and on into the app. On a computer the list itself
+ * is that line. Nothing stays in a window of a few lines, as there is when a page is enlarged.
+ */
+.kinds-line,
+.kinds {
+  z-index: 1;
+  padding-inline: var(--side);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-background-body);
+  font: 500 1.15rem/1.2 var(--roadie-hand);
+}
+.kinds-line {
+  display: flex;
+  justify-content: space-between;
+}
+.kinds {
+  padding-block: 8px;
+}
+.kinds + .part {
+  border-top: 0;
+}
+:is(.kinds, .kinds-line) a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+.kinds > a {
+  display: none;
+}
+.kinds ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kinds li a {
+  gap: 0.4em;
+  color: var(--roadie-choice);
+  text-decoration: none;
+}
+.kinds li a:hover {
+  color: var(--color-text-primary);
+}
+.kinds li span {
+  color: var(--color-text-secondary);
+}
+@media (min-height: 20rem) {
+  /* As high as the line. Its border then lies on that of the part it leads to. */
+  html:has(.kinds) {
+    scroll-padding-top: 48px;
+  }
+  .kinds-line {
+    position: sticky;
+    top: 0;
+  }
+}
+@media (min-width: 40rem) {
+  .kinds ul {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 62rem) {
+  .kinds-line {
+    display: none;
+  }
+  .kinds {
+    display: flex;
+    justify-content: space-between;
+    padding-block: 0;
+  }
+  .kinds > a {
+    display: flex;
+  }
+  .kinds ul {
+    display: flex;
+    gap: 8px clamp(8px, 1.4vw, 1.5rem);
+  }
+}
+@media (min-width: 62rem) and (min-height: 20rem) {
+  .kinds {
+    position: sticky;
+    top: 0;
+  }
+  /* Where you are, as in the header of the page. A browser that does not know it yet marks nothing. */
+  .kinds ul {
+    scroll-target-group: auto;
+  }
+  .kinds li a:target-current {
+    position: relative;
+    color: var(--color-text-primary);
+  }
+  .kinds li a:target-current::after {
+    position: absolute;
+    inset: auto 0 0.5rem;
+    border-bottom: 2px solid;
+    content: '';
+  }
+}
+/* The header of the page is over it, and comes into sight as well. */
+#top {
+  scroll-margin-top: 100vh;
+}
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.5rem;
+  max-width: none;
+}
+.next > a:last-child {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+/* ---------------------------------------------------------------- cards beside each other */
+/* Each has seven lines, for whatever a card can have, and shares them with its neighbours. So bars can be read across. */
+.gear-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 40px;
+}
+.gear-cards > .gear-card {
+  display: grid;
+  grid-row: span 7;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 28px;
+}
+.gear-cards > .gear-card > * {
+  grid-column: 1 / -1;
+}
+.gear-cards > .gear-card > :first-child {
+  grid-row: 1;
+  align-self: end;
+}
+.gear-cards .gear-name {
+  grid-row: 2;
+}
+.gear-cards .gear-finishes {
+  grid-row: 3;
+}
+.gear-cards .gear-about {
+  grid-row: 4;
+}
+.gear-cards .gear-tone {
+  grid-row: 5;
+}
+.gear-cards .gear-specs {
+  grid-row: 6;
+}
+.gear-cards .gear-source {
+  grid-row: 7;
+}
+/* Pictures of guitars leave room for a bass. Where there is none, that is a quarter of empty paper. */
+.lying.by-three .gear-picture {
+  aspect-ratio: 1248 / 468;
+  object-fit: cover;
+  object-position: 0 50%;
+}
+@media (min-width: 44rem) {
+  .gear-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 62rem) {
+  .lying.by-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 72rem) {
+  .by-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .by-four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* So that a violin leaves room for its name in the window. */
+  .gear-cards:not(.lying) .gear-picture {
+    max-height: 20rem;
+    object-fit: contain;
+    object-position: left bottom;
+  }
+}
+/* Below that, whatever stands has its name and its sentence beside it, so that a card fits into the window of a phone. */
+@media (max-width: 71.99rem) {
+  /* A picture higher than the words beside it leaves its room under them. So small a share stretches nothing by itself. */
+  .gear-cards:not(.lying) {
+    grid-auto-rows: auto auto auto minmax(min-content, 0.001fr) auto auto auto;
+  }
+  .gear-cards:not(.lying) > .gear-card {
+    grid-template-columns: 40% minmax(0, 1fr);
+    column-gap: 1rem;
+  }
+  .gear-cards:not(.lying) > .gear-card > :first-child {
+    grid-area: 2 / 1 / 5 / 2;
+    align-self: start;
+  }
+  .gear-cards:not(.lying) :is(.gear-name, .gear-about) {
+    grid-column: 2;
+  }
+  .gear-cards:not(.lying) .gear-name {
+    margin-top: 0;
+  }
+}
+
+/* ---------------------------------------------------------------- tables */
+/*
+ * Astryx clips a table until a script has measured it, and only then lets it scroll. Nothing measures it on these pages,
+ * so it has to fit. Where it cannot, each row is a block of lines, and its cells say what their columns are called.
+ */
+.part-body .astryx-table-scroll-wrapper,
+.part-body .astryx-table-cell {
+  overflow: visible;
+}
+/* So that a finger meets one link and not the next. */
+.part-body .astryx-table-cell {
+  padding-block: 0.9rem;
+}
+.said {
+  display: none;
+}
+@media (max-width: 47.99rem) {
+  .part-body .astryx-table-scroll-wrapper .astryx-table {
+    display: block;
+    min-width: 0;
+  }
+  .part-body .astryx-table-header {
+    display: none;
+  }
+  .part-body .astryx-table-body {
+    display: block;
+    border-top: 1px solid var(--color-border);
+  }
+  .part-body .astryx-table-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 1.4rem;
+    padding-block: 0.9rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .part-body .astryx-table-cell {
+    flex: 0 1 100%;
+    padding: 0;
+    border: 0;
+  }
+  .part-body .astryx-table-cell:has(> .said) {
+    flex-basis: auto;
+  }
+  .said {
+    display: inline;
+    color: var(--color-text-secondary);
+  }
 }
 
 /* ---------------------------------------------------------------- the design page */
@@ -97,6 +366,15 @@
   font: 500 1rem/1.35 var(--font-family-code);
   overflow-wrap: anywhere;
 }
+.swatches span > code {
+  margin-inline-end: 0.4em;
+}
+/* Samples keep their colours, also where the system has some of its own. So does the case, or ivory knobs lie on white. */
+.swatch,
+.string-colors span,
+.amp-demo {
+  forced-color-adjust: none;
+}
 .swatch {
   grid-row: span 2;
   width: 3rem;
@@ -112,6 +390,10 @@
   padding: 0;
   font: 500 1.1rem/1 var(--roadie-hand);
   list-style: none;
+}
+.string-colors code {
+  color: var(--color-text-secondary);
+  font: 400 1rem/1 var(--font-family-code);
 }
 .string-colors li {
   display: flex;
@@ -140,9 +422,29 @@
   flex-wrap: wrap;
   gap: 0.8rem;
 }
+/* What to do, or why nothing happens. Both have one place, so that nothing moves when the script arrives. */
+.invitation {
+  display: grid;
+  max-width: 44rem;
+  margin-bottom: 1.4rem;
+}
+.invitation > p {
+  grid-area: 1 / 1;
+  margin: 0;
+}
+.invitation > :last-child,
+.part-body:has(> #live-amp[inert]) > .invitation > :first-child {
+  visibility: hidden;
+}
+.part-body:has(> #live-amp[inert]) > .invitation > :last-child {
+  visibility: visible;
+}
 
-/* The unit of the pedalboard, without the board around it: valves, then the knobs, and the footswitch under both. */
-.amp-front.board-unit {
+/*
+ * The unit of the pedalboard, without the board around it: valves, then the knobs, and the footswitch under both. The rules
+ * of the board for phones and low windows reach every unit there is, so these name the demo as well and come out stronger.
+ */
+.amp-demo .amp-front.board-unit {
   display: grid;
   grid-template: auto var(--tap-large) / auto minmax(0, 1fr);
   gap: 18px 28px;
@@ -151,10 +453,10 @@
   min-height: 0;
   padding: 26px 28px 16px;
 }
-.amp-front.board-unit::before {
+.amp-demo .amp-front.board-unit::before {
   inset: 0;
 }
-.amp-front .board-valves {
+.amp-demo .amp-front.board-unit > .board-valves {
   position: static;
   grid-area: 1 / 1;
   width: 96px;
@@ -167,8 +469,8 @@
   align-items: end;
   gap: 12px 18px;
 }
-.amp-front .footswitch {
-  grid-column: 1 / -1;
+.amp-demo .amp-front.board-unit > .footswitch {
+  grid-area: auto / 1 / auto / -1;
 }
 
 @media (max-width: 54rem) {
@@ -179,16 +481,21 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* On a phone the valves take the first of six places, and the knobs the other five. */
 @media (max-width: 40rem) {
-  .amp-front.board-unit {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto var(--tap-large);
+  .amp-demo .amp-front.board-unit {
+    grid-template: auto auto var(--tap-large) / repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: 18px 12px;
     padding-inline: 18px;
   }
-  .amp-front .footswitch {
-    grid-column: 1;
+  .amp-front-knobs {
+    display: contents;
   }
-  .amp-front .board-valves {
-    grid-area: auto;
+  .amp-demo .amp-front.board-unit > .board-valves {
+    justify-self: center;
+    width: 100%;
+    max-width: 82px;
+    height: 96px;
   }
 }

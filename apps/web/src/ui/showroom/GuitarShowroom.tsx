@@ -1,841 +1,459 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import lockFile from '../../../../../crates/rh-dsp/presets/lock.json';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react';
 import { download, fileName } from '../../core/download';
-import {
-  hashConfig,
-  loadSavedProfiles,
-  saveProfiles,
-  serializeProfile,
-  type SoundProfile,
-} from '../../core/measureProfile';
-import type { AmpKind, CabKind, DirtKind, MicKind, MotionKind, Patch } from '../../core/model';
+import { loadSavedProfiles, serializeProfile, type SoundProfile } from '../../core/measureProfile';
 import { useStudio, useView } from '../../core/react';
-import { withAmp, withCab, withDirt, withMic, withMode, withMotion } from '../board/pedals';
-import { SoundEdit } from '../board/soundEdit';
-import { Button, Icon, IconButton, useReducedMotion, type IconName } from '../controls';
-import { CircuitMods, FinishPicker, inWords, SpecList, ToneBars } from '../../design/gear/facts';
 import { Room } from '../../design/Room';
-import { showroomTarget } from '../frame/state';
-import {
-  searchCatalog,
-  type AmpEntry,
-  type CatalogHit,
-  type FxEntry,
-  type InstrumentEntry,
-  type InstrumentFamily,
-  type SourceRef,
-} from './catalog';
-import { bodyOutline, type ShowcaseModel } from './geometry';
-import { finishOf, neutralTrim, tintFinish } from './finishes';
-import { GUITARS, guitarPatch, previewStrum, type Finish, type Guitar, type RGB } from './guitars';
+import { Button, IconButton, isKeyboardUser } from '../controls';
+import { isField, showroomTarget } from '../frame/state';
+import { useStatus } from '../frame/useStatus';
+import { createStore } from '../store';
+import { Answer, Presses, type News } from './Actions';
+import { Card, Guide } from './Card';
+import { searchCatalog, type CatalogHit } from './catalog';
+import { keyOf, modelOf, recordOf } from './models';
+import { deleteProfile, draft, editDraft, finished, isEdited, lookOf, profileOf, profileToHit, save, type Draft, type Refusal } from './profiles';
 import { ProfileStudio } from './ProfileStudio';
-import { CAMERAS, createRenderer, cssColor, type Camera } from './renderer';
+import { answerTo, canTakeBack, guitarOf, inUse, isOnTrack, putOn, shelfOf, soundWith, takeBack, takenBack, trackName, whatItDoes, type Deed, type Plan, type Wish } from './putOn';
+import { Search } from './Search';
+import { isTab, Shelf, Tabs, TABS, type TabId } from './Shelf';
+import { isGuitar, PLAIN, Stage } from './Stage';
+import { useAudition } from './useAudition';
 import '@astryxdesign/core/astryx.css';
 import '../../design/theme/roadie.css';
 import '../../design/gear/gear.css';
 import './showroom.css';
 
-// Narrow the embedded preset lockfile once so every card can show reproducible hashes and metrics.
-interface LockDerivation {
-  format: string;
-  id: string;
-  name: string;
-  category: string;
-  stimulus: string;
-  sampleRate: number;
-  configHash: string;
-  metricsHash: string;
-  config: Patch;
-  metrics: {
-    loudness: number;
-    peakDb: number;
-    attackMs: number;
-    decaySecs: number;
-    brightnessHz: number;
-  };
-  stats: Record<string, number>;
-}
+/** Where the focus goes when what had it is gone. */
+const HEADING = 'h1';
+const CATEGORY = '.showroom-category';
+const CHOSEN = '.showroom-items [aria-checked=true]';
+const MAIN = '.showroom-main';
 
-const LOCK = lockFile as unknown as { derivations: readonly LockDerivation[] };
-const LOCK_BY_ID = new Map(LOCK.derivations.map((entry) => [entry.id, entry]));
-const LOCK_BY_INSTRUMENT = new Map<string, LockDerivation>();
-const LOCK_BY_AMP = new Map<string, LockDerivation>();
-const LOCK_BY_CAB = new Map<string, LockDerivation>();
-const LOCK_BY_MIC = new Map<string, LockDerivation>();
-const LOCK_BY_FX = new Map<string, LockDerivation>();
-for (const entry of LOCK.derivations) {
-  const voice = entry.config.layers[0]?.voice;
-  if (voice?.type === 'sampled' && !LOCK_BY_INSTRUMENT.has(voice.instrument)) {
-    LOCK_BY_INSTRUMENT.set(voice.instrument, entry);
-  }
-  const { amp, cab, mic, comp, echoKind, spaceKind } = entry.config.shape;
-  if (!LOCK_BY_AMP.has(amp)) LOCK_BY_AMP.set(amp, entry);
-  if (!LOCK_BY_CAB.has(cab)) LOCK_BY_CAB.set(cab, entry);
-  if (!LOCK_BY_MIC.has(mic)) LOCK_BY_MIC.set(mic, entry);
-  if (entry.config.dirt.kind !== 'none' && !LOCK_BY_FX.has(`dirt:${entry.config.dirt.kind}`)) {
-    LOCK_BY_FX.set(`dirt:${entry.config.dirt.kind}`, entry);
-  }
-  if (entry.config.motion !== 'none' && !LOCK_BY_FX.has(`motion:${entry.config.motion}`)) {
-    LOCK_BY_FX.set(`motion:${entry.config.motion}`, entry);
-  }
-  if (!LOCK_BY_FX.has(`comp:${comp}`)) LOCK_BY_FX.set(`comp:${comp}`, entry);
-  if (!LOCK_BY_FX.has(`echo:${echoKind}`)) LOCK_BY_FX.set(`echo:${echoKind}`, entry);
-  if (!LOCK_BY_FX.has(`space:${spaceKind}`)) LOCK_BY_FX.set(`space:${spaceKind}`, entry);
-}
+/** Until the page is left: the shelf a player chose, and the lacquer of each guitar. */
+let lastTab: TabId | null = null;
+const lacquers = createStore<Record<string, number>>({});
 
-// Navigation tabs covering all eight instrument families, rig hardware, FX, and saved user profiles.
-const TABS = [
-  { id: 'guitar', label: 'Guitars' },
-  { id: 'bass', label: 'Basses' },
-  { id: 'drums', label: 'Drums' },
-  { id: 'keyboard', label: 'Keys' },
-  { id: 'strings', label: 'Strings' },
-  { id: 'trumpet', label: 'Trumpets' },
-  { id: 'saxophone', label: 'Sax' },
-  { id: 'flute', label: 'Flute' },
-  { id: 'amp', label: 'Amps' },
-  { id: 'cab', label: 'Cabs' },
-  { id: 'mic', label: 'Mics' },
-  { id: 'fx', label: 'FX' },
-  { id: 'profile', label: 'My Profiles' },
-] as const;
-type TabId = (typeof TABS)[number]['id'];
+const NO_WISH: Wish = {};
 
-// Cache guitar silhouette SVG polygons once at module load for crisp picker thumbnails.
-const guitarById = new Map(GUITARS.map((g) => [g.id, g]));
-const silhouettes = new Map(
-  GUITARS.map(({ id }) => [
-    id,
-    bodyOutline(id)
-      .map(([x, y]) => x.toFixed(3) + ',' + (-y).toFixed(3))
-      .join(' '),
-  ]),
-);
-
-// Convert a user-measured profile into a searchable catalog hit matching the shared shape.
-function profileToHit(profile: SoundProfile): CatalogHit {
-  return {
-    kind: 'profile',
-    id: profile.configHash,
-    name: profile.name,
-    family: profile.family as InstrumentFamily,
-    tags: ['custom', 'measured', profile.family, profile.matchedRig.amp],
-    era: profile.era,
-    maker: profile.maker,
-    color: profile.finish.body,
-    stats: profile.stats,
-    source: profile.source,
-    specs: {
-      'Config hash': `${profile.configHash.slice(0, 19)}…`,
-      'Matched amp': profile.matchedRig.amp,
-      'Matched cab': profile.matchedRig.cab,
-      Centroid: profile.measurements.durationSecs ? `${Math.round(profile.measurements.centroidHz)} Hz` : 'Imported',
-    },
-  };
-}
-
-// Single-speaker and dual-speaker cabinet sets so each cab renders its actual driver count.
-const SINGLE_SPEAKER_CABS = new Set(['combo1x8', 'combo1x12Tweed', 'combo1x12American', 'pocketRadio']);
-const PAIR_SPEAKER_CABS = new Set(['combo2x12Open', 'combo2x12Alnico', 'cab2x12Closed']);
-
-// Map any catalog hit to its corresponding 3D model, finish, and optional guitar record.
-function modelForHit(hit: CatalogHit, profile?: SoundProfile): { model: ShowcaseModel; finish: Finish; guitar?: Guitar } {
-  if (hit.kind === 'profile' && profile) {
-    return { model: profile.model, finish: profile.finish };
-  }
-  if (hit.kind === 'instrument') {
-    const guitar = guitarById.get(hit.id as Guitar['id']);
-    return {
-      model: hit.model,
-      finish: guitar?.finishes[0] ?? finishOf(hit),
-      guitar,
-    };
-  }
-  if (hit.kind === 'amp') {
-    return { model: hit.id === 'none' ? 'signalDirect' : 'ampHead', finish: tintFinish(hit.name, hit.color) };
-  }
-  if (hit.kind === 'cab') {
-    const cabModel: ShowcaseModel =
-      hit.id === 'direct' || hit.id === 'matched'
-        ? 'signalDirect'
-        : SINGLE_SPEAKER_CABS.has(hit.id)
-          ? 'cabCombo'
-          : PAIR_SPEAKER_CABS.has(hit.id)
-            ? 'cab2x12'
-            : 'cabStack';
-    return { model: cabModel, finish: tintFinish(hit.name, hit.color) };
-  }
-  if (hit.kind === 'mic') return { model: 'studioMic', finish: tintFinish(hit.name, hit.color, true) };
-  return {
-    model: hit.id === 'none' ? 'signalDirect' : 'pedalFx',
-    finish: tintFinish(hit.name, hit.color ?? neutralTrim),
-  };
-}
-
-// Resolve an exact locked factory derivation without blindly falling back to an unrelated family preset.
-function lockForHit(hit: CatalogHit): LockDerivation | undefined {
-  if (hit.kind === 'instrument') {
-    const inst = hit as InstrumentEntry;
-    if (inst.presetId && LOCK_BY_ID.has(inst.presetId)) return LOCK_BY_ID.get(inst.presetId);
-    if (inst.instrumentId && LOCK_BY_INSTRUMENT.has(inst.instrumentId)) return LOCK_BY_INSTRUMENT.get(inst.instrumentId);
-    return undefined;
-  }
-  if (hit.kind === 'amp') return LOCK_BY_AMP.get(hit.id);
-  if (hit.kind === 'cab') return LOCK_BY_CAB.get(hit.id);
-  if (hit.kind === 'mic') return LOCK_BY_MIC.get(hit.id);
-  if (hit.kind === 'fx') {
-    const fx = hit as FxEntry;
-    return LOCK_BY_FX.get(`${fx.group}:${fx.id}`);
-  }
-  return undefined;
-}
-
-const FAMILY_ICONS: Record<InstrumentFamily, IconName> = {
-  guitar: 'guitar',
-  bass: 'guitar',
-  drums: 'drum',
-  keyboard: 'keys',
-  strings: 'violin',
-  trumpet: 'trumpet',
-  saxophone: 'saxophone',
-  flute: 'flute',
+const listOf = (tab: TabId, mine: readonly CatalogHit[]): readonly CatalogHit[] => {
+  if (tab === 'profile') return mine;
+  if (tab === 'amp' || tab === 'cab' || tab === 'mic' || tab === 'fx') return searchCatalog({ kind: tab });
+  return searchCatalog({ kind: 'instrument', family: tab });
 };
 
-// Render a compact thumbnail for either a guitar silhouette or a non-guitar catalog item.
-function Thumbnail({ hit, color }: { hit: CatalogHit; color: RGB }) {
-  const gradient = useId();
-  const guitar = hit.kind === 'instrument' ? guitarById.get(hit.id as Guitar['id']) : undefined;
-  if (guitar) {
-    const finish = guitar.finishes[0];
-    const acoustic = guitar.id === 'dreadnought' || guitar.id === 'classical';
-    return (
-      <svg viewBox="-2.3 -3.7 4.6 6.1" aria-hidden="true" className="showroom-mini">
-        <defs>
-          <radialGradient id={gradient}>
-            <stop stopColor={cssColor(finish.body, 1.2)} />
-            <stop offset=".56" stopColor={cssColor(finish.body)} />
-            <stop offset="1" stopColor={cssColor(finish.edge)} />
-          </radialGradient>
-        </defs>
-        <g transform="rotate(16)">
-          <polygon
-            points={silhouettes.get(guitar.id)}
-            fill={'url(#' + gradient + ')'}
-            stroke={cssColor(finish.body)}
-            strokeWidth=".055"
-          />
-          <path
-            d="M-.3 -1 L-.2 -3.5 H.2 L.3 -1Z"
-            fill={cssColor(finish.fretboard)}
-            stroke={cssColor(finish.neck)}
-            strokeWidth=".055"
-          />
-          {acoustic ? (
-            <circle cy="-.24" r=".44" fill="currentColor" />
-          ) : (
-            <path d="M-.39 -.5h.78M-.39 .25h.78" stroke={cssColor(finish.pickguard)} strokeWidth=".27" />
-          )}
-          <path d="M-.45 .79h.9M-.17 -2h.34M-.17 -2.6h.34" stroke={cssColor(finish.hardware)} strokeWidth=".09" />
-        </g>
-      </svg>
-    );
-  }
-  const icon: IconName =
-    hit.kind === 'amp'
-      ? 'sliders'
-      : hit.kind === 'cab'
-        ? 'layers'
-        : hit.kind === 'mic'
-          ? 'microphone'
-          : hit.kind === 'fx'
-            ? 'sparkle'
-            : hit.kind === 'profile'
-              ? 'keep'
-              : hit.model === 'uprightBass'
-                ? 'violin'
-                : FAMILY_ICONS[hit.family];
-  return (
-    <span className="showroom-chip-glyph" style={{ background: cssColor(color, 0.45), borderColor: cssColor(color, 0.9) }}>
-      <Icon name={icon} size={18} />
-    </span>
-  );
-}
+/** Words of their own, or about the track for as long as it is as they say. */
+type Said = News | { deed: Deed; isBack: boolean; revision: number };
 
-// Keep preview playback isolated from the live studio engine and undo history.
-function useAudition() {
-  const studio = useStudio();
-  const context = useRef<AudioContext | null>(null);
-  const source = useRef<AudioBufferSourceNode | null>(null);
-  const module = useRef<Promise<WebAssembly.Module> | null>(null);
-  const generation = useRef(0);
-  const [playing, setPlaying] = useState(false);
-  const [error, setError] = useState('');
-
-  // Stop any running preview buffer and bump the generation counter to cancel stale loads.
-  function stop(): void {
-    generation.current++;
-    source.current?.stop();
-    source.current = null;
-    setPlaying(false);
-    setError('');
-  }
-
-  // Compile WASM lazily and render a short isolated strum without touching the studio engine.
-  async function play(guitar: Guitar, pluck: () => void): Promise<void> {
-    stop();
-    const ticket = generation.current;
-    setPlaying(true);
-    try {
-      const patch = studio.catalog.patches.find((p) => p.category === (guitar.id === 'studioBass' ? 'bass' : 'guitar'));
-      if (!patch) throw new Error('Missing guitar sound');
-      const audio = (context.current ??= new AudioContext());
-      const version = import.meta.env.PROD ? '?v=' + __CORE_VERSION__ : '';
-      module.current ??= WebAssembly.compileStreaming(fetch(import.meta.env.BASE_URL + 'roadie.wasm' + version));
-      const [program] = await Promise.all([module.current, audio.resume()]);
-      if (ticket !== generation.current) return;
-      const samples = previewStrum(program, patch, guitar, audio.sampleRate);
-      const buffer = audio.createBuffer(1, samples.length, audio.sampleRate);
-      const node = audio.createBufferSource();
-      buffer.copyToChannel(samples, 0);
-      node.buffer = buffer;
-      node.connect(audio.destination);
-      source.current = node;
-      node.onended = () => {
-        node.disconnect();
-        if (generation.current === ticket) {
-          source.current = null;
-          setPlaying(false);
-        }
-      };
-      node.start();
-      pluck();
-    } catch {
-      if (ticket !== generation.current) return;
-      module.current = null;
-      setPlaying(false);
-      setError('Could not play the preview. Check audio and try again.');
-    }
-  }
-
-  useEffect(
-    () => () => {
-      generation.current++;
-      source.current?.stop();
-      void context.current?.close();
-      context.current = null;
-    },
-    [],
-  );
-  return { playing, error, play, stop };
-}
-
-// Unified 3D showroom, sourced encyclopedia retrieval surface, Nix-like derivation viewer, and profile uploader.
+/** Every instrument, amp and effect to look at, to hear, and to put on the track that is armed. The room stays open for that. */
 export function GuitarShowroom({ onClose }: { onClose?: () => void }) {
   const studio = useStudio();
-  const reduced = useReducedMotion();
-  const preview = useAudition();
-  const track = useView((view) => view.project.tracks.find(({ id }) => id === view.armed)?.id);
-  const basePatch = useView(
-    (view) => view.project.tracks.find(({ id }) => id === view.armed)?.patch ?? studio.catalog.patches[0]!,
-  );
+  const sounds = studio.catalog.patches;
+  const { tracks, armed, isRecording, revision } = useView(({ project, armed, recording, revision }) => ({
+    tracks: project.tracks,
+    armed,
+    isRecording: recording !== null,
+    revision,
+  }));
+  const transport = useStatus((status) => status.state);
+  const track = tracks.find(({ id }) => id === armed);
+  const now = track?.patch;
+
+  const [profiles, setProfiles] = useState(loadSavedProfiles);
+  const mine = useMemo(() => profiles.map(profileToHit), [profiles]);
   const target = showroomTarget.use();
+  const aimed = target && isTab(target.tab) ? { tab: target.tab, hit: listOf(target.tab, mine).find(({ id }) => id === target.itemId) } : null;
+  const [tab, setTab] = useState<TabId>(() => aimed?.tab ?? lastTab ?? shelfOf(now, sounds));
+  /** What was looked at last on each shelf. */
+  const [places, setPlaces] = useState<Partial<Record<TabId, string>>>(() => (aimed?.hit ? { [aimed.tab]: keyOf(aimed.hit) } : {}));
+  const [wishes, setWishes] = useState<Record<string, Wish>>({});
+  const [said, setSaid] = useState<Said | null>(null);
+  const [isMeasuring, setIsMeasuring] = useState(false);
+  /** On a phone, where search and categories lie over the room. */
+  const [isBrowsing, setIsBrowsing] = useState(false);
+  const it = draft.use();
+  const audition = useAudition();
 
-  const [tab, setTab] = useState<TabId>(() =>
-    target && TABS.some((item) => item.id === target.tab) ? (target.tab as TabId) : 'guitar',
-  );
-  const [query, setQuery] = useState('');
-  const [profiling, setProfiling] = useState(false);
-  const [profilePreview, setProfilePreview] = useState<{ model: ShowcaseModel; finish: Finish } | null>(null);
-  const [profiles, setProfiles] = useState<SoundProfile[]>(loadSavedProfiles);
-  const [index, setIndex] = useState(0);
-  const [swatch, setSwatch] = useState(0);
-  const [preset, setPreset] = useState<Camera>('full');
-  const [notice, setNotice] = useState('');
-
-  const stage = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const picker = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const renderer = useRef<ReturnType<typeof createRenderer> | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const strings = useRef<((on: boolean) => void) | null>(null);
+  const next = useRef('');
   const title = useId();
-  const modal = !!onClose;
-  const handlePreviewChange = useCallback((model: ShowcaseModel, finish: Finish) => {
-    setProfilePreview({ model, finish });
-  }, []);
+  const shelf = useId();
 
-  // Apply an external tab + optional item jump (such as Pedalboard "About rig") when it arrives.
-  useEffect(() => {
-    if (target && TABS.some((item) => item.id === target.tab)) {
-      const nextTab = target.tab as TabId;
-      setTab(nextTab);
-      setQuery('');
-      const initialList =
-        nextTab === 'amp' || nextTab === 'cab' || nextTab === 'mic' || nextTab === 'fx'
-          ? searchCatalog({ kind: nextTab })
-          : nextTab === 'profile'
-            ? []
-            : searchCatalog({ kind: 'instrument', family: nextTab });
-      const foundIdx = target.itemId ? initialList.findIndex((item) => item.id === target.itemId) : -1;
-      setIndex(foundIdx >= 0 ? foundIdx : 0);
-      setSwatch(0);
-      setProfiling(false);
-      panel.current?.scrollTo(0, 0);
-      showroomTarget.set(null);
-    }
-  }, [target]);
+  const items = useMemo(() => listOf(tab, mine), [tab, mine]);
+  const lit = useMemo(() => new Set(items.filter((hit) => isOnTrack(hit, now, sounds))), [items, now, sounds]);
+  const shown = items.find((hit) => keyOf(hit) === places[tab]) ?? inUse(items, now, sounds) ?? items[0];
+  const key = shown ? keyOf(shown) : '';
+  const wish = wishes[key] ?? NO_WISH;
+  const profile = shown?.kind === 'profile' ? profiles.find(({ configHash }) => configHash === shown.id) : undefined;
+  const live = useMemo(() => it && profileOf(it, sounds), [it, sounds]);
 
-  // Filter catalog entries and user profiles through the shared Smart Search engine.
-  const profileHits = useMemo(() => profiles.map(profileToHit), [profiles]);
-  const profileById = useMemo(() => new Map(profiles.map((p) => [p.configHash, p])), [profiles]);
-  const hits = useMemo(() => {
-    const trimmed = query.trim();
-    if (trimmed) return searchCatalog({ query: trimmed }, profileHits);
-    if (tab === 'profile') return profileHits;
-    if (tab === 'amp' || tab === 'cab' || tab === 'mic' || tab === 'fx') return searchCatalog({ kind: tab });
-    return searchCatalog({ kind: 'instrument', family: tab });
-  }, [tab, query, profileHits]);
+  const chosen = lacquers.use();
+  const finishOf = (hit: CatalogHit) => guitarOf(hit)?.finishes[chosen[hit.id] ?? 0];
+  const lacquer = shown && finishOf(shown);
+  // Its colours are mixed anew each time, and the renderer draws whenever it gets new ones.
+  const look = useMemo(() => {
+    if (isMeasuring) return it ? lookOf(it) : PLAIN;
+    if (!shown) return null;
+    const { model, finish } = modelOf(shown, now, profile);
+    return { model, finish: lacquer ?? finish };
+  }, [isMeasuring, it?.model, it?.opened, shown, profile, lacquer, shown?.id === 'matched' && now?.shape.amp]);
 
-  const safeIndex = hits.length > 0 ? Math.min(index, hits.length - 1) : 0;
-  const activeHit = hits[safeIndex];
-  const activeProfile = activeHit?.kind === 'profile' ? profileById.get(activeHit.id) : undefined;
-  const resolved = activeHit ? modelForHit(activeHit, activeProfile) : undefined;
-  const activeGuitar = resolved?.guitar;
-  const activeFinish = activeGuitar ? activeGuitar.finishes[Math.min(swatch, activeGuitar.finishes.length - 1)]! : resolved?.finish;
-  const activeModel: ShowcaseModel = profiling && profilePreview ? profilePreview.model : (resolved?.model ?? 'singleCut');
-  const previewFinish = profiling && profilePreview ? profilePreview.finish : activeFinish;
-  const activeLock = activeHit ? lockForHit(activeHit) : undefined;
-  const guitarDerivation = useMemo(() => {
-    if (!activeGuitar || activeLock) return undefined;
-    const patch = guitarPatch(basePatch, activeGuitar, true);
-    return {
-      format: 'roadie-derivation/v1',
-      id: activeGuitar.id,
-      name: activeGuitar.name,
-      category: 'guitar',
-      configHash: hashConfig(patch),
-      config: patch,
-      ...(activeHit?.source ? { source: activeHit.source } : {}),
-    };
-  }, [activeGuitar, activeLock, basePatch, activeHit]);
+  const plan: Plan | null | undefined = isMeasuring
+    ? live && { line: 'It stays in this browser, under My profiles.', button: 'Save' }
+    : shown && whatItDoes(shown, tracks, track, sounds, wish);
+  const sound = (isMeasuring ? live?.patch : shown && soundWith(shown, now, sounds, wish)) ?? null;
+  const isTaking = isRecording || (transport !== 'stopped' && transport !== 'playing');
+  const news = ((): News | null => {
+    if (!said || 'text' in said) return said;
+    const { deed, isBack } = said;
+    if (said.revision !== revision) return null;
+    if (isBack) return { text: takenBack(deed) };
+    return { text: answerTo(deed), undo: canTakeBack(studio, deed) ? () => undoPress(deed) : undefined };
+  })();
+
+  // ---------------------------------------------------------------- the window
 
   useLayoutEffect(() => {
     const element = dialog.current!;
-    if (modal) element.showModal();
+    if (onClose) element.showModal();
     else element.show();
+    // Not every browser passes over the stage, which only a click can reach.
+    element.querySelector('button')!.focus();
     return () => element.close();
-  }, [modal]);
+  }, [!onClose]);
 
   useLayoutEffect(() => {
-    const view = createRenderer(stage.current!, activeModel, activeFinish ?? GUITARS[0]!.finishes[0], reduced);
-    renderer.current = view;
-    view.camera(preset);
-    return () => {
-      renderer.current = null;
-      view.dispose();
+    if (!aimed) return;
+    goTo(aimed.tab, aimed.hit);
+    showroomTarget.set(null);
+  }, [target]);
+
+  useLayoutEffect(() => {
+    panel.current!.scrollTop = 0;
+  }, [key, isMeasuring]);
+
+  // What was heard is no longer what is on the stage.
+  useEffect(audition.leave, [key, wish, isMeasuring, it?.measured, it?.opened, it?.family, it?.matched]);
+  useEffect(() => {
+    if (audition.state === 'still') strings.current?.(false);
+  }, [audition.state]);
+
+  useLayoutEffect(() => {
+    const room = dialog.current!;
+    const wanted = next.current && room.querySelector<HTMLElement>(next.current);
+    next.current = '';
+    if (wanted) {
+      wanted.closest('details')?.setAttribute('open', '');
+      wanted.focus();
+    } else if (document.activeElement === document.body) {
+      // Its button is gone, and without the focus every key would go to the studio behind.
+      room.querySelector<HTMLElement>(HEADING)?.focus();
+    }
+  });
+
+  // ---------------------------------------------------------------- where to look
+
+  function visit(on: TabId, hit: CatalogHit | undefined): void {
+    if (hit) setPlaces((before) => ({ ...before, [on]: keyOf(hit) }));
+    setSaid(null);
+  }
+  function goTo(to: TabId, hit?: CatalogHit): void {
+    lastTab = to;
+    setTab(to);
+    setIsMeasuring(false);
+    visit(to, hit);
+  }
+  function step(by: number): void {
+    visit(tab, items[(items.indexOf(shown!) + by + items.length) % items.length]);
+  }
+  function stopBrowsing(): void {
+    if (!isBrowsing) return;
+    setIsBrowsing(false);
+    next.current = CATEGORY;
+  }
+  function pick(hit: CatalogHit): void {
+    goTo(hit.kind === 'instrument' ? hit.family : hit.kind, hit);
+    setIsBrowsing(false);
+    next.current = CHOSEN;
+  }
+  /** One step out: what lies on top, then the profiler, then the room. */
+  function goBack(): void {
+    if (isBrowsing && dialog.current!.querySelector(CATEGORY)!.getClientRects().length) stopBrowsing();
+    else if (isMeasuring) leaveProfiler();
+    else onClose?.();
+  }
+
+  // ---------------------------------------------------------------- the track
+
+  function press(newTrack = false): void {
+    if (!shown || !plan) return;
+    if (plan.first) {
+      const real = listOf(plan.first, mine).find(({ id }) => id !== 'matched' && id !== 'direct');
+      goTo(plan.first, real);
+      next.current = CHOSEN;
+      return;
+    }
+    const answer = putOn(studio, shown, { ...wish, newTrack });
+    if (!answer) return;
+    // From now on the track has it, and the shelf stays where it is all the same.
+    visit(tab, shown);
+    setSaid('refused' in answer ? { text: answer.refused } : { deed: answer, isBack: false, revision: answer.revision });
+    if (newTrack) next.current = MAIN;
+  }
+  function undoPress(deed: Deed): void {
+    if (!takeBack(studio, deed)) return;
+    setSaid({ deed, isBack: true, revision: studio.view.revision });
+    next.current = MAIN;
+  }
+  function playSong(): void {
+    if (!tracks.length) return;
+    audition.leave();
+    studio.dispatch({ type: 'playStop' });
+  }
+
+  // ---------------------------------------------------------------- the player's own
+
+  function openProfiler(): void {
+    setIsMeasuring(true);
+    setSaid(null);
+    next.current = HEADING;
+  }
+  function edit(saved: SoundProfile): void {
+    if (it?.saved !== saved.id) draft.set(editDraft(saved, it));
+    openProfiler();
+  }
+  function leaveProfiler(): void {
+    if (it?.saved && !isEdited(it, profiles)) endDraft();
+    setIsMeasuring(false);
+    setSaid(null);
+    next.current = HEADING;
+  }
+  const endDraft = () => draft.set(it!.under ?? null);
+  function takeIn(after: Draft): void {
+    const before = draft.get();
+    draft.set(after);
+    if (!before) return setSaid(null);
+    const undo = () => {
+      draft.set(before);
+      setSaid({ text: `${before.name || 'It'} is back.` });
     };
-  }, [reduced]);
-
-  useLayoutEffect(() => {
-    if (!previewFinish) return;
-    renderer.current?.setModel(activeModel, previewFinish);
-    const strip = picker.current;
-    const choice = strip?.children[safeIndex] as HTMLElement | undefined;
-    if (strip && choice) {
-      strip.scrollTo({
-        left: choice.offsetLeft + (choice.clientWidth - strip.clientWidth) / 2,
-        behavior: reduced ? 'instant' : 'smooth',
-      });
+    setSaid({ text: before.measured && after.measured ? 'This take is in place of the one before.' : `${before.name || 'The one before'} was replaced.`, undo });
+  }
+  function throwAway(): void {
+    const before = it!;
+    endDraft();
+    next.current = HEADING;
+    if (before.saved) {
+      setIsMeasuring(false);
+      return setSaid({ text: `${profiles.find(({ id }) => id === before.saved)?.name ?? 'The profile'} stays as it was.` });
     }
-  }, [activeModel, previewFinish, safeIndex, reduced]);
-
-  // Select a carousel index, stop preview audio, and reset the details scroll position.
-  function choose(next: number): void {
-    if (hits.length === 0) return;
-    preview.stop();
-    renderer.current?.pluck(false);
-    setNotice('');
-    setSwatch(0);
-    setIndex((next + hits.length) % hits.length);
-    panel.current?.scrollTo(0, 0);
+    const undo = () => {
+      draft.set(before);
+      setIsMeasuring(true);
+      setSaid({ text: `${before.name || 'It'} is back.` });
+      next.current = HEADING;
+    };
+    setSaid({ text: `Threw away ${before.name || 'the sound'}.`, undo });
+  }
+  function refuse({ refused, field }: Refusal): void {
+    setSaid({ text: refused });
+    if (field) next.current = `input[name=${field}]`;
+  }
+  function saveDraft(): void {
+    const answer = save(it!, sounds);
+    if ('refused' in answer) return refuse(answer);
+    endDraft();
+    setProfiles(loadSavedProfiles());
+    goTo('profile', profileToHit(answer.profile));
+    setSaid({ text: `${answer.profile.name} is saved.` });
+    next.current = HEADING;
+  }
+  function downloadDraft(): void {
+    const answer = finished(it!, sounds);
+    if ('refused' in answer) return refuse(answer);
+    download(fileName(answer.profile.name, 'rhprofile.json'), answer.json, 'application/json');
+  }
+  function remove(gone: SoundProfile): void {
+    const at = items.indexOf(shown!);
+    const answer = deleteProfile(gone);
+    if (!answer) return setSaid({ text: 'This browser does not let Roadie change your profiles, so nothing was deleted.' });
+    const undo = () => {
+      if (!answer.putBack()) return setSaid({ text: `This browser has no room for ${gone.name}. Make some, then press Undo again.`, undo });
+      setProfiles(loadSavedProfiles());
+      goTo('profile', shown);
+      setSaid({ text: `${gone.name} is back.` });
+      next.current = HEADING;
+    };
+    setProfiles(loadSavedProfiles());
+    visit('profile', items[at + 1] ?? items[at - 1]);
+    setSaid({ text: `Deleted ${gone.name}.`, undo });
+    next.current = HEADING;
   }
 
-  // Switch gear category tab, clear any active query or profiler view, and reset details scroll.
-  function changeTab(next: TabId): void {
-    preview.stop();
-    setQuery('');
-    setProfiling(false);
-    setTab(next);
-    setIndex(0);
-    setSwatch(0);
-    setNotice('');
-    panel.current?.scrollTo(0, 0);
-  }
+  // ---------------------------------------------------------------- keys
 
-  // Equip the currently displayed guitar, family instrument, amp, cab, mic, FX, or user profile.
-  function equipHit(matchedGuitarRig = false): void {
-    if (track === undefined || studio.view.armed !== track || !activeHit) return;
-    if (activeGuitar) {
-      new SoundEdit(studio, track).step((patch) => guitarPatch(patch, activeGuitar, matchedGuitarRig));
-      if (onClose) onClose();
-      else setNotice(matchedGuitarRig ? 'Guitar and matched rig applied.' : 'Guitar applied.');
-      return;
-    }
-    if (activeHit.kind === 'profile' && activeProfile) {
-      studio.dispatch({ type: 'saveSound', patch: activeProfile.patch });
-      new SoundEdit(studio, track).step(() => activeProfile.patch);
-      if (onClose) onClose();
-      else setNotice('Profile saved and equipped.');
-      return;
-    }
-    if (activeHit.kind === 'instrument') {
-      if (activeLock) {
-        studio.dispatch({ type: 'setPreset', track, preset: activeLock.id });
-        if (onClose) onClose();
-        else setNotice(`${activeHit.name} equipped.`);
-      }
-      return;
-    }
-    if (activeHit.kind === 'amp') {
-      new SoundEdit(studio, track).step((patch) => withAmp(patch, activeHit.id as AmpKind));
-    } else if (activeHit.kind === 'cab') {
-      new SoundEdit(studio, track).step((patch) => withCab(patch, activeHit.id as CabKind));
-    } else if (activeHit.kind === 'mic') {
-      new SoundEdit(studio, track).step((patch) => withMic(patch, activeHit.id as MicKind));
-    } else if (activeHit.kind === 'fx') {
-      const fx = activeHit as FxEntry;
-      new SoundEdit(studio, track).step((patch) => {
-        if (fx.group === 'dirt') return withDirt(patch, fx.id as DirtKind);
-        if (fx.group === 'motion') return withMotion(patch, fx.id as MotionKind);
-        if (fx.group === 'comp') return withMode(patch, 'comp', fx.id as Patch['shape']['comp']);
-        if (fx.group === 'echo') return withMode(patch, 'echoKind', fx.id as Patch['shape']['echoKind']);
-        return withMode(patch, 'spaceKind', fx.id as Patch['shape']['spaceKind']);
-      });
-    }
-    if (onClose) onClose();
-    else setNotice(`${activeHit.name} equipped.`);
-  }
+  /** Space plays the song, unless it is typed or presses what the Tab key has led to. */
+  const isForSong = ({ key: pressed, target: on }: KeyboardEvent): boolean =>
+    pressed === ' ' && !isField(on) && !(isKeyboardUser() && (on as Element).closest('button, a, summary'));
 
-  // Copy the active profile, factory derivation, or live guitar derivation JSON to the clipboard.
-  async function copyDerivation(): Promise<void> {
-    const text = activeProfile
-      ? serializeProfile(activeProfile)
-      : activeLock
-        ? JSON.stringify(activeLock, null, 2)
-        : guitarDerivation
-          ? JSON.stringify(guitarDerivation, null, 2)
-          : '';
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      setNotice('Derivation JSON copied.');
-    } catch {
-      setNotice('Clipboard unavailable.');
-    }
-  }
-
-  // Remove a saved user profile from localStorage and refresh the visible list.
-  function removeProfile(hash: string): void {
-    const next = profiles.filter((p) => p.configHash !== hash);
-    if (!saveProfiles(next)) {
-      setNotice('Could not update saved profiles.');
-      return;
-    }
-    setProfiles(next);
-    setIndex(0);
-    setNotice('Profile deleted.');
-  }
-
-  // Support left/right item navigation and Escape close inside the showroom dialog.
-  function keys(event: KeyboardEvent<HTMLDialogElement>): void {
-    if (modal) event.stopPropagation();
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
-    // Navigate the tabs themselves while they own focus, leaving carousel keys for the catalogue.
-    if (event.target instanceof HTMLButtonElement && event.target.matches('.showroom-tabs [role="tab"]')) {
-      // Follow the rendered order so wrapping and Home/End also work when a search is active.
-      const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('.showroom-tabs [role="tab"]'));
-      const index = tabs.indexOf(event.target);
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-        : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
-        : event.key === 'ArrowRight' ? (index + 1) % tabs.length : -1;
-      if (next >= 0) {
-        event.preventDefault();
-        tabs[next]?.focus();
-        tabs[next]?.click();
-        return;
-      }
-    }
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+  function keys(event: KeyboardEvent): void {
+    if (onClose) event.stopPropagation();
+    if (event.defaultPrevented || event.altKey) return;
+    if (event.ctrlKey || event.metaKey) {
+      if (event.key.toLowerCase() !== 'z' || event.shiftKey || isField(event.target) || !news?.undo) return;
       event.preventDefault();
-      choose(safeIndex + (event.key === 'ArrowLeft' ? -1 : 1));
-    } else if (event.key === 'Escape' && onClose) {
-      event.preventDefault();
-      onClose();
+      news.undo();
+      return;
     }
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (event.key === 'Escape') goBack();
+    else if (isForSong(event)) {
+      if (!event.repeat) playSong();
+    } else if (by && !isField(event.target) && !isMeasuring && items.length > 1) step(by);
+    else return;
+    event.preventDefault();
+  }
+  function keysUp(event: KeyboardEvent): void {
+    if (onClose) event.stopPropagation();
+    // Or the browser presses the button that still has the focus from a tap.
+    if (isForSong(event)) event.preventDefault();
   }
 
-  const citation = activeHit?.source as SourceRef | undefined;
-  const stats = activeGuitar
-    ? Object.entries(activeGuitar.stats)
-    : activeHit?.stats
-      ? Object.entries(activeHit.stats).map(([key, value]) => [inWords(key), value] as const)
-      : [];
-  const specs = activeGuitar ? Object.entries(activeGuitar.specs) : Object.entries(activeHit?.specs ?? {});
-  const ampEntry = activeHit?.kind === 'amp' ? (activeHit as AmpEntry) : undefined;
-  const lockedHash = activeProfile?.configHash ?? activeLock?.configHash ?? guitarDerivation?.configHash;
-  const isStringed =
-    profiling ||
-    activeHit?.kind === 'instrument' && (activeHit.family === 'guitar' || activeHit.family === 'bass');
-  const stageHidden = !profiling && hits.length === 0;
-
+  const here = TABS.find(({ id }) => id === tab)!.label;
+  const song = transport === 'stopped' ? 'Play song' : isTaking ? 'Stop recording' : 'Stop song';
+  const wayIn = (
+    <Button variant={items.length ? 'second' : 'answer'} className="showroom-way-in" icon={it ? 'pencil' : 'microphone'} onClick={openProfiler}>
+      {it ? `${it.name || 'A sound'}, not saved yet` : 'Measure a sound'}
+    </Button>
+  );
   return (
     <dialog
       ref={dialog}
       className="guitar-showroom"
       aria-labelledby={title}
+      data-measuring={isMeasuring || undefined}
       onKeyDown={keys}
-      onCancel={(event) => {
+      onKeyUp={keysUp}
+      onCancel={(event: SyntheticEvent) => {
+        // The window of the system for choosing a file says the same when it is closed.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        onClose?.();
+        goBack();
       }}
+      // A phone can insist on closing it.
+      onClose={() => dialog.current && !dialog.current.open && onClose?.()}
     >
-      <div className="showroom-stage">
-        <div className="showroom-topbar">
-          <div className="showroom-tools">
-            {onClose && <IconButton label="Close showroom" icon="close" onClick={onClose} />}
-            <div className="showroom-cameras" role="group" aria-label="Camera view" style={{ visibility: stageHidden ? 'hidden' : undefined }}>
-              {CAMERAS.map(({ value, label }) => (
-                <Button
-                  key={value}
-                  aria-pressed={preset === value}
-                  onClick={() => {
-                    setPreset(value);
-                    renderer.current?.camera(value);
-                  }}
-                >
-                  {isStringed ? label : value === 'full' ? 'Front' : value === 'pickups' ? 'Detail' : 'Angle'}
-                </Button>
-              ))}
-            </div>
-            <Button
-              variant="switch"
-              on={profiling}
-              onClick={() => {
-                preview.stop();
-                setProfiling(!profiling);
-              }}
-            >
-              Measure &amp; Upload
+      {/* Both take the focus from a click beside the controls, which would otherwise give the keys to the studio. */}
+      <div className="showroom-stage" tabIndex={-1}>
+        <div className="showroom-head">
+          {onClose && <IconButton label="Close showroom" icon="close" onClick={onClose} />}
+          <Button className="showroom-category" opens aria-expanded={isBrowsing} onClick={() => setIsBrowsing(!isBrowsing)}>
+            {here}
+          </Button>
+          <div
+            className="showroom-browse"
+            data-open={isBrowsing || undefined}
+            onClick={(event) => (event.target as Element).closest('[role=tab]') && stopBrowsing()}
+          >
+            <Search profiles={mine} onPick={pick} />
+            <Tabs tab={tab} shelf={shelf} onChange={(to) => goTo(to)} />
+          </div>
+          {tracks.length > 0 && (
+            <Button className="showroom-song" icon={transport === 'stopped' ? 'play' : 'stop'} aria-label={song} onClick={playSong}>
+              {song}
             </Button>
-          </div>
-          <div className="showroom-browse">
-            <input
-              type="search"
-              className="showroom-search"
-              placeholder="Search instruments, amps, mics, FX, tags…"
-              aria-label="Search studio gear catalog"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setIndex(0);
-                setSwatch(0);
-                setProfiling(false);
-                panel.current?.scrollTo(0, 0);
-              }}
-            />
-            <div className="showroom-tabs" role="tablist" aria-label="Gear categories">
-              {TABS.map(({ id, label }) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  tabIndex={tab === id ? 0 : -1}
-                  aria-selected={!query.trim() && tab === id}
-                  onClick={() => changeTab(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+          )}
         </div>
-        <div
-          ref={stage}
-          className="showroom-canvas"
-          role="img"
-          style={{ visibility: stageHidden ? 'hidden' : undefined }}
-          aria-label={(activeHit?.name ?? 'Studio showroom') + '. Drag to rotate. Pinch or scroll to zoom.'}
-        />
-        <div className="showroom-zoom" style={{ visibility: stageHidden ? 'hidden' : undefined }}>
-          <IconButton icon="reset" label="Turn model" onClick={() => renderer.current?.turn()} />
-          <IconButton icon="plus" label="Zoom in" onClick={() => renderer.current?.magnify(1.22)} />
-          <IconButton icon="minus" label="Zoom out" onClick={() => renderer.current?.magnify(1 / 1.22)} />
+        {isBrowsing && <div className="showroom-scrim" onClick={stopBrowsing} />}
+        <div id={shelf} className="showroom-shelf" role="tabpanel" aria-label={here} hidden={isMeasuring || !shown}>
+          {tab === 'profile' && wayIn}
+          <Shelf
+            label={`${here} on the shelf`}
+            items={items}
+            shown={shown}
+            isOn={(hit) => lit.has(hit)}
+            onTrack={track ? `on ${trackName(tracks, track)} now` : ''}
+            finishOf={finishOf}
+            onChoose={(hit) => visit(tab, hit)}
+          />
         </div>
-        <nav className="showroom-carousel" aria-label="Catalog items">
-          <IconButton icon="left" label="Previous item" onClick={() => choose(safeIndex - 1)} disabled={hits.length < 2} />
-          <div ref={picker} className="showroom-strip">
-            {hits.map((item, i) => (
-              <button
-                key={`${item.kind}:${item.id}`}
-                type="button"
-                aria-label={item.name}
-                title={item.name}
-                aria-current={safeIndex === i ? 'true' : undefined}
-                onClick={() => choose(i)}
-              >
-                <Thumbnail hit={item} color={item.color ?? neutralTrim} />
-              </button>
-            ))}
-          </div>
-          <span className="showroom-count">{hits.length ? `${safeIndex + 1} / ${hits.length}` : '0 / 0'}</span>
-          <IconButton icon="right" label="Next item" onClick={() => choose(safeIndex + 1)} disabled={hits.length < 2} />
-        </nav>
+        <Stage look={look} name={isMeasuring ? (it?.name ?? 'A guitar') : (shown?.name ?? '')} strings={strings} />
       </div>
 
-      {profiling ? (
-        <ProfileStudio
-          basePatch={basePatch}
-          onPreviewChange={handlePreviewChange}
-          onSave={(profile) => {
-            setProfiles(loadSavedProfiles());
-            setNotice(`Saved ${profile.name}.`);
-          }}
-          onEquip={(profile) => {
-            setProfiles(loadSavedProfiles());
-            if (track !== undefined && studio.view.armed === track) {
-              studio.dispatch({ type: 'saveSound', patch: profile.patch });
-              new SoundEdit(studio, track).step(() => profile.patch);
-            }
-            setProfiling(false);
-            setQuery('');
-            setTab('profile');
-            setIndex(0);
-            setNotice(`${profile.name} saved and equipped.`);
-          }}
-          onClose={() => setProfiling(false)}
-        />
-      ) : (
-        <section className="showroom-panel" aria-label="Gear details">
-          <Room on="stage" className="showroom-details scrolls" ref={panel}>
-            {!activeHit ? (
-              <div className="showroom-empty">
-                <h1 id={title}>{query.trim() ? 'No matching gear' : tab === 'profile' ? 'No saved profiles yet' : 'No matching gear'}</h1>
-                <p>
-                  {query.trim()
-                    ? 'Try another keyword, clear search, or pick a category tab.'
-                    : tab === 'profile'
-                      ? 'Measure your guitar or upload a .rhprofile.json / .rhsound.json file to add it here.'
-                      : 'Try another keyword, clear search, or pick a category tab.'}
-                </p>
-                {!query.trim() && tab === 'profile' && (
-                  <Button variant="answer" onClick={() => setProfiling(true)}>
-                    Measure &amp; Upload
+      <section className="showroom-panel" aria-labelledby={title} tabIndex={-1}>
+        <Room on="stage" className="showroom-details scrolls" ref={panel}>
+          {isMeasuring ? (
+            <ProfileStudio
+              id={title}
+              live={live}
+              onQuiet={() => {
+                audition.leave();
+                if (transport !== 'stopped') studio.dispatch({ type: 'playStop' });
+              }}
+              onDraft={takeIn}
+              onDownload={downloadDraft}
+              onThrowAway={throwAway}
+              onBack={leaveProfiler}
+            />
+          ) : shown ? (
+            <Card
+              hit={shown}
+              profile={profile}
+              id={title}
+              now={now}
+              sounds={sounds}
+              wish={wish}
+              onWish={(wanted) => {
+                setWishes((before) => ({ ...before, [key]: wanted }));
+                setSaid(null);
+              }}
+              finish={chosen[shown.id] ?? 0}
+              onFinish={(index) => lacquers.set({ ...chosen, [shown.id]: index })}
+              record={() => recordOf(shown, sound, profile)}
+            >
+              {profile && (
+                <div className="showroom-deeds">
+                  <Button icon="pencil" edge="start" onClick={() => edit(profile)}>
+                    Edit
                   </Button>
-                )}
-              </div>
-            ) : (
-              <>
-                <header aria-live="polite" aria-atomic="true">
-                  <h1 id={title}>{activeHit.name}</h1>
-                  <p>
-                    {[activeHit.era, activeHit.maker].filter(Boolean).join(' · ') ||
-                      activeGuitar?.family ||
-                      activeHit.kind}
-                  </p>
-                </header>
-                {activeHit.priceLabel && (
-                  <div className="showroom-price">
-                    <strong>{activeHit.priceLabel}</strong>
-                    <span>Illustrative studio reference</span>
-                  </div>
-                )}
-                {activeGuitar && (
-                  <FinishPicker finishes={activeGuitar.finishes} chosen={Math.min(swatch, activeGuitar.finishes.length - 1)} onChoose={setSwatch} />
-                )}
-                {(('history' in activeHit && activeHit.history) || citation) && (
-                  <div className="showroom-history">
-                    {'history' in activeHit && activeHit.history && <p>{activeHit.history}</p>}
-                    {citation && (
-                      <a href={citation.url} target="_blank" rel="noopener noreferrer">
-                        Source: {citation.label}
-                      </a>
-                    )}
-                  </div>
-                )}
-                {ampEntry && <CircuitMods mods={ampEntry.mods} />}
-                {stats.length > 0 && <ToneBars stats={stats} />}
-                {specs.length > 0 && <SpecList rows={specs} />}
-                {lockedHash && (
-                  <div className="showroom-lock" aria-label="Reproducible specification">
-                    <div>
-                      <span>Reproducible derivation</span>
-                      <code title={lockedHash}>{lockedHash.slice(0, 23)}…</code>
-                    </div>
-                    {activeLock && (
-                      <p>
-                        {activeLock.metrics.loudness.toFixed(1)} LUFS · {Math.round(activeLock.metrics.brightnessHz)} Hz ·{' '}
-                        {activeLock.metrics.attackMs.toFixed(1)} ms · {activeLock.metrics.decaySecs.toFixed(1)} s
-                      </p>
-                    )}
-                    <div className="showroom-lock-actions">
-                      <Button onClick={() => void copyDerivation()}>Copy Derivation JSON</Button>
-                      {activeProfile && (
-                        <>
-                          <Button
-                            onClick={() =>
-                              download(fileName(activeProfile.name, 'rhprofile.json'), serializeProfile(activeProfile), 'application/json')
-                            }
-                          >
-                            Download
-                          </Button>
-                          <Button onClick={() => removeProfile(activeProfile.configHash)}>Delete</Button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </Room>
-          {activeHit && (
-            <footer className="showroom-actions">
-              <div role="status">{preview.error || (track === undefined ? 'Arm a track to equip.' : notice)}</div>
-              {activeGuitar && (
-                <>
-                  <Button
-                    variant="second"
-                    icon={preview.playing ? 'stop' : 'play'}
-                    onClick={() => {
-                      if (preview.playing) {
-                        preview.stop();
-                        renderer.current?.pluck(false);
-                      } else void preview.play(activeGuitar, () => renderer.current?.pluck());
-                    }}
-                  >
-                    {preview.playing ? 'Stop' : 'Audition'}
+                  <Button icon="save" onClick={() => download(fileName(profile.name, 'rhprofile.json'), serializeProfile(profile), 'application/json')}>
+                    Download
                   </Button>
-                  <Button variant="answer" disabled={track === undefined} onClick={() => equipHit(false)}>
-                    Play this guitar
+                  <Button icon="trash" onClick={() => remove(profile)}>
+                    Delete
                   </Button>
-                  <Button disabled={track === undefined} onClick={() => equipHit(true)}>
-                    Equip with matched amp
-                  </Button>
-                </>
+                </div>
               )}
-              {!activeGuitar && (
-                <Button
-                  variant="answer"
-                  className="showroom-equip-wide"
-                  disabled={track === undefined || (activeHit.kind === 'instrument' && !activeLock)}
-                  onClick={() => equipHit(false)}
-                >
-                  Equip {activeHit.name}
-                </Button>
-              )}
-            </footer>
+            </Card>
+          ) : (
+            <>
+              <header>
+                <h1 id={title} tabIndex={-1}>
+                  No profiles yet
+                </h1>
+                <p>Play one note of your own guitar, or open a file, and it stands here with everything else.</p>
+              </header>
+              {wayIn}
+              <Guide>What a profile is for</Guide>
+            </>
           )}
-        </section>
-      )}
+        </Room>
+        <footer className="showroom-actions">
+          <Answer news={news} />
+          {plan && (
+            <Presses
+              plan={plan}
+              isAnswered={!!said && 'deed' in said && news !== null}
+              onPress={() => (isMeasuring ? saveDraft() : press())}
+              onOther={() => press(true)}
+              audition={audition}
+              sound={isTaking || plan.first ? null : sound}
+              onBegan={() => look && isGuitar(look) && strings.current?.(true)}
+            />
+          )}
+        </footer>
+      </section>
     </dialog>
   );
 }

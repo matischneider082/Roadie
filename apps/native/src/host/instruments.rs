@@ -4,7 +4,8 @@
 //! folder tree. Decoding one takes up to a second, so a thread of its own does it, in the order the
 //! interface asks for with [`Instruments::need`]. Whatever became ready is handed out by
 //! [`Instruments::take_ready`]; sounds that use it have to be built again then. Until that happens a
-//! modelled voice plays, so nothing here is ever an error the player has to deal with.
+//! modelled voice plays. When it will not happen the player has to know, or they judge the instrument by its
+//! stand-in: see [`InstrumentState::Failed`] and [`moved_away`].
 //!
 //! Instruments nobody needs any more stay in memory until all of them together pass [`KEEP_BYTES`].
 
@@ -14,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicUsize, Ordering},
-        Arc, Condvar, Mutex, MutexGuard, PoisonError,
+        Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError,
     },
     thread::{self, JoinHandle},
 };
@@ -73,9 +74,10 @@ impl Instruments {
         Self::from_folder(folder(), KEEP_BYTES, changed)
     }
 
+    /// Without recordings, unless a test has said which ones there are, see [`pretend`].
     #[cfg(test)]
     pub(crate) fn modelled_only() -> Self {
-        Self::from_folder(None, KEEP_BYTES, || {})
+        Self::from_folder(pretend::FOLDER.take(), KEEP_BYTES, || {})
     }
 
     fn from_folder(
@@ -147,7 +149,10 @@ impl Desk {
             self.states.remove(&id);
         }
         for id in &ids {
-            if self.states.contains_key(id) {
+            let failed = matches!(self.states.get(id), Some(InstrumentState::Failed(_)));
+            // Another program may have been at the file. Whoever comes back to the sound has it tried again.
+            let again = failed && !self.needed.contains(id);
+            if self.states.contains_key(id) && !again {
                 // Used again, so among the last to be dropped.
                 if let Some(at) = self.loaded.iter().position(|(loaded, _)| loaded == id) {
                     let entry = self.loaded.remove(at);
@@ -283,6 +288,24 @@ pub fn folder() -> Option<PathBuf> {
     super::system::own_folder(FOLDER)
 }
 
+/// Whether the program was moved out of the folder it came in, without its recordings. A program built from the source
+/// may have none either, but it has the folder.
+pub fn moved_away() -> bool {
+    static MOVED: OnceLock<bool> = OnceLock::new();
+    *MOVED.get_or_init(|| folder().is_none())
+}
+
+/// For the tests of the interface.
+#[cfg(test)]
+pub(crate) mod pretend {
+    use std::{cell::RefCell, path::PathBuf};
+
+    thread_local! {
+        /// Where the next [`super::Instruments::modelled_only`] of this thread looks for recordings.
+        pub(crate) static FOLDER: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -369,6 +392,32 @@ mod tests {
         it.need(["bbb1", "bbb2", "bbb3"]);
         until("all of them", || {
             ready("bbb1") && ready("bbb2") && ready("bbb3")
+        });
+    }
+
+    /// It may have been in use by another program at that moment. Whoever comes back to the sound does not have to
+    /// start the app again for it.
+    #[test]
+    fn what_could_not_be_read_is_tried_again_when_it_is_needed_again() {
+        let shelf = Shelf::new("again", &["ddd1", "ddd2"]);
+        let file = shelf.0.join("ddd1.rhpack");
+        let good = std::fs::read(&file).unwrap();
+        std::fs::write(&file, b"CMPK rubbish").unwrap();
+        let it = Instruments::from_folder(Some(shelf.0.clone()), KEEP_BYTES, || {});
+        let failed = || matches!(it.state("ddd1"), Some(InstrumentState::Failed(_)));
+        it.need(["ddd1"]);
+        until("a verdict", failed);
+        std::fs::write(&file, good).unwrap();
+        // Somebody looks at another sound beside it.
+        it.need(["ddd1", "ddd2"]);
+        until("the other one", || {
+            it.state("ddd2") == Some(InstrumentState::Ready)
+        });
+        assert!(failed(), "it was there all the time");
+        it.need(["ddd2"]);
+        it.need(["ddd2", "ddd1"]);
+        until("it as well", || {
+            it.state("ddd1") == Some(InstrumentState::Ready)
         });
     }
 

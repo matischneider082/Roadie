@@ -34,24 +34,29 @@ Tap **Not in the list. Ask for it**. If other songs were found, it says **Anothe
 
 ## Import a score and practise privately
 
-In the browser app, open **Song → Import a score or tab**. Choose a locally obtained Guitar Pro
+In the browser app, tap the name of your song at the top left (on a phone, at the top) and open
+**Import a score or tab**. Choose a locally obtained Guitar Pro
 (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`), MusicXML (`.musicxml`, `.xml`, `.mxl`) or MIDI
 (`.mid`, `.midi`) file. Choose which parts to open. Roadie creates a new editable song with
 factory sounds matched by instrument family. Save as a Roadie file to use it in the desktop app.
 
 The import is a note conversion, not full score engraving: notation layout, original string
 fingerings, backing audio, continuous effects, and tempo/meter changes are not preserved.
-Review the import warnings before opening. Files are limited to 8 MB, 16 parts, 60,000 notes and
+Review the import warnings before opening. Opening a score stops the song that plays; a
+recording has to be stopped first. Files are limited to 8 MB, 16 parts, 60,000 notes and
 Roadie's timeline limit. Use smaller exports if necessary.
 
 PDFs (up to 25 MB) are local, read-only page images with page and zoom controls. Text tabs can
-be opened or pasted as a reference. Export Apple Pages documents as PDF. For online tabs, use
+be opened or pasted as a reference. A pasted tab, an opened text and a PDF stay in the song panel
+until you choose **Clear reference** or **Close the PDF**, or close the page. They are never saved.
+Export Apple Pages documents as PDF. For online tabs, use
 a file the service permits you to download, or paste text you are entitled to use. Roadie does
 not download, scrape or redistribute tabs.
 
 For timing feedback without editing the arrangement, choose [Play a song](play-a-song.md).
-Open **Song → Bar and track controls** to change speed, loop the current bar, toggle
-the metronome, mute or solo a part, and seek to a note. These controls change the local project.
+Tap the name of your song and open **Bar and track controls** to change speed, loop the current
+bar, toggle the click, mute or solo a part, and seek to a note. **Make this tempo 100%** makes the
+present tempo the one that the speeds count from. These controls change the local project.
 Use Arrange for its full piano roll and Mix for all channels. The original document is not saved
 with the song; the converted notes are saved locally as part of your project. Do not export or
 share an imported arrangement, invite live-session guests to it, or submit it to an AI provider
@@ -64,24 +69,25 @@ approximations. Share only what you have rights to share. Public community hosti
 
 ## The pedalboard
 
-Above the sliders in the Play view, switch from **Sounds** to **Pedalboard** (on a phone, swipe to **Pedalboard**). It lays out the active sound as seven units on one signal line, and prints the live routing path underneath.
+In the Play view, switch from **Sounds** to **Pedalboard** in the line with the views (on a phone, swipe to **Pedalboard**). It lays out the active sound as seven units on one signal line. The browser app also says in words which way the signal goes.
 
 ![The pedalboard: seven units from Instrument to Space on one line, with knobs, round footswitches and two glowing valves in the amp](../../site/pictures/pedalboard.webp)
 
 | Footswitch | Unit | Choices | Knobs & controls |
 |---|---|---|---|
 | | **Instrument** | Available recordings, modelled voices (including plucked guitars with 9 pickup modes and palm mute), drum kits, or **Your guitar** (desktop app) | Tone, Sustain (or Gain, Gate for **Your guitar**), **Hear it** |
-| 1 | **Leveler** | 3 compressors: **Optical**, **FET**, **Stomp** | **Gate** (stereo input noise gate, active even when Leveler is off), **Amount** |
+| 1 | **Leveller** | 3 compressors: **Optical**, **FET**, **Stomp** | **Gate** (stereo input noise gate, active even when Leveller is off), **Amount** |
 | 2 | **Dirt** | 7 drive pedals: **Overdrive**, **Distortion**, **Fuzz**, **Boost**, **Clear drive**, **Ratchet**, **Octave fuzz** (or empty: **Add dirt**) | Amount, Tone |
-| 3 | **Amp** | Mix-and-match **Amp** (18 modelled heads or **No amp**), **Cab** (16 choices), **Mic** (6 placements), **Mod** (**Stock**, **Boost**, **Hot rod** on modelled heads), plus **Info** (`About rig` in the browser app) | Gain, Bass, Middle, Treble |
+| 3 | **Amp** | Mix-and-match **Amp** (18 modelled heads or **No amp**), **Cab** (16 choices), **Mic** (6 placements), **Mod** (**Stock**, **Boost**, **Hot rod** on modelled heads), plus **Info** (browser app) | Gain, Bass, Middle, Treble |
 | 4 | **Motion** | 9 modulations: **Tremolo**, **Auto-pan**, **Chorus**, **Rotary**, **Phaser**, **Flanger**, **Wah**, **Vibrato**, **Detune** (or empty: **Add motion**) | Amount |
-| 5 | **Echo** | 4 delay engines: **Tape**, **Analog**, **Digital**, **Reverse** | Amount, **Pre** / **Post** routing switch |
+| 5 | **Echo** | 4 delay engines: **Tape**, **Analogue**, **Digital**, **Reverse** | Amount |
 | 6 | **Space** | 5 reverb tanks: **Studio**, **Spring**, **Plate**, **Hall**, **Shimmer** | Reverb, Room |
 
 - **Turn a knob** by dragging up or down. Changed knobs show a reset arrow; tap the label underneath to restore the sound's default value.
 - **Swap any model** by tapping the unit header menu. Every option includes a one-line description.
-- **Pre / Post routing** on **Echo** (labelled **FX Pre / Post** in the desktop app) moves both **Echo** and **Space** before the amp head (**Pre**) so repeats and room reflections drive the valves, or keeps them after the cabinet and microphone (**Post**).
-- **About rig (`Info`)**: on the **Amp** unit in the browser app, tap **Info** to read sourced historical notes for the selected head, circuit mod, cabinet and microphone, or jump straight to **Open in Showroom**.
+- **A dark footswitch** means that nothing is heard of that unit. Press it to bring the unit in. In the browser app, this also turns up an effect that was turned down to nothing.
+- **Echo and space** can stand **Before the amp**, so repeats and room reflections drive the valves, or **After the amp**, behind the cabinet and microphone. In the desktop app, this switch is called **FX** and stands on **Echo**: **Pre** is before the amp, **Post** after it.
+- **Info** on the **Amp** unit in the browser app opens sourced historical notes for the selected head, circuit mod, cabinet and microphone. **Open in Showroom** leads on to the amp in 3D.
 - **36 calibrated studio rigs** in the factory library pair historic heads, cabinets, microphones, pedals and pickups at matched loudness.
 
 Tone, Sustain, Gain, and the Motion, Echo and Reverb amounts are the exact same controls as the [six sliders](play-and-change-sounds.md#the-six-sliders). With **No amp** selected, the tone bands still shape EQ, and selecting **Direct** for the cabinet bypasses speaker breakup and microphone filtering while preserving your mic choice for later.
@@ -135,12 +141,12 @@ Tap the **Instrument** header on the first unit to swap the sound source while k
 
 ## The 3D showroom and Profile Studio
 
-In the browser app, tap **Showroom** in the second row (or **Controls -> Showroom** on a phone, or **Info -> Open in Showroom** on the pedalboard) to open Roadie's interactive 3D gear explorer and retrieval catalogue.
+In the browser app, tap **Showroom** in the second row (or **Menu → Showroom** on a phone, or **Info → Open in Showroom** on the pedalboard) to open Roadie's interactive 3D gear explorer. It opens at what your track has.
 
-- **33 procedural WebGL2 3D models** span **Guitars**, **Basses**, **Drums**, **Keys**, **Strings**, **Trumpets**, **Sax**, **Flute**, **Amps**, **Cabs**, **Mics**, **FX** and **My Profiles**. Rotate, zoom, switch camera angles, try finish swatches, tap **Audition** on guitars, and apply gear to your armed track with **Play this guitar**, **Equip with matched amp** or **Equip**.
-- **Smart Search & 102-entry gear encyclopedia**: search across 33 instruments, 19 amps, 16 cabinets, 6 microphones and 28 effects by name, maker, era, tag or acoustic spec. Every entry includes tone comparison bars, technical specs, historical notes and an external source citation.
-- **Reproducible derivations (`lock.json`)**: every factory preset is locked in `roadie-derivation/v1` format with a canonical SHA-256 config hash and measured offline metrics (LUFS loudness, spectral centroid in Hz, attack in ms, decay in seconds). Tap **Copy Derivation JSON** on any showroom card to share or inspect its exact specification.
-- **Profile Studio & Audio-to-Rig Smart Tone Matcher**: tap **Measure & Upload** inside the Showroom to open **Profile Studio**.
-  - **Choose audio** (`.wav`, `.mp3`, `.flac`, `.m4a`, `.ogg`) or tap **Record mic · 3 s** and let one note ring. Roadie measures spectral centroid, T60 sustain, attack, peak/RMS loudness, low/mid/high energy and fundamental pitch locally in your browser — raw audio is never stored or uploaded — and recommends a **Matched Studio Rig** (pickup, amp head + mod, cabinet, microphone, drive/compressor and echo/reverb).
-  - Or tap **Upload Profile (.json)** to load a `.rhprofile.json` derivation or `.rhsound.json` file (up to 512 KB).
-  - Tap **Save & Equip** to store the profile in your browser and load it onto the armed track, or **Download .rhprofile.json** to share a portable, content-addressed sound profile.
+- **39 models in 3D** span **Guitars**, **Basses**, **Drums**, **Keys**, **Strings**, **Trumpets**, **Sax**, **Flute**, **Amps**, **Cabs**, **Mics**, **FX** and **My profiles**. Rotate, zoom, switch camera angles and try finishes. **Audition** plays anything the way the armed track would sound with it, and **Put on track 1** (or whichever track is armed) puts it there. The room stays open, says what has changed, and **Undo** takes it back. Where the track holds another kind of sound, **Add it on a new track** leaves that one alone. A guitar can bring **Its own amp** or play through **The track's amp**.
+- **Search all gear** looks through 102 entries — 33 instruments, 19 amps, 16 cabinets, 6 microphones and 28 effects — by name, maker, era, tag or acoustic spec. Every entry includes technical specs, historical notes and an external source citation. Every entry but **House Pairing**, which sounds like the amp it follows, has tone comparison bars.
+- **Reproducible derivations (`lock.json`)**: every factory preset is locked in `roadie-derivation/v1` format with a canonical SHA-256 config hash and measured offline metrics (LUFS loudness, spectral centroid in Hz, attack in ms, decay in seconds). Open **For developers** on the card of an instrument or a profile and tap **Copy as JSON** to share or inspect its exact specification.
+- **Measure a sound** stands under **My profiles**. It makes a sound of your own from one note.
+  - Tap **Record a note**, play one note and let it ring. Roadie waits for the note, and the three seconds begin with it. Or tap **Choose a recording** (`.wav`, `.mp3`, `.flac`, `.m4a`, `.ogg`, up to 12 MB). Roadie measures spectral centroid, T60 sustain, attack, peak/RMS loudness, low/mid/high energy and fundamental pitch locally in your browser — raw audio is never stored or uploaded. The switch **With an amp and effects that suit it** adds a rig that goes with what was measured.
+  - Or tap **Open a profile** to load a `.rhprofile.json` derivation or `.rhsound.json` file (up to 512 KB).
+  - **Save** keeps the profile in your browser and leaves the track alone. Its card then has **Put on track 1** like every other one, and a profile you put on a track is in **My sounds** too. **Download** saves it as a portable, content-addressed `.rhprofile.json` file.

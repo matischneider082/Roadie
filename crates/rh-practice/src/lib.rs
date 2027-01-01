@@ -1,8 +1,10 @@
 //! Local, read-only practice runs. No Session actions or recording transport are involved.
+mod fit;
 mod judge;
 mod midi;
 mod render;
 
+pub use fit::{Fit, Reach};
 pub use judge::{Judge, Mic};
 use rh_model::{ticks_to_secs, PracticeSong, Project};
 pub use rh_model::{
@@ -16,7 +18,7 @@ use std::sync::Arc;
 pub const MAX_BYTES: usize = 96 << 20;
 const MAX_NOTES: usize = 60_000;
 const MAX_SECONDS: f64 = 30.0 * 60.0;
-const EMPTY: &str = "No playable notes here. Choose another part or record a take first.";
+const EMPTY: &str = "This song has no notes yet. Record something first, or choose another song.";
 
 #[derive(Clone)]
 enum Source {
@@ -47,6 +49,21 @@ fn identity(bytes: &[u8]) -> String {
         (acc ^ u64::from(*b)).wrapping_mul(0x100000001b3)
     });
     format!("p1-{value:016x}")
+}
+
+/// What a level asks for of the notes that are struck together, in order.
+fn asked(keys: &[u8], level: u8) -> Vec<u8> {
+    let mut keys: Vec<u8> = keys.iter().copied().filter(|key| *key < 128).collect();
+    keys.sort_unstable();
+    keys.dedup();
+    match level {
+        1 => keys.split_off(keys.len().saturating_sub(1)),
+        2 => {
+            keys.truncate(3);
+            keys
+        }
+        _ => keys,
+    }
 }
 
 fn group(out: &mut Vec<Cue>, time: f64, duration: f64, key: u8) {
@@ -279,19 +296,10 @@ impl Song {
                 if time < previous + gap {
                     continue;
                 }
-                let mut keys = note.keys.clone();
-                keys.sort_unstable();
-                keys.dedup();
-                if settings.level == 1 {
-                    keys.drain(..keys.len() - 1);
-                }
-                if settings.level == 2 {
-                    keys.truncate(3);
-                }
                 chart.cues.push(Cue {
                     time,
                     duration: (note.duration / speed).min(duration - time),
-                    keys,
+                    keys: asked(&note.keys, settings.level),
                 });
                 previous = time;
             }

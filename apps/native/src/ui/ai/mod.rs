@@ -9,39 +9,56 @@
 //! [`Studio::ai`] holds the conversation and the settings, so nothing is lost while the panel is closed. The
 //! web app has the same panel; keep their words and their order alike.
 
+mod answer;
 mod apps;
+#[cfg(test)]
+mod apps_tests;
 mod ask;
+#[cfg(test)]
+mod design_tests;
+mod head;
 pub(super) mod parts;
+#[cfg(test)]
+mod player_tests;
+mod reply;
 mod roadie;
 mod seen;
 mod service;
+#[cfg(test)]
+mod service_tests;
 mod signin;
 mod staged;
 #[cfg(test)]
 mod tests;
+mod typing;
 mod words;
 
 pub use seen::Staged;
 pub use staged::STATES;
 
-use super::{frame::Pretend, keys::close_ask, state::UiState, AskPage};
+use super::{
+    frame::{add_track, Pretend},
+    keys::close_ask,
+    state::UiState,
+    AskPage,
+};
 use crate::{
+    files::{AgentMode, AgentPlacement},
     host::agent::PAGE,
     studio::{
         ai::{Designing, Lookup},
         Studio,
     },
     theme,
-    ui::widgets::{
-        icon_button, line,
-        paint::{fade_scrolled, side_cross, side_margin, side_panel},
-        Button, Icon,
-    },
+    ui::widgets::paint::side_panel,
 };
-use eframe::egui::{pos2, vec2, Align2, Frame, Margin, OpenUrl, Rect, ScrollArea, Ui, UiBuilder};
+use eframe::egui::{pos2, style::ScrollAnimation, vec2, OpenUrl, Rect, Ui};
+use head::{Head, HEADER};
+use parts::{field_id, scrolls};
 use rh_ai::provider::Provider;
 use rh_model::Action;
 use seen::{look, Deed, Seen};
+use typing::{by_finger, Typing};
 
 /// How much of a screen this wide the panel takes.
 pub fn width(screen: f32) -> f32 {
@@ -78,56 +95,11 @@ pub fn detect_dock_snap(rect: Rect, window: Rect) -> Option<bool> {
     }
 }
 
-/// Draw compact placement controls (`Float` / `Pop out` / `Dock`) left of `right_edge` and return the new right edge.
-pub(super) fn placement_buttons(ui: &Ui, y: f32, mut right: f32, studio: &mut Studio) -> f32 {
-    use crate::files::{AgentMode, AgentPlacement};
-    let mut ws = studio.workspace();
-    match ws.agent.mode {
-        AgentMode::Docked => {
-            let btn = icon_button(Icon::Grip, "Float Roadie panel");
-            let rect = Rect::from_center_size(pos2(right - 24.0, y), vec2(48.0, 48.0));
-            if btn.at(ui, rect).clicked() {
-                ws.agent = AgentPlacement {
-                    mode: AgentMode::Floating,
-                    pos: None,
-                    size: Some([420, 620]),
-                };
-                studio.place_workspace(ws);
-            }
-            rect.left()
-        }
-        AgentMode::Floating => {
-            let dock = Button::new("Dock").ink(theme::QUIET);
-            let dw = dock.size(ui).x;
-            let dock_rect = Rect::from_center_size(pos2(right - dw / 2.0, y), vec2(dw, 48.0));
-            if dock.at(ui, dock_rect).clicked() {
-                ws.agent = AgentPlacement::default();
-                studio.place_workspace(ws);
-            }
-            right = dock_rect.left() - 2.0;
-            let pop = Button::new("Window").ink(theme::QUIET);
-            let pw = pop.size(ui).x;
-            let pop_rect = Rect::from_center_size(pos2(right - pw / 2.0, y), vec2(pw, 48.0));
-            if pop.at(ui, pop_rect).clicked() {
-                ws.agent.mode = AgentMode::Window;
-                studio.place_workspace(ws);
-            }
-            pop_rect.left()
-        }
-        AgentMode::Window => {
-            let dock = Button::new("Dock").ink(theme::QUIET);
-            let dw = dock.size(ui).x;
-            let dock_rect = Rect::from_center_size(pos2(right - dw / 2.0, y), vec2(dw, 48.0));
-            if dock.at(ui, dock_rect).clicked() {
-                ws.agent = AgentPlacement::default();
-                studio.place_workspace(ws);
-            }
-            dock_rect.left()
-        }
-    }
+fn place(studio: &mut Studio, agent: AgentPlacement) {
+    let mut workspace = studio.workspace();
+    workspace.agent = agent;
+    studio.place_workspace(workspace);
 }
-
-const HEADER: f32 = 72.0;
 
 /// A song that was looked for and not found.
 struct AskedSong {
@@ -149,20 +121,28 @@ pub struct AskPanel {
     news: Vec<String>,
     /// Put the cursor into the field of the page.
     wants_cursor: bool,
+    typing: Typing,
     /// The details of a problem are shown.
     details: bool,
-    /// Turns and stage of the conversation in the last frame.
-    shown: (usize, u8),
+    /// The player has started over. The studio forgets the conversation with the next wish, not before.
+    cleared: bool,
+    /// Turns and stage of the conversation in the last frame, and whether it was cleared.
+    shown: (usize, u8, bool),
     /// Room for the conversation in the last frame.
     talk_height: f32,
     /// For so many frames the newest turn is brought to the top.
     reveal: u8,
+    /// Something in the newest turn had the keys in the last frame.
+    had_keys: bool,
     forms: service::Forms,
     /// Give the typed key to Windows after this frame.
     save_key: bool,
     guide: apps::Guide,
     /// Next UI clock timestamp when the running browser bridge should be polled.
     bridge_poll_at: f64,
+    /// Where the panel should stand from the next frame on. In this one it has been drawn already, and a second time
+    /// would be once too often.
+    moves_to: Option<AgentPlacement>,
     /// In the last frame.
     page: Option<AskPage>,
     /// The page from which the player went to the AI apps.
@@ -182,14 +162,18 @@ impl Default for AskPanel {
             renamed: vec![],
             news: vec![],
             wants_cursor: false,
+            typing: Default::default(),
             details: false,
-            shown: (0, 0),
+            cleared: false,
+            shown: (0, 0, false),
             talk_height: 0.0,
             reveal: 0,
+            had_keys: false,
             forms: Default::default(),
             save_key: false,
             guide: Default::default(),
             bridge_poll_at: 0.0,
+            moves_to: None,
             page: None,
             before_apps: AskPage::Services,
             in_use: None,
@@ -210,11 +194,25 @@ impl AskPanel {
         let Some(wanted) = state.ask else {
             return;
         };
-        if wanted == AskPage::Roadie {
-            self.leave(ui.ctx());
-            return self.local.show(ui, studio, state, covered);
+        if let Some(agent) = self.moves_to.take() {
+            ui.ctx().request_repaint();
+            return place(studio, agent);
         }
         let staged = pretend.ai.as_deref();
+        if staged.is_some() || !theme::motion() {
+            // A picture shows where things come to rest, and so does a system without animations.
+            ui.style_mut().scroll_animation = ScrollAnimation::none();
+        }
+        if wanted == AskPage::Roadie {
+            self.leave(ui.ctx());
+            if let Some(staged) = staged {
+                self.local.pretend(studio, &staged.asked);
+            }
+            for deed in self.local.show(ui, studio, state, covered) {
+                self.carry_out(ui, studio, state, deed);
+            }
+            return;
+        }
         if let (Some(name), true) = (
             pretend.knocking().or(studio.agents().waiting()),
             staged.is_none_or(|s| !s.allowed),
@@ -225,15 +223,21 @@ impl AskPanel {
             self.wish = staged.typed.clone();
         }
         self.wants_cursor |= std::mem::take(&mut state.type_wish);
+        if self.wants_cursor {
+            self.typing.begin();
+        }
         if let Some(about) = state.wish.take() {
             self.wish = about.wish;
             let (name, since) = (about.name, None);
             self.song = Some(AskedSong { name, since });
         }
-        let leave = std::mem::take(&mut state.leave_page);
+        let escaped = std::mem::take(&mut state.leave_page);
+        let leave = escaped
+            && !self.typing.takes_escape(ui, field_id("wish"))
+            && !self.forms.takes_escape();
         let mut deeds = Vec::new();
         let renamed = std::mem::take(&mut self.renamed);
-        let page = look(studio, staged, &renamed, |seen, studio| {
+        let page = look(studio, staged, &renamed, self.cleared, |seen, studio| {
             let page = self.page_for(wanted, seen);
             if seen.ready {
                 self.in_use = Some(seen.who.id);
@@ -243,15 +247,14 @@ impl AskPanel {
             }
             if self.page != Some(page) {
                 self.turn_to(ui, page, seen, &mut deeds);
+                if let Some(staged) = staged {
+                    self.forms.pretend(staged);
+                    self.guide.connected = staged.connected;
+                }
             }
             self.draw(ui, page, covered, seen, studio, &mut deeds);
             page
         });
-        if staged.is_none() {
-            let head = Rect::from_min_size(ui.max_rect().min, vec2(ui.max_rect().width(), HEADER));
-            let close = side_cross(ui, head);
-            placement_buttons(ui, head.center().y, close.left() - 4.0, studio);
-        }
         self.renamed = renamed;
         // Where the player really is, so that the arrow leads on from there.
         if state.ask == Some(wanted) {
@@ -284,7 +287,7 @@ impl AskPanel {
     }
 
     fn turn_to(&mut self, ui: &Ui, page: AskPage, seen: &Seen, deeds: &mut Vec<Deed>) {
-        self.page = Some(page);
+        (self.page, self.had_keys) = (Some(page), false);
         self.forms.wipe(ui.ctx());
         self.guide.set_ups.clear();
         match page {
@@ -310,100 +313,8 @@ impl AskPanel {
         deeds: &mut Vec<Deed>,
     ) {
         let panel = ui.max_rect();
-        let painter = ui.painter();
-        side_panel(painter, panel);
+        side_panel(ui.painter(), panel);
         let head = Rect::from_min_size(panel.min, vec2(panel.width(), HEADER));
-        self.header(ui, head, page, seen, studio.workspace().agent.mode, deeds);
-        let area = Rect::from_min_max(
-            pos2(panel.left(), head.bottom()),
-            pos2(panel.right(), panel.bottom() - covered),
-        );
-        if page == AskPage::Ask {
-            return self.ask_page(ui, area, seen, deeds);
-        }
-        let go_on =
-            page == AskPage::Service && seen.ready && !matches!(seen.test, Lookup::Failed(_));
-        let (area, foot) =
-            area.split_top_bottom_at_y(area.bottom() - if go_on { 80.0 } else { 0.0 });
-        if go_on {
-            self.service_footer(ui, foot, deeds);
-        }
-        let mut part = ui.new_child(UiBuilder::new().max_rect(area).id_salt("page"));
-        part.set_clip_rect(area.intersect(ui.clip_rect()));
-        let out = ScrollArea::vertical()
-            .id_salt((page as u8, seen.who.name))
-            .auto_shrink(false)
-            .show(&mut part, |ui| {
-                Frame::new()
-                    .inner_margin(Margin {
-                        left: side_margin(ui) as i8,
-                        right: side_margin(ui) as i8,
-                        top: 4,
-                        bottom: 24,
-                    })
-                    .show(ui, |ui| {
-                        ui.spacing_mut().item_spacing.y = 0.0;
-                        ui.set_width(area.width() - 2.0 * side_margin(ui));
-                        match page {
-                            AskPage::Ask | AskPage::Roadie => {}
-                            AskPage::Services => self.services_page(ui, seen, deeds),
-                            AskPage::SignIn => self.signin_page(ui, seen, deeds),
-                            AskPage::Service => self.service_page(ui, seen, deeds),
-                            AskPage::Models => self.models_page(ui, seen, deeds),
-                            AskPage::Apps => self.apps_page(ui, seen, studio, deeds),
-                        }
-                    });
-            });
-        fade_scrolled(ui.painter(), &out);
-    }
-
-    /// The way back, a title, and Close. On the conversation also who answers.
-    fn header(
-        &self,
-        ui: &Ui,
-        rect: Rect,
-        page: AskPage,
-        seen: &Seen,
-        mode: crate::files::AgentMode,
-        deeds: &mut Vec<Deed>,
-    ) {
-        let y = rect.center().y;
-        let square = |x: f32| Rect::from_center_size(pos2(x, y), vec2(48.0, 48.0));
-        let mut left = rect.left() + side_margin(ui);
-        if let Some(back) = self.page_behind(page, seen) {
-            let button = icon_button(Icon::ChevronLeft, "Back").icon_size(18.0);
-            if button.at(ui, square(rect.left() + 34.0)).clicked() {
-                deeds.push(Deed::Go(back));
-            }
-            left = rect.left() + 58.0;
-        }
-        let close = side_cross(ui, rect);
-        let button = icon_button(Icon::Close, "Close");
-        if button.at(ui, close).clicked() {
-            deeds.push(Deed::Close);
-        }
-        // Leave room for the placement buttons (`Float` / `Window` / `Dock`) painted after the immutable `look` borrow.
-        let reserve = match mode {
-            crate::files::AgentMode::Docked => 52.0,
-            crate::files::AgentMode::Floating => 144.0,
-            crate::files::AgentMode::Window => 72.0,
-        };
-        let mut right = close.left() - 8.0 - reserve;
-        if page == AskPage::Ask {
-            let (name, target) = if let Some(sub) = seen.subscription {
-                (sub.provider.name(), AskPage::SignIn)
-            } else {
-                (words::short_name(seen.who), AskPage::Service)
-            };
-            let says = format!("{name} answers. Change that");
-            let button = Button::new(name).says(&says);
-            let wide = button.size(ui).x;
-            let place = Rect::from_center_size(pos2(right - wide / 2.0, y), vec2(wide, 48.0));
-            if button.at(ui, place).clicked() {
-                deeds.push(Deed::Go(target));
-            }
-            right = place.left();
-        }
         let title = match page {
             AskPage::Roadie => "Roadie",
             AskPage::Ask => "Sound design",
@@ -413,17 +324,38 @@ impl AskPanel {
             AskPage::Models => "Choose a model",
             AskPage::Apps => PAGE,
         };
-        let font = theme::medium(26.0);
-        let at = pos2(left, y);
-        line(
-            ui.painter(),
-            at,
-            Align2::LEFT_CENTER,
+        let behind = self.page_behind(page, seen);
+        let shown = Head {
             title,
-            &font,
-            theme::IVORY,
-            right - left,
+            back: behind.is_some(),
+            on: None,
+            mode: studio.workspace().agent.mode,
+        };
+        let (tapped, _) = shown.show(ui, head);
+        deeds.extend(tapped.and_then(|tap| tap.deed(behind)));
+        let area = Rect::from_min_max(
+            pos2(panel.left(), head.bottom()),
+            pos2(panel.right(), panel.bottom() - covered),
         );
+        if page == AskPage::Ask {
+            return self.ask_page(ui, area, covered, seen, deeds);
+        }
+        let go_on =
+            page == AskPage::Service && seen.ready && !matches!(seen.test, Lookup::Failed(_));
+        let (area, foot) =
+            area.split_top_bottom_at_y(area.bottom() - if go_on { 80.0 } else { 0.0 });
+        if go_on {
+            self.service_footer(ui, foot, deeds);
+        }
+        let tag = (page as u8, seen.who.name);
+        scrolls(ui, area, tag, [4, 24], |ui| match page {
+            AskPage::Ask | AskPage::Roadie => {}
+            AskPage::Services => self.services_page(ui, seen, deeds),
+            AskPage::SignIn => self.signin_page(ui, seen, deeds),
+            AskPage::Service => self.service_page(ui, seen, deeds),
+            AskPage::Models => self.models_page(ui, seen, deeds),
+            AskPage::Apps => self.apps_page(ui, seen, studio, deeds),
+        });
     }
 
     // ------------------------------------------------------------ what the player did
@@ -447,9 +379,32 @@ impl AskPanel {
                 self.only_looked(studio);
                 close_ask(studio, state);
             }
+            Deed::Place(agent) => {
+                // A panel that floats is drawn after the one beside the view, which is this one.
+                if studio.workspace().agent.mode == AgentMode::Docked {
+                    self.moves_to = Some(agent);
+                    ui.ctx().request_repaint();
+                } else {
+                    place(studio, agent);
+                }
+            }
+            Deed::Design(words) => {
+                if let Some(words) = words {
+                    self.wish = words;
+                }
+                (state.ask, state.type_wish) = (Some(AskPage::Ask), true);
+            }
             Deed::Ideas(count) => studio.set_ai_ideas(count),
             Deed::Ask(wish) => {
                 self.details = false;
+                if studio.view().armed.is_some() && std::mem::take(&mut self.cleared) {
+                    studio.ai_start_over();
+                    self.renamed.clear();
+                    self.song.take_if(|s| s.since.is_some());
+                }
+                if self.wish.trim() == wish {
+                    self.wish.clear();
+                }
                 studio.stop_demo();
                 studio.ai_ask(&wish, studio.ai_ideas());
                 let state = studio.ai().state();
@@ -460,7 +415,13 @@ impl AskPanel {
                     self.wish = wish;
                 }
             }
-            Deed::Cancel => studio.ai_cancel(),
+            Deed::Cancel => {
+                if let Designing::Thinking { wish, .. } = studio.ai().state() {
+                    self.keep_wish(wish);
+                }
+                studio.ai_cancel();
+                self.wants_cursor = !by_finger(ui);
+            }
             Deed::Try(turn, idea) => {
                 studio.stop_demo();
                 studio.ai_preview(turn, idea);
@@ -477,10 +438,15 @@ impl AskPanel {
                 studio.stop_demo();
                 studio.ai_back();
             }
-            Deed::StartOver => {
-                studio.ai_start_over();
-                (self.song, self.renamed) = (None, vec![]);
+            Deed::AddTrack => {
+                let track = add_track(studio);
+                studio.dispatch(track);
             }
+            Deed::StartOver => {
+                studio.stop_demo();
+                self.cleared = true;
+            }
+            Deed::BringBack => self.cleared = false,
             Deed::Choose(provider) => studio.ai_choose(provider),
             Deed::LookForSignIn => studio.ai_look_for_sign_in(),
             Deed::Model(model) => studio.ai_set_model(&model),
@@ -493,6 +459,9 @@ impl AskPanel {
             Deed::Test => studio.ai_test(),
             Deed::LookForModels => studio.ai_load_models(),
             Deed::Allow(on) => studio.allow_agents(on),
+            Deed::SendAway(name) => studio.send_away(&name),
+            Deed::LetInAgain(name) => studio.let_in_again(&name),
+            Deed::TakeBack(place) => studio.take_back(place),
             Deed::RefreshAccounts => studio.ai_refresh_accounts(),
             Deed::StartSubSignIn(provider) => studio.ai_start_subscription_signin(provider),
             Deed::CancelSubSignIn(provider) => studio.ai_cancel_subscription_signin(provider),
@@ -512,13 +481,21 @@ impl AskPanel {
             } => studio.ai_bridge_decide(pair_id, approve, remember),
             Deed::BridgeRevoke(origin) => studio.ai_bridge_revoke(origin),
             Deed::ConnectMcp(file, entry) => {
-                match crate::studio::agents::connect_mcp_json(&file, &entry) {
-                    Ok(msg) => self.guide.connected = Some(Ok(msg)),
-                    Err(err) => self.guide.connected = Some(Err(err)),
+                let done = crate::studio::agents::connect_mcp_json(&file, &entry);
+                if let Err(why) = &done {
+                    eprintln!("the settings of an AI app could not be changed: {why}");
                 }
+                self.guide.connected = Some(done.is_ok());
             }
             Deed::Page(address) => ui.ctx().open_url(OpenUrl::new_tab(address)),
             Deed::ShowFile(file) => studio.show_in_folder(&file),
+        }
+    }
+
+    /// What was asked waits in the field again, unless something else has been typed there meanwhile.
+    fn keep_wish(&mut self, wish: &str) {
+        if self.wish.trim().is_empty() {
+            self.wish = wish.into();
         }
     }
 

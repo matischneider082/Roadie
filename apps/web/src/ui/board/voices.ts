@@ -2,8 +2,24 @@
 import type { Catalog, Category, Layer, Patch, VoiceParams } from '../../core/model';
 
 /** Instruments that a player would look for in the same place, in the order of the menu. */
-const FAMILIES = ['Pianos', 'Guitars', 'Basses', 'Others'] as const;
+const FAMILIES = [
+  'Pianos', 'Organs and keys', 'Guitars', 'Basses', 'Strings', 'Winds and brass', 'Voices', 'Percussion', 'Synths', 'Others',
+] as const;
 export type Family = (typeof FAMILIES)[number];
+
+/** The catalogue says only how a recording is played: a vibraphone counts as keys there, a violin as a lead, a harp as a guitar. */
+const BY_NAME: readonly [RegExp, Family][] = [
+  [/\b(piano|grand)\b/i, 'Pianos'],
+  [/\b(violin|viola|cello|harp|string section)\b/i, 'Strings'],
+  [/\b(sax|clarinet|oboe|bassoon|flute|trumpet|trombone|horn|tuba|brass)\b/i, 'Winds and brass'],
+  [/\b(choir|voices?)\b/i, 'Voices'],
+  [/\b(vibraphone|marimba|xylophone|timpani|bells)\b/i, 'Percussion'],
+];
+const BY_CATEGORY: Partial<Record<Category, Family>> = { keys: 'Organs and keys', organ: 'Organs and keys', guitar: 'Guitars', bass: 'Basses' };
+
+/** What everybody knows stands before what is special. */
+const FIRST = ['grand-piano', 'stage-piano', 'upright-piano'].map((id) => `sampled ${id}`);
+const rank = ({ id }: { id: string }): number => (FIRST.includes(id) ? FIRST.indexOf(id) : FIRST.length);
 
 export interface VoiceChoice {
   /** Two choices are the same instrument when this is the same. */
@@ -25,16 +41,31 @@ const ABOUT_KITS = {
   machine: 'Dry and electronic.',
 } as const;
 
-/** What a recording is, without the story of how it was made. */
-const oneLine = (blurb: string): string => blurb.split(/[:.](?: |$)/)[0]! + (blurb && '.');
+/** So many letters stand beside each other in a menu of two columns. */
+const LINE = 53;
+/** Where a sentence can end earlier, without a clause of its own or in front of one. */
+const ENDS = /,? (?:with|across|from|captured|recorded|joined|played|than|when|on) |, | and (?:a|the) /g;
 
-/** The catalogue counts everything with keys as one kind, a vibraphone as well. */
+/** What a recording is, without the story of how it was made, and no longer than a line. */
+function oneLine(blurb: string): string {
+  if (!blurb) return '';
+  const said = blurb.split(/[:.](?: |$)/)[0]!;
+  const end = [...said.matchAll(ENDS)].map(({ index }) => index).filter((index) => index < LINE - 1).at(-1);
+  return `${said.length < LINE ? said : said.slice(0, end)}.`;
+}
+
 function familyOf(voice: VoiceParams, category: Category, name: string): Family {
-  if (voice.type === 'electric' || voice.type === 'grand') return 'Pianos';
-  if (voice.type === 'plucked') return voice.material.startsWith('bass') ? 'Basses' : 'Guitars';
-  if (voice.type === 'sampled' && category === 'keys' && /piano|grand/i.test(name)) return 'Pianos';
-  if (category === 'guitar') return 'Guitars';
-  return category === 'bass' ? 'Basses' : 'Others';
+  switch (voice.type) {
+    case 'electric':
+    case 'grand':
+      return 'Pianos';
+    case 'plucked':
+      return voice.material.startsWith('bass') ? 'Basses' : 'Guitars';
+    case 'synth':
+      return category === 'bass' ? 'Basses' : 'Synths';
+    default:
+      return BY_NAME.find(([names]) => names.test(name))?.[1] ?? BY_CATEGORY[category] ?? 'Others';
+  }
 }
 
 /** Which instrument a voice is, whatever its settings. Null for the guitar's own sound. */
@@ -111,7 +142,7 @@ export function voiceChoices({ patches, instruments }: Stock, isDrums: boolean):
     if (modelled.has(choice.id)) continue;
     modelled.set(choice.id, { ...choice, family: familyOf(voice, category, choice.name), layer: { voice, transpose } });
   }
-  const all = [...recorded, ...modelled.values()];
+  const all = [...recorded, ...modelled.values()].sort((one, other) => rank(one) - rank(other));
   return FAMILIES.flatMap((family) => all.filter((choice) => choice.family === family));
 }
 

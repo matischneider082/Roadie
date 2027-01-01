@@ -26,28 +26,30 @@ export function createStore<T>(initial: T, changed?: (value: T) => void): Store<
 }
 
 /**
- * Looked up each time, because a guest's page has a copy of its own that is forgotten with it. See
- * `core/jam/isolate.ts`.
+ * What this device remembers under a name, if this browser lets it. Looked up each time, because a guest's page has a
+ * copy of its own that is forgotten with it. See `core/jam/isolate.ts`.
  */
-function storage(): Storage | undefined {
+export function remembered(key: string): string | null {
   try {
-    return globalThis.localStorage as Storage | undefined;
+    return globalThis.localStorage?.getItem(key) ?? null;
   } catch {
     // Switched off in this browser: even looking throws.
-    return undefined;
+    return null;
+  }
+}
+
+export function remember(key: string, value: string): void {
+  try {
+    globalThis.localStorage?.setItem(key, value);
+  } catch {
+    // No room, or not allowed. It lasts as long as the page.
   }
 }
 
 /** One of a few words, remembered on this device. */
 export function createSavedStore<T extends string>(key: string, allowed: readonly T[], initial: T): Store<T> {
-  const saved = storage()?.getItem(key);
-  return createStore(allowed.find((value) => value === saved) ?? initial, (value) => {
-    try {
-      storage()?.setItem(key, value);
-    } catch {
-      // No room, or not allowed. It lasts as long as the page.
-    }
-  });
+  const saved = remembered(key);
+  return createStore(allowed.find((value) => value === saved) ?? initial, (value) => remember(key, value));
 }
 
 /** The Roadie panel beside the current view. */

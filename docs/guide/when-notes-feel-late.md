@@ -2,7 +2,7 @@
 
 The delay between pressing a key or picking a string and hearing the note is called latency. Around 10 ms or below feels immediate, like an amp cable; above 25 ms you begin fighting the timing.
 
-In the desktop app, open the controller panel (**Guitar and sound**) and choose **Sound output** to inspect Roadie's output buffer latency. MIDI keyboards and pad controllers send Note On messages immediately on key strike, whereas pitch-to-MIDI guitars need a few extra milliseconds of string vibration first — longest on the low E and A strings — to detect pitch accurately.
+In the desktop app, open the controller panel (**Guitar and sound**) and choose **Sound output** to inspect Roadie's output buffer latency. **Play a note** there tells whether the sound comes from the right device. MIDI keyboards and pad controllers send Note On messages immediately on key strike, whereas pitch-to-MIDI guitars need a few extra milliseconds of string vibration first — longest on the low E and A strings — to detect pitch accurately.
 
 ## Try this first
 
@@ -27,4 +27,4 @@ When playing [your real guitar](real-guitar.md) through an audio interface, inpu
 
 ## Clicks and gaps
 
-Crackles or dropouts mean the CPU missed an audio buffer deadline. In the desktop app, **Dropouts since the start** on **Sound output** increments whenever this happens. Close background tasks, or put lighter patches (such as modelled **Velvet Lounge** without a full cabinet/reverb stack) on background tracks — sixteen simultaneous tracks each running a full amp, cabinet, echo and reverb chain can saturate a mid-range laptop CPU. If crackles appear only with **Fast response** enabled, turn **Fast response** off.
+Crackles or dropouts mean the CPU missed an audio buffer deadline. In the desktop app, **Dropouts since the start** on **Sound output** increments whenever this happens, and the line below it says what helps. Close background tasks, or put lighter patches (such as modelled **Velvet Lounge** without a full cabinet/reverb stack) on background tracks — sixteen simultaneous tracks each running a full amp, cabinet, echo and reverb chain can saturate a mid-range laptop CPU. If crackles appear only with **Fast response** enabled, turn **Fast response** off.

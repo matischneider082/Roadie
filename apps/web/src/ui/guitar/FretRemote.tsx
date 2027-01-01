@@ -1,66 +1,54 @@
 import { PEDALS } from '../board/pedals';
-import { GAUGES } from '../controls';
+import { GAUGES, StringDot } from '../controls';
 import { commandName, FRET_COMMANDS } from './commands';
 
-const WIDTH = 584;
-const FRET = WIDTH / FRET_COMMANDS.length;
-/** From the top down: the numbers of the frets, the neck, and what they do. */
-const NECK = 28;
-const NECK_HEIGHT = 108;
-const SPACING = NECK_HEIGHT / 6;
-const BELOW = NECK + NECK_HEIGHT;
-const LINE = 18;
+/** One fret of the drawing. It goes on to both sides, so that six of them make a neck of any width. */
+const SPACING = 18;
+const HIGH = 6 * SPACING;
+const yOf = (string: number) => (string - 0.5) * SPACING;
+const A = 5;
+const LOW_E = 6;
 
-const yOf = (string: number) => NECK + (string - 0.5) * SPACING;
-/** Two strings have buttons. The footswitches are called what they are called on the board. */
-const A = { string: 5, name: (at: (typeof FRET_COMMANDS)[number]) => PEDALS.find(({ command }) => command === at.a)!.name, y: BELOW + 26 };
-const LOW_E = { string: 6, name: (at: (typeof FRET_COMMANDS)[number]) => commandName(at.lowE), y: BELOW + 54 };
-
-/** The top of the neck, with what each fret does on the two lowest strings, in the colours of the strings. */
-export function FretRemote() {
+/** What each fret at the top of the neck does on the two lowest strings. */
+export function FretRemote({ on }: { on: boolean }) {
   return (
-    <svg className="fret-remote" viewBox={`0 0 ${WIDTH} ${BELOW + 54 + LINE + 8}`} role="img" aria-label={IN_WORDS}>
-      <rect y={NECK} width={WIDTH} height={NECK_HEIGHT} fill="rgb(8 11 10 / 0.26)" />
-      {FRET_COMMANDS.map(({ fret }, i) => (
-        <g key={fret}>
-          {i > 0 && <rect x={i * FRET - 0.5} y={NECK} width="1" height={NECK_HEIGHT} fill="var(--hair)" />}
-          {(fret === 15 || fret === 17 || fret === 19) && <circle cx={(i + 0.5) * FRET} cy={NECK + NECK_HEIGHT * 0.36} r="3.5" fill="var(--engraved)" />}
-          <text x={(i + 0.5) * FRET} y="18" className="fret-number">
+    <ol className="fret-remote" data-off={!on || undefined}>
+      {FRET_COMMANDS.map(({ fret, lowE, a }) => (
+        <li key={fret}>
+          <span className="fret-number" role="img" aria-label={`Fret ${fret}`}>
             {fret}
-          </text>
-        </g>
-      ))}
-      {[1, 2, 3, 4, 5, 6].map((string) => (
-        <rect
-          key={string}
-          y={yOf(string) - 1}
-          width={WIDTH}
-          height={GAUGES[string]}
-          fill={`var(--string-${string})`}
-          opacity={string >= A.string ? 1 : 0.4}
-        />
-      ))}
-      {[A, LOW_E].map(({ string, name, y }) =>
-        FRET_COMMANDS.map((at, i) => (
-          <g key={`${string} ${at.fret}`} fill={`var(--string-${string})`}>
-            <circle cx={(i + 0.5) * FRET} cy={yOf(string)} r="7" />
-            {linesOf(name(at)).map((line, n) => (
-              <text key={line} x={(i + 0.5) * FRET} y={y + n * LINE} className="fret-command">
-                {line}
-              </text>
+          </span>
+          <svg viewBox={`-50 0 100 ${HIGH}`} height={HIGH} aria-hidden="true">
+            {fret % 2 === 1 && <circle cy={HIGH * 0.36} r="3.5" fill="var(--engraved)" />}
+            {[1, 2, 3, 4, 5, 6].map((string) => (
+              <rect
+                key={string}
+                x="-500"
+                y={yOf(string) - 1}
+                width="1000"
+                height={GAUGES[string]}
+                fill={`var(--string-${string})`}
+                opacity={string >= A ? 1 : 0.4}
+              />
             ))}
-          </g>
-        )),
-      )}
-    </svg>
+            {[A, LOW_E].map((string) => (
+              <circle key={string} cy={yOf(string)} r="7" fill={`var(--string-${string})`} />
+            ))}
+          </svg>
+          {/* The footswitches are called what they are called on the board. */}
+          <Does string={A} name={PEDALS.find(({ command }) => command === a)!.name} />
+          <Does string={LOW_E} name={commandName(lowE)} />
+        </li>
+      ))}
+    </ol>
   );
 }
 
-/** "Previous sound" and "Play or stop" are wider than a fret. */
-function linesOf(name: string): string[] {
-  const at = name.lastIndexOf(' ');
-  return at < 0 || name.length < 9 ? [name] : [name.slice(0, at), name.slice(at + 1)];
+function Does({ string, name }: { string: number; name: string }) {
+  return (
+    <span className="fret-command">
+      <StringDot string={string} size={18} numbered />
+      <span>{name}</span>
+    </span>
+  );
 }
-
-const list = ({ name }: typeof A) => FRET_COMMANDS.map((at) => `${at.fret} ${name(at)}`).join(', ');
-const IN_WORDS = `On the A string: ${list(A)}. On the low E: ${list(LOW_E)}.`;

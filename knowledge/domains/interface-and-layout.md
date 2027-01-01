@@ -1,9 +1,9 @@
 ---
 type: Contract
 title: "Interface Rules and Workspace Layout"
-description: "Shared vocabulary, responsive desktop/mobile layout, the focused song player, pedalboard mapping and identical song search rules."
+description: "Shared vocabulary, responsive desktop/mobile layout, the second line, the focused song player, the tuner, pedalboard mapping and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T19:16:16Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T21:33:40Z" }
 sources:
   - { id: "practice-guide", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/guide/play-a-song.md", title: "Play a song guide" }
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
@@ -11,6 +11,10 @@ sources:
   - { id: "workspace-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/workspace.md", title: "Workspace Layout and Clips" }
   - { id: "fits-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/how-it-fits-together.md", title: "How It Fits Together" }
   - { id: "viewport", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/mobile/viewport.ts", title: "Browser Viewport Classes" }
+  - { id: "phone-shell", resource: "../../apps/web/src/ui/mobile/PhoneShell.tsx", title: "Browser Phone Shell" }
+  - { id: "native-words", resource: "../../apps/native/src/ui/frame/words.rs", title: "Words of the Desktop Frame" }
+  - { id: "web-pedals", resource: "../../apps/web/src/ui/board/pedals.ts", title: "Browser Pedals" }
+  - { id: "web-board", resource: "../../apps/web/src/ui/board/board.css", title: "Browser Pedalboard Styles" }
   - { id: "web-bar", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/arrange/ArrangeBar.tsx", title: "Browser Actions of Arrange" }
   - { id: "web-room", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/arrange/room.ts", title: "Room at the Foot of Arrange" }
   - { id: "web-selection", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/selection.ts", title: "Browser Selection" }
@@ -22,6 +26,7 @@ sources:
   - { id: "web-search", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/play/findSongs.ts", title: "Browser Song Search" }
   - { id: "native-search", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/ui/play/search.rs", title: "Desktop Song Search" }
   - { id: "geometry", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/showroom/geometry.ts", title: "Showroom Model Geometry" }
+  - { id: "put-on", resource: "../../apps/web/src/ui/showroom/putOn.ts", title: "What the Showroom Does to a Track" }
 ---
 
 # Interface Rules and Workspace Layout
@@ -41,6 +46,8 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 - Nothing depends on hover, right-click or double-click[^interface-doc].
 - Every control has an accessible name, works from the keyboard and shows a 2 px ivory focus ring. Colour is never the only sign[^interface-doc].
 - Amber lamp colour means "on" and record red means recording. String colours belong to strings and their notes. Use them for nothing else[^look-doc].
+- Controls are lines, words and glyphs without a box. The browser app makes two exceptions on purpose: Play and Record, and the secondary buttons of **Play a song**, have a solid face[^look-doc].
+- In the browser app every view keeps its name and a way to its neighbours in a window at 400 per cent, such as 320 × 256. What does not fit scrolls (`test/look/zoom.look.ts`)[^interface-doc].
 
 ## Colours live in one place per app
 
@@ -51,11 +58,19 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 
 | Class | Condition | Shell |
 |---|---|---|
-| Phone | width up to 799 px, or height up to 559 px | One pedal at a time, changed by a swipe, by its name or with step buttons when the names overflow: `Sounds`, `Play`, `Sliders`, `Pedalboard`, `Arrange`, `Mix`, `Tuner`; `Capture`, Play and Record stay at the foot |
+| Phone | width up to 799 px, or height up to 559 px | One pedal at a time, changed by a swipe, by its name or with step buttons when the names overflow: `Create`, `Sounds`, `Play`, `Sliders`, `Pedalboard`, `Arrange`, `Mix`, `Tuner`; `Menu` in the first line leads to everything else; `Capture`, Play and Record stay at the foot |
 | Tablet | not a phone, and width up to 1179 px | The two desktop rows, tighter |
 | Desktop | from 1180 px | Two rows; the desktop app is designed from 1180 × 720 upwards |
 
 `viewport.ts` defines the phone media query and the width and height checks for phone and tablet layouts[^viewport]. Keep the breakpoints in sync with the CSS `@media` rules. A wide but short window counts as a phone.
+
+On a phone two things keep a finger from bringing the next pedal: the places in `NOT_FOR_SWIPES`, and a row that goes on beyond its edge. Such a row has `touch-action: pan-x` in its style, as the strips of `Mix` do, and then moves with the finger[^phone-shell].
+
+## The second line
+
+- It holds the views, what belongs to the open view, and `Layout`, `Tuner`, `Session` and `Roadie`[^interface-doc].
+- A notice stands in its free space and covers no control. Where there is none, it takes the place of a name for a moment in the browser app. In the desktop app the middle of the line makes room for somebody at the door[^interface-doc].
+- `Guitar and sound` is the desktop's name for the sheet about guitars, keyboards, pedals and the sound (`PLACE`)[^native-words]. The way to it stands above the neck and before the strip with the strings, and in the second line where neither is there[^interface-doc]. In the browser app the sheet is called `MIDI controller`.
 
 ## The foot of Arrange (browser)
 
@@ -75,23 +90,25 @@ The board has no state of its own. It shows the armed track's `Patch`, which pre
 | Unit | Fields | Macro | Footswitch |
 |---|---|---|---|
 | Instrument | `layers` | Tone (0), Sustain (5) | none |
-| Leveler | `shape.comp`, `shape.gate`, `shape.squash` | | `Stomp1` |
+| Leveller | `shape.comp`, `shape.gate`, `shape.squash` | | `Stomp1` |
 | Dirt | `dirt` | | `Stomp2` |
 | Amp | `shape.amp`, `ampMod`, `cab`, `mic`, `low`, `mid`, `midHz`, `high` | Drive (1) | `Stomp3` |
 | Motion | `motion` | Motion (2) | `Stomp4` |
 | Echo | `shape.echoKind`, `shape.preEcho` | Echo (4) | `Stomp5` |
 | Space | `shape.spaceKind`, `shape.room` | Space (3) | `Stomp6` |
 
-- Switching a unit off sets its `bypass` flag and keeps its settings. The input gate works even while the Leveler is bypassed[^fits-doc].
-- `preEcho` moves both Echo and Space in front of the amp[^interface-doc].
+- Switching a unit off sets its `bypass` flag and keeps its settings. The input gate works even while the Leveller is bypassed[^fits-doc].
+- `preEcho` moves both Echo and Space in front of the amp[^interface-doc]. The browser app asks for it once for both units, beside the way of the signal. The desktop app has `Pre` and `Post` on the Echo unit.
 - Fingers, keys 1 to 6, learned pedals, controllers and frets all send the same `RemoteCommand`[^fits-doc]. Add behaviour there, not in one input.
+- **A lamp on the browser's board is lit only for what can be heard.** An effect whose amount stands at 0 is dark although its `bypass` flag is off, and its footswitch or key brings it in at 40 % (`isSilent`, `withHeard`)[^web-pedals]. The `RemoteCommand` only turns the flag, so learned pedals, frets, controllers and the desktop app do not follow this rule.
+- The browser's board goes by the room it has and not by the window: one row from 1116 px; narrower, two rows from 764 px where it is at least 420 px high, or else one row without the valves from 980 px; otherwise a row that goes sideways. Phones show one unit below the other, or two columns on their side[^web-board]. The desktop's board always has all seven side by side.
 - Beware the order: macro 3 is Space and macro 4 is Echo, while the board shows Echo before Space.
 
 ## Layout the player can change
 
-- Moving a slider or a row changes only where it is drawn. Each slider keeps its macro index, and layout never touches the song or creates an Undo step[^workspace-doc].
+- Moving a slider or a row changes only where it is drawn. Each slider keeps its macro index, and layout never touches the song or creates an Undo step[^workspace-doc]. Until the panel **Layout** is closed, the button for a reset also takes it back (`Put my layout back`).
 - The browser stores `roadie.workspace.v1` and `roadie.folded` on the device. An order with missing or repeated entries falls back to the default[^web-workspace]. The desktop counterpart is `Workspace` in `files.rs`[^native-files].
-- In the browser, choosing a side for a floating Roadie panel docks it on that side. The layout editor separates bars, panels, sound sliders and extras. Selecting the same slot twice cancels a swap[^web-workspace].
+- In the browser, choosing a side for a floating Roadie panel docks it on that side. The layout editor separates bars, panels, sound sliders and extras. Selecting the same slot twice cancels a swap[^web-workspace]. The order of the learning list is changed where commands are taught, and `resetLayout` leaves it alone[^web-workspace].
 - Keep identifiers stable and make the first option of a new dock today's arrangement, so old settings still load[^workspace-doc].
 
 ## Song search must match
@@ -100,11 +117,16 @@ The board has no state of its own. It shows the armed track's `Patch`, which pre
 
 ## Play a song
 
-Keep a single Songs entry for the focused player. Use the same Rhythm, Notes, Groove and Full part levels in both apps. Setup owns file choice, tempo corrections, loop, speed, guide and opt-in input. Keep the playhead, moving cues, feedback and instrument visible during a run. Results offer a short retry. Catalogue titles are suggestions that require a local file. Practice leaves the open arrangement unchanged[^practice-guide][^interface-doc].
+Keep a single Songs entry for the focused player. Use the same Rhythm, Notes, Groove and Full part levels in both apps. The chooser puts what can be played at once first. Setup owns file choice, tempo corrections, loop, speed, guide and opt-in input. Keep the playhead, moving cues, feedback and instrument visible during a run. A run is left only through its pause, and a pause counts in one bar before the music goes on. Results offer the weakest phrase, a slower or faster run, the way back to the run it came from, and the settings. A run in which nothing was heard says so and is no best. Catalogue titles are suggestions that require a local file. Practice leaves the open arrangement unchanged[^practice-guide][^interface-doc].
+
+## Tuner
+
+- A tap on a string holds it, a second one lets go. On phones and in windows lower than 720 px each string has a key of its own for that in the browser app: a row of six below the scale, or two columns of three at its left[^interface-doc].
+- What is in the way stands in the place of the note, with the reason and buttons for what helps[^interface-doc].
 
 ## Showroom (browser only)
 
-`SHOWCASE_MODELS` lists 33 models: 10 from `outlines`, then `bass`, 6 from `ORCHESTRA` and 16 from `stageModels`[^geometry]. Gear text comes from the encyclopedia (see [Presets, Encyclopedia, and Derivations](./presets-and-derivations.md)).
+`SHOWCASE_MODELS` lists 39 models: 10 from `outlines`, then `bass`, 6 from `ORCHESTRA` and 22 from `stageModels`[^geometry]. Gear text comes from the encyclopedia (see [Presets, Encyclopedia, and Derivations](./presets-and-derivations.md)). The room stays open after a press. `soundWith` is the one function that makes the sound for the track, for `Audition` and for the words around the button[^put-on].
 
 ## Desktop only
 
@@ -119,6 +141,10 @@ Look at Play, Arrange and Mix at 1180 × 720 and 1536 × 864, and at a phone siz
 [^workspace-doc]: Workspace Layout and Clips
 [^fits-doc]: How It Fits Together
 [^viewport]: Browser Viewport Classes
+[^phone-shell]: Browser Phone Shell
+[^native-words]: Words of the Desktop Frame
+[^web-pedals]: Browser Pedals
+[^web-board]: Browser Pedalboard Styles
 [^web-bar]: Browser Actions of Arrange
 [^web-room]: Room at the Foot of Arrange
 [^web-selection]: Browser Selection
@@ -130,4 +156,5 @@ Look at Play, Arrange and Mix at 1180 × 720 and 1536 × 864, and at a phone siz
 [^web-search]: Browser Song Search
 [^native-search]: Desktop Song Search
 [^geometry]: Showroom Model Geometry
+[^put-on]: What the Showroom Does to a Track
 [^practice-guide]: Play a song guide

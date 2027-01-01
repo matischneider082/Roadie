@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PracticeSettings, PracticeSong } from '../src/core/songPractice';
-import { applyCorrections, defaultCorrections, loadCorrections, saveBest, writeLocal } from '../src/ui/songs/playSongStorage';
+import {
+  applyCorrections, corrected, defaultCorrections, dropCorrections, dropped, loadCorrections, loadInput, loadSettings,
+  saveBest, saveCorrections, saveSettings, writeLocal,
+} from '../src/ui/songs/playSongStorage';
 
 const song: PracticeSong = {
   id: 'exercise', name: 'Exercise', bpm: 100, offset: 0.25, beats: 4, duration: 5, estimated: true,
@@ -63,7 +66,77 @@ describe('corrections to estimated charts', () => {
   });
 });
 
+describe('corrections that are dropped', () => {
+  const edits = { bpm: 90, offset: 0.25, notes: { 0: { time: 2.5 }, 2: { removed: true } } };
+
+  it('are counted: each note, the tempo and the first beat', () => {
+    expect(corrected(song, defaultCorrections(song))).toBe(0);
+    expect(corrected(song, edits)).toBe(3);
+    expect(corrected(song, { ...edits, offset: 1 })).toBe(4);
+  });
+
+  it('come back as they were, also after leaving the song', () => {
+    saveCorrections(song, edits);
+    dropCorrections(song, edits);
+    expect(loadCorrections(song)).toEqual(defaultCorrections(song));
+    expect(dropped(song)).toEqual(edits);
+    expect(dropped({ ...song, id: 'another' })).toBeUndefined();
+    saveCorrections(song, dropped(song)!);
+    expect(loadCorrections(song)).toEqual(edits);
+    expect(dropped(song)).toBeUndefined();
+  });
+
+  it('are gone for good only once the chart was corrected anew', () => {
+    dropCorrections(song, edits);
+    saveCorrections(song, { ...defaultCorrections(song), bpm: 101 });
+    expect(dropped(song)).toBeUndefined();
+    expect(loadCorrections(song).bpm).toBe(101);
+  });
+});
+
+describe('how a song was last played', () => {
+  const kept = { settings: { part: 1, level: 2, speed: 70, guide: 0.3, first: 2, last: 3 }, repeat: true };
+  const usual = { settings, repeat: false };
+
+  it('is there again for that song alone', () => {
+    expect(loadSettings(song, 4)).toEqual(usual);
+    saveSettings(song, kept);
+    expect(loadSettings(song, 4)).toEqual(kept);
+    expect(loadSettings({ ...song, id: 'another' }, 4)).toEqual(usual);
+  });
+
+  it('begins with the first part that has notes, and with Rhythm where none has', () => {
+    const [first, second] = song.parts;
+    expect(loadSettings({ ...song, parts: [{ ...first!, notes: [] }, second!] }, 4).settings).toMatchObject({ part: 1, level: 1 });
+    expect(loadSettings({ ...song, parts: [{ ...first!, notes: [] }] }, 4).settings).toMatchObject({ part: 0, level: 0 });
+  });
+
+  it.each([
+    ['a part that is not there', { part: 2 }, { part: 0 }], ['a level that is not there', { level: 4 }, { level: 1 }],
+    ['half a level', { level: 0.5 }, { level: 1 }], ['a speed nobody can choose', { speed: 72 }, { speed: 100 }],
+    ['a guide that is too loud', { guide: 3 }, { guide: 0.65 }], ['bars beyond the end', { first: 9, last: 12 }, { first: 1, last: 0 }],
+    ['bars the wrong way round', { first: 3, last: 2 }, { first: 1, last: 0 }], ['no numbers', { part: 'x', speed: null }, { part: 0, speed: 100 }],
+  ])('leaves out %s', (_, wrong, right) => {
+    writeLocal('settings', song.id, { settings: { ...kept.settings, ...wrong }, repeat: 'yes' });
+    expect(loadSettings(song, 4)).toEqual({ settings: { ...kept.settings, ...right }, repeat: false });
+  });
+
+  it('knows how one plays on any song', () => {
+    expect(loadInput()).toBe('instrument');
+    writeLocal('input', 'with', 'mic');
+    expect(loadInput()).toBe('mic');
+    writeLocal('input', 'with', 'trumpet');
+    expect(loadInput()).toBe('instrument');
+  });
+});
+
 describe('personal bests', () => {
+  it('never praises a run without a hit', () => {
+    const nothing = { accuracy: 0, streak: 0 };
+    expect(saveBest(song, settings, nothing)).toEqual({ best: nothing, improved: false });
+    expect(saveBest(song, settings, { accuracy: 12, streak: 1 }).improved).toBe(true);
+  });
+
   it('retains best accuracy and longest streak independently', () => {
     expect(saveBest(song, settings, { accuracy: 84, streak: 4 })).toEqual({ best: { accuracy: 84, streak: 4 }, improved: true });
     expect(saveBest(song, settings, { accuracy: 80, streak: 7 })).toEqual({ best: { accuracy: 84, streak: 7 }, improved: false });

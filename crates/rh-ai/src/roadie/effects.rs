@@ -26,6 +26,15 @@ enum Ask {
 }
 use Ask::*;
 
+/// How much of it: so many times the usual amount, so much more than there is, or the usual amount where that is more.
+#[derive(Clone, Copy)]
+enum Much {
+    Times(f32),
+    By(f32),
+    Add(f32),
+}
+use Much::*;
+
 /// The longest words that fit are taken first, so "tape echo" is not a tape machine and an echo.
 #[rustfmt::skip]
 const WORDS: &[(&[&str], &[Ask])] = &[
@@ -61,6 +70,9 @@ const WORDS: &[(&[&str], &[Ask])] = &[
     (&["warm"], &[Tone(0.4), Bands(0.2, 0.0, -0.3)]),
     (&["dark", "muffled"], &[Tone(0.25), Bands(0.1, 0.0, -0.6)]),
     (&["bright", "crisp"], &[Tone(0.7), Bands(0.0, 0.0, 0.4)]),
+    (&["treble", "highs"], &[Bands(0.0, 0.0, 0.4)]),
+    (&["mids"], &[Bands(0.0, 0.4, 0.0)]),
+    (&["lows"], &[Bands(0.4, 0.0, 0.0)]),
     (&["thin"], &[Bands(-0.6, 0.0, 0.1)]),
     (&["fat", "thick"], &[Bands(0.4, 0.15, 0.0)]),
     (&["compressed", "compression", "compressor", "squashed"], &[Levelled(CompKind::Optical, 0.5)]),
@@ -94,7 +106,7 @@ const FILLING: &[&str] = &[
     "a", "an", "the", "of", "with", "and", "in", "it", "is", "this", "that", "my", "me", "like",
     "sound", "sounds", "sounding", "effect", "effects", "plugin", "pedal", "pedals", "make",
     "build", "create", "design", "add", "give", "put", "on", "to", "please", "then", "into",
-    "just", "more", "old", "nice", "for", "through", "track",
+    "just", "old", "nice", "for", "through", "track",
 ];
 
 /// Requests that begin like this can only mean an effect.
@@ -126,17 +138,41 @@ pub struct Built {
     pub missed: Vec<String>,
 }
 
-/// What came of a request.
-pub enum Outcome {
-    Built(Box<Built>),
-    /// It wants an effect, and not one word of it is known.
-    Unknown,
-    /// It is about something else.
-    NotAnEffect,
+/// What a request wants of the pedalboard.
+pub struct Wanted {
+    asked: Vec<(Ask, Much)>,
+    missed: Vec<String>,
 }
 
-/// Read a request, and put what it asks for onto `patch`. What it does not mention stays as it is.
-pub fn build(request: &str, patch: &Patch) -> Outcome {
+/// Whether a word describes an effect or how much of it, alone or in one of the [`WORDS`].
+pub fn knows(word: &str) -> bool {
+    describes(word) || [LITTLE, LOT, NONE].iter().any(|all| all.contains(&word))
+}
+
+/// Whether a word is part of what an effect is called.
+pub fn describes(word: &str) -> bool {
+    let mut names = WORDS.iter().flat_map(|(names, _)| *names);
+    compared(word).is_some() || names.any(|name| name.split(' ').any(|part| part == word))
+}
+
+/// "Fatter", "wider" and "dirtier" are more of what they come from.
+fn compared(word: &str) -> Option<&'static str> {
+    let stem = word.strip_suffix("er")?;
+    let mut names = WORDS.iter().flat_map(|(names, _)| names.iter().copied());
+    names.find(|name| {
+        let letters = name.as_bytes();
+        let is_doubled = stem
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.as_bytes() == [letters[letters.len() - 1]]);
+        let is_y = name
+            .strip_suffix('y')
+            .is_some_and(|rest| stem.strip_suffix('i') == Some(rest));
+        *name == stem || is_doubled || is_y || name.strip_suffix('e') == Some(stem)
+    })
+}
+
+/// Read a request. `None` when it is about something else.
+pub fn wanted(request: &str) -> Option<Wanted> {
     let surely = BUILD.iter().any(|start| {
         let rest = request.strip_prefix(start);
         rest.is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', ':']))
@@ -147,62 +183,113 @@ pub fn build(request: &str, patch: &Patch) -> Outcome {
         .map(str::to_owned)
         .collect();
     let (asked, missed) = read(&words);
-    if asked.is_empty() {
-        return if surely {
-            Outcome::Unknown
-        } else {
-            Outcome::NotAnEffect
-        };
-    }
-    // Without saying that it wants an effect, it has to be understood as a whole. One word may be a question.
-    if !surely && (!missed.is_empty() || words.len() < 2 || request.contains('?')) {
-        return Outcome::NotAnEffect;
-    }
-    let before = units(patch);
-    let mut patch = patch.clone();
-    for (ask, much) in asked {
-        put(&mut patch, ask, much);
-    }
-    let mut now = units(&patch);
-    // The name without its amount.
-    let name = |unit: &String| {
-        let end = unit.find(|c: char| c.is_ascii_digit() || "+-".contains(c));
-        unit[..end.unwrap_or(unit.len())].trim_end().to_owned()
-    };
-    let is_gone = |old: &&String| !now.iter().any(|new| name(new) == name(old));
-    let gone = before.iter().filter(is_gone).map(name).collect();
-    now.retain(|unit| !before.contains(unit));
-    Outcome::Built(Box::new(Built {
-        patch,
-        units: now,
-        gone,
-        missed,
-    }))
+    // Without saying that it wants an effect, it has to be understood as a whole. One word may be a question, but
+    // not "fatter".
+    let is_clear = words.len() > 1 || words.iter().any(|w| compared(w).is_some());
+    let is_whole = !asked.is_empty() && missed.is_empty() && is_clear;
+    (surely || is_whole).then_some(Wanted { asked, missed })
 }
 
-/// Everything that was asked for, with how much of it: 1 is the usual amount and 0 none at all.
-fn read(words: &[String]) -> (Vec<(Ask, f32)>, Vec<String>) {
+impl Wanted {
+    /// Put it onto a sound. What it does not mention stays as it is. `None` when not one word of it is known.
+    pub fn onto(self, patch: &Patch) -> Option<Built> {
+        if self.asked.is_empty() {
+            return None;
+        }
+        let before = units(patch);
+        let mut patch = patch.clone();
+        for (ask, much) in self.asked {
+            put(&mut patch, ask, much);
+        }
+        let mut now = units(&patch);
+        // The name without its amount.
+        let name = |unit: &String| {
+            let end = unit.find(|c: char| c.is_ascii_digit() || "+-".contains(c));
+            unit[..end.unwrap_or(unit.len())].trim_end().to_owned()
+        };
+        let is_gone = |old: &&String| !now.iter().any(|new| name(new) == name(old));
+        let gone = before.iter().filter(is_gone).map(name).collect();
+        now.retain(|unit| !before.contains(unit));
+        Some(Built {
+            patch,
+            units: now,
+            gone,
+            missed: self.missed,
+        })
+    }
+}
+
+/// Everything that was asked for, with how much of it.
+fn read(words: &[String]) -> (Vec<(Ask, Much)>, Vec<String>) {
     let (mut asked, mut missed) = (vec![], vec![]);
-    let mut much = 1.0;
+    // "Remove the echo and the reverb" is about both, and "no echo and reverb" is not.
+    let mut usual = Times(1.0);
+    let mut much = usual;
     let mut i = 0;
     while i < words.len() {
         let word = words[i].as_str();
+        // It is a pedal too.
+        if word == "boost" && is_band_next(&words[i + 1..]) {
+            much = By(0.1);
+            i += 1;
+            continue;
+        }
         if let Some((asks, taken)) = longest(&words[i..]) {
             asked.extend(asks.iter().map(|ask| (*ask, much)));
-            much = 1.0;
+            much = usual;
             i += taken;
             continue;
         }
-        match word {
-            w if LITTLE.contains(&w) => much = 0.5,
-            w if LOT.contains(&w) => much = 1.5,
-            w if NONE.contains(&w) => much = 0.0,
-            w if FILLING.contains(&w) => {}
-            _ => missed.push(word.to_owned()),
-        }
         i += 1;
+        let times = match much {
+            Times(times) | Add(times) => times,
+            By(_) => 0.0,
+        };
+        if let Some((asks, _)) = compared(word).and_then(|name| longest(&[name.to_owned()])) {
+            asked.extend(asks.iter().map(|ask| (*ask, By(0.1 * times))));
+            much = usual;
+            continue;
+        }
+        let some = |times| match usual {
+            Add(_) => Add(times),
+            _ => Times(times),
+        };
+        much = match word {
+            "remove" | "without" => {
+                usual = Times(0.0);
+                usual
+            }
+            "add" | "give" | "put" => {
+                usual = Add(1.0);
+                usual
+            }
+            "with" | "make" => {
+                usual = Times(1.0);
+                usual
+            }
+            "more" if times > 0.0 => By(0.1 * times),
+            "less" if times > 0.0 => By(-0.1 * times),
+            // "No more echo".
+            "no" | "more" => Times(0.0),
+            "cut" if is_band_next(&words[i..]) => By(-0.1),
+            w if LITTLE.contains(&w) => some(0.5),
+            w if LOT.contains(&w) => some(1.5),
+            w => {
+                if !FILLING.contains(&w) {
+                    missed.push(w.to_owned());
+                }
+                much
+            }
+        };
     }
     (asked, missed)
+}
+
+/// "Boost the treble" is about the treble.
+fn is_band_next(words: &[String]) -> bool {
+    let next = words.iter().find(|w| !FILLING.contains(&w.as_str()));
+    let known = next.and_then(|w| longest(std::slice::from_ref(w)));
+    matches!(known, Some(([Bands(..)], _)))
 }
 
 /// The entry with the most words that stands at the beginning of these.
@@ -221,8 +308,7 @@ fn longest(words: &[String]) -> Option<(&'static [Ask], usize)> {
 }
 
 /// Set one unit and switch it on, because whoever asks for it wants to hear it.
-fn put(patch: &mut Patch, ask: Ask, much: f32) {
-    let share = |amount: f32| (amount * much).clamp(0.0, 1.0);
+fn put(patch: &mut Patch, ask: Ask, much: Much) {
     let Patch {
         dirt,
         shape,
@@ -231,48 +317,97 @@ fn put(patch: &mut Patch, ask: Ask, much: f32) {
         macros,
         ..
     } = patch;
+    // From what is heard of it now, which is nothing when another kind is in its place.
+    let share = |usual: f32, is_there: bool, now: f32| {
+        let amount = match much {
+            Times(times) => usual * times,
+            // Whoever adds some wants to hear more than before.
+            Add(times) if is_there && now >= usual * times => now + 0.1 * times,
+            Add(times) => usual * times,
+            By(step) if is_there && now > 0.0 => now + step,
+            By(step) if step > 0.0 => usual,
+            By(_) => 0.0,
+        };
+        amount.clamp(0.0, 1.0)
+    };
+    // Less of something else than there is.
+    let is_idle = |is_there: bool| matches!(much, By(step) if step < 0.0) && !is_there;
+    // A tone cannot be darker than dark.
+    let much_of_it = match much {
+        Times(times) | Add(times) => Times(times.min(1.0)),
+        step => step,
+    };
     match ask {
-        Dirt(kind, amount) if much > 0.0 => {
-            (dirt.kind, dirt.amount) = (kind, share(amount));
-            bypass.dirt = false;
+        Dirt(kind, amount) => {
+            let is_there = dirt.kind == kind && !bypass.dirt;
+            match share(amount, is_there, dirt.amount) {
+                _ if is_idle(is_there) => {}
+                0.0 => dirt.kind = DirtKind::None,
+                amount => {
+                    (dirt.kind, dirt.amount) = (kind, amount);
+                    bypass.dirt = false;
+                }
+            }
         }
-        Dirt(..) => dirt.kind = DirtKind::None,
-        Motion(kind, depth) if much > 0.0 => {
-            (*motion, macros[MOTION]) = (kind, share(depth));
-            bypass.motion = false;
+        Motion(kind, depth) => {
+            let is_there = *motion == kind && !bypass.motion;
+            match share(depth, is_there, macros[MOTION]) {
+                _ if is_idle(is_there) => {}
+                0.0 => *motion = MotionKind::None,
+                depth => {
+                    (*motion, macros[MOTION]) = (kind, depth);
+                    bypass.motion = false;
+                }
+            }
         }
-        Motion(..) => *motion = MotionKind::None,
         Echo(kind, amount) => {
-            shape.echo_kind = kind.unwrap_or(shape.echo_kind);
-            macros[ECHO] = share(amount);
-            bypass.echo = false;
+            let is_there = kind.is_none_or(|kind| kind == shape.echo_kind) && !bypass.echo;
+            if !is_idle(is_there) {
+                shape.echo_kind = kind.unwrap_or(shape.echo_kind);
+                macros[ECHO] = share(amount, is_there, macros[ECHO]);
+                bypass.echo = false;
+            }
         }
         Space(kind, amount) => {
-            shape.space_kind = kind.unwrap_or(shape.space_kind);
-            macros[SPACE] = share(amount);
-            bypass.space = false;
+            let is_there = kind.is_none_or(|kind| kind == shape.space_kind) && !bypass.space;
+            if !is_idle(is_there) {
+                shape.space_kind = kind.unwrap_or(shape.space_kind);
+                macros[SPACE] = share(amount, is_there, macros[SPACE]);
+                bypass.space = false;
+            }
         }
         Room(amount) => {
-            shape.room = share(amount);
+            shape.room = share(amount, !bypass.space, shape.room);
             bypass.space = false;
         }
-        Amp(kind, drive) if much > 0.0 => {
-            (shape.amp, macros[DRIVE]) = (kind, share(drive));
-            shape.cab = CabKind::Matched;
-            bypass.amp = false;
+        Amp(kind, drive) => {
+            let is_there = shape.amp == kind && !bypass.amp;
+            match share(drive, is_there, macros[DRIVE]) {
+                _ if is_idle(is_there) => {}
+                0.0 => shape.amp = AmpKind::None,
+                drive => {
+                    (shape.amp, macros[DRIVE]) = (kind, drive);
+                    shape.cab = CabKind::Matched;
+                    bypass.amp = false;
+                }
+            }
         }
-        Amp(..) => shape.amp = AmpKind::None,
         Levelled(kind, amount) => {
-            (shape.comp, shape.squash) = (kind, share(amount));
+            shape.squash = share(amount, !bypass.leveler, shape.squash);
+            shape.comp = kind;
             bypass.leveler = false;
         }
-        Gate(amount) => shape.gate = share(amount),
-        Width(width) => shape.width = 0.5 + (width - 0.5) * much.min(1.0),
-        Tone(tone) => macros[TONE] = 0.5 + (tone - 0.5) * much.min(1.0),
+        Gate(amount) => shape.gate = share(amount, true, shape.gate),
+        Width(width) => shape.width = toward(width, 0.5, shape.width, much_of_it).clamp(0.0, 1.0),
+        Tone(tone) => macros[TONE] = toward(tone, 0.5, macros[TONE], much_of_it).clamp(0.0, 1.0),
         Bands(low, mid, high) => {
+            let much = match much {
+                By(step) => By(2.0 * step),
+                much => much,
+            };
             let set = |band: &mut f32, by: f32| {
                 if by != 0.0 {
-                    *band = (by * much).clamp(-1.0, 1.0);
+                    *band = toward(by, 0.0, *band, much).clamp(-1.0, 1.0);
                 }
             };
             set(&mut shape.low, low);
@@ -280,6 +415,14 @@ fn put(patch: &mut Patch, ask: Ask, much: f32) {
             set(&mut shape.high, high);
             bypass.amp = false;
         }
+    }
+}
+
+/// For what has a middle: from there toward `to`, or a step in that direction from where it is.
+fn toward(to: f32, middle: f32, now: f32, much: Much) -> f32 {
+    match much {
+        Times(times) | Add(times) => middle + (to - middle) * times,
+        By(step) => now + step * (to - middle).signum(),
     }
 }
 
@@ -300,7 +443,7 @@ fn units(patch: &Patch) -> Vec<String> {
         }
     };
     unit(true, "Gate".into(), shape.gate);
-    unit(!bypass.leveler, "Leveler".into(), shape.squash);
+    unit(!bypass.leveler, "Leveller".into(), shape.squash);
     unit(
         !bypass.dirt && dirt.kind != DirtKind::None,
         words(dirt.kind),

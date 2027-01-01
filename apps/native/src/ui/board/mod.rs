@@ -1,7 +1,7 @@
 //! The pedalboard: the current sound as a row of units a guitarist knows, in the order the signal takes.
 //!
 //! ```text
-//! Instrument - Leveler - Dirt - Amp - Motion - Echo - Space
+//! Instrument - Leveller - Dirt - Amp - Motion - Echo - Space
 //! ```
 //!
 //! | file | |
@@ -46,7 +46,7 @@ const SUSTAIN: u8 = 5;
 /// How the footswitches are pressed and what each of them switches.
 type Switch = fn(&Bypass) -> bool;
 const PEDALS: [(&str, RemoteCommand, Switch); 6] = [
-    ("Leveler", RemoteCommand::Stomp1, |b| b.leveler),
+    ("Leveller", RemoteCommand::Stomp1, |b| b.leveler),
     ("Dirt", RemoteCommand::Stomp2, |b| b.dirt),
     ("Amp", RemoteCommand::Stomp3, |b| b.amp),
     ("Motion", RemoteCommand::Stomp4, |b| b.motion),
@@ -183,7 +183,7 @@ impl Board {
 
         // Input gating precedes the leveler, so its control stays live during bypass.
         let comp = kinds::name_of(&COMPS, &hand.sound.shape.comp);
-        let tapped = hand.unit(leveler, 0, Look::Kind("Leveler", comp));
+        let tapped = hand.unit(leveler, 0, Look::Kind("Leveller", comp));
         menu = menu.or(tapped.head.then_some(Menu::Comp));
         let [gate, amount] = knobs(look, leveler, step);
         hand.knob(gate, Knob::new("Gate").says("Input gate"), true, |p| {
@@ -191,7 +191,7 @@ impl Board {
         });
         hand.knob(
             amount,
-            Knob::new("Amount").says("Leveler amount"),
+            Knob::new("Amount").says("Leveller amount"),
             tapped.on,
             |p| Some(&mut p.shape.squash),
         );

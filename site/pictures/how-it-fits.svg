@@ -1,26 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" role="img" aria-labelledby="fits-title" font-family="Barlow Semi Condensed, Barlow, Segoe UI, Helvetica, Arial, sans-serif" font-weight="500">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 650" role="img" aria-labelledby="fits-title" font-family="Barlow Semi Condensed, Barlow, Segoe UI, Helvetica, Arial, sans-serif" font-weight="500">
 <title id="fits-title">The two apps, native and web, send actions to the session. The session sends prepared commands to the engine, which runs on the audio thread and also reads the guitar. Status and events flow back. All of the shared core is Rust.</title>
-<rect width="900" height="640" fill="#1b201f"/>
+<rect width="900" height="650" fill="#1b201f"/>
 <!-- the two apps -->
-<g fill="#2a3130"><rect x="30" y="30" width="405" height="112" rx="10"/><rect x="465" y="30" width="405" height="112" rx="10"/></g>
-<text x="54" y="72" font-size="28" fill="#f1ece0">apps/native</text><text x="54" y="100" font-size="21" font-weight="500" fill="#a3aaa7">Rust and egui, for Windows,</text><text x="54" y="125" font-size="21" font-weight="500" fill="#a3aaa7">macOS and Linux</text>
-<text x="489" y="72" font-size="28" fill="#f1ece0">apps/web</text><text x="489" y="100" font-size="21" font-weight="500" fill="#a3aaa7">TypeScript and React, with the</text><text x="489" y="125" font-size="21" font-weight="500" fill="#a3aaa7">core as WebAssembly</text>
+<g fill="#2a3130"><rect x="30" y="30" width="405" height="118" rx="10"/><rect x="465" y="30" width="405" height="118" rx="10"/></g>
+<g font-size="29" fill="#f1ece0"><text x="54" y="70">apps/native</text><text x="489" y="70">apps/web</text></g>
+<g font-size="24" fill="#a3aaa7"><text x="54" y="101">Rust and egui, for Windows,</text><text x="54" y="130">macOS and Linux</text><text x="489" y="101">TypeScript and React, with the</text><text x="489" y="130">core as WebAssembly</text></g>
 <!-- the shared core -->
-<rect x="30" y="232" width="840" height="378" rx="10" fill="#161a1a" stroke="#707a77" stroke-width="2"/>
-<text x="475" y="270" font-size="24" fill="#f1ece0" text-anchor="middle">One core for both, in Rust</text>
-<g fill="#2a3130"><rect x="54" y="292" width="292" height="118" rx="8"/><rect x="554" y="292" width="292" height="118" rx="8"/></g>
-<text x="76" y="330" font-size="28" fill="#f1ece0">rh-session</text><text x="76" y="358" font-size="20" font-weight="500" fill="#a3aaa7">the song, undo, recording,</text><text x="76" y="382" font-size="20" font-weight="500" fill="#a3aaa7">capture, own sounds</text>
-<text x="576" y="330" font-size="28" fill="#f1ece0">rh-engine</text><text x="576" y="358" font-size="20" font-weight="500" fill="#a3aaa7">on the audio thread: never</text><text x="576" y="382" font-size="20" font-weight="500" fill="#a3aaa7">waits, never allocates</text>
-<g fill="#2a3130"><rect x="54" y="486" width="186" height="98" rx="8"/><rect x="256" y="486" width="186" height="98" rx="8"/><rect x="458" y="486" width="186" height="98" rx="8"/><rect x="660" y="486" width="186" height="98" rx="8"/></g>
-<text x="72" y="522" font-size="25" fill="#f1ece0">rh-ai</text><text x="72" y="547" font-size="19" font-weight="500" fill="#a3aaa7">wishes into</text><text x="72" y="569" font-size="19" font-weight="500" fill="#a3aaa7">sounds</text>
-<text x="274" y="522" font-size="25" fill="#f1ece0">rh-tuner</text><text x="274" y="547" font-size="19" font-weight="500" fill="#a3aaa7">pitch, from the</text><text x="274" y="569" font-size="19" font-weight="500" fill="#a3aaa7">guitar or a mic</text>
-<text x="476" y="522" font-size="25" fill="#f1ece0">rh-guitar</text><text x="476" y="547" font-size="19" font-weight="500" fill="#a3aaa7">MIDI into clean</text><text x="476" y="569" font-size="19" font-weight="500" fill="#a3aaa7">notes per string</text>
-<text x="678" y="522" font-size="25" fill="#f1ece0">rh-dsp</text><text x="678" y="547" font-size="19" font-weight="500" fill="#a3aaa7">instruments,</text><text x="678" y="569" font-size="19" font-weight="500" fill="#a3aaa7">amps, effects</text>
-<!-- what flows -->
+<rect x="30" y="238" width="840" height="382" rx="10" fill="#161a1a" stroke="#707a77" stroke-width="2"/>
+<text x="475" y="277" font-size="25" fill="#f1ece0" text-anchor="middle">One core for both, in Rust</text>
+<g fill="#2a3130"><rect x="54" y="296" width="304" height="118" rx="8"/><rect x="542" y="296" width="304" height="118" rx="8"/></g>
+<g font-size="29" fill="#f1ece0"><text x="74" y="334">rh-session</text><text x="562" y="334">rh-engine</text></g>
+<g font-size="24" fill="#a3aaa7"><text x="74" y="365">the song, undo, recording,</text><text x="74" y="394">capture, own sounds</text><text x="562" y="365">on the audio thread: never</text><text x="562" y="394">waits, never allocates</text></g>
+<g fill="#2a3130"><rect x="54" y="486" width="192" height="112" rx="8"/><rect x="254" y="486" width="192" height="112" rx="8"/><rect x="454" y="486" width="192" height="112" rx="8"/><rect x="654" y="486" width="192" height="112" rx="8"/></g>
+<g font-size="27" fill="#f1ece0"><text x="70" y="522">rh-ai</text><text x="270" y="522">rh-tuner</text><text x="470" y="522">rh-guitar</text><text x="670" y="522">rh-dsp</text></g>
+<g font-size="24" fill="#a3aaa7"><text x="70" y="552">wishes into</text><text x="70" y="580">sounds</text><text x="270" y="552">pitch, from the</text><text x="270" y="580">guitar or a mic</text><text x="470" y="552">MIDI into clean</text><text x="470" y="580">notes per string</text><text x="670" y="552">instruments,</text><text x="670" y="580">amps, effects</text></g>
+<!-- what flows: ivory on the way there, blue on the way back, and grey for what the engine makes use of -->
 <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-<g stroke="#ffc774"><path d="M150 152v128M140 268l10 12 10-12"/><path d="M356 330h186M530 320l12 10-12 10"/></g>
-<g stroke="#54a8ee"><path d="M250 282V154M240 166l10-12 10 12"/><path d="M544 372H358M370 362l-12 10 12 10"/><path d="M700 282V154M690 166l10-12 10 12"/></g>
-<g stroke="#62c684"><path d="M551 476v-22h40v-34M581 432l10-12 10 12"/><path d="M753 476v-56M743 432l10-12 10 12"/></g>
+<g stroke="#f1ece0"><path d="M150 158v126M140 272l10 12 10-12"/><path d="M370 332h158M516 322l12 10-12 10"/></g>
+<g stroke="#54a8ee"><path d="M250 286V160M240 172l10-12 10 12"/><path d="M530 376H372M384 366l-12 10 12 10"/><path d="M700 286V160M690 172l10-12 10 12"/></g>
+<g stroke="#a3aaa7"><path d="M550 476v-22h40v-28M580 438l10-12 10 12"/><path d="M750 476v-50M740 438l10-12 10 12"/></g>
 </g>
-<g font-size="21"><text x="132" y="196" fill="#ffc774" text-anchor="end">Action</text><text x="266" y="196" fill="#54a8ee">SessionView</text><text x="684" y="196" fill="#54a8ee" text-anchor="end">EngineStatus, 60 a second</text><text x="449" y="318" fill="#ffc774" text-anchor="middle">EngineCmd</text><text x="449" y="402" fill="#54a8ee" text-anchor="middle">EngineEvent</text></g>
+<g font-size="24"><text x="134" y="202" fill="#f1ece0" text-anchor="end">Action</text><text x="266" y="202" fill="#54a8ee">SessionView</text><text x="684" y="202" fill="#54a8ee" text-anchor="end">EngineStatus, 60 a second</text><text x="450" y="318" fill="#f1ece0" text-anchor="middle">EngineCmd</text><text x="450" y="408" fill="#54a8ee" text-anchor="middle">EngineEvent</text></g>
 </svg>

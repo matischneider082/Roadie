@@ -1,20 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { isSilent } from '../../core/jam';
 import { useJam, useStudio, useView } from '../../core/react';
 import { Chooser, Fader, IconButton, Popover, Switch, useDraft, useRepeat, type Anchor } from '../controls';
-import { formatTempo, parseTempo, TapTempo } from './tapTempo';
+import { clampTempo, FASTEST, formatTempo, readTempo, SLOWEST, TapTempo } from './tapTempo';
 
 interface EditorProps {
   anchor: Anchor;
+  /** Whether the click is switched on here. In a large window it stands beside the tempo. */
+  withClick?: boolean;
   onClose: () => void;
 }
 
 /** How fast the song goes, how its bars are counted, and the click that says so. */
-export function TempoEditor({ anchor, onClose }: EditorProps) {
+export function TempoEditor({ anchor, withClick, onClose }: EditorProps) {
   const studio = useStudio();
   const jam = useJam();
   const { tempo, metronome } = useView((view) => ({ tempo: view.project.tempo, metronome: view.project.metronome }));
-  const setTempo = (bpm: number) => studio.dispatch({ type: 'setTempo', bpm: Math.min(300, Math.max(30, bpm)) });
+  const setTempo = (bpm: number) => studio.dispatch({ type: 'setTempo', bpm: clampTempo(bpm) });
   // Everything done while this is open is one step for Undo.
   useEffect(() => () => studio.dispatch({ type: 'endGesture' }), [studio]);
 
@@ -31,6 +33,13 @@ export function TempoEditor({ anchor, onClose }: EditorProps) {
       <TimeSignature />
       {!isSilent(jam) && (
         <div className="click-settings">
+          {withClick && (
+            <Switch
+              label="Click"
+              on={metronome.on}
+              onChange={(on) => studio.dispatch({ type: 'setMetronome', metronome: { ...metronome, on } })}
+            />
+          )}
           <Switch
             label="Click while recording"
             on={metronome.onWhileRecording}
@@ -54,12 +63,29 @@ export function TempoEditor({ anchor, onClose }: EditorProps) {
   );
 }
 
+const RANGE = `${SLOWEST} to ${FASTEST}`;
+
+/** Below it stands what can be typed there, and why something was not taken as it was typed. */
 function TempoField({ tempo, onChange }: { tempo: number; onChange: (bpm: number) => void }) {
+  const [hint, setHint] = useState(RANGE);
+  const hintId = useId();
   const draft = useDraft(formatTempo(tempo), (text) => {
-    const bpm = parseTempo(text);
-    if (bpm !== null) onChange(bpm);
+    const bpm = readTempo(text);
+    if (bpm === null) {
+      setHint(`Type a number from ${RANGE}.`);
+      return false;
+    }
+    onChange(bpm);
+    setHint(bpm === clampTempo(bpm) ? RANGE : `${formatTempo(bpm)} is too ${bpm < SLOWEST ? 'slow' : 'fast'}. The tempo goes from ${RANGE}.`);
   });
-  return <input {...draft} className="text-field tempo-field" aria-label="Beats per minute" inputMode="decimal" />;
+  return (
+    <span className="tempo-typed">
+      <input {...draft} className="text-field tempo-field" aria-label="Beats per minute" aria-describedby={hintId} inputMode="decimal" />
+      <span id={hintId} className="tempo-hint" role="status">
+        {hint}
+      </span>
+    </span>
+  );
 }
 
 function TapPad({ onTempo }: { onTempo: (bpm: number) => void }) {

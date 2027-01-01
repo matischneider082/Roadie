@@ -1,5 +1,5 @@
 import type { Archetype } from './guitars';
-import { curve, inset, MAT, meshBuilder, oval, relax, ribbon, smooth, type GuitarMesh, type Part, type Point, type Section, type StringPath } from './mesh';
+import { curve, inset, MAT, meshBuilder, oval, relax, ribbon, smooth, type GuitarMesh, type Part, type Point, type Section, type StringPath, type Vector } from './mesh';
 import { orchestraMesh, ORCHESTRA, type OrchestraModel } from './orchestra';
 
 export { MAT, type GuitarMesh, type Part, type Point, type StringPath };
@@ -287,7 +287,13 @@ const stageModels = [
   'cabCombo',
   'cab2x12',
   'cabStack',
+  'cab8x10',
+  'tapeMachine',
   'studioMic',
+  'dynamicMic',
+  'ribbonMic',
+  'micPair',
+  'roomMic',
   'mutedTrumpet',
   'drumMachine',
   'signalDirect',
@@ -1223,13 +1229,14 @@ function stageMesh(model: ShowcaseModel): GuitarMesh {
     });
   }
 
-  // Frame a single speaker cone, a pair, or a 4x12 baffle inside the same bound cabinet shell.
+  // Frame a single speaker cone, a pair, or two columns of them inside the same bound cabinet shell.
   function cabinet(): void {
     const head = model === 'ampHead',
       combo = model === 'cabCombo',
       pair = model === 'cab2x12',
+      tall = model === 'cab8x10',
       w = head ? 5.48 : combo ? 3.2 : pair ? 4.95 : 4.71,
-      h = head ? 2.14 : combo ? 3.15 : pair ? 3.05 : 4.63;
+      h = head ? 2.14 : combo ? 3.15 : pair ? 3.05 : tall ? 8.75 : 4.63;
     plate(0, 0, w, h, 0.5, MAT.lacquer, head ? 1.73 : combo ? 1.65 : pair ? 1.85 : 2.38);
     plate(0, 0, w - 0.21, h - 0.21, 0.525, MAT.binding, 0.045);
     plate(0, 0, w - 0.27, h - 0.27, 0.55, MAT.recess, 0.055);
@@ -1263,12 +1270,10 @@ function stageMesh(model: ShowcaseModel): GuitarMesh {
               [-1.08, 0],
               [1.08, 0],
             ]
-          : [
-              [-1.053, -1.03],
-              [1.053, -1.03],
-              [-1.053, 1.03],
-              [1.053, 1.03],
-            ];
+          : (tall ? [-3.09, -1.03, 1.03, 3.09] : [-1.03, 1.03]).flatMap((y): [number, number][] => [
+              [-1.053, y],
+              [1.053, y],
+            ]);
       for (const [x, y] of speakers) {
         // Roll the surround forward, then taper the paper cone back toward a domed center.
         disk(x, y, 1, 0.586, MAT.board, 0.042);
@@ -1317,18 +1322,44 @@ function stageMesh(model: ShowcaseModel): GuitarMesh {
     }
   }
 
+  // Two reels, the heads between them, and the tape on its way past the rollers.
+  function tapeMachine(): void {
+    plate(0, 0, 5, 4.5, 0.3, MAT.lacquer, 1.3);
+    plate(0, 0, 4.76, 4.26, 0.34, MAT.guard, 0.05);
+    for (const x of [-1.17, 1.17]) {
+      disk(x, 0.92, 1, 0.5, MAT.dark, 0.14);
+      for (const z of [0.38, 0.54]) disk(x, 0.92, 1.07, z, MAT.metal, 0.03);
+      // The tape shows through three windows.
+      for (const turn of [0.35, 2.44, 4.54]) disk(x + 0.62 * Math.cos(turn), 0.92 + 0.62 * Math.sin(turn), 0.29, 0.548, MAT.dark, 0.01);
+      disk(x, 0.92, 0.2, 0.66, MAT.dark, 0.12);
+      disk(x, 0.92, 0.09, 0.7, MAT.metal, 0.05);
+    }
+    const path: Point[] = [[-2.1, 0.55], [-1.98, -0.42], [-0.8, -0.62], [0.8, -0.62], [1.98, -0.42], [2.1, 0.55]];
+    path.slice(1).forEach((to, i) => rod(path[i]!, to, 0.05, 0.47, MAT.neck));
+    for (const [x, y] of path.slice(1, -1)) disk(x, y + 0.13, 0.13, 0.6, MAT.metal, 0.26);
+    plate(0, -0.44, 1.22, 0.62, 0.66, MAT.metal, 0.32);
+    plate(0, -0.62, 0.98, 0.06, 0.675, MAT.dark, 0.02);
+    for (const x of [-0.62, 0.62]) {
+      plate(x, -1.5, 1, 0.66, 0.4, MAT.dark, 0.06);
+      plate(x, -1.46, 0.86, 0.5, 0.415, MAT.pearl, 0.02);
+      rod([x + 0.02, -1.67], [x - 0.22, -1.31], 0.025, 0.425, MAT.dark);
+    }
+    for (const x of [-1.95, -1.5, 1.5, 1.95]) knob(x, -1.5, 0.34, 0.15);
+    for (const x of [-1.9, 1.9]) plate(x, -2.31, 0.5, 0.14, 0.1, MAT.dark, 0.9);
+  }
+
+  // The weighted foot of a table stand, up to the end of its neck.
+  function foot(x: number, y: number, z = 0): void {
+    tube([[x, y - 0.7, z, 0.85], [x, y - 0.57, z, 0.85], [x, y - 0.51, z, 0.22], [x, y, z, 0.18]], MAT.dark, 28);
+  }
+
   // Build a cylindrical studio microphone with swivel yoke, body rings, and protective grille capsule.
-  function microphone(): void {
-    tube(
-      [
-        [0, -2.15, 0, 0.85],
-        [0, -2.02, 0, 0.85],
-        [0, -1.96, 0, 0.22],
-        [0, -1.45, 0, 0.18],
-      ],
-      MAT.dark,
-      28,
-    );
+  function condenserMic(tall: boolean): void {
+    if (tall) {
+      shaft([0, -4.1, 0], [0, -1.45, 0], 0.07);
+      shaft([0, -5.1, 0], [0, -3.3, 0], 0.11, MAT.dark);
+      for (const turn of [0.5, 2.6, 4.7]) shaft([0, -4.1, 0], [1.75 * Math.cos(turn), -5.2, 1.75 * Math.sin(turn)], 0.07, MAT.dark);
+    } else foot(0, -1.45);
     // U-shaped yoke cradling the capsule barrel.
     for (const side of [-1, 1]) {
       shaft([0, -1.45, 0], [side * 0.72, -1.18, 0], 0.075, MAT.metal);
@@ -1370,6 +1401,51 @@ function stageMesh(model: ShowcaseModel): GuitarMesh {
     }
     shaft([0, -0.35, 0.46], [0, -0.1, 0.48], 0.055, MAT.brass);
     disk(0, -0.62, 0.11, 0.47, MAT.dial, 0.04);
+  }
+
+  // A slim handle that leans in its clip and ends in a slotted grille.
+  function dynamicMic(): void {
+    const u = -0.75,
+      v = Math.sqrt(1 - u * u);
+    const at = (s: number, r: number): Section => [s * u, s * v, 0, r];
+    const turned = (mat: number, ...path: [s: number, r: number][]) => tube(path.map(([s, r]) => at(s, r)), mat, 40);
+    turned(MAT.metal, [-1.75, 0.2], [-1.7, 0.27], [-1.5, 0.28]);
+    turned(MAT.lacquer, [-1.52, 0.29], [-1.46, 0.31], [1, 0.38], [1.14, 0.46], [1.72, 0.47]);
+    turned(MAT.metal, [1.7, 0.485], [1.8, 0.485]);
+    turned(MAT.recess, [1.78, 0.39], [2.34, 0.39]);
+    for (let i = 0; i < 20; i++) {
+      const across = 0.43 * Math.cos((i * Math.PI) / 10),
+        deep = 0.43 * Math.sin((i * Math.PI) / 10);
+      const slot = (s: number): Vector => [s * u + across * v, s * v - across * u, deep];
+      shaft(slot(1.78), slot(2.34), 0.032, MAT.dark);
+    }
+    turned(MAT.dark, [2.3, 0.45], [2.34, 0.47], [2.42, 0.47], [2.48, 0.42]);
+    turned(MAT.metal, [2.46, 0.36], [2.52, 0.34], [2.56, 0.24], [2.57, 0.08]);
+    turned(MAT.dark, [-0.42, 0.4], [-0.38, 0.44], [0.38, 0.46], [0.42, 0.42]);
+    shaft([0, 0, 0], [0, -0.74, 0], 0.15, MAT.dark);
+    shaft([0, -0.62, -0.28], [0, -0.62, 0.3], 0.13);
+    shaft([0, -2, 0], [0, -0.6, 0], 0.085);
+    foot(0, -1.9);
+  }
+
+  // An open cage around the strip of foil that gives it its name.
+  function ribbonMic(x: number, z: number): void {
+    const turned = (mat: number, ...path: [y: number, r: number][]) => tube(path.map(([y, r]): Section => [x, y, z, r]), mat, 40);
+    turned(MAT.metal, [-1.3, 0.18], [-1.25, 0.24], [-1, 0.25]);
+    turned(MAT.lacquer, [-1.02, 0.36], [-0.94, 0.46], [0.82, 0.46], [0.88, 0.44]);
+    turned(MAT.metal, [0.86, 0.47], [0.94, 0.47]);
+    turned(MAT.recess, [0.92, 0.2], [2.62, 0.2]);
+    for (const side of [-1, 1]) {
+      shaft([x + side * 0.38, 0.92, z], [x + side * 0.38, 2.62, z], 0.075, MAT.lacquer);
+      // The foil is folded all the way up.
+      for (let i = 0; i < 17; i++) plate(x, 0.98 + i * 0.097, 0.19, 0.085, z + side * (0.225 + (i % 2) * 0.02), MAT.pearl, 0.02);
+    }
+    for (let i = 0; i < 8; i++) {
+      tube(Array.from({ length: 41 }, (_, k): Section => [x + 0.45 * Math.cos((k * Math.PI) / 20), 1.08 + i * 0.2, z + 0.45 * Math.sin((k * Math.PI) / 20), 0.022]), MAT.metal, 8);
+    }
+    turned(MAT.lacquer, [2.6, 0.45], [2.64, 0.47], [2.92, 0.47], [3, 0.43], [3.02, 0.2]);
+    shaft([x, -2, z], [x, -1.2, z], 0.085);
+    foot(x, -1.9, z);
   }
 
   // Build a minimalist anodized DI / direct-bypass box with XLR sockets and active status LED.
@@ -1433,10 +1509,25 @@ function stageMesh(model: ShowcaseModel): GuitarMesh {
     case 'cabCombo':
     case 'cab2x12':
     case 'cabStack':
+    case 'cab8x10':
       cabinet();
       break;
+    case 'tapeMachine':
+      tapeMachine();
+      break;
     case 'studioMic':
-      microphone();
+    case 'roomMic':
+      condenserMic(model === 'roomMic');
+      break;
+    case 'dynamicMic':
+      dynamicMic();
+      break;
+    case 'ribbonMic':
+      ribbonMic(0, 0);
+      break;
+    case 'micPair':
+      dynamicMic();
+      ribbonMic(1.65, -0.9);
       break;
     case 'signalDirect':
       directBox();

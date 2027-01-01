@@ -5,14 +5,10 @@ Play in a browser, download the desktop app or build the latest code from source
 ## In the browser
 
 1. Open [the browser player](https://getroadie.studio/) in **Chrome** or **Edge** (or any modern mobile browser to play by touch or use controller mode).
-2. **Tap to start.** Browsers keep audio muted until your first tap.
+2. **Tap to start**, or press Enter. Browsers keep audio muted until then.
 3. Choose **Allow** when the browser asks to use MIDI devices, so it can receive notes from your MIDI keyboard or MIDI guitar.
 
-Songs stay in the browser profile and at the address where you saved them. If you used an earlier address, reopen it from your bookmarks or history in the same profile. Export each song and sound as a file, then import a copy in the studio and check that it plays. Keep the originals. If the studio times out, leave its site data intact. You can [get the desktop app](#the-app) for new work.
-
-The browser app adapts to laptops, tablets and phones. On a phone, every part of Roadie is one pedal: **Sounds**, **Play**, **Sliders**, **Pedalboard**, **Arrange**, **Mix** and **Tuner**. Swipe left or right for the next one, or tap its name. **Capture**, Play and Record stay below them. The three dots at the top right open **Controls**, with tempo, recording start, volume, MIDI settings, **Showroom**, the stage **Controller** and song files.
-
-Once the browser has cached the app, you can play offline while it keeps that data. Recorded instruments download on first use. If a recording is unavailable, Roadie plays a modelled sound. Live sessions and online services need a connection.
+The browser app adapts to laptops, tablets and phones. Once the browser has cached the app, you can play offline while it keeps that data. Recorded instruments download on first use. If a recording is unavailable, Roadie plays a modelled sound. Live sessions and online services need a connection. If Roadie or a part of it could not be loaded, check your connection and tap **Try again**. Your songs are safe.
 
 When you switch songs, the current browser build waits for unsaved changes, including a song you just made in **Create**. If a save fails, keep the tab open and [export a file copy](arrange-and-mix.md#save-and-share) before trying again. If you start recording or edit the song while it saves, finish your take or edit and choose the other song again.
 
@@ -20,11 +16,21 @@ Close older tabs before you edit. In the current source, if another tab has chan
 
 If a song will not open, keep its site data. Use a version of Roadie that can read the song before editing it. Older players can save over an unreadable song when you change sounds. If you have a backup, keep the original and open a copy.
 
-Songs and saved `.rhprofile.json` profiles live in this browser on this device. Clearing site data deletes them, so [export a file copy](arrange-and-mix.md#save-and-share) of anything you want to keep.
+Songs and saved `.rhprofile.json` profiles live in this browser on this device. Clearing site data deletes them, so [export a file copy](arrange-and-mix.md#save-and-share) of anything you want to keep. If your browser keeps nothing for Roadie, as in some private windows, Roadie says so. You can play, but save your song as a file before you close the page.
+
+### Songs from an earlier address
+
+Songs stay in the browser profile and at the address where you saved them. If you used an earlier address, reopen it from your bookmarks or history in the same profile. Export each song and sound as a file, then import a copy in the studio at [getroadie.studio](https://getroadie.studio/) and check that it plays. Keep the originals. If the studio times out, leave its site data intact. You can [get the desktop app](#the-app) for new work.
+
+### On a phone
+
+In the browser app on a phone, every part of Roadie is one pedal: **Create**, **Sounds**, **Play**, **Sliders**, **Pedalboard**, **Arrange**, **Mix** and **Tuner**. Swipe left or right for the next one, or tap its name. On the neck and on a row that goes on beyond the edge, your finger plays or moves the row instead. **Capture**, Play and Record stay below the pedals. The line at the top has the name of your song, the tempo, Undo and **Menu**. In **Menu** are **Songs and files**, **Roadie**, **Guitar and MIDI**, **Session**, the **Stage controller** with its large footswitches, **Showroom**, **Help**, how recording starts and the volume. The phone's own way back closes what is open, one thing at a time, before it leaves Roadie.
+
+A phone can also be the [controller of the desktop app](record-and-loop.md#companion-controller-mode): switch on **Controller** in the **Session** panel there. Browsers on an iPhone or iPad have no MIDI, so there you play on the screen.
 
 ## The app
 
-Download the archive for your operating system from the [latest release](https://github.com/matischneider082/Roadie/releases/latest).
+To install the desktop app, download the archive for your operating system from the [latest release](https://github.com/matischneider082/Roadie/releases/latest).
 
 | System | File |
 |---|---|

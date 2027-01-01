@@ -2,8 +2,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SessionCore } from '../src/core/session';
+import { Core } from '../src/core/wasm';
+import { renderAudition } from '../src/ui/showroom/audition';
 import { buildGuitar, MAT } from '../src/ui/showroom/geometry';
-import { GUITARS, guitarPatch, previewStrum } from '../src/ui/showroom/guitars';
+import { GUITARS, guitarPatch } from '../src/ui/showroom/guitars';
 import { CAMERAS, cameraPose } from '../src/ui/showroom/renderer';
 import { coreModule } from './support/core';
 
@@ -126,7 +128,8 @@ describe('studio guitar collection', () => {
     const before = session.projectJson();
     for (const guitar of GUITARS) {
       // Render real PCM to catch silent or non-finite voices.
-      const samples = previewStrum(coreModule, stock, guitar, 24000);
+      const [left, right] = renderAudition(new Core(coreModule), guitarPatch(stock, guitar, true), 24000, 120);
+      const samples = left.map((n, i) => (n + right[i]!) / 2);
       expect(samples.every(Number.isFinite), guitar.id).toBe(true);
       expect(
         samples.some((n) => Math.abs(n) > 0.001),

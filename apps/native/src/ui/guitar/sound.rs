@@ -1,7 +1,11 @@
 //! The sound device.
 
+use super::live;
 use crate::{
-    host::system::SOUND_SETTINGS,
+    host::{
+        audio::{open_settings, HAS_SETTINGS},
+        system::SOUND_SETTINGS,
+    },
     studio::{AudioState, Studio},
     theme::{self, size},
     ui::{
@@ -9,18 +13,19 @@ use crate::{
         widgets::{form, line, switch_if, Button},
     },
 };
-use eframe::egui::{vec2, Align2, Rect, Ui};
+use eframe::egui::{Align2, Ui};
 
 pub fn show(ui: &mut Ui, studio: &mut Studio, pretend: &Pretend) {
     match pretend.audio(studio) {
         AudioState::Starting => form::note(ui, "Starting the sound."),
         AudioState::Failed { message } => {
             form::note(ui, &format!("No sound. {message}"));
-            let row = form::row(ui, 56.0);
-            let rect = Rect::from_min_size(row.min, vec2(150.0, row.height()));
-            if Button::new("Try again").answer().at(ui, rect).clicked() {
+            ui.add_space(12.0);
+            if Button::new("Try again").answer().show(ui).clicked() {
                 studio.retry_audio();
             }
+            ui.add_space(8.0);
+            settings(ui);
         }
         AudioState::Running {
             device,
@@ -28,6 +33,10 @@ pub fn show(ui: &mut Ui, studio: &mut Studio, pretend: &Pretend) {
             underruns,
         } => {
             fact(ui, "Playing through", &device);
+            // A sound made of real strings has nothing to play by itself.
+            if !live::is_armed(studio) && Button::new("Play a note").under(ui).clicked() {
+                studio.play_demo();
+            }
             fact(
                 ui,
                 "Delay from note to sound",
@@ -38,6 +47,15 @@ pub fn show(ui: &mut Ui, studio: &mut Studio, pretend: &Pretend) {
                 n => n.to_string(),
             };
             fact(ui, "Dropouts since the start", &gaps);
+            if underruns > 0 {
+                let about = match studio.fast_response() {
+                    true => {
+                        "Switch Fast response off. The computer then has more time for each sound."
+                    }
+                    false => "Close other programs, or choose lighter sounds on the other tracks.",
+                };
+                form::note(ui, about);
+            }
             ui.add_space(8.0);
             fast_response(ui, studio);
             ui.add_space(8.0);
@@ -45,7 +63,15 @@ pub fn show(ui: &mut Ui, studio: &mut Studio, pretend: &Pretend) {
                 ui,
                 &format!("To use another device, choose it in {SOUND_SETTINGS}. Roadie follows."),
             );
+            settings(ui);
         }
+    }
+}
+
+/// Where a system has an address for that page. If it does not open, the sentence above says where it is.
+fn settings(ui: &mut Ui) {
+    if HAS_SETTINGS && Button::new("Open the sound settings").under(ui).clicked() {
+        let _ = open_settings();
     }
 }
 

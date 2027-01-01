@@ -17,8 +17,8 @@ export function openBrowser(hash: string, { midi, silent = false }: { midi?: Fak
   const page: FakeDocument = fakeBrowser(midi).document;
   const location = { href: 'https://band.example/', origin: 'https://band.example', hostname: 'band.example', pathname: '/', search: '', hash };
   const history = { state: null, replaceState: vi.fn((_state: unknown, _title: string, url: string) => {
-    location.hash = '';
-    location.href = `https://band.example${url}`;
+    const { href, hash } = new URL(url, location.origin);
+    Object.assign(location, { href, hash });
   }) };
   vi.stubGlobal('location', location);
   vi.stubGlobal('history', history);
@@ -164,6 +164,10 @@ export class PretendHost {
       settings: { rights: 'play', everyoneTransport: false, timing: 'auto' }, seq: this.seq,
       project: this.project, view: { canUndo, canRedo, undoLabel, recording }, transport: this.transport,
     });
+  }
+
+  tellPlayers(): void {
+    this.say({ type: 'players', players: [this.host, this.me], settings: { rights: 'play', everyoneTransport: false, timing: 'auto' } });
   }
 
   /** The host's session does something, and everybody hears about it. */

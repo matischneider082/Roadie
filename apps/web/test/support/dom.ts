@@ -344,6 +344,20 @@ function dispatchPath(topDown: ShimTarget[], event: ShimEvent, target: unknown =
   return !event.defaultPrevented;
 }
 
+/**
+ * The history of the browser, whose way back closes a menu. It is counted a moment after the menu is gone, when a test
+ * may be over already, so it is there for good.
+ */
+Object.assign(globalThis, {
+  history: {
+    state: null as unknown,
+    pushState(state: unknown) { this.state = state; },
+    replaceState(state: unknown) { this.state = state; },
+    go(): void {},
+  },
+  addEventListener: (): void => {},
+});
+
 /** Install minimal global DOM shims and return a cleanup function. */
 export function installDomShim() {
   const win = new ShimWindow();

@@ -11,10 +11,11 @@ import { useSelection, type ViewName } from '../selection';
 import { askPanel } from '../store';
 import { closeMobileOverlays, phonePart, type PhonePart } from './state';
 
-export type Pane = PhonePart | 'board' | 'arrange' | 'mix' | 'tuner';
+export type Pane = PhonePart | 'create' | 'board' | 'arrange' | 'mix' | 'tuner';
 
-/** In the order in which a song comes about: find a sound, play, shape it, arrange and mix. */
+/** In the order in which a song comes about: have one written or find a sound, play, shape it, arrange and mix. */
 const PANES: readonly { value: Pane; label: string }[] = [
+  { value: 'create', label: 'Create' },
   { value: 'sounds', label: 'Sounds' },
   { value: 'play', label: 'Play' },
   { value: 'sliders', label: 'Sliders' },
@@ -24,12 +25,13 @@ const PANES: readonly { value: Pane; label: string }[] = [
   { value: 'tuner', label: 'Tuner' },
 ];
 
-export const panesFor = (jam: Jam | null) => (isWithoutInputs(jam) ? PANES.filter(({ value }) => value !== 'tuner') : PANES);
+/** Nobody writes in somebody else's song. */
+export const panesFor = (jam: Jam | null) =>
+  jam ? PANES.filter(({ value }) => value !== 'create' && !(value === 'tuner' && isWithoutInputs(jam))) : PANES;
 
-/** Which pedal is in front, from what the rest of the interface says. Create is none: it is opened from the Controls sheet. */
-export function paneOf(tuning: boolean, view: ViewName, shows: 'sounds' | 'board', part: PhonePart): Pane | null {
+/** Which pedal is in front, from what the rest of the interface says. */
+export function paneOf(tuning: boolean, view: ViewName, shows: 'sounds' | 'board', part: PhonePart): Pane {
   if (tuning) return 'tuner';
-  if (view === 'create') return null;
   if (view !== 'play') return view;
   return shows === 'board' ? 'board' : part;
 }
@@ -53,7 +55,7 @@ export function showPane(studio: Studio, pane: Pane): void {
     if (!studio.view.tuner) toggleTuner(studio);
     return;
   }
-  if (pane === 'arrange' || pane === 'mix') return showView(studio, pane);
+  if (pane === 'create' || pane === 'arrange' || pane === 'mix') return showView(studio, pane);
   playShows.set(pane === 'board' ? 'board' : 'sounds');
   if (pane !== 'board') phonePart.set(pane);
   showView(studio, 'play');

@@ -10,7 +10,7 @@ use super::Studio;
 use crate::host::{
     agent::{
         wire::{Answer, Request},
-        AgentHost, Handler, News,
+        AgentHost, Handler, News, PAGE,
     },
     midi::GuitarLink,
     wake::Waker,
@@ -75,11 +75,25 @@ pub struct Visitor {
     number: u64,
 }
 
-/// The latest thing an AI app has done, e.g. "Claude changed the sound: Smoky Cellar".
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Something an AI app has changed, e.g. "Claude changed the sound: Smoky Cellar".
+#[derive(Clone, Debug)]
 pub struct Deed {
     pub text: String,
     pub at: Instant,
+    change: Change,
+}
+
+/// What the way back from a [`Deed`] needs.
+#[derive(Clone, Debug)]
+enum Change {
+    Song(Step),
+    /// One of the player's own sounds, before and after; `None` while there was no such sound. They are no part of the
+    /// song, so Undo does not reach them.
+    Sound {
+        id: String,
+        before: Option<Box<Patch>>,
+        after: Option<Box<Patch>>,
+    },
 }
 
 /// State of the link to AI apps.
@@ -90,15 +104,17 @@ pub struct Agents {
     desk: Desk,
     state: LinkState,
     visitors: Vec<Visitor>,
-    last: Option<Deed>,
+    /// Names of those the player has sent away.
+    sent_away: Vec<String>,
     turned_away: Option<(String, Instant)>,
-    /// Undo steps made by AI apps.
-    steps: Vec<Step>,
+    /// What AI apps have changed, the latest last.
+    deeds: Vec<Deed>,
     /// The notes AI apps know, the latest last.
     known: Vec<Known>,
 }
 
-/// A change by an AI app: whose it was, and the song's revision before and after.
+/// A step of the song: whose it was, and the song's revision before and after.
+#[derive(Clone, Debug)]
 struct Step {
     client: String,
     before: u32,
@@ -129,13 +145,17 @@ impl Agents {
         let (out, visits) = mpsc::channel();
         Self {
             host: None,
-            desk: Desk { out, waker },
+            desk: Desk {
+                out,
+                waker,
+                client: String::new(),
+            },
             visits,
             state: LinkState::Off,
             visitors: Vec::new(),
-            last: None,
+            sent_away: Vec::new(),
             turned_away: None,
-            steps: Vec::new(),
+            deeds: Vec::new(),
             known: Vec::new(),
         }
     }
@@ -149,8 +169,42 @@ impl Agents {
         &self.visitors
     }
 
-    pub fn last_deed(&self) -> Option<&Deed> {
-        self.last.as_ref()
+    /// Each AI app that is connected, and for how long, or `None` when the player has sent it away. Those stay in the
+    /// list when they hang up, so that there is a way back.
+    pub fn here(&self) -> Vec<(&str, Option<Duration>)> {
+        let mut all: Vec<(&str, Option<Duration>)> = vec![];
+        for visitor in &self.visitors {
+            let name = visitor.name.as_str();
+            if all.iter().all(|(n, _)| *n != name) {
+                let time = visitor.since.elapsed();
+                all.push((name, (!self.is_sent_away(name)).then_some(time)));
+            }
+        }
+        for name in &self.sent_away {
+            if all.iter().all(|(n, _)| n != name) {
+                all.push((name, None));
+            }
+        }
+        all
+    }
+
+    fn is_sent_away(&self, name: &str) -> bool {
+        self.sent_away.iter().any(|n| n == name)
+    }
+
+    /// What AI apps have changed since Roadie was opened, the latest last. What they have undone themselves is no
+    /// longer among it.
+    pub fn deeds(&self) -> &[Deed] {
+        &self.deeds
+    }
+
+    /// The song's latest step that an AI app made, and its place among the deeds.
+    fn latest_step(&mut self) -> Option<(usize, &mut Step)> {
+        let mut all = self.deeds.iter_mut().enumerate().rev();
+        all.find_map(|(i, deed)| match &mut deed.change {
+            Change::Song(step) => Some((i, step)),
+            Change::Sound { .. } => None,
+        })
     }
 
     /// The AI app that has just tried to connect while the link is off, so the switch can say who is waiting.
@@ -204,9 +258,88 @@ impl Studio {
         }
     }
 
-    /// How to connect each AI app. Looks at the disk, so call it once when showing the page.
+    /// The AI app of this name can do nothing here until it is let in again, or until Roadie is opened the next time.
+    pub fn send_away(&mut self, name: &str) {
+        if !self.agents.is_sent_away(name) {
+            self.agents.sent_away.push(name.to_owned());
+        }
+        self.ctx.request_repaint();
+    }
+
+    pub fn let_in_again(&mut self, name: &str) {
+        self.agents.sent_away.retain(|n| n != name);
+        self.ctx.request_repaint();
+    }
+
+    /// Whether [`Studio::take_back`] takes this back and nothing else with it.
+    pub fn can_take_back(&self, deed: &Deed) -> bool {
+        let view = self.session.view();
+        // During a take, Undo would go for that.
+        !self.is_recording()
+            && match &deed.change {
+                Change::Song(step) => step.after == view.revision,
+                Change::Sound { id, after, .. } => {
+                    view.my_sounds.iter().find(|p| p.id == *id) == after.as_deref()
+                }
+            }
+    }
+
+    /// Take back what an AI app has changed, if that is still possible: its place in [`Agents::deeds`].
+    pub fn take_back(&mut self, place: usize) {
+        let deed = self.agents.deeds.get(place);
+        let Some(deed) = deed.filter(|d| self.can_take_back(d)).cloned() else {
+            return;
+        };
+        let notices = self.notices.len();
+        match deed.change {
+            Change::Song(_) => self.undo_step(place),
+            Change::Sound { id, before, after } => {
+                self.restore_sound(&id, before.as_deref(), after.as_deref());
+                let mut mine = self.session.view().my_sounds.iter();
+                if mine.any(|p| p.id == id) != before.is_some() {
+                    // There was no room for it, as a notice says by now.
+                    return;
+                }
+                self.agents.deeds.remove(place);
+            }
+        }
+        self.notices.truncate(notices);
+        self.notify(format!("Taken back: {}.", deed.text));
+    }
+
+    fn restore_sound(&mut self, id: &str, before: Option<&Patch>, after: Option<&Patch>) {
+        if let (Some(before), Some(after)) = (before, after) {
+            let name = after.name.clone();
+            if (Patch {
+                name,
+                ..before.clone()
+            }) == *after
+            {
+                let (id, name) = (id.to_owned(), before.name.clone());
+                return self.dispatch(Action::RenameSound { id, name });
+            }
+        }
+        if after.is_some() {
+            self.dispatch(Action::DeleteSound { id: id.to_owned() });
+        }
+        if let Some(before) = before {
+            // Not saved but imported, which leaves its knobs as they were, whatever a track makes of it by now.
+            let json = json!({ "sounds": [before] }).to_string();
+            self.dispatch(Action::ImportSounds { json });
+        }
+    }
+
+    /// How to connect each AI app, the easiest first. Looks at the disk, so call it once when showing the page.
     pub fn agent_set_ups(&self) -> Vec<SetUp> {
-        set_ups(&self.link_program())
+        #[cfg_attr(not(test), allow(unused_mut))]
+        let mut all = set_ups(&self.link_program());
+        #[cfg(test)]
+        for set_up in &mut all {
+            // No test may ever write into the settings of a real AI app.
+            let own = self.disk.places.link.join(set_up.app).join("settings.json");
+            set_up.file = set_up.file.take().map(|_| own);
+        }
+        easiest_first(all, Path::is_dir)
     }
 
     /// The program AI apps have to start.
@@ -261,11 +394,7 @@ impl Studio {
     // ------------------------------------------------------------ what an AI app may do
 
     /// Tell the player what an AI app has done.
-    fn announce(&mut self, deed: String) {
-        self.agents.last = Some(Deed {
-            text: deed.clone(),
-            at: Instant::now(),
-        });
+    fn announce(&mut self, deed: &str) {
         self.notify(format!("{deed}."));
     }
 
@@ -293,18 +422,27 @@ impl Studio {
             let why = said.into_iter().next();
             return Err(why.unwrap_or_else(|| "That changed nothing.".into()));
         }
-        let steps = &mut self.agents.steps;
-        if is_step && after != revision {
-            steps.push(Step {
+        let change = if is_step && after != revision {
+            Some(Change::Song(Step {
                 client: client.to_owned(),
                 before: revision,
                 after,
-            });
-        } else if let Some(step) = steps.last_mut().filter(|s| s.after == revision) {
-            step.after = after;
+            }))
+        } else {
+            let change = changed_sound(&mine, &view.my_sounds);
+            if let Some((_, step)) = self.agents.latest_step() {
+                if step.after == revision {
+                    step.after = after;
+                }
+            }
+            change
+        };
+        let text = deed(self);
+        self.announce(&text);
+        if let Some(change) = change {
+            let at = Instant::now();
+            self.agents.deeds.push(Deed { text, at, change });
         }
-        let deed = deed(self);
-        self.announce(deed);
         Ok(())
     }
 
@@ -314,26 +452,34 @@ impl Studio {
             return Err(BUSY_RECORDING.into());
         }
         let now = self.session.view().revision;
-        let latest = self.agents.steps.last().filter(|step| step.after == now);
-        if let Some(step) = latest.filter(|step| step.client != client) {
+        let latest = self.agents.latest_step();
+        let Some((place, step)) = latest.filter(|(_, step)| step.after == now) else {
+            return Err("The player has changed something since, so undo would take that away. To go back to \
+                an earlier sound, set it again."
+                .into());
+        };
+        if step.client != client {
             return Err(format!(
                 "The latest change is not yours. {} made it, and undo would take that away.",
                 step.client
             ));
         }
-        let Some(Step { before, .. }) = self.agents.steps.pop_if(|step| step.after == now) else {
-            return Err("The player has changed something since, so undo would take that away. To go back to \
-                an earlier sound, set it again."
-                .into());
-        };
+        self.undo_step(place);
+        self.announce(&format!("{client} undid its last change"));
+        Ok(())
+    }
+
+    /// Undo the song's latest step, which an AI app made.
+    fn undo_step(&mut self, place: usize) {
+        let deed = self.agents.deeds.remove(place);
         self.dispatch(Action::Undo);
         // The song is as it was before, but its revision counts on.
         let now = self.session.view().revision;
-        if let Some(step) = self.agents.steps.last_mut().filter(|s| s.after == before) {
-            step.after = now;
+        if let (Change::Song(undone), Some((_, step))) = (deed.change, self.agents.latest_step()) {
+            if step.after == undone.before {
+                step.after = now;
+            }
         }
-        self.announce(format!("{client} undid its last change"));
-        Ok(())
     }
 
     /// An AI app reads the notes of a track and may change them by their ids from now on.
@@ -400,6 +546,21 @@ impl Studio {
     }
 }
 
+/// The one own sound that is not as it was.
+fn changed_sound(was: &[Patch], now: &[Patch]) -> Option<Change> {
+    let find = |all: &'_ [Patch], id: &str| all.iter().position(|p| p.id == id);
+    let mut ids = was.iter().chain(now).map(|p| &p.id);
+    ids.find_map(|id| {
+        let before = find(was, id).map(|i| &was[i]);
+        let after = find(now, id).map(|i| &now[i]);
+        (before != after).then(|| Change::Sound {
+            id: id.clone(),
+            before: before.cloned().map(Box::new),
+            after: after.cloned().map(Box::new),
+        })
+    })
+}
+
 /// "renamed Keys to First take and muted it".
 fn what_changed(name: &str, was: Mix, now: &Track) -> String {
     let mut all = vec![];
@@ -435,13 +596,16 @@ fn what_changed(name: &str, was: Mix, now: &Track) -> String {
 struct Desk {
     out: mpsc::Sender<Visit>,
     waker: Waker,
+    /// For which AI app.
+    client: String,
 }
 
 /// The text of an answer, or of an error the model can act on.
 type Told = Result<String, String>;
 
 impl Desk {
-    /// Do something in the studio during its next frame and wait for the result.
+    /// Do something in the studio during its next frame and wait for the result. An AI app that was sent away gets no
+    /// further than this.
     fn visit<T: Send + 'static>(
         &self,
         what: impl FnOnce(&mut Studio) -> T + Send + 'static,
@@ -449,29 +613,45 @@ impl Desk {
         let (tell, told) = mpsc::sync_channel(1);
         let given_up = Arc::new(AtomicBool::new(false));
         let too_late = given_up.clone();
+        let client = self.client.clone();
         let visit: Visit = Box::new(move |studio| {
             if !too_late.load(Ordering::Acquire) {
-                let _ = tell.send(what(studio));
+                let _ = tell.send(match studio.agents.is_sent_away(&client) {
+                    true => Err(format!(
+                        "The player has sent you away. You can do nothing here until they let you in again, in Roadie \
+                         under {PAGE}."
+                    )),
+                    false => Ok(what(studio)),
+                });
             }
         });
         let closing = || "Roadie is closing.".to_string();
         self.out.send(visit).map_err(|_| closing())?;
         self.waker.wake();
-        told.recv_timeout(PATIENCE).map_err(|e| match e {
-            mpsc::RecvTimeoutError::Disconnected => closing(),
-            mpsc::RecvTimeoutError::Timeout => {
-                given_up.store(true, Ordering::Release);
-                "Roadie is busy and did not answer. Nothing was changed. Try again in a moment."
-                    .into()
-            }
+        told.recv_timeout(PATIENCE).unwrap_or_else(|e| {
+            Err(match e {
+                mpsc::RecvTimeoutError::Disconnected => closing(),
+                mpsc::RecvTimeoutError::Timeout => {
+                    given_up.store(true, Ordering::Release);
+                    "Roadie is busy and did not answer. Nothing was changed. Try again in a moment."
+                        .into()
+                }
+            })
         })
     }
 
     fn carry_out(&self, client: &str, request: Request) -> Answer {
-        let call = match tools::parse(&request.tool, &request.args) {
-            Ok(call) => call,
-            Err(problem) => return Answer::problem(problem),
+        let desk = Self {
+            client: client.to_owned(),
+            ..self.clone()
         };
+        match tools::parse(&request.tool, &request.args) {
+            Ok(call) => desk.answer(client, call),
+            Err(problem) => Answer::problem(problem),
+        }
+    }
+
+    fn answer(&self, client: &str, call: ToolCall) -> Answer {
         match call {
             ToolCall::ListenToSound {
                 track,
@@ -951,7 +1131,7 @@ impl Studio {
             self.dispatch(Action::ArmTrack { track: id });
         }
         self.play_phrase(notes);
-        self.announce(format!("{client} is playing a phrase on {name}"));
+        self.announce(&format!("{client} is playing a phrase on {name}"));
         let end = notes.iter().map(|n| n.at + n.secs).fold(0.0, f32::max);
         Ok(format!(
             "The player hears it now, for about {end:.0} seconds."
@@ -1212,15 +1392,24 @@ impl Studio {
         }
         self.dispatch(Action::PlayStop);
         let did = if start { "started" } else { "stopped" };
-        self.announce(format!("{client} {did} the song"));
+        self.announce(&format!("{client} {did} the song"));
         Ok("Done.".into())
     }
 }
 
 #[cfg(test)]
 impl Studio {
+    /// An AI app of this name has just connected.
+    pub(crate) fn somebody_came(&mut self, name: &str) {
+        self.agents.visitors.push(Visitor {
+            name: name.into(),
+            since: Instant::now(),
+            number: self.agents.visitors.len() as u64,
+        });
+    }
+
     /// Call a tool as an AI app would. The answer comes while the studio goes on.
-    pub(super) fn call_as(
+    pub(crate) fn call_as(
         &self,
         client: &str,
         tool: &str,
@@ -1376,6 +1565,17 @@ fn set_ups(program: &Path) -> Vec<SetUp> {
             "Close VS Code and open it again.",
         ),
     ]
+}
+
+/// First what a button can set up, above all the AI apps that are on this computer: their settings have a folder. A command
+/// for a terminal comes last.
+fn easiest_first(mut all: Vec<SetUp>, is_folder: impl Fn(&Path) -> bool) -> Vec<SetUp> {
+    all.sort_by_key(|set_up| match &set_up.file {
+        Some(file) if file.parent().is_some_and(&is_folder) => 0,
+        Some(_) => 1,
+        None => 2,
+    });
+    all
 }
 
 /// On Windows, the version from the Microsoft Store keeps its settings somewhere else than the one from the website.
@@ -1584,5 +1784,272 @@ mod tests {
         b.until("the link", |s| *s.agents().state() == LinkState::On);
         b.restart();
         assert!(b.studio().agents_allowed(), "remembered");
+    }
+
+    /// Call a tool as an AI app and wait for what it is told.
+    fn ask(b: &mut Bench, client: &str, tool: &str, args: Value) -> Answer {
+        let answer = b.studio().call_as(client, tool, args);
+        b.until("the answer", |_| answer.is_finished());
+        answer.join().unwrap()
+    }
+
+    #[track_caller]
+    fn done(b: &mut Bench, tool: &str, args: Value) {
+        let told = ask(b, "Claude", tool, args);
+        assert!(!told.error, "{tool}: {}", told.text);
+    }
+
+    fn tempo(b: &mut Bench) -> f32 {
+        b.studio().view().project.tempo
+    }
+
+    fn mine(b: &mut Bench) -> Vec<Patch> {
+        b.studio().view().my_sounds.clone()
+    }
+
+    /// The player keeps the sound on the first track under this name.
+    fn keep(b: &mut Bench, name: &str) -> Patch {
+        let mut patch = b.studio().view().project.tracks[0].patch.clone();
+        (patch.id, patch.name) = (String::new(), name.into());
+        b.studio().dispatch(Action::SaveSound { patch });
+        mine(b).pop().unwrap()
+    }
+
+    /// What AI apps have done, and whether the player can go back.
+    fn told(b: &mut Bench) -> Vec<(String, bool)> {
+        let studio = b.studio();
+        let deeds = studio.agents().deeds().iter();
+        deeds
+            .map(|d| (d.text.clone(), studio.can_take_back(d)))
+            .collect()
+    }
+
+    #[test]
+    fn an_app_that_was_sent_away_can_neither_read_nor_change_anything() {
+        let mut b = Bench::new("sent-away");
+        let before = tempo(&mut b);
+        b.studio().send_away("Claude");
+        for (tool, args) in [
+            ("get_studio", json!({})),
+            ("read_notes", json!({})),
+            ("listen_to_sound", json!({})),
+            ("set_tempo", json!({"bpm": 99})),
+            ("start_playback", json!({})),
+            ("undo", json!({})),
+        ] {
+            let told = ask(&mut b, "Claude", tool, args);
+            assert!(told.error, "{tool}: {}", told.text);
+            assert!(told.text.contains("sent you away"), "{}", told.text);
+        }
+        assert_eq!(tempo(&mut b), before);
+        assert_eq!(b.studio().status().state, TransportState::Stopped);
+        assert!(told(&mut b).is_empty());
+        // Nobody else is meant.
+        let other = ask(&mut b, "Codex", "set_tempo", json!({"bpm": 98}));
+        assert!(!other.error, "{}", other.text);
+        b.studio().let_in_again("Claude");
+        done(&mut b, "set_tempo", json!({"bpm": 99}));
+        assert_eq!(tempo(&mut b), 99.0);
+    }
+
+    #[test]
+    fn a_change_on_its_way_comes_too_late_once_its_app_is_sent_away() {
+        let mut b = Bench::new("sent-away-late");
+        let before = tempo(&mut b);
+        let answer = b
+            .studio()
+            .call_as("Claude", "set_tempo", json!({"bpm": 99}));
+        // Until it waits for the next frame.
+        std::thread::sleep(Duration::from_millis(60));
+        b.studio().send_away("Claude");
+        b.until("the answer", |_| answer.is_finished());
+        assert!(answer.join().unwrap().error);
+        assert_eq!(tempo(&mut b), before);
+    }
+
+    #[test]
+    fn an_app_stands_there_once_and_stays_there_when_it_is_sent_away() {
+        let mut b = Bench::new("sent-away-list");
+        for name in ["Claude", "Codex", "Claude"] {
+            b.studio().somebody_came(name);
+        }
+        let here = |b: &mut Bench| -> Vec<(String, bool)> {
+            let all = b.studio().agents().here().into_iter();
+            all.map(|(name, time)| (name.to_owned(), time.is_some()))
+                .collect()
+        };
+        let row = |name: &str, here| (name.to_owned(), here);
+        assert_eq!(here(&mut b), [row("Claude", true), row("Codex", true)]);
+        b.studio().send_away("Claude");
+        b.studio().send_away("Claude");
+        assert_eq!(here(&mut b), [row("Claude", false), row("Codex", true)]);
+        // There is a way back also when it has hung up.
+        b.studio().agents.visitors.clear();
+        assert_eq!(here(&mut b), [row("Claude", false)]);
+        b.studio().let_in_again("Claude");
+        assert!(here(&mut b).is_empty());
+    }
+
+    #[test]
+    fn the_player_takes_back_what_an_app_did_to_the_song() {
+        let mut b = Bench::new("take-back");
+        let before = b.studio().view().project.clone();
+        done(&mut b, "set_tempo", json!({"bpm": 97}));
+        done(&mut b, "set_tempo", json!({"bpm": 99}));
+        let deed = |bpm, can| (format!("Claude set the tempo to {bpm}"), can);
+        // One step after the other.
+        assert_eq!(told(&mut b), [deed(97, false), deed(99, true)]);
+        b.studio().take_back(0);
+        assert_eq!(tempo(&mut b), 99.0);
+        b.studio().take_back(1);
+        assert_eq!(tempo(&mut b), 97.0);
+        assert_eq!(told(&mut b), [deed(97, true)]);
+        b.studio().take_back(0);
+        assert_eq!(b.studio().view().project, before);
+        assert!(told(&mut b).is_empty());
+        // It is an ordinary Undo.
+        b.studio().dispatch(Action::Redo);
+        assert_eq!(tempo(&mut b), 97.0);
+    }
+
+    #[test]
+    fn what_an_app_takes_back_itself_is_no_change_any_more() {
+        let mut b = Bench::new("take-back-itself");
+        done(&mut b, "set_tempo", json!({"bpm": 97}));
+        done(&mut b, "set_tempo", json!({"bpm": 99}));
+        done(&mut b, "undo", json!({}));
+        assert_eq!(tempo(&mut b), 97.0);
+        let left = ("Claude set the tempo to 97".to_owned(), true);
+        assert_eq!(told(&mut b), [left]);
+        // Neither is playing: it leaves nothing behind.
+        done(&mut b, "play_phrase", json!({}));
+        done(&mut b, "start_playback", json!({}));
+        assert_eq!(told(&mut b).len(), 1);
+    }
+
+    #[test]
+    fn what_the_player_has_done_since_is_never_taken_back() {
+        let mut b = Bench::new("take-back-since");
+        done(&mut b, "set_tempo", json!({"bpm": 99}));
+        b.studio().dispatch(Action::SetTempo { bpm: 120.0 });
+        assert!(!told(&mut b)[0].1);
+        b.studio().take_back(0);
+        assert_eq!(tempo(&mut b), 120.0);
+        // Undo would take away the take instead.
+        done(&mut b, "set_tempo", json!({"bpm": 99}));
+        assert!(told(&mut b)[1].1);
+        b.studio().dispatch(Action::ToggleRecord);
+        b.until("the count-in", Studio::is_recording);
+        assert!(!told(&mut b)[1].1);
+        b.studio().take_back(1);
+        assert_eq!(tempo(&mut b), 99.0);
+        assert!(b.studio().is_recording());
+    }
+
+    #[test]
+    fn a_sound_that_an_app_has_deleted_comes_back_as_it_was() {
+        let mut b = Bench::new("take-back-deleted");
+        let (cellar, attic) = (keep(&mut b, "My cellar"), keep(&mut b, "My attic"));
+        for sound in [&cellar, &attic] {
+            done(&mut b, "delete_sound", json!({"id": sound.id}));
+        }
+        assert!(mine(&mut b).is_empty());
+        // Undo does not reach them, and what comes after is no obstacle.
+        done(&mut b, "set_tempo", json!({"bpm": 99}));
+        b.studio().dispatch(Action::SetTempo { bpm: 120.0 });
+        let can: Vec<bool> = told(&mut b).iter().map(|d| d.1).collect();
+        assert_eq!(can, [true, true, false]);
+        while b.studio().take_notice().is_some() {}
+        b.studio().take_back(0);
+        assert_eq!(mine(&mut b), std::slice::from_ref(&cellar));
+        let said = b.studio().take_notice().unwrap();
+        assert_eq!(said, "Taken back: Claude deleted My cellar from My sounds.");
+        assert_eq!(b.studio().take_notice(), None, "said once");
+        b.studio().take_back(0);
+        assert_eq!(mine(&mut b), [cellar, attic]);
+        assert_eq!(tempo(&mut b), 120.0);
+        b.run(2);
+        b.restart();
+        assert_eq!(mine(&mut b).len(), 2, "and stay");
+    }
+
+    #[test]
+    fn a_sound_that_an_app_has_renamed_or_replaced_comes_back_as_it_was() {
+        let mut b = Bench::new("take-back-replaced");
+        let cellar = keep(&mut b, "My cellar");
+        let back = |b: &mut Bench| {
+            let last = told(b).len() - 1;
+            b.studio().take_back(last);
+        };
+        done(
+            &mut b,
+            "rename_sound",
+            json!({"id": cellar.id, "name": "Low Tide"}),
+        );
+        assert_eq!(mine(&mut b)[0].name, "Low Tide");
+        back(&mut b);
+        assert_eq!(mine(&mut b), std::slice::from_ref(&cellar));
+        // Only the knobs are different.
+        done(&mut b, "set_macro", json!({"macro": "tone", "value": 7}));
+        done(&mut b, "save_sound", json!({}));
+        assert_eq!(mine(&mut b)[0].id, cellar.id);
+        assert_ne!(mine(&mut b)[0].macros, cellar.macros);
+        back(&mut b);
+        assert_eq!(mine(&mut b), std::slice::from_ref(&cellar));
+        // A new one goes again.
+        done(&mut b, "save_sound", json!({"name": "Another"}));
+        assert_eq!(mine(&mut b).len(), 2);
+        back(&mut b);
+        assert_eq!(mine(&mut b), [cellar]);
+    }
+
+    #[test]
+    fn a_deleted_sound_waits_until_there_is_room_for_it() {
+        let mut b = Bench::new("take-back-full");
+        let cellar = keep(&mut b, "My cellar");
+        done(&mut b, "delete_sound", json!({"id": cellar.id}));
+        for page in 0..5 {
+            let many: Vec<Patch> = (0..100)
+                .map(|n| Patch {
+                    id: String::new(),
+                    name: format!("Sound {page} {n}"),
+                    ..cellar.clone()
+                })
+                .collect();
+            let json = json!({ "sounds": many }).to_string();
+            b.studio().dispatch(Action::ImportSounds { json });
+        }
+        while b.studio().take_notice().is_some() {}
+        b.studio().take_back(0);
+        let said = b.studio().take_notice().unwrap();
+        assert!(said.starts_with("My sounds is full"), "{said}");
+        assert!(told(&mut b)[0].1, "it can be tried again");
+        let id = mine(&mut b)[0].id.clone();
+        b.studio().dispatch(Action::DeleteSound { id });
+        b.studio().take_back(0);
+        assert_eq!(mine(&mut b).last(), Some(&cellar));
+    }
+
+    #[test]
+    fn what_a_button_can_set_up_comes_first_and_a_terminal_last() {
+        let order = |here: &str| -> Vec<&str> {
+            let all = set_ups(Path::new("/programs/roadie-mcp"));
+            let is_here = |folder: &Path| folder.ends_with(here);
+            easiest_first(all, is_here).iter().map(|s| s.app).collect()
+        };
+        assert_eq!(
+            order(".cursor"),
+            [
+                "Cursor",
+                "Claude Desktop",
+                "Antigravity",
+                "VS Code",
+                "Claude Code",
+                "Codex (ChatGPT)"
+            ]
+        );
+        let nobody = order("no such folder");
+        assert_eq!(nobody[0], "Claude Desktop");
+        assert_eq!(nobody[4..], ["Claude Code", "Codex (ChatGPT)"]);
     }
 }

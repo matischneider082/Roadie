@@ -1,376 +1,250 @@
-import { useEffect, useRef, useState } from 'react';
-import { download, fileName } from '../../core/download';
-import {
-  buildDerivation,
-  loadSavedProfiles,
-  measureAudioFile,
-  measurementToPatch,
-  parseUploadedProfile,
-  PROFILE_BYTES,
-  PROFILE_FAMILIES,
-  recordMicSample,
-  saveProfiles,
-  serializeProfile,
-  type SoundMeasurement,
-  type SoundProfile,
-} from '../../core/measureProfile';
-import type { Patch } from '../../core/model';
-import { AMPS, AMP_MODS, CABS, COMPS, DIRTS, ECHOES, kindOf, MICS, PICKUPS, SPACES } from '../board/kinds';
-import { inWords, SpecList, ToneBars } from '../../design/gear/facts';
-import { Room } from '../../design/Room';
-import { Button, Field } from '../controls';
-import { SHOWCASE_MODELS } from './geometry';
-import { GUITARS } from './guitars';
-import './showroom.css';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import type { SoundProfile } from '../../core/measureProfile';
+import { inWords, SpecList } from '../../design/gear/facts';
+import { Button, Chooser, Field, Icon, Switch } from '../controls';
+import { Bars, Developers, Guide } from './Card';
+import { recordOf } from './models';
+import { cameFrom, draft, fileDraft, LOOKS, openProfile, openRecording, profileToHit, rigOf, rings, takeDraft, withFamily, type Draft, type Refusal } from './profiles';
+import { Aside } from './Shelf';
+import { recordNote, whyNoTake, type TakeStage } from './takes';
 
 export interface ProfileStudioProps {
-  basePatch: Patch;
-  onSave?: (profile: SoundProfile) => void;
-  onEquip?: (profile: SoundProfile) => void;
-  onPreviewChange?: (model: SoundProfile['model'], finish: SoundProfile['finish']) => void;
-  onClose?: () => void;
+  /** For the heading, which names the window. */
+  id: string;
+  /** What would be saved now, if there is anything yet. */
+  live: SoundProfile | null;
+  /** Whatever else can be heard would end up in the take. */
+  onQuiet: () => void;
+  /** There is a new sound in place of the one before. */
+  onDraft: (next: Draft) => void;
+  onDownload: () => void;
+  onThrowAway: () => void;
+  onBack: () => void;
 }
 
-// Summarize the measurement in the units used by the Rust reference and showroom comparison bars.
-function Readout({ profile }: { profile: SoundProfile }) {
-  // A patch-only upload carries no recording, so never present the placeholder as a measurement.
-  const { measurements: m, matchedRig: rig, configHash } = profile;
-  // Display levels at the same precision in single and grouped readings.
-  const db = (value: number) => value.toFixed(1);
+/** From one note to a sound of one's own. Asks for nothing before there is something to ask about. */
+export function ProfileStudio({ id, live, onQuiet, onDraft, onDownload, onThrowAway, onBack }: ProfileStudioProps) {
+  const it = draft.use();
+  const [stage, setStage] = useState<TakeStage | 'reading' | null>(null);
+  const [problem, setProblem] = useState('');
+  const task = useRef<AbortController | null>(null);
+  const ways = useRef<HTMLDivElement>(null);
+  const why = useRef<HTMLParagraphElement>(null);
+  const result = useRef<HTMLElement>(null);
+  const sound = it?.measured ?? it?.opened;
+  useEffect(() => () => task.current?.abort(), []);
+  useEffect(() => {
+    result.current?.scrollIntoView({ block: 'nearest' });
+  }, [sound]);
+  useEffect(() => {
+    if (problem) why.current!.scrollIntoView({ block: 'center' });
+  }, [problem]);
+
+  async function make(first: TakeStage | 'reading', work: (signal: AbortSignal) => Promise<Draft | Refusal>): Promise<void> {
+    task.current?.abort();
+    const { signal } = (task.current = new AbortController());
+    if (first === 'asking') onQuiet();
+    setProblem('');
+    setStage(first);
+    const next = await work(signal);
+    // Cancelled, or something else was begun in the meantime.
+    if (signal.aborted) return;
+    setStage(null);
+    if ('refused' in next) setProblem(next.refused);
+    else onDraft(next);
+  }
+  const record = () =>
+    make('asking', (signal) =>
+      recordNote(signal, (now) => !signal.aborted && setStage(now)).then(
+        (heard) => takeDraft(heard, draft.get()),
+        (reason: unknown) => ({ refused: whyNoTake(reason) }),
+      ),
+    );
+  /** At once, even while the browser still asks whether the microphone may be used. */
+  function cancel(): void {
+    task.current?.abort();
+    setStage(null);
+  }
+  useEffect(() => {
+    // Cancel is gone with what it cancelled.
+    if (!stage && document.activeElement === document.body) ways.current?.querySelector('button')?.focus();
+  }, [stage]);
+
+  const isEdit = !!it?.saved;
   return (
-    <Room on="stage">
-      <div className="showroom-price">
-        <strong>{profile.name}</strong>
-        <code title={configHash}>{configHash.slice(0, 19)}…</code>
-      </div>
-      {!m.durationSecs ? (
-        <p>Imported sound · no audio measurements</p>
-      ) : (
+    <>
+      <Button icon="left" edge="start" onClick={onBack}>
+        Back to the gear
+      </Button>
+      <header>
+        <h1 id={id} tabIndex={-1}>
+          {isEdit ? 'Edit a profile' : 'Measure a sound'}
+        </h1>
+        {!isEdit && <p>Play one note and let it ring. Roadie keeps only the measurements: the recording never leaves this device.</p>}
+      </header>
+      {!isEdit && (
+        <div ref={ways} className="showroom-ways" data-first={!it || undefined}>
+          {stage === null ? (
+            <>
+              <Button variant={it ? 'deed' : 'answer'} icon="microphone" onClick={() => void record()}>
+                Record a note
+              </Button>
+              <Files icon="folder" accept=".wav,.mp3,.flac,.m4a,.ogg" onChoose={(file) => void make('reading', () => openRecording(file))}>
+                Choose a recording
+              </Files>
+              <Files icon="folder" accept=".json" onChoose={(file) => void make('reading', () => openProfile(file))}>
+                Open a profile
+              </Files>
+            </>
+          ) : (
+            <Button variant="second" onClick={cancel}>
+              Cancel
+            </Button>
+          )}
+          <p role="status">
+            {stage === 'reading' && 'Reading the file…'}
+            {stage === 'asking' && (
+              <>
+                Waiting for the microphone…<Aside> Then play one note, and let it ring.</Aside>
+              </>
+            )}
+          </p>
+          {/* Not read aloud: the voice would be the first thing the microphone hears. */}
+          {stage === 'listening' && <p aria-hidden="true">Play one note now, and let it ring.</p>}
+          {typeof stage === 'number' && (
+            <p aria-hidden="true">
+              Let it ring. <b>{stage}</b>
+            </p>
+          )}
+          <p ref={why} role="alert">
+            {problem}
+          </p>
+        </div>
+      )}
+      {it && live && (
         <>
-          <SpecList
-            label="Measurements"
-            rows={[
-              ['Centroid', `${Math.round(m.centroidHz)} Hz`],
-              ['T60 sustain', m.decayT60Secs ? `${m.decayT60Secs.toFixed(2)} s` : 'No measurable decay'],
-              ['Attack', `${m.attackMs.toFixed(2)} ms`],
-              ['Peak / RMS', `${db(m.peakDbfs)} / ${db(m.rmsDbfs)} dBFS`],
-              ['Low / Mid / High', `${[m.lowDb, m.midDb, m.highDb].map(db).join(' / ')} dB`],
-              [
-                'Fundamental',
-                m.fundamentalHz
-                  ? `${m.nearestNote} · ${m.fundamentalHz.toFixed(1)} Hz · ${m.centsOff > 0 ? '+' : ''}${m.centsOff.toFixed(1)} cents`
-                  : 'No stable pitch',
-              ],
-            ]}
-          />
-          <ToneBars label="Measured tone" stats={Object.entries(profile.stats).map(([key, value]) => [inWords(key), value])} />
-          <section className="profile-rig" aria-label="Matched Studio Rig">
-            <h3>Matched Studio Rig</h3>
-            <p>{rig.rationale}</p>
-            <SpecList
-              label="Rig"
-              rows={[
-                ['Pickup', kindOf(PICKUPS, rig.pickup).name],
-                ['Head', `${kindOf(AMPS, rig.amp).name} · ${kindOf(AMP_MODS, rig.ampMod).name}`],
-                ['Cab / mic', `${kindOf(CABS, rig.cab).name} · ${kindOf(MICS, rig.mic).name}`],
-                ['Drive / comp', `${kindOf(DIRTS, rig.dirt).name} · ${kindOf(COMPS, rig.comp).name}`],
-                ['Echo / space', `${kindOf(ECHOES, rig.echoKind).name} · ${kindOf(SPACES, rig.spaceKind).name}`],
-              ]}
-            />
+          <section ref={result} className="showroom-part showroom-result">
+            <h2>{cameFrom(live)}</h2>
+            {it.bank.length > 1 && (
+              <Pick
+                label="Sound in this file"
+                value={String(it.bank.indexOf(it.opened!))}
+                options={it.bank.map(({ name }, i) => [String(i), name])}
+                onChange={(i) => draft.set(fileDraft(it.bank[Number(i)]!, it.bank))}
+              />
+            )}
+            {live.measurements.durationSecs > 0 && (
+              <>
+                <SpecList rows={[['Rings for', rings(live.measurements.decayT60Secs)]]} />
+                <Bars stats={live.stats}>How it sounds</Bars>
+              </>
+            )}
           </section>
+          <section className="showroom-part">
+            {it.measured && (
+              <Switch
+                label="With an amp and effects that suit it"
+                detail={live.matchedRig.rationale}
+                on={it.matched}
+                onChange={(matched) => draft.set({ ...it, matched })}
+              />
+            )}
+            <SpecList rows={rigOf(live.patch)} label="What it goes through" />
+          </section>
+          <section className="showroom-part showroom-form">
+            <Text it={it} name="name" label="Name" maxLength={80} />
+            {it.measured && (
+              <>
+                <div>
+                  <h2>What it is</h2>
+                  <Chooser
+                    label="What it is"
+                    options={[
+                      { value: 'guitar', label: 'Guitar' },
+                      { value: 'bass', label: 'Bass' },
+                    ]}
+                    value={it.family}
+                    onChange={(family) => draft.set(withFamily(it, family as keyof typeof LOOKS))}
+                  />
+                </div>
+                <Pick
+                  label="Looks like"
+                  value={it.model}
+                  options={LOOKS[it.family as keyof typeof LOOKS].map((model) => [model, inWords(model)])}
+                  onChange={(model) => draft.set({ ...it, model: model as Draft['model'] })}
+                />
+              </>
+            )}
+            <details className="showroom-fold">
+              <summary>Maker, year and source</summary>
+              <Text it={it} name="maker" label="Maker" maxLength={100} />
+              <Text it={it} name="era" label="Year" maxLength={80} />
+              <Text it={it} name="url" label="Web address of the source" maxLength={2048} type="url" />
+              <Text it={it} name="label" label="Name of the source" maxLength={160} />
+            </details>
+          </section>
+          <Developers record={() => recordOf(profileToHit(live), live.patch, live)} />
+          <div className="showroom-deeds">
+            <Button icon="save" edge="start" onClick={onDownload}>
+              Download
+            </Button>
+            <Button icon="trash" onClick={onThrowAway}>
+              Throw away
+            </Button>
+          </div>
         </>
       )}
-    </Room>
+      <Guide>What a profile is for</Guide>
+    </>
   );
 }
 
-// Format camelCase identifiers into readable Title Case labels for Profile Studio selectors.
-const titleLabel = (raw: string) =>
-  raw
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/([a-z])([0-9])/g, '$1 $2')
-    .replace(/^./, (ch) => ch.toUpperCase());
+type Typed = 'name' | 'maker' | 'era' | 'url' | 'label';
+const Text = ({ it, name, ...rest }: { it: Draft; name: Typed; label: string; maxLength: number; type?: string }) => (
+  <Field name={name} value={it[name]} onChange={(event) => draft.set({ ...it, [name]: event.currentTarget.value })} {...rest} />
+);
 
-// Keep takes local and let the host decide which track to equip after a successful save.
-export function ProfileStudio({ basePatch, onSave, onEquip, onPreviewChange, onClose }: ProfileStudioProps) {
-  // Preserve exact imported engine settings until a new take is explicitly measured.
-  const [library, setLibrary] = useState(loadSavedProfiles);
-  const [imported, setImported] = useState<SoundProfile>();
-  const [take, setTake] = useState<SoundMeasurement>();
-  const [matched, setMatched] = useState(true);
-  const [name, setName] = useState('My tone'),
-    [maker, setMaker] = useState(''),
-    [era, setEra] = useState('');
-  const [family, setFamily] = useState<SoundProfile['family']>('guitar');
-  const [model, setModel] = useState<SoundProfile['model']>('singleCut');
-  const [url, setUrl] = useState(''),
-    [sourceLabel, setSourceLabel] = useState('');
-  // Aborting a superseded task also prevents a slow file read from replacing the current take.
-  const task = useRef<AbortController | null>(null);
-  const audio = useRef<HTMLInputElement>(null),
-    upload = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(''),
-    [error, setError] = useState(''),
-    [notice, setNotice] = useState('');
-  useEffect(() => () => task.current?.abort(), []);
-
-  // Update the hash immediately as the user adjusts the patch, keeping optional URLs out of the audio hash.
-  const patch = take
-    ? measurementToPatch(take, { basePatch, family, name, matchedRig: matched })
-    : imported && { ...imported.patch, name: name.trim() === imported.name ? imported.patch.name : name.trim() };
-  const measurements = take ?? imported?.measurements;
-  const activeFinish = imported?.finish ?? (GUITARS.find((guitar) => guitar.id === model) ?? GUITARS[0]!).finishes[0];
-  useEffect(() => {
-    // Keep the 3D stage synchronized with the model selected in Profile Studio.
-    onPreviewChange?.(model, activeFinish);
-  }, [model, activeFinish, onPreviewChange]);
-  const profile =
-    patch && measurements
-      ? buildDerivation(patch, measurements, {
-          name: name.trim(),
-          maker,
-          era,
-          family,
-          model,
-          finish: activeFinish,
-        })
-      : undefined;
-
-  // Load one entry from an uploaded bank without changing the track or persisting the rest.
-  function choose(entry: SoundProfile): void {
-    setImported(entry);
-    setTake(undefined);
-    setName(entry.name);
-    setMaker(entry.maker);
-    setEra(entry.era);
-    setFamily(entry.family);
-    setModel(entry.model);
-    setUrl(entry.source?.url ?? '');
-    setSourceLabel(entry.source?.label ?? '');
-    setError('');
-    setNotice('');
-  }
-
-  // Return control immediately even if the browser has not yet answered a microphone permission request.
-  function cancel(): void {
-    task.current?.abort();
-    task.current = null;
-    setBusy('');
-    setNotice('Cancelled.');
-  }
-
-  // Share progress, permission errors and cancellation across both file pickers and the live recorder.
-  async function read(kind: 'audio' | 'profile' | 'mic', file?: File): Promise<void> {
-    if (kind !== 'mic' && !file) return;
-    // A per-request controller also guards against stale promises after unmount.
-    const controller = new AbortController();
-    task.current?.abort();
-    task.current = controller;
-    setBusy(kind === 'mic' ? 'Recording a 3-second sample…' : 'Reading file…');
-    setNotice('');
-    setError('');
-    try {
-      if (kind === 'profile') {
-        if (file!.size > PROFILE_BYTES) throw new Error('Profiles must fit in 512 KB.');
-        // Offer all decoded sounds before the user decides which one to keep.
-        const entries = parseUploadedProfile(await file!.text());
-        if (controller.signal.aborted) return;
-        if (!entries.length) throw new Error('No sounds found in that file.');
-        setLibrary([...entries, ...loadSavedProfiles()]);
-        choose(entries[0]!);
-        setNotice(entries.length + ' loaded. Save to keep the selected sound.');
-      } else {
-        // Keep the previous valid take on decode failure, permission denial or silence.
-        const m = kind === 'mic' ? await recordMicSample(3000, controller.signal) : await measureAudioFile(file!);
-        if (controller.signal.aborted) return;
-        if (!m.durationSecs || m.peakDbfs <= -180) throw new Error('No audio detected. Play a note and try again.');
-        setTake(m);
-        setImported(undefined);
-        setNotice('Measured ' + m.durationSecs.toFixed(2) + ' seconds locally.');
-      }
-    } catch (reason) {
-      if (!controller.signal.aborted)
-        setError(
-          reason instanceof Error && reason.name === 'NotAllowedError'
-            ? 'Microphone permission denied. Allow access or choose a file.'
-            : reason instanceof Error
-              ? reason.message
-              : 'Could not read this sound.',
-        );
-    } finally {
-      if (task.current === controller) {
-        task.current = null;
-        setBusy('');
-      }
-    }
-  }
-
-  // Apply the same validation to download, clipboard and storage before changing any external state.
-  async function publish(action: 'save' | 'copy' | 'download'): Promise<void> {
-    if (!profile) return;
-    setNotice('');
-    setError('');
-    try {
-      if (!profile.name) throw new Error('Give the sound a name.');
-      if (sourceLabel && !url.trim()) throw new Error('Add a URL for the source label.');
-      // Resolve attribution at the boundary so partially typed URLs are harmless.
-      const result = url.trim()
-        ? { ...profile, source: { label: sourceLabel.trim() || url.trim().slice(0, 160), url: url.trim() } }
-        : profile;
-      const json = serializeProfile(result);
-      if (action === 'download') download(fileName(result.name, 'rhprofile.json'), json, 'application/json');
-      else if (action === 'copy') {
-        if (!navigator.clipboard) throw new Error('Clipboard unavailable. Download the profile instead.');
-        await navigator.clipboard.writeText(json);
-        setNotice('Derivation copied.');
-      } else {
-        // Merge against the latest persisted list to retain changes made in another drawer.
-        const saved = [result, ...loadSavedProfiles().filter((p) => p.id !== result.id)];
-        if (!saveProfiles(saved)) throw new Error('Could not save locally. Download the profile to keep it.');
-        setLibrary((items) => [result, ...items.filter((p) => p.id !== result.id)]);
-        if (imported) setImported(result);
-        setNotice('Saved in this browser.');
-        onSave?.(result);
-        onEquip?.(result);
-      }
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not export this sound.');
-    }
-  }
-
+/** A deed that asks for a file first. */
+function Files({ accept, icon, onChoose, children }: { accept: string; icon: 'folder'; onChoose: (file: File) => void; children: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  const onChange = ({ currentTarget }: ChangeEvent<HTMLInputElement>) => {
+    const file = currentTarget.files?.[0];
+    if (file) onChoose(file);
+    // Or the same file could not be chosen again after it was put right.
+    currentTarget.value = '';
+  };
   return (
-    <section className="showroom-panel profile-studio" aria-label="Sound profiler">
-      <div className="showroom-details scrolls" style={{ display: 'grid', alignContent: 'start', gap: 12 }}>
-        <header>
-          {onClose && (
-            <Button
-              onClick={() => {
-                cancel();
-                onClose();
-              }}
-            >
-              Close
-            </Button>
-          )}
-          <h1>Profile Studio</h1>
-          <p>Play one note and let it ring. Only the measurements and sound settings are saved.</p>
-        </header>
-        <input
-          hidden
-          type="file"
-          ref={audio}
-          accept=".wav,.mp3,.flac,.m4a,.ogg"
-          aria-label="Audio file"
-          onChange={(e) => {
-            void read('audio', e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
-        <input
-          hidden
-          type="file"
-          ref={upload}
-          accept=".json"
-          aria-label="Profile file"
-          onChange={(e) => {
-            void read('profile', e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
-        <div className="profile-inputs">
-          <Button variant="second" disabled={!!busy} onClick={() => audio.current?.click()}>
-            Choose audio
-          </Button>
-          {busy ? (
-            <Button onClick={cancel}>Cancel</Button>
-          ) : (
-            <Button onClick={() => void read('mic')}>Record mic · 3 s</Button>
-          )}
-          <Button disabled={!!busy} onClick={() => upload.current?.click()}>
-            Upload Profile (.json)
-          </Button>
-        </div>
-        {!!library.length && (
-          <label className="field">
-            Saved and uploaded sounds
-            <select
-              disabled={!!busy}
-              value={imported ? library.indexOf(imported) : -1}
-              onChange={(e) => choose(library[Number(e.target.value)]!)}
-            >
-              <option value={-1} disabled>
-                Choose a sound
-              </option>
-              {library.map((p, i) => (
-                <option key={i} value={i}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <Field label="Name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-        <Field label="Maker" maxLength={100} value={maker} onChange={(e) => setMaker(e.target.value)} />
-        <Field label="Era" maxLength={80} value={era} onChange={(e) => setEra(e.target.value)} />
-        <label className="field">
-          Family
-          <select value={family} onChange={(e) => setFamily(e.target.value as SoundProfile['family'])}>
-            {PROFILE_FAMILIES.map((value) => (
-              <option key={value} value={value}>
-                {titleLabel(value)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          3D Model
-          <select value={model} onChange={(e) => setModel(e.target.value as SoundProfile['model'])}>
-            {SHOWCASE_MODELS.map((value) => (
-              <option key={value} value={value}>
-                {titleLabel(value)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <details>
-          <summary>Source (optional)</summary>
-          <Field label="Source URL" type="url" maxLength={2048} value={url} onChange={(e) => setUrl(e.target.value)} />
-          <Field
-            label="Source label"
-            maxLength={160}
-            value={sourceLabel}
-            onChange={(e) => setSourceLabel(e.target.value)}
-          />
-        </details>
-        {take && (
-          <Button variant="switch" on={matched} onClick={() => setMatched(!matched)}>
-            Use matched rig
-          </Button>
-        )}
-        {profile && <Readout profile={profile} />}
-        <Button disabled={!profile || !!busy} onClick={() => void publish('download')}>
-          Download .rhprofile.json
-        </Button>
-        <Button disabled={!profile || !!busy} onClick={() => void publish('copy')}>
-          Copy Derivation JSON
-        </Button>
-      </div>
-      <footer className="showroom-actions">
-        <div role="status">{busy || notice}</div>
-        {error && (
-          <div role="alert">
-            {error} <Button onClick={() => setError('')}>Dismiss</Button>
-          </div>
-        )}
-        <Button
-          variant="answer"
-          style={{ gridColumn: '1 / -1' }}
-          disabled={!profile || !!busy}
-          onClick={() => void publish('save')}
-        >
-          Save &amp; Equip
-        </Button>
-      </footer>
-    </section>
+    <>
+      <Button icon={icon} onClick={() => input.current!.click()}>
+        {children}
+      </Button>
+      <input ref={input} type="file" hidden accept={accept} aria-label={children} onChange={onChange} />
+    </>
+  );
+}
+
+interface PickProps {
+  label: string;
+  value: string;
+  options: readonly (readonly [value: string, label: string])[];
+  onChange: (value: string) => void;
+}
+
+/** The list of the device itself, which every hand knows and which can be longer than the window. */
+function Pick({ label, value, options, onChange }: PickProps): ReactNode {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <span className="field-box showroom-pick">
+        <select value={value} onChange={(event) => onChange(event.currentTarget.value)}>
+          {options.map(([key, words]) => (
+            <option key={key} value={key}>
+              {words}
+            </option>
+          ))}
+        </select>
+        <Icon name="chevron" size={18} />
+      </span>
+    </label>
   );
 }

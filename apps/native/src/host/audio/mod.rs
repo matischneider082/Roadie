@@ -31,10 +31,12 @@ use wasapi as backend;
 
 use super::{
     bridge::{AudioEnd, EngineId, Rig},
+    system,
     wake::Waker,
 };
 use rtrb::{Consumer, Producer, RingBuffer};
 use std::{
+    io,
     panic::{catch_unwind, AssertUnwindSafe},
     sync::{
         atomic::{AtomicU32, Ordering},
@@ -46,6 +48,19 @@ use std::{
 
 /// Whether other programs make no sound while fast response is in effect. Only Windows needs that.
 pub const FAST_SILENCES_OTHERS: bool = backend::FAST_SILENCES_OTHERS;
+
+/// Whether [`open_settings`] knows the way. Linux has no one way.
+pub const HAS_SETTINGS: bool = cfg!(any(windows, target_os = "macos"));
+
+/// Open the page of the system's settings where the speakers are chosen.
+pub fn open_settings() -> io::Result<()> {
+    let page = if cfg!(windows) {
+        "ms-settings:sound"
+    } else {
+        "x-apple.systempreferences:com.apple.preference.sound"
+    };
+    system::open(page)
+}
 
 /// Milliseconds until the end of the sound made last is heard, when the delay is `latency_ms`. Not every system
 /// counts the portion itself.
@@ -166,7 +181,10 @@ impl AudioHost {
         let thread = thread::Builder::new()
             .name("audio".into())
             .spawn(move || backend::run(stage, theirs))
-            .map_err(|e| format!("The sound could not be started: {e}."))?;
+            .map_err(|why| {
+                eprintln!("no audio thread: {why}");
+                "The sound could not be started. Restarting the computer usually helps."
+            })?;
         Ok(Self {
             control,
             gauges,

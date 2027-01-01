@@ -12,7 +12,7 @@ import type { EngineStatus } from '../model';
 import type { ToEngine } from '../protocol';
 import type { HostClock } from './clock';
 import type { JamTransport } from './messages';
-import { advance, loopOf, ticksBetween, ticksPerMs, type Tempo } from './position';
+import { advance, beatsLeft, loopOf, ticksBetween, ticksPerMs, type Tempo } from './position';
 import type { SpeakerClock } from './speaker';
 
 /** Closer than this nobody hears a difference, and measuring gets no better. */
@@ -67,7 +67,9 @@ export class Follower {
       this.#before = this.transport;
       this.#newsAt = now;
     }
-    this.transport = transport;
+    // A count-in does not begin again when the tempo changes in the middle of it.
+    const isSameCount = this.transport?.state === 'countIn' && transport.state === 'countIn';
+    this.transport = isSameCount ? { ...transport, at: this.transport!.at } : transport;
   }
 
   /**
@@ -95,6 +97,14 @@ export class Follower {
     const { clock } = this.#ports;
     if (!isRolling(transport) || !clock.known) return transport.tick;
     return advance(transport.tick, clock.toHost(now) - transport.at, tempoOf(transport));
+  }
+
+  /** The beats the host still counts before recording, with so many bars of them in all. 0 when they are not counting. */
+  countAt(now: number, bars: number): number {
+    const { transport } = this;
+    const { clock } = this.#ports;
+    if (transport?.state !== 'countIn' || !clock.known) return 0;
+    return beatsLeft(transport.tick, clock.toHost(now) - transport.at, bars, tempoOf(transport));
   }
 
   /** The engine is at `status.tick` when the `AudioContext` says `at`. */

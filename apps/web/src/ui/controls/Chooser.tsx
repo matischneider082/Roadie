@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import { useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { isKeyboardUser } from './keyboard';
 
 export interface Option<T> {
@@ -17,12 +17,17 @@ export interface ChooserProps<T> {
   onChange: (value: T) => void;
   /** `large` for the views, `dense` where many stand in a row. */
   size?: 'normal' | 'large' | 'dense';
+  /** For words that take the page away with them: the arrow keys only go along, and Enter or Space chooses. */
+  byEnter?: boolean;
   className?: string;
 }
 
 /** Where you are, in one line of words: the chosen one is ivory with a line under it. Arrow keys move between them. */
 export function Chooser<T extends string | number>(props: ChooserProps<T>) {
-  const { label, options, value, onChange, size = 'normal', className } = props;
+  const { label, options, value, onChange, size = 'normal', byEnter = false, className } = props;
+  /** Gone along to, but not chosen. */
+  const [reached, setReached] = useState<T | null>(null);
+  const from = reached ?? value;
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
@@ -30,16 +35,22 @@ export function Chooser<T extends string | number>(props: ChooserProps<T>) {
     event.preventDefault();
     event.stopPropagation();
     const usable = options.filter((option) => !option.disabled);
-    const at = usable.findIndex((option) => option.value === value);
+    const at = usable.findIndex((option) => option.value === from);
     const next = usable[(at + step + usable.length) % usable.length];
     if (!next) return;
-    onChange(next.value);
+    if (byEnter) setReached(next.value);
+    else onChange(next.value);
     event.currentTarget.querySelector<HTMLElement>(`[data-value="${next.value}"]`)?.focus();
   };
 
-  const isNowhere = options.every((option) => option.value !== value);
+  // Whoever comes back begins with the chosen one again.
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setReached(null);
+  };
+
+  const isNowhere = options.every((option) => option.value !== from);
   return (
-    <div role="radiogroup" aria-label={label} className={['chooser', size, className].filter(Boolean).join(' ')} onKeyDown={onKeyDown}>
+    <div role="radiogroup" aria-label={label} className={['chooser', size, className].filter(Boolean).join(' ')} onKeyDown={onKeyDown} onBlur={onBlur}>
       {options.map((option, i) => (
         <button
           key={option.value}
@@ -48,7 +59,7 @@ export function Chooser<T extends string | number>(props: ChooserProps<T>) {
           data-value={option.value}
           data-apart={option.apart || undefined}
           aria-checked={option.value === value}
-          tabIndex={option.value === value || (isNowhere && i === 0) ? 0 : -1}
+          tabIndex={option.value === from || (isNowhere && i === 0) ? 0 : -1}
           disabled={option.disabled}
           onClick={() => onChange(option.value)}
         >

@@ -6,10 +6,10 @@ import { Room } from '../Room';
  * that every page begins on the same line.
  */
 
-/** The top of a page, on stage by day as well: what it is about, and one picture. */
+/** The top of a page, on stage by day as well: what it is about, and one picture. `#top` leads to the header over it. */
 export function Opening({ title, picture, children }: { title: string; picture: ReactNode; children: ReactNode }) {
   return (
-    <div className="stage">
+    <div className="stage" id="top">
       <Room on="stage">
         <div className="opening shown">
           <div className="say">
@@ -33,3 +33,11 @@ export function Chapter({ id, title, lead, children }: { id: string; title: stri
     </section>
   );
 }
+
+/** A cell that says what its column is called, for a window too narrow for columns. */
+export const Said = ({ what, children }: { what: string; children: ReactNode }) => (
+  <>
+    <span className="said">{what} </span>
+    {children}
+  </>
+);

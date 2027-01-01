@@ -1,15 +1,15 @@
 //! Made-up sessions, for pictures and tests. None of them opens anything on the network.
 
-use super::{SessionPanel, Tab};
+use super::{missing, news::Happened, SessionPanel, Tab};
 use crate::studio::{
     jam::{Help, Invitation, Knock, LinkKind, LinkQuality, LinkState, Player, Rights, Trouble},
     Studio,
 };
 use rh_model::{Action, MAX_TRACKS};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Names for [`pretend`], and whether there is a session in them.
-pub const STATES: [(&str, bool); 21] = [
+pub const STATES: [(&str, bool); 24] = [
     ("new", false),
     ("asking", false),
     ("starting", false),
@@ -24,7 +24,10 @@ pub const STATES: [(&str, bool); 21] = [
     ("changed", true),
     ("second", true),
     ("secondFailed", true),
+    ("notInstalled", true),
+    ("lost", true),
     ("alone", true),
+    ("unreached", true),
     ("knocks", true),
     ("people", true),
     ("eight", true),
@@ -116,17 +119,21 @@ pub fn guests(studio: &mut Studio, count: usize) -> Vec<Player> {
     players
 }
 
-/// People at the door of a session: `one`, somebody with a `long` name, `several` or `nobody`. With `full`, all eight
-/// places are taken and one more knocks.
+/// People at the door of a session: `one`, somebody with a `long` name, a `controller`, `several` or `nobody`. With
+/// `full`, all eight places are taken and one more knocks.
 pub fn pretend_knock(studio: &mut Studio, who: &str) {
     let names: &[&str] = match who {
         "long" => &["Maximiliana from upstairs"],
+        "controller" => &["Stage iPad"],
         "several" => &["Ana", "Ben", "Zoë"],
         "nobody" => &[],
         "full" => &["Somebody else"],
         _ => &["Ana"],
     };
-    let knocks = (1..).zip(names).map(|(id, name)| knock(id, name));
+    let knocks = (1..).zip(names).map(|(id, name)| Knock {
+        controller: who == "controller",
+        ..knock(id, name)
+    });
     let waiting = knocks.collect();
     let players = guests(studio, if who == "full" { 7 } else { 0 });
     studio.pretend_session(wifi(), waiting, players);
@@ -196,13 +203,14 @@ pub fn pretend(
         _ => {}
     }
     let count = match state {
-        "people" | "menu" | "ending" | "second" | "settings" => 3,
+        "people" | "menu" | "ending" | "second" | "settings" | "lost" => 3,
         "eight" => 7,
         _ => 0,
     };
     let mut players = guests(studio, count);
     if let [_, second, third, ..] = players.as_mut_slice() {
         (second.quality, second.later) = (LinkQuality::Poor, true);
+        second.delay_ms = Some(140);
         (third.rights, third.quality) = (Rights::Change, LinkQuality::Away);
     }
     if let [_, _, _, listens, muted, ..] = players.as_mut_slice() {
@@ -240,18 +248,53 @@ pub fn pretend(
                 "Check the internet connection, then try again.",
             ),
         ]),
+        "notInstalled" => Some([
+            off(),
+            failed(
+                missing::TEXT,
+                "Install cloudflared the way your system installs programs, then try again.",
+            ),
+        ]),
+        // The computer has left the network, and three people with it.
+        "lost" => Some([
+            failed(
+                "This computer is not in a home network at the moment.",
+                "Connect it to the Wi-Fi your guests use. The link opens by itself then.",
+            ),
+            off(),
+        ]),
         "eight" => Some([wifi(), LinkState::On(anywhere())]),
         _ => None,
     };
     panel.stay(match state {
-        "wifi" | "copied" | "firewall" => Tab::Link(LinkKind::SameWifi),
-        "anywhere" | "changed" | "second" | "secondFailed" => Tab::Link(LinkKind::Anywhere),
+        "wifi" | "copied" | "firewall" | "unreached" | "lost" => Tab::Link(LinkKind::SameWifi),
+        "anywhere" | "changed" | "second" | "secondFailed" | "notInstalled" => {
+            Tab::Link(LinkKind::Anywhere)
+        }
         "settings" => Tab::Settings,
         _ => Tab::People,
     });
     panel.ending = state == "ending";
+    if state == "people" {
+        let deeds = [
+            (1, "Ana chose another sound"),
+            (4, "Zoë changed the tempo"),
+            (9, "Ben recorded something"),
+        ];
+        let deed = |(minutes, text): (u64, &str)| {
+            let at = Instant::now().checked_sub(Duration::from_secs(60 * minutes));
+            at.map(|at| Happened {
+                text: text.into(),
+                at,
+            })
+        };
+        panel.pretended = deeds.into_iter().filter_map(deed).collect();
+    }
     if state == "copied" {
         panel.copied = Some(f64::MAX);
+    }
+    if state == "unreached" {
+        panel.opened = [Some(f64::MIN); 2];
     }
     if state == "menu" {
         panel.menu = Some((2, eframe::egui::Rect::ZERO));

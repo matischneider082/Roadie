@@ -1,9 +1,11 @@
-//! A knob for fingers: drag up or down anywhere on it, from wherever it was.
+//! A knob for fingers: drag up or down anywhere on it, from wherever it was. Its value stands below the ring. Where
+//! there is no room for that, it shows while a finger is on the knob or the keys have led to it.
 
 use super::{
     icons::square,
     line, line_width,
     paint::{answer, arc, curve, floating, focus_ring, ground_at, stroke, surface},
+    slide::Slide,
     theme_value, Dragged, Icon,
 };
 use crate::{
@@ -11,7 +13,7 @@ use crate::{
     ui::touch::{Finger, Fingers},
 };
 use eframe::egui::{
-    pos2, remap_clamp, vec2, Align2, Color32, Id, Key, LayerId, Order, Painter, Pos2, Rect, Sense,
+    pos2, remap_clamp, vec2, Align2, Color32, Id, LayerId, Order, Painter, Pos2, Rect, Sense,
     Shape, Stroke, Ui, Vec2, WidgetInfo,
 };
 use std::{
@@ -24,10 +26,19 @@ use std::{
 const TRAVEL: f32 = 190.0;
 /// A tap must not change anything.
 const SLACK: f32 = 5.0;
-/// From the ring to the middle of the name below it, as a share of the radius.
-const NAME: f32 = 0.78;
+/// From the middle of the ring to the middle of the name below it, as a share of the radius.
+const NAME: f32 = 1.78;
 /// From the middle of the name to its lower end.
 const LETTERS: f32 = 7.0;
+/// From the middle of the ring to the middle of the value below its opening, as a share of the radius.
+const VALUE: f32 = 1.12;
+/// The smallest ring that has room for a value between itself and the name, and what lies between these two at least,
+/// from middle to middle.
+const VALUE_FROM: f32 = 22.0;
+const APART: f32 = 17.0;
+/// The arrow that leads back, and the air between it and the value.
+const SIGN: f32 = 15.0;
+const BESIDE: f32 = 3.0;
 /// Nobody could have made a smaller difference by hand.
 const SAME: f32 = 0.004;
 
@@ -60,6 +71,8 @@ struct Hold {
     fingers: Fingers,
     /// Finger, where it started, the value then, and whether it has moved.
     grab: Option<(u32, Pos2, f32, bool)>,
+    /// A key is down that changes it.
+    keyed: bool,
 }
 
 impl<'a> Knob<'a> {
@@ -100,7 +113,7 @@ impl<'a> Knob<'a> {
         self.dim = dim;
         self
     }
-    /// The value in words, shown while it moves; the default is a percentage.
+    /// The value in words; the default is a percentage.
     pub fn words(mut self, words: fn(f32) -> String) -> Self {
         self.words = Some(words);
         self
@@ -149,7 +162,13 @@ impl<'a> Knob<'a> {
         if ui.is_rect_visible(rect) {
             surface(ui, rect, answer(ui, id, hold.grab.is_some()));
         }
-        self.keys(ui, id, rect, value, &mut out);
+        let slide = Slide {
+            name: self.says,
+            words: &|value| self.value_words(value),
+            range: self.range.clone(),
+            rest: self.origin,
+        };
+        let focused = slide.keys(ui, id, rect, value, &mut hold.keyed, &mut out);
         let changed = self
             .usual
             .filter(|usual| is_changed(*value, *usual, &self.range));
@@ -163,7 +182,12 @@ impl<'a> Knob<'a> {
             }
         }
         if ui.is_rect_visible(rect) {
-            self.paint(ui, rect, id, *value, out.held, changed.is_some());
+            let (_, radius) = Self::ring(ui, rect);
+            self.paint(ui, rect, *value, focused, changed.is_some());
+            // The hand covers the value below the ring, and a small ring has none.
+            if hold.grab.is_some() || (focused && radius < VALUE_FROM) {
+                bubble(ui, id, rect, &self.value_words(*value));
+            }
         }
         out
     }
@@ -184,37 +208,14 @@ impl<'a> Knob<'a> {
         Some(self.origin.filter(near).unwrap_or(new))
     }
 
-    /// Reachable with the Tab key, changed with the arrows.
-    fn keys(&self, ui: &Ui, id: Id, rect: Rect, value: &mut f32, out: &mut Dragged) {
-        let response = ui.interact(rect, id, Sense::focusable_noninteractive());
-        response.widget_info(|| WidgetInfo::slider(ui.is_enabled(), *value as f64, self.says));
-        if !response.has_focus() {
-            return;
-        }
-        focus_ring(ui, rect);
-        let steps = ui.input(|i| {
-            let n = |k| i.num_presses(k) as f32;
-            n(Key::ArrowUp) + n(Key::ArrowRight) - n(Key::ArrowDown) - n(Key::ArrowLeft)
-        });
-        if steps != 0.0 {
-            let (low, high) = (*self.range.start(), *self.range.end());
-            *value = (*value + steps * (high - low) * 0.02).clamp(low, high);
-            (out.changed, out.ended) = (true, true);
-        }
+    fn ring(ui: &Ui, rect: Rect) -> (Pos2, f32) {
+        let radius = theme::measures(ui.ctx()).knob;
+        place(rect, radius.min(rect.width() / 2.0 - 3.0))
     }
 
-    /// The middle of the ring and its radius. Ring and name stand together in the middle of `rect`; where there is
-    /// little room the ring is smaller.
-    fn place(rect: Rect, radius: f32) -> (Pos2, f32) {
-        let most = (rect.height() - LETTERS - 4.0) / (2.0 + NAME);
-        let radius = radius.min(most).min(rect.width() / 2.0 - 3.0).max(12.0);
-        let high = radius * (2.0 + NAME) + LETTERS;
-        (rect.center() + vec2(0.0, radius - high / 2.0), radius)
-    }
-
-    fn paint(&self, ui: &Ui, rect: Rect, id: Id, value: f32, held: bool, changed: bool) {
+    fn paint(&self, ui: &Ui, rect: Rect, value: f32, focused: bool, changed: bool) {
         let painter = ui.painter();
-        let (middle, radius) = Self::place(rect, theme::measures(ui.ctx()).knob);
+        let (middle, radius) = Self::ring(ui, rect);
         // Switched off it is quieter, but it still says where it stands and what it is.
         let ink = if self.dim { theme::QUIET } else { theme::IVORY };
         let origin = self.share(self.origin.unwrap_or(*self.range.start()));
@@ -223,20 +224,45 @@ impl<'a> Knob<'a> {
             let at = middle + Vec2::angled(angle(self.share(usual))) * radius;
             let ground = ground_at(painter, at.y);
             painter.circle(at, 4.0, ground, stroke(painter, 1.5, ink));
-            // The arrow that says a tap leads back there, in the opening of the ring.
-            let back = middle + vec2(0.0, radius * 0.74);
-            Icon::Reset.paint(painter, square(back, 15.0), theme::QUIET);
         }
-
-        let font = theme::label(theme::size::DENSE);
-        let at = pos2(rect.center().x, middle.y + radius * (1.0 + NAME));
         let center = Align2::CENTER_CENTER;
-        line(painter, at, center, self.name, &font, ink, rect.width());
-        if held {
-            let above = pos2(middle.x, rect.top().min(middle.y - radius) - 8.0);
-            bubble(ui, id, above, &self.value_words(value));
+        let (words, font) = (self.value_words(value), theme::label(size::SMALL));
+        let wide = line_width(painter, &words, &font);
+        let [under, foot] = below(middle, radius);
+        if radius >= VALUE_FROM {
+            let ink = if focused { theme::IVORY } else { theme::QUIET };
+            let aside = if changed { (SIGN + BESIDE) / 2.0 } else { 0.0 };
+            let at = under - vec2(aside, 0.0);
+            line(painter, at, center, &words, &font, ink, rect.width());
         }
+        if changed {
+            let sign = back(middle, radius, self.share(value), wide);
+            Icon::Reset.paint(painter, square(sign, SIGN), theme::QUIET);
+        }
+        let font = theme::label(size::DENSE);
+        line(painter, foot, center, self.name, &font, ink, rect.width());
     }
+}
+
+/// The middle of a ring and its radius, which is `radius` or, where there is little room, less. The ring and the name
+/// below it stand together in the middle of `rect`.
+pub(in crate::ui) fn place(rect: Rect, radius: f32) -> (Pos2, f32) {
+    let most = (rect.height() - LETTERS - 4.0) / (1.0 + NAME);
+    let radius = radius.min(most).max(12.0);
+    let [_, name] = below(Pos2::ZERO, radius);
+    let high = radius + name.y + LETTERS;
+    (rect.center() + vec2(0.0, radius - high / 2.0), radius)
+}
+
+/// Where the value of a ring stands, and where its name.
+pub(in crate::ui) fn below(middle: Pos2, radius: f32) -> [Pos2; 2] {
+    let value = VALUE * radius;
+    let least = if radius < VALUE_FROM {
+        0.0
+    } else {
+        value + APART
+    };
+    [value, least.max(NAME * radius)].map(|down| middle + vec2(0.0, down))
 }
 
 /// The ring of a knob with what it was turned from `origin` to `share`, and its pointer, which ends on the ring.
@@ -254,6 +280,16 @@ pub fn dial(painter: &Painter, middle: Pos2, radius: f32, origin: f32, share: f3
     curve(painter, pointer, 2.5, ink);
 }
 
+/// Where the arrow stands that says a tap leads back: beside the value, which is `words` wide, or alone in the opening
+/// of a small ring, a little away from the pointer.
+fn back(middle: Pos2, radius: f32, share: f32, words: f32) -> Pos2 {
+    if radius >= VALUE_FROM {
+        middle + vec2((words + BESIDE) / 2.0, radius * VALUE)
+    } else {
+        middle + vec2((0.5 - share) * 0.3, 0.95) * radius
+    }
+}
+
 /// The part of a control that a tap sends back to where the sound has it. True when that happened.
 pub(super) fn goes_back(ui: &Ui, id: Id, foot: Rect, name: &str) -> bool {
     let response = ui.interact(foot, id.with("reset"), Sense::click());
@@ -268,13 +304,14 @@ pub(super) fn goes_back(ui: &Ui, id: Id, foot: Rect, name: &str) -> bool {
     response.clicked()
 }
 
-/// What a finger is setting, above it, where the hand does not cover it.
-fn bubble(ui: &Ui, id: Id, foot: Pos2, words: &str) {
+/// What a finger is setting in `rect`, above that, where the hand does not cover it.
+pub(in crate::ui) fn bubble(ui: &Ui, id: Id, rect: Rect, words: &str) {
     let layer = LayerId::new(Order::Tooltip, id.with("bubble"));
     let painter = ui.ctx().layer_painter(layer);
     let font = theme::label(theme::measures(ui.ctx()).value);
     let size = vec2(line_width(&painter, words, &font) + 28.0, 40.0);
     let screen = ui.ctx().content_rect().shrink(4.0);
+    let foot = rect.center_top() - vec2(0.0, 8.0);
     let rect = Align2::CENTER_BOTTOM.anchor_size(foot, size);
     let x = rect.left().clamp(screen.left(), screen.right() - size.x);
     let rect = Rect::from_min_size(pos2(x, rect.top()), size);
@@ -297,6 +334,31 @@ mod tests {
         assert!((angle(0.5) - 1.5 * PI).abs() < 1e-5);
         assert!(angle(0.0).cos() < 0.0 && angle(0.0).sin() > 0.0);
         assert!(angle(1.0).cos() > 0.0 && angle(1.0).sin() > 0.0);
+    }
+
+    #[test]
+    fn the_sign_that_leads_back_is_clear_of_the_ring_and_the_pointer() {
+        /// Half of the sign, and of the thickest line.
+        const NEAR: f32 = 5.2 + 1.25;
+        let middle = pos2(100.0, 100.0);
+        for radius in 15..=27 {
+            let radius = radius as f32;
+            for step in 0..=40 {
+                let share = step as f32 / 40.0;
+                // From "0" to "\u{2212}12 dB".
+                for words in [8.0, 17.0, 26.0, 46.0] {
+                    let sign = back(middle, radius, share, words);
+                    let way =
+                        |of: f32, share: f32| middle + Vec2::angled(angle(share)) * radius * of;
+                    let pointer = (0..=20).map(|i| way(0.3 + 0.035 * i as f32, share));
+                    let ends = [way(1.0, 0.0), way(1.0, 1.0)];
+                    for at in pointer.chain(ends) {
+                        let air = sign.distance(at) - NEAR;
+                        assert!(air > 2.5, "{air} px at {radius} px and {share}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Play your real guitar
 
-An electric or electro-acoustic guitar can run straight through Roadie's [pedalboard](song-tones.md#the-pedalboard): your live strings driving Roadie's compressors, dirt pedals, 18 amp heads, 16 cabinets, 6 microphones, modulations, echoes and reverbs. Live audio input is available in the desktop app only, not in the browser app.
+An electric or electro-acoustic guitar can run straight through Roadie's [pedalboard](song-tones.md#the-pedalboard): your live strings driving Roadie's compressors, dirt pedals, 18 amp heads, 16 cabinets, 6 microphones, modulations, echoes and reverbs. Live audio input is available in the desktop app only, not in the browser app. **Set it up** under **Guitar and sound** gives your guitar a track of its own.
 
 > [!WARNING]
 > Wear headphones, or turn your speakers down before enabling live input. If a microphone picks up your speakers, it will feed back and howl.
@@ -17,11 +17,12 @@ A MIDI keyboard or MIDI guitar sends MIDI notes rather than live audio and needs
 ## Set it up
 
 1. Plug your guitar into the audio interface, and connect the interface to your computer.
-2. In the desktop app's Play view, pick a preset whose rig you like (for example **Arena Crunch**) and switch from **Sounds** to **Pedalboard**.
-3. Tap the **Instrument** header on the first unit and choose **Your guitar**.
-4. Tap the foot of that unit where it says **Input is off**.
-5. Under **Audio input**, select your audio interface. **Automatic** uses the system default input, which on laptops is usually the built-in microphone.
-6. Switch on **Listen to your guitar** and play.
+2. In the desktop app's Play view, pick a preset whose rig you like (for example **Arena Crunch**). Your guitar takes over its amp and pedals.
+3. Tap **Guitar and sound** above the neck, then **Set it up** beside **An ordinary electric guitar**. Your guitar gets a track of its own, and the audio inputs open.
+4. Under **Audio input**, select your audio interface. **Automatic** uses the system default input, which on laptops is usually the built-in microphone.
+5. Switch on **Listen to your guitar** and play.
+
+You can also start on the **Pedalboard**: tap the **Instrument** header on the first unit, choose **Your guitar**, then tap the foot of that unit where it says **Input is off**.
 
 The input panel estimates round-trip latency from string to ear and offers [Fast response](when-notes-feel-late.md#fast-response) when the buffer is large.
 
@@ -42,11 +43,11 @@ Because Roadie records MIDI notes rather than audio waveforms, live guitar input
 
 ## If there is no sound
 
-Check the status message on the **Instrument** unit and underneath the sound title:
+Check the status message on the **Instrument** unit and underneath the sound title. Tap the foot of the unit to read all of it:
 
-- **No input was found** (or disconnected): reconnect your interface and tap **Try again**.
-- **System permission denied**: Windows and macOS govern all audio inputs under Microphone privacy settings. Tap **Open the settings** to allow desktop apps access.
-- **No signal arriving**: verify your cable, guitar volume knob, and which physical input channel your interface exposes first.
+- **No audio input was found** (or the chosen one is not connected): reconnect your interface and tap **Try again**.
+- **The system does not let Roadie use the microphone**: Windows and macOS govern all audio inputs under Microphone privacy settings. Tap **Open the settings** to allow desktop apps access.
+- **Nothing arrives**: verify your cable, guitar volume knob, and which physical input channel your interface exposes first.
 
 ## What has not been tried
 

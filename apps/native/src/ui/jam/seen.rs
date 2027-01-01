@@ -2,7 +2,7 @@
 
 use super::invite::UNNAMED;
 use crate::studio::{
-    jam::{Deed as LastDeed, Knock, LinkKind, LinkState, Player, Rights, Timing},
+    jam::{Knock, LinkKind, LinkState, Player, Rights, Timing},
     Studio,
 };
 use rh_jam::PlayerId;
@@ -15,7 +15,6 @@ pub struct Seen<'a> {
     pub everyone_may_start: bool,
     pub newcomers_may: Rights,
     pub timing: Timing,
-    pub last: Option<&'a LastDeed>,
     /// What guests see the host as, and whether that is a name.
     pub host: &'a str,
     pub is_named: bool,
@@ -51,7 +50,6 @@ pub fn look(studio: &Studio, links: Option<&[LinkState; 2]>, show: impl FnOnce(&
         everyone_may_start: jam.everyone_may_start(),
         newcomers_may: jam.newcomers_may(),
         timing: jam.timing(),
-        last: jam.last_deed(),
         host: studio.host_name(),
         is_named: studio.host_name() != UNNAMED,
         sound: armed.map_or("", |t| t.patch.name.as_str()),

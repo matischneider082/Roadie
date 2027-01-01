@@ -1,14 +1,35 @@
 /** What the frame remembers, apart from the song. */
 import { useLayoutEffect } from 'react';
-import { isWithoutInputs } from '../../core/jam';
+import { isControllerMode, isWithoutInputs } from '../../core/jam';
 import type { Studio } from '../../core/studio';
 
+import { startTyping } from '../ai/focus';
 import { askPage } from '../ai/state';
 import { setSelection, type ViewName } from '../selection';
 import { askPanel, createSavedStore, createStore } from '../store';
 
 /** The panel over the view, if any. */
-export const sheet = createStore<'songs' | 'guitar' | null>(null);
+export const sheet = createStore<'songs' | 'guitar' | 'help' | null>(null);
+
+/** The page of the sheet for MIDI controllers. Whoever is setting something up comes back to it. */
+export type GuitarPage = 'guitar' | 'feel' | 'remote' | 'others';
+export const guitarPage = createStore<GuitarPage>('guitar');
+
+/** Straight to where pedals and knobs are taught. */
+export function openHandsFree(): void {
+  guitarPage.set('remote');
+  sheet.set('guitar');
+}
+
+/** The page of the help: what the words mean, or what the keys do. */
+export type HelpPage = 'words' | 'keys';
+export const helpPage = createStore<HelpPage>('words');
+
+/** In place of whatever sheet is open. */
+export function openHelp(page: HelpPage): void {
+  helpPage.set(page);
+  sheet.set('help');
+}
 
 /** Something lies over the view and has the keys: a sheet, or a menu or another popover. */
 export const isCovered = (): boolean => sheet.get() !== null || document.querySelector('.popover') !== null;
@@ -40,8 +61,13 @@ export function openShowroom(tab?: string, itemId?: string): void {
   showroomOpen.set(true);
 }
 
-/** The stage controller view is open over the regular views (wired to ControllerView at integration). */
-export const controllerOpen = createStore(false);
+/** The stage controller is open over the regular views. Remembered like the view, as a phone may put the page away meanwhile. */
+const controller = createSavedStore('roadie.controller', ['open', 'closed'], 'closed');
+export const controllerOpen = {
+  get: () => controller.get() === 'open',
+  set: (isOpen: boolean) => controller.set(isOpen ? 'open' : 'closed'),
+  use: () => controller.use() === 'open',
+};
 
 /** Opens the stage controller view and dismisses tuner, sheets, and side panels. */
 export function openController(studio: Studio): void {
@@ -64,32 +90,73 @@ export function showView(studio: Studio, view: ViewName): void {
   setSelection({ view });
 }
 
-/** Opens or closes the tuner and clears competing overlays such as sheets or controller mode. */
+/** Opens or closes the tuner, in place of the view or of the controller's pads, and puts away the sheet over it. */
 export function toggleTuner(studio: Studio): void {
   if (isWithoutInputs(studio.jam)) return;
   if (studio.view.tuner) return studio.closeTuner();
   sheet.set(null);
-  controllerOpen.set(false);
   studio.openTuner();
 }
 
 /** Someone is about to type a wish: the field of the panel takes the focus and sets this back. */
 export const askFocus = createStore(false);
 
-/** The S key: from anywhere, straight to Roadie. No local tools in somebody else's song. */
-export function goAsk(studio: Studio): void {
+/** From anywhere, straight to Roadie. No local tools in somebody else's song. */
+export function goAsk(studio: Studio, byKey = false): void {
   if (studio.jam) return;
   sheet.set(null);
   if (controllerOpen.get()) showView(studio, 'play');
   showroomOpen.set(false);
   askPage.set('roadie');
   askPanel.set(true);
-  askFocus.set(true);
+  if (byKey) askFocus.set(true);
+  else startTyping();
+}
+
+/** What the last Undo or Redo did, for those who hear the page. */
+export const undone = createStore('');
+function tell(words: string): void {
+  // The same words a second time are only read when something in them is new.
+  undone.set(undone.get() === words ? `${words}\u00a0` : words);
+}
+
+/** Somebody else's page answers later, so only one's own says what went. */
+export function undo(studio: Studio): void {
+  const { canUndo, undoLabel } = studio.view;
+  if (!canUndo) return;
+  studio.dispatch({ type: 'undo' });
+  if (!studio.jam) tell(undoLabel ? `Undone: ${undoLabel}` : 'Undone');
+}
+export function redo(studio: Studio): void {
+  if (!studio.view.canRedo) return;
+  studio.dispatch({ type: 'redo' });
+  // What came back is what Undo would take away next.
+  const { undoLabel } = studio.view;
+  if (!studio.jam) tell(undoLabel ? `Redone: ${undoLabel}` : 'Redone');
+}
+
+/** The question mark, from anywhere in the studio. The controller has pads instead. */
+export function toggleKeys(studio: Studio): void {
+  if (isControllerMode(studio.jam) || controllerOpen.get()) return;
+  if (sheet.get() === 'help' && helpPage.get() === 'keys') sheet.set(null);
+  else openHelp('keys');
+}
+
+/** M and Shift + M, for the track that is chosen, with the same rights as the buttons on its strip. */
+export function switchTrack(studio: Studio, what: 'mute' | 'solo'): void {
+  const { armed, project, tuner } = studio.view;
+  const track = project.tracks.find(({ id }) => id === armed);
+  if (!track || tuner || controllerOpen.get()) return;
+  const granted = studio.jam?.granted;
+  if (granted && !(what === 'mute' ? granted.track(track.id) : granted.song)) return;
+  studio.dispatch({ type: 'setMix', track: track.id, mix: { ...track.mix, [what]: !track.mix[what] } });
 }
 
 /** The Escape key, when nothing on top wants it. */
 export function goBack(studio: Studio): void {
-  if (showroomOpen.get()) showroomOpen.set(false);
+  const isAboutToRecord = studio.status.state === 'countIn' || studio.status.state === 'waiting';
+  if (isAboutToRecord && (studio.jam?.granted.transport ?? true)) studio.dispatch({ type: 'playStop' });
+  else if (showroomOpen.get()) showroomOpen.set(false);
   else if (studio.view.tuner) studio.closeTuner();
   else if (controllerOpen.get()) controllerOpen.set(false);
   else askPanel.set(false);
@@ -117,5 +184,7 @@ export const surface = createSavedStore('roadie.surface', ['neck', 'keys', 'lear
 
 /** The letters of the computer keyboard play notes. */
 export const typing = createStore(false);
+/** Whether a letter, a digit or a sign does something when it is pressed alone. Not for whoever dictates, or whose hand slips. */
+export const singleKeys = createSavedStore('roadie.single-keys', ['on', 'off'], 'on');
 /** Lowest C on the screen and under the letter A. Three octaves from C2 hold most of a guitar's notes. */
 export const keysOctave = createStore(globalThis.innerWidth < 1300 ? 3 : 2);

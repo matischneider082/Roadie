@@ -40,6 +40,8 @@ const WIDE = 280;
 const HIGH = 264;
 const FLOOR = 256;
 const HEAD = 58;
+/** Room for the handle and its line. The drawing ends there, so that a small amplifier has no empty wall over it. */
+const ABOVE = 10;
 
 /** The panel with its knobs: as high as this wherever it is, in a head or on top of a combo. */
 const PANEL = 34;
@@ -52,7 +54,7 @@ interface AmpDrawingProps {
 
 /**
  * An amplifier on the cabinet that goes with it, in the lines of the app's own icon. Its knobs stand where its numbers
- * are. A picture only: say beside it what it is.
+ * are. As high as the thing itself, so let those in a row end on one line. A picture only: say beside it what it is.
  */
 export function AmpDrawing({ amp, on }: AmpDrawingProps) {
   const box = BOXES[amp.matchedCab as CabKind] ?? null;
@@ -65,7 +67,7 @@ export function AmpDrawing({ amp, on }: AmpDrawingProps) {
   const middle = 1 + wide / 2;
   const top = box?.combo ? FLOOR - box.high - PANEL - 14 : FLOOR - (box?.high ?? 0) - HEAD - (box ? 3 : 0);
   return (
-    <svg className="gear-drawing gear-amp" viewBox={`0 0 ${WIDE} ${HIGH}`} style={tint(amp.color)} aria-hidden="true">
+    <svg className="gear-drawing gear-amp" viewBox={`0 ${top - ABOVE} ${WIDE} ${HIGH - top + ABOVE}`} style={tint(amp.color)} aria-hidden="true">
       {box?.combo ? (
         <>
           <Handle x={middle} y={top} />

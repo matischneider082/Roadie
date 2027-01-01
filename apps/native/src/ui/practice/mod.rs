@@ -1,658 +1,734 @@
 //! The practice screen owns a separate score. Nothing here loads a project into
-//! the session, moves its transport or introduces an edit into its undo history.
+//! the session or introduces an edit into its undo history. Of its transport it
+//! asks one thing: that a song which is playing stops when another one starts here.
+mod bars;
+mod chooser;
+mod corrections;
+mod highway;
 mod input;
+mod kept;
+mod keys;
+mod measure;
+mod pictures;
+#[cfg(test)]
+pub(in crate::ui) mod player_tests;
+mod results;
+mod run;
+#[cfg(test)]
+mod run_tests;
+mod said;
+mod setup;
+mod sound;
 mod stage;
 
-use super::widgets::{form, line, Button, Entry, Fader, Icon};
-use crate::{files, host::practice::Clock, studio::Studio, theme};
-use eframe::egui::{pos2, vec2, Align2, Key, Rect, ScrollArea, Ui, UiBuilder};
-use rh_practice::{Chart, Judge, Progress, Settings, Song};
+use super::{
+    ai::parts::{following, link_at},
+    typing::Typing,
+    widgets::{form, line, paint, Button, Icon},
+};
+use crate::{studio::Studio, theme};
+use eframe::egui::{
+    accesskit::Role, pos2, vec2, Align2, Context, Event, Key, Mesh, OpenUrl, Painter, Pos2, Rect,
+    Response, ScrollArea, TouchPhase, Ui, UiBuilder,
+};
+use input::Way;
+use kept::{Kept, OfSong};
+use rh_model::{Action, TransportState};
+use rh_practice::{Progress, Settings, Song};
+use run::{Ended, Finished, Rounds, Run, Turn};
 use std::{
-    path::PathBuf,
-    sync::{
-        atomic::Ordering,
-        mpsc::{self, Receiver},
-        Arc,
-    },
-    time::Duration,
+    sync::mpsc::{self, Receiver, Sender},
+    time::{Duration, Instant},
 };
 
 const LEVELS: [&str; 4] = ["Rhythm", "Notes", "Groove", "Full part"];
 const TITLES: [&str; 3] = ["Blinding Lights", "Uptown Funk", "Seven Nation Army"];
+const NO_OUTPUT: &str = "There is no sound output. Connect one, then try again.";
+/// The page about all this in the player's guide.
+const GUIDE: &str = "https://getroadie.cloud/guide/play-a-song/";
 
 #[derive(Default)]
 pub(super) struct Practice {
     song: Option<Song>,
+    /// A recording as it was heard, before anything was put right.
+    original: Option<Song>,
     artist: String,
+    /// What was chosen on the set-up page. A detour from the results leaves it alone.
     settings: Settings,
-    loading: Option<Receiver<Result<Prepared, String>>>,
-    message: String,
+    repeat: bool,
+    choice: chooser::Choice,
+    bars: bars::Bars,
+    desk: corrections::Desk,
+    timing: setup::Timing,
     input: input::Input,
     run: Option<Run>,
-    result: Option<(Progress, (u8, u32))>,
-    loop_bars: bool,
-    correction: usize,
-    original: Option<Song>,
+    result: Option<(Progress, Finished)>,
+    loading: Option<Receiver<Result<Ready, String>>>,
+    /// Since when the worker is busy, rather than waiting for the player to find a file.
+    working: Option<Instant>,
+    /// What came of the last tap, where it did not lead on.
+    message: String,
+    hands: Hands,
+    typing: Typing,
 }
 
-struct Run {
-    clock: Arc<Clock>,
-    rate: u32,
-    judge: Judge,
-}
-
-impl Drop for Run {
-    fn drop(&mut self) {
-        self.clock.stop.store(true, Ordering::Release);
-    }
-}
-
-enum Prepared {
-    Song(Song, String),
-    Guide(Chart, Vec<f32>, u32),
+/// What a worker has to say.
+enum Ready {
+    /// The player has found a file, which is being read now.
+    Chosen,
+    Song(Box<Song>, String),
+    Guide(Box<run::Prepared>),
+    /// The sound of the run that is paused, for an output with another rate.
+    Again(Vec<f32>, u32),
     Cancelled,
 }
 
-#[derive(PartialEq)]
 enum Move {
     Stay,
-    Back,
-    Start,
-    Setup,
+    Leave,
     Songs,
-    Finish,
+    Setup,
+    /// With these settings, which may be a detour from others.
+    Start(Settings, Option<Settings>),
+    Pause(String),
+    Resume,
+    Finish {
+        stopped: bool,
+    },
+    Cancel,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Page {
+    Songs,
+    Setup,
+    Run,
+    Paused,
+    Results,
+}
+
+/// Whoever came to a page with the keys has them on what matters there, and nobody else does.
+#[derive(Default)]
+struct Hands {
+    by_key: bool,
+    /// The cursor was in a field in the last picture, so Escape speaks to that.
+    writing: bool,
+    page: Option<Page>,
+    greets: bool,
+}
+
+impl Hands {
+    fn follow(&mut self, ctx: &Context, page: Page) {
+        if self.page.is_none() {
+            self.by_key = ctx.memory(|m| m.focused()).is_some();
+        }
+        ctx.input(|i| {
+            for event in &i.events {
+                match event {
+                    Event::Key { pressed: true, .. } => self.by_key = true,
+                    Event::PointerButton { pressed: true, .. } => self.by_key = false,
+                    Event::Touch { phase, .. } if *phase == TouchPhase::Start => {
+                        self.by_key = false;
+                    }
+                    _ => {}
+                }
+            }
+        });
+        if self.page != Some(page) {
+            self.page = Some(page);
+            self.greets = self.by_key;
+            ctx.memory_mut(|m| m.focused().into_iter().for_each(|id| m.surrender_focus(id)));
+        }
+    }
+
+    /// This is what matters most on the page.
+    fn greet(&mut self, control: &Response) {
+        if std::mem::take(&mut self.greets) {
+            control.request_focus();
+        }
+    }
 }
 
 impl Practice {
+    /// Draw the page and act on what is touched. The answer is true once it is left.
     pub(super) fn show(&mut self, ui: &mut Ui, studio: &mut Studio) -> bool {
-        let window = ui.max_rect();
-        ui.painter().rect_filled(window, 0, theme::LOW);
-        let rect = window.shrink2(vec2(28.0, 16.0));
-        let mut ui = ui.new_child(UiBuilder::new().max_rect(rect).id_salt("practice"));
-        let ui = &mut ui;
-        self.poll(studio);
-        let back = ui.input(|i| i.key_pressed(Key::Escape));
-        let what = if back {
-            Move::Back
-        } else if self.loading.is_some() {
-            ui.ctx().request_repaint_after(Duration::from_millis(50));
-            centred(
-                ui,
-                rect.center().y - 36.0,
-                if self.song.is_some() {
-                    "Preparing the count-in…"
-                } else {
-                    "Opening on this computer…"
-                },
-                30.0,
-            );
-            let at = Rect::from_center_size(rect.center() + vec2(0.0, 40.0), vec2(180.0, 52.0));
-            if Button::new("Cancel").second().at(ui, at).clicked() {
-                Move::Back
-            } else {
-                Move::Stay
-            }
-        } else if let Some(mut song) = self.song.take() {
-            let next = if let Some(run) = &mut self.run {
-                if studio.practice_rate() != Some(run.rate)
-                    || studio.jam().is_live()
-                    || studio.tuner_is_open()
-                    || studio.clip_remaining().is_some()
-                    || (self.input.microphone && input::monitoring(studio))
-                    || studio.status().state != rh_model::TransportState::Stopped
-                {
-                    self.message =
-                        "The audio device or transport changed. Stop the song and try again."
-                            .into();
-                    Move::Setup
-                } else {
-                    stage::play(
-                        ui,
-                        studio,
-                        &song,
-                        &self.artist,
-                        &self.settings,
-                        run,
-                        &mut self.input,
-                    )
-                }
-            } else if let Some((score, best)) = &self.result {
-                result(
-                    ui,
-                    &song,
-                    &mut self.settings,
-                    score,
-                    *best,
-                    &mut self.loop_bars,
-                )
-            } else {
-                self.setup(ui, studio, &mut song)
-            };
-            self.song = Some(song);
-            next
-        } else {
-            self.choose(ui, studio)
+        let (ctx, window) = (ui.ctx().clone(), ui.max_rect());
+        self.typing.before(&ctx);
+        paint::ground(ui.painter(), window);
+        self.poll(&ctx, studio);
+        self.hands.follow(&ctx, self.page());
+        // The touch keyboard lies over the lower end of the window while a number is typed.
+        let free = window.with_max_y(window.bottom() - self.typing.covered());
+        let mut page = ui.new_child(UiBuilder::new().max_rect(free).id_salt("practice"));
+        let mut wish = self.draw(&mut page, studio);
+        if let Some(why) = self.interruption(studio) {
+            wish = Move::Pause(why.into());
+        }
+        let was_writing = std::mem::replace(&mut self.hands.writing, ctx.text_edit_focused());
+        if !was_writing && ctx.input(|i| i.key_pressed(Key::Escape)) {
+            wish = self.back();
+        }
+        ui.expand_to_include_rect(window);
+        let is_left = self.act(wish, &ctx, studio);
+        self.typing.after(&ctx);
+        is_left
+    }
+
+    fn page(&self) -> Page {
+        match (&self.song, &self.run) {
+            (None, _) => Page::Songs,
+            (_, Some(run)) if run.is_paused() => Page::Paused,
+            (_, Some(_)) => Page::Run,
+            _ if self.result.is_some() => Page::Results,
+            _ => Page::Setup,
+        }
+    }
+
+    fn draw(&mut self, ui: &mut Ui, studio: &mut Studio) -> Move {
+        let Some(mut song) = self.song.take() else {
+            return self.choose(ui, studio);
         };
-        if what != Move::Stay {
-            ui.ctx().request_repaint();
+        let wish = if let Some(mut run) = self.run.take() {
+            let wish = self.play(ui, studio, &song, &mut run);
+            self.run = Some(run);
+            wish
+        } else if let Some((score, finished)) = self.result.take() {
+            let wish = self.show_result(ui, &song, &score, &finished);
+            self.result = Some((score, finished));
+            wish
+        } else {
+            self.set_up(ui, studio, &mut song)
+        };
+        self.song = Some(song);
+        wish
+    }
+
+    /// What Escape does.
+    fn back(&self) -> Move {
+        match self.page() {
+            _ if self.loading.is_some() => Move::Cancel,
+            Page::Songs => Move::Leave,
+            Page::Setup | Page::Results => Move::Songs,
+            Page::Run => Move::Pause(String::new()),
+            Page::Paused => Move::Resume,
         }
-        match what {
-            Move::Stay => (),
-            Move::Back if self.loading.is_some() => self.loading = None,
-            Move::Back if self.song.is_none() => return true,
-            Move::Setup | Move::Back if self.run.is_some() => {
-                self.input.release(studio);
-                self.run = None;
+    }
+
+    fn act(&mut self, wish: Move, ctx: &Context, studio: &mut Studio) -> bool {
+        match wish {
+            Move::Stay => return false,
+            Move::Leave => {
+                self.put_away(ctx, studio);
+                return true;
             }
-            Move::Back | Move::Songs => {
-                self.remember(studio);
+            Move::Songs => self.put_away(ctx, studio),
+            Move::Setup => {
                 self.input.release(studio);
-                *self = Self::default();
+                (self.run, self.result) = (None, None);
+                self.message.clear();
             }
-            Move::Setup => self.result = None,
-            Move::Start => self.start(studio),
-            Move::Finish => {
+            Move::Start(settings, from) => self.start(settings, from, ctx, studio),
+            Move::Pause(trouble) => {
                 self.input.release(studio);
-                if let (Some(mut run), Some(song)) = (self.run.take(), &self.song) {
-                    let score = run.judge.advance(run.judge.chart.duration + 1.0);
-                    let s = &self.settings;
-                    let id = format!(
-                        "{}:{}:{}:{}:{}:{}:{}:{}",
-                        song.id, s.part, s.level, s.speed, s.first, s.last, song.bpm, song.offset
-                    );
-                    let best = studio.practice_best(&id, score.accuracy, score.best);
-                    if self.loop_bars {
-                        run.clock.rewind();
-                        run.judge = Judge::new(run.judge.chart.clone());
-                        self.input.begin();
-                        self.run = Some(run);
-                    } else {
-                        self.result = Some((score, best));
-                    }
+                if let Some(run) = &mut self.run {
+                    run.pause(trouble);
                 }
             }
+            Move::Resume => self.resume(ctx, studio),
+            Move::Finish { stopped } => self.finish(stopped, studio),
+            Move::Cancel => (self.loading, self.working) = (None, None),
         }
+        ctx.request_repaint();
         false
     }
 
-    fn worker(&mut self, f: impl FnOnce() -> Result<Prepared, String> + Send + 'static) {
+    // ------------------------------------------------------------ work beside the picture
+
+    fn work(
+        &mut self,
+        ctx: &Context,
+        work: impl FnOnce(&Sender<Result<Ready, String>>) -> Result<Ready, String> + Send + 'static,
+    ) {
         let (send, receive) = mpsc::channel();
+        let ctx = ctx.clone();
+        let thread = std::thread::Builder::new().name("practice".into());
+        let job = move || {
+            let done = work(&send);
+            let _ = send.send(done);
+            ctx.request_repaint();
+        };
         self.message.clear();
-        match std::thread::Builder::new()
-            .name("practice".into())
-            .spawn(move || {
-                let _ = send.send(f());
-            }) {
-            Ok(_) => self.loading = Some(receive),
-            Err(_) => self.message = "Could not start preparing the song. Try again.".into(),
+        match thread.spawn(job) {
+            Ok(_) => (self.loading, self.working) = (Some(receive), Some(Instant::now())),
+            Err(_) => self.message = "The computer is too busy to do that. Try again.".into(),
         }
     }
 
-    fn poll(&mut self, studio: &mut Studio) {
-        let Some(job) = &self.loading else { return };
-        let ready = match job.try_recv() {
-            Ok(done) => done,
-            Err(mpsc::TryRecvError::Empty) => return,
-            Err(_) => Err("Could not prepare this song. Try another file.".into()),
-        };
-        self.loading = None;
-        match ready {
-            Err(message) => self.message = message,
-            Ok(Prepared::Cancelled) => (),
-            Ok(Prepared::Song(mut song, artist)) => {
-                if song.estimated {
-                    self.original = Some(song.clone());
-                    if let Some(edits) = studio.practice_edits(&song.id) {
-                        restore_edits(&mut song, edits);
-                    }
-                }
-                self.settings = Settings::default();
-                self.song = Some(song);
-                self.artist = artist;
-            }
-            Ok(Prepared::Guide(chart, pcm, rate)) => {
-                if studio.practice_rate() == Some(rate) {
-                    if let Some(clock) = studio.practice_player().start(pcm, rate) {
-                        self.input.begin();
-                        self.input.bottom = chart
-                            .cues
-                            .iter()
-                            .find_map(|c| c.keys.first())
-                            .map_or(60, |k| (*k / 12 * 12).min(115));
-                        self.run = Some(Run {
-                            clock,
-                            rate,
-                            judge: Judge::new(chart),
-                        });
-                        return;
-                    }
-                }
-                self.message = "The audio output changed. Try again.".into();
-            }
-        }
+    /// Whether the worker takes long enough to speak about it.
+    fn is_slow(&self) -> bool {
+        let is_long = |since: Instant| since.elapsed() > Duration::from_millis(300);
+        self.loading.is_some() && self.working.is_some_and(is_long)
     }
 
-    fn remember(&self, studio: &mut Studio) {
-        let (Some(song), Some(original)) = (&self.song, &self.original) else {
-            return;
-        };
-        let notes: Vec<_> = song.parts[0]
-            .notes
-            .iter()
-            .zip(&original.parts[0].notes)
-            .enumerate()
-            .filter(|(_, (now, old))| now != old)
-            .map(|(i, (cue, _))| (i, cue.time, cue.keys.first().copied()))
-            .take(4096)
-            .collect();
-        let changed =
-            song.bpm != original.bpm || song.offset != original.offset || !notes.is_empty();
-        studio.save_practice_edits(
-            &song.id,
-            changed.then(|| files::Corrections {
-                id: song.id.clone(),
-                bpm: song.bpm,
-                offset: song.offset,
-                notes,
-            }),
-        );
-    }
-
-    fn start(&mut self, studio: &mut Studio) {
-        self.remember(studio);
-        self.result = None;
-        let Some(mut song) = self.song.clone() else {
-            return;
-        };
-        let Some(rate) = studio.practice_rate() else {
-            self.message = "Connect an audio output, then try again.".into();
-            return;
-        };
-        let settings = self.settings;
-        self.worker(move || {
-            if song.estimated {
-                if let Some(part) = song.parts.first_mut() {
-                    part.notes.retain(|cue| !cue.keys.is_empty());
-                    part.notes.sort_by(|a, b| a.time.total_cmp(&b.time));
+    fn poll(&mut self, ctx: &Context, studio: &mut Studio) {
+        while let Some(job) = &self.loading {
+            let ready = match job.try_recv() {
+                Ok(Ok(Ready::Chosen)) => {
+                    self.working = Some(Instant::now());
+                    continue;
                 }
-            }
-            let chart = song.chart(&settings)?;
-            let samples = song.render(&settings, rate)?;
-            Ok(Prepared::Guide(chart, samples, rate))
-        });
-    }
-
-    fn open(&mut self, studio: &Studio, path: Option<PathBuf>, hit: Option<(String, String)>) {
-        let dialog = studio.practice_dialog();
-        self.worker(move || {
-            let path = path.or_else(|| {
-                dialog
-                    .set_title("Play a song")
-                    .add_filter(
-                        "Roadie, MIDI, MP3 or WAV",
-                        &["json", "mid", "midi", "mp3", "wav"],
-                    )
-                    .pick_file()
-            });
-            let Some(path) = path else {
-                return Ok(Prepared::Cancelled);
+                Ok(done) => done,
+                Err(mpsc::TryRecvError::Empty) => {
+                    return ctx.request_repaint_after(Duration::from_millis(50));
+                }
+                Err(_) => Err("That did not work. Try again, or choose another song.".into()),
             };
-            let bytes = files::read_up_to(&path, rh_practice::MAX_BYTES).map_err(|e| {
-                if e.kind() == std::io::ErrorKind::FileTooLarge {
-                    "Choose a file up to 96 MiB."
-                } else {
-                    "Could not read this file. Check its location and try again."
-                }
-            })?;
-            let mut song = Song::open(
-                &path.file_name().unwrap_or_default().to_string_lossy(),
-                &bytes,
-            )?;
-            let mut artist = String::new();
-            if let Some((title, by)) = hit {
-                if matches_title(&song.name, &title) {
-                    song.name = title;
-                    artist = by;
+            (self.loading, self.working) = (None, None);
+            match ready {
+                Err(message) => match &mut self.run {
+                    Some(run) => run.trouble = message,
+                    None => self.message = message,
+                },
+                Ok(Ready::Chosen | Ready::Cancelled) => {}
+                Ok(Ready::Song(song, artist)) => self.take_up(*song, artist, ctx, studio),
+                Ok(Ready::Guide(ready)) => self.begin(*ready, studio),
+                Ok(Ready::Again(pcm, rate)) => {
+                    if let Some(run) = &mut self.run {
+                        run.replace(pcm, rate);
+                    }
+                    self.go_on(studio);
                 }
             }
-            Ok(Prepared::Song(song, artist))
+        }
+    }
+
+    // ------------------------------------------------------------ a song
+
+    /// Have it before one, with what was put right and chosen for it before.
+    fn take_up(&mut self, mut song: Song, artist: String, ctx: &Context, studio: &Studio) {
+        self.original = None;
+        self.message.clear();
+        if song.estimated {
+            self.original = Some(song.clone());
+            if let Some(edits) = studio.practice_edits(&song.id) {
+                corrections::restore(&mut song, edits);
+            }
+        }
+        let kept = Kept::load(ctx);
+        self.input.recall(&kept);
+        let of_song = kept.song(&song).unwrap_or(OfSong {
+            settings: Settings {
+                level: 1,
+                guide: 0.65,
+                ..Settings::default()
+            },
+            repeat: false,
+            dropped: None,
+        });
+        (self.settings, self.repeat) = (of_song.settings, of_song.repeat);
+        self.desk = corrections::Desk::new(of_song.dropped);
+        (self.song, self.artist) = (Some(song), artist);
+    }
+
+    /// Keep what was put right in a recording.
+    fn remember(&self, studio: &mut Studio) {
+        if let (Some(song), Some(original)) = (&self.song, &self.original) {
+            studio.save_practice_edits(&song.id, corrections::changes(song, original));
+        }
+    }
+
+    fn put_away(&mut self, ctx: &Context, studio: &mut Studio) {
+        self.remember(studio);
+        self.input.release(studio);
+        if let Some(song) = &self.song {
+            let mut kept = Kept::load(ctx);
+            self.input.note(&mut kept);
+            let of_song = OfSong {
+                settings: self.settings,
+                repeat: self.repeat,
+                dropped: self.desk.dropped.take(),
+            };
+            kept.keep(&song.id, of_song);
+            kept.save(ctx);
+        }
+        *self = Self {
+            hands: std::mem::take(&mut self.hands),
+            typing: std::mem::take(&mut self.typing),
+            ..Self::default()
+        };
+    }
+
+    // ------------------------------------------------------------ a run
+
+    fn start(
+        &mut self,
+        settings: Settings,
+        from: Option<Settings>,
+        ctx: &Context,
+        studio: &mut Studio,
+    ) {
+        if self.loading.is_some() {
+            return;
+        }
+        self.remember(studio);
+        self.desk.be_quiet();
+        self.timing.stop();
+        let rate = match make_room(studio, self.input.way) {
+            Ok(rate) => rate,
+            Err(why) => return self.message = why,
+        };
+        let Some(song) = self.song.clone() else {
+            return;
+        };
+        let from = from.filter(|from| *from != settings);
+        let turn = Turn {
+            settings: playable(settings, &song, self.input.way),
+            from,
+            loops: self.repeat && from.is_none(),
+        };
+        self.work(ctx, move |_| {
+            Ok(Ready::Guide(Box::new(run::prepare(song, turn, rate)?)))
         });
     }
 
-    fn choose(&mut self, ui: &mut Ui, studio: &Studio) -> Move {
-        if header(ui, "Play a song", "Back") {
-            return Move::Back;
+    fn begin(&mut self, ready: run::Prepared, studio: &mut Studio) {
+        let run = (studio.practice_rate() == Some(ready.rate))
+            .then(|| Run::begin(ready, studio.practice_player()));
+        let Some(run) = run.flatten() else {
+            self.message = "The sound output changed. Try again.".into();
+            return;
+        };
+        self.input.begin();
+        (self.run, self.result) = (Some(run), None);
+    }
+
+    fn resume(&mut self, ctx: &Context, studio: &mut Studio) {
+        if self.loading.is_some() {
+            return;
         }
-        let area = body(ui);
-        let [left, right] = halves(area);
-        column(ui, left, "music", |ui| {
-            heading(ui, "Your music");
-            if Entry::deed("Current song")
-                .icon(Icon::Play)
-                .about(&studio.view().project.name)
-                .show(ui)
-                .clicked()
-            {
-                let project = studio.view().project.clone();
-                self.worker(move || {
-                    Ok(Prepared::Song(Song::from_project(&project)?, String::new()))
+        let rate = make_room(studio, self.input.way);
+        let (Some(run), Some(song)) = (&mut self.run, &self.song) else {
+            return;
+        };
+        match rate {
+            Err(why) => run.trouble = why,
+            Ok(rate) if rate == run.rate => self.go_on(studio),
+            Ok(rate) => {
+                let (song, settings) = (song.clone(), run.turn.settings);
+                self.work(ctx, move |_| {
+                    Ok(Ready::Again(run::render(song, &settings, rate)?, rate))
                 });
             }
-            if Entry::deed("Open a file")
-                .icon(Icon::Folder)
-                .about("Roadie, MIDI, MP3 or WAV")
-                .show(ui)
-                .clicked()
-            {
-                self.open(studio, None, None);
-            }
-            if !studio.recent_songs().is_empty() {
-                form::heading(ui, "Saved songs", false);
-            }
-            for song in studio.recent_songs() {
-                if Entry::deed(&song.title).tag(&song.path).show(ui).clicked() {
-                    self.open(studio, Some(song.path.clone()), None);
-                }
-            }
-        });
-        column(ui, right, "hits", |ui| {
-            heading(ui, "Try a hit");
-            form::note(
-                ui,
-                "Choose your own file to play. Your music stays on this computer.",
-            );
-            ui.add_space(16.0);
-            for title in TITLES {
-                if let Some(hit) = studio.catalog().songs.iter().find(|s| s.title == title) {
-                    if Entry::deed(&hit.title)
-                        .font(theme::medium(22.0))
-                        .about(&hit.artist)
-                        .icon(Icon::Folder)
-                        .show(ui)
-                        .clicked()
-                    {
-                        self.open(studio, None, Some((hit.title.clone(), hit.artist.clone())));
-                    }
-                }
-            }
-        });
-        footer(ui, &self.message);
-        Move::Stay
+        }
     }
 
-    fn setup(&mut self, ui: &mut Ui, studio: &Studio, song: &mut Song) -> Move {
-        if header(ui, &song.name, "Songs") {
-            return Move::Songs;
-        }
-        let [left, right] = halves(body(ui));
-        let s = &mut self.settings;
-        column(ui, left, "setup", |ui| {
-            heading(ui, "Choose a part");
-            if !song.parts.is_empty() {
-                let index = s.part.min(song.parts.len() - 1);
-                let row = form::row(ui, 50.0);
-                let step = form::stepper(
-                    ui,
-                    row,
-                    "Part",
-                    &song.parts[index].name,
-                    index > 0,
-                    index + 1 < song.parts.len(),
-                );
-                s.part = index.saturating_add_signed(step as isize);
-            }
-            let pulse_only = song.estimated
-                && song
-                    .parts
-                    .first()
-                    .is_none_or(|part| part.notes.iter().all(|cue| cue.keys.is_empty()));
-            if pulse_only {
-                s.level = 0;
-            }
-            let cells = form::cells::<4>(form::row(ui, 52.0));
-            for (i, r) in cells.into_iter().enumerate() {
-                if Button::new(LEVELS[i])
-                    .enabled((!pulse_only || i == 0) && (!self.input.microphone || i < 2))
-                    .open(s.level as usize == i)
-                    .at(ui, r)
-                    .clicked()
-                {
-                    s.level = i as u8;
-                }
-            }
-            form::note(
-                ui,
-                if pulse_only {
-                    "No clear notes here. Tap any note to play the beat."
-                } else {
-                    [
-                        "Tap the pulse with any note.",
-                        "Follow the notes one at a time.",
-                        "Play the rhythm of the part.",
-                        "Play every note, including chords.",
-                    ][s.level as usize]
-                },
-            );
-            adjust(
-                ui,
-                "Speed",
-                &format!("{}%", s.speed),
-                s.speed > 50,
-                s.speed < 110,
-                |by| s.speed = (s.speed as i32 + by * 5) as u8,
-            );
-            let volume = (s.guide * 100.0).round() as i32;
-            adjust(
-                ui,
-                "Guide volume",
-                &format!("{volume}%"),
-                volume > 0,
-                volume < 100,
-                |by| s.guide = (volume + by * 10).clamp(0, 100) as f32 / 100.0,
-            );
-            let bars = song.bars().max(1);
-            let last = if s.last == 0 { bars } else { s.last.min(bars) };
-            s.first = s.first.clamp(1, last);
-            adjust(
-                ui,
-                "First bar",
-                &s.first.to_string(),
-                s.first > 1,
-                s.first < last,
-                |by| s.first = s.first.saturating_add_signed(by),
-            );
-            adjust(
-                ui,
-                "Last bar",
-                &last.to_string(),
-                last > s.first,
-                last < bars,
-                |by| s.last = last.saturating_add_signed(by),
-            );
-            let [a, b] = form::cells(form::row(ui, 48.0));
-            if Button::new("Loop bars")
-                .lamp(self.loop_bars)
-                .at(ui, a)
-                .clicked()
-            {
-                self.loop_bars = !self.loop_bars;
-            }
-            if Button::new("Whole song").at(ui, b).clicked() {
-                s.first = 1;
-                s.last = 0;
-                self.loop_bars = false;
-            }
-        });
-        column(ui, right, "listen", |ui| {
-            heading(ui, "How to play");
-            self.input.setup(ui, studio);
-            if song.estimated {
-                if let Some(original) = &self.original {
-                    corrections(ui, song, original, &mut self.correction);
-                    if Button::new("Reset estimates").show(ui).clicked() {
-                        *song = original.clone();
-                    }
-                }
-            }
-        });
-        if self.input.microphone && s.level > 1 {
-            s.level = 1;
-        }
-        if s.last > song.bars() {
-            s.last = 0;
-        }
-        let rect = ui.max_rect();
-        let row = rect.with_min_y(rect.bottom() - 64.0);
-        let button = row.with_min_x(row.right() - 210.0);
-        let message = if self.message.is_empty() {
-            "One bar to count you in. Your original song stays as it is."
-        } else {
-            &self.message
+    fn go_on(&mut self, studio: &mut Studio) {
+        let Some(run) = &mut self.run else {
+            return;
         };
-        line(
-            ui.painter(),
-            row.left_center(),
-            Align2::LEFT_CENTER,
-            message,
-            &theme::text(18.0),
-            theme::CHOICE,
-            row.width() - 224.0,
-        );
-        if Button::new("Start")
-            .answer()
-            .icon(Icon::Play)
-            .at(ui, button)
-            .clicked()
-        {
-            return Move::Start;
+        if run.resume(studio.practice_player()) {
+            run.is_quiet = false;
+            self.input.listen_anew();
+        } else {
+            run.trouble = NO_OUTPUT.into();
         }
-        Move::Stay
     }
-}
 
-fn matches_title(name: &str, title: &str) -> bool {
-    let normalise = |text: &str| {
-        text.chars()
-            .filter(|c| c.is_alphanumeric())
-            .flat_map(char::to_lowercase)
-            .collect::<String>()
-    };
-    normalise(name).contains(&normalise(title))
-}
-
-fn restore_edits(song: &mut Song, edits: &files::Corrections) {
-    if (30.0..=300.0).contains(&edits.bpm) && (0.0..song.duration).contains(&edits.offset) {
-        song.bpm = edits.bpm;
-        song.offset = edits.offset;
+    /// Why the run cannot go on, in one sentence for each reason.
+    fn interruption(&mut self, studio: &Studio) -> Option<&'static str> {
+        let run = self.run.as_mut().filter(|run| !run.is_paused())?;
+        let state = studio.status().state;
+        run.is_quiet |= state == TransportState::Stopped;
+        let is_mic = self.input.way == Way::Mic;
+        Some(match studio.practice_rate() {
+            None => "There is no sound output, so the song is paused. Connect one, then go on.",
+            Some(rate) if rate != run.rate => "The sound output changed, so the song is paused.",
+            _ if studio.jam().is_live() => {
+                "A session started, so the song is paused. End the session to go on."
+            }
+            _ if studio.tuner_is_open() => "The tuner was opened, so the song is paused.",
+            _ if studio.clip_remaining().is_some() => {
+                "A clip is being recorded, so the song is paused. Go on when it is done."
+            }
+            _ if is_mic && input::monitoring(studio) => {
+                "Your guitar took the audio input, so the song is paused. Turn it off on the \
+                 pedalboard to go on."
+            }
+            _ if !run.is_quiet || state == TransportState::Stopped => return None,
+            _ if state == TransportState::Playing => {
+                "The song in Arrange started to play, so this one is paused."
+            }
+            _ => {
+                "Something in Roadie started to record, so the song is paused. Go on when the \
+                 recording is done."
+            }
+        })
     }
-    let duration = song.duration;
-    let Some(part) = song.parts.first_mut() else {
-        return;
-    };
-    for &(i, time, key) in edits.notes.iter().take(4096) {
-        if key.is_none_or(|k| k < 128) && (0.0..duration).contains(&time) {
-            if let Some(note) = part.notes.get_mut(i) {
-                note.time = time;
-                note.keys = key.into_iter().collect();
+
+    fn finish(&mut self, stopped: bool, studio: &mut Studio) {
+        let (Some(mut run), Some(song)) = (self.run.take(), &self.song) else {
+            return;
+        };
+        // Whoever stops is asked nothing about what was still to come.
+        let bar = run.place(song.bars()).0;
+        let is_due = !stopped || run.is_due();
+        let score = run.close(stopped);
+        let is_heard = run.is_heard();
+        let mut best = 0;
+        if is_heard && !stopped {
+            let id = best_of(song, &run.turn.settings);
+            best = studio.practice_best(&id, score.accuracy, score.best).0;
+        }
+        if run.turn.loops && !stopped {
+            if is_heard {
+                let count = run.rounds.as_ref().map_or(0, |rounds| rounds.count) + 1;
+                run.rounds = Some(Rounds {
+                    count,
+                    best: best.max(score.accuracy),
+                    last: score.clone(),
+                });
+            }
+            if run.again(studio.practice_player()) {
+                self.input.listen_anew();
+                self.run = Some(run);
+                return;
             }
         }
+        self.input.release(studio);
+        let turn = run.turn;
+        let (score, ended) = match run.rounds.take() {
+            Some(Rounds { count, best, last }) => (last, Ended::Rounds { count, best }),
+            None if !is_due => (score, Ended::Unplayed),
+            None if !is_heard => (score, Ended::Silent),
+            None if stopped => (score, Ended::Stopped(bar)),
+            None => {
+                let improved = score.accuracy > best;
+                let best = best.max(score.accuracy);
+                (score, Ended::Whole { best, improved })
+            }
+        };
+        self.result = Some((score, Finished { turn, ended }));
     }
-    part.notes.sort_by(|a, b| a.time.total_cmp(&b.time));
 }
 
-fn corrections(ui: &mut Ui, song: &mut Song, original: &Song, index: &mut usize) {
-    form::heading(ui, "Estimated from the recording", false);
-    form::note(
-        ui,
-        "Check the beat grid and single notes. Corrections stay on this computer.",
-    );
-    adjust(
-        ui,
-        "Tempo",
-        &format!("{:.1} bpm", song.bpm),
-        song.bpm > 30.0,
-        song.bpm < 300.0,
-        |by| song.bpm = (song.bpm + by as f32).clamp(30.0, 300.0),
-    );
-    adjust(
-        ui,
-        "First beat",
-        &format!("{:.2} s", song.offset),
-        song.offset > 0.0,
-        song.offset + 0.02 < song.duration,
-        |by| song.offset = (song.offset + 0.02 * f64::from(by)).max(0.0),
-    );
-    let duration = song.duration;
-    let Some(part) = song.parts.first_mut() else {
-        return;
+/// Under which name the best of these bars is kept.
+fn best_of(song: &Song, s: &Settings) -> String {
+    format!(
+        "{}:{}:{}:{}:{}:{}:{}:{}",
+        song.id, s.part, s.level, s.speed, s.first, s.last, song.bpm, song.offset
+    )
+}
+
+/// End what would sound along with the song or listen to it, but never a recording. The answer is the rate of the sound
+/// output.
+fn make_room(studio: &mut Studio, way: Way) -> Result<u32, String> {
+    let is_busy = match studio.status().state {
+        TransportState::Stopped => "",
+        TransportState::Playing => {
+            studio.dispatch(Action::PlayStop);
+            ""
+        }
+        _ => "You are recording. Go back and stop the recording first, then start the song.",
     };
-    let n = part.notes.len();
-    if n == 0 {
-        return;
-    }
-    *index = (*index).min(n - 1);
-    adjust(
-        ui,
-        "Note",
-        &format!("{} of {n}", *index + 1),
-        *index > 0,
-        *index + 1 < n,
-        |by| *index = index.saturating_add_signed(by as isize),
-    );
-    if n > 12 {
-        let row = form::row(ui, 48.0);
-        let mut position = *index as f32;
-        if Fader::horizontal("Jump to note")
-            .range(0.0..=(n - 1) as f32)
-            .at(ui, row, &mut position)
-            .changed
-        {
-            *index = (position.round() as usize).min(n - 1);
+    let is_taken = way == Way::Mic && input::monitoring(studio);
+    let why = match is_busy {
+        "" if studio.clip_remaining().is_some() => {
+            "A clip is being recorded. Wait until it is done, then start the song."
         }
-    }
-    let before = index
-        .checked_sub(1)
-        .map_or(0.0, |i| part.notes[i].time + 0.001);
-    let after = part
-        .notes
-        .get(*index + 1)
-        .map_or(duration, |cue| cue.time - 0.001);
-    let cue = &mut part.notes[*index];
-    if cue.keys.is_empty() {
-        if Button::new("Restore this note").show(ui).clicked() {
-            cue.keys.clone_from(&original.parts[0].notes[*index].keys);
+        "" if studio.jam().is_live() => "A session is on. End it first, then start the song.",
+        "" if is_taken => {
+            "Your guitar uses the audio input. Turn it off on the pedalboard first, then start \
+             the song."
         }
-        return;
+        why => why,
+    };
+    if !why.is_empty() {
+        return Err(why.into());
     }
-    if let Some(key) = cue.keys.first_mut() {
-        adjust(
-            ui,
-            "Pitch",
-            &super::frame::note_name(*key),
-            *key > 0,
-            *key < 127,
-            |by| *key = key.saturating_add_signed(by as i8),
+    if studio.tuner_is_open() {
+        studio.close_tuner();
+    }
+    studio.practice_rate().ok_or_else(|| NO_OUTPUT.into())
+}
+
+/// The highest level that can be asked for, and why it is not the last one.
+fn highest(song: &Song, part: usize, way: Way) -> (u8, &'static str) {
+    let mut notes = song
+        .parts
+        .get(part)
+        .into_iter()
+        .flat_map(|part| &part.notes);
+    if notes.all(|cue| cue.keys.is_empty()) {
+        return (
+            0,
+            "There are no clear notes here. Tap once on every beat, with any note.",
         );
     }
-    adjust(
-        ui,
-        "Time",
-        &format!("{:.2} s", cue.time),
-        cue.time - 0.02 >= before,
-        cue.time + 0.02 <= after,
-        |by| cue.time += f64::from(by) * 0.02,
-    );
-    if Button::new("Remove this note")
-        .icon(Icon::Trash)
-        .show(ui)
-        .clicked()
-    {
-        cue.keys.clear();
+    match way {
+        Way::Mic => (
+            1,
+            "The microphone follows one note at a time, so Groove and Full part need MIDI.",
+        ),
+        _ => (3, ""),
     }
 }
 
-fn adjust(ui: &mut Ui, name: &str, value: &str, less: bool, more: bool, change: impl FnOnce(i32)) {
+fn playable(settings: Settings, song: &Song, way: Way) -> Settings {
+    let (most, _) = highest(song, settings.part, way);
+    Settings {
+        level: settings.level.min(most),
+        ..settings
+    }
+}
+
+/// "Notes · 80% · bars 3–5, repeating"
+fn in_short(turn: &Turn, bars: u32) -> String {
+    let s = &turn.settings;
+    let mut words = format!("{} · {}%", LEVELS[usize::from(s.level.min(3))], s.speed);
+    let passage = bars::words(s, bars);
+    if !passage.is_empty() {
+        words += &format!(" · {passage}");
+    }
+    if turn.loops {
+        words += if passage.is_empty() { " · " } else { ", " };
+        words += "repeating";
+    }
+    words
+}
+
+// ---------------------------------------------------------------- what every page is made of
+
+/// Where things stand on a page: everything begins at the text edge of the other views.
+struct Frame {
+    page: Rect,
+    head: Rect,
+    body: Rect,
+    foot: Rect,
+}
+
+impl Frame {
+    fn of(ui: &Ui) -> Self {
+        let (window, look) = (ui.max_rect(), theme::measures(ui.ctx()));
+        let page = window
+            .with_min_x(window.left() + look.left)
+            .with_max_x(window.right() - look.right);
+        let row =
+            |middle: f32| Rect::from_x_y_ranges(page.x_range(), middle - 26.0..=middle + 26.0);
+        let head = row(page.top() + look.first_line);
+        let foot = row(page.bottom() - 42.0);
+        Self {
+            page,
+            head,
+            body: page
+                .with_min_y(head.bottom() + 12.0)
+                .with_max_y(foot.top() - 8.0),
+            foot,
+        }
+    }
+
+    /// Two columns, with room between them for a lamp in the margin of the second one.
+    fn halves(rect: Rect) -> [Rect; 2] {
+        const APART: f32 = 24.0;
+        let middle = rect.center().x;
+        [
+            rect.with_max_x(middle - APART),
+            rect.with_min_x(middle + APART),
+        ]
+    }
+}
+
+/// The way back, the title and something about it.
+fn head(ui: &Ui, row: Rect, back: &str, title: &str, about: &str) -> bool {
+    let button = Button::new(back).icon(Icon::ChevronLeft).left();
+    let corner = pos2(row.left() - Button::AIR, row.center().y - 24.0);
+    let at = Rect::from_min_size(corner, vec2(button.size(ui).x, 48.0));
+    let is_tapped = button.at(ui, at).clicked();
+    let about_width = super::widgets::line_width(ui.painter(), about, &theme::text(17.0));
+    let left = pos2(at.right() + 10.0, row.center().y);
+    let room = (row.right() - left.x - about_width.min(row.width() * 0.4) - 24.0).max(80.0);
+    let (middle, font) = (Align2::LEFT_CENTER, theme::medium(30.0));
+    let title_at = line(ui.painter(), left, middle, title, &font, theme::IVORY, room);
+    said::aloud(ui, title_at, "title", Role::Heading, title);
+    let at = pos2(title_at.right() + 20.0, row.center().y + 3.0);
+    let (font, room) = (theme::text(17.0), row.right() - at.x);
+    let about_at = line(ui.painter(), at, middle, about, &font, theme::QUIET, room);
+    said::aloud(ui, about_at, "about", Role::Label, about);
+    is_tapped
+}
+
+/// A part of a page that scrolls when there is more to it. The lamps hang in the margin before it.
+fn column(ui: &mut Ui, rect: Rect, tag: &str, add: impl FnOnce(&mut Ui)) {
+    let mut inner = ui.new_child(UiBuilder::new().max_rect(rect).id_salt(tag));
+    inner.set_clip_rect(rect.expand2(vec2(28.0, 0.0)).intersect(ui.clip_rect()));
+    let out = ScrollArea::vertical()
+        .id_salt(tag)
+        .auto_shrink(false)
+        .show(&mut inner, |ui| {
+            ui.spacing_mut().item_spacing.y = 8.0;
+            following(ui, add);
+        });
+    paint::fade_scrolled(ui.painter(), &out);
+}
+
+/// Let what lies here step back into the ground by so much, from 0 to 1.
+fn veil(painter: &Painter, rect: Rect, share: f32) {
+    let ground = |y: f32| paint::ground_at(painter, y).gamma_multiply(share);
+    let mut mesh = Mesh::default();
+    paint::gradient(&mut mesh, rect, ground(rect.top()), ground(rect.bottom()));
+    painter.add(mesh);
+}
+
+/// The way to a page of the guide. Its words begin here.
+fn guide(ui: &Ui, left: Pos2, words: &str, address: &str) -> Rect {
+    let (at, is_tapped) = link_at(ui, left, words, words);
+    if is_tapped {
+        ui.ctx().open_url(OpenUrl::new_tab(address));
+    }
+    at
+}
+
+/// A few words to choose from, side by side from the text edge on, with a line under the chosen one.
+fn words(
+    ui: &mut Ui,
+    names: &[&str],
+    chosen: usize,
+    is_open: impl Fn(usize) -> bool,
+) -> Option<usize> {
+    const APART: f32 = 8.0;
     let row = form::row(ui, 48.0);
+    let button = |i: usize, size: f32| {
+        Button::new(names[i])
+            .font(theme::label(size))
+            .open(i == chosen)
+            .enabled(is_open(i))
+    };
+    let widths = |size: f32| -> Vec<f32> {
+        (0..names.len())
+            .map(|i| button(i, size).size(ui).x)
+            .collect()
+    };
+    let room = row.width() + 2.0 * Button::AIR;
+    let fits = |size: &f32| {
+        let widths = widths(*size);
+        widths.iter().sum::<f32>() + APART * (names.len() as f32 - 1.0) <= room
+    };
+    let size = [18.0, 17.0, 16.0].into_iter().find(fits).unwrap_or(16.0);
+    let mut x = row.left() - Button::AIR;
+    let mut tapped = None;
+    for (i, wide) in widths(size).into_iter().enumerate() {
+        let at = Rect::from_min_size(pos2(x, row.top()), vec2(wide, row.height()));
+        if button(i, size).at(ui, at).clicked() {
+            tapped = Some(i);
+        }
+        x += wide + APART;
+    }
+    tapped
+}
+
+/// A name, and a value that goes up and down.
+fn adjust(ui: &mut Ui, name: &str, value: &str, [less, more]: [bool; 2], change: impl FnOnce(i32)) {
+    let row = form::row(ui, 48.0);
+    let middle = row.left() + row.width() * 0.4;
     line(
         ui.painter(),
         row.left_center(),
@@ -660,195 +736,43 @@ fn adjust(ui: &mut Ui, name: &str, value: &str, less: bool, more: bool, change: 
         name,
         &theme::text(19.0),
         theme::CHOICE,
-        row.width() * 0.40,
+        middle - row.left() - 8.0,
     );
-    let step = form::stepper(
-        ui,
-        row.with_min_x(row.left() + row.width() * 0.4),
-        name,
-        value,
-        less,
-        more,
-    );
+    let step = form::stepper(ui, row.with_min_x(middle), name, value, less, more);
     if step != 0 {
         change(step);
     }
 }
 
-fn column(ui: &mut Ui, rect: Rect, id: &str, show: impl FnOnce(&mut Ui)) {
-    let mut child = ui.new_child(UiBuilder::new().max_rect(rect).id_salt(id));
-    child.set_clip_rect(rect);
-    ScrollArea::vertical()
-        .auto_shrink(false)
-        .show(&mut child, |ui| {
-            ui.set_width(rect.width() - 28.0);
-            ui.spacing_mut().item_spacing.y = 8.0;
-            show(ui);
-        });
-}
-
-fn header(ui: &Ui, title: &str, back: &str) -> bool {
-    let rect = ui.max_rect();
-    let row = rect.with_max_y(rect.top() + 60.0);
-    line(
-        ui.painter(),
-        row.center(),
-        Align2::CENTER_CENTER,
-        title,
-        &theme::medium(36.0),
-        theme::IVORY,
-        row.width() - 320.0,
-    );
-    Button::new(back)
-        .icon(Icon::ChevronLeft)
-        .at(ui, row.with_max_x(row.left() + 130.0))
-        .clicked()
-}
-
-fn body(ui: &Ui) -> Rect {
-    let rect = ui.max_rect();
-    rect.with_min_y(rect.top() + 90.0)
-        .with_max_y(rect.bottom() - 76.0)
-        .shrink2(vec2(rect.width() * 0.05, 0.0))
-}
-
-fn halves(rect: Rect) -> [Rect; 2] {
-    [
-        rect.with_max_x(rect.center().x - 30.0),
-        rect.with_min_x(rect.center().x + 30.0),
-    ]
-}
-
-fn heading(ui: &mut Ui, title: &str) {
-    let row = form::row(ui, 42.0);
-    line(
-        ui.painter(),
-        row.left_center(),
-        Align2::LEFT_CENTER,
-        title,
-        &theme::medium(29.0),
-        theme::IVORY,
-        row.width(),
-    );
-}
-
-fn centred(ui: &Ui, y: f32, text: &str, size: f32) {
-    let rect = ui.max_rect();
-    line(
-        ui.painter(),
-        pos2(rect.center().x, y),
-        Align2::CENTER_CENTER,
-        text,
-        &theme::medium(size),
-        theme::IVORY,
-        rect.width(),
-    );
-}
-
-fn footer(ui: &Ui, message: &str) {
-    centred(ui, ui.max_rect().bottom() - 32.0, message, 19.0);
-}
-
-fn result(
-    ui: &Ui,
-    song: &Song,
-    s: &mut Settings,
-    score: &Progress,
-    best: (u8, u32),
-    loop_bars: &mut bool,
-) -> Move {
-    if header(ui, &song.name, "Songs") {
-        return Move::Songs;
+/// The lowest row of a page: a sentence with the way to the guide, or what came of the last tap.
+fn foot(ui: &Ui, row: Rect, sentence: &str, message: &str) {
+    let painter = ui.painter();
+    if message.is_empty() {
+        let (left, middle) = (row.left_center(), Align2::LEFT_CENTER);
+        let (font, room) = (theme::text(17.0), row.width() - 170.0);
+        let at = line(painter, left, middle, sentence, &font, theme::QUIET, room);
+        said::aloud(ui, at, "sentence", Role::Label, sentence);
+        guide(
+            ui,
+            pos2(at.right() + 24.0, row.center().y),
+            "How this works",
+            GUIDE,
+        );
+        return;
     }
-    let rect = ui.max_rect();
-    let mid = rect.center();
-    centred(
-        ui,
-        rect.top() + 86.0,
-        &format!("{}   ·   {}% speed", LEVELS[s.level as usize], s.speed),
-        20.0,
-    );
-    centred(ui, mid.y - 110.0, &format!("{}%", score.accuracy), 92.0);
-    centred(
-        ui,
-        mid.y - 45.0,
-        &format!("accuracy   ·   {} of {} notes", score.hits, score.total),
-        23.0,
-    );
-    centred(ui, mid.y + 14.0, &format!("{} in a row", score.best), 30.0);
-    centred(
-        ui,
-        mid.y + 60.0,
-        &format!(
-            "Personal best   {}%   ·   {} in a row",
-            best.0.max(score.accuracy),
-            best.1.max(score.best)
-        ),
-        20.0,
-    );
-    let first = score.weak.max(1);
-    let last = (first + 3).min(if s.last == 0 { song.bars() } else { s.last });
-    let retry = Rect::from_center_size(mid + vec2(0.0, 124.0), vec2(360.0, 56.0));
-    if Button::new(&format!("Practise bars {first}–{last}"))
-        .icon(Icon::Loop)
-        .at(ui, retry)
-        .clicked()
-    {
-        s.first = first;
-        s.last = last;
-        *loop_bars = false;
-        return Move::Start;
-    }
-    let row = Rect::from_center_size(pos2(mid.x, rect.bottom() - 36.0), vec2(660.0, 64.0));
-    let [next, settings, again] = form::cells(row);
-    if Button::new("Next song").second().at(ui, next).clicked() {
-        return Move::Songs;
-    }
-    if Button::new("Settings").at(ui, settings).clicked() {
-        return Move::Setup;
-    }
-    if Button::new("Play again").answer().at(ui, again).clicked() {
-        return Move::Start;
-    }
-    Move::Stay
-}
-
-impl super::Ui {
-    /// Detached screenshot scene, using the same score and screens as a run.
-    pub(crate) fn picture_practice(&mut self, studio: &mut Studio, state: &str) {
-        let game = self.practice.insert(Practice::default());
-        if state == "chooser" {
-            return;
-        }
-        let Ok(song) = Song::from_project(&studio.view().project) else {
-            return;
-        };
-        game.settings.part = 1.min(song.parts.len().saturating_sub(1));
-        game.settings.level = 1;
-        game.settings.speed = 80;
-        if let Ok(chart) = song.chart(&game.settings) {
-            let mut judge = Judge::new(chart);
-            if state == "playing" {
-                if let Some(rate) = studio.practice_rate() {
-                    if let Some(clock) = studio.practice_player().start(Vec::new(), rate) {
-                        game.run = Some(Run { clock, rate, judge });
-                    }
-                }
-            } else if state == "results" {
-                let score = judge.advance(judge.chart.duration);
-                game.result = Some((score, (0, 0)));
-            }
-        }
-        game.song = Some(song);
-    }
+    let font = theme::text(17.0);
+    let galley = painter.layout(message.into(), font, theme::IVORY, row.width());
+    let at = Align2::LEFT_CENTER.anchor_size(row.left_center(), galley.size());
+    painter.galley(at.min, galley, theme::IVORY);
+    said::aloud(ui, at, "message", Role::Alert, message);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{chooser::matches_title, *};
     use crate::ui::{tests::Stage, OpenSheet};
-    use eframe::egui::{accesskit::Role, Modifiers};
-    use rh_model::{Template, TransportState};
+    use eframe::egui::Modifiers;
+    use rh_model::Template;
 
     fn wait_for_job(stage: &mut Stage) {
         let start = std::time::Instant::now();
@@ -888,10 +812,11 @@ mod tests {
         for title in TITLES {
             assert!(stage.has(title), "{title}");
         }
-        stage.tap(Role::Button, "Current song");
+        stage.tap(Role::Button, "Slow soul");
         wait_for_job(&mut stage);
+        stage.ui.practice.as_mut().unwrap().settings.level = 0;
         stage.ui.practice.as_mut().unwrap().settings.last = 1;
-        stage.tap(Role::Button, "Start");
+        stage.tap(Role::Button, "Start playing");
         wait_for_job(&mut stage);
         stage.tap(Role::Button, "Pause");
         stage.key(Modifiers::NONE, Key::R);
@@ -925,7 +850,7 @@ mod tests {
             .0;
         assert_eq!(score.total, 4);
         assert_eq!(score.hits, 1);
-        stage.tap(Role::Button, "Next song");
+        stage.tap(Role::Button, "Songs");
         stage.tap(Role::Button, "Back");
         assert!(stage.ui.practice.is_none());
         assert_eq!(stage.studio().view().project, original);

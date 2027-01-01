@@ -1,26 +1,28 @@
 # Play and change sounds
 
-The **Play** view is where you start. The compact display shows the name of the current patch, with arrows beside it to step through sounds. Below it are the sound browser, six sliders and the **Neck**, **Keys** and **Learn** tabs. A warm light marks whatever is active.
+The **Play** view is where you start. At the top stands the name of the sound you play, with arrows beside it to step through sounds. Below it are the sound browser, six sliders and the **Neck**, **Keys** and **Learn** tabs. A warm light marks what is on, such as **Cycle**, **Click** or the sound you play, and a line runs under the name of the open view.
+
+Is a word new to you? In the browser app, tap the name of your song at the top left, then **What is what**, for one line about each word on the page. On a phone, choose **Menu → Help**.
 
 ![The Play view with a chord on the neck, each string in its own colour](../../site/pictures/play.webp)
 
 ## Move panels and reset the layout
 
-Open **Layout** beside Mix. Drag a section to the other position in its row, or tap the position you want. Move the transport and views to either edge, put the neck or keys above the sounds, or move the patch display below them. Roadie and Session can dock on either side. **Reset layout** restores all positions and opens both panels. Your song, sounds and MIDI assignments stay as they were.
+Open **Layout** on the line with the views. Tap the side you want for each part; in the desktop app you can also drag one word onto the other. Move the transport and views to either edge, put the neck or keys above the sounds, or move the sound's name below them. Roadie and Session can dock on either side. **Reset layout** restores all positions and opens both panels. Until you close the panel, **Put my layout back** undoes that. Your song, sounds and MIDI assignments stay as they were.
 
-You can also detach **Roadie** itself: choose **Float** (or double-click its heading on desktop screens) to drag it anywhere over the workspace, resize it from the bottom-right corner, and drop it near the left or right edge to snap it back into a dock. In the desktop app, a pop-out button also moves Roadie into its own operating system window. On phones, Roadie keeps its full-width drawer layout.
+You can also detach **Roadie** itself: choose **Float** to drag it by its title anywhere over the workspace, size it at its lower right corner, and push it against the left or right side to dock it there. In the browser app, a tap on that corner offers sizes and places without any dragging. In the desktop app, **Window** then moves Roadie into its own operating system window. On phones, Roadie fills the screen.
 
-![Layout with the neck above the sounds and the controls on the left](../../site/pictures/layout.webp)
+![Layout with the neck above the sounds and the sliders on the left](../../site/pictures/layout.webp)
 
-The browser app has two extras in the same place, and on a phone under **More controls**. Both are off at first. **Graphite look** makes everything darker and cooler. **The band** puts a roadie on a stage for each track, in Arrange and Mix. You are the one at the track you play: tap another to play that one, or **Your roadie** to change how you look and what you hold.
+The browser app has two extras in the same place, and on a phone, which has no **Layout**, under **Menu**. Both are off at first. **Graphite look** makes everything darker and cooler. **The band** puts a roadie on a stage for each track, in Arrange and Mix (on a phone only in Arrange). You are the one at the track you play: tap another to play that one, or **Your roadie** to change how you look and what you hold.
 
-To move a slider, drag its name onto another in **Layout**, or tap the two names in turn. The sliders trade places. Their names and MIDI assignments travel with them. On a wide screen you can also move the whole bank to the left or right of the sound list. Roadie remembers these choices on this device.
+To move a slider, drag its name onto another under **Order of the sliders** in **Layout**, or tap the two names in turn. The sliders trade places. Their names and MIDI assignments travel with them. On a wide screen you can also move the whole bank to the left or right of the sound list. In the desktop app, **Layout** says so when the sliders are away or take the whole width, as they do while the pedalboard or a panel is open. Roadie remembers these choices on this device.
 
-Choose **Layout → MIDI learn** to arrange the commands you see under **Guitar → Hands-free**. Drag a command onto another or tap the two names. Choose **Controls** to return. This only changes where you find each command.
+You can also arrange the commands that a pedal or a knob can learn. In the browser app, open **MIDI controller → Hands-free** (**Teach a pedal or knob** in **Layout** leads there) and tap **Change the order**. In the desktop app, choose **Layout → MIDI learn**. Drag a command onto another or tap the two names, then choose **Done** (**Controls** in the desktop app) to return. This only changes where you find each command. As long as you have not moved anything, the commands stand under four headings; after that they follow your order.
 
 ## Collapse sounds or the instrument
 
-Tap the chevron beside the patch display to give the neck or keys more room. Tap the one beside **Learn** to give the sounds or pedalboard more room. Tap again to reopen the panel. One panel always stays open.
+Tap the chevron beside the sound's name to give the neck or keys more room. Tap the one beside **Learn** to give the sounds or pedalboard more room. Tap again to reopen the panel. One panel always stays open.
 
 ## Share a video or GIF
 
@@ -34,12 +36,12 @@ In the browser, review the take and choose **Save clip** or **Share** if availab
 
 - Tap a sound in the list. Filter across the seven instrument categories (**keys**, **organ**, **guitar**, **bass**, **pads**, **leads**, **drums**), [your own sounds](#keep-a-sound) under **My sounds**, or [song tones and radio stations](song-tones.md) under **Roadie Radio**.
 - Tap the previous or next arrows beside the sound's name to step through sounds one by one.
-- In the browser app, open **Showroom** to browse and equip instruments, amps, cabinets, microphones, pedals and custom tone profiles in 3D (see [The 3D showroom and Profile Studio](song-tones.md#the-3d-showroom-and-profile-studio)).
+- In the browser app, open **Showroom** to browse instruments, amps, cabinets, microphones, pedals and your own tone profiles in 3D and put them on your track (see [the showroom](song-tones.md#the-3d-showroom-and-profile-studio)).
 - Step hands-free with a [learned MIDI pedal](record-and-loop.md#pedals-and-knobs), a phone or tablet in [Companion Controller Mode](record-and-loop.md#companion-controller-mode), or [frets 16 and 17 on a MIDI guitar's low E string](record-and-loop.md#frets-as-buttons).
 
 ## Recorded and modelled instruments
 
-The browser app using `instruments-1` has 18 recordings. It uses modelled sounds for the other 27 instruments, even when you are online. Check **About the sounds** for availability.
+The browser app using `instruments-1` has 18 recordings. It uses modelled sounds for the other 27 instruments, even when you are online. Check **About the sounds** for availability. On the pedalboard, a modelled sound that stands in for a missing recording says so.
 
 The full library includes **167 factory sounds** — **76** built with recordings from 45 real instruments (pianos, keyboards, organs, accordion, guitars, harp, basses, orchestral strings, brass, choir, woodwinds, pitched percussion and four drum kits), plus **91** modelled patches including **36 calibrated studio rigs**. Many sounds layer a recording with a physical or synth model, and modelled plucked guitars include **9 pickup voicings** (`Auto`, `Neck single`, `Bridge single`, `Two singles`, `Fat single`, `Neck double`, `Bridge double`, `Active`, `Piezo`) and bridge **palm mute** damping. [Credits](credits.md) names everyone who recorded the samples.
 
@@ -97,7 +99,7 @@ Roadie searches up to five complete voicings using four fingers across four adja
 Adjusted a tone you want to reuse? Open **My sounds** and tap **Keep this sound** (or **Save changes** when updating one of your own). Kept sounds are available in every song.
 
 - Use the three-dot menu beside a kept sound to rename, duplicate, export or delete it.
-- **Share as a file** saves a compact `.rhsound.json` file, and **Import sounds** loads one. In the browser app's [Profile Studio](song-tones.md#the-3d-showroom-and-profile-studio) (and via desktop `roadie-mcp`), you can also export and import content-addressed `.rhprofile.json` (`roadie-derivation/v1`) profiles with pinned SHA-256 hashes and acoustic measurements.
+- **Share as a file** saves a compact `.rhsound.json` file, and **Import sounds** loads one. Under [**Measure a sound**](song-tones.md#the-3d-showroom-and-profile-studio) in the browser app's showroom (and via desktop `roadie-mcp`), you can also export and import content-addressed `.rhprofile.json` (`roadie-derivation/v1`) profiles with pinned SHA-256 hashes and acoustic measurements.
 - Every `.roadie.json` song embeds the full patches of its tracks, so a project always sounds identical on another computer even if a custom sound was removed from **My sounds**.
 
 ## Shortcuts
@@ -113,12 +115,15 @@ Adjusted a tone you want to reuse? Open **My sounds** and tap **Keep this sound*
 | T | Tuner on or off |
 | S | Open Roadie for help, commands or Sound design |
 | N | Letters play notes, on or off (browser app) |
+| 0 | Create (browser app) |
 | 1, 2, 3 | Play, Arrange, Mix |
 | 1 to 6 | Pedalboard footswitches, while the pedalboard is open |
 | Up, Down | Previous or next track |
+| M, Shift + M | In Mix: mute or solo the chosen track (browser app) |
 | Ctrl + Z | Undo |
 | Ctrl + Shift + Z or Ctrl + Y | Redo |
 | Ctrl + S | Save (in the browser app, exports a file copy) |
 | Esc | Close the open panel or menu |
+| ? | Help (browser app) |
 
-On macOS, use Command instead of Ctrl.
+On macOS, use Command instead of Ctrl. While letters play notes, the other letters and digits rest. **Letters and digits control the studio** in **Help** turns them off.

@@ -3,7 +3,7 @@ type: Architecture
 title: "AI Sound Design and MCP Integration"
 description: "Stateless sound-designer prompts, provider bridges, input validation, and MCP tool boundaries."
 tags: [architecture, ai, mcp, ag-ui, security]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T19:16:16Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T21:33:40Z" }
 sources:
   - { id: "ai-lib", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/lib.rs", title: "rh-ai Overview" }
   - { id: "arrange", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-ai/src/arrange.rs", title: "Live Arrangement Planner" }
@@ -22,6 +22,9 @@ sources:
   - { id: "agents", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/studio/agents.rs", title: "MCP Tool Handlers" }
   - { id: "signin-server", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/host/signin_server.rs", title: "roadie-signin/v1 Bridge" }
   - { id: "signin", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/host/signin.rs", title: "Subscription CLI Harness" }
+  - { id: "web-signin", resource: "../../apps/web/src/core/ai/signin.ts", title: "Browser Side of the Sign-in Bridge" }
+  - { id: "web-answer", resource: "../../apps/web/src/ui/ai/answer.ts", title: "Lines of an Answer in the Browser" }
+  - { id: "native-answer", resource: "../../apps/native/src/ui/ai/answer.rs", title: "Lines of an Answer on the Desktop" }
   - { id: "designer-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/sound-designer.md", title: "The Sound Designer and AI Apps" }
   - { id: "bridge-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/subscription-bridge.md", title: "Subscription Bridge, AG-UI and MCP Apps Cards" }
 ---
@@ -38,7 +41,7 @@ A language model reaches a sound in two ways: **Sound design** inside the app, a
 - There are seven providers: Claude, Google Gemini, OpenAI, OpenRouter, Ollama, LM Studio and Other service[^catalogue].
 - Keys travel only in request headers. Redirects are never followed, and keys never go over plain HTTP outside this computer or the local network[^designer-doc].
 
-The **Roadie** help panel (`rh_ai::roadie`) is separate. It matches local commands and guide text without a model, and a guide answer can never dispatch an action[^designer-doc].
+The **Roadie** help panel (`rh_ai::roadie`) is separate. It matches local commands and guide text without a model. It changes the session only when every word of a request was understood, and answers anything else with requests that work or a place in the guide. A guide answer can never dispatch an action[^designer-doc]. Both apps make buttons of three kinds of lines in an answer[^web-answer][^native-answer].
 
 ## MCP: 27 tools
 
@@ -63,9 +66,9 @@ Six tools declare a card template: `get_studio`, `match_tone`, `choose_sound`, `
 
 ## Boundaries of the AI app link
 
-- The link is off until the player switches it on[^agents]. It is a named pipe or socket that only the same system user can open[^agent-host].
+- The link is off until the player switches it on[^agents]. It is a named pipe or socket that only the same system user can open[^agent-host]. Once it is switched off again nothing more is carried out, not even a call that is already waiting[^agent-host].
 - `tools::parse` checks every argument, and its errors are written so that a model can correct itself[^tools].
-- Changes go through the same `Action`s as a tap and are announced with the AI app's name. `undo` takes back only that app's own latest change, and only if nothing has changed since[^agents].
+- Changes go through the same `Action`s as a tap and are announced with the AI app's name. `undo` takes back only that app's own latest change, and only if nothing has changed since[^agents]. The player can send a single app away until Roadie is opened anew, and take back an app's latest change, including one to My sounds, which Undo does not reach[^agents].
 - **While recording**, these are refused: `play_phrase`, `set_tempo`, `add_drummer`, the four note and track tools that write, playback and `undo`. Sound tools such as `set_sound`, `change_sound` and `set_macro` have no such check[^agents].
 - Names of songs, tracks and sounds may come from strangers' files. They are never instructions, and must never lead to files, the network or a shell[^tools].
 - Live-session guests cannot use the whole-track actions behind the note tools (see [Live Sessions and Companion Controllers](../domains/live-sessions.md)).
@@ -87,6 +90,7 @@ The desktop app, or `roadie --signin-bridge`, listens on `127.0.0.1:47621` so th
 - A token works only for the exact origin that paired. It lasts 24 hours when remembered, otherwise 4. At most 10 pairings wait, for 120 seconds each. Each paired origin gets 20 design or AG-UI calls and 60 other calls a minute[^signin-server].
 - Every request must carry a loopback `Host`, against DNS rebinding[^signin-server].
 - Roadie runs the official `agy`, `claude` and `codex` programs with direct arguments, never through a shell, and never reads their credentials[^bridge-doc]. A design call has 90 seconds and 2 MiB of output[^signin].
+- The browser app uses a bridge from `?bridge=` only after the player has confirmed its address. A token belongs to the exact origin of its bridge, redirects are refused, and links from a bridge are checked before they are opened. A bridge on another computer is never restored from storage and gets no raw API key without a yes[^web-signin].
 
 ## `roadie-tones` and live browser MCP (`services/tones`)
 
@@ -119,5 +123,8 @@ The desktop app, or `roadie --signin-bridge`, listens on `127.0.0.1:47621` so th
 [^agents]: MCP Tool Handlers
 [^signin-server]: roadie-signin/v1 Bridge
 [^signin]: Subscription CLI Harness
+[^web-signin]: Browser Side of the Sign-in Bridge
+[^web-answer]: Lines of an Answer in the Browser
+[^native-answer]: Lines of an Answer on the Desktop
 [^designer-doc]: The Sound Designer and AI Apps
 [^bridge-doc]: Subscription Bridge, AG-UI and MCP Apps Cards

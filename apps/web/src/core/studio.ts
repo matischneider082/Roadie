@@ -11,6 +11,7 @@
  *
  * Public interface:
  *   catalog, view, status, audio, link             what to draw
+ *   said                                           how often there was something to say in `view.notice`
  *   subscribe(fn)                                  returns the function that unsubscribes
  *   dispatch(action)                               fractions of a tick are rounded for you
  *   start()                                        also resumes, and retries after a failure
@@ -125,6 +126,8 @@ export class Studio {
   readonly status: EngineStatus = emptyStatus();
   audio: AudioState = { state: 'off' };
   link: MidiLink;
+  /** Counts what is said in `view.notice`, as the same words can be the answer twice in a row. */
+  said = 0;
   /** Its `state` changes tell `subscribe` too. */
   readonly tuner: TunerHost;
   readonly ai: Ai;
@@ -691,6 +694,11 @@ export class Studio {
     if (this.#ownNotice) this.#notify(null);
     if (action.type === 'setSoundRow') this.#soundRow = action;
     this.#update((session) => session.dispatch(action));
+    // The session forgets its notice at every action, but passes on only what changed. So what stands there now is the
+    // answer to this one, even if the last one was the same.
+    if (this.view.notice === null) return;
+    this.said++;
+    this.#changed();
   }
 
   /** Let the session do something, then pass on its commands and show what changed. */
@@ -842,6 +850,7 @@ export class Studio {
   /** Show a message the way the session shows its own. */
   #notify(notice: string | null): void {
     this.#ownNotice = notice !== null;
+    if (notice !== null) this.said++;
     this.view = { ...this.view, notice };
     this.#session.view = this.view;
     this.#changed();

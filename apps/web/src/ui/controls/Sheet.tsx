@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackCloses } from './back';
 import { IconButton } from './Button';
 
 export interface SheetProps {
@@ -25,12 +26,13 @@ function updateBackground(): void {
 
 /**
  * On the same enamel as the window, over a part of the view and below the top line, so that the transport keeps
- * working. A tap outside, Escape or Close dismisses it. Render it only while it is open.
+ * working. A tap outside, Escape, Close or the way back of the phone dismisses it. Render it only while it is open.
  */
 export function Sheet({ title, onClose, side = 'right', size, footer, children }: SheetProps) {
   const panel = useRef<HTMLElement>(null);
   const titleId = useId();
   const close = useEffectEvent(onClose);
+  useBackCloses(onClose);
 
   useEffect(() => {
     const id = Symbol(title);

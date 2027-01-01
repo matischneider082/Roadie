@@ -4,6 +4,7 @@
 
 - Aligned the developer guide with the [MCP tools and card resources](architecture/ai-and-mcp.md) and clarified which [viewport checks](domains/interface-and-layout.md) the browser uses.
 - Added what a section says before it moves the rest of the song, and how the foot of Arrange keeps the focus, to [Interface Rules and Workspace Layout](domains/interface-and-layout.md).
+- Brought six concepts in line with both apps: the second line, `Guitar and sound`, the lamp rule and the widths of the pedalboard, the tuner's string keys, the results of a run and the 39 models in [Interface Rules and Workspace Layout](domains/interface-and-layout.md); the host's panel, where a guest's page keeps the secret and the dark screen in [Live Sessions and Companion Controllers](domains/live-sessions.md); what Roadie understands, taking back an AI app's change and the consent to a sign-in bridge in [AI Sound Design and MCP Integration](architecture/ai-and-mcp.md); fitting a part and going on after a pause in [Audio and MIDI Pipeline](architecture/audio-and-midi.md) and [Crate Graph and Core Architecture](architecture/crate-graph.md); the browser checks of the website in [Verification and CI Playbook](workflows/verification-and-ci.md).
 
 ## 2026-12-30
 

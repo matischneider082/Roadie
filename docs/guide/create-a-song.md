@@ -1,6 +1,6 @@
 # Create a song from words
 
-Open **Create** in the browser app, say what you want to hear and tap **Create**. Roadie writes a new song with real tracks, opens it and plays it. On a phone, Create is in the sheet behind the three dots.
+Open **Create** in the browser app, say what you want to hear and tap **Create**. Roadie writes a new song with real tracks, opens it and plays it. On a phone, **Create** is the first name in the row above Play and Record.
 
 Everything is worked out on your device. Nothing you type is sent anywhere, and there is no account, key or limit.
 

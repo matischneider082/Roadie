@@ -9,7 +9,7 @@ tags:
   - rust
   - wasm
   - web
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T20:49:48Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T20:30:32Z" }
 sources:
   - id: web-restore
     resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/test/studio.test.ts"
@@ -58,7 +58,7 @@ Use the checks for the files you changed. The pinned toolchain provides `clippy`
 - **Browser app:** `cd apps/web && npm run build && npm test`. `npm run build` chains `npm run wasm` (`scripts/build-wasm.mjs`), `npm run typecheck` (`apps/web/build/typecheck.mjs`), and `vite build`; `npm test` runs `vitest run --project core`[^web-pkg][^tests-doc].
 - **Switching songs.** Wait for the current song to save before opening another, including the first save of a generated song. A failed write must leave its bytes available for retry. Check for a new edit, a different session, pending audio start, a count-in or an armed first note after each wait. Only close the file, score or template picker on success. In `apps/web`, run `npm test -- test/library.test.ts test/studio.test.ts` for failed writes, concurrent saves and recording interlocks[^web-restore].
 - **Player upgrades and rollbacks:** restore a readable song in place. A failed restore must keep its original bytes and metadata even after the next change. A fresh song gets its own id until the same session accepts the load and advances its revision. Check this after a second crash during recovery too. In two tabs, verify that a stale edit after another save or deletion gets its own copy. Compare the stored project with the last accepted bytes in the same write transaction. Close older players first because they can still overwrite a newer save. Check with disposable storage before changing the player or its redirect[^web-restore].
-- **Website:** after `npm ci --ignore-scripts` in `site/`, run `node site/build.mjs --play apps/web/dist` and `node site/build.mjs --cloud`. The second command checks the standalone cloud site and writes its redirect include outside the public directory[^test-yml][^site-build].
+- **Website:** after `npm ci --ignore-scripts` in `site/`, run `node site/build.mjs --play apps/web/dist` and `node site/build.mjs --cloud`. The second command checks the standalone cloud site and writes its redirect include outside the public directory[^test-yml][^site-build]. After a change in `site/`, also run `cd apps/web && npm run test:look -- website`, which builds the website into a folder of its own and visits it on a phone, a tablet and a computer. It is not part of GitHub Actions. `npm test` covers the website's search in `test/website-search.test.ts`[^tests-doc].
 - **Privacy, licences, and OKF:** run `node .github/scripts/nothing-private.mjs`, `node scripts/licences.mjs --check`, and `node scripts/okf.mjs check --strict` (see [Privacy, Licensing, and Release Policy](./privacy-and-release.md))[^contributing][^test-yml].
 
 ## Regeneration and parity workflows
@@ -69,7 +69,7 @@ Use the checks for the files you changed. The pinned toolchain provides `clippy`
 
 ## Targeted suites and stress tests
 
-- **Browser geometry (`test:look`):** run `cd apps/web && npm run test:look` after UI, pedalboard, search, or layout CSS changes; it runs headless Chrome/Edge locally and is not part of GitHub Actions (`BROWSER_PATH` and `LOOK_PORT` override defaults)[^tests-doc][^contributing] (see [Interface Rules and Workspace Layout](../domains/interface-and-layout.md)).
+- **Browser geometry (`test:look`):** run `cd apps/web && npm run test:look` after UI, pedalboard, search, layout CSS or `apps/web/src/design` changes; it also covers the gear and design pages and the rest of the website, runs headless Chrome/Edge locally and is not part of GitHub Actions (`BROWSER_PATH` and `LOOK_PORT` override defaults)[^tests-doc][^contributing] (see [Interface Rules and Workspace Layout](../domains/interface-and-layout.md)).
 - **Live sessions (`test:guests`):** run `cd apps/web && npm run build && npm run test:guests` (requiring Playwright Chromium, Firefox, and WebKit when `GUEST_BROWSERS=chromium,firefox,webkit` is set) after live-session edits[^test-yml][^tests-doc] (see [Live Sessions and Companion Controllers](../domains/live-sessions.md)).
 - **Desktop smoke and screenshots:** run `cargo run --release -p roadie -- --offline-check` (no audio device) or `--smoke 3` (real window and low-volume audio). Off-screen PNG capture supports `--smoke 1 --shot <file.png> key=value ...` (forwards all scene keys to `checks.rs`) or `--shot <file.png> --view ...` (only the eight top-level picture flags)[^tests-doc].
 - **Full-load stress:** after modifying `rh-engine`, `rh-dsp`, or `rh-wasm`, run `cargo run --release -p rh-engine --example stress -- 10` and `node crates/rh-wasm/examples/stress.mjs 5` to catch audio-thread allocations, panics, clipping, or WASM memory growth[^tests-doc] (see [Audio and MIDI Pipeline](../architecture/audio-and-midi.md)).

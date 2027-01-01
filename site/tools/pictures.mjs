@@ -14,7 +14,8 @@
  * What only the desktop app has comes from there: `cargo build --release -p roadie` first. It draws made-up people
  * and inputs into a window that is not shown, and opens no session, no sound device and no microphone.
  *
- * The pictures are 1536 x 864 points at 1.25, as on a laptop. Write the alt text for what is on them.
+ * The pictures are 1536 x 864 points at 1.25, as on a laptop. Those that end in "-phone" are for the front page on a
+ * phone: 390 x 844 at 2, with a finger. Write the alt text for what is on them.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -28,17 +29,31 @@ const out = fileURLToPath(new URL('../pictures', import.meta.url));
 const root = fileURLToPath(new URL('../..', import.meta.url));
 /** Points across and down, and pixels to a point. */
 const [WIDE, HIGH, SCALE] = [1536, 864, 1.25];
+const PHONE = [390, 844, 2];
 const QUALITY = 84;
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** What the pictures need to do in the app. Buttons are found by what they say. */
 function hands(page) {
-  const find = (name, more = '') =>
-    page.run(
-      (name, more) => {
+  /** Parts of the app are fetched when somebody first opens them, so what a picture needs may take a while to be there. */
+  const once = async (look, ...args) => {
+    for (let i = 0; ; i++) {
+      try {
+        return await page.run(look, ...args);
+      } catch (error) {
+        if (i === 100) throw error;
+      }
+      await wait(100);
+    }
+  };
+  const find = (name, choice = '') =>
+    once(
+      (name, choice) => {
         const said = (e) => (e.getAttribute('aria-label') ?? e.title ?? '').trim() || e.textContent.trim();
-        const all = [...document.querySelectorAll(`button, [role="tab"], [role="radio"], [role="menuitem"], [role="menuitemradio"], label, ${more || 'summary'}`)];
+        const all = choice
+          ? [...document.querySelectorAll(`[role="radiogroup"][aria-label="${choice}"] [role="radio"]`)]
+          : [...document.querySelectorAll('button, [role="tab"], [role="radio"], [role="menuitem"], [role="menuitemradio"], label, summary')];
         const seen = all.filter((e) => e.getClientRects().length);
         const text = (e) => [said(e), e.textContent.trim(), e.innerText?.split('\n')[0].trim()];
         const hit = seen.find((e) => text(e).includes(name)) ?? seen.find((e) => text(e).some((t) => t?.startsWith(name)));
@@ -48,7 +63,7 @@ function hands(page) {
         return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       },
       name,
-      more,
+      choice,
     );
   const mouse = (type, at) => page.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
   const press = async (at, ms = 40) => {
@@ -61,10 +76,12 @@ function hands(page) {
     page,
     wait,
     tap: async (name) => press(await find(name)),
+    /** A word of a choice, where several choices have the same words. */
+    choose: async (choice, word) => press(await find(word, choice)),
     hold: async (name) => press(await find(name), 900),
     at: (x, y) => press({ x, y }),
     write: async (field, text) => {
-      await page.run((field) => document.querySelector(field).focus(), field);
+      await once((field) => document.querySelector(field).focus(), field);
       await page.send('Input.insertText', { text });
       await wait(200);
     },
@@ -135,6 +152,8 @@ export const PICTURES = {
       await app.tap('Jamstik');
       await app.tap('Hands-free');
       await app.tap('Use the two lowest guitar strings as a remote');
+      // The frets and what they do stand below the commands.
+      await app.page.run(() => document.querySelector('.fret-remote').scrollIntoView({ block: 'end' }));
     },
   },
   tuner: {
@@ -248,8 +267,8 @@ export const PICTURES = {
   layout: {
     async show(app) {
       await app.tap('Layout');
-      await app.tap('MIDI controls Left');
-      await app.tap('Neck or keys Top');
+      await app.choose('Sliders', 'Left');
+      await app.choose('Neck or keys', 'Top');
     },
   },
   roadie: {
@@ -276,6 +295,17 @@ export const PICTURES = {
       }
       throw new Error('The example sound did not arrive.');
     },
+  },
+};
+
+// The front page shows these three on a phone.
+for (const name of ['play', 'pedalboard']) PICTURES[`${name}-phone`] = { ...PICTURES[name], phone: true };
+PICTURES['arrange-phone'] = {
+  phone: true,
+  async show(app) {
+    await song(app);
+    await app.tap('Arrange');
+    await app.at(240, 180);
   },
 };
 
@@ -331,7 +361,7 @@ async function social() {
   await page.open(`http://127.0.0.1:${server.address().port}/`);
   await page.run(async () => {
     // Nothing on a picture can be pressed, and names of others stay out of it (docs/develop/licences.md).
-    for (const part of document.querySelectorAll('.bar nav, .go')) part.remove();
+    for (const part of document.querySelectorAll('.bar nav, .go, .next, .strum')) part.remove();
     document.querySelector('.say p').textContent = 'A music workstation for MIDI guitars: recorded instruments, a pedalboard, a tuner, a drummer, a recorder and a mixer. Free, and open source.';
     await document.fonts.ready;
   });
@@ -395,13 +425,21 @@ await server.listen();
 const home = `http://127.0.0.1:${server.httpServer.address().port}/`;
 try {
   for (const name of fromPage) {
-    const { query = 'guitar=jamstik', hash = '', door, show, clip } = PICTURES[name];
+    const { query = 'guitar=jamstik', hash = '', door, phone, show, clip } = PICTURES[name];
     // A new browser for each, so that no song or setting is left from the one before.
     const browser = await openBrowser();
     const page = await browser.page();
     try {
-      await page.send('Emulation.setDeviceMetricsOverride', { width: WIDE, height: HIGH, deviceScaleFactor: SCALE, mobile: false });
+      const [width, height, deviceScaleFactor] = phone ? PHONE : [WIDE, HIGH, SCALE];
+      await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: !!phone });
+      if (phone) await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      // The longest buffer from the start (core/audio.ts). On a busy computer the sound engine would otherwise begin anew
+      // in the middle of a picture, and with it what it knows about the guitar.
+      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `sessionStorage.setItem('roadie.latency-step', '2')` });
       await page.open(`${home}?${query}${hash}`);
+      // In development mode the first page takes long, above all on a busy computer.
+      const isThere = () => page.run(() => !!document.querySelector('.start-button, .door input'));
+      for (let i = 0; i < 600 && !(await isThere()); i++) await wait(100);
       await page.run(() => document.fonts.ready.then(() => true));
       await wait(1200);
       const app = hands(page);
@@ -412,6 +450,8 @@ try {
         await page.run(() => window.studio.dispatch({ type: 'renameProject', name: 'Late evening' }));
       }
       await show(app);
+      // Nothing lights up under a mouse that nobody sees.
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
       await wait(350);
       const { data } = await page.send('Page.captureScreenshot', { format: 'webp', quality: QUALITY, ...(clip && { clip: { ...clip, scale: 1 } }) });
       writeFileSync(join(out, `${name}.webp`), Buffer.from(data, 'base64'));
@@ -419,8 +459,8 @@ try {
     } catch (error) {
       failed++;
       console.error(`${name}: ${error.message}`);
-      const { data } = await page.send('Page.captureScreenshot', { format: 'webp', quality: 60 });
-      writeFileSync(join(cacheDir, '..', `roadie-failed-${name}.webp`), Buffer.from(data, 'base64'));
+      const last = await page.send('Page.captureScreenshot', { format: 'webp', quality: 60 }).catch(() => null);
+      if (last) writeFileSync(join(cacheDir, '..', `roadie-failed-${name}.webp`), Buffer.from(last.data, 'base64'));
     }
     await browser.close();
   }

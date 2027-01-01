@@ -3,6 +3,7 @@
 //! While one is open, nothing underneath reacts. All of them close by tapping outside or with Escape.
 
 use super::{
+    focus::{following, visit},
     icon_button,
     icons::square,
     line, line_width,
@@ -11,9 +12,9 @@ use super::{
 };
 use crate::theme::{self, size};
 use eframe::egui::{
-    self, pos2, style::ScrollAnimation, text::LayoutJob, vec2, Align, Align2, Area, Context,
-    FontId, Galley, Id, Key, LayerId, Margin, Modifiers, Order, Painter, Pos2, Rect, ScrollArea,
-    Sense, Ui, UiBuilder, Vec2,
+    self, accesskit::Role, pos2, style::ScrollAnimation, text::LayoutJob, vec2, Align, Align2,
+    Area, Context, FocusDirection, FontId, Galley, Id, Key, LayerId, Margin, Modifiers, Order,
+    Painter, Pos2, Rect, ScrollArea, Sense, Ui, UiBuilder, Vec2,
 };
 use std::sync::Arc;
 
@@ -49,19 +50,32 @@ fn opening(ctx: &Context, id: Id) -> f32 {
     share.max(0.05) as f32
 }
 
-/// Show `add` on top of everything. Returns its result and whether the user wants to leave.
+/// What screen readers call something that opens on top.
+#[derive(Clone, Copy)]
+struct Says<'a> {
+    role: Role,
+    name: &'a str,
+    about: &'a str,
+}
+
+/// Show `add` on top of everything. It hears when the focus should come to its current choice; otherwise its first
+/// control gets it. Returns the result of `add` and whether the user wants to leave.
 fn overlay<R>(
     ctx: &Context,
     id: Id,
     under: Under,
     panel: Rect,
-    add: impl FnOnce(&mut Ui) -> R,
+    says: Says,
+    add: impl FnOnce(&mut Ui, bool) -> R,
 ) -> (R, bool) {
+    // Only for fingers and the mouse: with the Tab key these surfaces would be stops without a name.
+    let surface = Sense::CLICK | Sense::DRAG;
     let layer = LayerId::new(Order::Foreground, id);
     let on_top = ctx.memory_mut(|m| {
         m.set_modal_layer(layer);
         m.top_modal_layer() == Some(layer)
     });
+    let arrives = visit(ctx, layer);
     let screen = ctx.content_rect();
     let area = Area::new(id)
         .order(Order::Foreground)
@@ -71,13 +85,13 @@ fn overlay<R>(
         .fade_in(false);
     area.show(ctx, |ui| {
         ui.set_clip_rect(screen);
-        let outside = ui.interact(screen, id.with("outside"), Sense::click_and_drag());
+        let outside = ui.interact(screen, id.with("outside"), surface);
         ui.set_opacity(opening(ctx, id));
         if under != Under::Window {
             let dim = theme::LOW.gamma_multiply(0.72);
             ui.painter().rect_filled(screen, 0, dim);
         }
-        ui.interact(panel, id.with("panel"), Sense::click_and_drag());
+        ui.interact(panel, id.with("panel"), surface);
         if let Under::Sheet(side) = under {
             // A part of the same enamel, behind one hairline.
             ground(ui.painter(), panel);
@@ -90,9 +104,20 @@ fn overlay<R>(
             is_menu(ui);
             floating(ui.painter(), panel);
         }
-        let mut inside = ui.new_child(UiBuilder::new().max_rect(panel).id_salt("inside"));
+        let builder = UiBuilder::new().max_rect(panel).id_salt("inside");
+        let builder = builder.accessibility_role(says.role);
+        let mut inside = ui.new_child(builder.accessibility_label(says.name));
+        ctx.accesskit_node_builder(inside.unique_id(), |node| {
+            node.set_modal();
+            if !says.about.is_empty() {
+                node.set_description(says.about);
+            }
+        });
         inside.set_clip_rect(panel);
-        let result = add(&mut inside);
+        if arrives {
+            ctx.memory_mut(|m| m.move_focus(FocusDirection::Next));
+        }
+        let result = add(&mut inside, arrives);
         ui.expand_to_include_rect(screen);
         let escape = on_top && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
         (result, outside.clicked() || escape)
@@ -153,7 +178,12 @@ impl<'a> Sheet<'a> {
         };
         let panel = Rect::from_min_size(pos2(left, screen.top()), vec2(width, screen.height()));
         let id = Id::unique(("sheet", self.title));
-        let (closed, left_it) = overlay(ctx, id, Under::Sheet(self.side), panel, |ui| {
+        let says = Says {
+            role: Role::Dialog,
+            name: self.title,
+            about: "",
+        };
+        let (closed, left_it) = overlay(ctx, id, Under::Sheet(self.side), panel, says, |ui, _| {
             let head = Rect::from_min_size(panel.min, vec2(panel.width(), Self::HEAD));
             let y = head.center().y + 4.0;
             let cross = pos2(head.right() - look.right - 8.0, y);
@@ -187,7 +217,7 @@ impl<'a> Sheet<'a> {
                         })
                         .show(ui, |ui| {
                             ui.set_width(width - look.left - look.right);
-                            add(ui);
+                            following(ui, add);
                         });
                 });
             let above = out.state.clamped_offset().y;
@@ -200,19 +230,29 @@ impl<'a> Sheet<'a> {
 }
 
 /// A small panel next to `anchor`, for example under the button that opened it. Returns the result of
-/// `add` and whether it should close. `size` is the size of the panel; `add` gets it minus a margin.
+/// `add` and whether it should close. `size` is the size of the panel; `add` gets it minus a margin. Screen readers say
+/// its name.
 pub fn popover<R>(
     ctx: &Context,
-    name: impl std::hash::Hash + std::fmt::Debug,
+    name: &str,
     anchor: Rect,
     size: Vec2,
     add: impl FnOnce(&mut Ui) -> R,
 ) -> (R, bool) {
     let panel = beside(ctx.content_rect(), anchor, size);
     let id = Id::unique(("popover", name));
-    overlay(ctx, id, Under::Window, panel, |ui| {
+    let mut letters = name.chars();
+    let first = letters.next().into_iter().flat_map(char::to_uppercase);
+    let title: String = first.chain(letters).collect();
+    let says = Says {
+        role: Role::Dialog,
+        name: &title,
+        about: "",
+    };
+    overlay(ctx, id, Under::Window, panel, says, |ui, _| {
         let mut inner = ui.new_child(UiBuilder::new().max_rect(panel.shrink2(POPOVER_MARGIN)));
-        add(&mut inner)
+        // A field that has no name of its own is what the panel is for.
+        inner.name_inputs(title.as_str(), add)
     })
 }
 
@@ -472,7 +512,13 @@ fn list(
     let now = ctx.cumulative_frame_nr();
     let before: u64 = ctx.data_mut(|d| std::mem::replace(d.get_temp_mut_or_default(id), now));
     let opens = before + 1 < now;
-    let (picked, closed) = overlay(ctx, id, Under::Window, panel, |ui| {
+    let current = items.iter().position(|item| item.checked && item.enabled);
+    let says = Says {
+        role: Role::Menu,
+        name: "",
+        about: "",
+    };
+    let (picked, closed) = overlay(ctx, id, Under::Window, panel, says, |ui, arrives| {
         let mut picked = None;
         let mut inner = ui.new_child(UiBuilder::new().max_rect(panel.shrink(PAD)));
         let area = ScrollArea::vertical()
@@ -492,6 +538,9 @@ fn list(
                     if item.checked && opens {
                         let still = ScrollAnimation::none();
                         ui.scroll_to_rect_animation(row, Some(Align::Center), still);
+                    }
+                    if arrives && current == Some(n) {
+                        ui.memory_mut(|m| m.request_focus(row_id(ui, n)));
                     }
                     if menu_row(ui, row, n, item, about.as_ref(), edge, words) {
                         picked = Some(n);
@@ -520,6 +569,10 @@ fn list(
     }
 }
 
+fn row_id(ui: &Ui, n: usize) -> Id {
+    ui.unique_id().with(("item", n))
+}
+
 fn menu_row(
     ui: &Ui,
     row: Rect,
@@ -534,13 +587,17 @@ fn menu_row(
     } else {
         Sense::hover()
     };
-    let response = ui.interact(row, ui.unique_id().with(("item", n)), sense);
+    let response = ui.interact(row, row_id(ui, n), sense);
     response.widget_info(|| {
         let role = egui::accesskit::Role::MenuItem;
         let words = item.says.unwrap_or(item.label);
         egui::WidgetInfo::selected(role, item.enabled, item.checked, words)
     });
     touched(ui, row, &response);
+    if !item.detail.is_empty() {
+        let about = |node: &mut egui::accesskit::Node| node.set_description(item.detail);
+        ui.ctx().accesskit_node_builder(response.id, about);
+    }
     if response.has_focus() {
         focus_ring(ui, row);
     }
@@ -572,7 +629,10 @@ fn menu_row(
     );
     if let Some(about) = about {
         let at = pos2(x, y + 11.0);
-        painter.galley_with_override_text_color(at, about.clone(), ink(theme::QUIET));
+        // The surface under a finger is lighter, and that is the row that is being read.
+        let read = response.hovered() || response.has_focus();
+        let ink = ink(if read { theme::CHOICE } else { theme::QUIET });
+        painter.galley_with_override_text_color(at, about.clone(), ink);
     }
     response.clicked()
 }
@@ -598,7 +658,12 @@ pub fn ask(ctx: &Context, title: &str, body: &str, answers: &[&str]) -> Option<u
     let height = EDGE + 30.0 + 12.0 + text.size().y + 30.0 + size::TOUCH + EDGE;
     let panel = Rect::from_center_size(ctx.content_rect().center(), vec2(width, height));
     let id = Id::unique(("confirm", title));
-    let (answer, closed) = overlay(ctx, id, Under::Dimmed, panel, |ui| {
+    let says = Says {
+        role: Role::AlertDialog,
+        name: title,
+        about: body,
+    };
+    let (answer, closed) = overlay(ctx, id, Under::Dimmed, panel, says, |ui, _| {
         let inside = panel.shrink(EDGE);
         let at = pos2(inside.left(), inside.top() + 15.0);
         let (font, left) = (theme::medium(24.0), Align2::LEFT_CENTER);
@@ -613,20 +678,21 @@ pub fn ask(ctx: &Context, title: &str, body: &str, answers: &[&str]) -> Option<u
         );
         let below = inside.left_top() + vec2(0.0, 42.0);
         ui.painter().galley(below, text, theme::QUIET);
+        let button = |i: usize| match answers.len() - 1 - i {
+            0 => Button::new(answers[i]).answer(),
+            _ => Button::new(answers[i]).second(),
+        };
+        // They end at the right, and the keys go through them as one reads.
+        let wide: Vec<f32> = (0..answers.len()).map(|i| button(i).size(ui).x).collect();
+        let all = wide.iter().sum::<f32>() + 12.0 * (wide.len() - 1) as f32;
+        let mut corner = pos2(inside.right() - all, inside.bottom() - size::TOUCH);
         let mut picked = None;
-        let mut right = inside.right();
-        for (i, answer) in answers.iter().enumerate().rev() {
-            let button = match answers.len() - 1 - i {
-                0 => Button::new(answer).answer(),
-                _ => Button::new(answer).second(),
-            };
-            let wide = button.size(ui).x;
-            let corner = pos2(right - wide, inside.bottom() - size::TOUCH);
+        for (i, wide) in wide.into_iter().enumerate() {
             let rect = Rect::from_min_size(corner, vec2(wide, size::TOUCH));
-            if button.at(ui, rect).clicked() {
+            if button(i).at(ui, rect).clicked() {
                 picked = Some(i);
             }
-            right = rect.left() - 12.0;
+            corner.x = rect.right() + 12.0;
         }
         picked
     });

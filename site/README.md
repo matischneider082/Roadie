@@ -39,8 +39,25 @@ npm run look -- some-folder      pictures of every page, on phone, laptop and wi
 - Plain words, short sentences, sentence case, no exclamation marks. Only claims that are true today. What nobody has tried yet is said on the page where a reader needs it, and in the list "What has been tried" in `docs/guide/what-roadie-is.md`.
 - A page about something that is not there yet can begin with a box that says `**Coming.**`. The contents then mark it. Take the box out when it is there.
 - The table of stations in `docs/guide/play-along.md` has to match `stations.json`. The build compares them.
+- In a narrow window the cells of a table stand below each other, each under the name of its column. So every column but the first needs a name that says something there.
+- `- [ ]` becomes a box to tick. The ticks stay in the reader's browser, by the words of each task.
+- A page with more than five headings gets a list of them in the contents. A command gets a button that copies it. A block drawn with lines such as `─►` keeps its lines and gets none.
 
-`node site/build.mjs --play apps/web/dist` builds the combined site without the optional recordings. It stops when a link, a heading, a picture or a file of the repository that is linked to does not exist. `--lenient` only warns about files and the browser app that are missing.
+`node site/build.mjs --play apps/web/dist` builds the combined site without the optional recordings. It stops when a link, a heading, a picture or a file of the repository that is linked to does not exist. `--lenient` only warns about files and the browser app that are missing. `--out some-folder` builds into another folder, which is emptied first.
+
+## Scripts and tests
+
+Every page can be read, and every link reached, without a script. What the scripts add:
+
+| File in `assets` | What it does |
+| --- | --- |
+| `search.js` | The search on the pages of both books and at a wrong address |
+| `book.js` | Shows the open page in the contents, copies commands, keeps ticks |
+| `picture.js` | Opens a picture over the page |
+| `front.js` | Shows Play in the header while no other Play button is in sight |
+| `neck.js` | The neck on the front page |
+
+`npm run test:look -- website` in `apps/web` builds the website into a folder of its own and visits it on a phone, a tablet and a computer, with a finger, with the Tab key and without scripts. It needs `npm ci` in `site/` once.
 
 ## Pictures
 
@@ -50,7 +67,9 @@ node site/tools/pictures.mjs tuner mix    only these
 node site/tools/pictures.mjs --list       their names
 ```
 
-Most are taken from the browser version, with a pretend guitar and a pretend language model. Two show what only the app has, `session` and `real-guitar`. People in them are made up, such as Ana and Ben. For these build the app first, with `cargo build --release -p roadie`, or say with `--app` where it is. No guitar, key, network or sound card is needed, and nobody is invited. The file says how each one is made. The drawings `session.svg` and `how-it-fits.svg` are written by hand.
+Most are taken from the browser version, with a pretend guitar and a pretend language model. Two show what only the app has, `session` and `real-guitar`. People in them are made up, such as Ana and Ben. For these build the app first, with `cargo build --release -p roadie`, or say with `--app` where it is. No guitar, key, network or sound card is needed, and nobody is invited. The file says how each one is made. The drawings `session.svg` and `how-it-fits.svg` are written by hand. A drawing beside one with the same name and `-upright` gives way to that in a narrow window. In neither may a word end up under 15 px, which the test above measures.
+
+In a narrow window the front page shows `play-phone.webp` and `pedalboard-phone.webp`: the scenes `play` and `pedalboard` in a window of 390 × 844 with a finger, at two dots for each pixel. The tool does not take these two yet.
 
 `social.png` is what other websites show beside a link to this one. Build the site first, then `node site/tools/pictures.mjs social`.
 

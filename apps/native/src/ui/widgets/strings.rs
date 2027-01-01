@@ -164,6 +164,8 @@ impl Swings {
 impl Fretboard {
     /// Narrowest fret a finger can hit.
     pub const NARROWEST: f32 = 45.0;
+    /// Radius of the smallest disc with a letter on it.
+    const LETTER: f32 = 11.0;
     /// The board goes on so far behind the last fret, as a share of the next one.
     const BEYOND: f32 = 0.6;
 
@@ -219,9 +221,15 @@ impl Fretboard {
         (row.clamp(0.0, STRINGS as f32 - 1.0)) as u8 + 1
     }
 
-    /// Of the disc under a finger.
+    /// Of the disc under a finger. On a low neck two of them may touch, so that there is room for a letter that can be
+    /// read; a mere strip has none.
     pub fn radius(&self) -> f32 {
-        self.row() * 0.38
+        let (usual, most) = (self.row() * 0.38, self.row() / 2.0);
+        if most < Self::LETTER {
+            usual
+        } else {
+            usual.max(most.min(14.0))
+        }
     }
 
     /// What lies behind the strings: a darker tone from the nut on, fret wires thinner than every string, and the
@@ -310,8 +318,9 @@ impl Fretboard {
         // Let go, the disc shrinks into the string.
         let radius = self.radius() * light.sqrt();
         painter.circle_filled(spot, radius, color);
-        if radius >= 11.0 && light == 1.0 {
-            let font = theme::sounding(size::DENSE.min(self.radius() * 1.04).round());
+        if radius >= Self::LETTER && light == 1.0 {
+            let letter = (radius * 1.04).clamp(size::SMALL, size::DENSE);
+            let font = theme::sounding(letter.round());
             let room = self.radius() * 2.0;
             line(
                 painter,
@@ -391,7 +400,7 @@ pub fn paint_swing(painter: &Painter, from: Pos2, to: Pos2, wide: f32, color: Co
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{super::by_keyboard::Room, *};
 
     fn board(width: f32) -> Fretboard {
         let look = theme::measures_at(width);
@@ -423,6 +432,34 @@ mod tests {
         }
         assert_eq!(board(1536.0).frets, 17);
         assert_eq!(board(1180.0).frets, 15);
+    }
+
+    #[test]
+    fn a_letter_on_a_string_can_be_read_from_the_distance_of_a_guitar() {
+        // As low as it gets, with a song pinned in the smallest window, without one, and as the design was drawn.
+        for high in [150.0, 166.0, 216.0, 6.0 * theme::WIDE.pitch] {
+            let room = Room::new(high, |ui, high| {
+                let rect = Rect::from_min_size(pos2(0.0, 200.0), vec2(1140.0, *high));
+                let note = Sounding {
+                    fret: 5,
+                    bend: 0.0,
+                    loudness: 0.8,
+                };
+                let lit = Some(Lit { note, light: 1.0 });
+                Fretboard::new(rect, 84.0).paint_lit(ui, 3, lit, "C");
+            });
+            let size = room.size("C");
+            assert!(size.is_some_and(|size| size >= 15.0), "{size:?} at {high}");
+        }
+    }
+
+    #[test]
+    fn two_discs_beside_each_other_do_not_cover_their_letters() {
+        for high in [72.0, 150.0, 166.0, 216.0, 300.0] {
+            let rect = Rect::from_min_size(Pos2::ZERO, vec2(1140.0, high));
+            let b = Fretboard::new(rect, 84.0);
+            assert!(2.0 * b.radius() < b.row() + 1.0, "{high}");
+        }
     }
 
     #[test]

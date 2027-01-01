@@ -189,6 +189,12 @@ button {
     --surface: clamp(128px, 36dvh, 180px);
   }
 }
+/* On a phone the surface has a height of its own, so there the strings share what it has. */
+@media (max-width: 799px), (max-height: 559px) {
+  .start-screen {
+    --pitch: calc((var(--surface) - var(--tap) - 16px - var(--numbers)) / 5.84);
+  }
+}
 /* Narrower while a panel is open beside it; styles inside can answer with `@container view (...)`. */
 .view-main {
   position: relative;

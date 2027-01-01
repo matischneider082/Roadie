@@ -1,81 +1,49 @@
 /*
- * Companion Device Controller UI.
- * Follows docs/develop/look.md: one slate enamel surface, no heavy boxes, Barlow for read copy,
- * Barlow Semi Condensed for touched targets and numbers, warm lamp for ON, record red ONLY for recording,
- * >= 64px primary targets, safe-area insets, and 100dvh with 100% fallback.
+ * The controller, by the rules of docs/develop/look.md. It is read from a stand or from the floor and hit without
+ * looking: letters grow with their pad, and whatever is touched stands 8 px from the next. The hairlines between pads
+ * are drawn by the pads, in the middle of that gap, so that nothing is to be seen where a pad is missing.
  */
+
+/* Also on the body, because a sheet is not within the page that it lies over. */
+:is(.controller, body:has(.controller)) {
+  /* The first line, a second one on phones that stand, and the line of the pages. */
+  --ctrl-line: calc(var(--top-bar) - var(--safe-top));
+  --ctrl-second: 0px;
+  --ctrl-tabs: 56px;
+  --ctrl-head: calc(var(--safe-top) + var(--ctrl-line) + var(--ctrl-second));
+  --ctrl-side: max(var(--margin), var(--safe-left), var(--safe-right));
+  --ctrl-foot: var(--safe-bottom);
+}
 
 .controller {
   position: relative;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
   width: 100%;
   height: 100%;
   height: 100dvh;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--enamel);
   color: var(--ivory);
   font-family: var(--read);
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: manipulation;
 }
+/* That it records is drawn in ui/jam/jam.css, as on a phone of a guest: the only place for that red. */
 
-/* Recording indicator styling lives in ui/jam/jam.css alongside .pocket[data-recording] so red stays centralized. */
-
-/* ---------------------------------------------------------------- header strip */
-.ctrl-header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 8px 16px;
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--hair);
-}
-
-.ctrl-conn {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.ctrl-conn-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.ctrl-conn-text b {
-  font: 500 17px/1.15 var(--read);
-  color: var(--ivory);
-  white-space: nowrap;
+/* Only read aloud: everybody else sees it. */
+.ctrl-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ctrl-conn-text small {
-  font: var(--type-second);
-  color: var(--quiet);
+  clip-path: inset(50%);
   white-space: nowrap;
 }
-.ctrl-conn-text small[data-warning] {
-  color: var(--ivory);
-}
 
-.ctrl-track-switch {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-}
-.ctrl-track-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  min-width: 52px;
-  min-height: 52px;
-  padding: 0;
+/* ---------------------------------------------------------------- whatever is pressed */
+:is(.ctrl-conn, .ctrl-track-btn, .ctrl-stomp, .ctrl-pad, .ctrl-recall-pad, .ctrl-sound-arrow) {
   border: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -83,185 +51,340 @@
   cursor: pointer;
   transition: background-color var(--fade);
 }
-.ctrl-track-btn:active {
-  background-color: var(--touch);
+:is(.ctrl-conn, .ctrl-track-btn, .ctrl-stomp, .ctrl-pad, .ctrl-recall-pad, .ctrl-sound-arrow):enabled:active {
+  background: var(--touch);
   transition-duration: 0s;
 }
-.ctrl-track-btn:disabled {
+:is(.ctrl-track-btn, .ctrl-recall-pad, .ctrl-sound-arrow):disabled,
+:is(.ctrl-pad, .ctrl-axis .button)[aria-disabled='true']:enabled {
+  background: none;
   color: var(--engraved);
   cursor: default;
 }
-.ctrl-track-now {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-  padding: 0 6px;
-  text-align: center;
+/* Within the pad, where no neighbour and no edge covers it. */
+:root[data-keyboard] :is(.ctrl-stomp, .ctrl-pad, .ctrl-recall-pad, .ctrl-sound-arrow):focus-visible {
+  outline-offset: -3px;
 }
-.ctrl-track-now b {
-  max-width: 18ch;
-  font: 500 20px/1.15 var(--read);
-  color: var(--ivory);
-  white-space: nowrap;
+:is(.ctrl-stomps, .ctrl-pads, .ctrl-recall-grid) {
+  overflow: clip;
+}
+:is(.ctrl-place, .ctrl-pad, .ctrl-recall-pad)::before {
+  position: absolute;
+  inset: -4.5px;
+  border: solid var(--hair);
+  border-width: 0 1px 1px 0;
+  pointer-events: none;
+  content: '';
+}
+
+/* ---------------------------------------------------------------- the first line */
+.ctrl-header {
+  display: grid;
+  grid-template: 'conn track clock out' minmax(0, 1fr) / auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 20px;
+  height: var(--ctrl-head);
+  padding: var(--safe-top) var(--ctrl-side) 0;
+  border-bottom: 1px solid var(--hair);
+}
+.ctrl-conn {
+  display: flex;
+  grid-area: conn;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: var(--tap);
+  margin-left: calc(-1 * var(--pad));
+  padding: 0 var(--pad);
+  text-align: left;
+}
+.ctrl-conn-text {
+  min-width: 0;
+}
+.ctrl-conn-text :is(b, small) {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctrl-conn-text b {
+  font: 500 17px/1.2 var(--read);
+}
+.ctrl-conn-text small {
+  color: var(--quiet);
+  font: 400 15px/1.2 var(--read);
+}
+.ctrl-conn-text small[data-warning] {
+  color: var(--ivory);
+}
+
+/* The arrows stay where they are, however long the names are, so that one can go on without looking. */
+.ctrl-track-switch {
+  display: flex;
+  grid-area: track;
+  align-items: center;
+  justify-self: center;
+  width: min(100%, 440px);
+}
+.ctrl-track-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+}
+.ctrl-track-now {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  text-align: center;
+}
+.ctrl-track-now :is(b, small) {
+  display: block;
+}
+.ctrl-track-now b {
+  overflow: hidden;
+  font: 500 20px/1.25 var(--read);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ctrl-track-now small {
-  font: 500 15px/1.1 var(--hand);
-  font-variant-numeric: tabular-nums;
   color: var(--quiet);
+  font: 500 15px/1.15 var(--hand);
+  font-variant-numeric: tabular-nums;
 }
 
 .ctrl-clock {
-  display: inline-flex;
+  display: flex;
+  grid-area: clock;
   align-items: baseline;
   gap: 12px;
   font-variant-numeric: tabular-nums;
 }
 .ctrl-rec-dot {
   align-self: center;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
+  margin-right: -6px;
   border-radius: 50%;
 }
 .ctrl-bar-beat {
-  min-width: 4.5ch;
+  min-width: 2.4ch;
+  font: 500 32px/1 var(--hand);
   text-align: right;
-  font: 500 30px/1 var(--hand);
-  color: var(--ivory);
 }
 .ctrl-tempo {
-  font: 500 20px/1 var(--hand);
   color: var(--choice);
+  font: 500 20px/1 var(--hand);
   white-space: nowrap;
 }
 .ctrl-tempo small {
-  font-size: 14px;
   color: var(--quiet);
+  font-size: 15px;
+}
+:is(.ctrl-exit, .controller .leave-button) {
+  grid-area: out;
+  margin-right: calc(-1 * var(--pad));
 }
 
-.ctrl-header-end {
+/* What stands behind the name of the host, or behind "This device only". */
+.ctrl-about {
+  width: min(392px, 100vw - 24px);
+  /* It opens 12 px from the edge of the window, where a phone on its side may have its camera. */
+  padding: 16px 20px 8px max(20px, var(--safe-left) - 12px);
+  font: 400 17px/1.4 var(--read);
+}
+.ctrl-about :is(p, h2, ol) {
+  margin: 0 0 12px;
+}
+.ctrl-about h2 {
+  font: 500 17px/1.3 var(--read);
+}
+.ctrl-about ol {
+  display: grid;
+  gap: 6px;
+  padding-left: 22px;
+}
+.ctrl-about b {
+  font-weight: 500;
+}
+.ctrl-guide {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  min-height: var(--tap);
+  color: var(--ivory);
+  font: 400 17px/1.3 var(--read);
 }
 
-/* ---------------------------------------------------------------- surface tabs */
+/* ---------------------------------------------------------------- the line of the pages */
 .ctrl-tabs {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 4px 24px 0;
+  height: var(--ctrl-tabs);
+  padding: 0 var(--ctrl-side);
   border-bottom: 1px solid var(--hair);
 }
-.ctrl-tabs .chooser {
-  gap: 8px;
+/*
+ * What the app has to say stands at the end of this line, clear of the track above and of the pads below. Whoever hits
+ * a pad or a page through it hits that. In a large window the frame gives it no body, because it stands alone there.
+ */
+.controller {
+  --notice-y: calc(var(--ctrl-head) + var(--ctrl-tabs) / 2);
+  --notice-right: var(--ctrl-side);
+  --notice-room: calc(100vw - 2 * var(--ctrl-side) - 360px);
 }
-.ctrl-tabs .chooser button {
-  min-height: 52px;
-  font: 500 20px/1 var(--hand);
+.controller .notice {
+  top: calc(var(--ctrl-head) + 2px);
+  pointer-events: none;
+}
+.controller .notice .button {
+  pointer-events: auto;
+}
+@media (min-width: 1100px) and (min-height: 560px) {
+  .controller .notice.in-line {
+    justify-content: flex-end;
+    text-align: right;
+  }
 }
 
-/* ---------------------------------------------------------------- surface viewport */
+/* That the screen may go dark: over the line under the pedals, and on the other pages below everything. */
+.controller .dark-screen {
+  position: fixed;
+  z-index: calc(var(--layer-overlay) + 1);
+  inset: auto 0 0;
+}
+.controller .dark-screen[data-open] {
+  padding: 4px var(--ctrl-side) calc(4px + var(--ctrl-foot));
+}
+.controller .dark-screen[data-open] ~ .ctrl-body .ctrl-deck:not(:has(> .ctrl-pedals)) {
+  --ctrl-free: 0px;
+  padding-bottom: calc(72px + var(--ctrl-foot));
+}
+
+/* ---------------------------------------------------------------- the page */
 .ctrl-body {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   min-height: 0;
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 16px 24px 20px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
-
-.ctrl-empty {
+.ctrl-deck {
+  /* Where a phone has a bar of its own, unless the pads would have to scroll for it and so wait for the finger to leave. */
+  --ctrl-free: var(--safe-bottom);
+  display: grid;
+  grid-template: minmax(min-content, 1fr) minmax(0, var(--ctrl-free)) / minmax(0, 1fr);
+  padding: 12px var(--ctrl-side);
+  overflow-x: hidden;
+}
+.ctrl-none {
   display: grid;
   place-items: center;
-  height: 100%;
-  color: var(--quiet);
-  font: var(--type-blurb);
+}
+.ctrl-ask {
+  margin: 0;
+  font: 500 clamp(20px, 3vw, 28px) / 1.25 var(--read);
+  text-align: center;
+}
+.ctrl-tuning {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  justify-items: center;
+}
+.ctrl-tuning > :first-child {
+  width: 100%;
 }
 
-/* ---------------------------------------------------------------- pedals (stomp deck) */
+/* Over pads that do nothing now, so that nobody trusts them. */
+.ctrl-stopped {
+  position: absolute;
+  z-index: var(--layer-overlay);
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px var(--ctrl-side);
+  /* No pad shows through behind the words themselves. */
+  background: radial-gradient(closest-side, var(--ground) 62%, color-mix(in srgb, var(--ground) 91%, transparent));
+  text-align: center;
+}
+.ctrl-stopped strong {
+  max-width: 16ch;
+  font: 500 clamp(32px, 8vw, 72px) / 1.12 var(--read);
+  text-wrap: balance;
+}
+.ctrl-stopped p {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--choice);
+  font: 400 clamp(17px, 2.6vw, 24px) / 1.35 var(--read);
+  text-wrap: balance;
+}
+
+/* ---------------------------------------------------------------- pedals */
 .ctrl-pedals {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  min-height: 100%;
-}
-
-.ctrl-stomp-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: minmax(128px, 1fr);
-  flex: 1 1 auto;
-  gap: 1px;
-  background: var(--hair);
-  border-top: 1px solid var(--hair);
-  border-bottom: 1px solid var(--hair);
-}
-
-.ctrl-stomp {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
   gap: 8px;
-  min-width: var(--tap-large);
-  min-height: 120px;
-  padding: 16px 12px;
-  border: 0;
-  background: var(--ground);
+}
+.ctrl-stomps {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(100px, 1fr);
+  gap: 8px;
+}
+.ctrl-place {
+  position: relative;
+  container: ctrl-place / size;
+}
+.ctrl-stomp {
+  --ring: clamp(26px, min(36cqh, 46cqw), 132px);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template:
+    'num state' auto
+    'ring ring' minmax(0, 1fr)
+    'name name' auto
+    'kind kind' auto / 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+  width: 100%;
+  padding: clamp(6px, 4.5cqh, 18px) clamp(8px, 4.5cqw, 20px);
   color: var(--choice);
   font-family: var(--hand);
-  cursor: pointer;
-  transition: background-color var(--fade), color var(--fade);
-}
-.ctrl-stomp:active {
-  background: var(--touch);
-  transition-duration: 0s;
-}
-.ctrl-stomp:focus-visible {
-  outline: 2px solid var(--ivory);
-  outline-offset: -3px;
 }
 .ctrl-stomp[data-on] {
   color: var(--ivory);
 }
-
-.ctrl-stomp-top {
-  position: absolute;
-  inset: 10px 14px auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  pointer-events: none;
+.ctrl-stomp-num,
+.ctrl-stomp-state {
+  color: var(--quiet);
+  font: 500 clamp(15px, min(7cqh, 9cqw), 26px) / 1.2 var(--hand);
 }
 .ctrl-stomp-num {
-  font: 500 15px/1 var(--hand);
+  grid-area: num;
+  justify-self: start;
   font-variant-numeric: tabular-nums;
-  color: var(--engraved);
-}
-.ctrl-stomp[data-on] .ctrl-stomp-num {
-  color: var(--quiet);
 }
 .ctrl-stomp-state {
-  font: 500 15px/1 var(--hand);
-  letter-spacing: 0.02em;
-  color: var(--engraved);
+  grid-area: state;
+  justify-self: end;
 }
 .ctrl-stomp[data-on] .ctrl-stomp-state {
   color: var(--lamp);
 }
-
 .ctrl-stomp-ring {
   display: grid;
+  grid-area: ring;
   place-items: center;
-  width: 52px;
-  height: 52px;
+  width: var(--ring);
+  height: var(--ring);
   border: 2px solid var(--engraved);
   border-radius: 50%;
+  color: var(--quiet);
   transition: border-color var(--fade);
 }
 .ctrl-stomp[data-on] .ctrl-stomp-ring {
@@ -271,453 +394,455 @@
   border-style: dashed;
 }
 .ctrl-stomp-ring .lamp {
-  width: 14px;
-  height: 14px;
+  width: calc(var(--ring) * 0.27);
+  height: calc(var(--ring) * 0.27);
 }
 .ctrl-stomp-ring .lamp[data-lit]::before {
-  inset: -12px;
+  inset: -90%;
 }
-
+.ctrl-stomp-ring .icon {
+  width: calc(var(--ring) * 0.46);
+  height: calc(var(--ring) * 0.46);
+}
 .ctrl-stomp-name {
-  font: 500 24px/1.1 var(--hand);
-  letter-spacing: -0.01em;
+  grid-area: name;
+  font: 500 clamp(19px, min(13cqh, 15cqw), 44px) / 1.15 var(--hand);
 }
 .ctrl-stomp-kind {
+  grid-area: kind;
   max-width: 100%;
-  font: var(--type-second);
-  color: var(--quiet);
-  white-space: nowrap;
   overflow: hidden;
+  color: var(--quiet);
+  font: 400 clamp(15px, min(6.5cqh, 8cqw), 24px) / 1.25 var(--read);
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.ctrl-stomp[data-empty] .ctrl-stomp-kind {
-  color: var(--engraved);
+/* A low pad has the ring between its number and its state. */
+@container ctrl-place (max-height: 160px) {
+  .ctrl-stomp {
+    grid-template:
+      'num ring state' minmax(0, 1fr)
+      'name name name' auto
+      'kind kind kind' auto / 1fr auto 1fr;
+  }
+  .ctrl-stomp-num,
+  .ctrl-stomp-state {
+    align-self: start;
+  }
+}
+.ctrl-to-rig {
+  align-self: center;
 }
 
-/* Tone & Rig Drawer */
-.ctrl-drawer-bar {
-  display: flex;
-  justify-content: center;
+/* ---------------------------------------------------------------- sheets over the pads */
+/* Clear of the whole header, so that the track can still be changed. */
+body:has(.controller) > .sheet-layer {
+  top: calc(var(--ctrl-head) + 1px);
 }
-.ctrl-drawer-toggle {
-  min-height: 52px;
+body:has(.controller) > .sheet-layer .sheet.bottom {
+  max-height: 100%;
 }
-
-.ctrl-drawer {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--hair);
+.ctrl-add {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  column-gap: 48px;
 }
-.ctrl-macro-row {
+/* None of them is the current one, so there is no lamp to hang before the text. */
+.ctrl-add .row {
+  width: calc(100% + 2 * var(--pad));
+  margin-left: calc(-1 * var(--pad));
+  padding-left: var(--pad);
+}
+.ctrl-rig {
+  display: grid;
+  gap: 28px;
+}
+.ctrl-sliders {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-  height: 196px;
+  height: 236px;
 }
-.ctrl-macro {
-  min-width: 0;
-}
-
-.ctrl-kind-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.ctrl-kind-row {
+.ctrl-parts {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
+  gap: 20px;
 }
-.ctrl-kind-label {
-  font: var(--type-control);
+.ctrl-parts h3 {
+  margin: 0;
+  font: var(--type-heading);
+}
+.ctrl-parts p {
+  margin: 0;
   color: var(--quiet);
+  font: 400 17px/1.4 var(--read);
 }
-.ctrl-kind-list {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  touch-action: pan-x;
+.ctrl-parts small {
+  display: block;
+  font: inherit;
 }
-.ctrl-kind-list::-webkit-scrollbar {
-  display: none;
-}
-.ctrl-kind-choice {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  min-width: 56px;
-  min-height: 48px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--choice);
-  font: var(--type-control);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color var(--fade), color var(--fade);
-}
-.ctrl-kind-choice:active {
-  background: var(--touch);
-  transition-duration: 0s;
-}
-.ctrl-kind-choice:focus-visible {
-  outline: 2px solid var(--ivory);
-  outline-offset: -2px;
-}
-.ctrl-kind-choice[data-active] {
-  color: var(--ivory);
-}
-.ctrl-kind-choice[data-active]::after {
-  position: absolute;
-  inset: auto 12px 7px;
-  border-bottom: 2px solid var(--ivory);
-  content: '';
+/* All kinds are to be seen, not only those that fit into one line. */
+.chooser.ctrl-wraps {
+  flex-wrap: wrap;
 }
 
-/* ---------------------------------------------------------------- shortcuts (performance deck) */
-.ctrl-shortcuts {
+/* ---------------------------------------------------------------- shortcuts */
+/*
+ * All of it fits a phone, also between the bars of a browser: the rows begin low and share whatever room there is. A
+ * page that can be moved would make every pad wait until the finger leaves; see press.ts.
+ */
+.ctrl-shortcuts,
+.ctrl-next,
+.ctrl-deeds {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: clamp(8px, 1.2vh, 12px);
 }
-
-.ctrl-sound-banner {
+.ctrl-next,
+.ctrl-deeds {
+  flex: 1 0 auto;
+}
+.ctrl-sound {
   display: grid;
+  flex: 1 0 auto;
   grid-template-columns: 72px minmax(0, 1fr) 72px;
   align-items: center;
-  gap: 8px;
-  padding: 6px 0 12px;
-  border-bottom: 1px solid var(--hair);
+  justify-items: center;
 }
 .ctrl-sound-arrow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--tap-large);
+  display: grid;
+  place-items: center;
+  width: 100%;
   min-height: var(--tap-large);
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--ivory);
-  cursor: pointer;
-  transition: background-color var(--fade);
+  padding: 0;
 }
-.ctrl-sound-arrow:active {
-  background: var(--touch);
-  transition-duration: 0s;
-}
-.ctrl-sound-arrow:focus-visible {
-  outline: 2px solid var(--ivory);
-  outline-offset: -2px;
-}
-.ctrl-sound-arrow:disabled {
-  color: var(--engraved);
-  cursor: default;
-}
-.ctrl-sound-center {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.ctrl-sound-now {
   min-width: 0;
+  max-width: 100%;
   text-align: center;
 }
-.ctrl-sound-kicker {
-  font: var(--type-second);
+.ctrl-kicker {
+  display: block;
   color: var(--quiet);
+  font: 400 15px/1.2 var(--read);
 }
 .ctrl-sound-name {
-  margin: 2px 0 0;
-  max-width: 100%;
-  font: 500 clamp(28px, 6vw, 48px) / 1.06 var(--read);
-  letter-spacing: -0.02em;
-  color: var(--ivory);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ctrl-transport-row {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--hair);
-  border-top: 1px solid var(--hair);
-  border-bottom: 1px solid var(--hair);
+  align-content: center;
+  margin: 0;
+  font: 500 clamp(26px, 5.4vw, 52px) / 1.2 var(--read);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
-.ctrl-utility-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--hair);
-  border-top: 1px solid var(--hair);
-  border-bottom: 1px solid var(--hair);
-}
-
-.ctrl-pad {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: var(--tap-large);
-  min-height: 76px;
-  padding: 10px 8px;
-  border: 0;
-  background: var(--ground);
-  color: var(--ivory);
-  font: var(--type-control);
-  cursor: pointer;
-  transition: background-color var(--fade), color var(--fade);
-}
-.ctrl-pad:active {
-  background: var(--touch);
-  transition-duration: 0s;
-}
-.ctrl-pad:focus-visible {
-  outline: 2px solid var(--ivory);
-  outline-offset: -2px;
-}
-.ctrl-pad:disabled {
-  color: var(--engraved);
-  cursor: default;
-}
-.ctrl-pad:disabled:active {
-  background: var(--ground);
-}
-
-.ctrl-pad-transport {
-  min-height: 88px;
-}
-.ctrl-pad-play[data-on] {
-  color: var(--lamp);
-}
-.ctrl-pad-switch {
-  color: var(--choice);
-}
-.ctrl-pad-switch[data-on] {
-  color: var(--ivory);
-}
-.ctrl-tap-bpm {
-  font: 500 26px/1 var(--hand);
-  font-variant-numeric: tabular-nums;
-  color: var(--ivory);
-}
-
-/* Quick recall slots */
 .ctrl-recall {
   display: flex;
+  flex: 2 0 auto;
   flex-direction: column;
-  gap: 8px;
 }
-.ctrl-recall-head {
+.ctrl-recall header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 24px;
 }
-.ctrl-section-label {
-  font: var(--type-control);
+.ctrl-recall h2 {
+  margin: 0;
   color: var(--quiet);
+  font: 400 17px/1.2 var(--read);
 }
+/* How many share a line where there is room; the page sets both for the pads that it has. */
 .ctrl-recall-grid {
+  --on-tablets: 3;
+  --on-desks: 4;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--hair);
-  border-top: 1px solid var(--hair);
-  border-bottom: 1px solid var(--hair);
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(52px, 1fr);
+  gap: 8px;
 }
+/*
+ * Two of them can share a line, or eight, so the letters and the room around them follow the pad: any sound of the app has
+ * its whole name on two lines, or on three where the pad is too narrow for that. The room of the lamp is kept while there
+ * is none, or a name would wrap anew under the foot.
+ */
 .ctrl-recall-pad {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 4px;
-  min-width: var(--tap-large);
-  min-height: 76px;
-  padding: 10px 14px;
-  border: 0;
-  background: var(--ground);
+  align-items: center;
+  min-width: 0;
+  padding: 3px 0;
   color: var(--choice);
   text-align: left;
-  cursor: pointer;
-  transition: background-color var(--fade), color var(--fade);
+  container: ctrl-recall / size;
 }
-.ctrl-recall-pad:active {
-  background: var(--touch);
-  transition-duration: 0s;
-}
-.ctrl-recall-pad:focus-visible {
-  outline: 2px solid var(--ivory);
-  outline-offset: -2px;
+.ctrl-recall-pad > * {
+  --room: clamp(6px, 8cqw - 5px, 18px);
 }
 .ctrl-recall-pad[data-on] {
   color: var(--ivory);
 }
-.ctrl-recall-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-}
-.ctrl-recall-title {
-  max-width: 100%;
-  font: 500 18px/1.15 var(--read);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ctrl-recall-detail {
-  max-width: 100%;
-  font: var(--type-second);
+.ctrl-recall-num {
+  flex: none;
+  min-width: 1ch;
+  margin-inline: var(--room);
   color: var(--quiet);
-  white-space: nowrap;
+  font: 500 17px/1 var(--hand);
+  font-variant-numeric: tabular-nums;
+}
+.ctrl-recall-words {
+  flex: 1;
+  min-width: 0;
+  margin-right: calc(10px + 2 * var(--room));
+}
+.ctrl-recall-pad[data-on] .ctrl-recall-words {
+  margin-right: 0;
+}
+.ctrl-recall-words :is(b, small) {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ctrl-recall-words b {
+  font: 500 clamp(16px, 7.5cqw + 5px, 21px) / 1.2 var(--read);
+}
+.ctrl-recall-words small {
+  color: var(--quiet);
+  font: 400 15px/1.25 var(--read);
+  -webkit-line-clamp: 1;
+}
+.ctrl-recall-pad .lamp {
+  width: 10px;
+  height: 10px;
+  margin-inline: var(--room);
+}
+.ctrl-recall-pad:disabled :is(.ctrl-recall-num, small) {
+  color: inherit;
+}
+@container ctrl-recall (min-height: 72px) or ((min-height: 64px) and (max-width: 146px)) {
+  .ctrl-recall-words b:only-child {
+    -webkit-line-clamp: 3;
+  }
+}
+/* The name is what one looks for. */
+@container ctrl-recall (max-height: 63px) {
+  .ctrl-recall-words small {
+    display: none;
+  }
 }
 
-/* ---------------------------------------------------------------- XY expression pad */
+/*
+ * The rows of a line: a gap, what stands over the words, the words, what stands under them, a gap. All pads of a line
+ * share them, so that their words stand on one line. The line with Undo keeps room for what it takes back, or
+ * everything would move whenever that changes.
+ */
+.ctrl-pads {
+  --sign: 28px;
+  display: grid;
+  flex: 1 0 auto;
+  grid-auto-rows: minmax(52px, auto);
+  gap: 8px;
+}
+.ctrl-row {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 8px;
+}
+.ctrl-row[data-of='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ctrl-row[data-of='tap'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+}
+.ctrl-row[data-of='panic'] {
+  grid-template-rows: minmax(0, 1fr) auto auto minmax(17px, auto) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 0.9fr) 64px;
+}
+.ctrl-pad {
+  position: relative;
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  justify-items: center;
+  min-width: 0;
+  padding: 0 2px;
+  font: 500 17px/1.2 var(--hand);
+  text-align: center;
+}
+.ctrl-pad-sign {
+  display: flex;
+  grid-row: 2;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: var(--sign);
+}
+.ctrl-pad-sign svg {
+  width: auto;
+  height: var(--sign);
+}
+.ctrl-pad-sign .icon {
+  height: calc(var(--sign) * 0.87);
+}
+.ctrl-pad-sign .lamp {
+  width: 12px;
+  height: 12px;
+}
+.ctrl-pad-sign strong {
+  font: 500 calc(var(--sign) * 0.93) / 1 var(--hand);
+  font-variant-numeric: tabular-nums;
+}
+.ctrl-pad-word {
+  grid-row: 3;
+}
+.ctrl-pad-detail {
+  grid-row: 4;
+  max-width: 100%;
+  color: var(--quiet);
+  font: 400 15px/1.1 var(--hand);
+  text-wrap: balance;
+}
+.ctrl-pad-undo .ctrl-pad-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctrl-pad-play[data-on] {
+  color: var(--lamp);
+}
+/* Its beat counts, so the page is never moved from there. */
+.ctrl-pad-tap {
+  touch-action: none;
+}
+/* It stops everything, so nobody should hit it in passing. */
+.ctrl-pad-panic {
+  margin: 8px 0 0 8px;
+}
+
+/* ---------------------------------------------------------------- XY pad */
 .ctrl-xy {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  height: 100%;
-  min-height: 360px;
-}
-
-.ctrl-xy-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-.ctrl-xy-presets {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  touch-action: pan-x;
-}
-.ctrl-xy-presets::-webkit-scrollbar {
-  display: none;
-}
-.ctrl-xy-controls {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.ctrl-xy-axes {
-  display: inline-flex;
-  align-items: center;
   gap: 10px;
 }
-.ctrl-axis-pick {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font: var(--type-dense);
-  color: var(--quiet);
+.ctrl-xy-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 36px;
+  /* The room to touch around the last pair reaches over the edge, and a mouse would get a bar for that. */
+  overflow-x: hidden;
 }
-.ctrl-axis-pick select {
-  min-height: 44px;
-  padding: 0 10px;
+.ctrl-axes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 36px;
+}
+.ctrl-axis,
+.ctrl-axis label {
+  display: flex;
+  align-items: center;
+}
+.ctrl-axis {
+  gap: 4px;
+}
+.ctrl-axis label {
+  gap: 10px;
+}
+.ctrl-axis label > span {
+  width: 76px;
+  color: var(--choice);
+  font: var(--type-control);
+}
+.ctrl-axis select {
+  width: 116px;
+  min-height: var(--tap);
+  padding: 0 8px;
   border: 1px solid var(--engraved);
   border-radius: 6px;
   background: var(--body);
   color: var(--ivory);
-  font: var(--type-dense);
+  font: var(--type-control);
 }
-.ctrl-axis-pick select:focus-visible {
-  outline: 2px solid var(--ivory);
-  outline-offset: 1px;
+.ctrl-letting-go {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: start;
+  gap: 4px 26px;
+}
+.ctrl-letting-go > span {
+  color: var(--choice);
+  font: var(--type-control);
+}
+.ctrl-letting-go small {
+  grid-column: 1 / -1;
+  color: var(--quiet);
+  font: 400 15px/1.3 var(--read);
 }
 
 .ctrl-xy-pad {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 260px;
-  border-top: 1px solid var(--hair);
-  border-bottom: 1px solid var(--hair);
-  border-left: 1px solid var(--hair);
-  border-right: 1px solid var(--hair);
+  flex: 1 0 auto;
+  min-height: 180px;
+  border: 1px solid var(--hair);
   background: var(--low);
-  touch-action: none;
   cursor: crosshair;
   overflow: hidden;
-}
-.ctrl-xy-pad:focus-visible {
-  outline: 2px solid var(--ivory);
-  outline-offset: 2px;
+  touch-action: none;
+  transition: background-color var(--fade);
 }
 .ctrl-xy-pad[data-dragging] {
   background: color-mix(in srgb, var(--touch) 45%, var(--low));
+  transition-duration: 0s;
 }
-
-.ctrl-xy-grid-v,
-.ctrl-xy-grid-h {
+.ctrl-xy-pad > * {
   position: absolute;
   pointer-events: none;
+}
+.ctrl-xy-grid-v,
+.ctrl-xy-grid-h {
   background: var(--hair);
   opacity: 0.45;
 }
 .ctrl-xy-grid-v {
-  top: 0;
-  bottom: 0;
+  inset-block: 0;
   width: 1px;
 }
 .ctrl-xy-grid-h {
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   height: 1px;
 }
 .ctrl-xy-grid-mid {
   opacity: 0.8;
 }
-
-.ctrl-xy-cross-v {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1.5px;
+.ctrl-xy-cross-v,
+.ctrl-xy-cross-h {
   background: var(--ivory);
   opacity: 0.55;
-  transform: translateX(-50%);
-  pointer-events: none;
+}
+.ctrl-xy-cross-v {
+  inset-block: 0;
+  width: 1.5px;
+  translate: -50% 0;
 }
 .ctrl-xy-cross-h {
-  position: absolute;
-  left: 0;
-  right: 0;
+  inset-inline: 0;
   height: 1.5px;
-  background: var(--ivory);
-  opacity: 0.55;
-  transform: translateY(-50%);
-  pointer-events: none;
+  translate: 0 -50%;
 }
-
+:is(.ctrl-xy-cross-v, .ctrl-xy-cross-h)[data-idle] {
+  background: var(--engraved);
+}
+/* The sound as it was made. */
 .ctrl-xy-neutral {
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  border: 1.5px dashed var(--quiet);
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--quiet);
   border-radius: 50%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
+  translate: -50% -50%;
 }
-
 .ctrl-xy-puck {
-  position: absolute;
   display: grid;
   place-items: center;
   width: 44px;
@@ -725,8 +850,7 @@
   border: 2px solid var(--ivory);
   border-radius: 50%;
   background: color-mix(in srgb, var(--ground) 75%, transparent);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
+  translate: -50% -50%;
 }
 .ctrl-xy-puck .lamp {
   width: 12px;
@@ -735,167 +859,294 @@
 .ctrl-xy-puck .lamp[data-lit]::before {
   inset: -12px;
 }
-
+/* Each stands at the end of its own way, and the lines pass behind it. */
+.ctrl-xy-label-y,
+.ctrl-xy-label-x {
+  background: inherit;
+  font: 500 22px/1 var(--hand);
+  font-variant-numeric: tabular-nums;
+}
 .ctrl-xy-label-y {
-  position: absolute;
-  top: 12px;
-  left: 14px;
-  font: var(--type-control);
-  color: var(--quiet);
-  pointer-events: none;
+  top: 0;
+  left: 0;
+  padding: 12px 8px 8px 14px;
 }
 .ctrl-xy-label-x {
-  position: absolute;
-  right: 14px;
-  bottom: 12px;
-  font: var(--type-control);
-  color: var(--quiet);
-  pointer-events: none;
+  right: 0;
+  bottom: 0;
+  padding: 8px 14px 12px 8px;
 }
-.ctrl-xy-readout {
-  position: absolute;
-  top: 12px;
-  right: 14px;
-  font: 500 20px/1 var(--hand);
-  font-variant-numeric: tabular-nums;
-  color: var(--ivory);
-  pointer-events: none;
+:is(.ctrl-xy-label-y, .ctrl-xy-label-x)[data-idle] {
+  color: var(--quiet);
 }
 
-/* ---------------------------------------------------------------- portrait phones (e.g. 390 x 844) */
-@media (max-width: 719px) {
-  .ctrl-header {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px 10px;
-    padding: 8px 14px;
+/* ---------------------------------------------------------------- sizes: a tablet, a window, a desk */
+@media (min-width: 600px) and (min-height: 560px) {
+  .ctrl-recall-grid {
+    grid-template-columns: repeat(var(--on-tablets), minmax(0, 1fr));
+    grid-auto-rows: minmax(var(--tap-large), 1fr);
   }
-  .ctrl-track-switch {
-    grid-column: 1 / -1;
-    order: 3;
-    justify-content: space-between;
-    border-top: 1px solid var(--hair);
-    padding-top: 4px;
+  .ctrl-pads {
+    --sign: 40px;
+    grid-auto-rows: minmax(80px, auto);
   }
-  .ctrl-clock {
-    justify-self: end;
-    gap: 8px;
-  }
-  .ctrl-bar-beat {
-    font-size: 24px;
-  }
-  .ctrl-header-end {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
-  }
-  .ctrl-tabs {
-    padding: 2px 12px 0;
-  }
-  .ctrl-body {
-    padding: 12px 14px 16px;
-  }
-  .ctrl-stomp-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: minmax(108px, 1fr);
-  }
-  .ctrl-stomp {
-    min-height: 104px;
-    padding: 12px 10px;
-  }
-  .ctrl-stomp-name {
+  .ctrl-pad {
     font-size: 20px;
   }
-  .ctrl-macro-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    height: auto;
-    row-gap: 16px;
+  .ctrl-pad-detail {
+    font-size: 16px;
   }
-  .ctrl-macro-row .ctrl-macro {
-    height: 152px;
+  .ctrl-row[data-of='panic'] {
+    grid-template-rows: minmax(0, 1fr) auto auto minmax(18px, auto) minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(80px, 0.6fr);
   }
-  /* Use wrapping flex rows on narrow portrait screens so incomplete rows never leave dead trailing cells. */
-  .ctrl-transport-row,
-  .ctrl-utility-grid {
-    display: flex;
-    flex-wrap: wrap;
+  .ctrl-transport {
+    grid-template: minmax(0, 1fr) auto auto auto minmax(0, 1fr) / repeat(5, minmax(0, 1fr));
+    row-gap: 0;
+    min-height: 84px;
   }
-  .ctrl-transport-row > .ctrl-pad,
-  .ctrl-utility-grid > .ctrl-pad {
-    flex: 1 1 30%;
+  .ctrl-transport .ctrl-row {
+    display: contents;
   }
+  /* It has two lines here, the other one. */
+  .ctrl-utilities {
+    flex-grow: 2;
+  }
+}
+@media (min-width: 900px) and (min-height: 560px) {
   .ctrl-recall-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--on-desks), minmax(0, 1fr));
   }
-  .ctrl-sound-banner {
-    grid-template-columns: 64px minmax(0, 1fr) 64px;
+  .ctrl-utilities {
+    flex-grow: 1;
+    grid-template:
+      minmax(0, 1fr) auto auto minmax(18px, auto) minmax(0, 1fr)
+      / repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr) repeat(3, minmax(0, 1.1fr)) minmax(80px, 0.7fr);
+    row-gap: 0;
+    min-height: 84px;
+  }
+  .ctrl-utilities .ctrl-row {
+    display: contents;
+  }
+}
+/* A wide window has room beside the pad, a high one above it. */
+@media (orientation: landscape) and (min-width: 600px) {
+  .ctrl-deck:has(> .ctrl-xy) {
+    grid-template-rows: minmax(0, 1fr) minmax(0, var(--ctrl-free));
+  }
+  .ctrl-xy {
+    flex-direction: row;
+    gap: 28px;
+  }
+  /* With the pad beside them they move alone, and leave room at the left for the ring of the keyboard. */
+  .ctrl-xy-tools {
+    flex: 0 0 calc(332px + var(--pad));
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 18px;
+    margin-left: calc(-1 * var(--pad));
+    padding-left: var(--pad);
+  }
+  .ctrl-xy-tools > * {
+    flex: none;
+  }
+  .ctrl-xy-pad {
+    flex: 1;
+    min-height: 0;
+  }
+  .ctrl-rig {
+    grid-template-columns: minmax(330px, 4fr) 5fr;
+    align-items: start;
+    gap: 40px;
+  }
+  .ctrl-sliders {
+    position: sticky;
+    top: 0;
   }
 }
 
-/* ---------------------------------------------------------------- landscape phones (e.g. 844 x 390) */
-@media (max-height: 460px) {
+/* ---------------------------------------------------------------- sizes: a phone that stands */
+@media (max-width: 599px), (max-width: 719px) and (min-height: 461px) {
+  :is(.controller, body:has(.controller)) {
+    --ctrl-second: 52px;
+  }
   .ctrl-header {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    padding: 4px 16px;
-    gap: 4px 12px;
+    grid-template: 'conn clock out' var(--ctrl-line) 'track track track' minmax(0, 1fr) / minmax(0, 1fr) auto auto;
+    column-gap: 8px;
   }
-  .ctrl-track-switch {
-    grid-column: auto;
-    order: 0;
-    border-top: 0;
-    padding-top: 0;
-  }
-  .ctrl-track-btn {
-    min-width: 48px;
-    min-height: 48px;
-  }
-  .ctrl-tabs .chooser button {
-    min-height: 48px;
-    font-size: 18px;
-  }
-  .ctrl-body {
-    padding: 8px 16px 10px;
-  }
-  .ctrl-stomp-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: minmax(86px, 1fr);
-  }
-  .ctrl-stomp {
-    min-height: 84px;
-    gap: 4px;
-    padding: 8px;
-  }
-  .ctrl-stomp-ring {
-    width: 38px;
-    height: 38px;
-  }
-  .ctrl-stomp-name {
-    font-size: 19px;
-  }
-  /* Hide redundant kicker and tighten banner padding so transport and utilities stay above the fold in landscape. */
-  .ctrl-shortcuts {
+  .ctrl-conn {
+    justify-self: start;
+    max-width: calc(100% + var(--pad));
     gap: 8px;
   }
-  .ctrl-sound-banner {
-    min-height: 52px;
-    padding-block: 4px;
+  .ctrl-track-switch {
+    width: calc(100% + 24px);
+    margin-inline: -12px;
   }
-  .ctrl-sound-kicker {
+  .ctrl-track-now b {
+    font-size: 18px;
+  }
+  .ctrl-exit .icon {
+    display: none;
+  }
+}
+@media (max-width: 799px), (max-height: 559px) {
+  :is(.controller, body:has(.controller)) {
+    --ctrl-tabs: 48px;
+  }
+  .ctrl-conn-text b {
+    font-size: 16px;
+  }
+  /* The tempo under the bar, because the line has to hold the way out as well. */
+  .ctrl-clock {
+    display: grid;
+    grid-template: 'dot beat' auto 'tempo tempo' auto / 1fr auto;
+    justify-items: end;
+    gap: 1px 6px;
+  }
+  .ctrl-rec-dot {
+    grid-area: dot;
+    width: 10px;
+    height: 10px;
+    margin: 0;
+  }
+  .ctrl-bar-beat {
+    grid-area: beat;
+    font-size: 23px;
+  }
+  .ctrl-tempo {
+    grid-area: tempo;
+    font-size: 15px;
+  }
+  .ctrl-deck {
+    padding-block: 8px;
+  }
+}
+@media (max-width: 599px) {
+  .ctrl-stomps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ctrl-sound-name {
+    font-size: clamp(22px, min(6.6vw, 3.6vh), 32px);
+  }
+}
+/* Always room for two lines, or a longer name would push every pad below out of its place. */
+@media (max-width: 599px), (max-height: 559px) {
+  .ctrl-sound-name {
+    min-height: 2.4em;
+  }
+}
+@media (max-width: 359px) {
+  .ctrl-row[data-of='panic'] {
+    grid-template-rows: minmax(0, 1fr) auto auto 33px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 0.9fr) 56px;
+  }
+  .ctrl-pad-undo .ctrl-pad-detail {
+    white-space: normal;
+  }
+  .ctrl-sliders {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 176px;
+    height: auto;
+    row-gap: 12px;
+  }
+  .ctrl-axis select {
+    width: 98px;
+  }
+}
+
+/* ---------------------------------------------------------------- sizes: a phone on its side */
+@media (max-height: 559px) and (min-width: 600px) {
+  /* The words stand clear of the bar of the phone, and the room to touch around them reaches into it. */
+  :is(.controller, body:has(.controller)) {
+    --ctrl-foot: max(0px, var(--safe-bottom) - 13px);
+  }
+  .ctrl-stomps {
+    grid-auto-rows: minmax(82px, 1fr);
+  }
+  .ctrl-header {
+    column-gap: 14px;
+  }
+  .ctrl-track-now b {
+    font-size: 18px;
+  }
+  .controller .notice {
+    left: auto;
+    max-width: calc(100% - 380px);
+  }
+  .ctrl-shortcuts {
+    flex-direction: row;
+    gap: 24px;
+  }
+  .ctrl-next {
+    flex: 1 1 0;
+    gap: 4px;
+    min-width: 0;
+  }
+  .ctrl-deeds {
+    flex: 1.25 1 0;
+    gap: 8px;
+    min-width: 0;
+  }
+  .ctrl-recall-grid {
+    grid-auto-rows: minmax(var(--tap), 1fr);
+  }
+  .ctrl-pads {
+    --sign: 24px;
+    grid-auto-rows: minmax(var(--tap), auto);
+  }
+  .ctrl-pad {
+    font-size: 16px;
+    line-height: 1.1;
+  }
+  .ctrl-sound {
+    grid-template-columns: 64px minmax(0, 1fr) 64px;
+  }
+  .ctrl-kicker {
     display: none;
   }
   .ctrl-sound-name {
-    margin: 0;
     font-size: 24px;
   }
-  .ctrl-pad-transport {
-    min-height: 54px;
+  .ctrl-xy-tools {
+    gap: 6px;
   }
-  .ctrl-pad {
-    min-height: 52px;
+  .ctrl-sliders {
+    height: 220px;
+  }
+}
+@media (max-height: 559px) and (min-width: 600px) and (max-width: 779px) {
+  .ctrl-deeds {
+    flex-grow: 1;
+  }
+}
+/* The four pairs on one line and all tools in the height they need, or what happens on letting go would be out of sight. */
+@media (max-height: 559px) and (min-width: 780px) {
+  .ctrl-deck:has(> .ctrl-xy) {
+    grid-template-rows: minmax(min(100%, 228px), 1fr) minmax(0, var(--ctrl-free));
   }
   .ctrl-xy {
-    min-height: 220px;
+    gap: 20px;
   }
-  .ctrl-xy-pad {
-    min-height: 150px;
+  .ctrl-xy-tools {
+    flex-basis: calc(394px + var(--pad));
+    gap: 2px;
+  }
+}
+
+/* ---------------------------------------------------------------- hardly any room, as at 400 per cent: one long page */
+@media (max-height: 300px) {
+  .controller {
+    display: block;
+    overflow: hidden auto;
+    touch-action: pan-y;
+  }
+  .ctrl-deck {
+    overflow: visible;
+    mask: none;
+    animation: none;
+  }
+  .ctrl-stopped {
+    align-content: start;
   }
 }

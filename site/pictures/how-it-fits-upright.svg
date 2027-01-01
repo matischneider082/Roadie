@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 880" role="img" aria-labelledby="fits-upright-title" font-family="Barlow Semi Condensed, Barlow, Segoe UI, Helvetica, Arial, sans-serif" font-weight="500">
+<title id="fits-upright-title">The two apps, native and web, send actions to the session. The session sends prepared commands to the engine, which runs on the audio thread and also reads the guitar. Status and events flow back. All of the shared core is Rust.</title>
+<rect width="320" height="880" fill="#1b201f"/>
+<!-- the two apps -->
+<g fill="#2a3130"><rect x="12" y="12" width="296" height="84" rx="8"/><rect x="12" y="106" width="296" height="84" rx="8"/></g>
+<g font-size="22" fill="#f1ece0"><text x="26" y="39">apps/native</text><text x="26" y="133">apps/web</text></g>
+<g font-size="18" fill="#a3aaa7"><text x="26" y="62">Rust and egui, for Windows,</text><text x="26" y="83">macOS and Linux</text><text x="26" y="156">TypeScript and React, with the</text><text x="26" y="177">core as WebAssembly</text></g>
+<!-- the shared core -->
+<rect x="12" y="280" width="296" height="588" rx="8" fill="#161a1a" stroke="#707a77" stroke-width="1.5"/>
+<g fill="#2a3130"><rect x="24" y="326" width="236" height="88" rx="7"/><rect x="24" y="492" width="236" height="88" rx="7"/></g>
+<g font-size="22" fill="#f1ece0"><text x="36" y="354">rh-session</text><text x="36" y="520">rh-engine</text></g>
+<g font-size="18" fill="#a3aaa7"><text x="36" y="378">the song, undo, recording,</text><text x="36" y="400">capture, own sounds</text><text x="36" y="544">on the audio thread: never</text><text x="36" y="566">waits, never allocates</text></g>
+<g fill="#2a3130"><rect x="24" y="626" width="131" height="110" rx="7"/><rect x="165" y="626" width="131" height="110" rx="7"/><rect x="24" y="746" width="131" height="110" rx="7"/><rect x="165" y="746" width="131" height="110" rx="7"/></g>
+<g font-size="21" fill="#f1ece0"><text x="36" y="653">rh-guitar</text><text x="177" y="653">rh-dsp</text><text x="36" y="773">rh-ai</text><text x="177" y="773">rh-tuner</text></g>
+<g font-size="18" fill="#a3aaa7"><text x="36" y="677">MIDI into</text><text x="36" y="699">clean notes</text><text x="36" y="721">per string</text><text x="177" y="677">instruments,</text><text x="177" y="699">amps, effects</text><text x="36" y="797">wishes into</text><text x="36" y="819">sounds</text><text x="177" y="797">pitch, from</text><text x="177" y="819">the guitar</text><text x="177" y="841">or a mic</text></g>
+<!-- what flows: ivory on the way there, blue on the way back, and grey for what the engine makes use of -->
+<g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<g stroke="#f1ece0"><path d="M42 198v118M34 307l8 9 8-9"/><path d="M42 422v60M34 473l8 9 8-9"/></g>
+<g stroke="#54a8ee"><path d="M122 318V200M114 209l8-9 8 9"/><path d="M154 484V424M146 433l8-9 8 9"/><path d="M268 536h16V200M276 209l8-9 8 9"/></g>
+<g stroke="#a3aaa7"><path d="M89 618v-28M81 599l8-9 8 9"/><path d="M230 618v-28M222 599l8-9 8 9"/></g>
+</g>
+<g font-size="18"><text x="54" y="232" fill="#f1ece0">Action</text><text x="134" y="232" fill="#54a8ee">SessionView</text><text x="274" y="266" fill="#54a8ee" text-anchor="end">EngineStatus</text><text x="54" y="458" fill="#f1ece0">EngineCmd</text><text x="166" y="458" fill="#54a8ee">EngineEvent</text></g>
+<text x="274" y="308" font-size="19" fill="#f1ece0" text-anchor="end">One core, in Rust</text>
+</svg>

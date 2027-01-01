@@ -1,6 +1,6 @@
 # Live sessions with friends
 
-Invite friends or bandmates into the song open on your computer — or pair your own phone or tablet as a silent stage pedalboard. Guests need only a browser and your link. Up to eight participants can be connected at once, host included.
+Invite friends or bandmates into the song open on your computer — or pair your own phone or tablet as a silent stage pedalboard. You start a session in the desktop app, under **Session**. Guests need only a browser and your link. Up to eight participants can be connected at once, host included.
 
 ![Your computer holds the song. A phone and a guest’s laptop exchange notes with it](../../site/pictures/session.svg)
 
@@ -12,44 +12,44 @@ Invite friends or bandmates into the song open on your computer — or pair your
 Hosting requires the desktop app; the browser app joins sessions (and runs standalone controller mode).
 
 1. Tap **Session** in the second row and enter your name so guests see who is hosting.
-2. Choose **Same Wi-Fi** or **Anywhere**.
-3. To pair a phone or tablet as a stage stomp deck instead of adding a player track, switch on **Controller** (*Phone or tablet as a pedalboard*). The QR code and copied link update automatically with `&mode=controller`.
+2. Choose **Same Wi-Fi** or **Anywhere**. This starts the session and opens the link.
+3. To pair a phone or tablet as a stage stomp deck instead of adding a player track, switch on **Controller** (*Phone or tablet as a pedalboard*). The QR code and the copied link change with it, and the switch goes off again when you leave the tab or once a controller has come in.
 4. Have guests scan the QR code, or tap **Copy the link** and send it.
-5. When someone knocks, a prompt appears in the second row — `"Ana wants to join"` for a player, or `"Stage iPad wants to connect as a controller"` for a controller. Tap **Let in** or **Not now**. Knocks are silent so they never interrupt a take.
+5. When someone knocks, a prompt appears in the second row — `"Ana wants to join"` for a player, or `"Stage iPad wants to connect as a controller"` for a controller. Tap **Let in** or **Not now**. Knocks are silent so they never interrupt a take. On **Same Wi-Fi**, a device you turned away can ask again after ten minutes.
 
 | Link | Best for | Audio & MIDI |
 |---|---|---|
-| **Same Wi-Fi** | Friends in the same room, or your own phone/tablet controller | Sound plays through the host's speakers; guest devices act as silent instruments or stage controllers |
+| **Same Wi-Fi** | Friends in the same room, or your own phone/tablet controller | Sound plays through the host's speakers; guest devices act as silent instruments or stage controllers. On this link the browser cannot keep the screen on, so set the device to stay on first, or use **Anywhere** |
 | **Anywhere** | Remote friends, or anyone connecting a USB/Bluetooth MIDI keyboard or guitar to their browser | Each guest's browser renders audio locally for headphones (controllers stay silent) |
 
 Connecting a Web MIDI keyboard or MIDI guitar in a guest browser requires the **Anywhere** link even in the same room, because browsers restrict Web MIDI to HTTPS pages. Both **Same Wi-Fi** and **Anywhere** can stay active simultaneously.
 
 ![The session panel in the desktop app: you, Ana, Ben and Zoë with their sounds and connection states, and End session at the bottom](../../site/pictures/session.webp)
 
-While a session is live, **Session** lights up with the headcount. Its four tabs cover **People**, **Same Wi-Fi**, **Anywhere** and **Settings**.
+While a session is live, **Session** lights up, and counts your guests from the first one on. Its four tabs cover **People**, **Same Wi-Fi**, **Anywhere** and **Settings**.
 
 ### The first time you choose Anywhere
 
 Roadie asks confirmation first because **Anywhere** tunnels traffic through Cloudflare.
 
 - **On Windows**, Roadie downloads `cloudflared` (around 60 MB), verifies Cloudflare's digital signature, and refreshes it roughly once a month.
-- **On macOS and Linux**, install `cloudflared` yourself following the instructions shown in the panel.
+- **On macOS and Linux**, the panel says when `cloudflared` is missing. Tap **Download the program**, open the file and follow its steps, then come back and tap **Try again**. The file for Linux is for Ubuntu, Debian and Mint; elsewhere, install `cloudflared` like your other programs. The **Same Wi-Fi** link works without it.
 
 Opening a tunnel takes roughly 20 seconds while Cloudflare provisions a fresh HTTPS address and Roadie verifies external reachability.
 
 ## Join a session — or connect as a controller
 
 1. Open the session link or scan the QR code, and type your name (or device label).
-2. Leave **Connect as a controller** off and tap **Join** to play as a musician — or switch **Connect as a controller** on (pre-selected automatically by `&mode=controller` links) and tap **Connect** to pair as a stage pedalboard.
+2. Choose **Join as a player** and tap **Join** to play as a musician, or choose **Connect as a controller** (chosen already when the link is for a controller) and tap **Connect** to pair as a stage pedalboard.
 3. Wait for the host to let you in.
-   - **As a player**: you receive your own track, sound, [pedalboard](song-tones.md#the-pedalboard), and on-screen neck or piano keys (using the full responsive mobile layout on phones and tablets, plus Web MIDI on **Anywhere** links).
-   - **As a controller**: your phone or tablet makes no sound and creates no separate guest track. Once granted **Control rig**, it opens the three-tab stage controller (**Pedals**, **Shortcuts**, **XY Pad**) tied directly to the host's armed track, pedalboard, tuner, **Capture** and transport (see [Companion controller mode](record-and-loop.md#companion-controller-mode)).
+   - **As a player**: you receive your own track and sound, and a neck or piano keys on the screen. On a phone you have neck or keys, your sounds and where the song is. The [pedalboard](song-tones.md#the-pedalboard), the timeline and the mixer need a tablet or a computer. On **Anywhere** links you can plug in a MIDI guitar or keyboard.
+   - **As a controller**: your phone or tablet makes no sound and creates no separate guest track. Once it is let in, it has the role **Control rig** and opens the three-tab stage controller (**Pedals**, **Shortcuts**, **XY pad**) tied directly to the host's armed track, pedalboard, tuner, **Capture** and transport (see [Companion controller mode](record-and-loop.md#companion-controller-mode)).
 
-![The join screen a guest sees first: a small two-valve amp, a name field, Connect as a controller, and Join](../../site/pictures/join.webp)
+![The join screen a guest sees first: a small two-valve amp, a name field, the answers Join as a player and Connect as a controller, and Join](../../site/pictures/join.webp)
 
-If a connection drops, the browser reconnects automatically and your slot is held for ten minutes; refreshing the page or knocking again with the same name restores your track.
+If a connection drops, the browser reconnects automatically and your slot is held for ten minutes; refreshing the page or knocking again with the same name restores your track. If you refresh the page before you are let in, open the invitation once more.
 
-File operations (opening, saving and exporting songs), song previews, **Roadie → Sound design**, and hardware MIDI-pedal learning always belong exclusively to the host computer. **Capture**, transport, **Tap tempo**, **Tuner**, pedalboard footswitches and track/sound switching are also reserved from regular player guests unless the host assigns **Control rig** (or enables shared transport under **Settings**).
+File operations (opening, saving and exporting songs), song previews, **Roadie → Sound design**, and hardware MIDI-pedal learning always belong exclusively to the host computer. The host's own pedalboard and tuner and **Capture** answer only to a guest with **Control rig**. Players start and stop the song only once **Everybody can start and stop** is on under **Settings**.
 
 ## Who may do what
 
@@ -62,7 +62,7 @@ New player guests default to **Play** (and controller knocks request **Control r
 | **Play and change the song** | Edit blocks, notes and mix settings across all tracks |
 | **Control rig** | Drive the host's armed track, pedalboard footswitches, sliders, sounds, **Capture**, tuner and transport without taking a track of their own |
 | **Mute** | Silences their notes and blocks edits |
-| **Remove** | Disconnects them (they may knock again) |
+| **Remove** | Disconnects them (on **Same Wi-Fi** they may knock again after ten minutes) |
 
 Under **Settings**, choose default permissions for new guests and whether all players can start and stop playback. **End session** closes both links immediately while keeping every recorded guest track in your project.
 
@@ -73,7 +73,7 @@ Only compact note and control messages travel (a few kilobytes per second), neve
 - **Right away**: incoming notes play immediately as they arrive — ideal within the same house or city.
 - **One loop later**: while **Cycle** is running, remote notes play on the next loop pass, locked cleanly to the beat regardless of distance.
 
-Roadie picks automatically per player pair based on round-trip time, or you can force one mode for everyone under **Settings -> You hear each other**. Recorded notes always land at the beat position where their player played them, including notes still in transit for up to five seconds after pressing Stop.
+Roadie picks automatically per player pair based on round-trip time, or you can force one mode for everyone under **Settings → You hear each other**. Recorded notes always land at the beat position where their player played them, including notes still in transit for up to five seconds after pressing Stop.
 
 ## Is it safe
 

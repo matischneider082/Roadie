@@ -25,7 +25,7 @@ export type { JamPlayer, JamSettings, LinkQuality, Rights, Timing } from './mess
 export type JamState =
   /** The link is good; who is it? Call `join`. */
   | 'naming'
-  /** The host has been asked and has not answered yet. */
+  /** The host has been asked and has not answered yet. With a `message`, their computer is out of reach and being tried again. */
   | 'waiting'
   | 'joined'
   /** The connection is gone and being tried again. The song plays on, and nothing can be changed. */
@@ -96,7 +96,14 @@ export interface Jam {
   readonly controller: boolean;
   /** `join` will ask the host. False while in, and without the whole link. */
   readonly canAsk: boolean;
-  /** Ask to be let in under this name. Call it from a tap: it starts the sound unless joining as a controller. */
+  /** False when this page came back with only its place, as after a reload. Whoever leaves then needs the link to come back. */
+  readonly hasLink?: boolean;
+  /** Only before `join`: what has been typed and chosen so far, for a page that is reloaded. Asks nobody. */
+  draft?(name: string, options?: { controller?: boolean }): void;
+  /**
+   * Ask to be let in under this name, or to come back. While that is being tried again and again, try it now.
+   * Call it from a tap: it starts the sound unless joining as a controller.
+   */
   join(name: string, options?: { controller?: boolean }): void;
   /** Leave for good. While waiting it takes back the question. */
   leave(): void;
@@ -129,7 +136,7 @@ export const isControllerMode = (jam: Jam | null): boolean =>
   jam !== null && (jam.me ? jam.me.rights === 'control' : jam.rights === 'control');
 
 /** This browser makes no sound: what the guest plays is heard at the host's computer. */
-export const isSilent = (jam: Jam | null): boolean => jam?.sound === 'atTheHost';
+export const isSilent = (jam: Pick<Jam, 'sound'> | null): boolean => jam?.sound === 'atTheHost';
 
 /**
  * A guest on a plain http address, which is what the "Same Wi-Fi" link is. No browser gives such a page a guitar

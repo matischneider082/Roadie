@@ -52,6 +52,10 @@ const ADVICE_EVERY_MS = 6000;
  */
 const canMakeSound = (): boolean => typeof AudioContext === 'function' && 'audioWorklet' in AudioContext.prototype;
 
+/** What the interface reads while this page has no sound or MIDI of its own: nothing is missing, and nothing can be started. */
+const NO_AUDIO: AudioState = { state: 'running' };
+const NO_MIDI: MidiLink = { state: 'unsupported', message: words.NO_GUITAR, ports: [] };
+
 /** A footswitch of the pedalboard. The host's own pedals are not a guest's to press, but their sound is. */
 const stomp = (part: keyof Bypass) => ({ id, patch }: Track): Action => {
   const bypass = { ...patch.bypass, [part]: !patch.bypass[part] };
@@ -89,8 +93,9 @@ export class GuestStudio implements StudioShape {
   readonly catalog: Catalog;
   view: SessionView;
   readonly status: EngineStatus = emptyStatus();
-  audio: AudioState = { state: 'off' };
-  link: MidiLink;
+  audio: AudioState = NO_AUDIO;
+  link: MidiLink = NO_MIDI;
+  said = 0;
   jam: Jam;
   readonly tuner: TunerHost;
   readonly ai: Ai;
@@ -117,7 +122,7 @@ export class GuestStudio implements StudioShape {
   #row: { presets: readonly string[]; last: number } = { presets: [], last: 0 };
   /** What the engine and the host were told about this guest. */
   #armed: number | null = null;
-  #soundTold: boolean | null = null;
+  #soundTold = false;
 
   #visit: Visit;
   #wishes: Wishes;
@@ -155,10 +160,7 @@ export class GuestStudio implements StudioShape {
       (message, transfer) => this.#audio?.send(message, transfer),
     );
     this.#wishes = new Wishes((id, action) => void this.#visit.send({ type: 'wish', id, action }));
-    if (canMakeSound() && !entry.controller) this.#audio = this.#newAudio();
-    else this.audio = { state: 'running' };
-    this.#midi = this.#audio && this.#newMidi();
-    this.link = this.#midi?.link ?? { state: 'unsupported', message: words.NO_GUITAR, ports: [] };
+    if (!entry.controller) this.#plugIn();
     this.tuner = new TunerHost(module);
     this.tuner.subscribe(() => this.#changed());
     this.ai = new NoAi(module, {
@@ -255,7 +257,10 @@ export class GuestStudio implements StudioShape {
         },
         answer: (id, refused) => this.#answered(id, refused),
         changed: () => this.#visitChanged(),
-        introduction: () => ({ makesSound: this.#soundsHere, controller: this.#visit.controller }),
+        introduction: () => {
+          this.#soundTold = this.#soundsHere;
+          return { makesSound: this.#soundTold, controller: this.#visit.controller };
+        },
       },
       open,
     );
@@ -322,16 +327,22 @@ export class GuestStudio implements StudioShape {
       sound: this.#soundsHere ? 'here' : 'atTheHost',
       controller: this.#isController,
       canAsk: this.#visit.canAsk,
+      hasLink: this.#visit.hasLink,
+      ...(this.#visit.canAsk && { draft: this.#draft }),
       join: this.#join,
       leave: this.#leave,
     };
   }
 
+  #draft = (name: string, options?: { controller?: boolean }): void => {
+    // Whoever is not going to be a controller after all wants to know where they will be heard.
+    if (options?.controller === false) this.#plugIn();
+    this.#visit.draft(name, options);
+  };
   #join = (name: string, options?: { controller?: boolean }): void => {
     const asController = options?.controller ?? this.#visit.controller;
-    if (asController) {
-      this.#disposeAudio();
-    } else {
+    if (!asController) {
+      this.#plugIn();
       // This is a tap, which is what browsers want before they allow sound.
       void this.start();
     }
@@ -339,14 +350,37 @@ export class GuestStudio implements StudioShape {
   };
   #leave = (): void => this.#visit.leave();
 
-  /** Drop local Web Audio and MIDI when switching into silent companion controller mode. */
-  #disposeAudio(): void {
+  /** Sound and MIDI of this browser. False when they are there already, or it has none to offer. */
+  #plugIn(): boolean {
+    if (this.#audio || !canMakeSound()) return false;
+    this.#audio = this.#newAudio();
+    this.audio = this.#audio.state;
+    this.#midi = this.#newMidi();
+    this.link = this.#midi.link;
+    return true;
+  }
+
+  /** And without them again. Where the host's song is stays known: this page may be an instrument again in a moment. */
+  #unplug(): void {
+    if (!this.#audio) return;
+    this.#touches.clear();
     this.#midi?.dispose();
-    this.#midi = null;
-    this.#audio?.dispose();
-    this.#audio = null;
+    this.#audio.dispose();
+    this.#midi = this.#audio = null;
     this.#hasEngine = false;
-    this.audio = { state: 'running' };
+    this.audio = NO_AUDIO;
+    this.link = NO_MIDI;
+    Object.assign(this.status, emptyStatus());
+  }
+
+  /** The host decides who plays, who listens and who only controls their rig, and may change their mind at any time. */
+  #fitToRole(): void {
+    if (this.#isController) return this.#unplug();
+    if (!this.#me || !this.#plugIn()) return;
+    this.#askForInstruments();
+    // No tap came with this. Where the browser insists on one, the next one brings the sound.
+    void this.#midi?.connectIfAllowed();
+    void this.#audio?.start();
   }
 
   // ------------------------------------------------------------------ doing things
@@ -660,6 +694,7 @@ export class GuestStudio implements StudioShape {
   #welcome({ project, view, transport }: Welcome): boolean {
     const song = { project, view };
     if (!this.#isSong(song)) return false;
+    this.#fitToRole();
     const before = this.#song;
     const known = before !== null && isSame(before.project, song.project);
     if (!before) this.#looking = null;
@@ -762,10 +797,12 @@ export class GuestStudio implements StudioShape {
     this.#showHostState();
   }
 
-  /** The engine here only plays along; whether it is a recording is known at the host's. */
+  /** The engine here only plays along; whether it is a recording, and the beats before one, are known at the host's. */
   #showHostState(): void {
     const { transport } = this.#follower;
-    if (transport) this.status.state = transport.state;
+    if (!transport) return;
+    this.status.state = transport.state;
+    this.status.countIn = this.#follower.countAt(performance.now(), this.#song?.project.metronome.countInBars ?? 0);
   }
 
   #hearMyself(events: readonly EngineEvent[], at: number, now: number): void {
@@ -857,24 +894,14 @@ export class GuestStudio implements StudioShape {
       this.#player.tell([{ type: 'setArmed', id: track }]);
       this.#askForInstruments();
     }
-    if (this.#isController && (this.#audio || this.#midi)) {
-      // Tear down local audio and MIDI immediately if rights switch to Control mid-session.
-      this.#goSilent();
-      this.#midi?.dispose();
-      this.#midi = null;
-      this.#audio?.dispose();
-      this.#audio = null;
-    }
+    this.#fitToRole();
     if (this.#visit.state === 'ended' || this.#visit.state === 'refused') this.#goSilent();
     if (this.#visit.state === 'joined') {
       const present = new Set(this.#visit.players.map(({ id }) => id));
       present.add(HOST_ID);
       this.#heldGuests.keepOnly(present);
       this.#tellAboutSound();
-    } else {
-      this.#heldGuests.clear();
-      this.#soundTold = null;
-    }
+    } else this.#heldGuests.clear();
     this.#refresh();
     this.#jamChanged();
   }
@@ -885,13 +912,12 @@ export class GuestStudio implements StudioShape {
     this.#follower.transport = null;
     this.#audio?.send({ type: 'standStill', tick: 0 });
     this.#player.tell([{ type: 'panic' }]);
-    this.status.state = 'stopped';
+    Object.assign(this.status, { state: 'stopped', countIn: 0 });
   }
 
   #tellAboutSound(): void {
     const on = this.#soundsHere;
     // `hello` said it for the first time.
-    if (this.#soundTold === null) this.#soundTold = on;
     if (on === this.#soundTold || this.#visit.state !== 'joined') return;
     if (this.#visit.send({ type: 'makesSound', on })) this.#soundTold = on;
   }
@@ -951,9 +977,11 @@ export class GuestStudio implements StudioShape {
 
   #say(notice: string): void {
     this.#notice = words.byName(notice, this.#host);
+    this.said++;
   }
   #notify(notice: string | null): void {
-    this.#notice = notice && words.byName(notice, this.#host);
+    if (notice) this.#say(notice);
+    else this.#notice = null;
     this.#refresh();
   }
 
@@ -973,7 +1001,6 @@ export class GuestStudio implements StudioShape {
     this.#goSilent();
     this.#song = null;
     this.#looking = null;
-    if (invitation.controller) this.#disposeAudio();
     this.#visit.startOver(invitation);
   };
 }

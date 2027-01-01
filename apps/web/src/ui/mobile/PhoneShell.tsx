@@ -17,6 +17,13 @@ import { follow, landing, meaning } from './swipe';
  * `useSlide`.
  */
 const NOT_FOR_SWIPES = '.neck, .lanes, .section-row, .editor, .fader.horizontal, .pedal-foot, .side-panel, input, textarea';
+/** A row that goes on beyond its edge, which its style marks with `pan-x`: the finger moves the row, or nobody would get there. */
+function isOnRow(target: Element, shell: Element): boolean {
+  for (let one: Element | null = target; one && one !== shell; one = one.parentElement) {
+    if (one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).touchAction.includes('pan-x')) return true;
+  }
+  return false;
+}
 /** As in the styles: how long a pedal takes to its place, and the gap between two. */
 const SETTLE_MS = 160;
 const GAP_PX = 4;
@@ -74,6 +81,20 @@ export function PhoneShell({ children }: { children: ReactNode }) {
     element.addEventListener('touchmove', onTouchMove, { passive: false });
     return () => element.removeEventListener('touchmove', onTouchMove);
   }, []);
+  // Only a window at 400 per cent shows less than a view, and there the page scrolls. The wheel first brings all of the view,
+  // and then does what it does in there: it turns from track to track, or moves the timeline.
+  useLayoutEffect(() => {
+    const element = shell.current!;
+    const page = element.parentElement!;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.shiftKey || event.deltaX !== 0 || getComputedStyle(page).overflowY !== 'auto') return;
+      const { scrollTop, clientHeight, scrollHeight } = page;
+      const canMove = event.deltaY < 0 ? scrollTop > 0 : scrollTop + clientHeight < scrollHeight - 1;
+      if (canMove) event.stopPropagation();
+    };
+    element.addEventListener('wheel', onWheel, { capture: true, passive: true });
+    return () => element.removeEventListener('wheel', onWheel, { capture: true });
+  }, []);
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     const target = event.target as Element;
@@ -85,7 +106,7 @@ export function PhoneShell({ children }: { children: ReactNode }) {
     }
     if (settling.current || event.button !== 0) return;
     // React counts what lies in a menu as inside.
-    if (!event.currentTarget.contains(target) || target.closest(NOT_FOR_SWIPES)) return;
+    if (!event.currentTarget.contains(target) || target.closest(NOT_FOR_SWIPES) || isOnRow(target, event.currentTarget)) return;
     const { pointerId: id, clientX: x, clientY: y, timeStamp: at } = event;
     finger.current = { id, x, y, trail: [{ x, at }], isSwipe: false };
   };
@@ -121,7 +142,6 @@ export function PhoneShell({ children }: { children: ReactNode }) {
       ref={shell}
       className="phone-shell"
       data-swipes=""
-      data-behind-sheets
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={(event) => letGo(event, false)}
@@ -132,7 +152,8 @@ export function PhoneShell({ children }: { children: ReactNode }) {
         event.stopPropagation();
       }}
     >
-      <div className="pedal-rail">
+      {/* The footswitches stay below every sheet, so that the song can always be stopped. */}
+      <div className="pedal-rail" data-behind-sheets>
         <div ref={row} className="pedal-row">
           {before && <NextPedal side="before" name={before.label} />}
           {children}
@@ -153,7 +174,7 @@ const NextPedal = ({ side, name }: { side: 'before' | 'after'; name: string }) =
 );
 
 /** The names of the pedals in one line with edge step controls so off-screen destinations stay discoverable. */
-function PaneNames({ pane, panes, onChoose }: { pane: Pane | null; panes: readonly { value: Pane; label: string }[]; onChoose: (pane: Pane) => void }) {
+function PaneNames({ pane, panes, onChoose }: { pane: Pane; panes: readonly { value: Pane; label: string }[]; onChoose: (pane: Pane) => void }) {
   // Keep step controls outside the moving strip so its names stay aligned during a swipe.
   const place = useRef<HTMLElement>(null);
   const [edges, setEdges] = useState({ overflows: false, before: false, after: false });
@@ -168,6 +189,8 @@ function PaneNames({ pane, panes, onChoose }: { pane: Pane | null; panes: readon
     const line = element.firstElementChild as HTMLElement;
     /** Centre the active name and fade only the edges with more destinations. */
     const measure = () => {
+      // The browser scrolls a name into sight for a screen reader, and that would come on top of where the line stands.
+      element.scrollLeft = 0;
       // Match the name to its button before computing the two adjacent swipe positions.
       const buttons = [...line.children] as HTMLElement[];
       const room = element.clientWidth;
@@ -198,7 +221,7 @@ function PaneNames({ pane, panes, onChoose }: { pane: Pane | null; panes: readon
   }, [at, panes]);
 
   return (
-    <div className="mobile-nav-bar" data-overflow={edges.overflows || undefined}>
+    <div className="mobile-nav-bar" data-behind-sheets data-overflow={edges.overflows || undefined}>
       {edges.overflows && (
         <IconButton
           icon="left"

@@ -5,6 +5,7 @@ use super::{
     knob::{goes_back, is_changed},
     line,
     paint::{answer, focus_ring, handle, stroke, surface, Lines},
+    slide::{counted, Slide},
     theme_value, Icon,
 };
 use crate::{
@@ -12,8 +13,8 @@ use crate::{
     ui::touch::{Finger, Fingers},
 };
 use eframe::egui::{
-    accesskit::Role, lerp, pos2, remap, remap_clamp, vec2, Align2, Color32, Id, Key, Pos2, Rect,
-    Sense, Ui, WidgetInfo,
+    accesskit::Role, lerp, pos2, remap_clamp, vec2, Align2, Color32, Id, Pos2, Rect, Sense, Ui,
+    WidgetInfo,
 };
 use std::{
     ops::RangeInclusive,
@@ -62,6 +63,7 @@ pub struct Fader<'a> {
     ink: Color32,
     travel: Option<f32>,
     off: bool,
+    words: Option<fn(f32) -> String>,
     tag: Id,
 }
 
@@ -80,6 +82,8 @@ struct Grab {
 struct Hold {
     fingers: Fingers,
     grab: Option<Grab>,
+    /// A key is down that changes it.
+    keyed: bool,
 }
 
 impl<'a> Fader<'a> {
@@ -101,6 +105,7 @@ impl<'a> Fader<'a> {
             ink: theme::IVORY,
             travel: None,
             off: false,
+            words: None,
             tag: Id::NULL,
         }
     }
@@ -153,6 +158,11 @@ impl<'a> Fader<'a> {
         self.off = off;
         self
     }
+    /// The value as a screen reader says it, where it is not a share of the way.
+    pub fn words(mut self, words: fn(f32) -> String) -> Self {
+        self.words = Some(words);
+        self
+    }
     /// Tells apart faders with the same name in the same place.
     pub fn tag(mut self, tag: impl std::hash::Hash + std::fmt::Debug) -> Self {
         self.tag = Id::NULL.with(tag);
@@ -161,6 +171,14 @@ impl<'a> Fader<'a> {
 
     fn share(&self, value: f32) -> f32 {
         remap_clamp(value, self.range.clone(), 0.0..=1.0)
+    }
+
+    fn value_words(&self, value: f32) -> String {
+        match self.words {
+            Some(words) => words(value),
+            None if counted(&self.range) => format!("{value:.0}"),
+            None => theme_value(self.share(value)),
+        }
     }
 
     /// The line, from nothing to everything.
@@ -238,7 +256,13 @@ impl<'a> Fader<'a> {
         if ui.is_rect_visible(rect) {
             surface(ui, rect, answer(ui, id, out.held));
         }
-        self.keys(ui, id, rect, value, &mut out);
+        let slide = Slide {
+            name: self.name,
+            words: &|value| self.value_words(value),
+            range: self.range.clone(),
+            rest: self.neutral,
+        };
+        slide.keys(ui, id, rect, value, &mut hold.keyed, &mut out);
         let moving = hold.grab.is_some_and(|g| g.moving);
         let head = rect.with_max_y(rect.top() + size::TOUCH.max(Self::HEAD - 6.0));
         if let Some(usual) = self.changed_from(*value) {
@@ -279,25 +303,6 @@ impl<'a> Fader<'a> {
     fn changed_from(&self, value: f32) -> Option<f32> {
         let usual = self.usual.filter(|_| self.look == Look::Column)?;
         is_changed(value, usual, &self.range).then_some(usual)
-    }
-
-    /// Reachable with the Tab key, changed with the arrows.
-    fn keys(&self, ui: &Ui, id: Id, rect: Rect, value: &mut f32, out: &mut Dragged) {
-        let response = ui.interact(rect, id, Sense::focusable_noninteractive());
-        response.widget_info(|| WidgetInfo::slider(ui.is_enabled(), *value as f64, self.name));
-        if !response.has_focus() {
-            return;
-        }
-        focus_ring(ui, rect);
-        let steps = ui.input(|i| {
-            let n = |k| i.num_presses(k) as f32;
-            n(Key::ArrowUp) + n(Key::ArrowRight) - n(Key::ArrowDown) - n(Key::ArrowLeft)
-        });
-        if steps != 0.0 {
-            let share = (self.share(*value) + steps * 0.02).clamp(0.0, 1.0);
-            *value = remap(share, 0.0..=1.0, self.range.clone());
-            (out.changed, out.ended) = (true, true);
-        }
     }
 
     fn paint_line(&self, ui: &Ui, rect: Rect, value: f32) {

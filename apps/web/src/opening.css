@@ -1,0 +1,51 @@
+/*
+ * The page in index.html, which is there until the app is. It looks like the start screen that follows it: the words are
+ * where "Tap to start" will be, over the strings at rest. When something went wrong it looks like a question of that screen.
+ */
+#opening [data-waiting] {
+  padding-top: calc(var(--top-bar) + var(--second-row));
+}
+#opening [data-waiting] h1 {
+  font-size: var(--size-name);
+}
+@media (max-width: 799px), (max-height: 559px) {
+  #opening [data-waiting] {
+    padding-top: calc(var(--top-bar) + 28px);
+  }
+  #opening [data-waiting] h1 {
+    font-size: clamp(36px, 11vw, 64px);
+  }
+}
+/* No style may stand in the page itself. */
+#opening line:nth-child(1) {
+  --at: 0;
+}
+#opening line:nth-child(2) {
+  --at: 1;
+}
+#opening line:nth-child(3) {
+  --at: 2;
+}
+#opening line:nth-child(4) {
+  --at: 3;
+}
+#opening line:nth-child(5) {
+  --at: 4;
+}
+#opening line:nth-child(6) {
+  --at: 5;
+}
+/* Before that there is nothing to explain. The button comes at the same time, from public/opening.js. */
+#opening [data-waiting] .start-late {
+  animation: start-late 0s 10s both;
+}
+@keyframes start-late {
+  from {
+    visibility: hidden;
+  }
+}
+@media (scripting: none) {
+  #opening .start-late {
+    display: none;
+  }
+}

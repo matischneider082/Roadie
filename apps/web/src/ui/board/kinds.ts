@@ -26,7 +26,7 @@ export const AMP_MODS: readonly Kind<AmpMod>[] = [
   { value: 'hotRod', name: 'Hot rod', about: 'Cascade the gain stages for a thicker sustain.' },
 ];
 
-/** Choose the response of the leveler to each attack. */
+/** Choose the response of the leveller to each attack. */
 export const COMPS: readonly Kind<CompKind>[] = [
   { value: 'optical', name: 'Optical', about: 'Let the attack through and ride the tail slowly.' },
   { value: 'fet', name: 'FET', about: 'Catch sharp peaks and add a trace of grit.' },
@@ -36,7 +36,7 @@ export const COMPS: readonly Kind<CompKind>[] = [
 /** Choose the colour and direction of the repeats. */
 export const ECHOES: readonly Kind<EchoKind>[] = [
   { value: 'tape', name: 'Tape', about: 'Warm repeats bounce across the stereo field.' },
-  { value: 'analog', name: 'Analog', about: 'Dark repeats with a drifting clock.' },
+  { value: 'analog', name: 'Analogue', about: 'Dark repeats with a drifting clock.' },
   { value: 'digital', name: 'Digital', about: 'Clear repeats locked to the beat.' },
   { value: 'reverse', name: 'Reverse', about: 'Overlapping backwards swells.' },
 ];

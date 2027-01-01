@@ -7,6 +7,7 @@ const EVERY = 3; // seconds from one string to the next in the sound file, low E
 const neck = document.getElementById('neck');
 const amp = document.getElementById('amp');
 const strum = document.getElementById('strum');
+const status = strum.querySelector('[role=status]');
 const strings = [...neck.querySelectorAll('.string')];
 const frets = [...neck.querySelectorAll('.board i')];
 const sounding = [];
@@ -14,28 +15,62 @@ const files = new Map();
 const sounds = new Map();
 let speakers;
 let cooling;
+let waiting;
+let fading;
+let asked = 0;
 
 const chosen = () => strum.querySelector('input:checked').value;
 
-/** The file is fetched when somebody reaches for the neck, not before. */
-function sound(id = chosen()) {
-  if (!files.has(id)) files.set(id, fetch(`assets/sounds/${id}.aac`).then((file) => file.arrayBuffer()));
-  return files.get(id);
-}
-function decoded(id) {
-  if (!sounds.has(id)) {
-    const decoding = sound(id).then((file) => speakers.decodeAudioData(file));
-    // Browsers put different amounts of silence before the first sound of such a file.
-    const start = (buffer) => buffer.getChannelData(0).findIndex((x) => Math.abs(x) > 0.003) / buffer.sampleRate;
-    sounds.set(id, decoding.then((buffer) => ({ buffer, start: start(buffer) })));
+/** What is on its way or here is not asked for twice. What did not arrive is forgotten, so that the next press asks again. */
+function once(kept, id, get) {
+  if (!kept.has(id)) {
+    const coming = get();
+    kept.set(id, coming);
+    coming.catch(() => kept.delete(id));
   }
-  return sounds.get(id);
+  return kept.get(id);
 }
+/** The file is fetched when somebody reaches for the neck, not before. */
+const file = (id) => once(files, id, () => fetch(`assets/sounds/${id}.aac`).then((got) => (got.ok ? got.arrayBuffer() : Promise.reject(got.status))));
+const decoded = (id) =>
+  once(sounds, id, async () => {
+    const bytes = await file(id);
+    files.delete(id); // decoding leaves nothing of them
+    const buffer = await speakers.decodeAudioData(bytes);
+    // Browsers put different amounts of silence before the first sound of such a file.
+    const start = buffer.getChannelData(0).findIndex((x) => Math.abs(x) > 0.003) / buffer.sampleRate;
+    return { buffer, start };
+  });
 
-async function pluck(string, fret, later = 0) {
+/** The frets of a chord, low E first, with x for a string that stays quiet, as strings and frets. */
+const chord = (key) => [...key.dataset.shape].flatMap((fret, i) => (fret === 'x' ? [] : [[5 - i, Number(fret)]]));
+const first = strum.querySelector('button');
+let last = [chord(first), first];
+
+/** Strikes one string after the other, once the sound is here. Until then the neck stays as it is. `key` is that of a chord. */
+async function play(notes, key) {
+  last = [notes, key];
+  const mine = ++asked;
   speakers ??= new AudioContext({ latencyHint: 'interactive' });
   speakers.resume();
-  const { buffer, start } = await decoded(chosen());
+  clearTimeout(waiting);
+  waiting = setTimeout(say, 150, 'Loading the sound');
+  const sound = await decoded(chosen()).catch(() => undefined);
+  // Somebody was faster than the sound. Only what they pressed last is played.
+  if (mine !== asked) return;
+  clearTimeout(waiting);
+  say(sound ? '' : 'The sound could not be loaded. Check your connection and try again.');
+  if (!sound) return;
+  if (key) strings.forEach((line) => line.classList.add('rests'));
+  notes.forEach(([string, fret], i) => pluck(sound, string, fret, i * 0.035));
+  light(key);
+}
+
+function say(text) {
+  status.textContent = text;
+}
+
+function pluck({ buffer, start }, string, fret, later) {
   const at = speakers.currentTime + later;
   sounding[string]?.gain.setTargetAtTime(0, at, 0.015);
   const source = new AudioBufferSourceNode(speakers, { buffer, playbackRate: 2 ** (fret / 12) });
@@ -58,6 +93,15 @@ function show(string, fret) {
   cooling = setTimeout(() => amp.classList.remove('hot'), 350);
 }
 
+/** The key of the chord that sounds, for as long as its strings swing. */
+function light(key) {
+  clearTimeout(fading);
+  strum.querySelector('.sounds')?.classList.remove('sounds');
+  if (!key) return;
+  key.classList.add('sounds');
+  fading = setTimeout(light, 2400);
+}
+
 /** How far along the drawn half of the neck a fret is, from 0 at the nut. */
 const share = (fret) => 2 - 2 ** (1 - fret / 12);
 /** Where a fret is, in pixels from the left of the neck. Fret 0 is the nut. */
@@ -70,29 +114,30 @@ function under({ clientX, clientY }) {
   const string = Math.min(5, Math.max(0, Math.floor(((clientY - box.top) / box.height) * 6)));
   const x = clientX - box.left;
   const fret = x < place(0) ? 0 : 1 + frets.findIndex((_, i) => x < place(i + 1));
-  return { string, fret: fret === 0 && x >= place(0) ? frets.length : fret };
+  return [string, fret === 0 && x >= place(0) ? frets.length : fret];
 }
 
-let last;
+let touched;
 neck.addEventListener('pointerdown', (event) => {
-  const { string, fret } = under(event);
-  last = string;
-  pluck(string, fret);
+  const note = under(event);
+  [touched] = note;
+  play([note]);
 });
 neck.addEventListener('pointermove', (event) => {
-  if (last === undefined || event.buttons === 0) return (last = undefined);
-  const { string, fret } = under(event);
-  if (string !== last) pluck((last = string), fret);
+  if (touched === undefined || event.buttons === 0) return (touched = undefined);
+  const note = under(event);
+  if (note[0] === touched) return;
+  [touched] = note;
+  play([note]);
 });
-for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => (last = undefined));
+for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => (touched = undefined));
+// A finger may only make a page sound once it has let go.
+neck.addEventListener('click', () => speakers?.resume());
 
 strum.addEventListener('click', ({ target }) => {
-  const shape = target.dataset?.shape; // low E first, x for a string that stays quiet
-  if (!shape) return;
-  strings.forEach((line) => line.classList.add('rests'));
-  let played = 0;
-  [...shape].forEach((fret, i) => fret !== 'x' && pluck(5 - i, Number(fret), played++ * 0.035));
+  if (target.dataset.shape) play(chord(target), target);
 });
-strum.addEventListener('change', () => speakers && strum.querySelector('button').click());
-for (const reach of ['pointerenter', 'focusin']) for (const part of [neck, strum]) part.addEventListener(reach, () => sound(), { once: true });
+// Another sound answers with the same notes, so that the two can be compared.
+strum.addEventListener('change', () => play(...last));
+for (const reach of ['pointerenter', 'focusin']) for (const part of [neck, strum]) part.addEventListener(reach, () => sounds.has(chosen()) || file(chosen()), { once: true });
 strum.hidden = false;

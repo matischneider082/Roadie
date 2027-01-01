@@ -18,6 +18,7 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 
+import type { Jam } from '../src/core/jam';
 import { StudioProvider } from '../src/core/react';
 import type { Studio } from '../src/core/studio';
 import { controllerOpen, goAsk, goBack, openController, sheet, showView, toggleController, toggleTuner } from '../src/ui/frame/state';
@@ -58,6 +59,7 @@ describe('controller slot and mobile UI stores', () => {
   const pretend = () => {
     const studio = {
       view: { tuner: false },
+      status: { state: 'stopped' },
       openTuner: () => void (studio.view = { tuner: true }),
       closeTuner: () => void (studio.view = { tuner: false }),
     };
@@ -75,7 +77,7 @@ describe('controller slot and mobile UI stores', () => {
     arrangeSideCollapsed.set(false);
   });
 
-  it('keeps controller mutually exclusive with tuner, sheets, ask panel, and views', () => {
+  it('keeps controller mutually exclusive with sheets, ask panel, and views', () => {
     const studio = pretend();
     sheet.set('guitar');
     askPanel.set(true);
@@ -91,11 +93,13 @@ describe('controller slot and mobile UI stores', () => {
     showView(studio, 'arrange');
     expect([controllerOpen.get(), getSelection().view]).toEqual([false, 'arrange']);
 
+    // It has the tuner where its pads are, and Escape takes one thing away at a time.
     toggleController(studio);
     toggleTuner(studio);
-    expect([controllerOpen.get(), studio.view.tuner]).toEqual([false, true]);
+    expect([controllerOpen.get(), studio.view.tuner]).toEqual([true, true]);
+    goBack(studio);
+    expect([controllerOpen.get(), studio.view.tuner]).toEqual([true, false]);
 
-    toggleController(studio);
     goAsk(studio);
     expect([controllerOpen.get(), askPanel.get(), getSelection().view]).toEqual([false, true, 'play']);
   });
@@ -119,13 +123,18 @@ describe('controller slot and mobile UI stores', () => {
     }
   });
 
-  it('keeps the pedal in front while Roadie is asked, and has none for Create', () => {
+  it('keeps the pedal in front while Roadie is asked', () => {
     const studio = pretend();
     showPane(studio, 'sliders');
     showPane(studio, 'mix');
     goAsk(studio);
     expect(paneOf(studio.view.tuner, getSelection().view, playShows.get(), phonePart.get())).toBe('mix');
-    expect(paneOf(false, 'create', 'sounds', 'play')).toBeNull();
+  });
+
+  it('begins the row with Create, which a guest does not have', () => {
+    expect(paneOf(false, 'create', 'sounds', 'play')).toBe('create');
+    expect(panesFor(null)[0]!.value).toBe('create');
+    expect(panesFor({} as Jam).map(({ value }) => value)).not.toContain('create');
   });
 });
 
@@ -205,12 +214,12 @@ describe('mobile viewport and CSS invariants', () => {
     expect(mobileCss).toContain('[data-more-after]');
   });
 
-  it('shows live MCP status in MobileTopBar only when connected or lost', () => {
+  it('says in MobileTopBar that an AI app may edit the song, or has lost it, and nothing otherwise', () => {
     const renderBar = (live: { state: { status: 'off' } | { status: 'live'; project: string } | { status: 'lost' } } | null) =>
       renderToStaticMarkup(createElement(StudioProvider, {
         studio: {
           subscribe: () => () => {},
-          view: { project: { name: 'Sketch' }, canUndo: false, undoLabel: null },
+          view: { project: { name: 'Sketch', tempo: 96, timeSig: { num: 4, den: 4 } }, canUndo: false, undoLabel: null },
           status: { state: 'stopped' },
           jam: null,
           live,
@@ -218,8 +227,11 @@ describe('mobile viewport and CSS invariants', () => {
         } as unknown as Studio,
         children: createElement(MobileTopBar),
       }));
-    expect(renderBar({ state: { status: 'off' } })).not.toContain('MCP ');
-    expect(renderBar({ state: { status: 'live', project: 'web-0123456789abcdef01234567' } })).toContain('MCP live · 234567');
-    expect(renderBar({ state: { status: 'lost' } })).toContain('MCP disconnected');
+    expect(renderBar({ state: { status: 'off' } })).not.toMatch(/AI app|MCP/);
+    const live = renderBar({ state: { status: 'live', project: 'web-0123456789abcdef01234567' } });
+    expect(live).toMatch(/can edit/);
+    // The code by which the app tells this tab from another one.
+    expect(live).toContain('An AI app can read and change this song. Tab code: 234567.');
+    expect(renderBar({ state: { status: 'lost' } })).toContain('AI app lost');
   });
 });

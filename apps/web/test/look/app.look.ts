@@ -24,7 +24,9 @@ const HELP = `
     return p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
   };
 `;
-const dispatch = (page: Page, action: object) => page.evaluate(`studio.dispatch(${JSON.stringify(action)})`).then(page.rest);
+/** Another song is open only once this one is saved, which `dispatch` does not wait for. */
+const dispatch = (page: Page, action: { type: string; [more: string]: unknown }) =>
+  page.evaluate(`studio.${action.type === 'newProject' ? 'replaceSong' : 'dispatch'}(${JSON.stringify(action)})`).then(page.rest);
 const showBoard = (page: Page) => page.press('Pedalboard');
 /** Where something is: left, top, right, bottom. */
 const boxOf = (page: Page, selector: string) =>
@@ -102,7 +104,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate(`Boolean(document.querySelector('input[accept*=".mp3"][accept*=".wav"]'))`)).toBe(true);
     expect(await page.evaluate(`Array.from(document.querySelectorAll('.stage-source-list > .row')).every(
       (row) => row.getBoundingClientRect().height >= 48)`)).toBe(true);
-    await page.press('Current song');
+    await page.tap('[aria-labelledby=stage-ready] .row');
     await page.until('document.querySelector(".stage-setup")');
     await page.evaluate('document.querySelector(".stage-settings [type=submit]")?.scrollIntoView({ block: "center" })');
     await page.press('Start playing');
@@ -115,7 +117,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.press('Pause');
     await page.press('Finish this run');
     await page.until('document.querySelector(".stage-results-score")');
-    await page.press('Next song');
+    await page.press('Songs');
     await page.press('Back to Song menu');
     await page.until('document.querySelector(".song-play-entry")');
     expect(await page.evaluate('JSON.stringify(studio.view.project)')).toBe(before);
@@ -199,24 +201,32 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.tap('[aria-labelledby=stage-hits] .row:first-child');
     await loadExercise();
     await page.until('document.querySelector(".stage-sources [role=alert]")');
-    expect(await page.text('.stage-sources [role=alert]')).toContain('Choose your own copy of Blinding Lights');
+    expect(await page.text('.stage-sources [role=alert]')).toContain('Is it your copy of Blinding Lights?');
     expect(await page.has('.stage-setup')).toBe(false);
 
-    await page.tap('[aria-labelledby=stage-your-music] .row:nth-child(2)');
+    await page.tap('[aria-labelledby=stage-your-music] .row');
     await loadExercise();
     await page.until('document.querySelector("#stage-song")');
     expect(await page.text('#stage-song')).toBe('One note exercise');
+    await page.evaluate(`(() => {
+      const { start } = AudioBufferSourceNode.prototype;
+      AudioBufferSourceNode.prototype.start = function (when, ...rest) { window.startsAt = when; return start.call(this, when, ...rest); };
+    })()`);
     await page.press('Start playing');
     await page.until('document.querySelector(".stage-run")');
+    // Only what was played can be a best. The one note comes after two seconds of count-in.
+    await page.evaluate(`(async () => {
+      while (studio.practice.time() < startsAt + 2) await new Promise((done) => setTimeout(done, 4));
+      studio.touchOn(9, 64, 100);
+      setTimeout(() => studio.touchOff(9), 60);
+    })()`);
     await page.until('document.querySelector(".stage-results-score")', 15_000);
+    expect(await page.text('.stage-results-score strong')).toBe('100%');
     expect(await page.text('.stage-results-score small')).toBe('Best run so far');
     const best = await page.evaluate(`Object.keys(localStorage).filter((key) => key.includes('roadie.play-song.v1/best/')).length`);
     expect(best).toBe(1);
     expect(await page.evaluate('studio.view.revision')).toBe(revision);
   }, 30_000);
-
-  // On smaller screens the Layout footer can sit below the scrollable rows.
-  const showLayoutFooter = () => page.evaluate('document.querySelector(".layout-panel .layout-actions")?.scrollIntoView({ block: "nearest" })');
 
   it('snaps controls and sections, folds either panel, and resets without changing the song', async () => {
     await home({ size: SMALL });
@@ -228,22 +238,25 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.has('.macros')).toBe(true);
     await page.press('Show instrument');
     await page.press('Layout');
-    for (const label of ['Neck or keys Top', 'MIDI controls Left', 'Patch display Bottom', 'Roadie and Session Left',
-      'Move Tone', 'Move Echo', 'Transport Bottom', 'Views Bottom', 'MIDI learn', 'Move MIDI Record', 'Move MIDI Undo', 'Done']) {
-      if (label === 'MIDI learn') await showLayoutFooter();
-      await page.press(label);
+    // The rows scroll on a small screen.
+    const layout = async (selector: string) => {
+      await page.evaluate(`document.querySelector('.layout-panel ${selector}').scrollIntoView({ block: 'nearest' })`);
+      await page.tap(`.layout-panel ${selector}`);
+    };
+    for (const [part, side] of [['Neck or keys', 'Top'], ['Sliders', 'Left'], ['Sound name', 'Bottom'], ['Roadie and Session', 'Left'], ['Transport', 'Bottom'], ['Views', 'Bottom']]) {
+      await layout(`[aria-label="${part}"] [data-value=${side}]`);
     }
+    for (const name of ['Tone', 'Echo']) await layout(`[aria-label="Move ${name}"]`);
+    await page.press('Done');
     expect(await page.text('.macro:first-child .slider-name')).toBe('Echo');
     expect((await boxOf(page, '.top-bar'))[1]).toBeGreaterThan(600);
     expect((await boxOf(page, '.surface'))[1]).toBeLessThan(50);
     expect(await page.evaluate('overlap(".sound-title", ".macros")')).toBe(false);
-    expect(await page.evaluate('JSON.parse(localStorage.getItem("roadie.workspace.v1")).midi[0]')).toBe(3);
     await page.press('Roadie');
     await page.until('document.querySelector(".roadie-talk")');
     expect((await boxOf(page, '.ask-panel'))[0]).toBe(0);
     await page.press('Roadie');
     await page.press('Layout');
-    await showLayoutFooter();
     await page.press('Reset layout');
     await page.press('Done');
     expect(await page.text('.macro:first-child .slider-name')).toBe('Tone');
@@ -321,7 +334,13 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     expect(await page.evaluate('document.querySelector(".roadie-button .pick").dataset.colour')).toBe('violet');
     await page.press('Change how Roadie looks');
     expect(await page.has('.pick-chooser')).toBe(false);
-    await page.tap('.roadie-talk .ask-welcome button:nth-of-type(4)');
+    // One that changes the sound. Other suggestions only answer.
+    await page.evaluate(`{
+      const wish = [...document.querySelectorAll('.roadie-talk .ask-welcome button')].find((one) => one.innerText.startsWith('Warm tape echo'));
+      wish.dataset.wish = '';
+      wish.scrollIntoView({ block: 'center' });
+    }`);
+    await page.tap('[data-wish]');
     await page.until('document.querySelector(".roadie-button .pick").dataset.face === "glad"');
     await page.until('document.querySelector(".roadie-button .pick").dataset.face === "rests"');
     // The next visit finds it as it was left.
@@ -480,23 +499,23 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await home();
       await showBoard(page);
       const bypass = () => page.evaluate<Record<string, boolean>>('trackNow().patch.bypass');
-      await page.key('5');
-      expect(await bypass()).toMatchObject({ echo: true });
+      await page.key('6');
+      expect(await bypass()).toMatchObject({ space: true });
       await page.tap('[data-unit=amp] .button');
-      await page.key('5');
+      await page.key('6');
       await page.key('2');
-      expect(await bypass()).toMatchObject({ echo: true, dirt: false });
+      expect(await bypass()).toMatchObject({ space: true, dirt: false });
       expect(await page.has('.board')).toBe(true);
       await page.key('Escape');
-      await page.key('5');
-      expect(await bypass()).toMatchObject({ echo: false });
+      await page.key('6');
+      expect(await bypass()).toMatchObject({ space: false });
     });
     it('that was pressed on the board is no news in the next view', async () => {
       await home();
       await showBoard(page);
-      await page.key('5');
+      await page.key('6');
       await page.press('Sounds');
-      expect(await page.text('.macro[data-off]')).toBe('Off Echo');
+      expect(await page.text('.macro[data-off]')).toBe('Off Space');
       expect(await page.has('.pedal-notice')).toBe(false);
     });
     it('that is off shows on its slider, and a tap there switches it on again', async () => {
@@ -788,9 +807,14 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     });
     it('has the note over the band, and nothing on top of it', async () => {
       await home({ size, query: '?guitar=jamstik' });
+      await page.evaluate(`studio.dispatch({ type: 'setInput', config: { ...studio.view.input, mode: 'mpe', stringOrder: 'highFirst', cleanup: 'off' } })`);
       await page.press('Tuner');
       await page.until('document.querySelector(".tuner")');
+      // Before it is known which string is which there is no note to show.
+      await page.evaluate('guitar.pluck(1, 0, 60, 60)');
+      await page.until('studio.status.modeKnown');
       await page.tap('.tuner-strings button:nth-child(5)');
+      await page.until('document.querySelector(".tuner-note")');
       const off = await page.evaluate<number>(`(() => {
         const { left, right } = document.querySelector('.tuner-note b').getBoundingClientRect();
         return Math.abs((left + right) / 2 - innerWidth / 2);
@@ -1019,7 +1043,8 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       const names = ['Ana', 'Bartholomew', 'Chioma', 'Dee', 'Emil', 'Fatou', 'Gustav'];
       const guests = names.map((name, i) => ({ ...host.me, id: i + 2, name }));
       host.say({ type: 'players', players: [host.host, ...guests], settings: { rights: 'play', everyoneTransport: false, timing: 'auto' } });
-      await page.until('document.querySelector(".people-more")');
+      // All eight, those the strip only counts among them.
+      await page.until('document.querySelectorAll(".person").length + Number(document.querySelector(".people-more")?.textContent ?? 0) === 8');
       expect(await faults()).toEqual([]);
       await showView(page, 'arrange');
       await page.until('document.querySelector(".track")');
@@ -1132,7 +1157,6 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       const selector = `.extra-switches [role=switch]:nth-child(${at + 1})`;
       await page.evaluate(`document.querySelector('${selector}').scrollIntoView({ block: 'center' })`);
       await page.tap(selector);
-      await showLayoutFooter();
       await page.press('Done');
     };
     const ground = () => page.evaluate<string>(`getComputedStyle(document.documentElement).getPropertyValue('--ground')`);
@@ -1275,7 +1299,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
   });
 
   describe('a phone', { timeout: 120_000 }, () => {
-    const PANES = ['sounds', 'play', 'sliders', 'board', 'arrange', 'mix', 'tuner'];
+    const PANES = ['create', 'sounds', 'play', 'sliders', 'board', 'arrange', 'mix', 'tuner'];
     const pane = () => page.evaluate<string>('document.querySelector(".mobile-nav [aria-checked=true]").dataset.value');
     const show = (name: string) => page.evaluate(`document.querySelector('.mobile-nav [data-value=${name}]').click()`).then(page.rest);
     const swipe = async ([x, y]: [number, number], dx: number) => {
@@ -1312,6 +1336,9 @@ describe.skipIf(!browserPath)('in a real browser', () => {
                   [left, right] = [Math.max(left, box.left), Math.min(right, box.right)];
                   [top, bottom] = [Math.max(top, box.top), Math.min(bottom, box.bottom)];
                 }
+                // The form of Create scrolls behind its button, which stands on a ground of its own.
+                const ground = holder.closest('.create-main') && document.querySelector('.create-finish');
+                if (ground && !ground.contains(holder)) bottom = Math.min(bottom, ground.getBoundingClientRect().top + 12);
                 if (right - left > 2 && bottom - top > 4) texts.push({ node, words: node.data.trim(), left, right, top, bottom });
               }
             }
@@ -1357,10 +1384,10 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       }
     });
 
-    // Resizing must release the space taken by the step buttons once all seven names fit.
+    // Resizing must release the space taken by the step buttons once all the names fit.
     it('reaches the end of the phone strip and hides both arrows when the names fit', async () => {
       await home({ size: [320, 800] });
-      await show('sounds');
+      await show('create');
       for (const name of PANES.slice(1)) {
         await page.tap('.mobile-nav-step:last-child');
         await page.rest();
@@ -1647,13 +1674,14 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       await page.key('m');
       expect(await page.has('.section-panel')).toBe(true);
       await page.key('Escape');
-      // Reached with the Tab key, the arrows belong to the words.
+      // Reached with the Tab key, the arrows and Enter belong to the words.
       const block = await ids([1, 0]);
       await choose({ regions: block });
       const before = await page.evaluate<string>('JSON.stringify(studio.view.project)');
       await page.key('Tab');
       await page.evaluate(`document.querySelector('${word}').focus()`);
       await page.key('ArrowRight');
+      await page.key('Enter');
       expect(await page.evaluate('selection.getSelection().view')).toBe('mix');
       expect(await page.evaluate<string>('JSON.stringify(studio.view.project)')).toBe(before);
     });
@@ -2114,7 +2142,7 @@ describe.skipIf(!browserPath)('in a real browser', () => {
       for (const nothing of ['.tuner-button', '.guitar-button', '.master', '.toggles .button']) expect(await page.has(nothing), nothing).toBe(false);
       await page.key('t');
       expect(await page.evaluate('studio.view.tuner')).toBe(false);
-      expect(await page.text('.guitar-state')).toBe('No guitar on this link. Tap the neck to play.');
+      expect(await page.text('.guitar-state')).toBe('No MIDI on this page. Tap below to play.');
       await showBoard(page);
       expect(await page.text('[data-unit=instrument]')).not.toMatch(/Hear it/);
       await showView(page, 'mix');

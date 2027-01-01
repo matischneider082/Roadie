@@ -67,7 +67,7 @@ pub const LIST: [(&str, &str); 25] = [
 /// Below the list, for those who have no hand for the keyboard.
 pub const HANDS_FREE: &str = "With both hands on the guitar: two quick plucks of fret 15 to 20 press footswitches 1 to 6 \
     on the A string, and run Capture, Previous sound, Next sound, Undo, Play and Record on the low E string. Switch \
-    this on in Guitar, Hands-free. Pedals can learn all of it there as well.";
+    this on in Guitar and sound, Hands-free. Pedals can learn all of it there as well.";
 
 /// The footswitches of the pedalboard from left to right.
 const STOMPS: [RemoteCommand; 6] = [

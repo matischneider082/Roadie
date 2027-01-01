@@ -7,13 +7,13 @@ Roadie turns a MIDI keyboard, MIDI guitar or MPE controller into a grand piano, 
 ## What you can do with it
 
 - **Play 167 factory sounds**, including **36 calibrated studio rigs**. The full library uses 45 recording packs. The [first published set](credits.md) has 18, with modelled sounds for missing recordings.
-- **Find or match a sound** by song title (398 songs), by radio station (23 stations), in the **3D Showroom** (33 procedural WebGL2 models and a sourced 102-entry gear encyclopedia), by measuring a three-second audio clip locally in **Profile Studio**, or by describing it in your own words.
+- **Find or match a sound** by song title (398 songs), by radio station (23 stations), in the browser app's [3D showroom](song-tones.md#the-3d-showroom-and-profile-studio) (39 models and a sourced 102-entry gear encyclopedia), by measuring one note there under **Measure a sound**, or by describing it in your own words.
 - **Shape it** with six sliders, or on a mix-and-match [pedalboard](song-tones.md#the-pedalboard): 19 amp choices with 3 circuit mods, 16 cabinets with dynamic speaker breakup, 6 microphones, 7 dirt pedals, 3 compressors with an input noise gate, 4 echoes (with pre/post-amp routing), 5 reverbs, 9 motion effects, and 8 guitar pickup models, an Auto setting and palm mute.
 - **Learn** [chords, scales and modes](play-and-change-sounds.md#learn-a-chord-or-scale) on the neck, with hints while you play.
 - **Tune** with a microphone, an audio input, or a MIDI guitar's per-string pitch readings.
 - **Record** in layers, loop, and press **Capture** to recover the last five minutes you played when nothing was recording.
 - **Arrange and mix** a full song, with 18 drummers and a note editor.
-- **Play hands-free or on mobile** with any learned MIDI pedal or knob, a phone or tablet in **Companion Controller Mode** (`Pedals`, `Shortcuts`, `XY Pad`), high frets on a MIDI guitar, or the full responsive browser workstation on phones and tablets.
+- **Play hands-free or on mobile** with any learned MIDI pedal or knob, a phone or tablet in **Companion Controller Mode** (`Pedals`, `Shortcuts`, `XY pad`), high frets on a MIDI guitar, or the full responsive browser workstation on phones and tablets.
 - **Play with friends** who join a desktop live session from a browser link.
 
 ## Two versions
@@ -27,8 +27,8 @@ Roadie comes as a native desktop app for Windows, macOS and Linux, and as a resp
 | Works on | Windows, macOS, Linux | Laptops, tablets and phones. Use Chrome or Edge for Web MIDI keyboards and guitars; touch neck, piano keys and typing work in any modern browser |
 | Songs and profiles | `.roadie.json` files in your Documents folder | Saved in browser storage, and exported as `.roadie.json`, `.rhsound.json` or `.rhprofile.json` files whenever you ask |
 | Latency | Depends on your audio driver and buffer size | Usually a little longer |
-| 3D Showroom & Profile Studio | Via browser or `roadie-mcp` tools | Built-in 3D WebGL2 Showroom, 102-entry encyclopedia, and local audio-to-rig Tone Matcher |
-| Companion controller mode | Hosts paired phone/tablet controllers (`Control rig`) | Connects to a desktop host (`&mode=controller`) or runs locally as a stage deck |
+| 3D showroom and **Measure a sound** | Via browser or `roadie-mcp` tools | Built in, with a 102-entry encyclopedia. One note, recorded or from a file, becomes a sound of your own on your device |
+| Companion controller mode | Hosts paired phone/tablet controllers (`Control rig`) | Connects to a desktop host, or runs on its own as the **Stage controller** |
 | Live sessions | Hosts and invites guests | Joins from a link or QR code |
 | [Play a song](play-a-song.md) with optional single-note microphone scoring | Yes | Yes |
 | Live guitar through the pedalboard | Yes | No |

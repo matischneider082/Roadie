@@ -35,13 +35,15 @@ Use `Room` and not the `Theme` of Astryx. A `Theme` also marks the whole page, a
 | You need | Take |
 |---|---|
 | a button, link, table, heading or text | the component of Astryx |
+| a link that looks like a button, on the website | the class `button` of the website |
+| a link to another website, on the website | `Away`, which opens a new tab and says so |
 | an amplifier with its cabinet | `AmpDrawing`, or `AmpCard` with all its facts |
 | a guitar, on the website | `GuitarPicture` or `GuitarCard` |
 | any other instrument, on the website | `InstrumentPicture` or `InstrumentCard` |
 | an instrument, in the app | the model in the Showroom |
 | numbers to compare | `ToneBars` |
 | names and what they are | `SpecList`, and `CircuitMods` for the three ways to wire a head |
-| finishes to choose from | `FinishPicker`, or `FinishNames` where nothing can be chosen |
+| finishes to choose from | `FinishPicker` in the app, `FinishChoice` on the website, where it works without a script |
 | something to turn or to step on | `Knob` and `Footswitch` from `ui/controls` |
 
 `npx @astryxdesign/cli component Button` in `apps/web` prints what a component of Astryx takes, and `npx @astryxdesign/cli component --list` which there are. The tool is not one of our packages, because it brings some with licences that are not on our list. So npm asks before it fetches it.
@@ -62,7 +64,7 @@ The tests stop when the theme was not built again, when it and the app mean diff
 
 ## The website
 
-The website is plain HTML and forbids styles inside a page. So `npm run site` in `apps/web`, which is part of `npm run build`, draws the pages once, turns what is left of `style="..."` into classes, and gives each page a style sheet with only what is in it. `site/build.mjs` puts header and footer around them. Only the page `design/` has a script, for the two things on it that can be tried.
+The website is plain HTML and forbids styles inside a page. So `npm run site` in `apps/web`, which is part of `npm run build`, draws the pages once, turns what is left of `style="..."` into classes, and gives each page a style sheet with only what is in it. `site/build.mjs` puts header and footer around them. Of these pages only `design/` has a script, for the amplifier on it that can be tried.
 
 A part of a page for the front page goes into `apps/web/src/design/pages/render.tsx` and stands in `site/pages/front.html` as `<!-- design its-name -->`.
 

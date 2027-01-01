@@ -19,7 +19,7 @@ use crate::{
 };
 use eframe::egui::{
     accesskit::Role, pos2, vec2, Align, Align2, Event, FontId, Frame, Id, Key, Margin, Modifiers,
-    Rect, RichText, Sense, TextEdit, Ui, WidgetInfo,
+    Rect, Response, RichText, Sense, TextEdit, Ui, WidgetInfo,
 };
 use rh_model::TransportState;
 use rh_model::{Action, Catalog, Category, GrooveInfo, SongTone, Station, Track};
@@ -332,7 +332,15 @@ impl Play {
             icon_button(Icon::Export, label)
         };
         let link = row.with_min_x(right - button.size(ui).x).with_max_x(right);
-        if button.at(ui, link).on_hover_text(label).clicked() {
+        // A mere sign says by itself what it means.
+        let in_full = |button: Response, label| {
+            if roomy {
+                button.on_hover_text(label)
+            } else {
+                button
+            }
+        };
+        if in_full(button.at(ui, link), label).clicked() {
             stop_preview(studio);
             ui.ctx()
                 .open_url(eframe::egui::OpenUrl::new_tab(recording_url(song)));
@@ -356,12 +364,7 @@ impl Play {
         };
         let play = row.with_min_x(right - button.size(ui).x).with_max_x(right);
         let enabled = playing || (!drummer && studio.status().state == TransportState::Stopped);
-        if button
-            .enabled(enabled)
-            .at(ui, play)
-            .on_hover_text(label)
-            .clicked()
-        {
+        if in_full(button.enabled(enabled).at(ui, play), label).clicked() {
             if playing {
                 stop_preview(studio);
             } else {

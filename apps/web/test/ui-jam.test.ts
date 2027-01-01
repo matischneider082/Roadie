@@ -1,17 +1,21 @@
 /** A guest's side of the interface: what it says at the door, inside and after the end, and what it lets them touch. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { granted, isSilent, isWithoutInputs, mayDo, type Jam, type JamPlayer, type JamWhy } from '../src/core/jam';
-import type { Action } from '../src/core/model';
+import type { Action, Patch } from '../src/core/model';
 import { SessionCore } from '../src/core/session';
-import { byName } from '../src/core/jam/words';
+import { byName, MUTED } from '../src/core/jam/words';
 import { Timeline } from '../src/ui/arrange/timeline';
 import { xOf } from '../src/ui/arrange/axis';
 import { TOP_H } from '../src/ui/arrange/drawTimeline';
-import { commandFor } from '../src/ui/frame/shortcuts';
+import { commandFor, SHORTCUTS } from '../src/ui/frame/shortcuts';
 import { sheet, toggleTuner } from '../src/ui/frame/state';
 import { PLAY_HERE } from '../src/ui/jam/links';
-import { doorWords } from '../src/ui/jam/doorWords';
-import { connection, ownRights, ownRightsInFull, shortState, timing } from '../src/ui/jam/peopleWords';
+import { doorWords, isNo, turnedAwayUntil, waitedFor } from '../src/ui/jam/doorWords';
+import { wordsFor } from '../src/ui/frame/words';
+import { keysFor } from '../src/ui/jam/keys';
+import { connection, news, ownRights, ownRightsInFull, shortState, timing, whoIsHere } from '../src/ui/jam/peopleWords';
+import { roomFor } from '../src/ui/jam/room';
+import { withSound, type Sounds } from '../src/ui/jam/soundsBefore';
 import { clearSelection, getSelection, setSelection } from '../src/ui/selection';
 import { askPanel } from '../src/ui/store';
 import type { Studio } from '../src/core/studio';
@@ -43,7 +47,7 @@ describe('the door', () => {
   const endings: [JamWhy, string | null][] = [
     ['notNow', 'join'], ['full', 'join'], ['unreachable', 'join'], ['lost', 'join'], ['removed', 'join'], ['left', 'join'],
     ['sessionEnded', 'own'], ['mismatch', 'reload'], ['misbehaved', 'reload'], ['otherVersion', 'reload'],
-    ['wrongLink', null], ['noSecret', null], ['movedElsewhere', null],
+    ['wrongLink', null], ['noSecret', null], ['movedElsewhere', 'back'],
   ];
   it.each(endings)('after "%s" says what happened and offers the one button that helps', (why, does) => {
     const words = doorWords({ ...known, state: 'ended', why, host: 'Sam', message: 'Sam says something.' });
@@ -70,6 +74,72 @@ describe('the door', () => {
   it('shows what a newer host says about reasons this page does not know', () => {
     const words = doorWords({ ...known, state: 'ended', why: 'paused' as JamWhy, message: 'Back in five minutes.' });
     expect(words.text).toBe('Back in five minutes.');
+  });
+  it('says what Roadie is, that nothing is installed, and what to do', () => {
+    for (const controller of [false, true]) {
+      const { text } = doorWords({ ...known, host: 'Sam', controller });
+      expect(text).toContain('Roadie is a free music workstation. Nothing to install, no account.');
+      expect(text).toMatch(/Type a name, so that Sam knows (who|which device) is at the door\./);
+      // Said to somebody who has had the page open for ten seconds.
+      expect(text).not.toMatch(/\brig\b|shortcut/);
+    }
+  });
+  it('says to keep the page open, and when nobody can be asked, that this is so', () => {
+    const waiting = { ...known, state: 'waiting', name: 'Ana', host: 'Sam' } as const;
+    for (const controller of [false, true]) {
+      expect(doorWords({ ...waiting, controller }).text).toMatch(/^You asked as Ana\. Keep this page open/);
+      const cut = doorWords({ ...waiting, controller, message: "Trying to reach Sam's computer again." });
+      expect(cut).toMatchObject({ heading: "Trying to reach Sam's computer again", action: { label: 'Try now', does: 'now' }, heat: 'warming' });
+      expect(cut.text).toContain('Ana');
+    }
+    expect(doorWords({ ...waiting, host: null, message: "Trying to reach the host's computer again." }).heading).toBe("Trying to reach the host's computer again");
+  });
+  it('calls a lost connection what the people inside call it, and says how long the place is kept', () => {
+    const words = doorWords({ ...known, state: 'reconnecting', name: 'Ana', host: 'Sam', canAsk: false });
+    expect(words).toMatchObject({ heading: 'Connecting again', action: { label: 'Try now', does: 'now' }, heat: 'warming' });
+    expect(words.text).toMatch(/Sam's computer.*kept for ten minutes\./);
+  });
+  it('says at the end where the music went', () => {
+    for (const why of ['left', 'sessionEnded'] as const) {
+      expect(doorWords({ ...known, state: 'ended', why, host: 'Sam' }).text).toContain("What was recorded stays in Sam's song. Ask Sam for a copy.");
+      expect(doorWords({ ...known, state: 'ended', why }).text).toContain("stays in the host's song. Ask the host for a copy.");
+    }
+  });
+  it('says how to come back to whoever left without the link', () => {
+    const left = { ...known, state: 'ended', why: 'left', host: 'Sam' } as const;
+    expect(doorWords({ ...left, canAsk: false }).text).toContain('To come back, open the link you were sent once more.');
+    expect(doorWords(left).text).not.toContain('link');
+  });
+  it('does not blame the link where the page may have lost it', () => {
+    const { heading, text } = doorWords({ ...known, state: 'refused', why: 'noSecret', canAsk: false });
+    expect(heading).toBe('Open the invitation once more');
+    expect(text).toBe('This page does not have the whole link. Open the link you were sent, or ask for a new one.');
+  });
+  it('says from when on asking makes sense again, where the host\'s computer turns the same device away', () => {
+    const no = { ...known, state: 'refused', why: 'notNow', host: 'Sam', message: 'Sam says not now.' } as const;
+    const at = new Date(2026, 11, 31, 20, 44, 10).getTime();
+    // To the minute after, so that it is true.
+    const time = new Date(2026, 11, 31, 20, 45).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    expect(doorWords({ ...no, turnedAwayUntil: at }).text).toBe(`Sam says not now. This device can ask again from ${time} on.`);
+    expect(doorWords(no).text).toBe('Sam says not now.');
+    expect(doorWords({ ...no, state: 'ended', why: 'removed', turnedAwayUntil: at }).text).toBe(`If that was a mistake, this device can ask to come back from ${time} on.`);
+    // After a reload inside there is no link left to ask with, and the one they were sent is turned away as well.
+    const without = { ...no, canAsk: false, turnedAwayUntil: at };
+    expect(doorWords({ ...without, state: 'ended', why: 'removed' }).text).toBe(`If that was a mistake, open the link you were sent once more, from ${time} on.`);
+    expect(doorWords(without).text).toBe(`Sam says not now. To try again, open the link you were sent once more, from ${time} on.`);
+  });
+  it('knows that asking in the meantime does not make it longer, and that only a no of the host counts', () => {
+    const minutes = (n: number) => n * 60_000;
+    expect(turnedAwayUntil(null, minutes(3))).toBe(minutes(13));
+    expect(turnedAwayUntil(minutes(13), minutes(9))).toBe(minutes(13));
+    expect(turnedAwayUntil(minutes(13), minutes(14))).toBe(minutes(24));
+    expect(isNo({ why: 'notNow', message: 'Sam says not now.' })).toBe(true);
+    expect(isNo({ why: 'removed', message: null })).toBe(true);
+    expect(isNo({ why: 'notNow', message: 'Nobody has answered. Ask Sam, then try again.' })).toBe(false);
+    expect(isNo({ why: 'full', message: 'The session is full.' })).toBe(false);
+  });
+  it('tells how long somebody has been waiting', () => {
+    expect([0, 20_400, 65_000, 299_900].map(waitedFor)).toEqual(['0:00', '0:20', '1:05', '4:59']);
   });
   it('calls the host by name', () => {
     expect(byName("The host's computer cannot be reached.", 'Sam')).toBe("Sam's computer cannot be reached.");
@@ -101,6 +171,57 @@ describe('a guest on a plain address', () => {
   });
 });
 
+/** The whole list is for a song of one's own. */
+describe('the keys that a guest is told about', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const keys = (me: Partial<JamPlayer>, everyoneTransport = false, sound: Jam['sound'] = 'here', inSmallWindow = false) =>
+    keysFor({ me: { ...ana, ...me }, settings: { ...settings, everyoneTransport }, sound }, inSmallWindow).map(([key]) => key);
+  /** What a guest does with blocks in Arrange. The clipboard, the sections and several at once are for the owner. */
+  const BLOCKS = ['Left, Right', 'Ctrl + D', 'Delete', 'Enter', 'Escape'];
+  const OWN = ['K', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'N', '?', ...BLOCKS];
+
+  it('are those that somebody may use', () => {
+    vi.stubGlobal('isSecureContext', true);
+    expect(keys({})).toEqual(OWN);
+    // To be quiet for a while takes nothing away from what they may do.
+    expect(keys({ muted: true })).toEqual(OWN);
+    expect(keys({}, true)).toEqual(['Space', 'Enter or ,', ...OWN]);
+    expect(keys({ rights: 'change' })).toEqual(['C', 'K', 'Ctrl + Z', 'Ctrl + Shift + Z', '1, 2, 3', '1 to 6', 'T', 'Up, Down', 'M, Shift + M', 'N', '?', ...BLOCKS]);
+    expect(keys({ rights: 'listen' })).toEqual(['K', '1, 2, 3', 'Up, Down', '?']);
+  });
+  it('leave out only what belongs to the computer of the host, for somebody who may do everything', () => {
+    vi.stubGlobal('isSecureContext', true);
+    const ofTheHost = ['Shift + R', '0', 'S', 'Ctrl + S', 'Shift + arrows', 'Ctrl + A', 'Ctrl + C, Ctrl + X', 'Ctrl + V', 'M'];
+    const all = SHORTCUTS.map(([key]) => key).filter((key) => !ofTheHost.includes(key));
+    expect(keys({ rights: 'change' }, true)).toEqual(all);
+  });
+  it('leave out the views, the pedalboard and the tuner in a small window, which has none of them', () => {
+    vi.stubGlobal('isSecureContext', true);
+    expect(keys({}, true, 'here', true)).toEqual(['Space', 'Enter or ,', 'K', 'Up, Down', 'N', '?']);
+    expect(keys({ rights: 'change' }, false, 'here', true)).toEqual(['C', 'K', 'Ctrl + Z', 'Ctrl + Shift + Z', 'Up, Down', 'N', '?']);
+  });
+  it('leave out the click and the tuner on a plain link, where neither can be had', () => {
+    vi.stubGlobal('isSecureContext', false);
+    expect(keys({}, false, 'atTheHost')).toEqual(['1, 2, 3', '1 to 6', 'Up, Down', 'N', '?', ...BLOCKS]);
+  });
+});
+
+describe('the help of a guest', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const inTheBars = (me: Partial<JamPlayer>, sound: Jam['sound'] = 'here') =>
+    wordsFor('mix', { me: { ...ana, ...me }, settings, sound }, false).slice(1).flatMap(({ words }) => words.map(([word]) => word));
+
+  it('explains only what stands in their bars', () => {
+    vi.stubGlobal('isSecureContext', true);
+    expect(inTheBars({})).toEqual(['Click', 'Main', 'Tuner']);
+    expect(inTheBars({ rights: 'change' })).toEqual(['Cycle', 'Click', 'Main', 'Tuner']);
+    expect(inTheBars({ rights: 'listen' })).toEqual(['Click', 'Main']);
+    // Their device is silent, and the link brings neither MIDI nor a microphone.
+    vi.stubGlobal('isSecureContext', false);
+    expect(inTheBars({}, 'atTheHost')).toEqual([]);
+  });
+});
+
 describe('the people', () => {
   const jam = (me: Partial<JamPlayer>, everyoneTransport = false): Pick<Jam, 'state' | 'host' | 'me' | 'settings'> => ({
     state: 'joined', host: 'Sam', me: { ...ana, ...me }, settings: { ...settings, everyoneTransport },
@@ -114,6 +235,41 @@ describe('the people', () => {
     expect(ownRights(jam({ muted: true }))).toBe('Muted for now');
     expect(ownRightsInFull(jam({}))).toContain('Sam starts and stops it.');
     expect(ownRightsInFull(jam({ rights: 'change' }, true))).toContain('You can start and stop it too.');
+  });
+  it('on a phone they are about what can be done on a phone', () => {
+    const words = (me: Partial<JamPlayer>, everyoneTransport = false) =>
+      [ownRights(jam(me, everyoneTransport), true), ownRightsInFull(jam(me, everyoneTransport), true)];
+    expect(words({})).toEqual(['You can play', 'You can play and choose your sound. Sam starts and stops the song.']);
+    expect(words({}, true)).toEqual(['You can play', 'You can play, choose your sound, and start and stop the song.']);
+    const elsewhere = 'On a tablet or a computer you can change the whole song.';
+    expect(words({ rights: 'change' })).toEqual(['You can play', `You can play and choose your sound. Sam starts and stops the song. ${elsewhere}`]);
+    expect(words({ rights: 'change' }, true)).toEqual(['You can play', `You can play, choose your sound, and start, stop and record the song. ${elsewhere}`]);
+    expect(words({ rights: 'listen' })).toEqual(['You can listen', 'You can listen. Sam can let you play.']);
+  });
+  it('a guest who is muted reads the same truth on both kinds of link', () => {
+    for (const text of [MUTED, ownRightsInFull(jam({ muted: true })), ownRightsInFull(jam({ muted: true }), true)]) {
+      expect(text).toContain('The others do not hear you.');
+      // On "Same Wi-Fi" they hear themselves through the host's speakers, or not at all.
+      expect(text).not.toContain('yourself');
+    }
+  });
+  it('are read aloud by their names, with who is the host and what is the matter with whom', () => {
+    const mira: JamPlayer = { ...ana, id: 1, name: 'Mira', rights: 'change' };
+    const others = ['Bo', 'Chioma', 'Dee', 'Emil'].map((name, i): JamPlayer => ({ ...ana, id: i + 3, name }));
+    const here = (players: JamPlayer[], me: Partial<JamPlayer> = {}) => whoIsHere({ ...jam(me), players });
+    expect(here([mira, ana])).toBe('2 people in this session: Ana (you), Mira (the host). You can play.');
+    expect(here([mira, ana, { ...others[0]!, link: 'away' }])).toBe('3 people in this session: Ana (you), Mira (the host), Bo (away). You can play.');
+    expect(here([mira, ana, ...others])).toBe('6 people in this session: Ana (you), Mira (the host), Bo, Chioma and 2 more. You can play.');
+    // Somebody whose connection fails is not among the "2 more".
+    expect(here([mira, ana, ...others.slice(0, 3), { ...others[3]!, link: 'poor' }])).toContain('Emil (slow connection), Bo and 2 more.');
+  });
+  it('are news to somebody who does not see them: being in, what one may do, and that the connection is gone', () => {
+    expect(news(jam({}))).toBe("You are in Sam's song. You can play.");
+    expect(news({ ...jam({}), host: null })).toBe("You are in the host's song. You can play.");
+    expect(news(jam({ rights: 'change' }))).toBe("You are in Sam's song. You can change the song.");
+    expect(news(jam({ rights: 'change' }), true)).toBe("You are in Sam's song. You can play.");
+    expect(news({ ...jam({}), state: 'reconnecting' })).toBe('Connecting again. Nothing can be changed until Sam is back.');
+    expect(news({ ...jam({}), state: 'reconnecting' }, true)).toBe("Connecting again. Waiting for Sam's computer.");
   });
   it('others are described by what matters most about them', () => {
     expect(shortState({ ...ana, link: 'away', muted: true })).toBe('Away');
@@ -130,6 +286,72 @@ describe('the people', () => {
     expect(mayDo('reconnecting', me, all)).toMatchObject({ play: false, transport: false, song: false });
     expect(granted(me, all)).toMatchObject({ play: true, transport: true, record: true, song: true });
     expect(granted(null, all)).toMatchObject({ play: false, transport: false });
+  });
+});
+
+describe('the line of people', () => {
+  // How wide the words beside the rings are: "Ana, You can play", "Mira, Host", and six others.
+  const two = [84, 45];
+  const eight = [...two, 100, 52, 30, 36, 44, 60];
+  it('has the names of all where there is room for them', () => {
+    expect(roomFor(244, two)).toEqual({ named: 2, shown: 2 });
+    expect(roomFor(900, eight)).toEqual({ named: 8, shown: 8 });
+  });
+  it('has the others as rings where there is not, and counts who is left', () => {
+    expect(roomFor(406, eight)).toEqual({ named: 2, shown: 5 });
+    expect(roomFor(600, eight)).toEqual({ named: 2, shown: 8 });
+  });
+  it('gives up the name of the host before the host, and shortens the own name for them', () => {
+    expect(roomFor(224, two)).toEqual({ named: 1, shown: 2 });
+    expect(roomFor(241, eight)).toEqual({ named: 1, shown: 3 });
+    const long = [220, ...eight.slice(1)];
+    for (let width = 180; width < 700; width++) {
+      const { named, shown } = roomFor(width, long);
+      expect(shown).toBeGreaterThanOrEqual(2);
+      expect(named).toBeGreaterThanOrEqual(1);
+      expect(named).toBeLessThanOrEqual(shown);
+    }
+  });
+  it('has only rings where a name would be two letters, and still the host and the number of the others', () => {
+    expect(roomFor(125, eight)).toEqual({ named: 0, shown: 2 });
+    expect(roomFor(140, eight)).toEqual({ named: 0, shown: 3 });
+    expect(roomFor(70, two)).toEqual({ named: 0, shown: 2 });
+    expect(roomFor(20, eight)).toEqual({ named: 0, shown: 1 });
+  });
+  it('is fine with nobody else there', () => {
+    expect(roomFor(150, [84])).toEqual({ named: 1, shown: 1 });
+    expect(roomFor(100, [84])).toEqual({ named: 1, shown: 1 });
+    expect(roomFor(50, [])).toEqual({ named: 0, shown: 0 });
+  });
+});
+
+describe('the way back to a sound', () => {
+  const patch = (name: string, knob = 0.5) => ({ id: name.toLowerCase(), name, macros: [knob] }) as unknown as Patch;
+  /** `sounds[i]` came after `ms[i]`. What the button leads back to. */
+  const after = (...steps: [ms: number, sound: Patch][]) => {
+    let at = 0;
+    let sounds: Sounds = { now: steps[0]![1], since: 0, before: [] };
+    for (const [ms, sound] of steps) sounds = withSound(sounds, structuredClone(sound), (at += ms));
+    return sounds.before.at(-1) ?? null;
+  };
+  it('leads past all that were only tried, to the one before them', () => {
+    expect(after([0, patch('A')])).toBeNull();
+    expect(after([0, patch('A')], [900, patch('B')])).toEqual(patch('A'));
+    expect(after([0, patch('A')], [900, patch('B')], [2000, patch('C')], [59_000, patch('D')])).toEqual(patch('A'));
+  });
+  it('keeps what was done to the sound, by whomever', () => {
+    expect(after([0, patch('A')], [500, patch('A', 0.9)], [900, patch('B')], [100, patch('B', 0.1)])).toEqual(patch('A', 0.9));
+    // The preset under the same name is not that sound.
+    expect(after([0, patch('A', 0.9)], [900, patch('B')], [900, patch('A')])).toEqual(patch('A', 0.9));
+  });
+  it('is over when one has gone back, with the button or an arrow', () => {
+    expect(after([0, patch('A', 0.9)], [900, patch('B')], [900, patch('A', 0.9)])).toBeNull();
+    expect(after([0, patch('A')], [900, patch('B')], [900, patch('A')], [900, patch('A', 0.2)])).toBeNull();
+  });
+  it('leads to a sound that was played for a while, and from there to the one before that', () => {
+    const steps: [number, Patch][] = [[0, patch('A')], [900, patch('B')], [61_000, patch('C')], [900, patch('D')]];
+    expect(after(...steps)).toEqual(patch('B'));
+    expect(after(...steps, [900, patch('B')])).toEqual(patch('A'));
   });
 });
 

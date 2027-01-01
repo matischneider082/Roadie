@@ -1,21 +1,21 @@
 //! Who is here and who waits at the door: what they play, how well they are connected, and what they may do.
 
 use super::{
-    invite::KINDS,
+    invite::{unreached, KINDS},
     seen::{Deed, Seen},
-    words::{doing, lateness, quality, PERSON_RIGHTS},
-    SessionPanel, Tab,
+    words::{doing, lateness, quality, slowness, PERSON_RIGHTS},
+    Door, SessionPanel, Tab,
 };
 use crate::{
     studio::jam::{Knock, LinkQuality, LinkState, Player},
     theme::{self, size},
     ui::{
-        ai::parts::{hint, say, TALK},
+        ai::parts::{hint, paragraph, say, title, TALK},
         songs::ago,
         widgets::{
-            focus_ring, icon_button, line, line_width, menu,
+            focus_ring, line, line_width, menu,
             paint::{divider, initial, touched},
-            Button, Choice, Icon, Item,
+            square, Button, Choice, Icon, Item,
         },
     },
 };
@@ -76,6 +76,7 @@ impl SessionPanel {
         for (i, knock) in seen.waiting.iter().enumerate() {
             waits(ui, knock, i == 0, seen.is_full(), deeds);
         }
+        self.whole_band(ui, seen, deeds);
         if seen.is_full() {
             ui.add_space(10.0);
             let words = if seen.waiting.is_empty() {
@@ -105,13 +106,47 @@ impl SessionPanel {
         if seen.players.is_empty() {
             self.nobody(ui, seen);
         }
-        if let Some(last) = seen.last {
+        let deeds = || self.past.deeds.iter().chain(&self.pretended);
+        if deeds().next().is_some() {
             // The minutes go on.
             ui.ctx().request_repaint_after_secs(20.0);
-            ui.add_space(14.0);
-            let when = ago(last.at.elapsed());
-            hint(ui, &format!("{}. {when}.", last.text));
+            ui.add_space(18.0);
+            title(ui, "What they did");
+            ui.add_space(4.0);
+            for deed in deeds() {
+                let when = ago(deed.at.elapsed());
+                hint(ui, &format!("{}. {when}.", deed.text));
+            }
+            ui.add_space(8.0);
+            hint(ui, "Undo takes back their steps as well.");
         }
+    }
+
+    /// More than two who want to play are let in together, with all their names above the button. Whoever wants to be a
+    /// controller is answered alone.
+    fn whole_band(&mut self, ui: &mut Ui, seen: &Seen, deeds: &mut Vec<Deed>) {
+        let time = ui.input(|i| i.time);
+        let ids = || seen.waiting.iter().map(|k| k.id);
+        if !ids().eq(self.listed.0.iter().copied()) {
+            self.listed = (ids().collect(), time);
+        }
+        let band = seen.waiting.iter().filter(|k| !k.controller);
+        let band: Vec<u64> = band.map(|k| k.id).collect();
+        if band.len() < 3 || seen.players.len() + band.len() >= rh_jam::MAX_PLAYERS {
+            return;
+        }
+        // Somebody has only just appeared among them, and is let in by nobody who has not seen it.
+        let wait = self.listed.1 + Door::LATCH - time;
+        if wait > 0.0 {
+            ui.ctx().request_repaint_after_secs(wait as f32 + 0.01);
+        }
+        ui.add_space(14.0);
+        let label = format!("Let all {} in", band.len());
+        let all = Button::new(&label).tag("all").second().enabled(wait <= 0.0);
+        if all.show(ui).clicked() {
+            deeds.extend(band.into_iter().map(Deed::LetIn));
+        }
+        ui.add_space(8.0);
     }
 
     fn nobody(&mut self, ui: &mut Ui, seen: &Seen) {
@@ -126,6 +161,10 @@ impl SessionPanel {
         say(ui, words, theme::text(TALK), theme::IVORY);
         let open = |k: &_| matches!(seen.link(*k), LinkState::On(_));
         if let (Some(kind), true) = (KINDS.into_iter().find(open), seen.waiting.is_empty()) {
+            if self.nobody_comes(ui, kind) {
+                ui.add_space(12.0);
+                say(ui, unreached(kind), theme::text(size::DENSE), theme::IVORY);
+            }
             ui.add_space(18.0);
             if Button::new("Show the link").answer().show(ui).clicked() {
                 self.tab = Tab::Link(kind);
@@ -151,10 +190,15 @@ impl SessionPanel {
             pos2(row.right() - 8.0, row.center().y),
             vec2(size::TOUCH, size::TOUCH),
         );
-        let says = format!("What {} may do", player.name);
-        let button = icon_button(Icon::More, &says).tag(player.id);
-        let button = button.at(ui, more);
-        if response.clicked() || button.clicked() {
+        // A sign that the row has a menu. It is no stop of its own for the keys, which are on the row already.
+        let sign = ui.interact(more, id.with("more"), Sense::CLICK);
+        sign.widget_info(|| {
+            let words = format!("What {} may do", player.name);
+            WidgetInfo::labeled(Role::Button, true, words)
+        });
+        touched(ui, more, &sign);
+        Icon::More.paint(ui.painter(), square(more.center(), 24.0), theme::IVORY);
+        if response.clicked() || sign.clicked() {
             self.menu = Some((player.id, more));
         }
         let away = player.quality == LinkQuality::Away;
@@ -171,6 +215,14 @@ impl SessionPanel {
             quiet: away || player.muted,
         }
         .paint(ui, row, more.left() - 2.0);
+        if let Some(words) = slowness(player) {
+            let width = ui.available_width() - INDENT;
+            let font = theme::text(size::SMALL);
+            let words = paragraph(ui, &words, font, theme::CHOICE, width);
+            let (_, place) = ui.allocate_space(vec2(row.width(), words.size().y + 10.0));
+            let corner = place.min + vec2(INDENT, 0.0);
+            ui.painter().galley(corner, words, theme::CHOICE);
+        }
         if self.menu.is_some_and(|(id, _)| id == player.id) {
             self.rights(ui, player, more, deeds);
         }
@@ -192,7 +244,11 @@ impl SessionPanel {
             Item::new("Mute").detail("Nobody hears them, and they can change nothing")
         });
         let remove = items.len();
-        items.push(Item::new("Remove").detail("They go, and may ask to come back"));
+        // It ends the song for them, so it does not stand among the rest.
+        let remove_them = Item::new("Remove").group("Out of the session");
+        items.push(
+            remove_them.detail("They go. On Same Wi-Fi they can ask again after ten minutes"),
+        );
         let anchor = beside(ui, anchor, &items);
         let deed = match menu(ui.ctx(), ("person", player.id), anchor, &items) {
             Choice::Open => return,
@@ -211,10 +267,12 @@ impl SessionPanel {
 fn beside(ui: &Ui, button: Rect, items: &[Item]) -> Rect {
     /// As a menu is drawn in `widgets`: its lines, and what is around their words.
     const LINE: f32 = 60.0;
+    const GROUP: f32 = 40.0;
     const AROUND: f32 = 30.0 + 18.0 + 12.0;
     const AIR: f32 = 8.0;
     let screen = ui.ctx().content_rect().shrink(AIR);
-    let tall = items.len() as f32 * LINE + 16.0;
+    let groups = items.iter().filter(|i| !i.group.is_empty()).count();
+    let tall = items.len() as f32 * LINE + groups as f32 * GROUP + 16.0;
     if button.bottom() + AIR + tall <= screen.bottom() {
         return button;
     }

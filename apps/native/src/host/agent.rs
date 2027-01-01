@@ -215,6 +215,10 @@ async fn receive(visitor: pipe::Visitor, hall: Hall) {
     let serving = async {
         while let Ok(Some(request)) = wire::hear::<Request>(&mut from, wire::LONGEST_REQUEST).await
         {
+            // It may have been switched off while the one before was carried out, or a moment ago.
+            if !*hall.open.borrow() {
+                break;
+            }
             let id = request.id;
             let answer = carry_out(&hall, &name, request).await;
             if wire::say(&mut to, &Numbered { id, answer }).await.is_err() {
@@ -243,7 +247,7 @@ mod tests {
     use super::*;
     use crate::host::wake::WakeThread;
     use serde_json::json;
-    use std::time::Instant;
+    use std::{sync::OnceLock, time::Instant};
 
     struct Setup {
         host: AgentHost,
@@ -253,16 +257,23 @@ mod tests {
 
     impl Setup {
         fn new(test: &str, open: bool) -> Self {
+            Self::with(
+                test,
+                open,
+                Arc::new(|client, request| {
+                    Answer::text(format!(
+                        "{client} called {} with {}",
+                        request.tool, request.args
+                    ))
+                }),
+            )
+        }
+
+        fn with(test: &str, open: bool, handler: Handler) -> Self {
             let group = format!("roadie-test-{test}-{}", std::process::id());
             let wake = WakeThread::start(|| {});
-            let echo: Handler = Arc::new(|client, request| {
-                Answer::text(format!(
-                    "{client} called {} with {}",
-                    request.tool, request.args
-                ))
-            });
             let setup = Self {
-                host: AgentHost::start(&group, open, echo, wake.waker()),
+                host: AgentHost::start(&group, open, handler, wake.waker()),
                 name: pipe::name(&group).unwrap(),
                 _wake: wake,
             };
@@ -301,12 +312,19 @@ mod tests {
     }
 
     async fn call(pipe: &mut BufReader<pipe::Line>, id: u64) -> io::Result<Option<Numbered>> {
-        let request = Request {
+        wire::say(pipe, &request(id)).await?;
+        hear(pipe).await
+    }
+
+    fn request(id: u64) -> Request {
+        Request {
             id,
             tool: "listen".into(),
             args: json!({}),
-        };
-        wire::say(pipe, &request).await?;
+        }
+    }
+
+    async fn hear(pipe: &mut BufReader<pipe::Line>) -> io::Result<Option<Numbered>> {
         wire::hear(pipe, wire::LONGEST_ANSWER).await
     }
 
@@ -353,6 +371,36 @@ mod tests {
             assert!(call(&mut pipe, 1).await.unwrap().is_some());
             setup.host.set_open(false);
             assert!(!matches!(call(&mut pipe, 2).await, Ok(Some(_))));
+        });
+    }
+
+    /// An AI app may ask for several things at once. What still waits when the player switches the link off is left
+    /// undone. Many times, because both have to come in the same moment.
+    #[test]
+    fn nothing_more_is_carried_out_once_the_link_is_off() {
+        let switch = Arc::new(OnceLock::<watch::Sender<bool>>::new());
+        let calls = Arc::new(AtomicU64::new(0));
+        let (off, count) = (switch.clone(), calls.clone());
+        let setup = Setup::with(
+            "late",
+            true,
+            Arc::new(move |_, _| {
+                count.fetch_add(1, Ordering::Relaxed);
+                off.get().unwrap().send_replace(false);
+                Answer::text("Done")
+            }),
+        );
+        switch.set(setup.host.open.clone()).unwrap();
+        run(async {
+            for round in 1..=50 {
+                setup.host.set_open(true);
+                let (mut pipe, _) = setup.visit(wire::VERSION).await;
+                wire::say(&mut pipe, &request(1)).await.unwrap();
+                // It may have hung up already.
+                let _ = wire::say(&mut pipe, &request(2)).await;
+                while let Ok(Some(_)) = hear(&mut pipe).await {}
+                assert_eq!(calls.load(Ordering::Relaxed), round);
+            }
         });
     }
 }
