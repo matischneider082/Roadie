@@ -1,13 +1,11 @@
 # Build from source
 
-You need [Rust](https://rustup.rs) for the core and the desktop app, and [Node.js](https://nodejs.org) 22 or newer as well for the browser app. The Rust version is pinned in `rust-toolchain.toml`, and `rustup` fetches it automatically.
+You need [Rust](https://rustup.rs) for the core and the desktop app, and [Node.js](https://nodejs.org) 22.12 or newer as well for the browser app. `rust-toolchain.toml` says which Rust and which parts of it, and `rustup` fetches them by itself.
 
-Desktop clip export runs `ffmpeg` from your path. MP4 export uses libx264 and AAC. The optional [clip integration test](workspace.md#run-focused-tests) also runs `ffprobe`. The rest of Roadie builds and runs without these programs.
-
-Open the [Roadie repository](https://github.com/matischneider082/Roadie), select **Code**, then copy its HTTPS clone URL. Replace `REPOSITORY_URL` below with that address.
+Get the code with [Git](https://git-scm.com). The address is that of the [repository](https://github.com/matischneider082/Roadie).
 
 ```
-git clone REPOSITORY_URL Roadie
+git clone https://github.com/matischneider082/Roadie.git Roadie
 cd Roadie
 ```
 
@@ -22,6 +20,15 @@ cd Roadie
 ```
 sudo apt install build-essential pkg-config libasound2-dev libssl-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-0
 ```
+
+On Fedora and on Arch the same packages have other names:
+
+```
+sudo dnf install gcc pkgconf-pkg-config alsa-lib-devel openssl-devel wayland-devel libxkbcommon-devel libxkbcommon-x11
+sudo pacman -S base-devel alsa-lib openssl wayland libxkbcommon libxkbcommon-x11
+```
+
+To export clips, the desktop app runs `ffmpeg` from your path, for MP4 with libx264 and AAC. The optional [clip integration test](workspace.md#run-focused-tests) also runs `ffprobe`. The rest of Roadie builds and runs without these programs.
 
 ## The desktop app
 
@@ -73,11 +80,27 @@ It is made from `docs/guide`, `docs/develop` and `site`. The build stops when a 
 
 The [Desktop previews](https://github.com/matischneider082/Roadie/actions/workflows/desktop.yml) workflow packages a universal Mac app and a Linux x64 archive when the launchers or packaging recipe change. You can also run it by hand once the workflow is on the default branch.
 
-Sign in to GitHub, open the run for the commit you trust and download the artifact for your system within seven days. Unzip the download first. Inside are a picture of the Play view and the archive to unpack as described in [Get Roadie](../guide/get-roadie.md#the-app). These builds use modelled sounds in place of the recorded instruments.
+Sign in to GitHub, open the run for the commit you trust and download the artifact for your system within seven days. Unzip the download first. Inside are a picture of the Play view and the archive to unpack as described in [Get Roadie](../guide/get-roadie.md#the-desktop-app). These builds use modelled sounds in place of the recorded instruments.
 
 The checks open a window and test audio rendering offline. To try the actual audio device, run one of these from the unpacked Roadie folder with the volume low. The window should open, play a chord and close.
 
-- macOS — `./Roadie.app/Contents/MacOS/roadie --smoke 3`
-- Linux — `./roadie --smoke 3`
+- macOS: `./Roadie.app/Contents/MacOS/roadie --smoke 3`
+- Linux: `./roadie --smoke 3`
 
 Then start Roadie normally, select your MIDI controller and check that notes start and stop cleanly.
+
+## If it does not build
+
+Look for the first line with `error` in it. What follows often only comes from there.
+
+| What it says | What to do |
+|---|---|
+| `cargo: command not found` | Rust is missing, or this terminal was open before it was installed. Get it from [rustup.rs](https://rustup.rs), then open a new terminal. |
+| ``linker `link.exe` not found`` on Windows, `xcrun: error` on macOS | The tools of the system are missing. They are under [What each system needs](#what-each-system-needs). |
+| ``The system library `alsa` … was not found`` on Linux, or the same with another name | A package is missing. Install all those under [What each system needs](#what-each-system-needs). |
+| `rustc … is not supported by the following package` | Your Rust is older than that package wants. Run `rustup update`. |
+| `Rust cannot build for the browser yet`, or `target may not be installed` | Run `rustup target add wasm32-unknown-unknown`. |
+| `Vite requires Node.js version 20.19+ or 22.12+` | Your Node.js is too old. Get the LTS version from [nodejs.org](https://nodejs.org), then run `npm ci` again. |
+| `Port 5199 is already in use` | Another window still serves the browser app. Use that one or close it, or take another port with `npm run dev -- --port 5200`. |
+
+The first build fetches what Roadie is made with, so it needs the internet. If nothing here fits, [tell us](https://github.com/matischneider082/Roadie/issues) which system you have and what the first error says.

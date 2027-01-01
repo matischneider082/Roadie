@@ -1,53 +1,58 @@
 # Privacy
 
-You can play and record without an account. Roadie saves your work locally by default and has no advertising, telemetry or analytics. Online services and sharing are optional.
+You can play and record without an account. Roadie has no advertising, no telemetry and no analytics, so nobody counts or follows what you do. Your work stays on your device unless you decide otherwise. Online services and sharing are up to you.
 
 ## What is kept, and where
 
-| What | Desktop app | Browser app |
+| What | Browser app | Desktop app |
 |---|---|---|
-| Songs (`.roadie.json`) | The `Roadie` folder inside your Documents | Browser storage (exportable as `.roadie.json` files) |
-| Preferences and **My sounds** | Your local user configuration folder | Browser storage (exportable as `.rhsound.json` files) |
-| The sounds you **Played lately** | In RAM only; cleared on quit | Browser storage, the last eight |
-| Measured sound profiles (`.rhprofile.json`) | Imported into **My sounds** by a connected AI app (`roadie-mcp`) | Browser storage, under **Showroom → My profiles** (exportable as `.rhprofile.json` files; stores numeric measurements and patch settings only, never raw audio) |
-| Language-model API keys | Your OS credential store (Credential Manager, Keychain, Secret Service) | In tab memory until closed, unless you switch on **Remember on this device**, which keeps them unencrypted in browser storage, or choose the [key vault](ask-for-a-sound.md#your-key), which keeps them encrypted with your passphrase (on `github.io` only until the tab closes) |
-| Rolling five-minute buffer for **Capture** | In RAM only; cleared on quit | In RAM only; cleared when the tab closes |
+| Your songs | In this browser. You can save them as files | In the folder **Roadie** in your Documents, as `.roadie.json` files |
+| Your settings and **My sounds** | In this browser. You can save your sounds as files | In the settings folder of your user account |
+| The sounds under **Played lately** | In this browser, the last eight | Only until you close Roadie |
+| Sound profiles that you measured | In this browser, under **Showroom → My profiles**. They hold numbers and settings, never a recording. You can save them as files | Under **My sounds**, if a connected AI app puts one there |
+| API keys for language models | Only until you close the page. **Remember on this device** keeps them in this browser, not encrypted. The [vault](ask-for-a-sound.md#your-key) keeps them encrypted with your passphrase. At an address that Roadie shares with other pages, the vault lasts only until you close the tab | In the password store of your computer: Windows Credential Manager, macOS Keychain or Linux Secret Service |
+| The last five minutes you played, for **Capture** | Only until you close the tab | Only until you close Roadie |
 
-Roadie searches the built-in guide and runs local commands on your device. The last twelve turns stay in memory while the app is open. Sound design has a separate conversation. Only requests there go to the service you choose.
+If you clear the site data of your browser, the songs, sounds and profiles in it are gone.
 
-Clips contain the instrument view and, for video, the output mix. On desktop FFmpeg runs locally and temporary files are removed after encoding. In a browser, **Share** opens your device’s sharing options. Saving a clip by itself sends nothing.
-
-[Play a song](play-a-song.md) reads your chosen file locally. Starting a run does not import the file into your library or add your playing to Capture. The app can keep note corrections, personal bests and, in the browser, the last settings of each song under a local identifier in your desktop preferences or browser storage. Reopen the original file to practise it again. Microphone scoring is optional. It listens during play, and while **Measure with eight clicks** runs, and releases the input when you pause or leave.
-
-Score files and PDF pages opened under **Import a score or tab** are processed locally. The original file and pasted text are not saved; converted notes become a normal locally saved Roadie song. Sharing a sound link puts only a sound configuration after the URL fragment; the recipient explicitly chooses whether to import it. A song exported or shared via a session still contains its notes, so only share songs you have permission to distribute.
-
-Clearing site data in your browser removes all songs, custom sounds and profiles stored in that browser profile.
+- **When you ask Roadie something**, it looks in its own copy of this guide, and it carries out your requests on your device. It remembers the last twelve turns while it is open. **Sound design** is a separate conversation, and only what you write there goes to the service you chose.
+- **A clip** shows your neck or keys, and a video has the sound that Roadie plays. In the desktop app, FFmpeg makes the file on your computer, and temporary files are removed afterwards. In the browser app, **Share** opens what your device offers for sharing. Saving a clip sends nothing.
+- **[Play a song](play-a-song.md)** reads the file you choose on your device. The file does not become one of your songs, and what you play does not go into **Capture**. Your corrections, your personal bests and, in the browser app, the last settings for each song are kept on this device, without the file itself. Open the file again to go on with it.
+- **Scoring with a microphone** is up to you. Roadie listens while you play and during **Measure with eight clicks**, and lets go of the microphone when you pause or leave.
+- **Scores, tabs and PDF pages** that you [import](scores-and-tabs.md) are read on your device. Roadie does not keep the file or the text, only the song it makes of the notes.
+- **A link to a sound** has only the settings of that sound in it. They stand in the part of the address that browsers do not send to a server. Whoever opens the link decides whether to take the sound.
+- **A song** that you give away or play in a session has its notes in it. Share only songs that you may share.
 
 ## What is sent, when, and to whom
 
 | When | What | To whom |
 |---|---|---|
-| You use **Sound design** | Your prompt, active patch, earlier turns of that conversation and credentials when required | Your chosen provider or local model server |
-| You pair the browser with the desktop sign-in bridge | Pairing details and the requests you send through the bridge | Roadie on this computer (`127.0.0.1:47621`), or another bridge whose address you confirmed, then the selected provider for model requests |
-| You enable **Connect an AI app** (`roadie-mcp`) | Whichever studio state, gear search, sound profile or note bars your local AI client requests | That AI app on your computer, which forwards context to its own model provider |
-| You enable [live MCP](let-an-ai-app-do-it.md#control-the-open-web-song) in a self-hosted player | The open song’s requested tracks, notes and settings, and replies to edits | The MCP server and any AI client with its token. Server projects are stored separately on that host |
-| You host or join a **Same Wi-Fi** session | MIDI notes, rig and controller commands, display names and song structure | Devices in the session over unencrypted HTTP and WebSocket |
-| You host or join an **Anywhere** session | The same session messages over HTTPS/WSS | Connected devices you admitted, routed through Cloudflare |
-| You start an **Anywhere** tunnel | Reachability check for the newly generated tunnel hostname | Cloudflare |
-| You approve the `cloudflared` download on Windows (first use, then roughly monthly), or tap **Download the program** on macOS or Linux, where your browser fetches the file | HTTPS download of the signed `cloudflared` binary | GitHub Releases (official Cloudflare repository) |
-| You choose **YouTube Music** for a [pinned song](song-tones.md#the-pinned-song) | The artist and title, as a search that opens in your browser | YouTube Music, which belongs to Google |
-| You open the browser app or load a recording | Requests for the app and instrument files | The server hosting the player |
+| You use **Sound design** | What you write, the settings of the sound on your track, what was said before in that conversation, and your key if the service needs one | The service you chose, or the model on your computer |
+| You pair the browser app with the desktop app | What the pairing needs, and your requests | Roadie on this computer, or another bridge whose address you confirmed. Wishes for a sound go on to the service you chose |
+| You [let an AI app in](let-an-ai-app-do-it.md) | What it asks for, such as the state of your song, gear, a sound profile or the notes of some bars | That AI app on your computer, which sends it on to the company behind its model |
+| You switch on [live MCP](let-an-ai-app-do-it.md#control-the-open-web-song) in a player on a server of your own | The tracks, notes and settings that are asked for, and the answers to changes | That server, and every AI app that has its token. Projects on the server are stored there separately |
+| You take part in a session on **Same Wi-Fi** | The song, notes, changes, and the names people typed | The devices in the session. This is not encrypted |
+| You take part in a session on **Anywhere** | The same, encrypted | The devices that were let in, through the company Cloudflare |
+| You open an **Anywhere** link | A test whether the new address can be reached | Cloudflare |
+| You agree to download `cloudflared` on Windows, the first time and then about once a month, or tap **Download the program** on macOS or Linux, where your browser fetches the file | A request for this program | GitHub, where Cloudflare publishes it |
+| You choose **YouTube Music** for a [pinned song](song-tones.md#the-pinned-song) | The artist and the title, as a search that opens in your browser | YouTube Music, which belongs to Google |
+| You open the browser app or load a recorded instrument | Requests for these files | The server that has the player |
 
-On a self-hosted studio with sign-in, **Save to cloud** copies **My sounds** and MIDI input settings to that host. Its operator can read the copy. Each save replaces the previous copy. Save songs separately. Signing out leaves local sounds and settings on this device. A separate session room can also use external music players and model providers. Check the host’s privacy terms before joining.
+Somebody else can run Roadie on a server where you sign in. **Save to cloud** there copies **My sounds** and the settings of your controller to that server. Whoever runs it can read the copy, and each one you save replaces the last. Your songs are not in it, so save them separately. Signing out leaves your sounds and settings on your device. Such a server can also have rooms that use music players and language models of others. Read its privacy terms before you join.
 
-- The browser can check for updated app files. Roadie sends no crash reports.
-- Sound design does not need your recorded notes. A connected AI app can request them and may send them to its provider.
-- The tuner, optional microphone scoring in [Play a song](play-a-song.md), **Measure a sound** in the showroom and [desktop guitar input](real-guitar.md) process audio locally. Live sessions share notes and controls, without streaming your microphone. Raw audio is not stored on disk either, with one exception: in the desktop app, a [video clip](play-and-change-sounds.md#share-a-video-or-gif) records Roadie's output, including a guitar you hear through Roadie. That sound is written to a temporary file, which is removed after encoding, and to the clip you choose to save.
+- The browser can check whether there are newer files of the app. Roadie sends no crash reports.
+- **Sound design** does not need the notes you recorded. An AI app that you let in can ask for them, and may send them to the company behind its model.
+- The tuner, scoring with a microphone, **Measure a sound** in the [Showroom](showroom.md) and [your real guitar](real-guitar.md) in the desktop app all work on your device. A live session shares notes and changes, never your microphone.
+- What comes in through a microphone or a cable is not stored, with one exception: in the desktop app, a [video clip](layout-and-clips.md#share-a-video-or-gif) has everything that Roadie plays in it, also a guitar that you hear through Roadie. This sound is in the clip you save. Until the clip is finished it is also in a temporary file.
 
 ## This website
 
-[getroadie.cloud](https://getroadie.cloud/) serves the website and guide without tracking scripts, third-party fonts or advertising cookies. The release checklist for developers keeps your ticks in your browser until you clear them. **Play** opens [getroadie.studio](https://getroadie.studio/), which keeps its songs, sounds and settings there, in your browser. If you used the player on GitHub Pages, your browser keeps the songs, sounds and settings you saved there separate. The player can contact the model providers, local services and session hosts you choose. Each host receives ordinary web requests, including your IP address.
+[getroadie.cloud](https://getroadie.cloud/) has this guide and the pages around it. Nothing there follows you, no fonts come from elsewhere, and there are no cookies for advertising. The release checklist for developers keeps your ticks in your browser until you clear them.
+
+**Play** opens [getroadie.studio](https://getroadie.studio/), which keeps your songs, sounds and settings in your browser, for that address only. If you have used the browser app at another address before, your browser still has [the songs from there](troubleshooting.md#songs-from-an-earlier-address).
+
+The browser app can reach the services, the programs on your computer and the sessions that you choose. Each server gets what every website gets, your internet address (IP address) included.
 
 ## Third-party AI providers
 
-When you send a tone prompt to an external LLM API or connect an external AI app via `roadie-mcp`, that provider handles requests under its own privacy terms (and free API tiers may train on prompts). Check your provider's policy before typing anything personal.
+When you ask the language model of another company for a sound, or let an AI app in, the privacy terms of that company apply. Some free offers use what you write to train their models. Read the terms before you write anything personal.

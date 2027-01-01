@@ -1,9 +1,9 @@
 # Studio recordings and Roadie song tones
 
-Each entry covers the original studio album. Parts appear in [catalog order](../../crates/rh-session/data/songs.json),
+Each entry covers the original studio album. Parts appear in [catalogue order](../../crates/rh-session/data/songs.json),
 with [factory sound IDs](../../crates/rh-dsp/presets) to distinguish parts that share a role.
-The paragraphs summarize session accounts. The bullets propose [pedalboard](../guide/song-tones.md#the-pedalboard)
-changes and playing tests. The [catalog audit](songs-stations-and-drummers.md#song-variations) renders original test phrases.
+The paragraphs summarise session accounts. The bullets propose [pedalboard](../guide/pedalboard.md)
+changes and playing tests. The [catalogue audit](songs-stations-and-drummers.md#song-variations) renders original test phrases.
 The measurements of commercial previews cover the full mix. They cannot establish the settings on an individual instrument.
 
 To check a change, play the same short phrase at matched loudness with the factory sound and the
@@ -43,7 +43,7 @@ identifies two Rodgers parts on this song and recalls little processing beyond a
 [Nathan East](https://mmusicmag.com/m/2015/07/nathan-east/) says he recut the bass to fit Rodgers’s guitar.
 
 - **Chords · `kompa-shimmer`** — Keep the bright Clean amp, lower Gain and turn off the flanger and Echo. Strum through the rests, releasing fret pressure between accents.
-- **Bass · `round-bass`** — Use light leveling and a clear attack. Adjust note lengths against the guitar until the accents interlock.
+- **Bass · `round-bass`** — Use light levelling and a clear attack. Adjust note lengths against the guitar until the accents interlock.
 - **Chords · `suitcase-soul`** — Reduce auto-pan and soften Tone. Hold the middle register under the guitar. The electric piano is a stand-in for the keys.
 
 ## Smells Like Teen Spirit — Nirvana, *Nevermind* (1991)
@@ -89,4 +89,4 @@ the layered guitars in the distorted sections.
 
 - **Lead · `chorus-coast`** — Use deeper chorus than on the Teen Spirit verse. Cut Echo and ease back Treble to soften the preset’s octave layer. Check that low notes still start clearly.
 - **Chords · `arena-crunch`** — Bring up Gain for the loud section and keep Motion off. For more width, play a second take and pan the two apart.
-- **Bass · `round-bass`** — Keep a firm, centered low note under the riff. Try a quiet octave above on a separate track for the extra strings. Lower it if it competes with the guitar.
+- **Bass · `round-bass`** — Keep a firm, centred low note under the riff. Try a quiet octave above on a separate track for the extra strings. Lower it if it competes with the guitar.

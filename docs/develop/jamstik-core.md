@@ -1,4 +1,4 @@
-# MIDI guitars, MPE and Jamstik Core measurements
+# MIDI guitars, MPE and Jamstik Core
 
 Roadie treats MIDI keyboards, pad controllers and MIDI guitars as equal first-class inputs. Most MIDI keyboards and pad controllers follow standard single-channel MIDI, MPE or polyphonic aftertouch out of the box; optical/hexaphonic MIDI guitars add per-string channel layouts, continuous pitch-bend tracking and soft-pluck dynamics that [`crates/rh-guitar`](../../crates/rh-guitar) normalises on the audio thread.
 

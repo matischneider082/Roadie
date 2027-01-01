@@ -1,36 +1,39 @@
 # Tune
 
-Tap **Tuner** (or press `T`) and play a string or note. While the tuner is open your live instrument is muted so you can tune silently, even if playback continues.
+Tap **Tuner** (or press `T`) and play a string or a note. While the tuner is open you do not hear the instrument you play, so you can tune in silence. A song that is playing goes on.
 
 ![The tuner: an A in large letters, 14 cents low, and the word Tighten. Below it the six strings, each with a mark showing how far it sits from the centre band](../../site/pictures/tuner.webp)
 
-The readout gives one clear instruction at a time: **Tighten**, **Loosen** or **In tune**, alongside the offset in cents (100 cents equal one semitone).
+Roadie says one thing at a time: **Tighten**, **Loosen** or **In tune**. Beside it stands how far off the note is, in cents. A semitone is 100 cents.
 
-Below the note, six string gauges remember where each string sat when you last plucked it: left of the centre band is flat, right is sharp, and the label at the end prints the exact offset (such as `9 low`). Once a string lands in tune, its note and centre band light up. Strum all six strings and the tuner automatically focuses on whichever string needs attention most.
+Each of the six strings has a mark below. It stays where the string was when you last plucked it: left of the band in the middle is too low, right is too high. At the end of the row stands how much, such as “9 low”. When a string is in tune, its letter and the band light up. Strum all six, and the tuner turns to the string that needs you most.
 
-- **Lock onto one string**: tap its row (on a phone, the key with its letter); tap it again to return to automatic string detection.
-- **Hands-free**: teach a MIDI pedal to toggle the tuner under [Hands-free](record-and-loop.md#pedals-and-knobs), or toggle **Tuner** from the **Shortcuts** deck in [Companion Controller Mode](record-and-loop.md#companion-controller-mode).
-- **Close it**: tap **Tuner** again, or press `T` or `Esc`. On a phone, swipe to another view.
+- **Stay with one string**: tap its row, or on a phone the key with its letter. Tap it again, and the tuner finds the string by itself.
+- **Open it with your foot**: teach a MIDI pedal the tuner under [Hands-free](record-and-loop.md#pedals-and-knobs). The [stage controller](record-and-loop.md#companion-controller-mode) has it under **Shortcuts**.
+- **Close it**: tap **Tuner** again, or press `T` or `Esc`. On a phone, you can also go to another view.
 
 ## With a microphone or audio input
 
-For any acoustic guitar, electric guitar or other instrument, tap **Use a microphone** (**Use a microphone or cable** in the desktop app) where the tuner offers it, or open its settings and choose **Microphone** (**Microphone or cable**) under **Listen to**. Your browser or operating system will ask permission the first time. If you play [your real guitar](real-guitar.md) through the desktop app, the tuner listens to the same input by itself.
+This works for an acoustic guitar, an electric guitar and any other instrument. Tap **Use a microphone** where the tuner offers it, or open its settings and choose **Microphone** under **Listen to**. In the desktop app both also name a cable, because an audio interface works as well. The first time, your browser or your computer asks whether Roadie may use the microphone.
 
-The microphone opens only while the tuner is visible, and every audio buffer is measured and discarded immediately. It also hears a song that plays through your speakers. The browser app then says **Stop the song first** and has a button for it; in the desktop app, stop the song yourself.
+If you play [your real guitar](real-guitar.md) through the desktop app, the tuner listens to the same input by itself.
+
+- The microphone is open only while you see the tuner. What it hears is measured and not kept.
+- It also hears a song that plays through your speakers. In the browser app, the tuner then says **Stop the song first** and has a button for it. In the desktop app, stop the song yourself.
 
 ## With a MIDI guitar that measures pitch
 
-MIDI guitars that report continuous per-string pitch (such as a Jamstik Core set to switch position **II** or **III**) tune over USB without a microphone: the guitar measures its own strings and Roadie displays the reading directly.
+Some MIDI guitars measure their own strings, such as a Jamstik Core with its switch at position **II** or **III**. They tune over their USB cable, without a microphone.
 
-If Roadie reports that pitch bends are not arriving from a Jamstik, enable **Pitch Bend Send** in the Jamstik utility app, or switch the tuner to **Microphone** (**Microphone or cable** in the desktop app).
+If Roadie says that no pitch bends arrive from a Jamstik, switch on **Pitch Bend Send** in the Jamstik utility app, or let the tuner listen to a microphone instead.
 
 ## Settings
 
-In the desktop app, tap the active tuning name at the top left (for example **Standard**). In the browser app, tap **Settings** at the top right.
+In the desktop app, tap the name of the tuning at the top left, for example **Standard**. In the browser app, tap **Settings** at the top right.
 
 | Setting | What it is for |
 |---|---|
-| Tuning | **Standard**, **Drop D**, **Semitone down**, **DADGAD**, **Open G**, or **Own tuning**, which you set string by string in the controller panel — synced with that panel. Your own tuning stays in the list while you try another one |
-| Pitch of A (**Reference pitch** in the browser app) | From 430 to 450 Hz, for tuning to instruments pitched away from 440 Hz |
-| Sweetened | Offsets selected strings slightly flat so open chords ring more smoothly |
-| Any note | Chromatic mode showing the nearest note instead of guitar strings, for wind, brass, bass or other instruments. The browser app keeps it on until you switch it off; in the desktop app, tapping a string ends it, too |
+| Tuning | **Standard**, **Drop D**, **Semitone down**, **DADGAD**, **Open G** or **Own tuning**. You set your own string by string in the [controller panel](connect-a-guitar.md#the-controller-panel), and it stays in the list while you try another one. The neck and the lessons use the same tuning |
+| Pitch of A | The reference pitch, from 430 to 450 Hz. Change it to play with instruments that are not tuned to 440 Hz |
+| Sweetened | Sets some strings a hair low, so that open chords ring more smoothly |
+| Any note | Shows the nearest note instead of a string, for wind, brass, bass and other instruments. In the browser app it stays on until you switch it off. In the desktop app, tapping a string ends it too |

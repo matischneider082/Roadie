@@ -3,7 +3,7 @@ type: Architecture
 title: "Audio and MIDI Pipeline"
 description: "Real-time lock-free audio thread guarantees, MIDI/MPE handling, live input, tuner, practice timing and export of separate tracks."
 tags: [architecture, audio, midi, mpe, real-time, tuner]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T21:33:40Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T13:39:03Z" }
 sources:
   - { id: "judge", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-practice/src/judge.rs", title: "Practice timing and microphone attacks" }
   - { id: "fit", resource: "../../crates/rh-practice/src/fit.rs", title: "Fitting a part to an instrument" }
@@ -27,7 +27,7 @@ sources:
   - { id: "track-files", resource: "https://github.com/matischneider082/Roadie/blob/main/crates/rh-session/src/track_files.rs", title: "One Audio File for Each Track" }
   - { id: "native-files", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/files.rs", title: "Desktop Files and Exports" }
   - { id: "web-tracks", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/core/tracks.ts", title: "Browser Export of Separate Tracks" }
-  - { id: "jamstik-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/jamstik-core.md", title: "MIDI Guitars, MPE and Jamstik Core Measurements" }
+  - { id: "jamstik-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/jamstik-core.md", title: "MIDI Guitars, MPE and Jamstik Core" }
   - { id: "fits-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/how-it-fits-together.md", title: "How It Fits Together" }
 ---
 
@@ -137,7 +137,7 @@ Prepare backing audio and charts off the audio thread. Native hands the callback
 [^track-files]: One Audio File for Each Track
 [^native-files]: Desktop Files and Exports
 [^web-tracks]: Browser Export of Separate Tracks
-[^jamstik-doc]: MIDI Guitars, MPE and Jamstik Core Measurements
+[^jamstik-doc]: MIDI Guitars, MPE and Jamstik Core
 [^fits-doc]: How It Fits Together
 [^practice-host]: Desktop practice playback
 [^practice-web]: Browser practice playback

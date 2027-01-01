@@ -54,7 +54,7 @@ the evidence to a playing instruction or a specific control, then say how to che
 - Check [Roadie's song list](../../../crates/rh-session/data/songs.json) and
   [factory sounds](../../../crates/rh-dsp/presets). Treat existing mappings as starting points.
   Choose a base by instrument and playing response. Translate documented gear into its audible function
-  using [Roadie's pedalboard](../../../docs/guide/song-tones.md). Explain any approximation.
+  using [Roadie's pedalboard](../../../docs/guide/pedalboard.md). Explain any approximation.
 
 ## Deliver and verify
 

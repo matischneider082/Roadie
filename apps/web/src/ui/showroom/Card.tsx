@@ -161,7 +161,7 @@ export function Developers({ record }: { record: () => DevRecord | null }) {
 
 /** The part of the guide about this room. */
 export const Guide = ({ children }: { children: string }) => (
-  <Link to={new URL('../song-tones/#the-3d-showroom-and-profile-studio', GET_APP).href}>{children}</Link>
+  <Link to={new URL('../showroom/#the-3d-showroom-and-profile-studio', GET_APP).href}>{children}</Link>
 );
 
 /** Another page, so the room and what is in it stay where they are. The sign says so before the press. */

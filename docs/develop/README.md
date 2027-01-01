@@ -4,14 +4,12 @@ Roadie is one core in Rust with two apps around it: a desktop app and a browser 
 
 ## Start here
 
-- [Build from source](build-from-source.md): what each system needs, and the commands
+- [Build from source](build-from-source.md): what each system needs, the commands, and what to do if it does not build
 - [How it fits together](how-it-fits-together.md): the parts, and the way of a note and of a tap
-- [Tests](tests.md): how to run them, including in a real browser, on mobile viewports and under load, and what they check
+- [Tests](tests.md): how to run them, what they check, and what to do when one fails
+- [Send in a change](../../CONTRIBUTING.md): how to take part, what is checked and what is expected
 
-## Add something
-
-- [Workspace layout and clips](workspace.md) shows how to add a movable section and check both apps.
-- [Extras](extras.md): what can be switched on and off as a whole, such as another look or the band
+## Add sounds and songs
 
 - [Add a sound](add-a-sound.md): a few lines of text
 - [Add an instrument](add-an-instrument.md): one Rust file
@@ -19,18 +17,23 @@ Roadie is one core in Rust with two apps around it: a desktop app and a browser 
 - [Songs, stations and drummers](songs-stations-and-drummers.md): lists you can add to
 - [Studio recordings and Roadie song tones](song-recording-notes.md): session accounts and playing tests behind the song variations
 
-## Know the rules
+## How it looks and speaks
 
 - [Interface rules](interface.md): how both apps behave, and the words they use
 - [The look](look.md): colours, type, sizes and how each part is drawn
 - [The design system](design-system.md): the theme and the parts that the website and the amps and guitars are built from, and [the page that shows them](https://getroadie.cloud/design/)
-- [MIDI guitars, MPE and Jamstik Core](jamstik-core.md): empirical MIDI measurements, polyphonic aftertouch and MPE handling
+- [Workspace layout and clips](workspace.md): a movable section for both apps, and how a clip is recorded
+- [Extras](extras.md): what can be switched on and off as a whole, such as another look or the band
+
+## How it talks to others
+
+- [MIDI guitars, MPE and Jamstik Core](jamstik-core.md): what was measured on a MIDI guitar, and how bends and pressure are read
 - [The sound designer and AI apps](sound-designer.md): how language models reach a sound, and what they cannot reach
-- [Subscription bridge, AG-UI and MCP Apps cards](subscription-bridge.md): local CLI sign-in, Keychain API vault, browser AES-256-GCM vault and interactive cards
+- [Sign in with a subscription](subscription-bridge.md): the bridge for browser apps, where keys are kept, and the cards in AI apps
 - [Live sessions: the protocol](live-session-protocol.md): messages, time and safety
 
 ## Publish
 
 - [Make a release](make-a-release.md): from a tag to a download
-- [Release checklist](release-checklist.md): what to tick off before the project is public, and before each version
+- [Release checklist](release-checklist.md): what to tick off before each version, and what hosting needs
 - [Licences and recordings](licences.md): which recordings and names may be used, and how

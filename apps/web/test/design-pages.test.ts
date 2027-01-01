@@ -98,7 +98,7 @@ describe('the page about gear', () => {
     expect(page.indexOf('not measurements')).toBeGreaterThan(0);
     expect(page.indexOf('not measurements')).toBeLessThan(page.indexOf('<h3'));
     const end = [...parts.values()].at(-1)!;
-    for (const href of ['play/', 'guide/song-tones/', '#top']) expect(end).toContain(`href="${href}"`);
+    for (const href of ['play/', 'guide/pedalboard/', '#top']) expect(end).toContain(`href="${href}"`);
   });
 
   it('has every guitar in each of its finishes', () => {

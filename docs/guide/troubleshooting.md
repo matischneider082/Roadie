@@ -1,82 +1,95 @@
 # Troubleshooting
 
-Find what matches what you see and work from the top step down.
+Find below what you see or hear, and work from the top step down.
 
 ## No sound
 
-1. Check the **Main** volume at the top right (in **Mix** on a small tablet held upright, under **Menu → Volume** on a phone) and your system output volume.
-2. Is the **Tuner** open? Live playing is muted while tuning.
-3. Is the armed track set to **Your guitar**? That voice listens to [an audio interface input](real-guitar.md) in the desktop app and makes no sound from MIDI notes — pick another preset or instrument.
+In the browser app, tap the page once: browsers keep quiet until you do. If that was not it:
+
+1. Check the **Main** volume at the top right (in **Mix** on a small tablet held upright, under **Menu → Volume** on a phone) and the volume of your computer.
+2. Is the **Tuner** open? Your instrument is silent while you tune.
+3. Does the track play **Your guitar**? It listens to [a guitar on an audio input](real-guitar.md) in the desktop app, and not to MIDI notes. Choose another sound or instrument.
 4. If the line under the sound's name in Play says that the track is muted, or that another one is on solo, tap **Unmute** or **End solo** there.
 5. If a message says what is wrong with the sound, tap **Try again** beside it. In the desktop app, **Guitar and sound → Sound output** says more.
-6. Confirm the expected output device is active in your operating system's sound settings.
-7. In the browser app, tap the page once — browsers block audio playback until the first user gesture.
+6. Look in the sound settings of your system whether the right speakers or headphones are chosen.
 
 ## The MIDI controller or guitar is not found
 
-1. Unplug the USB cable and reconnect it directly to a port on your computer rather than an unpowered hub.
-2. Try a known data-capable USB cable (some charging cables omit data lines).
-3. Close other DAWs, standalone synths, vendor utilities (such as Jamstik Creator or LOON), or the other build of Roadie — on Windows especially, one app can lock a MIDI port exclusively.
-4. In the browser app, use **Chrome** or **Edge**, click the site permissions icon beside the address bar, and set **MIDI devices** to **Allow**. Roadie connects as soon as it is allowed, without a reload. On an iPhone or iPad no browser has MIDI, so changing the browser does not help there.
+1. Unplug the USB cable and plug it straight into the computer, not into a hub without power of its own.
+2. Try another USB cable. Some can only charge.
+3. Close other music programs, programs from the maker of your instrument (such as Jamstik Creator or LOON), and a second Roadie. Often only one program at a time can use a MIDI device, above all on Windows.
+4. In the browser app, use **Chrome** or **Edge**, click the icon for the settings of this page beside the address, and set **MIDI devices** to **Allow**. Roadie connects as soon as it may. On an iPhone or iPad no browser has MIDI, so another browser does not help there.
 
 ## Single notes are missing, or ghost notes appear
 
-Open the controller panel (**MIDI controller** in the browser app, **Guitar and sound** in the desktop app) and select **Tuning & feel** (**Tuning and feel** on desktop):
+Open the [controller panel](connect-a-guitar.md#the-controller-panel) and choose **Tuning and feel**.
 
-- **Soft notes go missing**: set **Clean-up** to **Light** or **Off** (and check that the **Leveller** unit's **Gate** knob on the pedalboard is not turned up too high).
-- **Unwanted ghost notes**: set **Clean-up** to **Medium** (or **Strong** for noisy pitch-to-MIDI guitar tracking).
-- **Dynamics feel too quiet or too hot**: set **Feel** to **Automatic** (**Auto** in the browser app) and play normally for half a minute while it calibrates.
+- **Soft notes go missing**: set **Clean-up** to **Light** or **Off**. Check also that **Gate**, a knob of the **Leveller** on the [pedalboard](pedalboard.md), is not turned up too far.
+- **Notes sound that you did not play**: set **Clean-up** to **Medium**, or to **Strong** for a guitar whose notes are hard to make out.
+- **Everything is too quiet or too loud**: set **Feel** to **Automatic** and play as usual for half a minute, until Roadie knows your touch.
 
 ## Bends sound out of tune
 
-For an MPE controller or MIDI guitar, use mode **III**, **One channel per note (MPE)**. If pitch bends cover the wrong interval, match **Bend range** to the semitone bend range configured on your keyboard or MIDI guitar. It is under **Tuning & feel** in the browser app, and under **Tuning and feel → If something sounds wrong** in the desktop app.
+Put your MIDI guitar or MPE controller into mode III, which Roadie calls **One channel per note (MPE)**. If a bend goes too far or not far enough, give **Bend range** the number of semitones that is set on your instrument. It stands in [the controller panel](connect-a-guitar.md#the-controller-panel).
 
 ## Guitar strings light up in the wrong order, or on the wrong channels
 
-Adjust **String order** and **First channel** — located under **Strings** in the browser app, and under **Tuning and feel → If something sounds wrong** in the desktop app. **First channel** matters in modes **I** and **II** whenever a guitar's strings start above MIDI channel 1.
+Change **String order**. If your guitar is in mode I or II and its first string does not start on MIDI channel 1, set **First channel** too. Both stand in [the controller panel](connect-a-guitar.md#the-controller-panel).
 
 ## A sound is not what I expected
 
-- A loading line beneath the title means a recorded sample pack is still downloading; a modelled stand-in plays until it finishes.
-- First-time sample pack loads in the browser app require an internet connection.
+- A thin bar under the name means that a recording is still loading. A modelled sound plays until it is there.
+- The browser app needs a connection to load a recording for the first time.
 - If the desktop app says that a recording could not be loaded, unpack the download again and open Roadie inside its own folder.
-- A slider reading **Off** means its pedalboard unit is bypassed; tap **Off** (or press its footswitch) to re-enable it.
-- Sounds or pedals switching unexpectedly on a MIDI guitar: you may be double-plucking frets 15–20 while [frets as buttons](record-and-loop.md#frets-as-buttons) is enabled. Turn it off under **Hands-free**.
+- If a slider says **Off**, its unit on the pedalboard is switched off. Tap **Off** or press its footswitch to bring it back.
+- If sounds or pedals change by themselves while you play a MIDI guitar, you may be plucking frets 15 to 20 twice while [frets as buttons](record-and-loop.md#frets-as-buttons) is on. Turn it off under **Hands-free**.
 
 ## Your real guitar is silent, or howls
 
-- **Silent**: live audio input always starts **off** on launch. Switch to **Pedalboard**, tap **Input is off** at the foot of the **Instrument** unit, and enable **Listen to your guitar**.
-- **Howling**: a microphone is picking up your speakers. Lower **Main** volume immediately, put on wired headphones, and select your audio interface input rather than a built-in laptop microphone.
+- **Silent**: Roadie always starts with the input off. Open the **Pedalboard**, tap **Input is off** at the foot of the **Instrument** unit, and switch on **Listen to your guitar**.
+- **Howling**: a microphone hears your speakers. Turn **Main** down at once, put on wired headphones, and choose your audio interface instead of the microphone of your laptop.
 
-See [Play your real guitar](real-guitar.md) for full setup details.
+[Play your real guitar](real-guitar.md) has all the steps.
 
 ## Asking for a sound does not work
 
-The error banner inside **Roadie → Sound design** explains the cause and offers a direct fix. The most frequent causes are an API key without billing credit, a local Ollama or LM Studio server that is not running, or **Enable CORS** left off in LM Studio's server settings when calling it from the browser app.
+The message in **Roadie → Sound design** says what is wrong and offers a way to put it right. Most often it is an API key without credit, Ollama or LM Studio not running on your computer, or **Enable CORS** switched off in the server settings of LM Studio, which the browser app needs.
 
 ## Somebody cannot join a live session
 
-- **Same Wi-Fi**: both devices must be on the same Wi-Fi network. Guest Wi-Fi networks often isolate client devices from one another. On Windows, allow Roadie through Windows Defender Firewall when prompted (or use **Open firewall settings** in the session panel).
-- **Anywhere**: make sure you shared the current session link rather than one from an earlier run. If Cloudflare's new hostname has not propagated yet, wait 30–60 seconds and reload.
-- **"Cloudflare has given out too many addresses"**: Cloudflare rate-limits quick tunnels per IP; wait a few minutes or use **Same Wi-Fi** locally.
-- **Anywhere on macOS and Linux**: requires `cloudflared` on the host's computer. When it is missing, the session panel says so: tap **Download the program**, open the file and follow its steps, then tap **Try again**.
-- **All eight places are taken**: disconnected guests keep their reserved slot for ten minutes unless you remove them under **People**.
+- **Same Wi-Fi**: all devices have to be in the same Wi-Fi network. Networks for guests often keep their devices apart. On Windows, allow Roadie when the firewall asks, or use **Open firewall settings** in the session panel.
+- **Anywhere**: check that you sent the link of this session and not an earlier one. If it is brand new, wait up to a minute and load the page again.
+- **“Cloudflare has given out too many addresses”**: wait a few minutes, or use **Same Wi-Fi**.
+- **Anywhere on macOS and Linux** needs a small program on the host's computer. If it is missing, the session panel says so: tap **Download the program**, open the file and follow its steps, then tap **Try again**.
+- **All eight places are taken**: Roadie keeps the place of a guest who left for ten minutes, unless you remove them under **People**.
 
 ## A guest hears nothing, or cannot use Web MIDI, or sees only stomp pedals
 
-- On **Same Wi-Fi**, silent guest devices are intentional: all audio comes from the host's speakers, and browsers block Web MIDI over unencrypted local HTTP. Use the **Anywhere** (HTTPS) link whenever a guest wants headphone audio or a connected MIDI keyboard/guitar.
-- A device that came in with **Connect as a controller** is a silent companion controller rather than an instrument track. To play on a track of your own, ask the host to switch you to **Play** under **People**, or leave the session, rejoin and choose **Join as a player**.
+- On **Same Wi-Fi** the devices of guests are silent on purpose: the sound comes from the host's speakers. Browsers allow no MIDI controller there either. Use the **Anywhere** link when a guest wants to hear Roadie in headphones, or to plug in a keyboard or guitar.
+- A device that came in with **Connect as a controller** is a pedalboard, without a track and a sound of its own. To play, ask the host to switch you to **Play** under **People**, or leave, open the link again and choose **Join as a player**.
 
 ## A song is missing
 
-- **Desktop app**: open the song panel at the top left. Projects live as `.roadie.json` files inside `Documents/Roadie`, and your last open project reloads automatically even after an unexpected quit.
-- **Browser app**: browser storage belongs to one browser profile on one device. Another browser, a private window, or cleared site data starts empty.
-- If Roadie ever crashed while it opened a song, it holds that song closed on the next launch and offers **Start empty** or **Open it anyway**. The song stays intact in your song list. In the desktop app, a song you had never saved is then in the list as **…, left behind**.
+- **Desktop app**: open the song panel at the top left. Your songs are files in the folder `Roadie` inside your Documents. The last one opens by itself, also after Roadie broke off.
+- **Browser app**: songs belong to one browser on one device, and to the address where you made them. Another browser, a private window, or a browser whose data was cleared starts with an empty list.
+- If your browser keeps nothing for Roadie, as in some private windows, Roadie says so. You can play, but [save your song as a file](arrange-and-mix.md#save-and-share) before you close the page.
+- Close older tabs before you edit. If another tab has changed or deleted your song, Roadie keeps your next change as a copy of its own in **Your songs**. A tab that still has an older Roadie can overwrite what you changed.
+
+### Songs from an earlier address
+
+If you used Roadie at another address before, your songs are still there. Open it again from the bookmarks or the history of the same browser. Save every song and sound as a file, then open the files at [getroadie.studio](https://getroadie.studio/) and check that they play. Keep the originals. If getroadie.studio does not finish loading, leave its data as it is. You can [get the desktop app](get-roadie.md#the-desktop-app) for new songs.
+
+## A song will not open
+
+- Before another song opens, Roadie puts away the one you have open. If that fails, keep the tab open and [save a copy as a file](arrange-and-mix.md#save-and-share) before you try again. If you were recording or editing meanwhile, finish that and choose the other song again.
+- If Roadie broke off while it opened a song, it leaves that song closed the next time and offers **Start empty** or **Open it anyway**. The song stays in your list. In the desktop app, a song you had never saved is then in the list as **…, left behind**.
+- A song can hold sounds that an older Roadie does not know. Open it with the latest version, and change nothing until then: an older Roadie can overwrite a song it could not read. Do not clear the data of the browser. If you have a copy of the song, open the copy and keep the original.
+- If Roadie or a part of it could not be loaded, check your connection and tap **Try again**. Your songs are safe.
 
 ## Something is too small to read
 
-In the browser app, spread two fingers on a touchscreen or touchpad, or hold Ctrl (Command on a Mac) and press plus. Two fingers do not enlarge the page where they play or move something, such as on the neck and the timeline. While it is larger, one finger moves the page, and two bring it back from anywhere.
+In the browser app, spread two fingers on a touchscreen or touchpad, or hold `Ctrl` (`Command` on a Mac) and press plus. Two fingers do not enlarge the page where they play or move something, such as on the neck and the timeline. While it is larger, one finger moves the page, and two bring it back from anywhere.
 
 ## None of this helps
 
-[Open an issue](https://github.com/matischneider082/Roadie/issues) describing what you did, what you expected, what happened, and your OS, browser/app version and MIDI controller model. Never include API keys or live-session URLs. To report a security vulnerability privately, follow [the security policy](../../SECURITY.md).
+[Tell us on GitHub](https://github.com/matischneider082/Roadie/issues), which asks for an account. Say what you did, what you expected and what happened, and name your system, your browser or the version of the app, and your controller. Everybody can read it, so leave out keys and links to your session. For a security problem, follow [the security policy](../../SECURITY.md) instead.

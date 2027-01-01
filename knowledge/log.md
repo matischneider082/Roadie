@@ -3,6 +3,9 @@
 ## 2027-01-01
 
 - Described where the browser says what is out of the ordinary with a sound, where a lesson and its words come from, the pedalboard in low windows and the search for sounds in [Interface Rules and Workspace Layout](domains/interface-and-layout.md). Both apps now ask for the place of Echo and Space once, for both units.
+- Divided long pages of the guide and arranged the pages for developers anew. Described what the website build now holds against the code, and that it marks what the published download lacks, in [Verification and CI Playbook](workflows/verification-and-ci.md) and [Privacy, Licensing, and Release Policy](workflows/privacy-and-release.md).
+- Added to [Interface Rules and Workspace Layout](domains/interface-and-layout.md) that names and colours on the pages of rules are compared with both apps, that a guest without Undo is asked before something is gone, who has the instrument while notes or a sound are open, and the sliders of the ruler.
+- Corrected what the published download holds in [Presets, Encyclopedia, and Derivations](domains/presets-and-derivations.md), the last step of adding a tool in [AI Sound Design and MCP Integration](architecture/ai-and-mcp.md), and the titles of two pages.
 
 ## 2026-12-31
 

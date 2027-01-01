@@ -3,7 +3,7 @@ type: Contract
 title: "Interface Rules and Workspace Layout"
 description: "Shared vocabulary, responsive desktop/mobile layout, the second line, the focused song player, the tuner, pedalboard mapping and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T10:38:52Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T13:39:03Z" }
 sources:
   - { id: "practice-guide", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/guide/play-a-song.md", title: "Play a song guide" }
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
@@ -30,6 +30,7 @@ sources:
   - { id: "native-search", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/native/src/ui/play/search.rs", title: "Desktop Song Search" }
   - { id: "geometry", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/showroom/geometry.ts", title: "Showroom Model Geometry" }
   - { id: "put-on", resource: "../../apps/web/src/ui/showroom/putOn.ts", title: "What the Showroom Does to a Track" }
+  - { id: "site-build", resource: "https://github.com/matischneider082/Roadie/blob/main/site/build.mjs", title: "Static Website Build and Validator" }
 ---
 
 # Interface Rules and Workspace Layout
@@ -42,6 +43,8 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 - Three views: `Play | Arrange | Mix` (the browser also offers `Create`). A clip on the timeline is a `block` on the screen and a `region` in code; `Section` is kept for verse and chorus[^interface-doc].
 - Reuse an existing term before inventing one. Where a prompt offers yes and no, yes stands on the right[^interface-doc].
 - When something fails, say what happened and then what to do next. No error codes, no blame[^interface-doc].
+- The words in bold in `docs/develop/interface.md` and `look.md` are names on the screen. The website build looks for each of them in the source of the app that its heading, its sentence or its column names, and stops when it is not there[^site-build]. So a button that gets another name gets it on those pages in the same change.
+- A few things still have a name in each app. They stand in a table of their own in `interface.md`. Take the row out when both apps say the same[^interface-doc].
 
 ## Touch and access
 
@@ -55,7 +58,7 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 ## Colours live in one place per app
 
 - Browser colours are in `tokens.css`[^tokens]. Canvas code reads `controls/palette.ts`; a test keeps the two equal, checks contrast, and rejects stray hex colours elsewhere in `apps/web/src/ui`[^look-test].
-- Desktop colours are in `theme.rs`[^theme]. No test compares them with the browser, so change `theme.rs`, `tokens.css`, `palette.ts` and `docs/develop/look.md` together.
+- Desktop colours are in `theme.rs`[^theme]. Change `theme.rs`, `tokens.css`, `palette.ts` and the table in `docs/develop/look.md` together. No test compares the two apps directly, but the website build holds that table against `tokens.css` and `theme.rs`[^site-build]. A colour that is not in the table is not compared.
 
 ## Sizes
 
@@ -95,6 +98,9 @@ Two fingers, a touchpad, or Ctrl with the wheel make the page larger, except whe
 - `SectionRow.tsx` holds the names above the timeline. On phones it is in the list of places that do not swipe to the next pedal, in `PhoneShell.tsx`. A lower phone hides the neck strip for it, see `SHORT_PHONE_QUERY`[^viewport].
 - `selection.ts` holds a list of blocks or one section, never both. `region` is the only selected block, or null[^web-selection].
 - One selected block sends the single Actions (`moveRegion`, `duplicateRegion`), several send the group ones (`moveRegions`, `duplicate`). Guests get no group Actions, so `Timeline` ignores Shift, Ctrl and `Select` for them.
+- Undo belongs to the whole song, and a guest without the right to change the song has none. `question.tsx` asks them before a block, several notes or what a copy lands on is gone for good (`beforeLoss`). Whoever can take it back is not asked.
+- `useInstrument.ts` lends the instrument to the track whose notes or sound are open, and gives it back when they close. It does not while a recording runs, or when the instrument went to another track meanwhile.
+- The playhead and both ends of the cycle are sliders for the keyboard: `RulerHandles.tsx`, and `arrange/handles.rs` in the desktop app. Nothing of them is seen but the focus ring. `Tab` reaches them before the blocks in the browser app, and before the tracks in the desktop app.
 
 ## The pedalboard is the `Patch`
 
@@ -150,7 +156,7 @@ Keep a single Songs entry for the focused player. Use the same Rhythm, Notes, Gr
 
 ## Check a change
 
-Look at Play, Arrange and Mix at 1180 × 720 and 1536 × 864, and at a phone size. Run `npm test`, then `npm run test:look`, which GitHub Actions does not run. For the desktop app, take pictures with `roadie --smoke 1 --shot` (see [Verification and CI Playbook](../workflows/verification-and-ci.md)).
+Look at Play, Arrange and Mix at 1180 × 720 and 1536 × 864, and at a phone size. Run `npm test`, then `npm run test:look`, which GitHub Actions does not run. For the desktop app, take pictures with `roadie --smoke 1 --shot` (see [Verification and CI Playbook](../workflows/verification-and-ci.md)). Add `window=visible` for what `open=` puts on top of Arrange: it is missing from the picture of a hidden window.
 
 [^interface-doc]: Interface Rules
 [^look-doc]: The Look
@@ -176,4 +182,5 @@ Look at Play, Arrange and Mix at 1180 × 720 and 1536 × 864, and at a phone siz
 [^native-search]: Desktop Song Search
 [^geometry]: Showroom Model Geometry
 [^put-on]: What the Showroom Does to a Track
+[^site-build]: Static Website Build and Validator
 [^practice-guide]: Play a song guide

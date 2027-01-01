@@ -1,0 +1,120 @@
+{
+  "version": "0.1.0",
+  "lacks": {
+    "guide/get-roadie/#the-desktop-app": {
+      "says": "These pages describe the latest Roadie. Where the 0.1.0 download does not have something yet, a line like this one says so."
+    },
+    "guide/what-roadie-is/#two-versions": {
+      "says": "The desktop app that you can download is version 0.1.0. It is an earlier one than these pages describe, and the last column says what it has."
+    },
+    "guide/connect-a-guitar/#midi-keyboards-and-mpe-controllers": { "part": "the pressure of each key by itself" },
+    "guide/connect-a-guitar/#play-without-a-midi-controller": { "part": "**Type to play**" },
+    "guide/connect-a-guitar/#the-controller-panel": {
+      "says": "In the 0.1.0 download the first page is called **Guitar**. **MIDI mode** is **The switch on your guitar** there, **Bend range** is **Bends**, and **Transpose** is **Capo**."
+    },
+    "guide/connect-a-guitar/#make-it-fit-your-hands": { "part": "**Back to the usual settings**" },
+    "guide/connect-a-guitar/#midi-messages": { "part": "polyphonic aftertouch" },
+    "guide/play-and-change-sounds/#change-the-sound": { "part": "searching for a sound, and **Played lately**" },
+    "guide/play-and-change-sounds/#the-neck-and-keys": { "part": "**Type to play**" },
+    "guide/play-and-change-sounds/#learn-a-chord-or-scale": {},
+    "guide/play-and-change-sounds/#recorded-and-modelled-instruments": {
+      "says": "The 0.1.0 download has 94 sounds, with the recordings of 18 instruments."
+    },
+    "guide/play-and-change-sounds/#shortcuts": { "part": "`N`, `Ctrl + O` and `Ctrl + N`", "browser": false },
+    "guide/play-and-change-sounds/#shortcuts-in-arrange": {
+      "says": "Not in the 0.1.0 download yet, but in the [browser app](https://getroadie.studio/): the keys that select, copy, cut or paste blocks, and `M`. In the download, `Up` and `Down` alone take the selected block to another track."
+    },
+    "guide/play-and-change-sounds/#shortcuts-for-notes": {
+      "part": "the keys that choose a note, write one, or change its length or its loudness"
+    },
+    "guide/play-and-change-sounds/#shortcuts-in-mix-and-create": { "part": "`Shift` in **Mix**", "browser": false },
+    "guide/play-a-song/": {},
+    "guide/tune/#with-a-microphone-or-audio-input": { "part": "listening by itself to the input of your real guitar", "browser": false },
+    "guide/real-guitar/#set-it-up": {
+      "says": "The 0.1.0 download does not have **Set it up** yet. Start on the **Pedalboard** there, as described below the steps. Its knob for **Input** is called **Gain**."
+    },
+    "guide/layout-and-clips/": {},
+    "guide/record-and-loop/#companion-controller-mode": {
+      "says": "Not in the 0.1.0 download yet. The [browser app](https://getroadie.studio/) has the stage controller for the device it runs on."
+    },
+    "guide/arrange-and-mix/#move-things-around": { "part": "**Select**, **Copy**, **Cut** and **Fix it**" },
+    "guide/arrange-and-mix/#copy-and-paste-blocks": {},
+    "guide/arrange-and-mix/#work-with-verse-and-chorus": {},
+    "guide/arrange-and-mix/#mix": {
+      "part": "**Solo** under **Main**, the taps that put a fader or a knob back, typing a level, small steps with `Shift`, and the words **Too loud**",
+      "browser": false
+    },
+    "guide/arrange-and-mix/#separate-tracks": {},
+    "guide/song-tones/#which-song": {
+      "part": "the 100 songs that are on no station, the phrase you hear when you tap a song, and finding sounds"
+    },
+    "guide/song-tones/#the-pinned-song": { "part": "**Preview** and **YouTube Music**" },
+    "guide/play-along/": { "called": "Play along" },
+    "guide/pedalboard/#the-seven-units": {
+      "part": "the **Gate** of the **Leveller**, Boost, Clear drive, Ratchet, Octave fuzz, Vibrato and Detune, the finished rigs, and the kinds of **Leveller**, **Echo** and **Space**"
+    },
+    "guide/pedalboard/#change-a-unit": { "part": "**Before the amp**, and trying a choice with `Space`", "browser": false },
+    "guide/pedalboard/#the-amps": {
+      "part": "Glass avenue, Cedar air, Five watt room, Amber hall, Silk current, Coastline lead, Night wire, Fault line and Low sun, and the menus **Mod**, **Cab** and **Mic**"
+    },
+    "guide/pedalboard/#another-instrument": { "part": "typing a name while the list is open", "browser": false },
+    "guide/ask-for-a-sound/": {
+      "says": "The 0.1.0 download has only **Sound design**, and calls it **Ask for a sound**. The [browser app](https://getroadie.studio/) has both."
+    },
+    "guide/ask-for-a-sound/#local-commands": {},
+    "guide/ask-for-a-sound/#sound-design": { "part": "**Bring it back**" },
+    "guide/ask-for-a-sound/#sign-in-with-your-subscription": {
+      "says": "Not in the 0.1.0 download yet. Copying and pasting, the last of the three ways, works in the [browser app](https://getroadie.studio/)."
+    },
+    "guide/ask-for-a-sound/#api-keys-and-local-models": { "says": "In the 0.1.0 download, **Forget** deletes a key at once, without asking." },
+    "guide/let-an-ai-app-do-it/#connect-the-desktop-app": {
+      "says": "The 0.1.0 download does not have **Connect automatically** yet. Follow the steps that it shows. It has none for Codex."
+    },
+    "guide/let-an-ai-app-do-it/#what-you-can-ask-for": {
+      "part": "questions about gear, and putting a sound from a file under **My sounds**",
+      "browser": false
+    },
+    "guide/let-an-ai-app-do-it/#keep-an-eye-on-it": { "part": "**Take it back** and **Send away**", "browser": false },
+    "guide/live-sessions/": { "part": "a phone or a tablet as a controller", "browser": false },
+    "guide/live-sessions/#invite-people": { "says": "In the 0.1.0 download, a device that you turned away can ask again at once." },
+    "guide/live-sessions/#the-first-time-you-choose-anywhere": {
+      "says": "On macOS and Linux, the 0.1.0 download does not have **Download the program** yet. Install `cloudflared` like your other programs, then tap **Try again**."
+    },
+    "guide/live-sessions/#join-a-session--or-connect-as-a-controller": { "part": "**Connect as a controller**", "browser": false },
+    "guide/live-sessions/#who-may-do-what": {
+      "says": "The 0.1.0 download does not have **Control rig** yet, and somebody you remove can knock again at once."
+    },
+    "guide/when-notes-feel-late/": { "part": "**Play a note**", "browser": false },
+    "guide/when-notes-feel-late/#fast-response": {
+      "says": "For those who know sound cards: on macOS and Linux, the 0.1.0 download asks for 64 frames instead of 256."
+    },
+    "guide/when-notes-feel-late/#clicks-and-gaps": { "part": "the line that says what helps", "browser": false },
+    "guide/troubleshooting/#somebody-cannot-join-a-live-session": {
+      "says": "On macOS and Linux, the 0.1.0 download does not have **Download the program** yet. Install `cloudflared` like your other programs, then tap **Try again**."
+    },
+    "guide/troubleshooting/#a-song-will-not-open": {
+      "says": "The 0.1.0 download does not open a song that has an amp, a pedal or an effect which it does not know yet."
+    }
+  },
+  "table": {
+    "page": "guide/what-roadie-is/",
+    "name": "0.1.0 download",
+    "rows": {
+      "To start": "Download, unpack, open",
+      "Runs on": "Windows, macOS and Linux",
+      "Your songs": "Files in your Documents folder",
+      "Factory sounds": "94",
+      "Delay before you hear a note": "Depends on your sound card",
+      "Play a song, and Learn": "No",
+      "Move panels, make clips": "No",
+      "Each track as a file": "No",
+      "Create a song from words": "No",
+      "Showroom, and Measure a sound": "No",
+      "Scores and tabs": "No",
+      "Your real guitar through the pedalboard": "Yes",
+      "Live sessions": "Starts one",
+      "A phone as controller": "No",
+      "An AI app changes your song": "Yes"
+    }
+  }
+}

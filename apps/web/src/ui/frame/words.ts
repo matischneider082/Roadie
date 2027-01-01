@@ -76,7 +76,7 @@ export const PAGES: Record<Page, About> = {
       ['Echo and space', 'After the amp they stay clear, before it they take its colour'],
       ['Hear it', 'Plays a few notes with this sound'],
     ],
-    guide: { page: 'song-tones', part: 'the-pedalboard', about: 'how to use the pedalboard' },
+    guide: { page: 'pedalboard', about: 'how to use the pedalboard' },
   },
   learn: {
     name: 'Learn',

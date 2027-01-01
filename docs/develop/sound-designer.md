@@ -38,9 +38,9 @@ The desktop app stores API keys in the operating system's credential store; on L
 - The player can send a single app away, which then can neither read nor change anything, and take back its latest change, also one to My sounds.
 - While a recording is in progress, calls that play a phrase or change notes, tracks, the tempo or playback are refused, and so is undo. Sounds can still be changed.
 
-### The 27 MCP tools
+### The MCP tools
 
-[`tools.rs`](../../crates/rh-ai/src/tools.rs) defines 22 tools for the studio, gear, profiles, sounds and transport. [`tools/notes.rs`](../../crates/rh-ai/src/tools/notes.rs) defines five more for notes and tracks.
+[`tools.rs`](../../crates/rh-ai/src/tools.rs) defines the tools for the studio, gear, profiles, sounds and transport. Those for notes and tracks have [a table of their own](#tools-for-notes-and-tracks). The build of the website compares both tables with the code.
 
 | Tool | What it does |
 |---|---|
@@ -67,7 +67,9 @@ The desktop app stores API keys in the operating system's credential store; on L
 | `stop_playback` | Stop transport playback |
 | `undo` | Undo the AI client's own latest change |
 
-### The 5 tools for notes and tracks
+### Tools for notes and tracks
+
+They are defined in [`tools/notes.rs`](../../crates/rh-ai/src/tools/notes.rs).
 
 | Tool | What it does | The `Action` behind it |
 |---|---|---|
@@ -77,16 +79,16 @@ The desktop app stores API keys in the operating system's credential store; on L
 | `write_part` | Write notes onto a new track with a chosen sound, optionally muting the original track | `AddPart` |
 | `change_track` | Set track `name`, `mute`, `solo` or `volume` | `SetTrack` |
 
-- Models work in bars, beats, note names and milliseconds; [`tools/notes.rs`](../../crates/rh-ai/src/tools/notes.rs) converts to and from ticks using identical field names so read lines can be edited and sent back.
+- Models work in bars, beats, note names and milliseconds. `tools/notes.rs` converts to and from ticks using identical field names so read lines can be edited and sent back.
 - `read_notes` reports what is actually heard — tidied, transposed and unrolled across loop repeats. Edits in [`crates/rh-session/src/notes.rs`](../../crates/rh-session/src/notes.rs) start from that heard timing and turn off region-level **Tidy timing** when moving notes explicitly.
 - Notes within 45 ms of one another (up to 150 ms total span) are grouped as one strum, sharing a beat anchor and moving together.
 - Each tool call is a single Undo step regardless of how many regions it touches.
 - Replies cap at 32 bars and 400 notes per call (repeated bars are referenced rather than duplicated); write calls cap at 500 note edits or 1,000 new notes.
 - Guests and companion controllers in a live session cannot dispatch these actions: [`crates/rh-jam/src/rights.rs`](../../crates/rh-jam/src/rights.rs) classifies them as `Touches::Host`.
 
-### The 11 MCP resources
+### The MCP resources
 
-[`roadie-mcp`](../../apps/native/src/host/agent/rpc.rs) serves eight JSON resources and three [interactive HTML cards](../../crates/rh-ai/src/cards.rs) from embedded data without waking the UI thread. Use `resources/list` to find them and `resources/read` to fetch one.
+[`roadie-mcp`](../../apps/native/src/host/agent/rpc.rs) serves JSON resources and [interactive HTML cards](../../crates/rh-ai/src/cards.rs) from embedded data without waking the UI thread. Use `resources/list` to find them and `resources/read` to fetch one.
 
 | Resource URI | Contents |
 |---|---|
@@ -102,7 +104,7 @@ The desktop app stores API keys in the operating system's credential store; on L
 | `ui://roadie/pedal-card` | Pedal controls and bypass switch |
 | `ui://roadie/rig-card` | Full pedalboard and six macro controls |
 
-The cards are described in [Subscription bridge, AG-UI and MCP Apps cards](subscription-bridge.md).
+[Cards in AI apps](subscription-bridge.md#cards-in-ai-apps) says what is on each card and how it talks to the app around it.
 
 ### Add a tool
 

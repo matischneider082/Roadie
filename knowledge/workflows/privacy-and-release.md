@@ -8,7 +8,7 @@ tags:
   - release
   - security
   - governance
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T21:16:57Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T13:39:03Z" }
 sources:
   - id: verify-instruments
     resource: "https://github.com/matischneider082/Roadie/blob/main/scripts/verify-instruments.mjs"
@@ -28,6 +28,15 @@ sources:
   - id: release-checklist
     resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/release-checklist.md"
     title: "Roadie Release Checklist"
+  - id: tests-doc
+    resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/tests.md"
+    title: "Roadie Developer Tests Guide"
+  - id: make-a-release
+    resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/make-a-release.md"
+    title: "Make a Release"
+  - id: site-build
+    resource: "https://github.com/matischneider082/Roadie/blob/main/site/build.mjs"
+    title: "Static Website Build and Validator"
   - id: release-yml
     resource: "https://github.com/matischneider082/Roadie/blob/main/.github/workflows/release.yml"
     title: "Release GitHub Actions Workflow"
@@ -57,9 +66,9 @@ Roadie is public and open source under the MIT License; every commit, dependency
 
 ## Privacy and repository hygiene
 
-- **Mandatory scan:** run `node .github/scripts/nothing-private.mjs` before committing (and `--commits` before publishing history; set `OWN_NAMES="Full Name;Wi-Fi"` locally for extra checks). The scanner reports only file locations, never leaked values[^nothing-private][^release-checklist].
+- **Mandatory scan:** run `node .github/scripts/nothing-private.mjs` before committing (and `--commits` before publishing history; set `OWN_NAMES="Full Name;Wi-Fi"` locally for extra checks). The scanner reports only file locations, never leaked values[^nothing-private][^tests-doc].
 - **Forbidden content:** files over 1 MB, scratch/tmp/draft-prefixed filenames, personal song or sound files (`.roadie.json`, `.rhsound.json`), media/archive/key/database extensions (except `tests/data/tiny.*pack`), real playing recordings (20+ consecutive MIDI rows — use synthetic `made-<what>.csv` fixtures instead), home-folder paths, private keys, API tokens, live-session `trycloudflare.com` join links, audio-device GUIDs, Windows SIDs, private LAN IPs (except example `192.168.1.20`), MAC addresses, SSIDs, non-noreply emails, and image/audio metadata (`tEXt`/`zTXt`/`iTXt`/`eXIf`/`tIME` in PNG, `EXIF`/`XMP` in WebP/JPEG, ID3 tags, SVG creator tags)[^nothing-private].
-- **Git and build hygiene:** use GitHub's no-reply commit email address with push protection enabled, keep secrets and `.rhpack` archives gitignored, preserve LF endings (CRLF only for `*.cmd`; `-text` for `*.csv`)[^gitattributes], and keep `*.sh` and `*.command` files executable (`100755`)[^release-checklist]. Release builds remap local paths via `--remap-path-prefix`, and packaging stops if any staged file leaks build-machine paths[^package-mjs].
+- **Git and build hygiene:** use GitHub's no-reply commit email address (`CONTRIBUTING.md` says how, under "Keep private things private")[^contributing] with push protection enabled[^release-checklist], keep secrets and `.rhpack` archives gitignored, preserve LF endings (CRLF only for `*.cmd`; `-text` for `*.csv`)[^gitattributes], and keep `*.sh` and `*.command` files executable (`100755`)[^tests-doc]. Release builds remap local paths via `--remap-path-prefix`, and packaging stops if any staged file leaks build-machine paths[^package-mjs].
 
 ## Dependencies, licences, and recordings
 
@@ -80,8 +89,9 @@ Roadie is public and open source under the MIT License; every commit, dependency
 - **Recording hold:** the manifest tool blocks the previous DRSKit v1.0 SFZ pin due to conflicting licence notices. The live and rock kits use credited FreePats MuldjordKit recordings[^instrument-sums].
 - **Distribution checks:** run `node scripts/verify-instruments.mjs` with the complete library before packaging on each OS. Only the exact original `instruments-1` manifest can use the Pages transition. In a disposable checkout, `--stage-pages` verifies all 18 files and the original credit digest, stages their metadata and labels unavailable instruments as modelled before the WASM build. Keep those temporary edits out of Git[^verify-instruments].
 - **Tagged app releases:** bump `[workspace.package].version` in `Cargo.toml`, sync `Cargo.lock`, and push tag `v<version>`. `.github/workflows/release.yml` checks tag/version parity, runs [Verification and CI Playbook](./verification-and-ci.md) (`test.yml`), builds clean uncached archives (requiring instrument packs) for Windows, macOS universal, and Linux, writes `SHA256SUMS`, signs build provenance via `actions/attest-build-provenance`, and creates a draft release[^release-yml].
-- **Verification and immutability:** never upload locally built binaries (`scripts/package.mjs` is for local rehearsal only)[^release-checklist][^package-mjs]. Verify draft archives with `gh attestation verify <file> --repo matischneider082/Roadie` before publishing; never delete or replace published release assets — ship a newer release (and a security advisory if unsafe)[^release-checklist][^security-md].
-- **Independent releases.** The cloud documentation and its exact source and player redirects must come from the same successful `--cloud` build. Only the docs directory is public. Source links disclose their GitHub destinations when followed. All public player links and the two legacy cloud play routes must use the studio root at `https://getroadie.studio/`. Hold publication until that origin passes HTTPS, playback, saved-song and rollback checks. Keep older sites available for export only. Never use a Pages run to publish an authenticated studio[^release-checklist][^pages-yml].
+- **Verification and immutability:** never upload locally built binaries (`scripts/package.mjs` is for local rehearsal only)[^release-checklist][^package-mjs]. Verify draft archives with `gh attestation verify <file> --repo matischneider082/Roadie` before publishing; never delete or replace published release assets — ship a newer release (and a security advisory if unsafe)[^release-checklist][^security-md]. The settings of the repository that have to stay as they are stand at the end of the checklist.
+- **The website after a release:** the guide describes the code on `main`, and its pages are also the offline help in both apps. So no page says what an older version lacks. `site/download.json` lists what the published download does not have, and the website writes a line under each of those headings. With every release, link the three new files with their sizes in `docs/guide/get-roadie.md`, then set `version`, `lacks` and `table` in `site/download.json` by the code of the tag. Whatever the guide describes before the next release gets an entry as well. The build stops when the two name different versions, when an entry names a heading that is not there, or when a row of the table has no answer[^make-a-release][^site-build].
+- **Independent releases.** The cloud documentation and its exact source and player redirects must come from the same successful `--cloud` build. They also hold the one address that `git clone` asks for, because that site names itself as the place of the source. Only the docs directory is public. Source links disclose their GitHub destinations when followed. All public player links and the two legacy cloud play routes must use the studio root at `https://getroadie.studio/`. Hold publication until that origin passes HTTPS, playback, saved-song and rollback checks. Keep older sites available for export only. Never use a Pages run to publish an authenticated studio[^release-checklist][^pages-yml].
 - **Website and browser app hosting:** `.github/workflows/pages.yml` builds and publishes the site and browser app on pushes to `main` (and via manual `workflow_dispatch` after new instrument packs) without caches using only GitHub-owned actions; enforce HTTPS and isolate origin storage from untrusted projects[^pages-yml][^release-checklist].
 
 [^nothing-private]: Repository Privacy Scanner
@@ -89,6 +99,9 @@ Roadie is public and open source under the MIT License; every commit, dependency
 [^dep-review-yml]: Dependency Review Workflow
 [^licences-script]: Third-Party Licence Inventory Script
 [^release-checklist]: Roadie Release Checklist
+[^tests-doc]: Roadie Developer Tests Guide
+[^make-a-release]: Make a Release
+[^site-build]: Static Website Build and Validator
 [^release-yml]: Release GitHub Actions Workflow
 [^verify-instruments]: Instrument Distribution Checks
 [^contributing]: Roadie Contributing Guide

@@ -1,26 +1,37 @@
 # Tests
 
-| What | Command |
-|---|---|
-| Everything in Rust | `cargo test --workspace` |
-| Practice files, note estimates, tempo changes and judgement | `cargo test -p rh-practice -p rh-practice-audio` |
-| One crate | `cargo test -p rh-session` |
-| Formatting | `cargo fmt --all --check` |
-| Clippy lints | `cargo clippy --workspace --all-targets -- -D warnings` |
-| Browser unit, UI, mobile and profiler parity tests | `cd apps/web && npm test` |
-| Browser WASM build and TypeScript check | `cd apps/web && npm run build` |
-| Browser layout and interaction, and the website, in headless Chrome/Edge | `cd apps/web && npm run test:look` |
-| A live session with eight people in real browsers | `cd apps/web && npm run test:guests` |
-| Website build, relative links, anchors and image checks | `node site/build.mjs --play apps/web/dist` |
-| Privacy check on tracked files | `node .github/scripts/nothing-private.mjs` |
-| Third-party licence inventory | `node scripts/licences.mjs --check` |
-| OKF knowledge bundle conformance | `node scripts/okf.mjs check --strict` |
+| What | Command | If it fails |
+|---|---|---|
+| Everything in Rust | `cargo test --workspace` | The message says what was expected. Repeat one test with a part of its name, such as `cargo test -p rh-session undo`. |
+| One crate | `cargo test -p rh-session` | |
+| Factory sounds and their lock file | `cargo test -p rh-dsp -p rh-ai` | After a change to a sound, write the [lock file](add-a-sound.md#derivation-lockfile-roadie-derivationv1) anew: `cargo test -p rh-ai write_preset_lock -- --ignored`. |
+| Practice files, note estimates, tempo changes and judgement | `cargo test -p rh-practice -p rh-practice-audio` | |
+| Formatting | `cargo fmt --all --check` | `cargo fmt --all` puts it right. |
+| Clippy lints | `cargo clippy --workspace --all-targets -- -D warnings` | Change the line it names. Most messages show a better form. |
+| Browser unit, UI, mobile and profiler parity tests | `cd apps/web && npm test` | When it says that `roadie.wasm` is missing or older than the crates, run `npm run wasm` there. |
+| Browser WASM build and TypeScript check | `cd apps/web && npm run build` | When the core does not build, look under [If it does not build](build-from-source.md#if-it-does-not-build). After a change in `rh-model`, write the [TypeScript bindings](how-it-fits-together.md#four-rules) anew. |
+| Browser layout and interaction, and the website, in headless Chrome or Edge | `cd apps/web && npm run test:look` | Repeat it alone, with a word of its name: `npm run test:look -- swipes`. On a busy computer, tests that measure time can fail by themselves. |
+| A live session with eight people in real browsers | `cd apps/web && npm run test:guests` | Build the browser app and fetch the browsers first, as [below](#eight-people-in-real-browsers). |
+| Website: links, headings, pictures, and the names and numbers that the code knows | `node site/build.mjs --play apps/web/dist` | Each line names the page and what is wrong there. While you write, `--lenient` goes on without the browser app. |
+| Privacy check on tracked files | `node .github/scripts/nothing-private.mjs` | It names the file and the line, and never says what it found. Take it out before you commit. |
+| Third-party licence inventory | `node scripts/licences.mjs --check` | Run `npm ci` in `apps/web` once. When the text of a licence is missing, add it or leave the package out. |
+| OKF knowledge bundle conformance | `node scripts/okf.mjs check --strict` | It names the file, the line and the rule. |
 
-GitHub Actions runs every check except `test:look` on each pull request and push, compiling and testing the Rust workspace across Windows, macOS and Linux, and `test:guests` on Linux.
+GitHub Actions runs every check except `test:look` on each pull request and push, compiling and testing the Rust workspace across Windows, macOS and Linux, and `test:guests` on Linux. It also stops when a `.sh` or `.command` file is not marked as runnable, which Windows does not do by itself: `git update-index --chmod=+x <file>`.
 
 For the desktop Learn view, run `cargo test -p roadie --lib learn`. To check the layout without an audio device, run `cargo run -p roadie -- --shot lesson.png --view learn --state vertical --size 1140x660 --scale 1`. Repeat at `1536x864` and with `--state horizontal`, `scale`, `mode`, `short`, `long` or `sounds` for the other views. The mode example shows Dorian with degrees. The short and long examples use Slow Burn Organ. To capture those two WAVs, set `ROADIE_LEARN_AUDIO` to an existing empty folder and run `cargo test -p roadie --lib render_learn_examples -- --ignored --nocapture`.
 
-Browser tests load the most recently compiled WebAssembly core. If a test reports that the WASM bundle is older than the Rust crates, run `npm run wasm` inside `apps/web`.
+Browser tests load the most recently compiled WebAssembly core, so run `npm run wasm` in `apps/web` after a change in `crates/`.
+
+## The privacy check
+
+Everything in a public repository stays public for good, even if a later commit removes it. So run this before you commit:
+
+```
+node .github/scripts/nothing-private.mjs
+```
+
+It looks for the names that your computer and git know you by, for addresses, keys and home folders, and for details inside pictures. Give it more in `OWN_NAMES`, separated by a semicolon, such as your full name or the name of your Wi-Fi. With `--commits` it also looks through everything in earlier commits, and who they say made them. [Help with Roadie](../../CONTRIBUTING.md#keep-private-things-private) says how to keep your own address out of a commit.
 
 ## Browser, mobile viewports and real-browser layout
 
@@ -38,7 +49,7 @@ Browser tests load the most recently compiled WebAssembly core. If a test report
   - Start: `opening`, `start`, `questions` and `parts` (parts of the app that are fetched later).
   - Views: `app`, `gear` (pedalboard, mixer and tuner in every window), `guitar` (the sheet of the MIDI controller), `score` (scores in the song sheet), `play-song`, `ask` (Roadie) and `showroom`.
   - Live sessions: `jam` (the door, the people, a guest on a phone) and `controller`.
-  - Website: `design-pages` builds and measures `gear/`, `design/` and the gear part of the front page from `320 × 640` to `1280 × 800`. `website` builds the website into a folder of its own and visits it on a phone, a tablet and a computer, with a finger, with the Tab key and without scripts. It needs `npm ci` in `site/` once.
+  - Website: `design-pages` builds and measures `gear/`, `design/` and the gear part of the front page from `320 × 640` to `1280 × 800`. `website` builds the website into a folder of its own and visits it on a phone, a tablet and a computer, with a finger, with the Tab key and without scripts. It opens every address that has moved, and looks for what `site/download.json` says about the download. It needs `npm ci` in `site/` once.
 
 Run `npm run test:look` whenever you touch `Play`, the pedalboard, **Which song?**, layout CSS, `apps/web/src/design` or the live-session guest UI. After a change in `site/`, `npm run test:look -- website` is enough. Close heavy background workloads first so frame-timing assertions stay reliable.
 
@@ -78,7 +89,7 @@ cargo run --release -p roadie -- --smoke 3
 cargo run --release -p roadie -- --smoke 1 --shot mix.png view=mix size=1180x720 template=busy show=play,notes
 ```
 
-This renders off-screen without an audio device and writes a PNG. All scene keys (`view`, `state`, `beside`, `size`, `scale`, `template`, `tracks`, `region`, `open`, `show`, `window`, `hold`) are documented at the top of [`apps/native/src/checks.rs`](../../apps/native/src/checks.rs) — including `view=board`, `songs`, `song-pinned`, `session`, `session-live` and `knock`. Passing an unknown `state` prints the valid state names for that view.
+This renders off-screen without an audio device and writes a PNG. All scene keys (`view`, `state`, `beside`, `size`, `scale`, `template`, `tracks`, `region`, `open`, `show`, `window`, `hold`) are documented at the top of [`apps/native/src/checks.rs`](../../apps/native/src/checks.rs) — including `view=board`, `songs`, `song-pinned`, `session`, `session-live` and `knock`. Passing an unknown `state` prints the valid state names for that view. Add `window=visible` for what `open` puts on top of Arrange: it is missing from the picture of a hidden window.
 
 **CLI flag distinction (`--smoke 1` vs `--flag`):** [`apps/native/src/main.rs`](../../apps/native/src/main.rs) accepts two forms:
 

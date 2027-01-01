@@ -1,6 +1,6 @@
 # Live sessions: the protocol
 
-Participants join the song open on the host's computer. Only MIDI performance events and song edits travel over the wire, never rendered audio. The user guide explains [what a session is like to use](../guide/live-sessions.md).
+Participants join the song open on the host's computer. Only MIDI performance events and song edits travel over the wire, a few kilobytes per second, never rendered audio. The user guide explains [what a session is like to use](../guide/live-sessions.md).
 
 ![The host's computer holds the song and exchanges notes with two guests](../../site/pictures/session.svg)
 
@@ -103,7 +103,7 @@ Read this before changing anything in `rh-jam` or `host/jam`. Every incoming fra
 - Hard caps bound every session: at most 8 participants (host included), 256 KB per WebSocket frame, 60,000 notes, 2,000 regions, 10,000 automation points per note and 200,000 points across a song.
 - Static web assets are indexed in memory when the session starts; request paths never touch the filesystem dynamically.
 - **Same Wi-Fi** serves plain HTTP on the local network (and warns the player): anyone on that Wi-Fi network could observe the link or ticket and knock, or spoof an unencrypted connection on the same LAN. Note that browsers disable Web MIDI on plain HTTP origins except `localhost`, while Companion Controller mode works in full over Same Wi-Fi.
-- **Anywhere** runs an HTTPS/WSS quick tunnel via `cloudflared` after explicit user consent (verifying Cloudflare's Authenticode signature on Windows when auto-downloaded, or using the system `cloudflared` on macOS and Linux) while binding the local server strictly to `127.0.0.1`. The invite link appears only once [`reach.rs`](../../apps/native/src/host/jam/reach.rs) confirms external DNS/TLS readiness.
+- **Anywhere** runs an HTTPS/WSS quick tunnel via `cloudflared` after explicit user consent (verifying Cloudflare's Authenticode signature on Windows when auto-downloaded, or using the system `cloudflared` on macOS and Linux) while binding the local server strictly to `127.0.0.1`. The invite link appears only once [`reach.rs`](../../apps/native/src/host/jam/reach.rs) confirms external DNS/TLS readiness, which takes about 20 seconds. TLS ends at Cloudflare, which therefore could read the messages and sees the IP addresses of the participants. Free quick tunnels come without an uptime guarantee (SLA): if one resets, Roadie opens another and asks the player to send the new link.
 - Every HTTP response sets a strict `Content-Security-Policy` allowing only same-origin assets and the session WebSocket.
 
 All of this has run on one computer only: in a simulator with delay, jitter and hostile guests, over real WebSockets, and with real browsers. In each of these a host and seven guests play, are cut off and come back; [Tests](tests.md#eight-people-in-real-browsers) says how the browsers are run. They are Chromium, Firefox and WebKit as Playwright builds them, which is not Safari on an iPhone.

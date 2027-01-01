@@ -1,57 +1,60 @@
 # Get Roadie
 
-Play in a browser, download the desktop app or build the latest code from source. This guide describes the current source. The published desktop app has a smaller sound library and fewer features.
+Play in your browser, or download the desktop app for Windows, macOS or Linux. Both are free, and neither needs an account.
 
 ## In the browser
 
-1. Open [the browser player](https://getroadie.studio/) in **Chrome** or **Edge** (or any modern mobile browser to play by touch or use controller mode).
-2. **Tap to start**, or press Enter. Browsers keep audio muted until then.
-3. Choose **Allow** when the browser asks to use MIDI devices, so it can receive notes from your MIDI keyboard or MIDI guitar.
+1. Open [the browser player](https://getroadie.studio/) in **Chrome** or **Edge**. Without a MIDI controller, any other browser will do as well.
+2. **Tap to start**, or press `Enter`. Browsers keep quiet until then.
+3. Choose **Allow** when the browser asks whether Roadie may use MIDI devices. Then Roadie hears your MIDI keyboard or MIDI guitar.
 
-The browser app adapts to laptops, tablets and phones. Once the browser has cached the app, you can play offline while it keeps that data. Recorded instruments download on first use. If a recording is unavailable, Roadie plays a modelled sound. Live sessions and online services need a connection. If Roadie or a part of it could not be loaded, check your connection and tap **Try again**. Your songs are safe.
+Recorded instruments are loaded the first time you use them. If a recording is not there, Roadie plays a modelled sound. Once the browser has loaded Roadie you can play offline too, for as long as it keeps that data. Live sessions and online services need a connection.
 
-When you switch songs, the current browser build waits for unsaved changes, including a song you just made in **Create**. If a save fails, keep the tab open and [export a file copy](arrange-and-mix.md#save-and-share) before trying again. If you start recording or edit the song while it saves, finish your take or edit and choose the other song again.
-
-Close older tabs before you edit. In the current source, if another tab has changed or deleted your song, Roadie saves your next edit as a separate copy in **Your songs**. Older tabs can still overwrite changes.
-
-If a song will not open, keep its site data. Use a version of Roadie that can read the song before editing it. Older players can save over an unreadable song when you change sounds. If you have a backup, keep the original and open a copy.
-
-Songs and saved `.rhprofile.json` profiles live in this browser on this device. Clearing site data deletes them, so [export a file copy](arrange-and-mix.md#save-and-share) of anything you want to keep. If your browser keeps nothing for Roadie, as in some private windows, Roadie says so. You can play, but save your song as a file before you close the page.
-
-### Songs from an earlier address
-
-Songs stay in the browser profile and at the address where you saved them. If you used an earlier address, reopen it from your bookmarks or history in the same profile. Export each song and sound as a file, then import a copy in the studio at [getroadie.studio](https://getroadie.studio/) and check that it plays. Keep the originals. If the studio times out, leave its site data intact. You can [get the desktop app](#the-app) for new work.
+Your songs and sounds stay in this browser on this device. Clearing the data of the website deletes them, so [save a copy as a file](arrange-and-mix.md#save-and-share) of anything you want to keep. If a song is missing or does not open, [Troubleshooting](troubleshooting.md#a-song-is-missing) helps.
 
 ### On a phone
 
-In the browser app on a phone, every part of Roadie is one pedal: **Create**, **Sounds**, **Play**, **Sliders**, **Pedalboard**, **Arrange**, **Mix** and **Tuner**. Swipe left or right for the next one, or tap its name. On the neck and on a row that goes on beyond the edge, your finger plays or moves the row instead. **Capture**, Play and Record stay below the pedals. The line at the top has the name of your song, the tempo, Undo and **Menu**. In **Menu** are **Songs and files**, **Roadie**, **Guitar and MIDI**, **Session**, the **Stage controller** with its large footswitches, **Showroom**, **Help**, how recording starts and the volume. The phone's own way back closes what is open, one thing at a time, before it leaves Roadie.
+On a phone, every part of Roadie is one pedal: **Create**, **Sounds**, **Play**, **Sliders**, **Pedalboard**, **Arrange**, **Mix** and **Tuner**. Swipe left or right for the next one, or tap its name. On the neck and on a row that goes on beyond the edge, your finger plays or moves the row instead. **Capture**, Play and Record stay below the pedals. The phone's own way back closes what is open, one thing at a time, before it leaves Roadie.
 
-A phone can also be the [controller of the desktop app](record-and-loop.md#companion-controller-mode): switch on **Controller** in the **Session** panel there. Browsers on an iPhone or iPad have no MIDI, so there you play on the screen.
+The line at the top has the name of your song, the tempo, Undo and **Menu**. In **Menu** are **Songs and files**, **Roadie**, **Guitar and MIDI**, **Session**, the **Stage controller** with its large footswitches, **Showroom**, **Help**, how recording starts and the volume.
 
-## The app
+A phone can also be the [controller of the desktop app](record-and-loop.md#companion-controller-mode): switch on **Controller** in the **Session** panel there.
 
-To install the desktop app, download the archive for your operating system from the [latest release](https://github.com/matischneider082/Roadie/releases/latest).
+### Which devices
 
-| System | File |
+| Device | Browser | A MIDI controller | Tried by a person |
+|---|---|---|---|
+| Windows computer | Chrome or Edge | Works | On Windows 11 |
+| Mac or Linux computer | Chrome or Edge | Should work | No |
+| Any computer | Firefox or Safari | Do not count on it. Play on the screen or by typing | No |
+| Android phone or tablet | Chrome or Edge | Should work | No |
+| iPhone or iPad | Any | Does not work, because browsers there have no MIDI. Play on the screen | No |
+
+Everything else in the browser app is meant to work on all of them. Programs test it in Chrome or Edge, in the sizes of a computer, a tablet and a phone, and test live sessions in the engines of Firefox and Safari as well. Keep your browser up to date: nobody has tried how old it may be.
+
+## The desktop app
+
+| System | Download |
 |---|---|
-| Windows 11 | the `.zip` with `windows` in its name. It should also run on Windows 10, though nobody has tested it there yet |
-| macOS 13 or newer | the `.zip` with `macos` in its name, for Apple silicon and Intel Macs |
-| Linux, around Ubuntu 24.04 or newer | the `.tar.gz` with `linux` in its name |
+| Windows 11 | [Roadie for Windows](https://github.com/matischneider082/Roadie/releases/download/v0.1.0/Roadie-0.1.0-windows-x64.zip), 213 MB |
+| macOS 13 or newer, Apple silicon or Intel | [Roadie for macOS](https://github.com/matischneider082/Roadie/releases/download/v0.1.0/Roadie-0.1.0-macos-universal.zip), 222 MB |
+| Linux, around Ubuntu 24.04 or newer | [Roadie for Linux](https://github.com/matischneider082/Roadie/releases/download/v0.1.0/Roadie-0.1.0-linux-x64.tar.gz), 211 MB |
 
-Unpack it and open Roadie. There is no installer. Version 0.1.0 bundles the original 18 recorded instrument packs in a download of about 210–225 MB, depending on your system. To remove the desktop app, delete its folder; your songs stay in your Documents folder.
+[All files](https://github.com/matischneider082/Roadie/releases/latest) are on the release page, with their checksums. These are version 0.1.0, with the recordings of 18 instruments in them. On Windows 10 it should run too, but nobody has tried that.
+
+Unpack the file and open Roadie in the folder that comes out of it. There is no installer. To remove Roadie, delete that folder; your songs stay in your Documents folder.
+
+Your computer warns you the first time, because Roadie is not signed: the certificates for it cost money every year, and Roadie is free. Make sure that your file comes from the links above, then take the steps for your system.
 
 > [!NOTE]
-> The macOS and Linux desktop builds are produced automatically in CI. No person has tested them yet. If you do, [tell us how it went](https://github.com/matischneider082/Roadie/issues): whether it opens, makes sound, and detects your MIDI controller.
-
-> [!IMPORTANT]
-> The desktop app is not code-signed. Annual signing certificates for Windows and macOS cost money, and Roadie is free. Your operating system will warn you on first launch. Verify that you downloaded the archive from the official release page above, then follow the steps below.
+> A machine built the downloads for macOS and Linux. No person has tried them yet. If you do, [tell us](https://github.com/matischneider082/Roadie/issues) whether Roadie opens, makes sound and finds your MIDI controller. GitHub asks for an account.
 
 ### Open it on Windows
 
-1. Double-click `roadie.exe`. Keep it inside its unpacked folder alongside its companion files. Windows SmartScreen shows "Windows protected your PC".
+1. Double-click `roadie.exe`. Leave it in its folder, together with the files around it. Windows says “Windows protected your PC”.
 2. Choose **More info**, then **Run anyway**.
 
-If Windows Smart App Control is enabled, Windows blocks unsigned binaries without offering **Run anyway**. Leave Smart App Control on and use the browser app instead.
+If Smart App Control is on, Windows does not offer **Run anyway**. Leave it on and use the browser app instead.
 
 ### Open it on macOS
 
@@ -59,21 +62,26 @@ If Windows Smart App Control is enabled, Windows blocks unsigned binaries withou
 2. Open **System Settings**, then **Privacy & Security**, and scroll down to Security.
 3. Next to the notice about Roadie, choose **Open Anyway** and confirm.
 
-You only need to do this once per downloaded release.
+You need to do this once for each version.
 
 ### Open it on Linux
 
-Run `./roadie` inside the unpacked folder. To add Roadie to your desktop application launcher, run `./add-to-menu.sh` once.
+Run `./roadie` in the folder. To add Roadie to the menu of your desktop, run `./add-to-menu.sh` once.
 
-It uses standard desktop libraries: ALSA, OpenSSL 3 and OpenGL. If it fails to launch under X11, install `libxkbcommon-x11-0`.
+Roadie needs ALSA, OpenSSL 3 and OpenGL, which a desktop usually has. If it does not start under X11, install `libxkbcommon-x11-0`.
 
 ## Updates
 
-Update the desktop app by hand. Export a copy of anything you want to keep, then download and check the new archive. Unpack it in a separate folder. Open a copy of a song and check playback and saving before removing the previous app.
+In the browser you get the latest version whenever you open Roadie with a connection. The desktop app you update by hand:
+
+1. Save a copy of every song and sound you want to keep.
+2. Download the file of the next version and unpack it into a folder of its own.
+3. Open a copy of a song there, and check that it plays and that you can save it.
+4. Delete the folder of the version before.
 
 ## Check that the file is the right one
 
-If you obtained the archive anywhere other than the release page, check it against the release's `SHA256SUMS` file. Compute the SHA-256 checksum of your download and check that it matches.
+If your file comes from anywhere else than the release page, compare its checksum with the one in `SHA256SUMS` on [that page](https://github.com/matischneider082/Roadie/releases/latest). A checksum is a long number that changes when anything in the file does.
 
 On Windows, in PowerShell:
 
@@ -93,9 +101,9 @@ On Linux:
 sha256sum the-file-you-downloaded.tar.gz
 ```
 
-If the checksums differ, delete the file. Uppercase and lowercase hex letters are equivalent.
+If they differ, delete the file. Capital and small letters count as the same.
 
-With the GitHub CLI, you can also verify that the archive was built directly from the public repository by GitHub Actions. Replace `OWNER` with the account shown before `/Roadie` on the release page.
+With GitHub's command-line tool you can also check that the file was built on GitHub from the public source. Replace `OWNER` with the account shown before `/Roadie` on the release page.
 
 ```
 gh attestation verify the-file-you-downloaded.zip --repo OWNER/Roadie
@@ -103,8 +111,8 @@ gh attestation verify the-file-you-downloaded.zip --repo OWNER/Roadie
 
 ## Build it yourself
 
-Full build instructions for every platform are in [Build from source](../develop/build-from-source.md).
+[Build from source](../develop/build-from-source.md) has the steps for every system.
 
 ## Next
 
-[Connect a controller or guitar](connect-a-guitar.md), or tap the on-screen neck or piano keys and [start playing](play-and-change-sounds.md).
+[Connect a controller or guitar](connect-a-guitar.md), or tap the neck or the keys on the screen and [start playing](play-and-change-sounds.md).

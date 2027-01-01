@@ -195,7 +195,7 @@ export function GearPage() {
         >
           <p className="next">
             <a className="button first" href="play/">Play in the browser</a>
-            <a className="button" href="guide/song-tones/">How the pedalboard works</a>
+            <a className="button" href="guide/pedalboard/">How the pedalboard works</a>
             <a href="#top">Back to the top</a>
           </p>
         </Chapter>
