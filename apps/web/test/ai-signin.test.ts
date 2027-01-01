@@ -8,6 +8,7 @@ import { applyJsonPatch, CARD_EVENT_NAME, cardFromPatch, parseAgUiStream, type A
 import { localBrain } from '../src/core/ai/brain';
 import {
   BRIDGE_PROTOCOL,
+  BridgeAway,
   buildChatAppPrompt,
   clearConfirmedBridgeUrl,
   confirmBridgeUrl,
@@ -261,6 +262,30 @@ describe('sign-in bridge trust boundary and consent defaults', () => {
     await remote.pollPairFinish('pair-1', 'verifier-placeholder-value-12345678901234567890');
     expect(shelf.getItem('roadie-signin-bridge-url')).toBeNull();
     expect(shelf.getItem('roadie-signin-bridge-token-origin')).toBe('https://remote.example.org');
+  });
+
+  it('says in its own words that nobody answers, whatever the browser calls that', async () => {
+    const fetchImpl: typeof fetch = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    const local = new SignInBridge({ fetchImpl, shelf: memoryShelf() });
+    await expect(local.hello()).rejects.toThrow(BridgeAway);
+    await expect(local.testKey('claude')).rejects.toThrow('The Roadie desktop app does not answer. Is it still open?');
+    const remote = new SignInBridge({ baseUrl: 'https://remote.example.org', fetchImpl, shelf: memoryShelf() });
+    await expect(remote.startPair()).rejects.toThrow('https://remote.example.org does not answer.');
+  });
+
+  it('does not say so when the player stopped it', async () => {
+    const stop = new AbortController();
+    const fetchImpl: typeof fetch = async (_, init) => {
+      stop.abort();
+      init?.signal?.throwIfAborted();
+      throw new TypeError('Failed to fetch');
+    };
+    const bridge = new SignInBridge({ fetchImpl, shelf: memoryShelf() });
+    const ask = { wish: 'A warm piano', current: {} as never, turns: [], ideas: 1 };
+    const asked = bridge.designAgUi('claude', 'any', ask, () => {}, stop.signal);
+    await expect(asked).rejects.toHaveProperty('name', 'AbortError');
   });
 
   it('distinguishes local vs remote bridges in SignInPage UI policy and gates remote key upload', () => {

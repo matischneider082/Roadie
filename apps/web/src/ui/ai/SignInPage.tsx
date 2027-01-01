@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BridgeAway,
   clearConfirmedBridgeUrl,
   confirmBridgeUrl,
   DEFAULT_BRIDGE_URL,
@@ -120,9 +121,11 @@ export function SignInPage() {
     if (!bridge) return;
     const seq = ++refreshSeqRef.current;
     const wasPaired = bridge.paired;
+    let isUp = false;
     try {
       await bridge.hello();
       if (refreshSeqRef.current !== seq) return;
+      isUp = true;
       setBridgeUp('online');
       setPaired(bridge.paired);
       if (bridge.paired) {
@@ -138,12 +141,11 @@ export function SignInPage() {
       }
     } catch (err) {
       if (refreshSeqRef.current !== seq) return;
-      if (wasPaired || bridge.paired) {
-        setPaired(false);
-        setError(err instanceof Error ? err.message : 'Bridge check failed.');
-      } else {
-        setBridgeUp('offline');
-      }
+      setPaired(false);
+      // What to do about it stands under "Not running".
+      const isAway = err instanceof BridgeAway;
+      if (!isUp || isAway) setBridgeUp('offline');
+      if (wasPaired && !isAway) setError(err instanceof Error ? err.message : 'Bridge check failed.');
     }
   }, []);
 

@@ -591,6 +591,23 @@ describe.skipIf(!browserPath)('Roadie beside the views', () => {
       expect(await page.text('.ask-page')).not.toContain('vault');
     }, 60_000);
 
+    it('says that the desktop app is not running, also in a browser that was paired with it before', async () => {
+      await open('desktop', { query: '?ai=new' });
+      await page.evaluate(`{
+        const nobody = 'http://127.0.0.1:9';
+        localStorage.setItem('roadie-signin-bridge-url', nobody);
+        localStorage.setItem('roadie-signin-bridge-token-origin', nobody);
+        localStorage.setItem('roadie-signin-bridge-token', 'from-yesterday');
+      }`);
+      await go('signin');
+      await page.until(`document.querySelector('.signin-badge').textContent !== 'Checking' || document.querySelector('.ask-trouble')`);
+      expect(await page.text('.signin-badge')).toBe('Not running');
+      const words = (await page.text('.ask-page'))!;
+      expect(words).toContain('Turn on Allow browser sign-in bridge in Roadie Desktop');
+      expect(words).toContain('Check again');
+      expect(words).not.toMatch(/fetch/i);
+    }, 60_000);
+
     it.each(['desktop', 'phone'] as const)('says where it can be seen that a pasted reply is no sound, on %s', async (size) => {
       await at('signin', { size });
       await page.evaluate(`document.querySelector('.signin-paste').focus()`);
