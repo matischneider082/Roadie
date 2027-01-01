@@ -51,6 +51,7 @@ import { Playhead } from './playhead';
 import { Opening } from './opening';
 import { packMidi } from './protocol';
 import { CoreCrash, PREVIEW_TOUCH, SessionCore, type RoadieEvent } from './session';
+import { neighbours } from './shelves';
 import type { Study } from './harmony';
 import type { Brief, StyleInfo, Understood } from './compose';
 import { emptyStatus, readStatus, STATUS_LEN } from './status';
@@ -728,14 +729,13 @@ export class Studio {
     this.#changed();
   }
 
-  /** Recordings the song needs, then those of the sounds before and after the current one. */
+  /** Recordings the song needs, then those of the sounds that the arrows beside the current one lead to. */
   #askForInstruments(): void {
     const needed = this.#try((session) => session.instrumentsNeeded()) ?? [];
     const { project, armed, mySounds } = this.view;
-    const sounds = [...this.catalog.patches, ...mySounds];
-    const at = sounds.findIndex(({ id }) => id === project.tracks.find((track) => track.id === armed)?.patch.id);
-    const near = at < 0 ? [] : [sounds[(at + 1) % sounds.length]!, sounds.at(at - 1)!];
-    for (const { voice } of near.flatMap((sound) => sound.layers)) {
+    const sound = project.tracks.find((track) => track.id === armed)?.patch;
+    const near = sound ? neighbours(sound, mySounds, this.catalog.patches) : [];
+    for (const { voice } of near.flatMap(({ layers }) => layers)) {
       if (voice.type === 'sampled') needed.push(voice.instrument);
     }
     this.#audio.instruments.need([...new Set(needed)]);

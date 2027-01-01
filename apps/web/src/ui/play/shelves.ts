@@ -1,5 +1,6 @@
 /** Which sounds lie on which shelf of the Play view. Draws nothing. */
 import type { Catalog, Category, GrooveInfo, Patch } from '../../core/model';
+import { soundBeside } from '../../core/shelves';
 import type { InstrumentState } from '../../core/studio';
 import type { StationRole } from '../../core/types/StationRole';
 import { createStore } from '../store';
@@ -7,8 +8,7 @@ import { createStore } from '../store';
 /** The factory's kinds of sound, the player's own, and GTA VI's stations. */
 export type Shelf = Category | 'mine' | 'along';
 
-/** The kinds in the order of their shelves. */
-export const KINDS: readonly Category[] = ['keys', 'organ', 'guitar', 'bass', 'pads', 'leads', 'drums'];
+export { KINDS } from '../../core/shelves';
 
 export const SHELF_NAMES: Readonly<Record<Shelf, string>> = {
   mine: 'My sounds',
@@ -53,18 +53,12 @@ export interface Shown {
 /** What the arrows beside the name go round while My sounds or a station is open. Null for the kinds, whose order is known. */
 export const shownSounds = createStore<Shown | null>(null);
 
-/**
- * Where the arrows beside the name lead: along the list that is open, and from the end of a kind to the next kind. What
- * the player kept and a station are gone round, and so are the drums, whose patterns would end up on a piano.
- */
+/** Where the arrows beside the name lead: along the shelves, or round what the player kept or a station while that is open. */
 export function soundAfter(sound: Pick<Patch, 'id' | 'category'>, step: 1 | -1, open: Shown | null, { catalog }: Stock): string {
-  const kinds = sound.category === 'drums' ? ['drums'] : KINDS.filter((kind) => kind !== 'drums');
-  const ofKind = (kind: string) => catalog.patches.filter(({ category }) => category === kind).map(({ id }) => id);
   const isRound = (open?.shelf === 'mine' || open?.shelf === 'along') && open.sounds.includes(sound.id);
-  const row = isRound ? open.sounds : kinds.flatMap(ofKind);
-  const at = row.indexOf(sound.id);
-  if (at < 0) return ofKind(sound.category).at(step > 0 ? 0 : -1) ?? row[0]!;
-  return row[(at + step + row.length) % row.length]!;
+  if (!isRound) return soundBeside(sound, step, catalog.patches).id;
+  const row = open.sounds;
+  return row[(row.indexOf(sound.id) + step + row.length) % row.length]!;
 }
 
 export interface StationRow {

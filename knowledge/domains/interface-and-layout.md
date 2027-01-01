@@ -3,7 +3,7 @@ type: Contract
 title: "Interface Rules and Workspace Layout"
 description: "Shared vocabulary, responsive desktop/mobile layout, the second line, the focused song player, the tuner, pedalboard mapping and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T16:07:14Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T18:41:28Z" }
 sources:
   - { id: "practice-guide", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/guide/play-a-song.md", title: "Play a song guide" }
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
@@ -83,7 +83,9 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 
 On a phone two things keep a finger from bringing the next pedal: the places in `NOT_FOR_SWIPES`, and a row that goes on beyond its edge. Such a row has `touch-action: var(--fingers-x)` in its style, as the strips of `Mix` do, and then moves with the finger[^phone-shell].
 
-Two fingers, a touchpad, or Ctrl with the wheel make the page larger, except where fingers play, slide or move something. `App.css` says what `--fingers`, `--fingers-x`, `--fingers-y` and `--fingers-play` allow, and means something else by them while the page is larger (`data-larger`, set by `larger.ts`), so that two fingers lead back from everywhere. Never write `touch-action: none` or a bare `pan-x`: a test refuses it. Code that takes the wheel or a sideways finger for itself asks `isLarger()` first (`test/look/larger.look.ts`)[^interface-doc].
+Two fingers, a touchpad, or Ctrl with the wheel make the page larger, except where fingers play, slide or move something. `App.css` says what `--fingers`, `--fingers-x`, `--fingers-y`, `--fingers-slide` (sliders that lie across) and `--fingers-play` allow, and means something else by them while the page is larger (`data-larger`, set by `larger.ts`), so that two fingers lead back from everywhere. Never write `touch-action: none` or a bare `pan-x`: a test refuses it. Code that takes the wheel or a sideways finger for itself asks `isLarger()` first (`test/look/larger.look.ts`)[^interface-doc].
+
+Whatever follows a finger has to let go on `pointercancel` as well as on `lostpointercapture`. When the browser takes two fingers to enlarge the page, `pointercancel` is the last thing it says of one that rests, and without it a note would go on sounding or a slider stay held.
 
 ## The second line
 
@@ -99,7 +101,8 @@ Two fingers, a touchpad, or Ctrl with the wheel make the page larger, except whe
 - What is said about the player's own instrument comes from `guitarStatus` and `missing` in `guitarStatus.ts` only, in every view and for guests[^guitar-status].
 - A lesson is drawn on the instrument itself (`Practice.tsx`), on the neck or on the keys (`lessonOn`). Its texts come from `rh_guitar::harmony`, so both apps say the same: `why` is at most 19 characters, which is the room in the smallest desktop window, `about` a sentence, `hand` what one hand plays on the keys[^harmony].
 - Every list of sounds is one stop of the Tab key, and the arrows move in it (`useListKeys.ts`).
-- A guest may look at the sound and the pedalboard of somebody else (`useIsFixed`). Everything that would be refused is switched off there, in one `fieldset`. Knobs are no native controls and need their own `disabled`.
+- A guest may look at the sound and the pedalboard of somebody else (`useIsFixed`). Everything that would be refused is switched off there, each button and knob by itself (`BoardIsFixed` on the pedalboard), so that what only tells something, such as `Info`, still opens.
+- The order of the shelves is in `core/shelves.ts`, because the page has the recordings of the two sounds beside the current one fetched before the arrows are pressed.
 - The desktop app marks a changed sound beside its name with `Changed`. Both apps compare what can be heard (`same_voice` in `rh-session` and the knobs, `isChanged` in `shelves.ts`), and not what was touched.
 
 ## The foot of Arrange (browser)
