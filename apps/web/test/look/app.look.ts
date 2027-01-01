@@ -157,9 +157,9 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.tap('.song-button');
     await page.tap('.song-play-entry');
     await page.until('document.querySelector("#stage-title")');
-    await page.press('Current song');
-    await page.until('document.querySelector(".stage-setup")');
-    await page.evaluate('document.querySelector(".stage-settings [type=submit]")?.scrollIntoView({ block: "center" })');
+    // The row of the open song, which carries its name.
+    await page.evaluate(`[...document.querySelectorAll('.stage-sources .row')].find((row) => /Current song/.test(row.innerText)).click()`);
+    await page.until('document.querySelector("#stage-song")');
     await page.press('Start playing');
     await page.until('document.querySelector(".stage-highway canvas")');
     // As when it was chosen a moment before this began.
@@ -168,7 +168,8 @@ describe.skipIf(!browserPath)('in a real browser', () => {
     await page.press('Pause');
     await page.press('Finish this run');
     await page.until('document.querySelector(".stage-results-score")');
-    await page.press('Next song');
+    await page.press('Songs');
+    await page.until('document.querySelector("#stage-title")');
     await page.press('Back to Song menu');
     await page.until('document.querySelector(".notice")');
     expect(await page.text('.notice')).toBe('Finish practising first, then open the other song again.');
