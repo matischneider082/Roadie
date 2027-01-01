@@ -238,3 +238,47 @@ button {
     animation-iteration-count: 1 !important;
   }
 }
+/*
+ * Some people read with a few colours of their system instead of ours (high contrast). The browser paints words, grounds
+ * and borders with those by itself. This is what it cannot know: which lines and grounds say something, and that one that
+ * is transparent is not meant to be seen. Drawings keep our colours, and with them our ground.
+ */
+@media (forced-colors: active) {
+  .lamp,
+  .fader,
+  .knob,
+  .footswitch,
+  .board-empty-place {
+    --ivory: CanvasText;
+    --quiet: CanvasText;
+    --engraved: GrayText;
+    --lamp: CanvasText;
+    --ground: Canvas;
+  }
+  .lamp[data-lit],
+  .fader-handle,
+  .playhead,
+  canvas {
+    forced-color-adjust: none;
+  }
+  .lamp[data-lit]::before,
+  .chooser button:not([aria-checked='true'], [aria-pressed='true'])::after {
+    content: none;
+  }
+  canvas:not(.lanes-glass) {
+    background: var(--ground);
+  }
+  /* These lie over something, and their grounds are gradients, which the browser leaves out. */
+  .sheet,
+  .side-panel,
+  .record-overlay,
+  .start-screen,
+  .door,
+  .controller,
+  .stage-player,
+  .arrange-empty,
+  .sound-kinds,
+  .band-preview {
+    background-color: Canvas !important;
+  }
+}
