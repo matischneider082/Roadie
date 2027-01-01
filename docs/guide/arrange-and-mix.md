@@ -52,7 +52,7 @@ To delete a track, open the three dots beside its name and choose **Delete track
 
 Select a block and tap **Edit**, or press `Enter`.
 
-![The note editor in the lower half: a piano roll on the left, notes as coloured bars, and velocity stems below](../../site/pictures/editor.webp)
+![The note editor in the lower half: a piano roll on the left, notes as coloured bars, and below them a stem for each that shows how loud it is](../../site/pictures/editor.webp)
 
 - **Draw a note** by tapping an empty spot, and select one by tapping it. To take several, choose **Select** and draw a box around them.
 - **Move a note** by dragging it, in time or to another pitch. Drag its right end to make it longer or shorter. It follows the **Grid** you choose.

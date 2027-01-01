@@ -313,7 +313,7 @@ PICTURES['arrange-phone'] = {
 const APP_PICTURES = {
   session: { words: ['view=session-live', 'state=people', 'show=guitar'] },
   // The page is about the panel, so the picture begins at the pedalboard.
-  'real-guitar': { words: ['view=board', 'state=live-panel'], from: 276 },
+  'real-guitar': { words: ['view=board', 'state=live-panel'], from: 266 },
 };
 
 // ---------------------------------------------------------------- taking them
