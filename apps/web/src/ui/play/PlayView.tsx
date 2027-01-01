@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode, type WheelEvent } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useJam, useStudio, useView } from '../../core/react';
 import type { Track } from '../../core/model';
 import { Pedalboard } from '../board/Pedalboard';
@@ -49,10 +49,17 @@ function WidePlay({ track }: { track: Track | undefined }) {
 }
 
 /** The pedalboard goes sideways with the wheel. Where it can also move up or down, that comes first, and not both at once. */
-function goUpOrDownFirst(event: WheelEvent<HTMLElement>): void {
-  const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
-  const rest = event.deltaY < 0 ? scrollTop : scrollHeight - clientHeight - scrollTop;
-  if (event.deltaY && !event.ctrlKey && rest > 1) event.stopPropagation();
+function goUpOrDownFirst(area: HTMLElement | null) {
+  if (!area) return;
+  const wheel = (event: WheelEvent) => {
+    const { scrollTop, scrollHeight, clientHeight } = area;
+    const rest = event.deltaY < 0 ? scrollTop : scrollHeight - clientHeight - scrollTop;
+    if (event.deltaY && !event.ctrlKey && rest > 1) event.stopPropagation();
+  };
+  // Were it passive, as those of React are, the browser could move the area before this hears of it, and nothing would be left.
+  const options = { capture: true, passive: false };
+  area.addEventListener('wheel', wheel, options);
+  return () => area.removeEventListener('wheel', wheel, options);
 }
 
 /** `lesson` stands in the place of the sounds and the pedalboard while there is one. */
@@ -76,7 +83,7 @@ function Sound({ track, lesson }: { track: Track; lesson: ReactNode }) {
       data-folded={closed || undefined}
       data-shows={isLesson ? 'sounds' : shows}
       data-pinned={pinned ? '' : undefined}
-      onWheelCapture={goUpOrDownFirst}
+      ref={goUpOrDownFirst}
     >
       {pinned && <PinnedSong pinned={pinned} sound={track.patch} />}
       <SoundTitle track={track} />

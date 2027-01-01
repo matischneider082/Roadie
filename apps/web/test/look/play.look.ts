@@ -133,25 +133,32 @@ describe.skipIf(!browserPath)('Play', () => {
     return (await page.text('.sound-title h1'))!;
   };
 
-  /** Turns the wheel over the middle of the pedal. */
+  /** Turns the wheel over the middle of the pedal, or as near to it as the window goes. */
   const wheel = async (by: number, over = '.play') => {
-    const [x, y] = await page.evaluate<number[]>(`(({ left, right, top, bottom }) => [(left + right) / 2, (top + bottom) / 2])(document.querySelector('${over}').getBoundingClientRect())`);
+    const [x, y] = await page.evaluate<number[]>(`(({ left, right, top, bottom }) => [(left + right) / 2, Math.min((top + bottom) / 2, innerHeight - 8)])(document.querySelector('${over}').getBoundingClientRect())`);
     await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: by });
     // It moves for a moment.
     await new Promise((resolve) => setTimeout(resolve, 300));
   };
+  /** As far as it goes. At 400 per cent the page moves as well, once the pedal is at its end. */
+  const wheelTo = async (place: 'end' | 'top', over = '.play') => {
+    for (let i = 0; i < 2; i++) await wheel(place === 'end' ? 9000 : -9000, over);
+  };
   /** Turns the wheel, from the end or from the top, until something is whole in the window. */
   const bring = async (selector: string, from: 'end' | 'top' = 'top', over = '.play') => {
-    await wheel(from === 'end' ? 9000 : -9000, over);
+    await wheelTo(from, over);
     for (let i = 0; i < 12 && !(await isWhole(selector)); i++) await wheel(from === 'end' ? -50 : 50, over);
     expect([selector, await isWhole(selector)]).toEqual([selector, true]);
   };
 
-  /** Pushes the pedalboard up with a finger, or down, from a place on it where nothing is to be turned or pressed. */
+  /** Pushes the pedalboard up with a finger, or down, from a place on it where there is no knob to turn. */
   const pushBoard = async (by: number) => {
     const [x, y] = await page.evaluate<[number, number]>(`(() => {
       const { left, top, right } = document.querySelector('.board').getBoundingClientRect();
-      for (let y = top + 4; y < innerHeight; y += 4) for (let x = left + 20; x < right; x += 8) if (document.elementFromPoint(x, y)?.matches('.board-unit')) return [x, y];
+      // Clear of its edges, where the finger might meet what is above it.
+      for (let y = top + 4; y < innerHeight; y += 4) for (let x = left + 20; x < right; x += 8) {
+        if ([y - 3, y, y + 3].every((near) => document.elementFromPoint(x, near)?.closest('.board, .knob')?.matches('.board'))) return [x, y];
+      }
     })()`);
     await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
     await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
@@ -182,7 +189,7 @@ describe.skipIf(!browserPath)('Play', () => {
   /** An iPad held sideways, as much of it as its browser leaves, and the lowest window that is not taken for a phone. */
   const SHORT: [number, number, string][] = [[1080, 710, ''], [800, 600, ''], [1080, 710, ' beside Roadie'], [800, 600, ' beside Roadie']];
 
-  it.each([...EVERYWHERE, ...SHORT])('gives everything that can be pressed at %i × %i%s a place of its own', async (width, height, beside) => {
+  it.each([...EVERYWHERE, ...SHORT, [1280, 680, ''], [1366, 640, ''], [1536, 730, '']] as [number, number, string][])('gives everything that can be pressed at %i × %i%s a place of its own', async (width, height, beside) => {
     await play([width, height]);
     await besideRoadie(beside);
     const isPhone = width < 800 || height < 560;
@@ -266,43 +273,114 @@ describe.skipIf(!browserPath)('Play', () => {
     expect(small).toEqual([]);
   }, 60_000);
 
-  // The last three are what a browser leaves of the screen of a small laptop.
   const WITH_LITTLE_FOR_THE_BOARD = [
     ...SHORT, [1100, 560, ''], [1100, 560, ' beside Roadie'], [1024, 768, ' beside Roadie'],
-    [1180, 720, ''], [1366, 640, ''], [1536, 730, ''], [1536, 695, ' beside Roadie'],
+    [1180, 720, ''], [1280, 593, ''], [1366, 640, ''], [1536, 730, ''], [1536, 695, ' beside Roadie'],
   ] as [number, number, string][];
+  /** How much of the height of such a part lies beyond the edges of what it moves in, in pixels. The worst of them. */
+  const sticksOut = (part: string) => page.evaluate<number>(`Math.round(Math.max(...[...document.querySelectorAll('.board ${part}')].filter((one) => one.getClientRects().length).map((one) => {
+    let { top, bottom, height } = one.getBoundingClientRect();
+    // What is placed by itself is only cut by what it is placed in.
+    const around = (part) => (getComputedStyle(part).position === 'absolute' ? part.offsetParent : part.parentElement);
+    for (let area = around(one); !area.matches('.play'); area = around(area)) {
+      if (getComputedStyle(area).overflowY === 'visible') continue;
+      const edge = area.getBoundingClientRect();
+      [top, bottom] = [Math.max(top, edge.top), Math.min(bottom, edge.bottom)];
+    }
+    return height - Math.max(0, bottom - top);
+  })))`);
+  /** The names of the units. Those of the cabinet and the microphone stand between the footswitches. */
+  const NAMES = ':is(.board-unit, .board-amp-header) > .board-unit-kind';
   it.each(WITH_LITTLE_FOR_THE_BOARD)('has the pedalboard whole under a finger at %i × %i%s, also with a song', async (width, height, beside) => {
     await play([width, height]);
     await besideRoadie(beside);
     await put('board/pedals', 'playShows', 'board');
-    const sticksOut = (part: string) => page.evaluate<number>(`(() => {
-      const [board, sound] = ['.board', '.sound'].map((one) => document.querySelector(one).getBoundingClientRect());
-      const parts = [...document.querySelectorAll('.board ${part}')].map((one) => one.getBoundingClientRect());
-      return Math.round(Math.max(0, ...parts.flatMap(({ top, bottom }) => [Math.max(board.top, sound.top) - top, bottom - Math.min(board.bottom, sound.bottom)])));
-    })()`);
-    // Two of its 48 px are the price for a window of 730 px, as most small laptops have, that needs no bar.
-    expect(await sticksOut('.board-unit-kind')).toBeLessThanOrEqual(2);
-    await pushBoard(160);
-    expect(await sticksOut('.footswitch')).toBe(0);
+    const PARTS = [NAMES, '.footswitch', '.board-route .chooser'];
+    /** As it is, and once it was pushed up. */
+    const leastOut = async () => {
+      const [before, after] = [await Promise.all(PARTS.map(sticksOut)), await pushBoard(160).then(() => Promise.all(PARTS.map(sticksOut)))];
+      return before.map((out, i) => Math.min(out, after[i]!));
+    };
+    expect(await leastOut()).toEqual([0, 0, 0]);
     await page.evaluate(`import('/src/ui/play/songs.ts').then(({ playableSongs, playPart }) => playPart(studio, playableSongs(studio.catalog).find(({ parts, groove }) => parts.length === 3 && groove), 0))`);
     await pushBoard(-320);
-    expect(await sticksOut('.board-unit-kind')).toBe(0);
-    await pushBoard(160);
-    expect(await sticksOut('.footswitch')).toBe(0);
+    expect(await leastOut()).toEqual([0, 0, 0]);
+  }, 60_000);
+
+  // What a browser leaves of the screens of laptops, and the smallest window of the desktop app.
+  it.each<[number, number, boolean]>([[1366, 640, false], [1536, 695, true], [1536, 730, true], [1600, 690, true], [1180, 720, false]])('has every unit of the pedalboard in sight at once at %i × %i', async (width, height, alsoWithSong) => {
+    await play([width, height]);
+    await put('board/pedals', 'playShows', 'board');
+    const hidden = async () => [await sticksOut('button'), await sticksOut('[role=slider]'), await page.evaluate(`(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)(document.querySelector('.board-units'))`)];
+    expect(await hidden()).toEqual([0, 0, 0]);
+    if (!alsoWithSong) return;
+    await page.evaluate(`import('/src/ui/play/songs.ts').then(({ playableSongs, playPart }) => playPart(studio, playableSongs(studio.catalog).find(({ parts, groove }) => parts.length === 3 && groove), 0))`);
+    await page.rest();
+    expect(await hidden()).toEqual([0, 0, 0]);
+  }, 60_000);
+
+  it('leaves the room of a modification that an amp does not have to the names beside it, in a low window', async () => {
+    await play([1366, 640]);
+    await put('board/pedals', 'playShows', 'board');
+    await page.evaluate(`import('/src/ui/play/songs.ts').then(({ playableSongs, playPart }) => playPart(studio, playableSongs(studio.catalog).find(({ parts, groove }) => parts.length === 3 && groove), 0))`);
+    await page.rest();
+    const names = await page.evaluate(`[...document.querySelectorAll('.board-unit[data-unit=amp] .board-unit-kind b')].map((one) => [one.innerText, Math.round(one.offsetHeight / parseFloat(getComputedStyle(one).lineHeight))])`);
+    expect(names).toEqual([['Tape', 1], ['Matched cab', 1], ['Not used with this amp', 2]]);
+  }, 60_000);
+
+  it.each<[number, number]>([[1180, 640], [1180, 720], [1280, 593], [1280, 680], [1366, 640], [1366, 768], [1440, 789], [1440, 900], [1536, 695], [1536, 730], [1600, 690]])('has the words about the sound and the way of the signal apart over the pedalboard at %i × %i, also with a song', async (...size) => {
+    await play(size);
+    await page.until(`document.querySelector('.sound-title .sound-blurb b')`, 8000);
+    await put('board/pedals', 'playShows', 'board');
+    /** What of the words, of the way of the signal and of what stands around them lies over something else there, or beyond the edge. */
+    const met = () => page.evaluate<string[]>(`(() => {
+      const shown = (all) => [...document.querySelectorAll(all)].filter((one) => one.getClientRects().length && getComputedStyle(one).clipPath === 'none');
+      const lines = (all) => shown(all).flatMap((one) => {
+        const words = document.createRange();
+        words.selectNodeContents(one);
+        return [...words.getClientRects()].filter(({ width }) => width > 1).map((box) => [one.innerText, box]);
+      });
+      const boxes = (all) => shown(all).map((one) => [one.ariaLabel || one.innerText || one.className, one.getBoundingClientRect()]);
+      const groups = [
+        [...lines('.sound-line p > span'), ...boxes('.sound-line button')],
+        [...lines('.board-path, .board-route > span'), ...boxes('.board-route button')],
+        boxes('.patch-display h1, .patch-display button, .sound-steps button, .track-menu'),
+        boxes('.pinned'),
+        boxes('.board [data-unit]'),
+      ];
+      const edge = document.querySelector('.view-main').getBoundingClientRect();
+      const beyond = groups.slice(0, 2).flat().filter(([, box]) => box.right > edge.right - 8 || box.left < edge.left + 8).map(([name]) => name + ' is beyond the edge');
+      return [...beyond, ...groups.flatMap((group, i) => group.flatMap(([a, p]) => groups.slice(i + 1).flat()
+        .filter(([, q]) => p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1).map(([b]) => a + ' over ' + b)))];
+    })()`);
+    const CHOICES = ['.board-route button:first-of-type', '.board-route button:last-of-type'];
+    const areWhole = async (...all: string[]) => (await Promise.all(all.map(isWhole))).every(Boolean);
+    const change = async () => {
+      await page.evaluate(`void ['setMacro', 'endGesture'].forEach((type) => studio.dispatch({ type, track: studio.view.armed, index: 0, value: 0.21 }))`);
+      await page.rest();
+      return ['.sound-line button:first-of-type', '.sound-line button:last-of-type'];
+    };
+    for (const withSong of [false, true]) {
+      if (withSong) await page.evaluate(`import('/src/ui/play/songs.ts').then(({ playableSongs, playPart }) => playPart(studio, playableSongs(studio.catalog).find(({ parts, groove }) => parts.length === 3 && groove), 0))`);
+      await page.rest();
+      expect([withSong, await met(), await areWhole(...CHOICES)]).toEqual([withSong, [], true]);
+      const deeds = await change();
+      expect([withSong, 'changed', await met(), await areWhole(...CHOICES, ...deeds)]).toEqual([withSong, 'changed', [], true]);
+    }
   }, 60_000);
 
   it('turns up or down first with a wheel over the pedalboard, and only then sideways', async () => {
-    await play([1366, 640]);
+    await play([900, 560]);
     await put('board/pedals', 'playShows', 'board');
-    const place = () => page.evaluate<[number, number]>(`['.sound', '.board'].map((one, i) => Math.sign(document.querySelector(one)[i ? 'scrollLeft' : 'scrollTop']))`);
-    await wheel(100, '.board');
-    expect(await place()).toEqual([1, 0]);
-    await wheel(100, '.board');
-    expect(await place()).toEqual([1, 1]);
-    await wheel(-100, '.board');
-    expect(await place()).toEqual([0, 1]);
-    await wheel(-100, '.board');
-    expect(await place()).toEqual([0, 0]);
+    const place = () => page.evaluate<[number, number]>(`[document.querySelector('.sound').scrollTop, document.querySelector('.board-units').scrollLeft].map(Math.sign)`);
+    const turn = async (by: number) => {
+      // The page may be busy just then, and a browser need not wait for it before it moves something.
+      await page.evaluate('void setTimeout(() => { for (const end = performance.now() + 250; performance.now() < end;); })');
+      await wheel(by, '.board');
+      await page.rest();
+      return place();
+    };
+    expect([await turn(100), await turn(100), await turn(-100), await turn(-100)]).toEqual([[1, 0], [1, 1], [0, 1], [0, 0]]);
   }, 60_000);
 
   // What a browser leaves of the screens of small laptops.
@@ -347,7 +425,7 @@ describe.skipIf(!browserPath)('Play', () => {
     })`);
     await page.evaluate('void (window.leaving = true)');
     await page.send('Page.reload');
-    await page.until('!window.leaving && document.querySelectorAll(".start-strings line").length === 6');
+    await page.until('!window.leaving && document.querySelector(".start-button")');
     await page.rest();
     const first = await page.evaluate<number[]>(`[...document.querySelectorAll('.start-strings line')].map((line) => (({ top, bottom }) => (top + bottom) / 2)(line.getBoundingClientRect()))`);
     expect(Math.max(...first.map((y, i) => Math.abs(y - played[i]!)))).toBeLessThan(5);
@@ -426,11 +504,11 @@ describe.skipIf(!browserPath)('Play', () => {
       await page.until(`document.querySelector('${LINE} .sound-blurb b')`, 8000);
       const place = (selector: string) => page.evaluate<Record<'left' | 'top' | 'right' | 'bottom', number>>(
         `(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(document.querySelector('${selector}').getBoundingClientRect())`);
-      const arrows = await place('.sound-steps');
+      const [arrows, usual] = [await place('.sound-steps'), await place('.sound-title')];
       await put('board/pedals', 'playShows', 'board');
       expect(await place('.sound-steps')).toEqual(arrows);
-      const [name, board, words, track] = [await place('.patch-display h1'), await place('.board'), await place(LINE), await place('.track-menu')];
-      expect(board.top - name.bottom).toBeLessThanOrEqual(16);
+      const [title, words, track] = [await place('.sound-title'), await place(LINE), await place('.track-menu')];
+      expect(usual.bottom - title.bottom).toBeGreaterThanOrEqual(14);
       expect([words.left > arrows.right, track.left >= words.right]).toEqual([true, true]);
       expect(await crowded('.sound-title')).toEqual([]);
       await page.evaluate(`void studio.dispatch({ type: 'renameTrack', track: studio.view.armed, name: 'The second guitar on the left' })`);
@@ -438,9 +516,21 @@ describe.skipIf(!browserPath)('Play', () => {
       await turn();
       expect([await isWhole(`${LINE} .button:first-of-type`), await isWhole(`${LINE} .button:last-of-type`)]).toEqual([true, true]);
       expect(await crowded('.sound-title')).toEqual(['The second guitar on the left, 1 of 1 is cut']);
-      const middles = await page.evaluate<number[]>(`[...document.querySelectorAll('.patch-display h1, ${LINE} > span, ${LINE} .button, .track-menu')]
+      const middles = await page.evaluate<number[]>(`[...document.querySelectorAll('${LINE} > span, ${LINE} .button, .track-menu')]
         .map((one) => (({ top, bottom }) => (top + bottom) / 2)(one.getBoundingClientRect()))`);
       expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(1);
+    }, 60_000);
+
+    it('stands in the only line of the name beside Roadie at 1600 × 690, where the choice for echo and space has its place below the units', async () => {
+      await play([1600, 690]);
+      await besideRoadie(' beside Roadie');
+      const top = () => page.evaluate<number>(`document.querySelector('.sound-steps').getBoundingClientRect().top`);
+      const arrows = await top();
+      await put('board/pedals', 'playShows', 'board');
+      expect(await top()).toBe(arrows);
+      expect(await crowded('.sound-title')).toEqual([]);
+      // A second line would push the switches over the edge.
+      expect(await sticksOut('.footswitch')).toBe(0);
     }, 60_000);
 
     it('says in the list of who recorded the instruments too which recordings are not here', async () => {
@@ -1754,15 +1844,27 @@ describe.skipIf(!browserPath)('Play', () => {
       }
     }, 60_000);
 
+    it.each([...LOW, [320, 640], [360, 740], PHONE] as [number, number][])('says at %i × %i all that there is to say about a sound, however much that is', async (...size) => {
+      await play(size);
+      await pedal('sounds');
+      const longest = await page.evaluate<[string, string][]>(`studio.catalog.patches.toSorted((a, b) => b.blurb.length - a.blurb.length).slice(0, 6).map(({ id, name }) => [id, name])`);
+      for (const [id, name] of longest) {
+        await page.evaluate(`void ['setPreset', 'endGesture'].forEach((type) => studio.dispatch({ type, track: studio.view.armed, preset: '${id}' }))`);
+        await page.until(`document.querySelector('.sound-title h1').innerText === ${JSON.stringify(name)}`);
+        await page.rest();
+        expect([name, await crowded('.sound-title')]).toEqual([name, []]);
+      }
+    }, 60_000);
+
     it.each(LOW)('brings the last sound of a kind under a finger at %i × %i', async (...size) => {
       await play(size);
-      await wheel(4000);
+      await wheelTo('end');
       const LAST = '.sound-tiles > :last-child .sound-tile, .sound-tiles > .sound-tile:last-child';
       expect(await isWhole(LAST)).toBe(true);
       const name = await page.evaluate<string>(`document.querySelector('${LAST}').querySelector('b').innerText`);
       await page.tap(LAST);
       expect(await page.text('.sound-title h1')).toBe(name);
-      await wheel(-4000);
+      await wheelTo('top');
       expect(await isWhole('.sound-title h1')).toBe(true);
     }, 60_000);
 
@@ -1788,7 +1890,7 @@ describe.skipIf(!browserPath)('Play', () => {
       const strings = (await page.evaluate<[string, number, number][]>('written')).filter(([text]) => /^[EBGDA]$/.test(text)).map(([, , y]) => y);
       expect(strings).toHaveLength(6);
       expect((Math.max(...strings) - Math.min(...strings)) / 5).toBeGreaterThanOrEqual(18);
-      await wheel(4000);
+      await wheelTo('end');
       expect(await isWhole('.surface canvas')).toBe(true);
     }, 60_000);
 
@@ -1798,6 +1900,10 @@ describe.skipIf(!browserPath)('Play', () => {
       await page.rest();
       expect(await page.evaluate(`document.querySelector('.play').offsetWidth - document.querySelector('.play').clientWidth`)).toBe(0);
       const topOf = (part: string) => page.evaluate<number>(`document.querySelector('${part}').getBoundingClientRect().top`);
+      // As wide as the line above it, or as leaves room for a thumb beside it.
+      expect(await page.evaluate(`(([units, title]) => title.right - units.right)(['.board-unit', '.sound-title'].map((one) => document.querySelector(one).getBoundingClientRect()))`)).toBeLessThanOrEqual(width < 500 ? 1 : 77);
+      // At 400 per cent the name and its words may fill the window.
+      if ((await topOf('.board-unit')) > height - 60) await wheel(120);
       const [title, unit] = [await topOf('.sound-title'), await topOf('.board-unit')];
       const isRoomy = height > 450;
       await pushBoard(60);

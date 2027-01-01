@@ -532,6 +532,25 @@
     top: 0;
     background: var(--board);
   }
+  /* The name of the song needs the room of the unit beside the tempo, or an ordinary word would break in two. */
+  @media (max-width: 359px) {
+    .top-bar.mobile-top-bar,
+    .mobile-top-bar .mobile-song {
+      padding-right: 0;
+    }
+    .mobile-top-bar .mobile-place {
+      min-width: var(--tap);
+    }
+    .mobile-top-bar .position {
+      inset-inline: 4px;
+    }
+    .mobile-top-bar .tempo-button {
+      padding-inline: 4px;
+    }
+    .mobile-top-bar .tempo-button small {
+      display: none;
+    }
+  }
   .mobile-nav-bar {
     margin-top: 0;
   }

@@ -1126,8 +1126,19 @@
     .sound[data-pinned][data-shows='board'] .sound-line {
       position: absolute;
       inset: 0 auto 0 calc(100% + 32px);
-      width: calc(100cqw - var(--column) - var(--margin) + 16px);
+      width: calc(100cqw - var(--column) - var(--margin) + 16px - var(--route, 0px));
     }
+  }
+}
+/* As wide as the choice between two places for echo and space, which stands there too, unless it has a line below the units. */
+@media (min-width: 1180px) and (max-width: 1399px) {
+  @container view (min-width: 1180px) {
+    .sound { --route: 244px; }
+  }
+}
+@media (min-width: 1400px) {
+  @container view (min-width: 1204px) {
+    .sound { --route: 244px; }
   }
 }
 /* On a tablet, and beside the panel for asking: two sounds beside each other, and the sliders next to them. */
@@ -1244,16 +1255,25 @@
   width: min(420px, 88vw);
   padding: 18px;
 }
+/* The picture of a clip takes what the words and the buttons leave of the panel, whose height ends with the window. */
+.clip-panel:has(video, img) {
+  display: flex;
+  flex-direction: column;
+}
+.clip-panel > * {
+  flex: none;
+}
 .clip-panel p {
   margin: 0 0 12px;
   color: var(--choice);
   font: var(--type-second);
   overflow-wrap: anywhere;
 }
-/* What can be done with it stays in sight below, however high it is. */
-.clip-panel video, .clip-panel img {
+.clip-panel :is(video, img) {
   display: block;
+  flex: 0 1 auto;
   width: 100%;
+  min-height: 72px;
   max-height: max(72px, 100dvh - 260px);
   margin-bottom: 10px;
   object-fit: contain;
@@ -1263,12 +1283,7 @@
   gap: 8px;
 }
 @media (max-height: 559px) {
-  .clip-panel:has(video, img) {
-    display: flex;
-    flex-direction: column;
-  }
   .clip-panel :is(video, img) {
-    flex: none;
     max-height: max(72px, 100dvh - 300px);
     margin-top: 10px;
   }
@@ -1318,11 +1333,22 @@
   .start-screen {
     --pitch: var(--pitch-board);
   }
-  /* The board needs the height more than the words do, and there is room for them beside the arrows, which stay where they are. */
+  /* The board needs the height more than the words do, and there is room for them beside the arrows, which stay where they are. Below them it has its choice between two places for echo and space. */
   @container view (min-width: 1121px) {
     .sound[data-shows='board']:not([data-pinned]) .sound-title {
-      grid-template: 'name steps about track' var(--name-line) / calc(var(--shelves) - 126px) auto minmax(0, 1fr) auto;
+      grid-template:
+        'name steps about track' var(--tap)
+        'name steps . .' calc(var(--name-line) - var(--tap))
+        '. . . .' calc(var(--clear) + 2 * var(--tap) - var(--name-line)) / calc(var(--shelves) - 126px) auto minmax(0, 1fr) auto;
       width: auto;
+      /* The names of the units begin above the board. */
+      --clear: 10px;
+    }
+    .app[data-patch-bottom] .sound[data-shows='board']:not([data-pinned]) .sound-title {
+      grid-template:
+        'name steps . .' var(--tap)
+        'name steps about track' calc(var(--name-line) - var(--tap))
+        '. . about track' calc(var(--clear) + 2 * var(--tap) - var(--name-line)) / calc(var(--shelves) - 126px) auto minmax(0, 1fr) auto;
     }
     .sound[data-shows='board']:not([data-pinned]) .sound-line {
       margin: 0 0 0 40px;
@@ -1334,6 +1360,24 @@
     .sound[data-shows='board']:not([data-pinned]) .track-menu {
       align-self: center;
       padding-top: 0;
+    }
+  }
+  @container view (min-width: 1364px) {
+    .sound[data-shows='board']:not([data-pinned]) .sound-title {
+      --clear: 0px;
+    }
+  }
+  /* Beside a panel that choice has a line below the units, and the name needs only one. */
+  @media (min-width: 1400px) and (max-height: 699px) {
+    @container view (min-width: 1121px) and (max-width: 1203px) {
+      .sound[data-shows='board']:not([data-pinned]) .sound-title {
+        grid-template:
+          'name steps about track' var(--name-line)
+          '. . . .' var(--clear) / calc(var(--shelves) - 126px) auto minmax(0, 1fr) auto;
+      }
+      .app[data-patch-bottom] .sound[data-shows='board']:not([data-pinned]) .sound-title {
+        grid-template: 'name steps about track' var(--name-line) / calc(var(--shelves) - 126px) auto minmax(0, 1fr) auto;
+      }
     }
   }
 }
@@ -1353,26 +1397,55 @@
       flex-basis: 120px;
     }
   }
-  .sound > .board {
-    flex: 1 0 190px;
-    /* It moves sideways itself. Up and down, what it lies in does. */
-    overflow-y: hidden;
-    overscroll-behavior-y: auto;
-    touch-action: manipulation;
+  /* The edge of the board shows that it goes on, and a bar would take from its width what its units need. */
+  .sound[data-shows='board'] {
+    scrollbar-width: none;
   }
-  /* Then what can be pressed there is higher than its line. */
+  /* What the units need at least, in the forms that board.css has for them. The names of some begin above the board, for which there is no room under the arrows of a song. */
+  .sound > .board {
+    flex: 1 0 177px;
+  }
   .sound[data-pinned] > .board {
-    flex-basis: 208px;
+    flex-basis: 191px;
+  }
+  @container view (min-width: 1364px) {
+    .sound > .board,
+    .sound[data-pinned] > .board {
+      flex-basis: 137px;
+    }
+  }
+  /* It moves sideways itself. Up and down, what it lies in does. */
+  .sound .board-units {
+    overscroll-behavior-y: auto;
+  }
+}
+/* With the way of the signal in a line below them, where board.css has no other place for it. */
+@media (min-width: 800px) and (max-width: 1179px) and (min-height: 560px) {
+  @container view (min-width: 1024px) {
+    .sound[data-pinned] > .board {
+      flex-basis: 247px;
+    }
+    @media (max-height: 699px) {
+      .sound:not([data-pinned]) > .board {
+        flex-basis: 233px;
+      }
+    }
+  }
+}
+@media (min-width: 1400px) and (min-height: 560px) {
+  @container view (min-width: 1068px) and (max-width: 1203px) {
+    .sound[data-pinned] > .board {
+      flex-basis: 247px;
+    }
+    @media (max-height: 699px) {
+      .sound:not([data-pinned]) > .board {
+        flex-basis: 233px;
+      }
+    }
   }
 }
 @media (min-width: 1180px) and (min-height: 560px) and (max-height: 799px) {
   @container view (min-width: 1121px) {
-    /* Its bar would cost the names in a low window their upper edge. As on a tablet, it fades where it goes on. */
-    .sound > .board {
-      padding-right: 28px;
-      scrollbar-width: none;
-      mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-    }
     /* Beside the arrows there is nothing over a lesson, so what is to be said about the sound takes no line from it. */
     .learning .sound .sound-title {
       position: relative;
@@ -1481,6 +1554,12 @@
   }
   .sound-line p {
     font: var(--type-second);
+  }
+  /* The narrower the pedal, the more lines the same words need. Where sounds are chosen they stand in full, as a finger cannot point at them for the rest. */
+  @media (orientation: portrait) {
+    .play[data-pane='sounds'] .sound-state > span {
+      -webkit-line-clamp: 8;
+    }
   }
   /* Give progress one clear line beside the track selector, even at 320 px. */
   .sound-line .sound-loading {
@@ -1782,7 +1861,9 @@
     .sound[data-pinned] .sound-title {
       grid-template: 'name steps' var(--tap) 'about track' var(--tap) / minmax(0, 1fr) auto;
     }
-    /* The strings need that line, unless something is out of the ordinary. */
+  }
+  /* The strings need that line, unless something is out of the ordinary. A narrower pedal has no room for all three beside each other. */
+  @container view (min-width: 420px) and (max-width: 619px) {
     .play[data-pane='play'] .sound-title:has([data-says='about']) {
       grid-template: 'name track steps' var(--tap) / minmax(160px, 1fr) auto auto;
     }
@@ -1835,16 +1916,34 @@
     /* A bar that came and went would change the width, and with it the height that calls for the bar. */
     scrollbar-gutter: stable;
   }
-  /* The board needs its width for the words, so it has no bar. Where it has nothing to scroll itself, the pedal scrolls under a finger on it. */
+  /* The board needs its width for the words, so it has no bar. It is as high as what is on it, and the pedal scrolls under a finger on it. */
   .play[data-pane='board'] {
     scrollbar-width: none;
   }
   .play[data-pane='board'] .sound .board {
+    flex: none;
+    container-type: inline-size;
+    /* Clear of the last line of the words. */
+    margin-top: 6px;
+  }
+  .play[data-pane='board'] .sound .board-units {
     overscroll-behavior: auto;
   }
   .sound {
     flex: 1 0 auto;
     overflow: visible;
+  }
+  /* With that there is room for all of the words about a sound as well. */
+  .sound-state > span {
+    -webkit-line-clamp: 8;
+  }
+  @media (orientation: landscape) {
+    @container view (max-width: 619px) {
+      .sound-title,
+      .sound[data-pinned] .sound-title {
+        grid-template-rows: var(--tap) minmax(var(--tap), auto);
+      }
+    }
   }
   .sound-picker {
     flex: none;
@@ -1890,6 +1989,11 @@
   @media (min-height: 452px) {
     .play[data-pane='board'] .sound {
       flex: 1;
+    }
+    .play[data-pane='board'] .sound .board {
+      flex: 1;
+      container-type: size;
+      margin-top: 0;
     }
   }
   /* What lies below can move down for a name that takes two lines. */
@@ -1969,8 +2073,7 @@
       order: 3;
     }
     .sound-title,
-    .sound[data-pinned] .sound-title,
-    .play[data-pane='play'] .sound-title:has([data-says='about']) {
+    .sound[data-pinned] .sound-title {
       grid-template: 'name name' var(--tap) 'track steps' var(--tap) 'about about' minmax(var(--tap), auto) / minmax(0, 1fr) auto;
     }
     .sound-title .track-menu,
@@ -1986,8 +2089,7 @@
   }
   @container view (max-width: 259px) {
     .sound-title,
-    .sound[data-pinned] .sound-title,
-    .play[data-pane='play'] .sound-title:has([data-says='about']) {
+    .sound[data-pinned] .sound-title {
       grid-template: 'name' var(--tap) 'steps' var(--tap) 'track' var(--tap) 'about' minmax(var(--tap), auto) / minmax(0, 1fr);
     }
   }

@@ -441,7 +441,7 @@ describe.skipIf(!browserPath)('the gear', () => {
         const chain = document.querySelector('[aria-label="Signal chain"]');
         // On a phone it stands at the end of what a thumb scrolls.
         chain.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        const floor = Math.min(...[...document.querySelectorAll('.surface, .mobile-nav')].map((e) => boxOf(e).top).filter((top) => top > boxOf('.board').top));
+        const floor = Math.min(...[...document.querySelectorAll('.surface, .mobile-nav')].map((e) => boxOf(e).top).filter((top) => top > Math.max(boxOf('.board').top, innerHeight / 3)));
         const others = [...document.querySelectorAll('.board [data-unit], .board-hear-it, .sound-title h1, .sound-title button, .pinned, .second-row')].filter(isThere);
         return linesOf(chain).flatMap((line) => [
           ...(line.left < 8 || line.right > innerWidth - 8 || line.bottom > floor + 0.5 ? ['leaves its place'] : []),
@@ -520,8 +520,13 @@ describe.skipIf(!browserPath)('the gear', () => {
       expect([...seen]).toEqual(['instrument', 'leveler', 'dirt', 'amp', 'motion', 'echo', 'space']);
     });
 
-    it.each(PHONES)('can be heard while its last knob is turned on %s', async (_, size) => {
+    it.each(PHONES)('can be heard while any of its knobs is turned on %s', async (_, size) => {
       await board(size);
+      for (const unit of ['instrument', 'amp', 'echo']) {
+        await page.evaluate(`document.querySelector('[data-unit=${unit}]').scrollIntoView({ block: 'center' })`);
+        await page.rest();
+        expect([unit, await page.evaluate(`isFree(document.querySelector('.board-hear-it'))`)]).toEqual([unit, true]);
+      }
       await page.evaluate(`document.querySelector('[data-unit=space]').scrollIntoView({ block: 'end' })`);
       await page.rest();
       expect(await page.evaluate(`[...document.querySelectorAll('[data-unit=space] [role=slider], .board-hear-it')].map((e) => [nameOf(e), isFree(e)])`))

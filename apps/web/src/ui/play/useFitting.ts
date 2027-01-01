@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 
 /** The patch name takes the largest of these that fits. Only a few sizes, as in the desktop app. */
-const STEPS = [36, 32, 28, 24, 20, 18, 16];
+const STEPS = [36, 32, 28, 24, 20, 18, 16, 15];
 
 /** To a fraction of a pixel, because that is enough for three dots to take the place of the last letters. */
 function fits(heading: HTMLElement): boolean {
