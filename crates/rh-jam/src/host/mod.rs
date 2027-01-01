@@ -153,6 +153,9 @@ const HOLDING_MS: Ms = 7_000.0;
 const MOST_EVENTS: usize = 20_000;
 
 const PLACES: usize = MAX_PLAYERS + 1;
+/// Why whoever may change only their own track cannot take a step back, even one of their own.
+const EVERYBODYS_STEPS: &str =
+    "Undo and redo go through everybody's changes. Ask the host to do it.";
 
 /// A live session. Create it when the host starts one, drop it after [`Host::end`].
 ///
@@ -449,7 +452,14 @@ impl Host {
             transport: self.settings.everyone_transport,
             taken: &taken,
         };
-        rights::grant(action, standing, project).map_err(Refusal::from)
+        let is_step = matches!(action, Action::Undo | Action::Redo);
+        rights::grant(action, standing, project).map_err(|why| match why {
+            Why::ChangesTheSong if is_step => Refusal {
+                why,
+                text: EVERYBODYS_STEPS.to_owned(),
+            },
+            _ => why.into(),
+        })
     }
 
     // -------------------------------------------------------- for drawing

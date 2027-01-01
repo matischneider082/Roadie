@@ -1087,6 +1087,35 @@ fn wishes_are_checked_and_every_one_is_answered() {
     assert_eq!(stage.sent(ana.conn).0, answers);
 }
 
+/// Whoever takes back what they did on their own track has not changed "the song for everybody" a moment before.
+#[test]
+fn an_undo_that_is_refused_says_why_and_who_can_do_it() {
+    let mut stage = Stage::new();
+    let ana = stage.join("Ana", 2);
+    let wishes = [Action::Undo, Action::Redo, Action::SetTempo { bpm: 90.0 }];
+    for (id, action) in (1..).zip(wishes) {
+        stage.send(ana, &GuestMsg::Wish { id, action });
+    }
+    let steps = "Undo and redo go through everybody's changes. Ask the host to do it.";
+    let answers = [(1, steps), (2, steps), (3, Why::ChangesTheSong.text())];
+    let answers = answers.map(|(id, text)| HostMsg::Answer {
+        id,
+        refused: Some(Refusal {
+            why: Why::ChangesTheSong,
+            text: text.into(),
+        }),
+    });
+    assert_eq!(stage.sent(ana.conn).0, answers);
+    assert_eq!(stage.events(), []);
+
+    // Somebody who may change the song may take steps back as well.
+    stage.host.set_rights(ana.id, Rights::Change);
+    assert_eq!(
+        stage.host.allows(ana.id, Action::Undo, &stage.view.project),
+        Ok(Action::Undo)
+    );
+}
+
 #[test]
 fn too_many_wishes_are_refused_not_forgotten() {
     let mut stage = Stage::new();
@@ -1430,7 +1459,16 @@ fn one_non_loopback_address_cannot_fill_the_door() {
     // A second simultaneous knock from the same LAN IP is refused without draining the global bucket.
     for _ in 0..20 {
         let dup = stage.knock_from(THEIRS, "Eve");
-        assert_eq!(closed(&stage.sent(dup).0), Some(ClosedWhy::Full));
+        let (messages, _) = stage.sent(dup);
+        assert_eq!(closed(&messages), Some(ClosedWhy::Full));
+        // Whoever opened the link twice waits for nobody but the host.
+        let Some(HostMsg::Closed(Closed { text, .. })) = messages.last() else {
+            panic!("{messages:?}")
+        };
+        assert_eq!(
+            text,
+            "Another page or device here is already asking. The host has to answer that one first."
+        );
         stage.host.disconnect(stage.now, dup);
     }
     assert_eq!(stage.host.knocks().len(), 1);

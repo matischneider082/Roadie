@@ -80,6 +80,9 @@ const MAX_HELLO: usize = 4096;
 
 const FULL: &str = "The session is full. Eight people can play together.";
 const CROWD: &str = "Too many people are at the door. Try again in a minute.";
+/// Two knocks from one address are mostly one person with two pages, or two people at home.
+const ONE_IS_ASKING: &str =
+    "Another page or device here is already asking. The host has to answer that one first.";
 const MISBEHAVED: &str = "This page sent something the session does not understand. Reload it.";
 
 impl Host {
@@ -240,7 +243,7 @@ impl Host {
                 .values()
                 .any(|line| line.from == from && matches!(line.stage, Stage::Knocking(_)));
             if already_knocking {
-                return self.close(Some(conn), 0.0, ClosedWhy::Full, CROWD);
+                return self.close(Some(conn), 0.0, ClosedWhy::Full, ONE_IS_ASKING);
             }
         }
         if self.free_place().is_none() {
