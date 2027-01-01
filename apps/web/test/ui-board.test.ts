@@ -5,6 +5,7 @@ import { SessionCore } from '../src/core/session';
 import type { Bypass } from '../src/core/types/Bypass';
 import { AMPS, AMP_MODS, CABS, COMPS, DIRTS, ECHOES, kindOf, MICS, MOTIONS, PICKUPS, SPACES } from '../src/ui/board/kinds';
 import { haveLamps, heat, isSilent, MACRO, nothingThere, PEDALS, pressed, resolvedCab, switchedOff, withAmp, withCab, withDirt, withHeard, withMic, withMode, withMotion, withRoute, signalPath } from '../src/ui/board/pedals';
+import { asItems } from '../src/ui/board/Choice';
 import { SoundEdit } from '../src/ui/board/soundEdit';
 import { identify, isPlaying, voiceChoices, withVoice } from '../src/ui/board/voices';
 import { arc, onDial } from '../src/ui/controls/dial';
@@ -210,6 +211,17 @@ describe('what can stand in a place', () => {
     expect(resolvedCab({ amp: 'plexi', cab: 'direct' })).toBe('direct');
     const hidden = withCab(withMic(withAmp(at.sound, 'plexi'), 'ribbon121'), 'direct');
     expect(hidden.shape).toMatchObject({ amp: 'plexi', cab: 'direct', mic: 'ribbon121' });
+  });
+  it('leads from the clean amps to the heavy ones, under headings that say which is which', () => {
+    // The desktop app has the same list, in apps/native/src/ui/board/kinds.rs.
+    const list = asItems(AMPS, () => undefined).flatMap(({ label, group }, i, all) => (group === all[i - 1]?.group ? [label] : [`${group}:`, label]));
+    expect(list).toEqual([
+      'No amp',
+      'Clean:', 'Suitcase', 'Clean', 'Glass avenue', 'Cedar air', 'Bass',
+      'On the edge:', 'Tweed', 'Chime', 'Five watt room', 'Amber hall', 'Silk current',
+      'Heavy:', 'Stack', 'Modern', 'Coastline lead', 'Night wire', 'Fault line', 'Low sun',
+      'Not an amp:', 'Tape', 'Radio',
+    ]);
   });
   it('is switched on when it is chosen, and can be heard', () => {
     const [sound] = catalog.patches as [Patch];

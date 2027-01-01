@@ -659,6 +659,15 @@ describe.skipIf(!browserPath)('the gear', () => {
       expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
     });
 
+    it('has one knob called Gain, also for a guitar that is plugged in', async () => {
+      await board(LAPTOP);
+      await page.evaluate(`studio.dispatch({ type: 'setSound', track: trackNow().id, patch: { ...trackNow().patch, layers: [{ ...trackNow().patch.layers[0], voice: { type: 'live', gainDb: 0, gate: 0.3 } }] } })`);
+      await page.rest();
+      const knobs = await page.evaluate<string[][]>(`[...document.querySelectorAll('.board .knob')].map((one) => [one.closest('[data-unit]').dataset.unit, one.querySelector('[role=slider]').ariaLabel, one.innerText.replace(/[^a-z ]/gi, '').trim()])`);
+      expect(knobs.slice(0, 2)).toEqual([['instrument', 'Input gain', 'Input'], ['instrument', 'Gate', 'Gate']]);
+      expect(knobs.filter(([, , word]) => word === 'Gain')).toEqual([['amp', 'Gain', 'Gain']]);
+    });
+
     it.each(['a guest', 'somebody who has to go to the desktop app for it'])('tells %s how the instrument is heard, clear of its name and its knobs in every window', async (who) => {
       const isGuest = who === 'a guest';
       if (isGuest) {

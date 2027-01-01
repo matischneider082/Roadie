@@ -6,6 +6,8 @@ export interface Kind<T> {
   name: string;
   /** One line that says what it does to the sound. */
   about: string;
+  /** The heading it stands under with its neighbours, where a list is too long to be read from end to end. */
+  group?: string;
 }
 
 export const DIRTS: readonly Kind<Patch['dirt']['kind']>[] = [
@@ -50,27 +52,27 @@ export const SPACES: readonly Kind<SpaceKind>[] = [
   { value: 'shimmer', name: 'Shimmer', about: 'An octave rises through the reverb.' },
 ];
 
-/** All nineteen amplifier heads in canonical contract order with trademark-safe player labels. */
+/** All nineteen amplifier heads from clean to heavy, with trademark-safe player labels. The desktop app has the same list. */
 export const AMPS: readonly Kind<AmpKind>[] = [
   { value: 'none', name: 'No amp', about: 'Straight into the desk.' },
-  { value: 'suitcase', name: 'Suitcase', about: 'Round and warm, made for electric pianos.' },
-  { value: 'tweed', name: 'Tweed', about: 'Small and warm. Breaks up early.' },
-  { value: 'clean', name: 'Clean', about: 'Big and glassy. Stays clean for long.' },
-  { value: 'chime', name: 'Chime', about: 'Bright, and jangles when pushed.' },
-  { value: 'stack', name: 'Stack', about: 'Loud with thick mids, for classic rock.' },
-  { value: 'modern', name: 'Modern', about: 'Lots of gain and tight lows, for heavy riffs.' },
-  { value: 'bass', name: 'Bass', about: 'Deep, with no top.' },
-  { value: 'tape', name: 'Tape', about: 'A worn tape machine. Soft, with a gentle wobble.' },
-  { value: 'radio', name: 'Radio', about: 'A pocket radio. Thin and boxy.' },
-  { value: 'smallStudio', name: 'Five watt room', about: 'Small single-ended combo that blooms early.' },
-  { value: 'plexi', name: 'Amber hall', about: 'Clean preamp, breaking up wide in the power stage.' },
-  { value: 'boutique', name: 'Silk current', about: 'Smooth overdrive with a vocal mid lift.' },
-  { value: 'jazzSolid', name: 'Glass avenue', about: 'High-headroom transistor combo, clean and bright.' },
-  { value: 'california', name: 'Coastline lead', about: 'Tight lows and singing, compressed lead mids.' },
-  { value: 'britishHigh', name: 'Night wire', about: 'Hot, biting high gain with a cold extra stage.' },
-  { value: 'rectifier', name: 'Fault line', about: 'Heavy low end, scooped mids and a slow sag.' },
-  { value: 'stoner', name: 'Low sun', about: 'Thick, dark wall of lows for slow riffs.' },
-  { value: 'acoustic', name: 'Cedar air', about: 'Wide, clean acoustic amp that keeps the wood.' },
+  { group: 'Clean', value: 'suitcase', name: 'Suitcase', about: 'Round and warm, made for electric pianos.' },
+  { group: 'Clean', value: 'clean', name: 'Clean', about: 'Big and glassy. Stays clean for long.' },
+  { group: 'Clean', value: 'jazzSolid', name: 'Glass avenue', about: 'High-headroom transistor combo, clean and bright.' },
+  { group: 'Clean', value: 'acoustic', name: 'Cedar air', about: 'Wide, clean acoustic amp that keeps the wood.' },
+  { group: 'Clean', value: 'bass', name: 'Bass', about: 'Deep, with no top.' },
+  { group: 'On the edge', value: 'tweed', name: 'Tweed', about: 'Small and warm. Breaks up early.' },
+  { group: 'On the edge', value: 'chime', name: 'Chime', about: 'Bright, and jangles when pushed.' },
+  { group: 'On the edge', value: 'smallStudio', name: 'Five watt room', about: 'Small single-ended combo that blooms early.' },
+  { group: 'On the edge', value: 'plexi', name: 'Amber hall', about: 'Clean preamp, breaking up wide in the power stage.' },
+  { group: 'On the edge', value: 'boutique', name: 'Silk current', about: 'Smooth overdrive with a vocal mid lift.' },
+  { group: 'Heavy', value: 'stack', name: 'Stack', about: 'Loud with thick mids, for classic rock.' },
+  { group: 'Heavy', value: 'modern', name: 'Modern', about: 'Lots of gain and tight lows, for heavy riffs.' },
+  { group: 'Heavy', value: 'california', name: 'Coastline lead', about: 'Tight lows and singing, compressed lead mids.' },
+  { group: 'Heavy', value: 'britishHigh', name: 'Night wire', about: 'Hot, biting high gain with a cold extra stage.' },
+  { group: 'Heavy', value: 'rectifier', name: 'Fault line', about: 'Heavy low end, scooped mids and a slow sag.' },
+  { group: 'Heavy', value: 'stoner', name: 'Low sun', about: 'Thick, dark wall of lows for slow riffs.' },
+  { group: 'Not an amp', value: 'tape', name: 'Tape', about: 'A worn tape machine. Soft, with a gentle wobble.' },
+  { group: 'Not an amp', value: 'radio', name: 'Radio', about: 'A pocket radio. Thin and boxy.' },
 ];
 
 /** All sixteen loudspeaker cabinet choices in canonical contract order. */

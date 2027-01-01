@@ -337,7 +337,7 @@ function Instrument({ sound, usual, turn, tone, sustain, children }: InstrumentP
       <div className="board-knobs">
         {voice.type === 'live' ? (
           <>
-            <Knob name="Gain" label="Input gain" min={-24} max={36} origin={0} format={asGain} {...live('gainDb')} />
+            <Knob name="Input" label="Input gain" min={-24} max={36} origin={0} format={asGain} {...live('gainDb')} />
             <Knob name="Gate" {...live('gate')} />
           </>
         ) : (

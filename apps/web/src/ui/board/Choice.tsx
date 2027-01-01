@@ -28,9 +28,10 @@ export function Choice<T extends string>({ name, label = `Kind of ${name.toLower
 export const columnsFor = (kinds: readonly unknown[]): 1 | 2 => (kinds.length > 6 ? 2 : 1);
 
 export const asItems = <T extends string>(kinds: readonly Kind<T>[], onChoose: (kind: T) => void, chosen?: T): MenuItem[] =>
-  kinds.map(({ value, name, about }) => ({
+  kinds.map(({ value, name, about, group }) => ({
     label: name,
     detail: about,
+    group,
     checked: chosen === undefined ? undefined : value === chosen,
     onSelect: () => value !== chosen && onChoose(value),
   }));
