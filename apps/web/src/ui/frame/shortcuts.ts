@@ -26,6 +26,8 @@ export const SHORTCUTS: readonly [keys: string, does: string][] = [
   ['N', 'Letters play notes, on or off'],
   ['?', 'This list'],
   ['Ctrl + S', 'Save a copy as a file'],
+  // In Create; see CreateView.tsx.
+  ['Ctrl + Enter', 'Create: write the song'],
   // In Arrange; see ArrangeView.tsx.
   ['Left, Right', 'Arrange: select a block, and then move it'],
   ['Shift + arrows', 'Arrange: select the next block as well'],

@@ -116,6 +116,7 @@ Adjusted a tone you want to reuse? Open **My sounds** and tap **Keep this sound*
 | S | Open Roadie for help, commands or Sound design |
 | N | Letters play notes, on or off (browser app) |
 | 0 | Create (browser app) |
+| Ctrl + Enter | In Create: write the song (browser app) |
 | 1, 2, 3 | Play, Arrange, Mix |
 | 1 to 6 | Pedalboard footswitches, while the pedalboard is open |
 | Up, Down | Previous or next track |

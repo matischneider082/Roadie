@@ -191,7 +191,7 @@ describe('the keys that a guest is told about', () => {
   });
   it('leave out only what belongs to the computer of the host, for somebody who may do everything', () => {
     vi.stubGlobal('isSecureContext', true);
-    const ofTheHost = ['Shift + R', '0', 'S', 'Ctrl + S', 'Shift + arrows', 'Ctrl + A', 'Ctrl + C, Ctrl + X', 'Ctrl + V', 'M'];
+    const ofTheHost = ['Shift + R', '0', 'S', 'Ctrl + S', 'Ctrl + Enter', 'Shift + arrows', 'Ctrl + A', 'Ctrl + C, Ctrl + X', 'Ctrl + V', 'M'];
     const all = SHORTCUTS.map(([key]) => key).filter((key) => !ofTheHost.includes(key));
     expect(keys({ rights: 'change' }, true)).toEqual(all);
   });

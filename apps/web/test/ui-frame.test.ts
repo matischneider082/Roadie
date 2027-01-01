@@ -368,6 +368,9 @@ describe('the keys', () => {
     for (const key of ['m', '?', 'ArrowUp']) expect(press(key), key).toBeNull();
     expect(press(' ')).not.toBeNull();
   });
+  it('of the Create page stand in the list as well', () => {
+    expect(SHORTCUTS).toContainEqual(['Ctrl + Enter', 'Create: write the song']);
+  });
   it('are called as they are on this computer, and only those that work', () => {
     const here = (keys: string) => keysHere(keys, false, true);
     for (const [keys] of SHORTCUTS) expect(here(keys), keys).toBe(keys);
@@ -378,6 +381,7 @@ describe('the keys', () => {
     expect(onMac('Enter or ,')).toBe('Return or ,');
     expect(onMac('Ctrl + C, Ctrl + X')).toBe('⌘C, ⌘X');
     expect(onMac('Shift + arrows')).toBe('⇧ arrows');
+    expect(onMac('Ctrl + Enter')).toBe('⌘Return');
     const without = (keys: string) => keysHere(keys, false, false);
     expect(without('Enter or ,')).toBe('Enter');
     expect(without('Up, Down')).toBe('Up, Down');
