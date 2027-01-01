@@ -475,11 +475,21 @@ fn track_names_follow_the_sound_until_the_user_names_them() {
 fn stepping_through_sounds_goes_round_and_leaves_drums_alone() {
     let mut p = Player::new(Template::JustPlay);
     let track = p.armed();
-    let melodic: Vec<_> = catalog()
-        .patches
+    // Along the shelves, which stand in this order in both apps.
+    let kinds = [
+        Category::Keys,
+        Category::Organ,
+        Category::Guitar,
+        Category::Bass,
+        Category::Pads,
+        Category::Leads,
+    ];
+    let patches = catalog().patches;
+    let of_kind = |kind| patches.iter().filter(move |p| p.category == kind);
+    let melodic: Vec<_> = kinds
         .into_iter()
-        .filter(|p| p.category != Category::Drums)
-        .map(|p| p.id)
+        .flat_map(of_kind)
+        .map(|p| p.id.clone())
         .collect();
     for i in 1..=melodic.len() {
         p.act(Action::StepPreset { track, offset: 1 });

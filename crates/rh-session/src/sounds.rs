@@ -75,18 +75,27 @@ pub fn find<'a>(mine: &'a [Patch], id: &str) -> Option<&'a Patch> {
         .or_else(|| mine.iter().find(|p| p.id == id))
 }
 
-/// `offset` steps further through the factory sounds and then the player's own, going round at the
-/// ends. Drums stay drums.
+/// `offset` steps further along the shelves of the factory's sounds and then through the player's own,
+/// going round at the ends. Drums stay drums. From a sound that was never kept, the first step leads
+/// to the shelf of its kind.
 pub fn step<'a>(mine: &'a [Patch], from: &Patch, offset: i32) -> Option<&'a Patch> {
     let is_drums = from.category == Category::Drums;
     let same_kind = |p: &&Patch| (p.category == Category::Drums) == is_drums;
-    let all = factory_patches().iter().chain(mine);
-    let list: Vec<_> = all.filter(same_kind).collect();
+    let mut list: Vec<_> = factory_patches().iter().filter(same_kind).collect();
+    // Kinds are declared in the order of their shelves, and a shelf keeps the order of the factory.
+    list.sort_by_key(|p| p.category as u8);
+    let of_its_kind = |p: &&Patch| p.category == from.category;
+    let shelf = list.iter().position(of_its_kind).unwrap_or(0);
+    let after = list
+        .iter()
+        .rposition(of_its_kind)
+        .map_or(0, |last| last + 1);
+    list.extend(mine.iter().filter(same_kind));
     let count = list.len() as i64;
     let at = match list.iter().position(|p| p.id == from.id) {
         Some(i) => i as i64 + offset as i64,
-        None if offset > 0 => offset as i64 - 1,
-        None => offset as i64,
+        None if offset > 0 => shelf as i64 + offset as i64 - 1,
+        None => after as i64 + offset as i64,
     };
     (count > 0).then(|| list[at.rem_euclid(count) as usize])
 }

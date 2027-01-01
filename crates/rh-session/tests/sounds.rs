@@ -276,6 +276,22 @@ fn a_foreign_id_is_not_taken_over() {
 // ---------------------------------------------------------------- choosing
 
 #[test]
+fn from_a_sound_that_was_never_kept_it_goes_on_with_others_of_its_kind() {
+    let mut p = Player::new(Template::JustPlay);
+    let id = p.armed();
+    let mut idea = made_up("Low idea");
+    idea.category = Category::Bass;
+    let sounds = rh_session::catalog().patches;
+    let mut low = sounds.iter().filter(|s| s.category == Category::Bass);
+    let (first, last) = (low.next().unwrap(), low.next_back().unwrap());
+    for (offset, next) in [(1, first), (-1, last)] {
+        set(&mut p, idea.clone());
+        p.act(Action::StepPreset { track: id, offset });
+        assert_eq!(track(&p).patch.id, next.id);
+    }
+}
+
+#[test]
 fn own_sounds_follow_the_factory_ones() {
     let mut p = Player::new(Template::JustPlay);
     let id = p.armed();
