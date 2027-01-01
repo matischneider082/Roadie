@@ -9,7 +9,7 @@ use crate::{
     studio::jam::{Help, Invitation, LinkKind, LinkState, QrCode, Trouble, SAME_WIFI_WARNING},
     theme::{self, size},
     ui::{
-        ai::parts::{hint, name_field, paragraph, say, title, trouble, TALK},
+        ai::parts::{hint, link_that_says, name_field, paragraph, say, title, trouble, TALK},
         widgets::{
             confirm, focus_ring, line,
             paint::{progress, touched, Lines},
@@ -18,13 +18,14 @@ use crate::{
     },
 };
 use eframe::egui::{
-    accesskit::Role, pos2, vec2, Align, Align2, Color32, Id, Rect, Sense, Ui, WidgetInfo,
+    accesskit::Role, pos2, vec2, Align, Align2, Color32, Id, OpenUrl, Rect, Sense, Ui, WidgetInfo,
 };
 
 /// What guests call a host who has not said a name; see `Studio::host_name`.
 pub const UNNAMED: &str = "The host";
 /// Of a name, in letters.
 const LONGEST: usize = 24;
+const NOT_TRIED: &str = "https://getroadie.cloud/guide/live-sessions/#what-has-not-been-tried";
 
 pub const KINDS: [LinkKind; 2] = [LinkKind::SameWifi, LinkKind::Anywhere];
 
@@ -86,6 +87,14 @@ impl SessionPanel {
                 deeds.push(Deed::Open(kind));
             }
             ui.add_space(size::GAP);
+        }
+        hint(
+            ui,
+            "New, and not yet tried by a whole band. Test it with one friend first.",
+        );
+        let guide = "What has not been tried, in the guide";
+        if link_that_says(ui, "What has not been tried", guide) {
+            ui.ctx().open_url(OpenUrl::new_tab(NOT_TRIED));
         }
     }
 
@@ -401,7 +410,7 @@ fn way(ui: &mut Ui, name: &str, about: &str) -> bool {
     let first = paragraph(ui, name, theme::medium(size::TITLE), theme::IVORY, room);
     let second = paragraph(ui, about, theme::text(size::DENSE), theme::QUIET, room);
     let text = first.size().y + 2.0 + second.size().y;
-    let (_, rect) = ui.allocate_space(vec2(width, text + 28.0));
+    let (_, rect) = ui.allocate_space(vec2(width, text + 20.0));
     let response = ui.interact(rect, ui.unique_id().with(("way", name)), Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
     let painter = ui.painter();
