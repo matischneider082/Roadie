@@ -410,7 +410,7 @@
   scrollbar-width: thin;
   font: 400 20px/1.35 var(--read);
   resize: none;
-  touch-action: pan-y;
+  touch-action: var(--fingers-y);
 }
 .wish .text-field:focus {
   border-color: color-mix(in srgb, var(--ai-signal) 72%, var(--ivory));
@@ -807,7 +807,7 @@
 }
 .ask-panel-floating .panel-header {
   cursor: grab;
-  touch-action: none;
+  touch-action: var(--fingers-play);
   user-select: none;
 }
 .ask-panel-floating .panel-header:active {
@@ -836,7 +836,7 @@
   padding: 0;
   background: transparent;
   cursor: nwse-resize;
-  touch-action: none;
+  touch-action: var(--fingers-play);
 }
 .ask-resize-grip::after {
   content: '';

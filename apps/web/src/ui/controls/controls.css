@@ -216,14 +216,14 @@
   min-width: var(--tap);
   min-height: var(--tap);
   border-radius: var(--radius);
-  touch-action: none;
+  touch-action: var(--fingers-play);
   cursor: grab;
   transition: background-color var(--fade);
 }
 .fader.horizontal {
   --across: 22px;
   /* A finger that goes up or down moves the page it stands on. */
-  touch-action: pan-y;
+  touch-action: var(--fingers-y);
 }
 .fader.level {
   --end: 3.5px;
@@ -423,7 +423,7 @@
   align-items: center;
   min-width: var(--tap-large);
   border-radius: var(--radius);
-  touch-action: none;
+  touch-action: var(--fingers-play);
   cursor: grab;
   transition: background-color var(--fade);
 }

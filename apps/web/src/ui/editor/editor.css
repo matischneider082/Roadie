@@ -34,7 +34,7 @@
   left: calc(50% - 60px);
   width: 120px;
   height: 36px;
-  touch-action: none;
+  touch-action: var(--fingers-play);
   cursor: ns-resize;
 }
 .editor-handle::before {
@@ -61,7 +61,7 @@
   align-self: stretch;
   margin: 0 0 6px;
   padding-top: 18px;
-  touch-action: none;
+  touch-action: var(--fingers-play);
   cursor: ns-resize;
 }
 .editor-title b,
@@ -90,7 +90,7 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  touch-action: none;
+  touch-action: var(--fingers-play);
 }
 .editor-notes canvas {
   position: absolute;

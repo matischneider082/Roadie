@@ -26,6 +26,8 @@
   color: var(--ivory);
   font-family: var(--read);
   overflow: hidden;
+  /* On a stage nothing may become larger by chance. */
+  touch-action: var(--fingers-play);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -712,7 +714,7 @@ body:has(.controller) > .sheet-layer .sheet.bottom {
 }
 /* Its beat counts, so the page is never moved from there. */
 .ctrl-pad-tap {
-  touch-action: none;
+  touch-action: var(--fingers-play);
 }
 /* It stops everything, so nobody should hit it in passing. */
 .ctrl-pad-panic {
@@ -789,7 +791,7 @@ body:has(.controller) > .sheet-layer .sheet.bottom {
   background: var(--low);
   cursor: crosshair;
   overflow: hidden;
-  touch-action: none;
+  touch-action: var(--fingers-play);
   transition: background-color var(--fade);
 }
 .ctrl-xy-pad[data-dragging] {
@@ -1139,7 +1141,7 @@ body:has(.controller) > .sheet-layer .sheet.bottom {
   .controller {
     display: block;
     overflow: hidden auto;
-    touch-action: pan-y;
+    touch-action: var(--fingers-y);
   }
   .ctrl-deck {
     overflow: visible;

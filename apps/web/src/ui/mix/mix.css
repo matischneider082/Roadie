@@ -79,13 +79,14 @@
   overflow: auto hidden;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  touch-action: pan-x;
+  --sideways: pan-x;
+  touch-action: var(--fingers-x);
 }
 .strips * {
   touch-action: inherit;
 }
 .strips :is(.fader, .knob, .knob *) {
-  touch-action: none;
+  touch-action: var(--fingers-play);
 }
 /* What is scrolled out leaves softly, and a line says that Main is not one of them. */
 .strips[data-after] {
@@ -605,17 +606,26 @@ button.strip-name:active {
   }
   /* As long as all strips fit, a finger that goes sideways is on its way to the next pedal. */
   .desk:not([data-scrolls]) .strips {
-    touch-action: none;
+    touch-action: var(--fingers);
   }
   /* Otherwise it brings the others, wherever it sets off, and the next pedal only where there are no more. */
   .desk[data-scrolls] .strips :is(.fader, .knob, .knob *) {
-    touch-action: inherit;
+    touch-action: var(--sideways);
   }
-  .strips[data-after]:not([data-before]) {
-    touch-action: pan-right;
+  /* Safari knows only both ways at once. */
+  @supports (touch-action: pan-right) {
+    .strips[data-after]:not([data-before]) {
+      --sideways: pan-right;
+      touch-action: pan-right pinch-zoom;
+    }
+    .strips[data-before]:not([data-after]) {
+      --sideways: pan-left;
+      touch-action: pan-left pinch-zoom;
+    }
   }
-  .strips[data-before]:not([data-after]) {
-    touch-action: pan-left;
+  :root[data-larger] .desk .strips,
+  :root[data-larger] .desk .strips :is(.fader, .knob, .knob *) {
+    touch-action: manipulation;
   }
   .mix-scale {
     width: 26px;

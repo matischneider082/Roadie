@@ -26,7 +26,7 @@
   padding: 24px 14px;
   overflow-y: auto;
   border-right: 1px solid var(--night-line);
-  touch-action: pan-y;
+  touch-action: var(--fingers-y);
 }
 .create-ways {
   display: flex;

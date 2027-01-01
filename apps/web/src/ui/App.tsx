@@ -219,23 +219,18 @@ export function App({ projectLink = null }: { projectLink?: string | null }) {
   );
 }
 
-/** A long press must not open the browser's menu, nor a pinch or Ctrl with the wheel zoom the page. */
+/** A long press must not open the browser's menu, nor a mouse drag a picture away. */
 function useNoBrowserGestures(): void {
   useEffect(() => {
     const onContextMenu = (event: Event) => {
       // Fields keep it: that is how a finger pastes.
       if (!(event.target as Element).closest('input, textarea')) event.preventDefault();
     };
-    const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey) event.preventDefault();
-    };
     const onDrag = (event: DragEvent) => event.preventDefault();
     document.addEventListener('contextmenu', onContextMenu);
-    document.addEventListener('wheel', onWheel, { passive: false });
     document.addEventListener('dragstart', onDrag);
     return () => {
       document.removeEventListener('contextmenu', onContextMenu);
-      document.removeEventListener('wheel', onWheel);
       document.removeEventListener('dragstart', onDrag);
     };
   }, []);

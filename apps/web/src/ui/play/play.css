@@ -724,7 +724,7 @@
   width: 100%;
   min-height: 0;
   margin-top: -10px;
-  touch-action: none;
+  touch-action: var(--fingers-play);
   cursor: pointer;
 }
 
@@ -1224,7 +1224,7 @@
     margin: 0 calc(-1 * var(--margin)) 0 calc(-1 * var(--edge));
     padding: 0 var(--margin) 2px var(--edge);
     overflow: auto hidden;
-    touch-action: pan-x;
+    touch-action: var(--fingers-x);
     mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
   }
   .stations button {
@@ -1262,7 +1262,7 @@
     flex: 1 0 100%;
     overflow-x: auto;
     scrollbar-width: none;
-    touch-action: pan-x;
+    touch-action: var(--fingers-x);
   }
   .pinned p {
     display: none;

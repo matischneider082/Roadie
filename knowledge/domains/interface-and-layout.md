@@ -64,7 +64,9 @@ Both apps follow one specification. When an app disagrees with it, one of the tw
 
 `viewport.ts` defines the phone media query and the width and height checks for phone and tablet layouts[^viewport]. Keep the breakpoints in sync with the CSS `@media` rules. A wide but short window counts as a phone.
 
-On a phone two things keep a finger from bringing the next pedal: the places in `NOT_FOR_SWIPES`, and a row that goes on beyond its edge. Such a row has `touch-action: pan-x` in its style, as the strips of `Mix` do, and then moves with the finger[^phone-shell].
+On a phone two things keep a finger from bringing the next pedal: the places in `NOT_FOR_SWIPES`, and a row that goes on beyond its edge. Such a row has `touch-action: var(--fingers-x)` in its style, as the strips of `Mix` do, and then moves with the finger[^phone-shell].
+
+Two fingers, a touchpad, or Ctrl with the wheel make the page larger, except where fingers play, slide or move something. `App.css` says what `--fingers`, `--fingers-x`, `--fingers-y` and `--fingers-play` allow, and means something else by them while the page is larger (`data-larger`, set by `larger.ts`), so that two fingers lead back from everywhere. Never write `touch-action: none` or a bare `pan-x`: a test refuses it. Code that takes the wheel or a sideways finger for itself asks `isLarger()` first (`test/look/larger.look.ts`)[^interface-doc].
 
 ## The second line
 

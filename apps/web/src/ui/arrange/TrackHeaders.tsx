@@ -5,6 +5,7 @@ import { useFrame, useJam, useStudio, useView } from '../../core/react';
 import { Fader, Icon, IconButton, MenuButton, type MenuItem } from '../controls';
 import { dbPosition, FLOOR_DB, MeterLevel } from '../controls/level';
 import { PlayerDot, usePlayerOn } from '../jam/PlayerDot';
+import { isLarger } from '../larger';
 import { CATEGORY_NAMES, CategoryIcon } from './CategoryIcon';
 import { carriedBy, type Carried } from './drawTimeline';
 import { Gestures, type GestureHandlers, type PointerKind } from './gestures';
@@ -122,6 +123,7 @@ export function TrackHeaders({ timeline, list, inLines, onChangeSound, onRename,
       e.preventDefault();
     };
     const wheel = (e: WheelEvent) => {
+      if (isLarger()) return;
       e.preventDefault();
       timeline.scrollBy(0, e.deltaY);
     };

@@ -689,6 +689,8 @@
   color: var(--ivory);
   font: var(--type-view);
   cursor: pointer;
+  /* Two fingers may take turns. */
+  touch-action: var(--fingers-play);
   transition: background-color 0.2s, box-shadow 0.2s;
 }
 .tap-pad:active {
@@ -1136,7 +1138,7 @@
     overscroll-behavior-x: contain;
     scroll-padding-inline: var(--edge) var(--margin);
     scrollbar-width: none;
-    touch-action: pan-x;
+    touch-action: var(--fingers-x);
   }
   .top-bar:not(.mobile-top-bar) > * {
     flex: none;
@@ -1230,7 +1232,7 @@
     overscroll-behavior-x: contain;
     scroll-padding-inline: var(--edge) var(--margin);
     scrollbar-width: none;
-    touch-action: pan-x;
+    touch-action: var(--fingers-x);
   }
   .second-row > .chooser.large,
   .second-row > .chooser.large button {

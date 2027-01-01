@@ -202,3 +202,5 @@ On phones, use **Menu → Roadie** to open the full-width panel. Sound design in
 ## Accessibility
 
 Every interactive control carries an accessible name for screen readers and is reachable by keyboard with a visible 2 px ivory focus ring. Colour is never the sole indicator: strings carry their note letters, bypassed controls read `Off`, and `In tune` is written out in words. In the browser app every view keeps its name, a way to its neighbours and the height it needs in a window at 400 per cent; what does not fit scrolls. The same answer given twice is said again.
+
+In the browser app two fingers, a touchpad, or Ctrl with the wheel make the page larger, as everywhere on the web. Where fingers play, slide or move something they do only that: on the neck and the keys, sliders and knobs, the timeline and the note editor, the footswitches of a phone and the Stage controller. While the page is larger one finger moves it, no swipe brings the next pedal, and two fingers make it smaller again from everywhere, also from the neck. So no style writes out what `touch-action` allows: it takes `--fingers`, `--fingers-x`, `--fingers-y` or `--fingers-play` from `App.css`.

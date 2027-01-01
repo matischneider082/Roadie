@@ -4,14 +4,34 @@
 *::after {
   box-sizing: border-box;
 }
+/*
+ * What the browser may do with fingers. Two make the page larger, except on what they play, slide or move: those places
+ * say so with --fingers-play. Nothing else is the browser's unless an area asks for it.
+ */
+:root {
+  --fingers: pinch-zoom;
+  --fingers-x: pan-x pinch-zoom;
+  --fingers-y: pan-y pinch-zoom;
+  --fingers-play: none;
+}
+/* While the page is larger one finger moves it, and two lead back from everywhere. */
+:root[data-larger] {
+  --fingers: manipulation;
+  --fingers-x: manipulation;
+  --fingers-y: manipulation;
+  --fingers-play: pinch-zoom;
+}
+/* A list hands on what it cannot scroll itself, or a finger on it would move nothing. */
+:root[data-larger] * {
+  overscroll-behavior: auto !important;
+}
 html {
   height: 100%;
   height: 100dvh;
   max-width: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  /* Fingers play and drag here; the browser does nothing with them unless an area asks. */
-  touch-action: none;
+  touch-action: var(--fingers);
   -webkit-text-size-adjust: none;
   text-size-adjust: none;
 }
@@ -79,7 +99,7 @@ button {
 .scrolls {
   overflow: auto;
   overscroll-behavior: contain;
-  touch-action: pan-y;
+  touch-action: var(--fingers-y);
   mask-image: linear-gradient(transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
 }
 /* A mouse needs the bar, when it is there: a plain thin line, without the arrows that the standard one has on Windows. */

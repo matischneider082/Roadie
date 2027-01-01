@@ -12,7 +12,7 @@
   overscroll-behavior: contain;
   scroll-padding-block: 16px 24px;
   container-type: inline-size;
-  touch-action: pan-y;
+  touch-action: var(--fingers-y);
   padding: var(--stage-above) var(--stage-right) var(--stage-below) var(--stage-left);
   color: var(--ivory);
   background: linear-gradient(155deg, var(--ground), var(--low));
@@ -579,7 +579,7 @@
 }
 
 .stage-run[data-rhythm] .stage-highway {
-  touch-action: none;
+  touch-action: var(--fingers-play);
 }
 
 .stage-highway canvas {
@@ -638,6 +638,7 @@
 }
 
 .stage-rhythm .button {
+  touch-action: var(--fingers-play);
   width: clamp(180px, 55vw, 340px);
   background: var(--lamp);
   color: var(--chassis-well);

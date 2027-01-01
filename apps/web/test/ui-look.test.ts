@@ -83,6 +83,16 @@ describe('colours', () => {
   });
 });
 
+describe('fingers', () => {
+  it('can make the page smaller again everywhere, because no style takes two of them for itself', () => {
+    // App.css says what the names mean, and that they mean something else while the page is larger.
+    const taken = sources(ui, /\.css$/).flatMap(([file, text]) =>
+      [...text.matchAll(/touch-action:\s*([^;{}]+);/g)].map(([, value]) => value!).filter((value) => /^(none|auto)$|^pan-(?!.*pinch-zoom)/.test(value)).map((value) => `${file}: ${value}`),
+    );
+    expect(taken).toEqual([]);
+  });
+});
+
 describe('the notes of a chord', () => {
   it('stand from the lowest up, each once', () => {
     expect(notesOf([69, 50, 53, 60, 64, 62])).toBe('D, F, C, E, A');

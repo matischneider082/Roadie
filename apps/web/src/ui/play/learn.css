@@ -87,7 +87,7 @@
   .practice-scroll {
     flex: 1;
     overflow: auto;
-    touch-action: pan-x;
+    touch-action: var(--fingers-x);
     padding-inline: var(--edge) var(--margin);
     padding-top: 8px;
   }
@@ -193,7 +193,7 @@
     gap: 18px;
     padding-inline: 20px;
     overflow-x: auto;
-    touch-action: pan-x;
+    touch-action: var(--fingers-x);
     scrollbar-width: none;
   }
   .app:has(.learning) .top-bar > * {

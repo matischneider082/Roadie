@@ -953,7 +953,7 @@
     padding-block: 0 16px;
     overflow: hidden auto;
     scroll-padding: 0;
-    touch-action: pan-y;
+    touch-action: var(--fingers-y);
   }
   .board :is(.board-unit, .board-empty-place) {
     flex: none;

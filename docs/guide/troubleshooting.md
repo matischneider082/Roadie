@@ -73,6 +73,10 @@ The error banner inside **Roadie → Sound design** explains the cause and offer
 - **Browser app**: browser storage belongs to one browser profile on one device. Another browser, a private window, or cleared site data starts empty.
 - If Roadie ever crashed while it opened a song, it holds that song closed on the next launch and offers **Start empty** or **Open it anyway**. The song stays intact in your song list. In the desktop app, a song you had never saved is then in the list as **…, left behind**.
 
+## Something is too small to read
+
+In the browser app, spread two fingers on a touchscreen or touchpad, or hold Ctrl (Command on a Mac) and press plus. Two fingers do not enlarge the page where they play or move something, such as on the neck and the timeline. While it is larger, one finger moves the page, and two bring it back from anywhere.
+
 ## None of this helps
 
 [Open an issue](https://github.com/matischneider082/Roadie/issues) describing what you did, what you expected, what happened, and your OS, browser/app version and MIDI controller model. Never include API keys or live-session URLs. To report a security vulnerability privately, follow [the security policy](../../SECURITY.md).

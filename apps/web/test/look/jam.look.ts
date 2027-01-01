@@ -711,23 +711,29 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
     it('does not take a second tap on what was there before for "Never mind"', async () => {
       const host = await knock({ size: PHONE });
       const state = () => page.evaluate<string>('studio.jam.state');
-      // Where lines break, and so what comes up where, is a matter of the host's name. This is as quick as a second tap.
+      /**
+       * Where lines break, and so what comes up where, is a matter of the host's name. Both taps come from within the page,
+       * where a busy computer cannot come between them.
+       */
+      const twice = (words: string) => page.evaluate(`(async () => {
+        button('${words}').focus();
+        button('${words}').click();
+        while (!button('Never mind')) await new Promise(requestAnimationFrame);
+        button('Never mind').click();
+      })()`);
       close(host, 'notNow');
       await page.until('button("Ask again")');
-      await page.press('Ask again');
-      await page.press('Never mind');
+      await twice('Ask again');
       expect(await state()).toBe('waiting');
 
       host.reachable = false;
       host.line?.cut();
       await page.until('button("Try now")');
       host.reachable = true;
-      await page.evaluate('button("Try now").focus()');
-      await page.key('Enter');
-      expect(await heading()).toBe('Waiting for Mira to let you in');
-      expect(await focused()).toBe('H1 Waiting for Mira to let you in');
-      await page.press('Never mind');
+      await twice('Try now');
       expect(await state()).toBe('waiting');
+      await page.until('document.querySelector(".door h1").innerText === "Waiting for Mira to let you in"', 5000);
+      expect(await focused()).toBe('H1 Waiting for Mira to let you in');
 
       // A moment later it means what it says.
       await new Promise((resolve) => setTimeout(resolve, 700));
@@ -868,8 +874,8 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       };
       const scale = () => page.evaluate<number>('visualViewport.scale');
       /** Two fingers that move from one distance to another. */
-      const pinch = async (from: number, to: number) => {
-        const both = (apart: number) => [-1, 1].map((side, id) => ({ id, x: width / 2, y: 200 + (side * apart) / 2 }));
+      const pinch = async (from: number, to: number, y = 200) => {
+        const both = (apart: number) => [-1, 1].map((side, id) => ({ id, x: width / 2, y: y + (side * apart) / 2 }));
         await fingers('touchStart', ...both(from));
         for (let step = 1; step <= 12; step++) await fingers('touchMove', ...both(from + ((to - from) * step) / 12));
         await fingers('touchEnd');
@@ -890,7 +896,7 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       await expect.poll(() => host.of('hello')).toHaveLength(1);
       expect(host.of('hello')[0]).toMatchObject({ name: 'Ana', makesSound: true });
 
-      // Whoever is let in while it is large can make it smaller again, and then it stays as it is.
+      // Whoever is let in while it is large can make it smaller again, and then two fingers on the strings only play.
       await pinch(80, 240);
       expect(await scale()).toBeGreaterThan(1.5);
       host.letIn();
@@ -898,7 +904,8 @@ describe.skipIf(!browserPath)('a guest of a session, in a real browser', () => {
       await page.rest();
       await pinch(300, 40);
       expect(await scale()).toBeCloseTo(1, 1);
-      await pinch(80, 240);
+      const strings = await page.evaluate<number>(`(({ top, bottom }) => (top + bottom) / 2)(document.querySelector('.neck').getBoundingClientRect())`);
+      await pinch(20, 120, strings);
       expect(await scale()).toBeCloseTo(1, 1);
     }, 60_000);
   });

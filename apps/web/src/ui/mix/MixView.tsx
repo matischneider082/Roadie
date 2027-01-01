@@ -11,6 +11,7 @@ import { Button, Fader, Icon, isKeyboardUser, Knob, Lamp, Meter, useReducedMotio
 import { dbPosition, SCALE } from '../controls/level';
 import { NeckStrip } from '../frame/NeckStrip';
 import { PlayerDot, usePlayerOn } from '../jam/PlayerDot';
+import { isLarger } from '../larger';
 import { meaning } from '../mobile/swipe';
 import { useIsPhone } from '../mobile/viewport';
 import { useUsual } from '../play/useUsual';
@@ -41,7 +42,7 @@ export function MixView() {
   useEffect(() => {
     const element = strips.current!;
     const wheel = (event: WheelEvent) => {
-      if (event.deltaX !== 0 || event.ctrlKey) return;
+      if (event.deltaX !== 0 || event.ctrlKey || isLarger()) return;
       element.scrollLeft += event.deltaY;
       event.preventDefault();
     };
