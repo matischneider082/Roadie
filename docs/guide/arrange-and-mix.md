@@ -79,7 +79,7 @@ Open the song panel by tapping the song's title at the top left (on a phone also
 | Each track by itself | A folder of WAV files | A ZIP file of WAV files |
 | Notes for other music software | MIDI | MIDI |
 
-Songs saved in either app open directly in the other, and unsaved work is restored automatically the next time you open Roadie.
+Songs saved in either app open directly in the other, and unsaved work is there again when you open Roadie.
 
 Exported WAV files render everything on your tracks. [Your real guitar](real-guitar.md) on a live audio input is not included, because Roadie records notes rather than live audio streams.
 
