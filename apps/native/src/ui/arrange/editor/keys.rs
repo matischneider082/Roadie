@@ -118,8 +118,12 @@ impl Editor {
         let steps = way(Modifiers::ALT, Key::ArrowDown, Key::ArrowUp)
             + way(none, Key::ArrowDown, Key::ArrowUp);
         let across = way(none, Key::ArrowLeft, Key::ArrowRight);
-        let louder =
-            pressed(none, Key::Plus) + pressed(none, Key::Equals) - pressed(none, Key::Minus);
+        // Whoever dictates says signs without meaning them. With the Tab key one comes here on purpose.
+        let louder = if focused || keys::single_keys(ui.ctx()) {
+            pressed(none, Key::Plus) + pressed(none, Key::Equals) - pressed(none, Key::Minus)
+        } else {
+            0
+        };
         let drums = page(studio, id).is_some_and(|p| p.drums);
         let up = steps + octaves * if drums { 1 } else { 12 };
         if state.selected_notes.is_empty() {

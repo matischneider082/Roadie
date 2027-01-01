@@ -41,6 +41,17 @@ const TOOLS: [Tool; 5] = [
     Tool::Delete,
 ];
 
+/// The key that does the same.
+fn key(tool: Tool) -> Option<&'static str> {
+    match tool {
+        Tool::All => Some("Ctrl + A"),
+        Tool::Lower => Some("Shift + Down"),
+        Tool::Higher => Some("Shift + Up"),
+        Tool::Tidy => None,
+        Tool::Delete => Some("Delete"),
+    }
+}
+
 impl Editor {
     /// Returns true when the user is done.
     pub(super) fn tools(
@@ -66,17 +77,17 @@ impl Editor {
 
         let any = !state.selected_notes.is_empty();
         let make = |i: usize, shown: Shown| {
-            let octave = |icon, word, says| {
+            let octave = |icon, word| {
                 let button = match shown {
-                    Shown::Full => Button::new(word).icon(icon).icon_size(20.0).says(says),
-                    _ => icon_button(icon, says).icon_size(22.0),
+                    Shown::Full => Button::new(word).icon(icon).icon_size(20.0),
+                    _ => icon_button(icon, word).icon_size(22.0),
                 };
                 button.enabled(any && !drums)
             };
             match TOOLS[i] {
                 Tool::All => Button::new("Select all").enabled(!empty),
-                Tool::Lower => octave(Icon::ChevronDown, "Octave down", "An octave lower"),
-                Tool::Higher => octave(Icon::ChevronUp, "Octave up", "An octave higher"),
+                Tool::Lower => octave(Icon::ChevronDown, "Octave down"),
+                Tool::Higher => octave(Icon::ChevronUp, "Octave up"),
                 Tool::Tidy if shown == Shown::Glyph => {
                     deed(shown, "Tidy timing", "Tidy", Icon::Clock).lamp(tidied)
                 }
@@ -101,7 +112,7 @@ impl Editor {
         let (shown, places) = row.place(ui, 0.0, TOOLS.len(), make);
         let mut picked = None;
         for (i, rect) in places.into_iter().enumerate() {
-            if make(i, shown).at(ui, rect).clicked() {
+            if make(i, shown).key(key(TOOLS[i])).at(ui, rect).clicked() {
                 picked = Some((TOOLS[i], rect));
             }
         }

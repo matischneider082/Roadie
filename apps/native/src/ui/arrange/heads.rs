@@ -535,7 +535,8 @@ fn header(ui: &Ui, scene: &Scene, track: &Track, head: Rect, mut look: Look, wan
             pos2(at.name.left() + 3.0, at.mute.center().y),
             look.lifted,
         );
-        let more = icon_button(Icon::More, "Track menu").tag(id);
+        let name = format!("More for {}", track.name);
+        let more = icon_button(Icon::More, &name).known_as("More").tag(id);
         let more = more.icon_size(23.0).ink(theme::QUIET);
         if more.at(ui, at.more).clicked() {
             wanted.open = Some(Open::Menu {

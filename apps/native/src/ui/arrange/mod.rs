@@ -713,7 +713,7 @@ impl Arrange {
                 }
             }
         }
-        if pressed(Modifiers::NONE, Key::M) {
+        if keys::single_keys(ui.ctx()) && pressed(Modifiers::NONE, Key::M) {
             self.name_section(studio, state, self.section_button);
         }
     }

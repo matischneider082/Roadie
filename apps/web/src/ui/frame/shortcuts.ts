@@ -5,9 +5,15 @@ import type { Studio } from '../../core/studio';
 import { isKeyboardUser } from '../controls';
 import { getSelection, type ViewName } from '../selection';
 import { goAsk, goBack, isCovered, isField, keysOctave, pressRecord, redo, sheet, showView, singleKeys, switchTrack, toggleKeys, toggleTuner, typing, undo } from './state';
+import type { Page } from './words';
+
+const NOTES = 'Notes of a block';
+/** Where a key does what it does nowhere else. */
+type Place = 'Create' | 'Mix' | 'Arrange' | typeof NOTES;
+export type Shortcut = readonly [keys: string, does: string, where?: Place];
 
 /** For the list in `HelpSheet`, which calls them as they are called on the computer in use. */
-export const SHORTCUTS: readonly [keys: string, does: string][] = [
+export const SHORTCUTS: readonly Shortcut[] = [
   ['Space', 'Play or stop'],
   ['R', 'Record'],
   ['Shift + R', 'Capture what you just played'],
@@ -22,24 +28,48 @@ export const SHORTCUTS: readonly [keys: string, does: string][] = [
   ['T', 'Tuner on or off'],
   ['S', 'Ask Roadie'],
   ['Up, Down', 'Previous or next track'],
-  ['M, Shift + M', 'Mix: Mute or Solo for the chosen track'],
   ['N', 'Letters play notes, on or off'],
   ['?', 'This list'],
   ['Ctrl + S', 'Save a copy as a file'],
-  // In Create; see CreateView.tsx.
-  ['Ctrl + Enter', 'Create: write the song'],
-  // In Arrange; see ArrangeView.tsx.
-  ['Left, Right', 'Arrange: select a block, and then move it. Alt + Up or Down takes it to another track'],
-  ['Shift + arrows', 'Arrange: select the next block as well'],
-  ['Ctrl + A', 'Arrange: select all blocks'],
-  ['Ctrl + C, Ctrl + X', 'Arrange: copy or cut what is selected'],
-  ['Ctrl + V', 'Arrange: paste at the bar the playhead is in'],
-  ['Ctrl + D', 'Arrange: duplicate what is selected'],
-  ['M', 'Arrange: name a new section'],
-  ['Delete', 'Arrange: delete the selected blocks'],
-  ['Enter', 'Arrange: open the notes of the selected block'],
-  ['Escape', 'Arrange: let go of what is selected'],
+  // See CreateView.tsx.
+  ['Ctrl + Enter', 'Write the song', 'Create'],
+  ['M, Shift + M', 'Mute or Solo for the chosen track', 'Mix'],
+  // See ArrangeView.tsx, and for the last one RulerHandles.tsx.
+  ['Left, Right', 'Select a block, and then move it', 'Arrange'],
+  ['Alt + Up, Down', 'Take the selected block to another track', 'Arrange'],
+  ['Shift + arrows', 'Select the next block as well', 'Arrange'],
+  ['Ctrl + A', 'Select all blocks', 'Arrange'],
+  ['Ctrl + C, Ctrl + X', 'Copy or cut what is selected', 'Arrange'],
+  ['Ctrl + V', 'Paste at the bar the playhead is in', 'Arrange'],
+  ['Ctrl + D', 'Duplicate what is selected', 'Arrange'],
+  ['M', 'Name a new section', 'Arrange'],
+  ['Delete', 'Delete the selected blocks', 'Arrange'],
+  ['Enter', 'Open the notes of the selected block', 'Arrange'],
+  ['Escape', 'Let go of what is selected', 'Arrange'],
+  ['Tab', 'Reach the playhead and the cycle, which the arrows then move', 'Arrange'],
+  // See noteEditor.ts.
+  ['Left, Right', 'Choose a note, and then move it', NOTES],
+  ['Up, Down', 'Higher or lower', NOTES],
+  ['Shift + arrows', 'An octave higher or lower, longer or shorter', NOTES],
+  ['+, -', 'Louder or quieter', NOTES],
+  ['Enter', 'Write a note', NOTES],
+  ['Ctrl + A', 'Select all notes', NOTES],
+  ['Delete', 'Delete the selected notes', NOTES],
+  ['Escape', 'Let go of them, and then close the block', NOTES],
 ];
+
+/** What somebody looks for who opens the list on that page. */
+const ON: Partial<Record<Page, readonly Place[]>> = { create: ['Create'], mix: ['Mix'], arrange: ['Arrange', NOTES] };
+
+/** The list in parts, those of the open page first. Where there is only one it needs no name. */
+export function inGroups(list: readonly Shortcut[], page: Page): { name: string | null; rows: readonly Shortcut[] }[] {
+  const places = [...new Set(list.map(([, , where]) => where))];
+  const isHere = (where?: Place) => where !== undefined && (ON[page]?.includes(where) ?? false);
+  return [...places.filter(isHere), ...places.filter((where) => !isHere(where))].map((where) => ({
+    name: places.length > 1 ? (where ?? 'On every page') : null,
+    rows: list.filter(([, , there]) => there === where),
+  }));
+}
 
 /** A letter, a digit or a sign, alone or with Shift. */
 const SINGLE = /^(Shift \+ )?\S$/;
@@ -56,6 +86,7 @@ export function keysHere(keys: string, isMac: boolean, withSingle: boolean): str
     .replaceAll('Ctrl + ', '⌘')
     .replace(/Shift \+ (\S)(?!\S)/g, '⇧$1')
     .replaceAll('Shift + ', '⇧ ')
+    .replaceAll('Alt + ', '⌥ ')
     .replaceAll('Enter', 'Return');
 }
 

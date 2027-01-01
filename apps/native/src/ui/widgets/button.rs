@@ -7,10 +7,15 @@ use super::{
     paint::{answer, lamp, stroke, touched},
     Icon,
 };
-use crate::theme::{self, size};
+use crate::{
+    theme::{self, size},
+    ui::typing::shortcut,
+};
 use eframe::egui::{
-    self, accesskit::Role, pos2, vec2, Align2, Color32, FontId, Id, Rect, RectAlign, Response,
-    Sense, StrokeKind, Tooltip, Ui, Vec2, WidgetInfo,
+    self,
+    accesskit::{Node, Role},
+    pos2, vec2, Align2, Color32, FontId, Id, Rect, RectAlign, Response, Sense, StrokeKind, Tooltip,
+    Ui, Vec2, WidgetInfo,
 };
 
 /// What a button is, which decides how it is drawn.
@@ -45,6 +50,7 @@ pub struct Button<'a> {
     about: Option<&'a str>,
     known_as: Option<&'a str>,
     says: Option<&'a str>,
+    key: Option<&'a str>,
     icon: Option<Icon>,
     icon_only: bool,
     over: bool,
@@ -82,6 +88,7 @@ impl<'a> Button<'a> {
             about: None,
             known_as: None,
             says: None,
+            key: None,
             icon: None,
             icon_only: false,
             over: false,
@@ -175,6 +182,11 @@ impl<'a> Button<'a> {
         self.says = Some(words);
         self
     }
+    /// The key that does the same, as in the list of keys. Like the name of a sign it is shown by [`in_words`].
+    pub fn key(mut self, keys: Option<&'a str>) -> Self {
+        self.key = keys;
+        self
+    }
     /// Tells apart buttons with the same label in the same place.
     pub fn tag(mut self, tag: impl std::hash::Hash + std::fmt::Debug) -> Self {
         self.tag = Id::NULL.with(tag);
@@ -254,8 +266,18 @@ impl<'a> Button<'a> {
         if ui.is_rect_visible(rect) {
             self.paint(ui, rect, &response);
         }
-        if self.icon_only {
-            in_words(&response, self.says.unwrap_or(self.label));
+        let name = self.says.unwrap_or(self.label);
+        let key = self.key.filter(|_| self.enabled).map(shortcut);
+        if let Some(key) = &key {
+            let tell = |node: &mut Node| node.set_keyboard_shortcut(key.as_ref());
+            ui.ctx().accesskit_node_builder(response.id, tell);
+        }
+        // `Delete` needs no more words about the key of the same name.
+        match key.filter(|key| key != self.label) {
+            Some(key) if self.icon_only => in_words(&response, &format!("{name} ({key})")),
+            Some(key) => in_words(&response, &key),
+            None if self.icon_only => in_words(&response, name),
+            None => {}
         }
         response
     }

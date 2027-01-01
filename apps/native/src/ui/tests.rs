@@ -2395,7 +2395,7 @@ fn the_song_has_large_touch_areas_as_well() {
         check_touch_areas(&s, "several blocks");
         s.ui.state.open_region = Some(region);
         s.rest(3);
-        assert!(s.has("An octave higher"));
+        assert!(s.has("Octave up"));
         check_touch_areas(&s, "notes");
         s.ui.state.open_region = None;
         s.tap(Role::Button, "Session");

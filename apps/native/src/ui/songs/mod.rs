@@ -154,7 +154,9 @@ impl Songs {
         form::heading(ui, "Open", false);
         ui.scope(|ui| self.recent(ui, studio));
         form::heading(ui, "Keyboard shortcuts", false);
-        ui.scope(|ui| credits::shortcuts(ui, &keys::LIST));
+        keys::single_keys_switch(ui, studio);
+        let list = keys::list(ui.ctx());
+        ui.scope(|ui| credits::shortcuts(ui, &list));
         ui.add_space(size::GAP);
         form::note(ui, keys::HANDS_FREE);
         form::heading(ui, "About the sounds", false);

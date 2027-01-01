@@ -9,11 +9,14 @@ import { phonePart } from '../mobile/state';
 import { useIsPhone, useMediaQuery } from '../mobile/viewport';
 import { useSelection } from '../selection';
 import './help.css';
-import { keysHere, SHORTCUTS } from './shortcuts';
+import { inGroups, keysHere, SHORTCUTS, type Shortcut } from './shortcuts';
 import { goAsk, helpPage, singleKeys, surface, type HelpPage } from './state';
 import { PAGES, wordsFor, type Page } from './words';
 
 const narrow = globalThis.matchMedia?.(NARROW_QUERY) ?? null;
+/** Where frame.css takes the volume out of the line at the top. */
+const TIGHT_QUERY = '(min-width: 800px) and (min-height: 560px) and (max-width: 899px)';
+const tight = globalThis.matchMedia?.(TIGHT_QUERY) ?? null;
 
 const PARTS: readonly Option<HelpPage>[] = [
   { value: 'words', label: 'What is what' },
@@ -41,7 +44,7 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
     // Below the list it would take what little height a phone has, or a window with letters four times as large.
     <Sheet title={isPocket ? 'Keyboard shortcuts' : 'Help'} side="left" onClose={onClose} footer={!isPhone && more}>
       {!isPocket && <Chooser className="help-pages" label="Help" options={PARTS} value={chosen} onChange={helpPage.set} />}
-      {isPocket || chosen === 'keys' ? <Keys /> : <Words page={page} />}
+      {isPocket || chosen === 'keys' ? <Keys page={page} /> : <Words page={page} />}
       {isPhone && <p className="help-more">{more}</p>}
     </Sheet>
   );
@@ -67,7 +70,8 @@ function Words({ page }: { page: Page }) {
   const jam = useJam();
   const isPhone = useIsPhone();
   const isNarrow = useMediaQuery(narrow);
-  return wordsFor(page, jam, isPhone, isNarrow).map(({ name, words }) => (
+  const isTight = useMediaQuery(tight);
+  return wordsFor(page, jam, { isPhone, isNarrow, isTight }).map(({ name, words }) => (
     <section key={name}>
       <h3>{name}</h3>
       <dl className="help-list">
@@ -86,12 +90,16 @@ function Words({ page }: { page: Page }) {
 }
 
 /** Every key that somebody may use here, and a switch for those that act when they are pressed alone. */
-function Keys() {
+function Keys({ page }: { page: Page }) {
   const jam = useJam();
   const isPhone = useIsPhone();
   const withSingle = singleKeys.use() === 'on';
   // A tablet with a keyboard says that it is a Mac as well, and has the same keys.
   const isMac = /Mac|iP/.test(navigator.platform);
+  const list = (jam ? keysFor(jam, isPhone) : SHORTCUTS).flatMap(([keys, does, where]): Shortcut[] => {
+    const here = keysHere(keys, isMac, withSingle);
+    return here ? [[here, does, where]] : [];
+  });
   return (
     <>
       {/* Above the list, which grows shorter below it. */}
@@ -101,17 +109,19 @@ function Keys() {
         on={withSingle}
         onChange={(on) => singleKeys.set(on ? 'on' : 'off')}
       />
-      <dl className="help-list">
-        {(jam ? keysFor(jam, isPhone) : SHORTCUTS).map(([keys, does]) => {
-          const here = keysHere(keys, isMac, withSingle);
-          return here && (
-            <div key={keys}>
-              <dt>{here}</dt>
-              <dd>{does}</dd>
-            </div>
-          );
-        })}
-      </dl>
+      {inGroups(list, page).map(({ name, rows }) => (
+        <section key={name}>
+          {name && <h3>{name}</h3>}
+          <dl className="help-list">
+            {rows.map(([keys, does]) => (
+              <div key={keys}>
+                <dt>{keys}</dt>
+                <dd>{does}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
     </>
   );
 }

@@ -99,8 +99,8 @@ export const PAGES: Record<Page, About> = {
       ['Drummer', 'Add drums that play a beat for you'],
       ['Section', 'Name a part of the song, such as a verse or a chorus'],
       ['Select', 'Choose several blocks at once'],
-      ['Mute', 'Silence a track', 'mute'],
-      ['Solo', 'Hear a track alone', 'solo'],
+      ['Mute', 'Silence a track'],
+      ['Solo', 'Hear a track alone'],
     ],
     guide: { page: 'arrange-and-mix', about: 'how to arrange and mix' },
   },
@@ -130,18 +130,27 @@ const CHANGES = ['Track', 'Drummer'];
 const ADDS = ['Track', 'Drummer', 'Section'];
 const ADD: Word = ['Add', 'A track, a drummer, or a name for a part of the song'];
 
+/** What the window has room for. */
+interface Room {
+  isPhone?: boolean;
+  /** One word for all that can be added in Arrange. */
+  isNarrow?: boolean;
+  /** The line at the top has Capture or the volume, but not both, see HelpSheet.tsx. */
+  isTight?: boolean;
+}
+
 /** The words of a page, and those around it. A phone has most of these in its menu, which explains them itself. */
 export function wordsFor(
   page: Page,
   jam: Pick<Jam, 'me' | 'settings' | 'sound'> | null,
-  isPhone: boolean,
-  isNarrow = false,
+  { isPhone = false, isNarrow = false, isTight = false }: Room = {},
 ): { name: string; words: readonly Word[] }[] {
   const keys = jam && keysFor(jam).map(([key]) => key);
   const has = (word: keyof typeof BARS): boolean => {
     if (isPhone) return !jam && word === 'Capture';
     // It has a frame of its own.
     if (page === 'create' && word === 'Layout') return false;
+    if (isTight && !jam && word === 'Main' && page !== 'mix') return false;
     if (!keys) return true;
     return word === 'Main' ? !isSilent(jam) : keys.includes(KEY_OF[word] ?? '');
   };

@@ -417,12 +417,12 @@ describe('the help', () => {
   });
   it('has the words of the page before those of the bars, of which a phone has most in its menu', () => {
     const own = PAGES.mix.words.map(([word]) => word);
-    expect(names(wordsFor('mix', null, false))).toEqual([...own, ...Object.keys(BARS)]);
-    expect(names(wordsFor('mix', null, true))).toEqual([...own, 'Capture']);
+    expect(names(wordsFor('mix', null))).toEqual([...own, ...Object.keys(BARS)]);
+    expect(names(wordsFor('mix', null, { isPhone: true }))).toEqual([...own, 'Capture']);
   });
   it('has one word for all that can be added where Arrange has no room for more', () => {
-    expect(names(wordsFor('arrange', null, true)).slice(0, 3)).toEqual(['Track', 'Drummer', 'Section']);
-    expect(names(wordsFor('arrange', null, true, true))).toEqual(['Add', 'Select', 'Mute', 'Solo', 'Capture']);
+    expect(names(wordsFor('arrange', null, { isPhone: true })).slice(0, 3)).toEqual(['Track', 'Drummer', 'Section']);
+    expect(names(wordsFor('arrange', null, { isPhone: true, isNarrow: true }))).toEqual(['Add', 'Select', 'Mute', 'Solo', 'Capture']);
   });
 });
 

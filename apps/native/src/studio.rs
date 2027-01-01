@@ -1005,6 +1005,15 @@ impl Studio {
         self.disk.settings.record_on_first_note = on;
     }
 
+    /// Whether letters, digits and signs do something alone. Remembered.
+    pub fn single_keys(&self) -> bool {
+        !self.disk.settings.single_keys_off
+    }
+
+    pub fn set_single_keys(&mut self, on: bool) {
+        self.disk.settings.single_keys_off = !on;
+    }
+
     pub(crate) fn workspace(&self) -> files::Workspace {
         self.disk.settings.workspace
     }
@@ -1591,6 +1600,16 @@ mod tests {
         b.run(2);
         b.restart();
         assert!(b.studio().record_on_first_note());
+    }
+
+    #[test]
+    fn letters_and_digits_that_are_switched_off_stay_off() {
+        let mut b = Bench::new("single-keys");
+        assert!(b.studio().single_keys());
+        b.studio().set_single_keys(false);
+        b.run(2);
+        b.restart();
+        assert!(!b.studio().single_keys());
     }
 
     #[test]

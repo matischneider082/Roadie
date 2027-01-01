@@ -552,7 +552,7 @@ fn arrange_has_room_for_its_tools_beside_the_panel() {
         apart(&s, screen);
         s.ui.state.open_region = Some(region);
         s.rest(4);
-        assert!(s.has("An octave lower"));
+        assert!(s.has("Octave down"));
         apart(&s, screen);
     }
 }
@@ -562,10 +562,10 @@ fn arrange_has_room_for_its_tools_beside_the_panel() {
 fn apart(s: &Stage, screen: Vec2) {
     let end = screen.x - crate::ui::ai::width(screen.x);
     // Those of the tracks go on behind the bar below them, out of sight.
-    let rows = ["Mute", "Solo", "Track menu"];
+    let of_a_track = |name: &str| ["Mute", "Solo"].contains(&name) || name.starts_with("More for ");
     let buttons = s.controls.iter().filter(|(role, name, rect)| {
         let mine = rect.top() >= 140.0 && rect.left() < end - 1.0;
-        *role == Role::Button && mine && !rows.contains(&name.as_str())
+        *role == Role::Button && mine && !of_a_track(name)
     });
     let buttons: Vec<_> = buttons
         .map(|(_, name, rect)| (name, rect.shrink(0.5)))

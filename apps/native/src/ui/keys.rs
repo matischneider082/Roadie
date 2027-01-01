@@ -37,48 +37,78 @@ enum Command {
     Back,
 }
 
-/// For the list in the songs sheet: everywhere, in Arrange, and while notes are edited.
-pub const LIST: [(&str, &str); 35] = [
-    ("Space", "Play or stop"),
-    ("R", "Record"),
-    ("Shift + R", "Capture what you just played"),
-    ("Enter or ,", "Back to the start"),
-    ("C", "Cycle on or off"),
-    ("K", "Click on or off"),
-    ("T", "Tuner"),
-    ("S", "Ask Roadie"),
-    ("N", "Play: letters play notes, on or off"),
-    ("1, 2, 3", "Play, Arrange, Mix"),
-    ("1 to 6", "Footswitches, while the pedalboard is open"),
-    ("Up, Down", "Previous or next track"),
-    ("Shift", "Faders and knobs in Mix move a tenth as far"),
-    ("Ctrl + Z", "Undo"),
-    ("Ctrl + Shift + Z", "Redo"),
-    ("Ctrl + Y", "Redo"),
-    ("Ctrl + S", "Save"),
-    ("Ctrl + O, Ctrl + N", "Songs: open one or start a new one"),
-    ("Esc", "Close what is open"),
-    // See `arrange/mod.rs`.
-    ("Left, Right", "Arrange: select a block, then move it"),
-    ("Shift + arrows", "Arrange: select the next block as well"),
-    ("Ctrl + A", "Arrange: select all blocks"),
+/// What keys are called, and what they do.
+pub type Row = (&'static str, &'static str);
+
+/// For the list in the songs sheet, by the place where they work. The browser app uses the same words.
+pub const LIST: [(&str, &[Row]); 5] = [
     (
-        "Ctrl + C, Ctrl + X",
-        "Arrange: copy or cut what is selected",
+        "On every page",
+        &[
+            ("Space", "Play or stop"),
+            ("R", "Record"),
+            ("Shift + R", "Capture what you just played"),
+            ("Enter or ,", "Back to the start"),
+            ("C", "Cycle on or off"),
+            ("K", "Click on or off"),
+            ("Ctrl + Z", "Undo"),
+            ("Ctrl + Shift + Z", "Redo"),
+            ("Ctrl + Y", "Redo"),
+            ("1, 2, 3", "Play, Arrange, Mix"),
+            ("T", "Tuner on or off"),
+            ("S", "Ask Roadie"),
+            ("Up, Down", "Previous or next track"),
+            ("Ctrl + S", "Save"),
+            ("Ctrl + O, Ctrl + N", "Songs: open one or start a new one"),
+            ("Esc", "Close what is open"),
+        ],
     ),
-    ("Ctrl + V", "Arrange: paste at the bar the playhead is in"),
-    ("Ctrl + D", "Arrange: duplicate what is selected"),
-    ("Delete", "Arrange: delete the selected blocks"),
-    ("M", "Arrange: name a new section"),
-    ("Enter", "Arrange: open the selected block"),
-    ("Esc", "Arrange: let go of what is selected"),
-    // See `arrange/editor/mod.rs`.
-    ("Up, Down", "Notes: a semitone higher or lower"),
-    ("Shift + Up, Down", "Notes: an octave higher or lower"),
-    ("Left, Right", "Notes: earlier or later by a step"),
-    ("Ctrl + A", "Notes: select all of them"),
-    ("Delete", "Notes: delete the selected ones"),
-    ("Esc", "Notes: let go of them, then close the block"),
+    (
+        "Play",
+        &[
+            ("N", "Letters play notes, on or off"),
+            ("1 to 6", "Footswitches, while the pedalboard is open"),
+        ],
+    ),
+    // See `arrange/mod.rs`, and for the last one `arrange/handles.rs`.
+    (
+        "Arrange",
+        &[
+            ("Left, Right", "Select a block, and then move it"),
+            ("Alt + Up, Down", "Take the selected block to another track"),
+            ("Shift + arrows", "Select the next block as well"),
+            ("Ctrl + A", "Select all blocks"),
+            ("Ctrl + C, Ctrl + X", "Copy or cut what is selected"),
+            ("Ctrl + V", "Paste at the bar the playhead is in"),
+            ("Ctrl + D", "Duplicate what is selected"),
+            ("M", "Name a new section"),
+            ("Delete", "Delete the selected blocks"),
+            ("Enter", "Open the notes of the selected block"),
+            ("Esc", "Let go of what is selected"),
+            (
+                "Tab",
+                "Reach the playhead and the cycle, which the arrows then move",
+            ),
+        ],
+    ),
+    // See `arrange/editor/keys.rs`.
+    (
+        "Notes of a block",
+        &[
+            ("Left, Right", "Choose a note, and then move it"),
+            ("Up, Down", "Higher or lower"),
+            (
+                "Shift + arrows",
+                "An octave higher or lower, longer or shorter",
+            ),
+            ("+, -", "Louder or quieter"),
+            ("Enter", "Write a note"),
+            ("Ctrl + A", "Select all notes"),
+            ("Delete", "Delete the selected notes"),
+            ("Esc", "Let go of them, and then close the block"),
+        ],
+    ),
+    ("Mix", &[("Shift", "Faders and knobs move a tenth as far")]),
 ];
 
 /// Below the list, for those who have no hand for the keyboard.
@@ -147,30 +177,42 @@ pub fn single_keys(ctx: &Context) -> bool {
     ctx.data(|d| d.get_temp(single_keys_id())).unwrap_or(true)
 }
 
+/// For whatever is drawn without a studio at hand.
+pub fn tell_single_keys(ctx: &Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(single_keys_id(), on));
+}
+
 /// The switch for that, to stand above the list.
-pub fn single_keys_switch(ui: &mut Ui) {
+pub fn single_keys_switch(ui: &mut Ui, studio: &mut Studio) {
+    let name = "Letters and digits control the studio";
     let about = "Switch this off if you dictate, or press keys by accident";
-    let on = single_keys(ui.ctx());
-    if let Some(on) = switch(ui, "Letters and digits control the studio", about, on) {
-        ui.ctx().data_mut(|d| d.insert_temp(single_keys_id(), on));
+    if let Some(on) = switch(ui, name, about, studio.single_keys()) {
+        studio.set_single_keys(on);
+        // The list is drawn right after it.
+        tell_single_keys(ui.ctx(), on);
     }
 }
 
 /// [`LIST`] without the keys that are switched off.
-pub fn list(ctx: &Context) -> Vec<(&'static str, &'static str)> {
-    if single_keys(ctx) {
-        return LIST.to_vec();
-    }
+pub fn list(ctx: &Context) -> Vec<(&'static str, Vec<Row>)> {
+    let all = single_keys(ctx);
     let works = |name: &&str| name.trim_start_matches("Shift + ").chars().count() > 1;
-    let left = LIST.iter().filter_map(|(keys, does)| {
+    let left = |(keys, does): &Row| {
+        if all {
+            return Some((*keys, *does));
+        }
         // Of several, those that are single stand last.
         if keys.contains(" to ") || keys.split(", ").all(|name| !works(&name)) {
             return None;
         }
         let keys = keys.split(" or ").find(works)?;
         Some((keys, *does))
-    });
-    left.collect()
+    };
+    let of = |(place, rows): &(&'static str, &[Row])| {
+        let rows: Vec<Row> = rows.iter().filter_map(left).collect();
+        (!rows.is_empty()).then_some((*place, rows))
+    };
+    LIST.iter().filter_map(of).collect()
 }
 
 fn claimed_id() -> Id {
@@ -194,6 +236,7 @@ fn are_claimed(ctx: &Context) -> bool {
 pub fn handle(ctx: &Context, studio: &mut Studio, state: &mut UiState) {
     // Here, because this runs in every frame, whatever has closed the tuner.
     tuner::at_rest(ctx, studio);
+    tell_single_keys(ctx, studio.single_keys());
     if ctx.text_edit_focused() {
         return;
     }
@@ -201,7 +244,7 @@ pub fn handle(ctx: &Context, studio: &mut Studio, state: &mut UiState) {
     // as ever: whoever has pasted from there wants to take it back from there.
     let focused = ctx.memory(|m| m.focused().is_some());
     let covered = ctx.memory(|m| m.top_modal_layer().is_some());
-    // In Arrange, Up and Down move what is selected, and Enter opens a region that is selected alone.
+    // In Arrange, Up and Down are its own while a block is selected or open, and Enter opens one that is selected alone.
     let arranging = state.view == View::Arrange;
     let moving = arranging && (!state.selected.regions().is_empty() || state.open_region.is_some());
     let opening = arranging && state.selected.only().is_some() && state.open_region.is_none();
@@ -496,6 +539,12 @@ mod tests {
         assert!(off(&mut s)[0]);
     }
 
+    /// What the list says about a place.
+    fn rows(place: &str) -> &'static [Row] {
+        let found = LIST.iter().find(|(name, _)| *name == place);
+        found.unwrap_or_else(|| panic!("nothing about {place}")).1
+    }
+
     #[test]
     fn every_key_stands_in_the_list() {
         for (modifiers, key, _) in SHORTCUTS {
@@ -519,20 +568,38 @@ mod tests {
                     .any(|k| k == name)
             };
             let figures = ["1, 2, 3", "1 to 6"];
-            let there = LIST.iter().any(|(keys, _)| {
+            let mut rows = rows("On every page").iter().chain(rows("Play"));
+            let there = rows.any(|(keys, _)| {
                 named(keys) || (figures.contains(keys) && name.parse::<u8>().is_ok())
             });
             assert!(there, "{name} is not in the list");
         }
-        // And those that only the editor of notes answers to.
-        for begins in ["Arrange: ", "Notes: "] {
-            assert!(
-                LIST.iter()
-                    .filter(|(_, does)| does.starts_with(begins))
-                    .count()
-                    > 4,
-                "{begins}"
-            );
+        // And those that only Arrange and the editor of notes answer to.
+        let arrange = [
+            "Left, Right",
+            "Alt + Up, Down",
+            "Shift + arrows",
+            "M",
+            "Delete",
+            "Enter",
+            "Esc",
+            "Tab",
+        ];
+        let notes = [
+            "Left, Right",
+            "Up, Down",
+            "Shift + arrows",
+            "+, -",
+            "Enter",
+            "Ctrl + A",
+            "Delete",
+            "Esc",
+        ];
+        for (place, all) in [("Arrange", arrange), ("Notes of a block", notes)] {
+            for name in all {
+                let there = rows(place).iter().any(|(keys, _)| *keys == name);
+                assert!(there, "{place}: {name}");
+            }
         }
     }
 
@@ -569,10 +636,16 @@ mod tests {
         s.key(Modifiers::NONE, Key::K);
         assert_ne!(on(&mut s), before, "a letter is enough");
         let asked = s.ctx.clone();
-        let named = |ctx: &Context, keys: &str| list(ctx).iter().any(|(k, _)| *k == keys);
-        assert_eq!(list(&asked), LIST);
+        let named = |ctx: &Context, keys: &str| {
+            let list = list(ctx);
+            let mut rows = list.iter().flat_map(|(_, rows)| rows);
+            rows.any(|(k, _)| *k == keys)
+        };
+        let all = LIST.map(|(place, rows)| (place, rows.to_vec()));
+        assert_eq!(list(&asked), all);
 
-        asked.data_mut(|d| d.insert_temp(single_keys_id(), false));
+        s.studio().set_single_keys(false);
+        s.rest(1);
         for (modifiers, key) in [
             (Modifiers::NONE, Key::K),
             (Modifiers::NONE, Key::Num2),
@@ -593,7 +666,15 @@ mod tests {
         for keys in ["Space", "Enter", "Ctrl + Z", "Up, Down", "Delete", "Shift"] {
             assert!(named(&asked, keys), "{keys}");
         }
-        for keys in ["K", "Shift + R", "Enter or ,", "1, 2, 3", "1 to 6", "M"] {
+        for keys in [
+            "K",
+            "Shift + R",
+            "Enter or ,",
+            "1, 2, 3",
+            "1 to 6",
+            "M",
+            "+, -",
+        ] {
             assert!(!named(&asked, keys), "{keys}");
         }
     }

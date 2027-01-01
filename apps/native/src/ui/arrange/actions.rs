@@ -133,6 +133,18 @@ fn button<'a>(tool: Tool, shown: Shown, now: &Now<'a>) -> Button<'a> {
     }
 }
 
+/// The key that does the same. Enter and Delete are about blocks.
+fn key(tool: Tool, section: bool) -> Option<&'static str> {
+    match tool {
+        Tool::Copy => Some("Ctrl + C"),
+        Tool::Paste => Some("Ctrl + V"),
+        Tool::Duplicate => Some("Ctrl + D"),
+        Tool::Edit if !section => Some("Enter"),
+        Tool::Delete if !section => Some("Delete"),
+        _ => None,
+    }
+}
+
 const DUPLICATE_SECTION: &str = "Duplicate. Moves the rest of the song later";
 const DELETE_SECTION: &str = "Delete. Moves the rest of the song earlier";
 const CUT_SECTION: &str = "Cut. Moves the rest of the song earlier";
@@ -411,7 +423,8 @@ impl Arrange {
                     if !offered(tool) {
                         continue;
                     }
-                    let response = button(tool, shown, &now).at(ui, rect);
+                    let button = button(tool, shown, &now).key(key(tool, now.section));
+                    let response = button.at(ui, rect);
                     if std::mem::take(&mut self.back_to_row) {
                         response.request_focus();
                     }

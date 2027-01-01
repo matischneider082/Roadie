@@ -53,6 +53,8 @@ describe.skipIf(!browserPath)('the keys of somebody who works without a pointer'
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
     await page.rest();
   };
+  /** The names above the parts of the help. */
+  const places = () => page.evaluate<string[]>('[...document.querySelectorAll(".sheet h3")].map((e) => e.innerText)');
   /** The help, as it reads: which of its two pages is open, and what stands at the left. */
   const help = () => page.evaluate<{ page: string; words: string[] } | null>(`(() => {
     const sheet = document.querySelector('.sheet');
@@ -212,15 +214,28 @@ describe.skipIf(!browserPath)('the keys of somebody who works without a pointer'
     }
   });
 
+  it('begins with the keys of the page that is open', async () => {
+    await start();
+    await showView('arrange');
+    await page.key('?');
+    await page.press('Keyboard shortcuts');
+    expect(await places()).toEqual(['Arrange', 'Notes of a block', 'On every page', 'Create', 'Mix']);
+    expect((await help())?.words[0]).toBe('Left, Right');
+  });
+
   it('leaves letters and digits alone once they are switched off, also after a reload', async () => {
     await start();
     const before = [await cycle(), await click()];
     await page.key('?');
     await page.tap('.sheet [role=switch]');
     expect((await help())?.words).toEqual([
-      'Space', 'Enter', 'Ctrl + Z', 'Ctrl + Shift + Z', 'Up, Down', 'Ctrl + S', 'Left, Right', 'Shift + arrows', 'Ctrl + A',
-      'Ctrl + C, Ctrl + X', 'Ctrl + V', 'Ctrl + D', 'Delete', 'Enter', 'Escape',
+      'Space', 'Enter', 'Ctrl + Z', 'Ctrl + Shift + Z', 'Up, Down', 'Ctrl + S',
+      // Create, Arrange and the notes. Nothing is left of Mix.
+      'Ctrl + Enter',
+      'Left, Right', 'Alt + Up, Down', 'Shift + arrows', 'Ctrl + A', 'Ctrl + C, Ctrl + X', 'Ctrl + V', 'Ctrl + D', 'Delete', 'Enter', 'Escape', 'Tab',
+      'Left, Right', 'Up, Down', 'Shift + arrows', 'Enter', 'Ctrl + A', 'Delete', 'Escape',
     ]);
+    expect(await places()).toEqual(['On every page', 'Create', 'Arrange', 'Notes of a block']);
     await page.key('Escape');
     expect(await page.evaluate('document.querySelector(".roadie-button").title')).toBe('Ask how something works, or say what to do');
     const tryAll = async () => {
@@ -232,6 +247,7 @@ describe.skipIf(!browserPath)('the keys of somebody who works without a pointer'
       expect(await page.has('.sheet, .side-panel')).toBe(false);
       // In Arrange the letter M names a new section.
       await showView('arrange');
+      await page.until('document.querySelector(".lanes")');
       await page.key('m');
       expect(await page.has('.section-panel')).toBe(false);
       expect(await page.evaluate('document.querySelector(".lanes").ariaDescription')).toBe('Left and Right select a block. Enter opens its notes.');

@@ -9,8 +9,9 @@ use crate::{
     studio::Studio,
     theme,
     ui::{
-        arrange, mix,
+        arrange, keys, mix,
         state::{Selection, UiState, View},
+        typing::shortcut,
     },
 };
 use eframe::egui::{
@@ -1402,6 +1403,17 @@ fn a_song_without_tracks_begins_with_one() {
 #[test]
 fn the_menu_of_a_track_leads_to_notes_at_the_playhead() {
     let mut b = Bench::new("notes at the playhead", Template::SlowSoul);
+    b.listen();
+    // Three dots look the same on every track, and are called after it.
+    let named: Vec<_> = b
+        .nodes
+        .iter()
+        .filter_map(|(_, node)| node.label())
+        .collect();
+    for track in &b.project().tracks {
+        let name = format!("More for {}", track.name);
+        assert!(named.contains(&name.as_str()), "no {name} in {named:?}");
+    }
     let (before, bass) = (b.project().clone(), b.region(1).id);
     let [keys, bass_menu] = [0, 1].map(|i| b.head(i).more.center());
     b.tap(bass_menu);
@@ -1755,6 +1767,100 @@ fn notes_are_chosen_changed_and_written_with_keys() {
     assert_eq!(b.focused(), "Notes");
     b.key(Key::Escape, none);
     assert_eq!(b.state.open_region, None);
+}
+
+/// Whoever dictates says letters and signs without meaning them. With Tab they have come to the notes on purpose.
+#[test]
+fn letters_and_signs_rest_once_they_are_switched_off() {
+    let mut b = Bench::new("single keys", Template::SlowSoul);
+    b.listen();
+    let none = Modifiers::NONE;
+    keys::tell_single_keys(&b.ctx, false);
+    b.key(Key::M, none);
+    assert!(!b.says("New section at bar 1"));
+
+    b.edit(1);
+    b.key(Key::ArrowRight, none);
+    let first = b.region(1).notes[0].clone();
+    assert_eq!(b.state.selected_notes, [first.id]);
+    b.key(Key::Plus, Modifiers::SHIFT);
+    b.key(Key::Minus, none);
+    b.key(Key::Minus, none);
+    assert_eq!(b.region(1).notes[0].vel, first.vel);
+    b.tab_to("Notes");
+    b.key(Key::Minus, none);
+    assert!(b.region(1).notes[0].vel < first.vel);
+    b.key(Key::Escape, none);
+    b.key(Key::Escape, none);
+
+    keys::tell_single_keys(&b.ctx, true);
+    b.ctx.memory_mut(|m| m.stop_text_input());
+    b.rest(2);
+    b.state.selected.clear();
+    b.key(Key::M, none);
+    assert!(b.says("New section at bar 1"));
+}
+
+/// Which key does the same as this button, as a screen reader says it.
+fn key_of(b: &Bench, name: &str) -> Option<String> {
+    let mut nodes = b.nodes.iter().map(|(_, node)| node);
+    let found =
+        nodes.find(|node| node.role() == accesskit::Role::Button && node.label() == Some(name));
+    let found = found.unwrap_or_else(|| panic!("no {name}"));
+    found.keyboard_shortcut().map(str::to_owned)
+}
+
+#[test]
+fn a_deed_for_the_notes_tells_its_key_as_well() {
+    let mut b = Bench::new("keys of deeds for notes", Template::SlowSoul);
+    b.listen();
+    b.edit(1);
+    for name in ["Octave up", "Octave down", "Delete"] {
+        assert_eq!(key_of(&b, name), None, "{name} does nothing yet");
+    }
+    b.key(Key::A, Modifiers::COMMAND);
+    for (name, keys) in [
+        ("Select all", "Ctrl + A"),
+        ("Octave up", "Shift + Up"),
+        ("Octave down", "Shift + Down"),
+        ("Delete", "Delete"),
+    ] {
+        assert_eq!(
+            key_of(&b, name).as_deref(),
+            Some(&*shortcut(keys)),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_deed_tells_its_key_where_a_pointer_rests_on_it() {
+    let mut b = Bench::new("keys of deeds", Template::SlowSoul);
+    b.listen();
+    b.state.selected = Selection::of(b.region(1).id);
+    b.rest(2);
+    let with = |k: &str| Some(shortcut(&format!("Ctrl + {k}")).into_owned());
+    for (name, keys) in [
+        ("Edit", Some("Enter".into())),
+        ("Copy", with("C")),
+        ("Duplicate", with("D")),
+        ("Delete", Some("Delete".into())),
+        ("More", None),
+    ] {
+        assert_eq!(key_of(&b, name), keys, "{name}");
+    }
+    let words = with("D").unwrap();
+    assert!(!b.says(&words));
+    let (_, place) = b
+        .texts
+        .iter()
+        .rev()
+        .find(|(t, _)| t == "Duplicate")
+        .unwrap();
+    let place = place.center();
+    b.frame(vec![Event::PointerMoved(place)]);
+    b.rest(60);
+    assert!(b.says(&words));
 }
 
 #[test]
