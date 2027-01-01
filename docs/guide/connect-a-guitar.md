@@ -2,7 +2,7 @@
 
 Plug in a MIDI keyboard, pad controller or MIDI guitar over USB (or pair it via Bluetooth MIDI in your system) and start playing. Roadie detects it automatically, and opens on **Velvet Room**, a stage electric piano.
 
-Above the neck or piano keys in the Play view, a small lamp lights beside the name of your controller, with the detected MIDI mode of a Jamstik. In the browser app, tap that name, or what stands there instead, to open the settings called **MIDI controller**. On a phone they are under **Menu → Guitar and MIDI**. In the desktop app, tap **Guitar and sound** above the neck, or the name of your controller there. If more than one MIDI device is connected, pick yours on the first page, **Connection** (behind **Choose input** in the desktop app).
+Above the neck or piano keys in the Play view, a small lamp lights beside the name of your controller, with the detected MIDI mode of a Jamstik. In the browser app, tap that name, or what stands there instead, to open the settings called **MIDI controller**. On a phone they are under **Menu → Guitar and MIDI**. In the desktop app, tap **Guitar and sound** above the neck, or the name of your controller there. If more than one MIDI device is connected, pick yours on the first page, **Connection** (behind **Choose input** in the desktop app). Where there is little room, a word such as **No MIDI** stands beside the lamp.
 
 ![The first page of the controller panel: the connected guitar, its six strings that light up as they are played, the MIDI mode in words, and the ways to the tuner and the stage controller](../../site/pictures/guitar.webp)
 
@@ -45,8 +45,8 @@ Hands-on MIDI hardware testing so far has used a Jamstik Core on Windows 11. If 
 
 ## Play without a MIDI controller
 
-- **Touch or mouse.** Tap **Neck** or **Keys** along the bottom of the Play view. Slide along a string to bend; on the piano keys, vertical tap position controls velocity. On a phone, swipe to **Play**, where the fretboard or keyboard has the whole height.
-- **Computer keyboard** (browser app): press `N`, or tap **Type to play** while **Keys** is selected. `A S D F G H J K L ;` play the white keys and `W E T Y U O P` play the black keys up to E above the octave. `Z` and `X` shift the octave from `C1` to `C6`.
+- **Touch or mouse.** Tap **Neck** or **Keys** along the bottom of the Play view. Slide along a string to reach other frets, pull across it to bend, and sweep over all six to strum. On the piano keys, a tap nearer the front edge is louder. On a phone, swipe to **Play**, where the fretboard or keyboard has the whole height.
+- **Computer keyboard**: press `N`, or tap **Type to play** above the instrument. `A S D F G H J K L ;` play the white keys and `W E T Y U O P` play the black keys up to E above the octave. `Z` and `X` shift the octave. In the browser app the letters play the neck as well, and stand on the keys and frets that they play.
 - **On an iPhone or iPad** you play with your fingers: browsers there have no MIDI. Connect your instrument to a computer or an Android device instead.
 - **An electric guitar on an audio input.** In the desktop app you can [route an audio interface input straight through the pedalboard](real-guitar.md).
 
@@ -54,7 +54,7 @@ Hands-on MIDI hardware testing so far has used a Jamstik Core on Windows 11. If 
 
 Open the controller panel and choose **Tuning & feel** (**Tuning and feel** in the desktop app):
 
-- **Tuning**: **Standard**, **Drop D**, **Half step down**, **DADGAD**, **Open G**, or adjust each of the six strings individually so the on-screen neck, chord names and **Learn** shapes match your guitar.
+- **Tuning**: **Standard**, **Drop D**, **Semitone down**, **DADGAD**, **Open G**, or adjust each of the six strings individually so the on-screen neck, chord names and **Learn** shapes match your guitar.
 - **Transpose**: shifts everything you play up or down in semitones. Raise it to play as if with a capo.
 - **Feel**: **Automatic** (**Auto** in the browser app) adapts continuously to your touch so you can reach both soft and full dynamics; or pick **Soft**, **Natural**, **Firm** or **Even**.
 - **Clean-up**: filters accidental string brushes and tracking ghosts (**Off**, **Light**, **Medium**, **Strong**). Lower it to **Light** or **Off** if very soft notes drop out.

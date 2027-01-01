@@ -6,7 +6,7 @@ Tap the name of your song at the top left (on a phone, at the top) and choose **
 
 1. Under **Ready to play**, choose your current song, one you saved, or **Slow soul**, Roadie's own example. If your song is empty, [record a few notes](record-and-loop.md) first, or choose **Open a file**.
 2. Pick a part and start with **Notes**. Lower **Speed** if you like. For a busy part, choose **Rhythm** first. To play only a phrase, set **First bar** and **Last bar** (under **Loop and guide** in the browser app).
-3. Tap **Start playing**. Listen for one bar of clicks, then play each note as it reaches the vertical line. On the neck, each lane is a string and each number is a fret. Zero means an open string. Switch to **Keys** for pitch names (on a phone, during a pause).
+3. Tap **Start playing**. Listen for one bar of clicks, then play each note as it reaches the vertical line. On the neck, each lane is a string and each number is a fret. Zero means an open string. Switch to **Keys** for pitch names (on a phone, during a pause). The notes that come next are marked on the neck or keys in the browser app, and named above them in the desktop app.
 4. Watch for **Early**, **In time** or **Late**. At the end, check your score: accuracy, longest streak and personal best. Replay the weakest few bars, or run the part again slower or a little faster.
 
 A note you hit keeps its colour on the lanes, and one you missed turns hollow. A wrong note names the one that was due. What lies outside the neck or the keys moves by octaves, and the run says so. With **Keys**, a keyboard of your own gets the notes as they are written. After a replay, a button such as **Back to the whole song** returns to the run you came from.

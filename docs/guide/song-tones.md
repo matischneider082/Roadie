@@ -4,11 +4,13 @@ Pick a song and get a sound that suits it. You need no gear knowledge to start, 
 
 ## Which song?
 
-1. In the Play view choose **Roadie Radio**, then tap **Which song?**.
-2. Type a song title or artist. Matches update as you type; accents, capitals and minor typos are ignored.
+1. In the browser app, tap **Which song?** beside the name of the sound (on a phone, above the kinds of sound). In the desktop app, tap the name itself.
+2. Type a song title, an artist or a sound. Matches update as you type; accents, capitals and minor typos are ignored.
 3. Tap a song (or use the arrow keys and press `Enter`) to pin it. When playback is stopped, Roadie plays a short phrase with the song's first tone and loops any matching drum beat at the song's tempo, without adding a track to your project yet.
 
-![Which song: a few letters in the search field, and matching songs with their available parts](../../site/pictures/which-song.webp)
+The same search finds sounds: by name, by the instrument that was recorded (such as **violin**), by kind, or by what they are like. Above the results you choose between songs and sounds. In a wide window of the desktop app, both stand side by side.
+
+![Which song: a few letters in the search field, how many songs and sounds match, and the songs with their available parts](../../site/pictures/which-song.webp)
 
 **398 songs** are in the catalogue: **298** from [Roadie Radio's 23 stations](play-along.md), plus **100** widely played songs across rock, blues, indie, metal, funk and pop. Each song provides up to three parts — such as chords, lead or bass — with a short playing tip. Each part has its own settings: two songs can use the same guitar with different brightness, attack and decay, while the factory sound stays available on its usual shelf. Roadie contains no original recordings, lyrics or tablature.
 
@@ -23,14 +25,14 @@ Choosing a song pins a strip above the sound's name.
 - **Previous and Next sound** (arrows on screen, MIDI pedals, companion controller buttons, or guitar frets 16 and 17) cycle through the pinned song's parts when there is more than one.
 - **Preview** / **Stop preview** replays or stops the tone-and-groove audition whenever the transport is stopped.
 - **Add drummer** places the matching drum groove onto a drum track of its own (and changes to **Drummer added** once placed).
-- **YouTube Music** opens a search for the original recording in a new browser tab and stops any running preview.
+- **YouTube Music** opens a search for the original recording in a new browser tab and stops any running preview. In the browser app it is under **More for this song**, beside **Share this tone**. On a small phone held sideways, **Add drummer** is there too.
 - **Tap the title** to pick another song, or the close button to unpin it.
 
 If you arm the drummer's track, part switching pauses until you select a melodic track again. The pinned song strip is a performance helper and is not saved inside the song file.
 
 ## A song that is not in the list
 
-Tap **Not in the list. Ask for it**. If other songs were found, it says **Another song? Ask for it** below them. Roadie opens [Sound design](ask-for-a-sound.md#sound-design) with the words already filled in, and a language model works out a sound. If you have not chosen a service yet, it asks for that first. A sound you keep gets the name of the song, and is then under **My sounds**.
+Tap **Not in the list. Ask for it**. If other songs were found, it says **Another song? Ask for it** below them, and below sounds **Another sound? Ask for it**. Roadie opens [Sound design](ask-for-a-sound.md#sound-design) with the words already filled in, and a language model works out a sound. If you have not chosen a service yet, it asks for that first. A sound you keep gets the name of the song, and is then under **My sounds**.
 
 ## Import a score and practise privately
 
@@ -62,7 +64,7 @@ with the song; the converted notes are saved locally as part of your project. Do
 share an imported arrangement, invite live-session guests to it, or submit it to an AI provider
 unless you have the rights and permission to do so.
 
-**Share tone settings only** on a pinned song exports a sound file, not the song. Under
+**Share this tone**, under **More for this song** on a pinned song, exports a sound file, not the song. Under
 **My sounds**, Copy sound link creates a small, self-contained link; opening it asks before
 importing. Song titles and artists are references, not endorsements; presets are unofficial
 approximations. Share only what you have rights to share. Public community hosting is not enabled.
@@ -75,7 +77,7 @@ In the Play view, switch from **Sounds** to **Pedalboard** in the line with the 
 
 | Footswitch | Unit | Choices | Knobs & controls |
 |---|---|---|---|
-| | **Instrument** | Available recordings, modelled voices (including plucked guitars with 9 pickup modes and palm mute), drum kits, or **Your guitar** (desktop app) | Tone, Sustain (or Gain, Gate for **Your guitar**), **Hear it** |
+| | **Instrument** | Available recordings, modelled voices (including plucked guitars with 9 pickup modes and palm mute), drum kits, or **Your guitar** (desktop app) | Tone, Sustain (or Input, Gate for **Your guitar**), **Hear it** |
 | 1 | **Leveller** | 3 compressors: **Optical**, **FET**, **Stomp** | **Gate** (stereo input noise gate, active even when Leveller is off), **Amount** |
 | 2 | **Dirt** | 7 drive pedals: **Overdrive**, **Distortion**, **Fuzz**, **Boost**, **Clear drive**, **Ratchet**, **Octave fuzz** (or empty: **Add dirt**) | Amount, Tone |
 | 3 | **Amp** | Mix-and-match **Amp** (18 modelled heads or **No amp**), **Cab** (16 choices), **Mic** (6 placements), **Mod** (**Stock**, **Boost**, **Hot rod** on modelled heads), plus **Info** (browser app) | Gain, Bass, Middle, Treble |
@@ -84,9 +86,9 @@ In the Play view, switch from **Sounds** to **Pedalboard** in the line with the 
 | 6 | **Space** | 5 reverb tanks: **Studio**, **Spring**, **Plate**, **Hall**, **Shimmer** | Reverb, Room |
 
 - **Turn a knob** by dragging up or down. Every knob shows its number. Once you have changed it, it shows a reset arrow as well: tap the name underneath to go back to the sound's own value.
-- **Swap any model** by tapping the unit header menu. Every option includes a one-line description.
+- **Swap any model** by tapping the unit header menu. Every option includes a one-line description. In the desktop app, `Space` tries one and leaves the menu open, and `Enter` takes it.
 - **A dark footswitch** means that nothing is heard of that unit. Press it to bring the unit in. In the browser app, this also turns up an effect that was turned down to nothing.
-- **Echo and space** can stand **Before the amp**, so repeats and room reflections drive the valves, or **After the amp**, behind the cabinet and microphone. In the desktop app, this switch is called **FX** and stands on **Echo**: **Pre** is before the amp, **Post** after it.
+- **Echo and space** can stand **Before the amp**, so repeats and room reflections drive the valves, or **After the amp**, behind the cabinet and microphone. The choice belongs to both units.
 - **Info** on the **Amp** unit in the browser app opens sourced historical notes for the selected head, circuit mod, cabinet and microphone. **Open in Showroom** leads on to the amp in 3D.
 - **36 calibrated studio rigs** in the factory library pair historic heads, cabinets, microphones, pedals and pickups at matched loudness.
 
@@ -94,7 +96,7 @@ Tone, Sustain, Gain, and the Motion, Echo and Reverb amounts are the exact same 
 
 ### The amps
 
-Roadie offers **19 amp choices** — **No amp** (straight into the desk) plus **18 modelled heads**. Every head except **No amp** and **Tape** also offers three **Mod** voicings (**Stock**, **Boost** for extra input bite, and **Hot rod** for cascaded high-gain sustain):
+Roadie offers **19 amp choices** — **No amp** (straight into the desk) plus **18 modelled heads**. Every head except **No amp** and **Tape** also offers three **Mod** voicings (**Stock**, **Boost** for extra input bite, and **Hot rod** for cascaded high-gain sustain). The menu lists them under **Clean**, **On the edge**, **Heavy** and **Not an amp**:
 
 | Amp | Character |
 |---|---|
@@ -133,11 +135,11 @@ Each effect unit has a lit footswitch ring on the signal line. Bypassing a unit 
 | MIDI pedal | [Teach it](record-and-loop.md#pedals-and-knobs) under **Hands-free** in the controller panel | In every view |
 | MIDI guitar | [Double-pluck frets 15 to 20 on the A string](record-and-loop.md#frets-as-buttons) | In every view, once enabled under **Hands-free** |
 
-When the pedalboard is closed, a brief notice confirms any toggle (such as "Echo off"). Pressing a switch on an empty **Dirt** or **Motion** slot makes no change.
+When the pedalboard is closed, a brief notice confirms any toggle (such as "Echo off"). Pressing a switch on an empty **Dirt** or **Motion** slot makes no change, and Roadie says "No dirt in this sound".
 
 ### Another instrument
 
-Tap the **Instrument** header on the first unit to swap the sound source while keeping the entire pedalboard chain behind it. Choose among the [available recordings](credits.md), the modelled pianos, organs, synths and plucked guitars, drum kits on drum tracks, or **Your guitar** ([live audio input](real-guitar.md)) in the desktop app.
+Tap the **Instrument** header on the first unit to swap the sound source while keeping the entire pedalboard chain behind it. Choose among the [available recordings](credits.md), the modelled pianos, organs, synths and plucked guitars, drum kits on drum tracks, or **Your guitar** ([live audio input](real-guitar.md)) in the desktop app. There you can also type a name while the list is open.
 
 ## The 3D showroom and Profile Studio
 

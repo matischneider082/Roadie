@@ -1,5 +1,9 @@
 # Roadie Knowledge Bundle Log
 
+## 2027-01-01
+
+- Described where the browser says what is out of the ordinary with a sound, where a lesson and its words come from, the pedalboard in low windows and the search for sounds in [Interface Rules and Workspace Layout](domains/interface-and-layout.md). Both apps now ask for the place of Echo and Space once, for both units.
+
 ## 2026-12-31
 
 - Aligned the developer guide with the [MCP tools and card resources](architecture/ai-and-mcp.md) and clarified which [viewport checks](domains/interface-and-layout.md) the browser uses.

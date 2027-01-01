@@ -3,7 +3,7 @@ type: Contract
 title: "Interface Rules and Workspace Layout"
 description: "Shared vocabulary, responsive desktop/mobile layout, the second line, the focused song player, the tuner, pedalboard mapping and identical song search rules."
 tags: [interface, layout, accessibility, pedalboard, search, showroom]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T21:33:40Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T10:38:52Z" }
 sources:
   - { id: "practice-guide", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/guide/play-a-song.md", title: "Play a song guide" }
   - { id: "interface-doc", resource: "https://github.com/matischneider082/Roadie/blob/main/docs/develop/interface.md", title: "Interface Rules" }
@@ -15,6 +15,9 @@ sources:
   - { id: "native-words", resource: "../../apps/native/src/ui/frame/words.rs", title: "Words of the Desktop Frame" }
   - { id: "web-pedals", resource: "../../apps/web/src/ui/board/pedals.ts", title: "Browser Pedals" }
   - { id: "web-board", resource: "../../apps/web/src/ui/board/board.css", title: "Browser Pedalboard Styles" }
+  - { id: "sound-line", resource: "../../apps/web/src/ui/play/SoundLine.tsx", title: "Browser Line under the Name of a Sound" }
+  - { id: "guitar-status", resource: "../../apps/web/src/ui/frame/guitarStatus.ts", title: "Browser Words for the Instrument" }
+  - { id: "harmony", resource: "../../crates/rh-guitar/src/harmony.rs", title: "Lessons" }
   - { id: "web-bar", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/arrange/ArrangeBar.tsx", title: "Browser Actions of Arrange" }
   - { id: "web-room", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/arrange/room.ts", title: "Room at the Foot of Arrange" }
   - { id: "web-selection", resource: "https://github.com/matischneider082/Roadie/blob/main/apps/web/src/ui/selection.ts", title: "Browser Selection" }
@@ -74,6 +77,14 @@ Two fingers, a touchpad, or Ctrl with the wheel make the page larger, except whe
 - A notice stands in its free space and covers no control. Where there is none, it takes the place of a name for a moment in the browser app. In the desktop app the middle of the line makes room for somebody at the door[^interface-doc].
 - `Guitar and sound` is the desktop's name for the sheet about guitars, keyboards, pedals and the sound (`PLACE`)[^native-words]. The way to it stands above the neck and before the strip with the strings, and in the second line where neither is there[^interface-doc]. In the browser app the sheet is called `MIDI controller`.
 
+## The name of the sound and the instrument (browser)
+
+- `SoundLine.tsx` writes the line under the name. It says the first of these that is so: a recording is on its way, whose track it is, nothing is heard of it, changes are gone, the sound was changed, a recording did not arrive. Otherwise it says what the sound is for[^sound-line]. New news about a sound goes there, with what helps beside it, and not into a notice.
+- A recording that Roadie does not have (`absent.why` is `none`) is not a fault. Nothing asks to be pressed for it.
+- What is said about the player's own instrument comes from `guitarStatus` and `missing` in `guitarStatus.ts` only, in every view and for guests[^guitar-status].
+- A lesson is drawn on the instrument itself (`Practice.tsx`), on the neck or on the keys (`lessonOn`). Its texts come from `rh_guitar::harmony`, so both apps say the same: `why` is at most 19 characters, which is the room in the smallest desktop window, `about` a sentence, `hand` what one hand plays on the keys[^harmony].
+- Every list of sounds is one stop of the Tab key, and the arrows move in it (`useListKeys.ts`).
+
 ## The foot of Arrange (browser)
 
 - `ArrangeBar.tsx` decides what the foot shows, and `ActionBar.tsx` holds the actions of a block, of several and of a section[^web-bar]. Each action has a `cell`, a place in a CSS grid, so nothing moves when an action is missing. Only `Paste` makes itself room in a wide view, when something was copied.
@@ -100,10 +111,11 @@ The board has no state of its own. It shows the armed track's `Patch`, which pre
 | Space | `shape.spaceKind`, `shape.room` | Space (3) | `Stomp6` |
 
 - Switching a unit off sets its `bypass` flag and keeps its settings. The input gate works even while the Leveller is bypassed[^fits-doc].
-- `preEcho` moves both Echo and Space in front of the amp[^interface-doc]. The browser app asks for it once for both units, beside the way of the signal. The desktop app has `Pre` and `Post` on the Echo unit.
+- `preEcho` moves both Echo and Space in front of the amp[^interface-doc]. Both apps ask for it once for both units, away from either: the browser beside the way of the signal, the desktop in the line above the board.
 - Fingers, keys 1 to 6, learned pedals, controllers and frets all send the same `RemoteCommand`[^fits-doc]. Add behaviour there, not in one input.
 - **A lamp on the browser's board is lit only for what can be heard.** An effect whose amount stands at 0 is dark although its `bypass` flag is off, and its footswitch or key brings it in at 40 % (`isSilent`, `withHeard`)[^web-pedals]. The `RemoteCommand` only turns the flag, so learned pedals, frets, controllers and the desktop app do not follow this rule.
 - The browser's board goes by the room it has and not by the window: one row from 1116 px; narrower, two rows from 764 px where it is at least 420 px high, or else one row without the valves from 980 px; otherwise a row that goes sideways. Phones show one unit below the other, or two columns on their side[^web-board]. The desktop's board always has all seven side by side.
+- In low windows the names of the units stand closer, from 1300 px of width beside their knobs, and what stands above the neck scrolls where that is not enough. `.board-units` is what moves, and the line with the choice for Echo and Space lies above the board: never give `.board` an overflow, a mask or a padding[^web-board].
 - Beware the order: macro 3 is Space and macro 4 is Echo, while the board shows Echo before Space.
 
 ## Layout the player can change
@@ -115,7 +127,9 @@ The board has no state of its own. It shows the armed track's `Patch`, which pre
 
 ## Song search must match
 
-`findSongs.ts`[^web-search] and `search.rs`[^native-search] implement the same rules separately: the same scores, 40 results at most, one slip forgiven per five letters, then a second look with one per three. Each test suite has its own copy of the cases, so one side can drift unnoticed. Change both or neither, and add every new case to `apps/web/test/ui-tones.test.ts` and to the tests in `search.rs`.
+The search finds songs and sounds in both apps. Only the rules for songs have to match. For sounds the browser has its own in `findSounds.ts`. The desktop finds the name of a sound like a title, and its description and shelf like an artist (`songs.rs`).
+
+`findSongs.ts`[^web-search] and `search.rs`[^native-search] implement the rules for songs separately: the same scores, 40 results at most, one slip forgiven per five letters, then a second look with one per three. Each test suite has its own copy of the cases, so one side can drift unnoticed. Change both or neither, and add every new case to `apps/web/test/ui-tones.test.ts` and to the tests in `search.rs`.
 
 ## Play a song
 
@@ -147,6 +161,9 @@ Look at Play, Arrange and Mix at 1180 × 720 and 1536 × 864, and at a phone siz
 [^native-words]: Words of the Desktop Frame
 [^web-pedals]: Browser Pedals
 [^web-board]: Browser Pedalboard Styles
+[^sound-line]: Browser Line under the Name of a Sound
+[^guitar-status]: Browser Words for the Instrument
+[^harmony]: Lessons
 [^web-bar]: Browser Actions of Arrange
 [^web-room]: Room at the Foot of Arrange
 [^web-selection]: Browser Selection

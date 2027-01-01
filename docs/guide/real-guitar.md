@@ -28,7 +28,7 @@ The input panel estimates round-trip latency from string to ear and offers [Fast
 
 Adjust the two input knobs on the **Instrument** unit:
 
-- **Gain**: boosts or trims the input level driving the pedalboard. If the unit warns **Too loud**, turn down the physical gain knob on your audio interface first, as the converter is clipping before audio reaches Roadie.
+- **Input**: boosts or trims the input level driving the pedalboard. If the unit warns **Too loud**, turn down the physical gain knob on your audio interface first, as the converter is clipping before audio reaches Roadie.
 - **Gate**: silences pickup hum and hiss between phrases. Lower it if quiet sustaining tails get cut short.
 
 Once dialled in, [keep the sound](play-and-change-sounds.md#keep-a-sound) to store the rig under **My sounds**.

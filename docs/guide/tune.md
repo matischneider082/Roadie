@@ -14,7 +14,7 @@ Below the note, six string gauges remember where each string sat when you last p
 
 ## With a microphone or audio input
 
-For any acoustic guitar, electric guitar or other instrument, tap **Use a microphone** where the tuner offers it, or open its settings and choose **Microphone** (or your audio interface input) under **Listen to**. Your browser or operating system will ask permission the first time.
+For any acoustic guitar, electric guitar or other instrument, tap **Use a microphone** (**Use a microphone or cable** in the desktop app) where the tuner offers it, or open its settings and choose **Microphone** (**Microphone or cable**) under **Listen to**. Your browser or operating system will ask permission the first time. If you play [your real guitar](real-guitar.md) through the desktop app, the tuner listens to the same input by itself.
 
 The microphone opens only while the tuner is visible, and every audio buffer is measured and discarded immediately. It also hears a song that plays through your speakers. The browser app then says **Stop the song first** and has a button for it; in the desktop app, stop the song yourself.
 
@@ -22,7 +22,7 @@ The microphone opens only while the tuner is visible, and every audio buffer is 
 
 MIDI guitars that report continuous per-string pitch (such as a Jamstik Core set to switch position **II** or **III**) tune over USB without a microphone: the guitar measures its own strings and Roadie displays the reading directly.
 
-If Roadie reports that pitch bends are not arriving from a Jamstik, enable **Pitch Bend Send** in the Jamstik utility app, or switch the tuner to **Microphone**.
+If Roadie reports that pitch bends are not arriving from a Jamstik, enable **Pitch Bend Send** in the Jamstik utility app, or switch the tuner to **Microphone** (**Microphone or cable** in the desktop app).
 
 ## Settings
 
@@ -30,7 +30,7 @@ In the desktop app, tap the active tuning name at the top left (for example **St
 
 | Setting | What it is for |
 |---|---|
-| Tuning | **Standard**, **Drop D**, **Half step down**, **DADGAD**, **Open G**, or **Own tuning**, which you set string by string in the controller panel — synced with that panel. The browser app keeps your own tuning in the list while you try another one |
+| Tuning | **Standard**, **Drop D**, **Semitone down**, **DADGAD**, **Open G**, or **Own tuning**, which you set string by string in the controller panel — synced with that panel. Your own tuning stays in the list while you try another one |
 | Pitch of A (**Reference pitch** in the browser app) | From 430 to 450 Hz, for tuning to instruments pitched away from 440 Hz |
 | Sweetened | Offsets selected strings slightly flat so open chords ring more smoothly |
 | Any note | Chromatic mode showing the nearest note instead of guitar strings, for wind, brass, bass or other instruments. The browser app keeps it on until you switch it off; in the desktop app, tapping a string ends it, too |

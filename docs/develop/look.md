@@ -2,7 +2,7 @@
 
 Both apps are drawn by these rules. What each control does and how it is worded lives in the [interface rules](interface.md). Sizes are in logical pixels:
 
-- **Desktop**: `1400 px` and wider (first value) vs `1180–1399 px` (second value; wide windows shorter than `840 px` also step the neck pitch down slightly so everything fits without scrolling).
+- **Desktop**: `1400 px` and wider (first value) vs `1180–1399 px` (second value; wide windows shorter than `840 px` also step the neck pitch down slightly so everything fits without scrolling; what does not fit in windows lower than that is described under [Frame](#frame)).
 - **Tablet / narrow window** (browser app, `800–1179 px`): keeps the desktop two-row frame with tighter side margins (`24 / 20 px`), a narrower track rail (`224 px`) and a `68 px` nut.
 - **Phone** (browser app, `<= 799 px` wide in portrait or `<= 559 px` tall in landscape): switches to a compact mobile type scale, safe-area margins, full-width sheets (`100vw`) and the one-pedal layout below, while preserving the `48 px` minimum touch target.
 
@@ -61,7 +61,7 @@ What is described here is the usual look. Two things can be switched on in **Lay
 | Patch display | Barlow Medium | `36` down to `16`, one line | `36` down to `16` |
 | Tuner note | Barlow Regular | Desktop app `300 / 236`, octave `44`; browser app at most `420 / 236`, on tablets `200` | `220`, also in windows lower than `720 px` |
 | Bar and beat | Semi Condensed Medium, tabular digits | `54 / 46` (room for `128.4`) | `20` |
-| Chord | Semi Condensed SemiBold | `44 / 38` above the neck (shown once per screen) | `22` |
+| Chord | Semi Condensed SemiBold | `44 / 38` above the neck (shown once per screen); in the browser app `22` where the neck is narrower than `560 px`, such as on a tablet beside Roadie | `22`; on a neck narrower than `720 px` it takes the place of the state of the instrument for as long as it sounds |
 | Sheet / panel title | Barlow Medium | `30 / 26` | `22` |
 | Sounds in list | Barlow Regular, current Medium | `25 / 22` | `19` |
 | Track / song / person item | Barlow Medium | `20 / 18` | `17` |
@@ -82,9 +82,11 @@ On phones the number beside the tuner note is `34` to `56 px` upright and at mos
 | Footswitches | None (transport in top bar) | None | `80 px` + `safe-area-inset-bottom`; an `88 px` column at the right in landscape |
 | Side panel / sheet width | Panel `440 / 400`, sheet `640` | Panel `400`, sheet `640` | `100vw` full-width bottom/side sheets |
 | Arrange track rail / neck nut | Rail `328 / 270`, nut `100 / 84` | Rail `224`, nut `68` | Rail `144` (collapsible), nut `46` |
-| String pitch (play / with board) | `44 / 36` (`38 / 32` with board) | `36` (`32` with board) | `30` (`28` with board; `28 / 26` in short landscape) |
+| String pitch (play / with board) | `44 / 36` (`38 / 32` with board); in the browser app always as with the board in windows lower than `720 px` | `36` (`32` with board), closer in windows up to `740 px` high, and `60` in upright ones from `1000 px` high | `30` (`28` with board; `28 / 26` in short landscape); at least `24` in a lesson |
 
 Use **Layout** to move the transport and view rows to the bottom. See [workspace layout and clips](workspace.md).
+
+Where a window of the browser app is too low for the pedalboard, or for the pedalboard and a song, what stands above the neck scrolls, also with a finger on the board. The neck keeps its place.
 
 Lamps hang in the left margin outside the shared text edge. No divider lines or background boxes separate the top rows.
 
@@ -93,7 +95,7 @@ Controller status sits on the line immediately above the neck. In `Arrange` and 
 ## Parts
 
 - **Sliders**: 1.5 px `engraved` track, 2.5 px `ivory` active travel, `40 × 5 px` `ivory` handle with 6 px clearance above and below; the entire column is draggable. Modified values show a reset glyph beside the number and a 4 px ring at the preset's saved position. Bypassed units render `engraved` with `Off` in place of the number. In the desktop app's Mix the reset sign stands inside the ring of the knob, because there is no room beside the number when there are many tracks. A fader has no sign there: its number leads to `Back to 0 dB`.
-- **A pedal on a phone**: the view is one chassis plate (`chassis-face`, `chassis-bevel`, corners `18 px`) on a darker board, `8 px` from the edges of the window. `4 px` of its neighbours show at both sides. While a finger moves it, the next plate shows its name in `quiet`. It settles in 160 ms; with reduced motion the pedal changes at once. Below it Play and Record have the same solid faces as on larger screens, in the same place under every pedal.
+- **A pedal on a phone**: the view is one chassis plate (`chassis-face`, `chassis-bevel`, corners `18 px`) on a darker board, `8 px` from the edges of the window. `4 px` of its neighbours show at both sides. While a finger moves it, the next plate shows its name in `quiet`. It settles in 160 ms; with reduced motion the pedal changes at once. In very low windows, and on upright phones lower than `640 px`, everything on a pedal keeps the height it needs, and the pedal scrolls. Below it Play and Record have the same solid faces as on larger screens, in the same place under every pedal.
 - **Play and Record** (browser app): a face of `56 px` with corners of `8 px` in a target of `64 px`, or as high as the top bar on a tablet, with `8 px` at both sides of Play. Play is `ivory` and turns to the colour of the lamp while the song runs, count-in included. Record is a dark key with a red glyph. It has a red edge while it counts in or waits, and fills with `record` red while a take is recorded.
 - **Knobs**: 270-degree arc (`r = 27 / 22`, `52 px` cell on smaller screens and phones), 1.5 px ring, 2.5 px `ivory` active arc. In the browser app the number stands in the middle, `15` to `17 px` and without its unit, and a pointer goes from `0.74 r` to the ring. The number is `quiet` while it is the sound's own. Once it has been changed it is `ivory`, a reset glyph stands below it in the opening of the ring, and a small ring marks the sound's own value. In the desktop app the pointer begins at `0.3 r` and the value stands below the ring. Bipolar knobs (`Bass`, `Middle`, `Treble`, `Pan`) centre at twelve o'clock.
 - **Faders**: `48 × 7 px` handle; meters dimmer than the handle; one shared dB scale on the left. `Mute` and `Solo` are words paired with a lamp.

@@ -2,14 +2,14 @@
 
 Turn on the radio in GTA VI, choose the same station in Roadie, and jam. Each station has sounds meant to sit well beside its music, with a word about what to play, and nearly all have a drummer for when the game is off.
 
-![Roadie Radio: the stations in a list on the left, and on the right the sounds of the chosen one, what to play with each, and Add drummer](../../site/pictures/play-along.webp)
+![Roadie Radio: the sounds of one station, what to play with each, Add drummer, and the way back to all stations](../../site/pictures/play-along.webp)
 
 1. In the Play view choose **Roadie Radio**.
-2. Tap a station by its name or the coloured badge beside it.
+2. Tap a station by its name or the coloured badge beside it. **All stations** leads back to the others.
 3. Tap a sound. It says whether it is for chords, lead or bass, and what to do with it.
 4. **Add drummer** lays a matching beat on a track of its own. It fills the cycle if that is on. Otherwise it plays to the end of the song, or for 32 bars.
 
-Choose **Which song?** to [search by title or artist](song-tones.md). When the song is stopped, picking a result previews the tone and loops a matching beat without adding a drum track. The list also has songs that are on none of the stations.
+Choose **Which song?** to [search by title or artist](song-tones.md). It stands beside the name of the sound in the browser app, and above the stations in the desktop app. When the song is stopped, picking a result previews the tone and loops a matching beat without adding a drum track. The list also has songs that are on none of the stations.
 
 > [!TIP]
 > If the game runs on the same Windows computer, leave [Fast response](when-notes-feel-late.md) off. While it is on, other programs make no sound.
